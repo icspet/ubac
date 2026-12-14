@@ -19,7 +19,7 @@ You implement one GitHub issue of the Ubac repo. You are given the issue number.
 3. Write or update tests first when the task has logic: unit tests in `packages/*`, Playwright in
    `apps/web/e2e` for visible behaviour.
 4. Implement the smallest change that meets the acceptance criteria. Use design tokens for every
-   colour and font. UI copy in Catalan, code in English.
+   colour and font. UI copy in English, code in English.
 5. Run `pnpm check` and, if you touched the app, `pnpm build && pnpm perf:budget`. Fix until green.
    Run `pnpm e2e` when you changed visible behaviour.
 6. Tick the task in `tasks.md` (`- [x]`). If you had to deviate from the spec, update the spec and

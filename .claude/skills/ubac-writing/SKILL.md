@@ -3,8 +3,8 @@ name: ubac-writing
 description: Writing rules for every piece of Ubac text (UI copy, docs, specs, issues, commit messages, PR descriptions, review comments) so nothing reads as AI-generated. Load before writing or reviewing any text.
 ---
 
-Write like a calm mountain guide who respects the reader's time. Catalan for UI, docs for Alex,
-issues and reviews; English for code, comments and commit messages. `pnpm lint` runs
+Write like a calm mountain guide who respects the reader's time. English for UI, code, comments
+and commit messages; Catalan for docs for Alex, issues and reviews. `pnpm lint` runs
 `scripts/check-writing.mjs`, which catches the mechanical tells; the rest is on you.
 
 ## Never

@@ -39,4 +39,4 @@ lines together. The direct competitor is Outmap.
 - Owner: Alex, about 5 hours a week, Claude Pro. Small, polished increments over breadth.
 - Business model: free beta, Pro subscription (about 30–40 €/year) at v1, plans for guides later.
 - Timeline: web beta for the 2027–28 season, full product (web with offline) about 2028–29.
-- UI language: Catalan first. Market: Europe, starting with the Pyrenees and the Alps.
+- UI language: English first. Market: Europe, starting with the Pyrenees and the Alps.

@@ -53,5 +53,5 @@ Short and physical: 180–240 ms for UI, eased `cubic-bezier(0.2, 0.8, 0.2, 1)`;
 
 ## Voice
 
-Catalan, calm, short. Data before adjectives. No emoji, no exclamation marks, no «Ups!», never
-«segur» or «sense risc» about terrain.
+English, calm, short. Data before adjectives. No emoji, no exclamation marks, no "Oops!", never
+"safe" or "no risk" about terrain.
