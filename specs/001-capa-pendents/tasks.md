@@ -1,6 +1,6 @@
 ---
-
-## description: "Tasks for 001-capa-pendents"
+description: "Tasks for 001-capa-pendents"
+---
 
 # Tasks: Mapa 3D d'Europa amb capa de pendents
 

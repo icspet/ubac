@@ -9,7 +9,8 @@
       "!**/test-results",
       "!.specify",
       "!.claude/skills/speckit-*",
-      "!**/*.svg"
+      "!**/*.svg",
+      "!**/*.md"
     ]
   },
   "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },

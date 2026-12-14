@@ -1,5 +1,4 @@
 ---
-
 name: review-pr
 description: Review a Ubac pull request with the read-only Sonnet reviewer agent. Use when Alex asks to review a PR or after a PR is opened by hand.
 argument-hint: "<PR number>"

@@ -1,5 +1,4 @@
 ---
-
 name: backlog-sync
 description: Turn the tasks of a Spec Kit feature (specs/NNN-name/tasks.md) into GitHub issues on the Ubac backlog, without duplicates. Use after /speckit-tasks, or when Alex says "generate the backlog" or "crea les issues".
 argument-hint: "[specs/NNN-name]"

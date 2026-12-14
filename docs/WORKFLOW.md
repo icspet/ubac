@@ -49,3 +49,14 @@ Les proves visuals comparen la UI amb imatges de referència a `apps/web/e2e/__s
 ## Revisió a la CI (opcional)
 
 Per tenir la revisió de Sonnet també a GitHub: executa `claude setup-token` al teu ordinador, desa el valor com a secret `CLAUDE_CODE_OAUTH_TOKEN` del repo i escriu `/review` en un comentari de la PR. Gasta quota de Claude Pro, per això només s'executa quan ho demanes.
+
+## Skills externes
+
+| Skill                                                                                                  | Com s'instal·la                                                                                                                              | Per a què                                                                                                                      |
+| ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| **Superpowers** ([obra/superpowers](https://github.com/obra/superpowers), MIT)                         | Activat a `.claude/settings.json`. La primera vegada que obris Claude Code al repo et demanarà instal·lar el plugin del marketplace oficial. | Disciplina mentre es programa: TDD, depuració sistemàtica, verificar abans de dir "fet". Spec Kit continua decidint què es fa. |
+| **Karpathy Guidelines** ([forrestchang/andrej-karpathy-skills](https://github.com/forrestchang/andrej-karpathy-skills), MIT) | Copiat a `.claude/skills/karpathy-guidelines` i carregat als agents creador i revisor. | Quatre regles contra els vicis típics dels models: pensar abans, la solució més simple, canvis quirúrgics, objectius verificables. |
+| **Architecture Designer** ([jeffallan/claude-skills](https://github.com/jeffallan/claude-skills), MIT) | Copiat a `.claude/skills/architecture-designer`.                                                                                             | Decisions d'arquitectura i ADRs a `docs/adr/`, amb diagrames Mermaid.                                                          |
+| **Graphify** ([safishamsi/graphify](https://github.com/safishamsi/graphify), Apache-2.0)               | Al teu ordinador: `uv tool install graphifyy && graphify install`. Després, a Claude Code, `/graphify .`                                     | Mapa del codi com a graf perquè Claude busqui menys. Val la pena quan el repo creixi; ara és petit.                            |
+
+Graphify no es puja al repo perquè necessita el seu programa instal·lat a cada màquina i afegeix hooks a cada cerca; als agents de la CI fallaria. La seva skill és llarga (uns 13.000 tokens de context quan s'activa), i passar-hi documents gasta quota de Claude Pro: fes-lo servir amb `--update` i no a cada sessió.
