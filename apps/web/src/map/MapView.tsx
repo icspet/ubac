@@ -1,6 +1,7 @@
 import { baseStyle, registerProtocols, type ViewName, views } from '@ubac/map-engine'
 import { Map as MapLibreMap, NavigationControl } from 'maplibre-gl'
 import { useEffect, useRef } from 'react'
+import { configureWorker } from './worker'
 
 interface Props {
   view: ViewName
@@ -19,6 +20,7 @@ export function MapView({ view }: Props) {
 
   useEffect(() => {
     if (!container.current) return
+    configureWorker()
     registerProtocols()
     const instance = new MapLibreMap({
       container: container.current,
