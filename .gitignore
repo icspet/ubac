@@ -10,3 +10,4 @@ test-results/
 .env.*
 .claude/settings.local.json
 .claude/worktrees/
+graphify-out/
