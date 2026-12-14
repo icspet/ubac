@@ -3,8 +3,10 @@ name: ubac-ui
 description: Ubac design rules for any visible change (components, CSS, map styling, copy). Load before writing UI code or reviewing a UI change.
 ---
 
-The bar is Flighty: calm, dense with real data, precise, nothing generic. Read
-`docs/brand/GUIA.md` for the full brand guide. The rules that matter most in code:
+The bar is Flighty: calm, dense with real data, precise, nothing generic. Read `DESIGN.md` and
+`docs/brand/GUIA.md`. For deeper passes use the design plugins: `/impeccable critique` or
+`/impeccable polish`, apple-design for HIG and touch review, emil's skills for motion, antislop for
+slop checks. These rules win over any of them. The rules that matter most in code:
 
 - Colour only from `@ubac/design-tokens` (CSS variables `--ubac-*`, or `grafit`, `blau`, `risc`
   in TS). Never a raw hex in a component. Blue (`--ubac-accent`) is for lines and controls only.

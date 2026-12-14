@@ -9,7 +9,7 @@ Mapa 3D per planificar freeride i esquí de muntanya a Europa.</p>
 
 ## Engegar-ho
 
-Cal Node 22 i pnpm 10 (`corepack enable` l'activa).
+Primer cop? Mira [docs/SETUP.md](docs/SETUP.md).
 
 ```sh
 pnpm install

@@ -1,0 +1,21 @@
+# Ruff config for any Python in the repo (data pipeline, tile and DEM scripts).
+# There is no Python package yet; this file only configures tooling.
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+extend-exclude = [".specify", ".claude/skills"]
+
+[tool.ruff.lint]
+select = [
+  "E", "W",   # pycodestyle
+  "F",        # pyflakes
+  "I",        # import sorting
+  "UP",       # pyupgrade
+  "B",        # bugbear
+  "SIM",      # simplify
+  "PTH",      # pathlib over os.path
+  "RUF",      # ruff-specific
+]
+
+[tool.ruff.format]
+quote-style = "single"

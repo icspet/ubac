@@ -22,7 +22,9 @@
       "Bash(gh pr view:*)",
       "Bash(gh pr diff:*)",
       "Bash(gh pr checks:*)",
-      "Bash(gh pr list:*)"
+      "Bash(gh pr list:*)",
+      "Bash(uvx ruff:*)",
+      "Bash(ruff:*)"
     ],
     "deny": ["Bash(gh pr merge:*)", "Bash(git push --force:*)", "Read(./.env)", "Read(./.env.*)"]
   },
@@ -40,6 +42,37 @@
     ]
   },
   "enabledPlugins": {
-    "superpowers@claude-plugins-official": true
+    "superpowers@claude-plugins-official": true,
+    "frontend-design@claude-plugins-official": true,
+    "impeccable@impeccable": true,
+    "apple-design@apple-design-skill": true,
+    "antislop@anti-slop": true,
+    "emil@emilkowalski": true
+  },
+  "extraKnownMarketplaces": {
+    "impeccable": {
+      "source": {
+        "source": "github",
+        "repo": "pbakaus/impeccable"
+      }
+    },
+    "apple-design-skill": {
+      "source": {
+        "source": "github",
+        "repo": "dickwu/apple-design-skill"
+      }
+    },
+    "anti-slop": {
+      "source": {
+        "source": "github",
+        "repo": "miqdadbadjuber/anti-slop"
+      }
+    },
+    "emilkowalski": {
+      "source": {
+        "source": "github",
+        "repo": "emilkowalski/skills"
+      }
+    }
   }
 }

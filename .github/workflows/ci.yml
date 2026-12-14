@@ -32,6 +32,19 @@ jobs:
       - name: Bundle budget
         run: pnpm perf:budget
 
+  python:
+    name: Python lint (Ruff)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/ruff-action@v3
+        with:
+          args: check
+      - uses: astral-sh/ruff-action@v3
+        with:
+          args: format --check
+
   e2e:
     name: E2E, visual and perf
     runs-on: ubuntu-latest
