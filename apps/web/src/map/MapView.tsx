@@ -32,6 +32,12 @@ export function MapView({ view }: Props) {
       new NavigationControl({ visualizePitch: true, showZoom: false }),
       'top-right',
     )
+    // Marks the moment the style is parsed and sources are declared. Tests and perf
+    // measurements wait for this; tiles keep streaming in afterwards.
+    instance.once('style.load', () => {
+      container.current?.setAttribute('data-map-ready', '')
+      performance.mark('ubac:style-ready')
+    })
     map.current = instance
     window.__ubacMap = instance
     return () => {

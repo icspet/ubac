@@ -8,7 +8,7 @@ test.describe('app shell', () => {
     await page.goto('/')
     await expect(page.getByRole('region', { name: 'Mapa 3D' })).toBeVisible()
     await expect(page.locator('canvas.maplibregl-canvas')).toBeVisible()
-    await page.waitForFunction(() => window.__ubacMap?.isStyleLoaded())
+    await page.locator('[data-map-ready]').waitFor()
     expect(errors).toEqual([])
   })
 
@@ -20,7 +20,7 @@ test.describe('app shell', () => {
 
   test('chrome matches the visual baseline', async ({ page }) => {
     await page.goto('/')
-    await page.waitForFunction(() => window.__ubacMap?.isStyleLoaded())
+    await page.locator('[data-map-ready]').waitFor()
     // The map itself depends on remote tiles; compare only the chrome around it.
     await expect(page).toHaveScreenshot('shell.png', {
       stylePath: new URL('./screenshot.css', import.meta.url).pathname,
