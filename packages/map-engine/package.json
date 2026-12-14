@@ -1,0 +1,24 @@
+{
+  "name": "@ubac/map-engine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@ubac/design-tokens": "workspace:*",
+    "pmtiles": "^4.5.0"
+  },
+  "peerDependencies": {
+    "maplibre-gl": "^6.0.0"
+  },
+  "devDependencies": {
+    "maplibre-gl": "^6.22.0",
+    "vitest": "^5.1.2"
+  }
+}

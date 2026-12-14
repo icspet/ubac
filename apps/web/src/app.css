@@ -1,0 +1,185 @@
+/* App shell. Colours and type come from @ubac/design-tokens (tokens.css). */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--ubac-nit);
+  color: var(--ubac-neu);
+  font: 400 17px / 1.55 var(--ubac-font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+.app {
+  position: relative;
+  height: 100dvh;
+  overflow: hidden;
+  color-scheme: dark;
+}
+
+.map {
+  position: absolute;
+  inset: 0;
+}
+
+.chrome {
+  position: absolute;
+  left: max(16px, env(safe-area-inset-left));
+  right: max(16px, env(safe-area-inset-right));
+  display: flex;
+  pointer-events: none;
+}
+
+.chrome > * {
+  pointer-events: auto;
+}
+
+.chrome--top {
+  top: max(16px, env(safe-area-inset-top));
+}
+
+.chrome--bottom {
+  bottom: max(24px, env(safe-area-inset-bottom));
+  justify-content: center;
+}
+
+/* Glass surface: map stays legible underneath, chrome stays readable on any terrain. */
+.surface,
+.brand,
+.segmented {
+  background: color-mix(in oklab, var(--ubac-grafit-900) 78%, transparent);
+  backdrop-filter: blur(18px) saturate(1.2);
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  border: 1px solid color-mix(in oklab, var(--ubac-grafit-50) 8%, transparent);
+  box-shadow:
+    0 1px 0 0 color-mix(in oklab, var(--ubac-grafit-50) 6%, transparent) inset,
+    0 12px 32px -12px rgb(0 0 0 / 0.6);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  height: var(--ubac-touch);
+  padding: 0 16px;
+  border-radius: var(--ubac-radius-chip);
+}
+
+.brand img {
+  display: block;
+  height: 24px;
+  width: auto;
+}
+
+.segmented {
+  display: inline-flex;
+  gap: 2px;
+  margin: 0;
+  padding: 4px;
+  border-radius: 16px;
+  min-inline-size: 0;
+}
+
+.segmented__item {
+  position: relative;
+}
+
+.segmented__item input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+.segmented__item span {
+  display: grid;
+  place-items: center;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: var(--ubac-radius-chip);
+  font: 700 15px / 1 var(--ubac-font-sans);
+  color: var(--ubac-grafit-300);
+  transition:
+    background-color 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    color 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.segmented__item:hover span {
+  color: var(--ubac-neu);
+}
+
+.segmented__item input:checked + span {
+  background: var(--ubac-grafit-700);
+  color: var(--ubac-neu);
+}
+
+.segmented__item input:focus-visible + span {
+  outline: 2px solid var(--ubac-blau-400);
+  outline-offset: 2px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* MapLibre controls, restyled to match the chrome. */
+.app .maplibregl-ctrl-group {
+  background: color-mix(in oklab, var(--ubac-grafit-900) 78%, transparent);
+  backdrop-filter: blur(18px);
+  border-radius: var(--ubac-radius-chip);
+  border: 1px solid color-mix(in oklab, var(--ubac-grafit-50) 8%, transparent);
+  box-shadow: 0 12px 32px -12px rgb(0 0 0 / 0.6);
+}
+
+.app .maplibregl-ctrl-group button {
+  width: 46px;
+  height: 46px;
+}
+
+.app .maplibregl-ctrl-group button + button {
+  border-top-color: var(--ubac-grafit-800);
+}
+
+.app .maplibregl-ctrl-group .maplibregl-ctrl-icon {
+  filter: invert(1) brightness(0.9);
+}
+
+.maplibregl-ctrl-top-right {
+  top: max(16px, env(safe-area-inset-top));
+  right: max(16px, env(safe-area-inset-right));
+}
+
+.maplibregl-ctrl-top-right .maplibregl-ctrl {
+  margin: 0;
+}
+
+.maplibregl-ctrl-attrib.maplibregl-compact {
+  background: color-mix(in oklab, var(--ubac-grafit-900) 78%, transparent);
+  color: var(--ubac-grafit-300);
+  font: 400 13px / 1.4 var(--ubac-font-sans);
+}
+
+.maplibregl-ctrl-attrib a {
+  color: var(--ubac-grafit-200);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .segmented__item span {
+    transition: none;
+  }
+}

@@ -1,0 +1,4 @@
+/* Hide the map canvas in visual baselines: tiles come from the network. */
+canvas.maplibregl-canvas {
+  visibility: hidden;
+}

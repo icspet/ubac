@@ -1,0 +1,22 @@
+---
+
+name: ubac-ui
+description: Ubac design rules for any visible change (components, CSS, map styling, copy). Load before writing UI code or reviewing a UI change.
+---
+
+The bar is Flighty: calm, dense with real data, precise, nothing generic. Read
+`docs/brand/GUIA.md` for the full brand guide. The rules that matter most in code:
+
+- Colour only from `@ubac/design-tokens` (CSS variables `--ubac-*`, or `grafit`, `blau`, `risc`
+  in TS). Never a raw hex in a component. Blue (`--ubac-accent`) is for lines and controls only.
+- Warm colours (`risc.*`) are only for slope and avalanche data. Never for UI chrome or alerts.
+- Type: Atkinson Hyperlegible Next for text, Atkinson Hyperlegible Mono with tabular figures for
+  every number (altitude, slope, distance, time). Minimum 13 px. Use the scale in tokens.css.
+- Chrome floats over the map on glass surfaces (`.surface` pattern in `app.css`). Touch targets
+  at least 48 px. Respect safe-area insets.
+- Motion: short, eased (`cubic-bezier(0.2, 0.8, 0.2, 1)`), and off under `prefers-reduced-motion`.
+- Copy: Catalan, sentence case, a calm expert guide. Data before adjectives. No emoji, no
+  exclamation marks, never "safe" or "segur" about terrain.
+- Avoid: default component-library looks, decorative gradients, purple-blue AI gradients, card
+  grids, centred hero layouts, generic icons where a number would say more.
+- Every UI change keeps or updates a Playwright visual baseline and works at 390 px wide.

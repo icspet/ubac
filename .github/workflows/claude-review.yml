@@ -1,0 +1,35 @@
+name: Claude review
+
+# Optional. Comment "/review" on a PR to get a Sonnet review in CI, using your Claude
+# subscription. Needs the CLAUDE_CODE_OAUTH_TOKEN secret (create it with `claude setup-token`).
+# Each run uses Claude Pro quota, so it only runs when asked.
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+  id-token: write
+
+jobs:
+  review:
+    if: >-
+      github.event.issue.pull_request &&
+      startsWith(github.event.comment.body, '/review') &&
+      github.event.comment.author_association == 'OWNER'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          claude_args: --model sonnet --max-turns 20
+          prompt: |
+            Act as the `reviewer` agent defined in .claude/agents/reviewer.md and review PR
+            #${{ github.event.issue.number }} of ${{ github.repository }}. Skip running the test
+            suite; CI already does that. Post one review comment in Catalan.

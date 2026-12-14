@@ -1,0 +1,93 @@
+/* Ubac design tokens v1 (Nit polar) */
+:root {
+  --ubac-grafit-50: #f5f5f2;
+  --ubac-grafit-100: #e8e8e5;
+  --ubac-grafit-200: #d4d4d2;
+  --ubac-grafit-300: #b7b7b6;
+  --ubac-grafit-400: #90969d;
+  --ubac-grafit-500: #70757d;
+  --ubac-grafit-600: #565b64;
+  --ubac-grafit-700: #3a3f4a;
+  --ubac-grafit-800: #292e37;
+  --ubac-grafit-900: #191a1d;
+  --ubac-grafit-950: #0e0f12;
+  --ubac-blau-50: #ecf1ff;
+  --ubac-blau-100: #dae3ff;
+  --ubac-blau-200: #bccbff;
+  --ubac-blau-300: #9aafff;
+  --ubac-blau-400: #7c93ff;
+  --ubac-blau-500: #657aeb;
+  --ubac-blau-600: #4b5bd7;
+  --ubac-blau-700: #3946b1;
+  --ubac-blau-800: #2a3388;
+  --ubac-blau-900: #1b2261;
+  --ubac-blau-950: #0f153f;
+  --ubac-nit: var(--ubac-grafit-950);
+  --ubac-neu: var(--ubac-grafit-50);
+  --ubac-boira: var(--ubac-grafit-100);
+  --ubac-grafit: var(--ubac-grafit-700);
+  --ubac-dades: var(--ubac-blau-400);
+  --ubac-dades-clar: var(--ubac-blau-600);
+  /* Reserved for slope/avalanche data only (provisional) */
+  --ubac-risc-30: #f2d33b;
+  --ubac-risc-35: #f29a2e;
+  --ubac-risc-40: #e5482f;
+  --ubac-risc-45: #9b3fb5;
+  --ubac-font-sans: "Atkinson Hyperlegible Next", system-ui, sans-serif;
+  --ubac-font-mono: "Atkinson Hyperlegible Mono", ui-monospace, monospace;
+  --ubac-radius-chip: 12px;
+  --ubac-radius-sheet: 28px;
+  --ubac-route-width: 4.5px;
+  --ubac-route-casing: 8px;
+  --ubac-touch: 48px;
+  color-scheme: light dark;
+  --ubac-bg: light-dark(var(--ubac-grafit-50), var(--ubac-grafit-950));
+  --ubac-surface: light-dark(#ffffff, var(--ubac-grafit-900));
+  --ubac-fg: light-dark(var(--ubac-grafit-950), var(--ubac-grafit-50));
+  --ubac-muted: light-dark(var(--ubac-grafit-600), var(--ubac-grafit-400));
+  --ubac-line: light-dark(var(--ubac-grafit-200), var(--ubac-grafit-800));
+  --ubac-accent: light-dark(var(--ubac-blau-600), var(--ubac-blau-400));
+}
+.ubac-display {
+  font: 800 56px / 1 var(--ubac-font-sans);
+  letter-spacing: -0.03em;
+}
+.ubac-h1 {
+  font: 800 40px / 1.05 var(--ubac-font-sans);
+  letter-spacing: -0.025em;
+}
+.ubac-h2 {
+  font: 700 28px / 1.1 var(--ubac-font-sans);
+  letter-spacing: -0.015em;
+}
+.ubac-h3 {
+  font: 700 21px / 1.2 var(--ubac-font-sans);
+  letter-spacing: -0.01em;
+}
+.ubac-body {
+  font: 400 17px / 1.55 var(--ubac-font-sans);
+  letter-spacing: 0;
+}
+.ubac-small {
+  font: 400 15px / 1.5 var(--ubac-font-sans);
+  letter-spacing: 0;
+}
+.ubac-caption {
+  font: 700 13px / 1.4 var(--ubac-font-sans);
+  letter-spacing: 0;
+}
+.ubac-metric-l {
+  font: 500 40px / 1 var(--ubac-font-mono);
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+.ubac-metric-m {
+  font: 500 22px / 1.1 var(--ubac-font-mono);
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+.ubac-metric-s {
+  font: 500 15px / 1.2 var(--ubac-font-mono);
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}

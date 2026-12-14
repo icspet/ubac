@@ -1,0 +1,50 @@
+# Implementation Plan: Mapa 3D d'Europa amb capa de pendents
+
+**Branch**: `001-capa-pendents` | **Date**: 2026-12-14 | **Spec**: [spec.md](./spec.md)
+
+## Summary
+
+Calculem el pendent al navegador a partir de les mateixes tessel·les d'elevació que fa servir el relleu 3D. Un protocol propi de MapLibre (`ubac-slope://z/x/y`) llegeix la tessel·la Terrarium del PMTiles, la descodifica, calcula el pendent amb el mètode de Horn, el classifica i torna un PNG. La capa és una `raster` normal sobre el relleu, de manera que MapLibre la drapeja sobre el 3D sense feina extra.
+
+## Technical Context
+
+**Language/Version**: TypeScript 5.9 (strict), React 19
+**Primary Dependencies**: maplibre-gl 6, pmtiles 4
+**Storage**: localStorage per a l'estat de capes
+**Testing**: Vitest (càlcul pur), Playwright (e2e, visual, rendiment)
+**Target Platform**: navegadors moderns d'escriptori i mòbil (WebGL2)
+**Performance Goals**: < 25 ms per tessel·la de 512 px; mapa fluid a 60 fps en moure'l
+**Constraints**: sense servidor propi; pressupost de bundle 420 KB gzip
+
+## Constitution Check
+
+- I. La llegenda diu que el pendent no és risc d'allaus. ✓
+- II. Colors `risc` dels tokens; llegenda amb xifres mono. ✓
+- IV. El càlcul és una funció pura amb proves unitàries; la UI amb Playwright. ✓
+- V. Si el càlcul passa de 4 ms per tessel·la al fil principal, es mou a un Web Worker (T008). ✓
+- VI. Mapterhorn acreditat a l'atribució. ✓
+
+## Project Structure
+
+```text
+packages/map-engine/src/slope/
+├── terrarium.ts        # decode RGB → metres
+├── slope.ts            # Horn slope (degrees) over a grid, metres per pixel from lat/zoom
+├── classify.ts         # degrees → class → RGBA, using risc tokens
+├── protocol.ts         # ubac-slope:// handler: PMTiles tile → slope PNG
+└── *.test.ts
+packages/map-engine/src/layers/slope-layer.ts   # source + layer spec, add/remove helpers
+apps/web/src/ui/LayerToggle.tsx, SlopeLegend.tsx, PointReadout.tsx
+apps/web/e2e/slope.spec.ts
+```
+
+## Design notes
+
+- Mida del píxel: `40075016.686 · cos(lat) / (2^z · 512)` metres, amb la latitud del centre de la tessel·la.
+- Vores: la primera versió repeteix el píxel de la vora (pot fer costures fines). T009 ho resol llegint les tessel·les veïnes o fent servir un buffer.
+- La capa de pendent fa servir `maxzoom` de l'arxiu PMTiles; per sobre, MapLibre sobreescala.
+- Els PNG es generen amb `OffscreenCanvas.convertToBlob` quan existeix, i amb un `<canvas>` si no.
+
+## Complexity Tracking
+
+Cap desviació de la constitució.

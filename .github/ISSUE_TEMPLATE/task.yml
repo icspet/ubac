@@ -1,0 +1,15 @@
+name: Tasca del backlog
+description: One task from a spec's tasks.md (normally created by /backlog-sync)
+labels: [backlog]
+body:
+  - type: input
+    id: spec
+    attributes: { label: Spec, placeholder: specs/001-mapa-pendents/spec.md }
+    validations: { required: true }
+  - type: textarea
+    id: task
+    attributes: { label: Tasca, description: The task line from tasks.md }
+    validations: { required: true }
+  - type: textarea
+    id: criteria
+    attributes: { label: Criteris d'acceptació }
