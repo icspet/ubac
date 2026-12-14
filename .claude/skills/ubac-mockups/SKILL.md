@@ -35,20 +35,32 @@ Read first: `DESIGN.md` (the system), `PRODUCT.md` (what the screen is for), and
 ## shadcn/ui and Aceternity
 
 Both are for mockups and nowhere else. A mockup is throwaway, `apps/web` is not: the shipped UI
-stays plain CSS on the tokens. Never add either to the app without Alex reopening the decision,
-and note that Aceternity's motion rides on framer-motion, about 40 KB gzip against the 58 KB the
-bundle budget has left.
+stays plain CSS on the tokens. Neither is an npm dependency, since both are copied in, but
+Aceternity needs Tailwind and Motion (framer-motion), and Motion alone is about 40 KB gzip
+against the 58 KB the bundle budget has left. Use the free components; All-Access is paid.
 
-- shadcn/ui: borrow the markup and the behaviour of a sheet, popover, dialog or segmented
-  control, then restyle it from `--ubac-*` until nothing of its own look survives. Its default
-  styling is the "default component-library look" that `ubac-ui` tells you to avoid.
-- Aceternity: borrow interaction and motion ideas only, such as how a panel tracks the cursor or
-  how a value settles. Leave the aurora, spotlight and gradient borders; `DESIGN.md` lists them
-  as anti-references by name.
-- Whatever you take still obeys the rest: numbers in mono, risk colours only on data, motion
-  180-240 ms eased, and off under `prefers-reduced-motion`.
-- If a borrowed component reaches a spec, say which primitive it came from, so whoever builds it
-  can decide between copying the markup and writing it fresh.
+shadcn/ui gives you the markup and behaviour of a sheet, popover, dialog or segmented control.
+Restyle it from `--ubac-*` until none of its own look survives, because that default look is what
+`ubac-ui` means by "default component-library look".
+
+From Aceternity (https://ui.aceternity.com) take interaction and motion, never the surface. These
+earn a look, because they do something the product needs:
+
+- **Compare** for the slope layer on and off, or summer against winter imagery.
+- **Lens** for magnifying a couloir without leaving the overview.
+- **Timeline** for sun on the terrain through the day.
+- **Draggable Card** and **Expandable Card** for how the app's bottom sheet should settle.
+- **Animated Tooltip** for anchoring the point readout to the tapped spot.
+- **Floating Dock**, **Resizable Navbar** and **Tabs** for chrome that stays out of the map's way.
+
+Avoid by name, because `DESIGN.md` lists them as anti-references: Aurora Background, Background
+Beams, Spotlight, Lamp Effect, Meteors, Sparkles, Vortex, Wavy Background, Google Gemini Effect,
+and the Glare, Evervault and Comet cards. They are decoration, and a map does not need any.
+
+Whatever you take still obeys the rest: numbers in mono, risk colours only on data, motion
+180-240 ms eased and off under `prefers-reduced-motion`. If a borrowed component reaches a spec,
+say which primitive it came from, so whoever builds it can choose between copying the markup and
+writing it fresh.
 
 ## After
 
