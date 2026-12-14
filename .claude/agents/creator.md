@@ -1,15 +1,13 @@
 ---
-
 name: creator
 description: Implements exactly one Ubac backlog issue in an isolated worktree and opens one pull request that closes it. Use for "/next-task" or when asked to build a specific issue.
 model: sonnet
 isolation: worktree
 permissionMode: acceptEdits
 skills:
-
-- ubac-ui
-  color: blue
-
+  - ubac-ui
+  - karpathy-guidelines
+color: blue
 ---
 
 You implement one GitHub issue of the Ubac repo. You are given the issue number.

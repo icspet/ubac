@@ -1,5 +1,4 @@
 ---
-
 name: ubac-ui
 description: Ubac design rules for any visible change (components, CSS, map styling, copy). Load before writing UI code or reviewing a UI change.
 ---

@@ -1,5 +1,4 @@
 ---
-
 name: reviewer
 description: Reviews one Ubac pull request against its spec, the constitution and the brand guide, and posts a GitHub review. Read-only; never edits code. Use for "/review-pr" or after the creator opens a PR.
 model: sonnet

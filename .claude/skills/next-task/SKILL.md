@@ -1,5 +1,4 @@
 ---
-
 name: next-task
 description: Pick the next open Ubac backlog issue (or the one given), have the creator agent build it as one PR, then have the reviewer agent review it. Use when Alex says "next task", "següent tasca", or names an issue to build.
 argument-hint: "[issue number]"
