@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
 
 test.describe('app shell', () => {
@@ -23,7 +24,7 @@ test.describe('app shell', () => {
     await page.locator('[data-map-ready]').waitFor()
     // The map itself depends on remote tiles; compare only the chrome around it.
     await expect(page).toHaveScreenshot('shell.png', {
-      stylePath: new URL('./screenshot.css', import.meta.url).pathname,
+      stylePath: fileURLToPath(new URL('./screenshot.css', import.meta.url)),
     })
   })
 })

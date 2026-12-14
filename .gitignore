@@ -11,3 +11,7 @@ test-results/
 .claude/settings.local.json
 .claude/worktrees/
 graphify-out/
+
+# Playwright visual baselines: only the Linux ones (CI) are committed.
+apps/web/e2e/__screenshots__/**/*-win32.png
+apps/web/e2e/__screenshots__/**/*-darwin.png

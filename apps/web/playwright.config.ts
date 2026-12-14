@@ -9,7 +9,11 @@ export default defineConfig({
   updateSnapshots: 'missing',
   retries: ci ? 1 : 0,
   reporter: ci ? [['github'], ['html', { open: 'never' }]] : 'list',
-  snapshotPathTemplate: '{testDir}/__screenshots__/{testFilePath}/{arg}-{projectName}{ext}',
+  // Baselines are per-platform: font rendering differs between Linux, macOS and Windows.
+  // Only the Linux ones are committed (see .gitignore); CI and the update-screenshots
+  // workflow run on ubuntu-latest, so those are the reference. Local runs write their own.
+  snapshotPathTemplate:
+    '{testDir}/__screenshots__/{testFilePath}/{arg}-{projectName}-{platform}{ext}',
   expect: { toHaveScreenshot: { maxDiffPixelRatio: 0.01, animations: 'disabled' } },
   use: {
     baseURL: 'http://localhost:4173',
