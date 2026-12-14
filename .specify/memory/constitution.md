@@ -47,7 +47,7 @@ avoid new dependencies unless they remove real work, and keep each PR reviewable
   (MapLibre GL JS style, sources, layers, protocols), `packages/design-tokens`.
 - MapLibre GL JS with raster-dem terrain from PMTiles. No proprietary map SDKs.
 - Biome for lint and format, Vitest for unit tests, Playwright for e2e, visual and perf checks.
-- UI copy in Catalan first; other languages come through i18n later. Code and comments in English.
+- UI copy in English first; other languages come through i18n later. Code and comments in English.
 
 ## Workflow
 
@@ -64,4 +64,4 @@ avoid new dependencies unless they remove real work, and keep each PR reviewable
 This constitution overrides other guidance. Amend it in its own PR, with a version bump and the
 reason in the PR body. Reviews cite principles by number (for example "breaks II").
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-14 | **Last Amended**: 2026-12-14
+**Version**: 1.1.0 | **Ratified**: 2026-12-14 | **Last Amended**: 2026-12-14
