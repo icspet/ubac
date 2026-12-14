@@ -9,8 +9,17 @@ export default defineConfig({
   updateSnapshots: 'missing',
   retries: ci ? 1 : 0,
   reporter: ci ? [['github'], ['html', { open: 'never' }]] : 'list',
-  snapshotPathTemplate: '{testDir}/__screenshots__/{testFilePath}/{arg}-{projectName}{ext}',
-  expect: { toHaveScreenshot: { maxDiffPixelRatio: 0.01, animations: 'disabled' } },
+  // Baselines are per-platform: font rendering differs between Linux, macOS and Windows.
+  // Only the Linux ones are committed (see .gitignore); CI and the update-screenshots
+  // workflow run on ubuntu-latest, so those are the reference. Local runs write their own.
+  snapshotPathTemplate:
+    '{testDir}/__screenshots__/{testFilePath}/{arg}-{projectName}-{platform}{ext}',
+  // 15 s, not the default 5: regenerating a baseline needs two identical screenshots in a row,
+  // and a cold CI runner takes longer than that to settle.
+  expect: {
+    timeout: 15_000,
+    toHaveScreenshot: { maxDiffPixelRatio: 0.01, animations: 'disabled' },
+  },
   use: {
     baseURL: 'http://localhost:4173',
     trace: 'retain-on-failure',

@@ -2,3 +2,13 @@
 canvas.maplibregl-canvas {
   visibility: hidden;
 }
+
+/*
+ * And the attribution: MapLibre fills it as each source loads, so on a cold
+ * network the page never holds still long enough for Playwright to write a new
+ * baseline. The chrome is what this test compares; attribution is asserted as
+ * text, not as pixels.
+ */
+.maplibregl-ctrl-attrib {
+  visibility: hidden;
+}
