@@ -16,7 +16,7 @@ slop checks. These rules win over any of them. The rules that matter most in cod
 - Chrome floats over the map on glass surfaces (`.surface` pattern in `app.css`). Touch targets
   at least 48 px. Respect safe-area insets.
 - Motion: short, eased (`cubic-bezier(0.2, 0.8, 0.2, 1)`), and off under `prefers-reduced-motion`.
-- Copy: Catalan, sentence case, a calm expert guide. Data before adjectives. No emoji, no
+- Copy: English, sentence case, a calm expert guide. Data before adjectives. No emoji, no
   exclamation marks, never "safe" or "segur" about terrain.
 - Avoid: default component-library looks, decorative gradients, purple-blue AI gradients, card
   grids, centred hero layouts, generic icons where a number would say more.

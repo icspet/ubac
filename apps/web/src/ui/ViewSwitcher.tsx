@@ -1,8 +1,8 @@
 import type { ViewName } from '@ubac/map-engine'
 
 const options: { id: ViewName; label: string }[] = [
-  { id: 'europe', label: 'Europa' },
-  { id: 'pirineus', label: 'Pirineus' },
+  { id: 'europe', label: 'Europe' },
+  { id: 'pirineus', label: 'Pyrenees' },
   { id: 'chamonix', label: 'Chamonix' },
 ]
 
@@ -14,7 +14,7 @@ interface Props {
 export function ViewSwitcher({ value, onChange }: Props) {
   return (
     <fieldset className="segmented">
-      <legend className="visually-hidden">Zona</legend>
+      <legend className="visually-hidden">Area</legend>
       {options.map((option) => (
         <label key={option.id} className="segmented__item">
           <input
