@@ -24,7 +24,7 @@ Context: `PRODUCT.md` (who it is for, what makes it different), `DESIGN.md` (des
 ## Rules
 
 - One issue, one branch (`NNN-short-name`), one PR that says `Closes #N`. Keep PRs small.
-- UI copy is Catalan. Code, comments and commit messages are English, imperative mood.
+- UI copy is English. Code, comments and commit messages are English, imperative mood.
 - Visual change: update baselines with the `update-screenshots` workflow, never by hand.
 - Never write copy that says or implies a slope is safe (constitution I).
 - New dependency, new data source or a raised budget: say why in the PR body.

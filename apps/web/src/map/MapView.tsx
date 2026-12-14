@@ -50,5 +50,5 @@ export function MapView({ view }: Props) {
     map.current?.flyTo({ ...views[view], duration: 2400, essential: true })
   }, [view])
 
-  return <section ref={container} className="map" aria-label="Mapa 3D" />
+  return <section ref={container} className="map" aria-label="3D map" />
 }
