@@ -29,6 +29,8 @@ Context: `PRODUCT.md` (who it is for, what makes it different), `DESIGN.md` (des
 - Never write copy that says or implies a slope is safe (constitution I).
 - New dependency, new data source or a raised budget: say why in the PR body.
 - Talk to Alex in Catalan.
+- All text (UI, docs, specs, issues, commits, PRs) follows `.claude/skills/ubac-writing`: no
+  middle-dot separators, no em dashes, no emoji, no stock AI phrasing. `pnpm lint` checks it.
 
 ## Agents
 

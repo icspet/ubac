@@ -1,7 +1,7 @@
 /**
  * Elevation data. Mapterhorn: open terrain tiles (Copernicus GLO-30 with national LiDAR
  * where available), Terrarium encoding, 512 px tiles, served as a static PMTiles archive.
- * https://mapterhorn.com — attribution is required.
+ * https://mapterhorn.com. Attribution is required.
  */
 export const MAPTERHORN_PLANET = 'https://download.mapterhorn.com/planet.pmtiles'
 

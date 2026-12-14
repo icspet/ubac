@@ -40,7 +40,7 @@ apps/web/e2e/slope.spec.ts
 
 ## Design notes
 
-- Mida del píxel: `40075016.686 · cos(lat) / (2^z · 512)` metres, amb la latitud del centre de la tessel·la.
+- Mida del píxel: `40075016.686 × cos(lat) / (2^z × 512)` metres, amb la latitud del centre de la tessel·la.
 - Vores: la primera versió repeteix el píxel de la vora (pot fer costures fines). T009 ho resol llegint les tessel·les veïnes o fent servir un buffer.
 - La capa de pendent fa servir `maxzoom` de l'arxiu PMTiles; per sobre, MapLibre sobreescala.
 - Els PNG es generen amb `OffscreenCanvas.convertToBlob` quan existeix, i amb un `<canvas>` si no.

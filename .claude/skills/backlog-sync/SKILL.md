@@ -15,7 +15,7 @@ Create one GitHub issue per unchecked task in a feature's `tasks.md`.
 4. Skip tasks that already have an issue: `gh issue list --label "spec:NNN" --state all --search
    "TNNN in:title" --json number`.
 5. Create the issue with `gh issue create`:
-   - Title: `TNNN · <description without file paths>` (keep under 80 characters).
+   - Title: `TNNN: <description without file paths>` (keep under 80 characters).
    - Labels: `backlog`, `spec:NNN`, the story label, and `ready` when the task has no unfinished
      earlier dependency in its phase (Setup and Foundational phases block user stories).
    - Body: link to `specs/NNN-name/spec.md` and `tasks.md`, the full task line, the acceptance

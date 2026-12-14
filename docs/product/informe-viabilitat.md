@@ -2,7 +2,7 @@
 
 # Una alternativa a FATMAP: viabilitat, dades i producte
 
-Dec 14, 2026 · @Alex
+14 de desembre de 2026, Alex
 
 ## Resum
 
@@ -83,7 +83,7 @@ Amb dades obertes es cobreix gairebé tot per a Catalunya i el Pirineu; el punt 
 | Camins, refugis, pistes, cims | OpenStreetMap | Vectorial | ODbL | Sí; les dades derivades han de quedar obertes |
 | Butlletí d'allaus | ICGC (Pirineu català) i [EAWS en format CAAML v6](https://avalanche.report/bulletins/2026-02-25/2026-02-25_EUREGIO_en_CAAMLv6.xml) (Alps) | Per zona | Varia per servei | Cal demanar-ho a cada servei |
 | Meteo i neu | Open-Meteo, AEMET, Meteocat, cobertura de neu de Copernicus | Varia | Varia (Open-Meteo és gratuït només per a ús no comercial, aproximat) | Varia |
-| Rutes curades | Pròpies o de la comunitat | — | Teves | El valor real del producte |
+| Rutes curades | Pròpies o de la comunitat | No aplica | Teves | El valor real del producte |
 
 **Pendent i orientació:** no cal cap proveïdor. Es calculen del relleu, al navegador amb un shader o prèviament com a raster. És la capa més valuosa per a l'esquí de muntanya i és gratis.
 

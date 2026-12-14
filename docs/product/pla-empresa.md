@@ -2,7 +2,7 @@
 
 # Pla d'empresa: mapa 3D de freeride i skimo
 
-Dec 14, 2026 · @Alex
+14 de desembre de 2026, Alex
 
 ## Resum
 
@@ -27,7 +27,7 @@ Des que FATMAP va tancar l'octubre de 2024, cap app ofereix alhora un 3D web flu
 
 El lloc a ocupar és el d'especialista europeu en freeride i skimo amb la millor experiència visual: més enfocat que PeakVisor o Strava, i més polit que CalTopo. Outmap és el competidor directe en aquest espai; la diferència que proposem és la funció de condicions per pala.
 
-*Diagram: El lloc lliure és especialista i amb un 3D excel·lent (posicionament · focus en fora pista × qualitat 3D i disseny)*
+*Diagram: El lloc lliure és especialista i amb un 3D excel·lent (posicionament: focus en fora pista × qualitat 3D i disseny)*
 
 Les posicions són una valoració qualitativa a partir de [la comparativa de Matt Ruta](https://mattruta.com/2024/12/07/replacing-fatmap/) i de [la pàgina d'onX](https://www.onxmaps.com/insights/fatmap-alternatives), no una mesura.
 
@@ -149,7 +149,7 @@ Claude Pro (20 $/mes) inclou Claude Code i és suficient per fer el projecte a t
 
 El backlog es genera a partir de les specs: cada tasca de `tasks.md` es converteix en una issue de GitHub dins d'un tauler (GitHub Projects). Un agent creador agafa la issue i obre una PR; un agent revisor amb Sonnet la revisa contra la spec; tu només fas el merge.
 
-*Diagram: Cada tasca passa per un creador i un revisor abans del teu merge (flux de treball · de la spec al merge, amb un bucle de revisió)*
+*Diagram: Cada tasca passa per un creador i un revisor abans del teu merge (flux de treball: de la spec al merge, amb un bucle de revisió)*
 
 | Rol | Model | Què fa | Eines |
 | --- | --- | --- | --- |
@@ -164,7 +164,7 @@ Això es configura amb subagents de Claude Code a `.claude/agents/`, que accepte
 
 Amb unes 5 hores per setmana i Claude Pro, el realista és una beta web en uns 12 mesos (temporada 2027–28) i un producte final en uns 24 mesos (temporada 2028–29). La clau és la temporada d'esquí: cada hivern es prova a la neu el que s'ha construït l'estiu anterior. Per arribar-hi, el producte final és web amb mode offline (PWA) i l'app nativa queda per després.
 
-*Diagram: Beta web en 12 mesos i producte final en 24, al ritme de les temporades (roadmap · 6 fases, 3 portes, gener a desembre de 2027)*
+*Diagram: Beta web en 12 mesos i producte final en 24, al ritme de les temporades (roadmap: 6 fases, 3 portes, gener a desembre de 2027)*
 
 Les durades són una estimació meva, no una dada. Amb 5 hores setmanals, cada fase ha de ser petita i acabar amb alguna cosa visible; si una fase s'allarga, es retalla abast, no la data de la temporada.
 

@@ -1,4 +1,4 @@
-# Ubac · Product
+# Ubac: product
 
 Read this before designing or building anything user-facing. Full context:
 `docs/product/pla-empresa.md` (business plan) and `docs/product/informe-viabilitat.md`
