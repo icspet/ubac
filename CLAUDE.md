@@ -35,7 +35,8 @@ Context: `PRODUCT.md` (who it is for, what makes it different), `DESIGN.md` (des
 ## Agents
 
 - `creator` implements one backlog issue. `reviewer` (Sonnet, read-only) reviews one PR.
-- Skills: `/next-task`, `/review-pr`, `/backlog-sync`, `/ubac-ui`, plus Spec Kit `/speckit-*`.
+- Skills: `/next-task`, `/review-pr`, `/backlog-sync`, `/ubac-ui`, `/ubac-mockups`, plus Spec
+  Kit `/speckit-*`.
 - `karpathy-guidelines` applies to all code: think first, simplest change, surgical diffs,
   verifiable goals. Preloaded in `creator` and `reviewer`.
 - `architecture-designer` for system design and ADRs (write them in `docs/adr/NNNN-title.md`).

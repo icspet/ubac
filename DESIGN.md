@@ -51,6 +51,12 @@ Short and physical: 180–240 ms for UI, eased `cubic-bezier(0.2, 0.8, 0.2, 1)`;
 - Brand chip (top left), view switcher (segmented control, bottom centre), MapLibre controls
   restyled to the glass surface. See `apps/web/src/app.css`.
 
+## Mockups
+
+Before building a screen, mock it up: `/ubac-mockups` makes a design canvas from these tokens and
+the brand assets, one artboard per screen and state, at 1440 and 390. The inventory of screens and
+the showcase zones live in `.claude/skills/ubac-mockups/references/`.
+
 ## Voice
 
 Catalan, calm, short. Data before adjectives. No emoji, no exclamation marks, no «Ups!», never
