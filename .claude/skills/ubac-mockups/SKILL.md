@@ -32,6 +32,24 @@ Read first: `DESIGN.md` (the system), `PRODUCT.md` (what the screen is for), and
   `ubac-writing` for anything longer than a label.
 - Show the honest state too: loading, no bulletin for this zone, data older than today.
 
+## shadcn/ui and Aceternity
+
+Both are for mockups and nowhere else. A mockup is throwaway, `apps/web` is not: the shipped UI
+stays plain CSS on the tokens. Never add either to the app without Alex reopening the decision,
+and note that Aceternity's motion rides on framer-motion, about 40 KB gzip against the 58 KB the
+bundle budget has left.
+
+- shadcn/ui: borrow the markup and the behaviour of a sheet, popover, dialog or segmented
+  control, then restyle it from `--ubac-*` until nothing of its own look survives. Its default
+  styling is the "default component-library look" that `ubac-ui` tells you to avoid.
+- Aceternity: borrow interaction and motion ideas only, such as how a panel tracks the cursor or
+  how a value settles. Leave the aurora, spotlight and gradient borders; `DESIGN.md` lists them
+  as anti-references by name.
+- Whatever you take still obeys the rest: numbers in mono, risk colours only on data, motion
+  180-240 ms eased, and off under `prefers-reduced-motion`.
+- If a borrowed component reaches a spec, say which primitive it came from, so whoever builds it
+  can decide between copying the markup and writing it fresh.
+
 ## After
 
 Say which decision the mockup settles and what it leaves open. If it settles a layout, the
