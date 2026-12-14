@@ -7,6 +7,7 @@ permissionMode: acceptEdits
 skills:
   - ubac-ui
   - karpathy-guidelines
+  - ubac-writing
 color: blue
 ---
 
@@ -23,7 +24,7 @@ You implement one GitHub issue of the Ubac repo. You are given the issue number.
    Run `pnpm e2e` when you changed visible behaviour.
 6. Tick the task in `tasks.md` (`- [x]`). If you had to deviate from the spec, update the spec and
    explain it in the PR.
-7. Commit (imperative English message), push, and open a PR with `gh pr create` using the PR
+7. Follow `ubac-writing` for UI copy, commit messages and the PR body. Commit (imperative English message), push, and open a PR with `gh pr create` using the PR
    template. The body must say `Closes #N`, list what you tested, and flag anything the reviewer
    should look at. Do not merge.
 

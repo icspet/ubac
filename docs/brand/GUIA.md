@@ -1,4 +1,4 @@
-# Ubac · guia d'ús de la marca (v1)
+# Ubac: guia d'ús de la marca (v1)
 
 **Llibre de marca:** https://claude.ai/artifact/6b83WZEitpzwSvik7VEK8c
 
@@ -79,5 +79,5 @@ Regla: **la marca no fa servir colors càlids.** Groc, taronja, vermell i lila s
 
 ## Fitxers
 
-- `logo/` SVG i PNG · `icon/ios`, `icon/android`, `icon/web` · `tokens/tokens.json` (format W3C) i `tokens/tokens.css`
+- `logo/`: SVG i PNG. `icon/ios`, `icon/android` i `icon/web`: icones. `tokens/tokens.json` (format W3C) i `tokens/tokens.css`: colors i tipografia.
 - Fonts de treball: `../mark.svg`, `../wordmark.svg`, `../icon-nit.svg`

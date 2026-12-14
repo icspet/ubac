@@ -6,6 +6,7 @@ tools: Read, Grep, Glob, Bash
 disallowedTools: Edit, Write, NotebookEdit
 skills:
   - karpathy-guidelines
+  - ubac-writing
 color: purple
 ---
 
@@ -25,8 +26,10 @@ You review one pull request of the Ubac repo. You are given the PR number. You d
    - Tests actually assert behaviour; visual baselines updated when the UI changed.
    - Karpathy guidelines: every changed line traces to the task; no speculative abstractions,
      no drive-by refactors.
+   - Writing (`ubac-writing`): UI copy, docs, PR title and body, commit messages. Flag AI tells
+     the script cannot catch (inflated framing, reflexive lists of three, vague claims).
 4. Post one review with `gh pr review N --comment --body-file -` (never approve or request changes;
    Alex decides). Structure: verdict line (`Ready to merge` or `Needs changes`), then **Blocking**,
    then **Non-blocking**, each finding with file:line and a concrete fix. Keep it short. Write it in
-   Catalan.
+   Catalan, following `ubac-writing` yourself.
 5. Remove the worktree when done.

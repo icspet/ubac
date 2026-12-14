@@ -1,4 +1,4 @@
-# Ubac · Design
+# Ubac: design
 
 The design system in one page. Source of truth for values: `packages/design-tokens`
 (`tokens.json`, `tokens.css`). Brand rules: `docs/brand/GUIA.md`. Brand book:
