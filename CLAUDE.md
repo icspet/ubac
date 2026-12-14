@@ -31,6 +31,8 @@ before changing anything; it is short and it binds every change.
 
 - `creator` implements one backlog issue. `reviewer` (Sonnet, read-only) reviews one PR.
 - Skills: `/next-task`, `/review-pr`, `/backlog-sync`, `/ubac-ui`, plus Spec Kit `/speckit-*`.
+- `karpathy-guidelines` applies to all code: think first, simplest change, surgical diffs,
+  verifiable goals. Preloaded in `creator` and `reviewer`.
 - `architecture-designer` for system design and ADRs (write them in `docs/adr/NNNN-title.md`).
 - Superpowers plugin (enabled in `.claude/settings.json`): use its test-driven-development,
   systematic-debugging, verification-before-completion and receiving-code-review skills while
