@@ -14,7 +14,12 @@ export default defineConfig({
   // workflow run on ubuntu-latest, so those are the reference. Local runs write their own.
   snapshotPathTemplate:
     '{testDir}/__screenshots__/{testFilePath}/{arg}-{projectName}-{platform}{ext}',
-  expect: { toHaveScreenshot: { maxDiffPixelRatio: 0.01, animations: 'disabled' } },
+  // 15 s, not the default 5: regenerating a baseline needs two identical screenshots in a row,
+  // and a cold CI runner takes longer than that to settle.
+  expect: {
+    timeout: 15_000,
+    toHaveScreenshot: { maxDiffPixelRatio: 0.01, animations: 'disabled' },
+  },
   use: {
     baseURL: 'http://localhost:4173',
     trace: 'retain-on-failure',
