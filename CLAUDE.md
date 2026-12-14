@@ -3,12 +3,15 @@
 3D mountain map for freeride and ski touring in Europe. Read `.specify/memory/constitution.md`
 before changing anything; it is short and it binds every change.
 
+Context: `PRODUCT.md` (who it is for, what makes it different), `DESIGN.md` (design system),
+`docs/product/` (business plan, research report), `docs/brand/` (brand guide, logos, icons).
+
 ## Commands
 
 - `pnpm dev` runs the web app at http://localhost:5173
 - `pnpm check` runs lint, types and unit tests. Run it before every commit.
 - `pnpm e2e` runs Playwright (e2e, visual baselines, perf). `pnpm perf:budget` after `pnpm build`.
-- `pnpm format` fixes formatting.
+- `pnpm format` fixes formatting. Python (data scripts): `uvx ruff check --fix . && uvx ruff format .`
 
 ## Layout
 
@@ -39,5 +42,10 @@ before changing anything; it is short and it binds every change.
   building. For deciding what to build and planning, Spec Kit wins: do not write superpowers
   plans or brainstorm docs in place of `specs/`. Our `creator` and `reviewer` agents replace its
   subagent-driven-development and requesting-code-review flows.
+- Design plugins (enabled in `.claude/settings.json`): impeccable, frontend-design, apple-design
+  (HIG review), emil (motion and gestures), antislop (UI, copy and code slop). They read
+  `PRODUCT.md` and `DESIGN.md`. Order of authority when they disagree: constitution, then
+  `docs/brand/GUIA.md` and `DESIGN.md`, then `ubac-ui`, then the plugins. Never let a plugin
+  rewrite `DESIGN.md` or the tokens without Alex asking.
 - Graphify (optional, per machine): if `graphify-out/` exists, query the graph before searching
   files. Not committed.

@@ -1,0 +1,57 @@
+# Ubac · Design
+
+The design system in one page. Source of truth for values: `packages/design-tokens`
+(`tokens.json`, `tokens.css`). Brand rules: `docs/brand/GUIA.md`. Brand book:
+https://claude.ai/artifact/6b83WZEitpzwSvik7VEK8c. Logos: `docs/brand/logo/`.
+
+## Personality
+
+A guide you trust: precise, calm, honest about risk. Night mountain, not tech startup.
+Reference for finish: Flighty (dense real data, quiet chrome, confident type).
+Anti-references: generic SaaS dashboards, purple-blue gradients, emoji, card grids, playful
+illustrations, "epic" outdoor-brand shouting.
+
+## Colour: Nit polar
+
+| Role | Token | Value |
+|---|---|---|
+| Background (dark, default) | `--ubac-nit` / grafit 950 | #0E0F12 |
+| Background (light) | `--ubac-neu` / grafit 50 | #F5F5F2 |
+| Panels | `--ubac-boira` / grafit 100, or grafit 900 on dark | #E8E8E5 / #191A1D |
+| Surfaces, dividers | grafit 700–800 | #3A3F4A / #292E37 |
+| Lines and controls only | `--ubac-accent` (blau 400 dark, 600 light) | #7C93FF / #4B5BD7 |
+| Slope and avalanche data only | `risc` 30 / 35 / 40 / 45 | #F2D33B / #F29A2E / #E5482F / #9B3FB5 |
+
+- The brand uses no warm colours. Yellow, orange, red and purple mean data, never decoration or
+  UI alerts.
+- Text on light: grafit 600 or darker. Text on dark: grafit 400 or lighter.
+- The map is the hero. Chrome floats on glass (grafit 900 at about 78 %, 18 px blur, hairline
+  border) and never covers more of the map than it must.
+
+## Type
+
+Atkinson Hyperlegible Next (text) and Atkinson Hyperlegible Mono (every number, tabular figures),
+self-hosted. Scale: display 56, title 40 / 28 / 21, body 17, small 15, label 13 (minimum),
+metric 40 / 22 / 15 mono. Sentence case, never small caps or letter-spaced labels.
+
+## Shape, space, touch
+
+- Radius: chips 12 px, sheets 28 px. Touch targets at least 48 px. Respect safe-area insets.
+- Routes: 4.5 px line on an 8 px casing.
+- 4 px spacing grid; generous space around the map chrome, dense inside data cards.
+
+## Motion
+
+Short and physical: 180–240 ms for UI, eased `cubic-bezier(0.2, 0.8, 0.2, 1)`; camera moves
+2–2.5 s. Sheets and popovers grow from their trigger. Everything respects
+`prefers-reduced-motion`.
+
+## Components so far
+
+- Brand chip (top left), view switcher (segmented control, bottom centre), MapLibre controls
+  restyled to the glass surface. See `apps/web/src/app.css`.
+
+## Voice
+
+Catalan, calm, short. Data before adjectives. No emoji, no exclamation marks, no «Ups!», never
+«segur» or «sense risc» about terrain.
