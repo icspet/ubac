@@ -7,7 +7,7 @@ test.describe('app shell', () => {
     page.on('pageerror', (error) => errors.push(error.message))
 
     await page.goto('/')
-    await expect(page.getByRole('region', { name: 'Mapa 3D' })).toBeVisible()
+    await expect(page.getByRole('region', { name: '3D map' })).toBeVisible()
     await expect(page.locator('canvas.maplibregl-canvas')).toBeVisible()
     await page.locator('[data-map-ready]').waitFor()
     expect(errors).toEqual([])
@@ -15,8 +15,8 @@ test.describe('app shell', () => {
 
   test('switches zone from the segmented control', async ({ page }) => {
     await page.goto('/')
-    await page.getByRole('radio', { name: 'Pirineus' }).check({ force: true })
-    await expect(page.getByRole('radio', { name: 'Pirineus' })).toBeChecked()
+    await page.getByRole('radio', { name: 'Pyrenees' }).check({ force: true })
+    await expect(page.getByRole('radio', { name: 'Pyrenees' })).toBeChecked()
   })
 
   test('chrome matches the visual baseline', async ({ page }) => {

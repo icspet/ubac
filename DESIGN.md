@@ -59,5 +59,5 @@ the showcase zones live in `.claude/skills/ubac-mockups/references/`.
 
 ## Voice
 
-Catalan, calm, short. Data before adjectives. No emoji, no exclamation marks, no «Ups!», never
-«segur» or «sense risc» about terrain.
+English, calm, short. Data before adjectives. No emoji, no exclamation marks, no "Oops!", never
+"safe" or "no risk" about terrain.
