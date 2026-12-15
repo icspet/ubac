@@ -1,0 +1,28 @@
+name: PR text
+
+# The writing rules apply to a PR title and body too. This is its own workflow
+# because it reads them from the event payload: it has to run again when the
+# description is edited, and CI must not, since that would cancel a run in
+# flight and repeat the whole suite over a typo.
+on:
+  pull_request:
+    types: [opened, edited, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Title and description
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - env:
+          PR_TEXT: |
+            ${{ github.event.pull_request.title }}
+            ${{ github.event.pull_request.body }}
+        run: printf '%s' "$PR_TEXT" | node scripts/check-writing.mjs --stdin
