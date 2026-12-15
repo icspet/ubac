@@ -37,6 +37,9 @@
   --ubac-font-mono: "Atkinson Hyperlegible Mono", ui-monospace, monospace;
   --ubac-radius-chip: 12px;
   --ubac-radius-sheet: 28px;
+  /* Every rounded corner is a squircle. Browsers without corner-shape fall back
+     to a plain circular arc, which is the old look, so no fallback is needed. */
+  --ubac-corner: squircle;
   --ubac-route-width: 4.5px;
   --ubac-route-casing: 8px;
   --ubac-touch: 48px;
