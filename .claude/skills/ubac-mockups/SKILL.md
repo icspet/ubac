@@ -28,6 +28,8 @@ Read first: `DESIGN.md` (the system), `PRODUCT.md` (what the screen is for), and
 - Both themes and both widths. Every screen gets 1440 and 390; the 390 one is not an afterthought.
 - Glass chrome over terrain, never a solid panel over a flat background. Keep the map the hero.
 - Risk colours (`--ubac-risc-*`) only on slope and avalanche data. Chrome stays neutral.
+- Corners carry `corner-shape: squircle` beside the radius, as `DESIGN.md` says, but capsules
+  and circles do not: a toggle, a knob, a grabber or a pill keeps its arc.
 - Copy in the product voice: short, English, data before adjectives, no promise of safety. Load
   `ubac-writing` for anything longer than a label.
 - Show the honest state too: loading, no bulletin for this zone, data older than today.

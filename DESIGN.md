@@ -37,6 +37,13 @@ metric 40 / 22 / 15 mono. Sentence case, never small caps or letter-spaced label
 ## Shape, space, touch
 
 - Radius: chips 12 px, sheets 28 px. Touch targets at least 48 px. Respect safe-area insets.
+- Corners are squircles: `corner-shape: var(--ubac-corner)` alongside the radius. The curvature
+  eases into the straight edge instead of meeting it at a tangent, which is what keeps a dense
+  panel from reading as a web card. Browsers without `corner-shape` draw the plain arc, so
+  nothing breaks and no fallback is needed.
+- Not on capsules and circles. Where the radius is half the shorter side or more, the shape has
+  no corner left to soften: toggles, their knobs, pills, sheet grabbers, legend bars and the home
+  indicator stay circular. A squircle there only flattens the ends and reads as a mistake.
 - Routes: 4.5 px line on an 8 px casing.
 - 4 px spacing grid; generous space around the map chrome, dense inside data cards.
 
