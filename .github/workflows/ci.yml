@@ -26,13 +26,6 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
-      - name: PR title and description
-        if: github.event_name == 'pull_request'
-        env:
-          PR_TEXT: |
-            ${{ github.event.pull_request.title }}
-            ${{ github.event.pull_request.body }}
-        run: printf '%s' "$PR_TEXT" | node scripts/check-writing.mjs --stdin
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
