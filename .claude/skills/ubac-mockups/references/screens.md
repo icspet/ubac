@@ -17,6 +17,9 @@ that is where contrast breaks.
 
 ## Inventory
 
+The canvas that holds them: https://claude.ai/artifact/JjoWKRGsKyiifEyHCwM3PH. Read it before
+mocking up anything here again, so a second pass builds on the first instead of restarting it.
+
 | # | Screen | Status | What it has to show |
 |---|---|---|---|
 | 1 | Map, zone overview | Built | Brand chip top left, zone switcher bottom centre, MapLibre zoom and attribution. Terrain pitched, no data layers. |
@@ -26,6 +29,10 @@ that is where contrast breaks.
 | 5 | Conditions per slope | Planned (flagship) | Per slope: today's danger from the EAWS bulletin by problem type, expected snow quality, each with source and date, and a link to the official bulletin. |
 | 6 | Landing page | Planned | One terrain hero, the tagline, what it does, who it is for. No card grid, no pricing table yet. |
 | 7 | Offline area | Planned (app) | Pick an area, size in MB, progress, what works offline and what does not. |
+
+All seven are mocked up, nine artboards: the four map screens and the route at 1440, three app
+screens at 390, and the landing page as a fluid page. What they settled, and what they left open,
+is written on the canvas as notes rather than repeated here.
 
 ## Zones
 
