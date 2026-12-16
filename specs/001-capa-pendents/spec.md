@@ -56,7 +56,7 @@ En tocar o passar el ratolí per un punt, una fitxa petita mostra l'altitud (m) 
 - **FR-003**: La capa MUST pintar quatre classes: 30–35°, 35–40°, 40–45° i ≥45°, amb els colors `risc` de `@ubac/design-tokens`. Per sota de 30° no es pinta res.
 - **FR-004**: L'usuari MUST poder activar i desactivar la capa amb un control accessible (teclat, lector de pantalla, 48 px).
 - **FR-005**: El sistema MUST recordar l'estat de la capa entre sessions (localStorage).
-- **FR-006**: La llegenda MUST indicar la font (Mapterhorn) i el text "El pendent no indica el risc d'allaus."
+- **FR-006**: La llegenda MUST indicar la font (Mapterhorn) i el text "Slope is not avalanche danger."
 - **FR-007**: En tocar un punt, el sistema MUST mostrar altitud i pendent (US2).
 
 ### Key Entities
