@@ -15,7 +15,7 @@ Each task is one GitHub issue and one PR.
 
 ## Phase 2: Foundational
 
-- [ ] T002 [P] Pure slope maths: Terrarium decoding, metres per pixel by latitude and zoom, Horn slope in degrees over a grid, with unit tests (`packages/map-engine/src/slope/terrarium.ts`, `slope.ts`)
+- [x] T002 [P] Pure slope maths: Terrarium decoding, metres per pixel by latitude and zoom, Horn slope in degrees over a grid, with unit tests (`packages/map-engine/src/slope/terrarium.ts`, `slope.ts`)
 - [ ] T003 [P] Slope classes and colours: degrees to class (<30, 30–35, 35–40, 40–45, ≥45) to RGBA from `risc` tokens, with unit tests (`packages/map-engine/src/slope/classify.ts`)
 - [ ] T004 Slope tile protocol `ubac-slope://` that reads the DEM tile from PMTiles, computes and returns a PNG; unit test with a fixture tile (`packages/map-engine/src/slope/protocol.ts`)
 
