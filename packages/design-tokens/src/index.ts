@@ -17,17 +17,17 @@ export const grafit = {
 } as const
 
 export const blau = {
-  50: '#ECF1FF',
-  100: '#DAE3FF',
-  200: '#BCCBFF',
-  300: '#9AAFFF',
-  400: '#7C93FF',
-  500: '#657AEB',
-  600: '#4B5BD7',
-  700: '#3946B1',
-  800: '#2A3388',
-  900: '#1B2261',
-  950: '#0F153F',
+  50: '#EBF4FF',
+  100: '#D6E8FF',
+  200: '#B2D4FF',
+  300: '#88BCFF',
+  400: '#5CA4FF',
+  500: '#3B89F0',
+  600: '#1E6FD2',
+  700: '#1557A6',
+  800: '#104280',
+  900: '#0B2D57',
+  950: '#071C36',
 } as const
 
 /** Slope classes. Warm colours are reserved for slope and avalanche data only. Provisional. */
