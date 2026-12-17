@@ -22,7 +22,7 @@ export interface DecodedImage {
 
 /** Everything that touches the network or the browser, injected so the core stays pure. */
 export interface SlopeTileDeps {
-  /** Raw DEM tile bytes (a PNG), or undefined when the archive has no such tile. */
+  /** Raw DEM tile bytes (Terrarium WebP or PNG), or undefined when the archive has no such tile. */
   getTile: (tile: TileId, signal?: AbortSignal) => Promise<ArrayBuffer | undefined>
   decodeImage: (bytes: ArrayBuffer) => Promise<DecodedImage>
   encodePng: (rgba: Uint8ClampedArray, width: number, height: number) => Promise<ArrayBuffer>
@@ -32,7 +32,9 @@ export interface SlopeTileDeps {
 export function parseSlopeUrl(url: string): TileId {
   const m = /^ubac-slope:\/\/(\d+)\/(\d+)\/(\d+)$/.exec(url)
   if (!m) throw new Error(`Expected ubac-slope://z/x/y, got ${url}`)
-  return { z: Number(m[1]), x: Number(m[2]), y: Number(m[3]) }
+  const [z, x, y] = [Number(m[1]), Number(m[2]), Number(m[3])]
+  if (x >= 2 ** z || y >= 2 ** z) throw new Error(`Tile ${x}/${y} is outside zoom ${z}`)
+  return { z, x, y }
 }
 
 /** Latitude of the middle of a Web Mercator tile row, clamped so cos(lat) never reaches 0. */
@@ -53,6 +55,7 @@ export async function slopeTilePng(
     return deps.encodePng(new Uint8ClampedArray(TILE_SIZE * TILE_SIZE * 4), TILE_SIZE, TILE_SIZE)
   }
   const { data, width, height } = await deps.decodeImage(bytes)
+  signal?.throwIfAborted()
   const cell = metersPerPixel(tileCentreLatitude(tile.z, tile.y), tile.z)
   const slope = slopeDegrees(decodeTerrariumTile(data), width, height, cell)
   const rgba = new Uint8ClampedArray(slope.length * 4)
@@ -60,8 +63,14 @@ export async function slopeTilePng(
   return deps.encodePng(rgba, width, height)
 }
 
+// Elevation lives in the RGB values, so the browser must not colour-manage or premultiply them.
+// Browsers that add fingerprinting noise to getImageData (Brave, Firefox with
+// resistFingerprinting) will corrupt elevation here.
 async function decodeImage(bytes: ArrayBuffer): Promise<DecodedImage> {
-  const bitmap = await createImageBitmap(new Blob([bytes]), { colorSpaceConversion: 'none' })
+  const bitmap = await createImageBitmap(new Blob([bytes]), {
+    colorSpaceConversion: 'none',
+    premultiplyAlpha: 'none',
+  })
   const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
   const ctx = canvas.getContext('2d', { willReadFrequently: true })
   if (!ctx) throw new Error('2D canvas is not available')
@@ -75,13 +84,17 @@ async function encodePng(rgba: Uint8ClampedArray, width: number, height: number)
   const image = new ImageData(new Uint8ClampedArray(rgba), width, height)
   if (typeof OffscreenCanvas !== 'undefined') {
     const canvas = new OffscreenCanvas(width, height)
-    canvas.getContext('2d')?.putImageData(image, 0, 0)
+    const ctx = canvas.getContext('2d')
+    if (!ctx) throw new Error('2D canvas is not available')
+    ctx.putImageData(image, 0, 0)
     return (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer()
   }
   const canvas = document.createElement('canvas')
   canvas.width = width
   canvas.height = height
-  canvas.getContext('2d')?.putImageData(image, 0, 0)
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('2D canvas is not available')
+  ctx.putImageData(image, 0, 0)
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
   if (!blob) throw new Error('PNG encoding failed')
   return blob.arrayBuffer()

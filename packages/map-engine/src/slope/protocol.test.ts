@@ -44,6 +44,7 @@ describe('parseSlopeUrl', () => {
   it('rejects other shapes', () => {
     expect(() => parseSlopeUrl('ubac-slope://12/2051')).toThrow()
     expect(() => parseSlopeUrl('pmtiles://12/2051/1496')).toThrow()
+    expect(() => parseSlopeUrl('ubac-slope://2/4/0')).toThrow()
   })
 })
 
@@ -57,8 +58,8 @@ describe('tileCentreLatitude', () => {
     expect(tileCentreLatitude(1, 1)).toBeCloseTo(-66.51, 1)
   })
 
-  it('stays below the pole on the top row of a deep zoom', () => {
-    expect(tileCentreLatitude(20, 0)).toBeLessThan(85.0512)
+  it('clamps the top row of a deep zoom to the Web Mercator limit', () => {
+    expect(tileCentreLatitude(20, 0)).toBe(85.0511)
   })
 })
 
@@ -89,9 +90,14 @@ describe('slopeTilePng', () => {
     expect(encoded[0]?.width).toBe(SIZE)
   })
 
-  it('does not produce NaN on the polar row', async () => {
-    const { deps, encoded } = fakeDeps(rampTile(50))
-    await slopeTilePng({ z: 0, x: 0, y: 0 }, deps)
-    expect(encoded[0]?.rgba.some((v) => Number.isNaN(v))).toBe(false)
+  it('still classifies slope on the clamped polar row', async () => {
+    const z = 20
+    const cell = metersPerPixel(85.0511, z)
+    const { deps, encoded } = fakeDeps(rampTile(Math.tan((40.5 * Math.PI) / 180) * cell))
+    await slopeTilePng({ z, x: 0, y: 0 }, deps)
+    const px = (SIZE * 100 + 200) * 4
+    expect(Array.from(encoded[0]?.rgba.slice(px, px + 4) ?? [])).toEqual(
+      Array.from(slopeColor(40.5)),
+    )
   })
 })
