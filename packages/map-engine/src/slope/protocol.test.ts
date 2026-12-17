@@ -1,0 +1,97 @@
+import { describe, expect, it } from 'vitest'
+import { slopeColor } from './classify'
+import { parseSlopeUrl, type SlopeTileDeps, slopeTilePng, tileCentreLatitude } from './protocol'
+import { metersPerPixel } from './slope'
+
+const SIZE = 512
+
+/** Terrarium bytes for an elevation in metres. */
+function terrarium(metres: number): [number, number, number] {
+  const v = Math.round((metres + 32768) * 256)
+  return [Math.floor(v / 65536) % 256, Math.floor(v / 256) % 256, v % 256]
+}
+
+/** Fixture tile: a plane rising `rise` metres per pixel along x, as RGBA. */
+function rampTile(rise: number): Uint8ClampedArray {
+  const rgba = new Uint8ClampedArray(SIZE * SIZE * 4)
+  for (let y = 0; y < SIZE; y++) {
+    for (let x = 0; x < SIZE; x++) {
+      const [r, g, b] = terrarium(1000 + x * rise)
+      rgba.set([r, g, b, 255], (y * SIZE + x) * 4)
+    }
+  }
+  return rgba
+}
+
+function fakeDeps(tile: Uint8ClampedArray | undefined) {
+  const encoded: { rgba: Uint8ClampedArray; width: number; height: number }[] = []
+  const deps: SlopeTileDeps = {
+    getTile: async () => (tile ? new ArrayBuffer(8) : undefined),
+    decodeImage: async () => ({ data: tile as Uint8ClampedArray, width: SIZE, height: SIZE }),
+    encodePng: async (rgba, width, height) => {
+      encoded.push({ rgba, width, height })
+      return new ArrayBuffer(4)
+    },
+  }
+  return { deps, encoded }
+}
+
+describe('parseSlopeUrl', () => {
+  it('reads z, x and y', () => {
+    expect(parseSlopeUrl('ubac-slope://12/2051/1496')).toEqual({ z: 12, x: 2051, y: 1496 })
+  })
+
+  it('rejects other shapes', () => {
+    expect(() => parseSlopeUrl('ubac-slope://12/2051')).toThrow()
+    expect(() => parseSlopeUrl('pmtiles://12/2051/1496')).toThrow()
+  })
+})
+
+describe('tileCentreLatitude', () => {
+  it('is 0 at the middle of the single z0 tile', () => {
+    expect(tileCentreLatitude(0, 0)).toBeCloseTo(0, 6)
+  })
+
+  it('mirrors north and south at z1', () => {
+    expect(tileCentreLatitude(1, 0)).toBeCloseTo(66.51, 1)
+    expect(tileCentreLatitude(1, 1)).toBeCloseTo(-66.51, 1)
+  })
+
+  it('stays below the pole on the top row of a deep zoom', () => {
+    expect(tileCentreLatitude(20, 0)).toBeLessThan(85.0512)
+  })
+})
+
+describe('slopeTilePng', () => {
+  it('paints a 40 degree plane with the 40 degree class colour', async () => {
+    const z = 12
+    const y = 1496
+    const cell = metersPerPixel(tileCentreLatitude(z, y), z)
+    const { deps, encoded } = fakeDeps(rampTile(Math.tan((40.5 * Math.PI) / 180) * cell))
+    const png = await slopeTilePng({ z, x: 2051, y }, deps)
+    expect(png.byteLength).toBe(4)
+    const out = encoded[0]
+    expect(out?.width).toBe(SIZE)
+    const px = (SIZE * 100 + 200) * 4
+    expect(Array.from(out?.rgba.slice(px, px + 4) ?? [])).toEqual(Array.from(slopeColor(40.5)))
+  })
+
+  it('leaves flat ground transparent', async () => {
+    const { deps, encoded } = fakeDeps(rampTile(0))
+    await slopeTilePng({ z: 12, x: 2051, y: 1496 }, deps)
+    expect(Array.from(encoded[0]?.rgba.slice(0, 4) ?? [])).toEqual([0, 0, 0, 0])
+  })
+
+  it('returns a transparent tile when the archive has no tile', async () => {
+    const { deps, encoded } = fakeDeps(undefined)
+    await expect(slopeTilePng({ z: 3, x: 0, y: 0 }, deps)).resolves.toBeInstanceOf(ArrayBuffer)
+    expect(encoded[0]?.rgba.every((v) => v === 0)).toBe(true)
+    expect(encoded[0]?.width).toBe(SIZE)
+  })
+
+  it('does not produce NaN on the polar row', async () => {
+    const { deps, encoded } = fakeDeps(rampTile(50))
+    await slopeTilePng({ z: 0, x: 0, y: 0 }, deps)
+    expect(encoded[0]?.rgba.some((v) => Number.isNaN(v))).toBe(false)
+  })
+})
