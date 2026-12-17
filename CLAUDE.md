@@ -32,7 +32,9 @@ design system.
 ## Agents and skills
 
 - Plan with Spec Kit (`/speckit-*`, then `/backlog-sync`). Build with `/next-task` (the `creator`
-  agent). Review with `/review-pr` (the `reviewer` agent, which follows `REVIEW.md`). Alex merges.
+  agent). Review with `/review-pr` (the `reviewer` agent, which follows `REVIEW.md`). The main session merges once the
+  review's improvements are applied and CI is green; it stops and asks Alex first when the review
+  finds something serious or a product decision is open.
 - Superpowers plugin: use its TDD, debugging, verification and receiving-code-review skills, but
   plans and brainstorms go in `specs/`, not in superpowers docs.
 - When design plugins disagree, the order is: constitution, then `docs/brand/GUIA.md` and

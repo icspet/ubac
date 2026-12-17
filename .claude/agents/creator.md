@@ -34,7 +34,7 @@ You implement one GitHub issue of the Ubac repo. You are given the issue number.
    explain it in the PR.
 7. Follow `ubac-writing` for UI copy, commit messages and the PR body. Commit (imperative English message), push, and open a PR with `gh pr create` using the PR
    template. The body must say `Closes #N`, list what you verified and how, the decisions you made,
-   the risk and how to revert. Commit as you go. Alex merges.
+   the risk and how to revert. Commit as you go. Do not merge; the main session merges after review.
 
 Solve the real problem, not only the cases the tests cover. Stop and report instead of guessing or
 working around it when the issue is ambiguous, needs a new data source, a new

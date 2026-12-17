@@ -40,8 +40,6 @@
       "Bash(git push -f*)",
       "Bash(git push * --force*)",
       "Bash(git push * -f*)",
-      "Bash(gh pr merge*)",
-      "Bash(gh api *merge*)",
       "Edit(/.claude/settings*.json)",
       "Edit(/scripts/hooks/**)"
     ]
