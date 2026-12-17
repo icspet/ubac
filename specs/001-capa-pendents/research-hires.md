@@ -401,7 +401,7 @@ allunyat, i font i resolució a la llegenda.
   posar "conservative" ni cap paraula que suggereixi que és la banda segura.
 - Mai no s'ha d'implicar que un pendent és segur ni que un pendent sense pintar és per sota d'un
   llindar. On la dada és de 30 m, cal dir que és gruixuda i que les cares dretes i curtes poden
-  llegir-se més baixes; aquest estudi n'ha mesurat fins a 22 graus per sota en cares trencades a
+  llegir-se més baixes; aquest estudi n'ha mesurat un error absolut màxim de 22,6 graus (mitjana -4,9) en cares trencades a
   z12.
 
 ## Límits d'aquest estudi
