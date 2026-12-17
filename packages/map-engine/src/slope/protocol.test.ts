@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { slopeColor } from './classify'
-import { parseSlopeUrl, type SlopeTileDeps, slopeTilePng, tileCentreLatitude } from './protocol'
+import {
+  parseSlopeUrl,
+  type SlopeTileDeps,
+  type SlopeTileTiming,
+  slopeTilePng,
+  tileCentreLatitude,
+} from './protocol'
 import { metersPerPixel } from './slope'
 
 const SIZE = 512
@@ -99,5 +105,40 @@ describe('slopeTilePng', () => {
     expect(Array.from(encoded[0]?.rgba.slice(px, px + 4) ?? [])).toEqual(
       Array.from(slopeColor(40.5)),
     )
+  })
+})
+
+describe('slopeTilePng timing', () => {
+  /** Rolling terrain so every class is hit, not just flat transparent pixels. */
+  function ruggedTile(): Uint8ClampedArray {
+    const rgba = new Uint8ClampedArray(SIZE * SIZE * 4)
+    for (let y = 0; y < SIZE; y++) {
+      for (let x = 0; x < SIZE; x++) {
+        const [r, g, b] = terrarium(2000 + 900 * Math.sin(x / 9) * Math.cos(y / 11))
+        rgba.set([r, g, b, 255], (y * SIZE + x) * 4)
+      }
+    }
+    return rgba
+  }
+
+  it('reports decode, compute and encode time per tile', async () => {
+    const { deps } = fakeDeps(ruggedTile())
+    const timings: SlopeTileTiming[] = []
+    deps.onTiming = (t) => timings.push(t)
+    await slopeTilePng({ z: 12, x: 2051, y: 1496 }, deps)
+    expect(timings).toHaveLength(1)
+    expect(timings[0]?.computeMs).toBeGreaterThan(0)
+  })
+
+  // Reported, not asserted: the runner's CPU decides the figure. Compute above 4 ms per tile is
+  // why this work runs in a worker (T008); the budget on the main thread is in e2e/perf.spec.ts.
+  it('measures a 512 px tile (median of 15)', async () => {
+    const { deps } = fakeDeps(ruggedTile())
+    const runs: number[] = []
+    deps.onTiming = (t) => runs.push(t.computeMs)
+    for (let i = 0; i < 15; i++) await slopeTilePng({ z: 12, x: 2051, y: 1496 }, deps)
+    const median = [...runs].sort((a, b) => a - b)[Math.floor(runs.length / 2)] ?? Number.NaN
+    console.info(`slope compute per 512 px tile: median ${median.toFixed(2)} ms`)
+    expect(median).toBeGreaterThan(0)
   })
 })
