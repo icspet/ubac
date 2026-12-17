@@ -36,23 +36,26 @@ Each task is one GitHub issue and one PR.
 
 ## Phase 6: High-resolution slope (decisions of 2026-12-17, see spec.md)
 
-- [ ] T011 Decide the maximum compute zoom (z13 or z14, constant or per region): measure Ubac slope at z12 to z15 against a reference of the same resolution and origin as the tile data, with points not chosen by reference class, and record the decision and the numbers in `specs/001-capa-pendents/validation.md` (`apps/web/validation/hires.validation.ts`)
-- [ ] T012 DEM tile routing: from map zoom 13, read the regional `6-X-Y.pmtiles` archive from Mapterhorn; fall back to `planet.pmtiles` (z12, overscaled) when the archive or tile is missing; unit tests with fixture archives and a 404 (`packages/map-engine/src/slope/dem-source.ts`)
-- [ ] T013 [US1] Slope protocol, slope layer and point readout use `dem-source` and the compute zoom from T011: layer `maxzoom` set to it, same 5 DEM tiles per slope tile; e2e that tiles load without console errors at z13 and z14 (`packages/map-engine/src/slope/protocol.ts`, `point.ts`, `layers/slope-layer.ts`)
-- [ ] T014 [US1] Zoomed out, paint the steepest class in each output pixel without downsampling the DEM; measure and cap DEM tiles per slope tile, and set the layer `minzoom` from that cap (likely 11 to 12): below it the layer is hidden and never shows a smoothed slope; unit tests against a synthetic steep line and the `minzoom` (`packages/map-engine/src/slope/reduce.ts`, `core.ts`)
-- [ ] T015 [US1] Source and resolution for a view: confirm the Mapterhorn coverage tile URL, read the finest `source` at the view centre, join it with `attribution.json`, return name, resolution, producer and licence; unit tests with a fixture tile (`packages/map-engine/src/coverage.ts`)
-- [ ] T016 [US1] Legend and attribution: show "Zoom in to see slope" below the minimum zoom; show the source and resolution of the current view, "Steepest class in each pixel when zoomed out", the coarse-data warning and "Slope is not avalanche danger."; per-source credit in the map attribution; e2e and visual baseline (`apps/web/src/ui/SlopeLegend.tsx`, `packages/map-engine/src/sources.ts`)
-- [ ] T017 Re-run SC-002 on the high-resolution data with the T011 zoom, with more points not chosen by the reference, and record the result in `specs/001-capa-pendents/validation.md`; closes T010 (#9) only if it passes (`apps/web/validation/slope-icgc.validation.ts`)
-- [ ] T018 Measure the cost of high resolution: first read of a regional archive, tiles per screen, slope tiles on a mid-range phone, main-thread time; keep under 4 ms and say how any budget changes (`apps/web/e2e/perf.spec.ts`)
-- [ ] T019 [DEFERRED] Own Catalan tiles from the ICGC LiDAR 5 m model (Terrarium WebP, z13 and z14, PMTiles on Cloudflare R2) and route Catalonia to them. Only if https://github.com/mapterhorn/mapterhorn/issues/395 has not moved a few weeks after 2026-12-17; re-run T017 afterwards (`packages/map-engine/src/slope/dem-source.ts`, `scripts/catalonia-tiles/`)
+- [ ] T011 [US1] Decide the compute zoom Zc (z13 or z14, constant or per region): measure Ubac slope at z12 to z15 against a reference of the same resolution and origin as the tile data, with at least 40 points not chosen by reference class, and record the decision and the numbers in `specs/001-capa-pendents/validation.md` (`apps/web/validation/hires.validation.ts`)
+- [ ] T012 [US1] DEM tile routing: from map zoom 13, read the regional `6-X-Y.pmtiles` archive from Mapterhorn; fall back to `planet.pmtiles` (z12, overscaled) when the archive or tile is missing; unit tests with fixture archives and a 404 (`packages/map-engine/src/slope/dem-source.ts`)
+- [ ] T013 [US1] Slope protocol, slope layer and point readout use `dem-source` and Zc from T011: layer `maxzoom` set to Zc, `DEM_MAX_ZOOM` replaced, same 5 DEM tiles per slope tile; e2e that tiles load without console errors at z13 and z14 (`packages/map-engine/src/slope/protocol.ts`, `point.ts`, `layers/slope-layer.ts`, `sources.ts`)
+- [ ] T014 Measure and decide the minimum zoom Zmin and the cap on child DEM tiles per slope tile (provisional 16): download size, decode and Horn time on desktop and on a mid-range phone, first read of a regional archive; record numbers and decision in `specs/001-capa-pendents/validation.md`. Alex confirms Zmin (`apps/web/validation/hires.validation.ts`, `apps/web/e2e/perf.spec.ts`)
+- [ ] T015 [US1] Between Zmin and Zc, paint the steepest class in each output pixel without downsampling the DEM, passing the child tiles to the worker; below Zmin hide the layer (`minzoom`) and never show a smoothed slope; update the `minzoom` test; unit tests against a synthetic steep line (`packages/map-engine/src/slope/reduce.ts`, `core.ts`, `pool.ts`, `worker.ts`, `layers/slope-layer.ts`, `layers/slope-layer.test.ts`)
+- [ ] T016 [US1] Source and resolution at the view centre: confirm the Mapterhorn coverage tile URL, read the finest `source`, join it with `attribution.json`, return name, resolution, producer and licence; "Source unknown" if either fails, never blocking the layer; unit tests with a fixture tile (`packages/map-engine/src/coverage.ts`)
+- [ ] T017 [US1] Legend and attribution: "Zoom in to see slope" below Zmin; source and resolution of the view; "Steepest class in each pixel when zoomed out, so steep ground can look larger." (second part to be validated by Alex); the coarse-data warning; "Slope is not avalanche danger."; per-source credit in the map attribution; e2e and visual baseline (`apps/web/src/ui/SlopeLegend.tsx`, `packages/map-engine/src/sources.ts`)
+- [ ] T018 Re-run SC-002 on the high-resolution data with Zc from T011 and at least 40 extra points not chosen by the reference; record the result in `specs/001-capa-pendents/validation.md`; closes T010 (#9) only if it passes (`apps/web/validation/slope-icgc.validation.ts`)
+- [ ] T019 Measure the shipped cost of high resolution: tiles per screen, main-thread time under 4 ms, mobile, bundle; say how any budget changes (`apps/web/e2e/perf.spec.ts`)
+- [ ] T020 [DEFERRED] Own Catalan tiles from the ICGC LiDAR 5 m model (Terrarium WebP, z13 and z14, PMTiles on Cloudflare R2) and route Catalonia to them. Only if https://github.com/mapterhorn/mapterhorn/issues/395 has not moved a few weeks after 2026-12-17; re-run T018 afterwards (`packages/map-engine/src/slope/dem-source.ts`, `scripts/catalonia-tiles/`)
+- [ ] T021 [US1] Map minimum zoom: set `minZoom` (about 5, confirmed by T014) in the map options so the user cannot zoom out to the globe; a deep link or saved view below it clamps; e2e test that zooming out stops at the minimum and that `#map=2/0/0` clamps (`apps/web/src/map/MapView.tsx`, `apps/web/e2e/shell.spec.ts`)
 
 ## Dependencies
 
 - T002 and T003 have no dependencies. T004 needs T002 and T003.
 - T005 needs T004. T006 needs T005. T007 needs T002.
 - T008 and T009 need T005. T010 needs T006.
-- T011 has no dependencies and comes first. Every other task of phase 6 depends on it.
-- T012 needs T011. T015 needs T011. T013 needs T011 and T012. T014 needs T011 and T012.
-- T016 needs T014 and T015. T018 needs T013 and T014.
-- T017 needs T013 and T016, and reopens T010: #9 closes only when SC-002 passes.
-- T019 is deferred: it needs T011 and T012, and starts only if mapterhorn#395 does not move.
+- T011, T012 and T016 have no dependencies and can run in parallel.
+- T013 needs T011 and T012. T014 needs T011 and T012.
+- T015 needs T013 (same files) and T014. T017 needs T015 and T016.
+- T018 needs T013 and reopens T010: #9 closes only when SC-002 passes. T019 needs T015.
+- T020 is deferred: it needs T011 and T012, and starts only if mapterhorn#395 does not move.
+- T021 needs T014 (it confirms the exact `minZoom`); it does not touch the slope code.
