@@ -49,6 +49,9 @@ interface ZoomReading {
   matched: number
   /** Same, heights sampled at the cell centres (no averaging). */
   matchedPoint: number
+  /** Fixed 5 m and 15 m reference slopes centred on this zoom's Ubac pixel instead of the point. */
+  fixed5Pixel: number
+  fixed15Pixel: number
   /** Reference height at the centre of the Ubac pixel, for the elevation check. */
   refElevation: number
 }
@@ -160,12 +163,14 @@ function stats(pairs: Pair[]) {
   }
 }
 
-type Scale = 'matched' | 'matchedPoint' | 'fixed5' | 'fixed15'
+type Scale = 'matched' | 'matchedPoint' | 'fixed5' | 'fixed15' | 'fixed5Pixel' | 'fixed15Pixel'
 const SCALE_NAME: Record<Scale, string> = {
   matched: 'matched scale (heights averaged per cell)',
   matchedPoint: 'matched scale (heights sampled at cell centres)',
-  fixed5: 'fixed 5 m',
-  fixed15: 'fixed 15 m',
+  fixed5: 'fixed 5 m, centred on the point',
+  fixed15: 'fixed 15 m, centred on the point',
+  fixed5Pixel: 'fixed 5 m, centred on the Ubac pixel',
+  fixed15Pixel: 'fixed 15 m, centred on the Ubac pixel',
 }
 
 function pairsFor(samples: Sample[], z: number, scale: Scale): Pair[] {
@@ -179,7 +184,11 @@ function pairsFor(samples: Sample[], z: number, scale: Scale): Pair[] {
           ? r.matchedPoint
           : scale === 'fixed5'
             ? s.fixed5
-            : s.fixed15
+            : scale === 'fixed15'
+              ? s.fixed15
+              : scale === 'fixed5Pixel'
+                ? r.fixed5Pixel
+                : r.fixed15Pixel
     return [{ ref, got: r.ubac }]
   })
 }
@@ -224,12 +233,26 @@ function bandTable(groups: [string, Sample[]][], scale: Scale): string[] {
 }
 
 /** Does moving from zoom `a` to zoom `b` help? Paired by point, with a seeded bootstrap interval. */
+/** Exact two-sided sign test on the discordant pairs. */
+function signP(a: number, b: number): number {
+  const n = a + b
+  if (n === 0) return 1
+  const k = Math.min(a, b)
+  let tail = 0
+  for (let i = 0; i <= k; i++) {
+    let c = 1
+    for (let j = 1; j <= i; j++) c = (c * (n - i + j)) / j
+    tail += c
+  }
+  return Math.min(1, (2 * tail) / 2 ** n)
+}
+
 function pairedTable(groups: [string, Sample[]][], scale: Scale, a: number, b: number): string[] {
   const rows = [
     `Reference scale: ${SCALE_NAME[scale]}. Gain is positive when z${b} is closer to the reference than z${a}.`,
     '',
-    `| Region | n | MAE z${a} | MAE z${b} | gain, 95% interval | painted n | reads lower: z${a} only | z${b} only | 45+ n | 45+ lower: z${a} only | z${b} only |`,
-    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
+    `| Region | n | MAE z${a} | MAE z${b} | gain, 95% interval | painted n | reads lower: z${a} only | z${b} only | sign p | 45+ n | 45+ lower: z${a} only | z${b} only | sign p |`,
+    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
   ]
   for (const [name, samples] of groups) {
     const pa = pairsFor(samples, a, scale)
@@ -256,7 +279,7 @@ function pairedTable(groups: [string, Sample[]][], scale: Scale, a: number, b: n
     const painted = onlyLower(30)
     const steep = onlyLower(45)
     rows.push(
-      `| ${name} | ${gain.length} | ${f1(mean(pa.map((p) => Math.abs(p.got - p.ref))))} | ${f1(mean(pb.map((p) => Math.abs(p.got - p.ref))))} | ${sgn(mean(gain))} (${sgn(boot[49] ?? Number.NaN)} to ${sgn(boot[1949] ?? Number.NaN)}) | ${painted.n} | ${painted.onlyA} | ${painted.onlyB} | ${steep.n} | ${steep.onlyA} | ${steep.onlyB} |`,
+      `| ${name} | ${gain.length} | ${f1(mean(pa.map((p) => Math.abs(p.got - p.ref))))} | ${f1(mean(pb.map((p) => Math.abs(p.got - p.ref))))} | ${sgn(mean(gain))} (${sgn(boot[49] ?? Number.NaN)} to ${sgn(boot[1949] ?? Number.NaN)}) | ${painted.n} | ${painted.onlyA} | ${painted.onlyB} | ${signP(painted.onlyA, painted.onlyB).toFixed(2)} | ${steep.n} | ${steep.onlyA} | ${steep.onlyB} | ${signP(steep.onlyA, steep.onlyB).toFixed(2)} |`,
     )
   }
   return rows
@@ -279,6 +302,9 @@ function lowerTable(all: Sample[], scale: Scale): string[] {
   }
   return rows
 }
+
+/** Regions whose reference has the resolution and origin of the Mapterhorn source. */
+const GOOD = ['French Pyrenees', 'French Alps', 'Switzerland']
 
 function report(all: Sample[]) {
   // ---- What was drawn
@@ -315,8 +341,16 @@ function report(all: Sample[]) {
     )
   }
 
-  const withAll: [string, Sample[]][] = [...groups, ['All', all]]
-  for (const scale of ['matched', 'fixed5', 'matchedPoint', 'fixed15'] as Scale[]) {
+  const good = all.filter((s) => GOOD.includes(s.region))
+  const withAll: [string, Sample[]][] = [...groups, ['All', all], ['Good references', good]]
+  for (const scale of [
+    'matched',
+    'fixed5',
+    'matchedPoint',
+    'fixed15',
+    'fixed5Pixel',
+    'fixed15Pixel',
+  ] as Scale[]) {
     log(`\n## Summary per region and zoom\n`)
     log(summaryTable(withAll, scale).join('\n'))
   }
@@ -324,7 +358,7 @@ function report(all: Sample[]) {
     log(`\n## Error per slope band\n`)
     log(bandTable(withAll, scale).join('\n'))
   }
-  for (const scale of ['fixed5', 'fixed15'] as Scale[]) {
+  for (const scale of ['fixed5', 'fixed15', 'fixed5Pixel', 'fixed15Pixel'] as Scale[]) {
     log('\n## Reads a lower class, by band\n')
     log(lowerTable(all, scale).join('\n'))
   }
@@ -332,7 +366,7 @@ function report(all: Sample[]) {
     [12, 13],
     [13, 14],
   ] as const) {
-    for (const scale of ['fixed5', 'fixed15'] as Scale[]) {
+    for (const scale of ['fixed5', 'fixed15', 'fixed5Pixel', 'fixed15Pixel'] as Scale[]) {
       log(`\n## Paired comparison z${a} to z${b}\n`)
       log(pairedTable(withAll, scale, a, b).join('\n'))
     }
@@ -456,6 +490,8 @@ test.skipIf(!!process.env.ZC_IN)(
             }
             zooms.push({
               z,
+              fixed5Pixel: referenceSlope(ref, p.dE, p.dN, 5, true),
+              fixed15Pixel: referenceSlope(ref, p.dE, p.dN, 15, true),
               cell: p.cell,
               ubac: u.slope,
               ubacElevation: u.elevation,

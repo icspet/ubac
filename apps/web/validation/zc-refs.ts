@@ -194,11 +194,11 @@ export function mdt05(): RefOpener {
 
 const A = 6378137
 const F = 1 / 298.257222101
-const E2 = Math.sqrt(2 * F - F * F)
+const ECC = Math.sqrt(2 * F - F * F)
 const rad = (d: number) => (d * Math.PI) / 180
-const mm = (p: number) => Math.cos(p) / Math.sqrt(1 - E2 * E2 * Math.sin(p) ** 2)
+const mm = (p: number) => Math.cos(p) / Math.sqrt(1 - ECC * ECC * Math.sin(p) ** 2)
 const tt = (p: number) =>
-  Math.tan(Math.PI / 4 - p / 2) / ((1 - E2 * Math.sin(p)) / (1 + E2 * Math.sin(p))) ** (E2 / 2)
+  Math.tan(Math.PI / 4 - p / 2) / ((1 - ECC * Math.sin(p)) / (1 + ECC * Math.sin(p))) ** (ECC / 2)
 const LN =
   (Math.log(mm(rad(44))) - Math.log(mm(rad(49)))) / (Math.log(tt(rad(44))) - Math.log(tt(rad(49))))
 const LF = mm(rad(44)) / (LN * tt(rad(44)) ** LN)
