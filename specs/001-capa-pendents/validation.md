@@ -145,3 +145,531 @@ i canvia de classe. Pel criteri de l'especificació (SC-002), la comprovació fa
 addicionals indiquen que el terreny de 45 graus i més pot llegir-se més baix, sense que se'n pugui
 dir la mida. La capa de pendent és una ajuda de lectura basada en un model d'elevació amb píxel de
 14 m a z12; no diu que cap pendent sigui segur ni que sigui perillós.
+
+
+---
+
+# T011: zoom de càlcul del pendent (Zc)
+
+Executat el 2026-12-17 i revisat després de la revisió del PR 49. Es repeteix amb `pnpm validate:zc` (uns 35 minuts, cal xarxa i el Chromium de Playwright). L'script és `apps/web/validation/zc.validation.ts` i les referències són a `zc-refs.ts`. Amb `ZC_OUT=fitxer.json` desa els punts, i amb `ZC_IN=fitxer.json` només refà les taules a partir dels punts desats, sense xarxa. No s'ha canviat cap codi de producte. Cap referència no ha necessitat compte, clau ni servei de pagament.
+
+## Decisió
+
+**Decisió presa per l'Alex el 2026-12-18: Zc = z13 a tot arreu.** Vol que el color digui el pendent sobre trams d'uns 7 m (la branca de 5 m), perquè les cares curtes i dretes no s'han d'alisar. La llegenda ho diu. Les dues branques i l'evidència que segueixen es mantenen tal com es van mesurar.
+
+**La zoom de càlcul depèn de l'escala a què vol dir alguna cosa el color. Això és una decisió de producte de l'Alex, i les mesures no la poden prendre per ell.** Cada zoom guanya just a l'escala que s'assembla a la seva mida de píxel: la cel·la és de 14,1 m a z12, 7,0 m a z13 i 3,5 m a z14 (a 42,5 N), i una finestra de Horn 3x3 en fa 42, 21 i 10 m.
+
+| Si el color ha de dir el pendent a escala de... | Zc | Per què |
+| --- | --- | --- |
+| 5 m (finestra de 15 m, la de T010 i SC-002) | **z13** (z14 és defensable) | Referència centrada al píxel: error absolut mitjà z12 2,7°, z13 1,1°, z14 1,7°. z13 és clarament millor que z14 (guany 0,5°, interval 0,4 a 0,7) i que z12 |
+| 15 m (finestra de 45 m, una línia llarga) | **z12** | Referència centrada al píxel: z12 0,5°, z13 2,6°, z14 4,1°. z12 és l'estat actual i faria innecessari tot el canvi d'alta resolució per al pendent (T012 i T013) |
+
+**Proposta: z13 constant, només si el producte vol l'escala de 5 m.** No és una tria que valgui per a totes dues escales: a 15 m, z13 és pitjor que z12 (2,6° contra 0,5° amb la referència al píxel). Els motius per proposar els 5 m són que T010 i SC-002 ja hi treballen (finestra de 15 m, 3x3 a 5 m), i que les cares curtes i dretes són el que z12 alisa: a 5 m, z12 llegeix una classe per sota en 64 de 251 punts pintats (45 de 243 amb la referència centrada al píxel) i z13 en 33 (22 de 250); a 45+, el biaix és -3,7° a z12 i -1,2° a z13, i l'error màxim 31,3° contra 15,0°. A 5 m no hi ha taula per regió (constitució VII): cap regió no demostra que z14 hi sigui millor, i amb les tres regions de referència bona (Pirineus francesos, Alps francesos, Suïssa) z13 i z14 empaten en error mitjà (1,6° i 1,6° amb la referència al punt) i són una mica millor a z13 amb la referència al píxel (1,0° i 1,3°).
+
+Si l'Alex tria 15 m, la resposta és z12, amb tot el que això implica: el pendent no necessita els arxius regionals de Mapterhorn i l'alta resolució no hi aporta. Si tria 5 m, z13 (cost de tessel·les filles quan el mapa és allunyat: 4 per tessel·la a z12 contra 16 amb z14).
+
+**Confiança:** alta que la resposta depèn de l'escala; moderada que z13 sigui la millor opció a 5 m. En la direcció que importa (llegir una classe per sota), a 45+ amb 5 m no es pot distingir z13 de z14 (3 contra 2 punts amb la referència al píxel, p = 1,00; 7 contra 2 amb la referència al punt, p = 0,18). Aquesta mostra no pot dir res més sobre aquest cas.
+
+## Resum, els dos blocs de punts
+
+Error absolut mitjà en graus, i punts pintats (referència de 30° o més) que llegeixen una classe per sota entre parèntesis. "Totes" són els 400 punts; "bones" són els 240 de les regions amb referència bona (Pirineus francesos, Alps francesos, Suïssa). Els denominadors de classe inferior són de 243 a 251 (totes) i de 156 a 162 (bones), segons l'escala.
+
+| Escala de la referència | Punts | z12 | z13 | z14 | z15 |
+| --- | --- | --- | --- | --- | --- |
+| 5 m, centrada al punt | totes | 3,1 (64) | 1,6 (33) | 1,9 (26) | 3,4 (50) |
+| 5 m, centrada al punt | bones | 3,4 (44) | 1,6 (21) | 1,6 (15) | 3,3 (26) |
+| 5 m, centrada al píxel | totes | 2,7 (45) | 1,1 (22) | 1,7 (21) | 3,4 (52) |
+| 5 m, centrada al píxel | bones | 2,8 (23) | 1,0 (15) | 1,3 (10) | 3,3 (26) |
+| 15 m, centrada al punt | totes | 1,4 (24) | 2,6 (37) | 4,1 (51) | 5,4 (67) |
+| 15 m, centrada al punt | bones | 1,4 (11) | 2,7 (27) | 4,4 (35) | 5,7 (41) |
+| 15 m, centrada al píxel | totes | 0,5 (8) | 2,6 (31) | 4,1 (49) | 5,4 (68) |
+| 15 m, centrada al píxel | bones | 0,4 (3) | 2,7 (25) | 4,3 (34) | 5,7 (41) |
+
+**El centrat de la referència no canvia el rànquing, però el fa més clar.** Ubac llegeix el píxel que conté el punt, que pot ser a mig píxel (7 m a z12, 3,5 m a z13, 1,8 m a z14) del centre d'una finestra de referència centrada al punt. Amb la referència centrada al píxel desapareix aquest desplaçament: a 5 m, z13 passa d'1,6° a 1,1° i z12 de 3,1° a 2,7°, i a 15 m z12 passa d'1,4° a 0,5°. Part de la distància entre z12 i z13 amb la referència al punt era desplaçament, però queda gairebé tota. Cap de les dues variants no és "la veritat": la primera respon "quin pendent té aquest punt" i la segona "quin pendent diu el píxel que es pinta".
+
+## Mètode
+
+**Ubac.** El valor d'Ubac és `createPointReader` de `@ubac/map-engine` (el camí de codi de l'app), sobre els arxius reals de Mapterhorn, a z12, z13, z14 i z15. El WebP es descodifica a Chromium com fa l'app. Les tessel·les z13 i més es llegeixen de l'arxiu regional `6-X-Y.pmtiles`. Tots els punts tenen tessel·la als quatre zooms.
+
+**Punts.** 80 per regió, 400 en total, sense mirar la classe de la referència. Es treuen a l'atzar (generador mulberry32, llavor 20261217 més un desplaçament per regió) dins d'una caixa de muntanya de cada regió, i només es queden si:
+
+1. l'altitud d'Ubac a z12 és igual o més gran que un mínim per regió (1.700 m a Catalunya i als Pirineus francesos, 1.900 m a Aragó, 2.000 m als Alps francesos, 2.200 m a Suïssa);
+2. l'altitud d'Ubac a z12 varia 100 m o més en una creu de 300 m (màscara de relleu);
+3. la referència té dada a tota la finestra que calen els càlculs (uns 100 m de costat al voltant del punt).
+
+El pas 3 treu el que cau fora de Catalunya, d'Espanya, de la cobertura LiDAR HD o de la finestra d'una tessel·la de swissALTI3D, sense mirar el pendent. La màscara no mira la classe de la referència, però **sí que depèn d'Ubac**: l'altitud i el relleu surten del mateix lector que s'avalua, i a z12 el relleu de 300 m correlaciona amb el pendent que llegeix z12. Dona terreny més dret que una mostra de tot el territori. A més, el nombre de tirades fins a arribar a 80 punts depèn que els serveis responguin (el pas 3 es fa contra serveis en viu), de manera que la mateixa llavor reprodueix els mateixos punts només mentre els serveis donin les mateixes respostes. En dues execucions seguides, les 5 regions van necessitar les mateixes tirades (456, 351, 298, 200 i 324).
+
+| Regió | n | Referència | <30 | 30-35 | 35-40 | 40-45 | 45+ | Altitud mitjana (m) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Catalunya | 80 | ICGC LiDAR 5 m 2021-2023 | 40 | 18 | 10 | 4 | 8 | 2142 |
+| Aragó | 80 | IGN MDT05 (IDEE WCS Elevacion25830_5) | 31 | 18 | 14 | 8 | 9 | 2354 |
+| Pirineus francesos | 80 | IGN LiDAR HD MNT 0.5 m (WMS-R) | 26 | 16 | 14 | 8 | 16 | 2135 |
+| Alps francesos | 80 | IGN LiDAR HD MNT 0.5 m (WMS-R) | 27 | 13 | 15 | 13 | 12 | 2482 |
+| Suïssa | 80 | swissALTI3D 0.5 m | 25 | 17 | 15 | 4 | 19 | 2676 |
+| Total | 400 | ICGC LiDAR 5 m 2021-2023; IGN MDT05 (IDEE WCS Elevacion25830_5); IGN LiDAR HD MNT 0.5 m (WMS-R); swissALTI3D 0.5 m | 149 | 82 | 68 | 37 | 64 | 2358 |
+
+Les franges són la classe del pendent de referència a 5 m, centrada al punt. Entre els 400 punts, 149 (37 %) són per sota de 30° i 251 (63 %) són terreny pintat.
+
+**Escales de la referència.** Una referència fina i un píxel de 14 m no mesuren el mateix. Per això hi ha diverses maneres de comparar, i totes es mostren.
+
+- *Escala igualada* (matched): la referència es calcula a la mida de píxel de cada zoom (14,1 m a z12, 7,0 m a z13, 3,5 m a z14, 1,8 m a z15 a 42,5 N). Les 9 alçades del Horn 3x3 són la mitjana de la referència per cel·la, centrada al píxel que llegeix Ubac. Hi ha també una variant que mostreja al centre de cel·la sense fer la mitjana. Aquesta escala diu si el pipeline de Mapterhorn conserva la dada. No diu quina zoom és millor, perquè cada zoom es compara amb ell mateix.
+- *Escala fixa*: Horn 3x3 amb cel·la de 5 m (finestra de 15 m, la de T010 i SC-002) i de 15 m (finestra de 45 m). Es calcula amb la mitjana per cel·la de la referència, i de dues maneres: centrat al punt, i centrat al centre del píxel que llegeix Ubac a cada zoom.
+
+La pregunta de producte és a quina escala volem que el color digui el pendent, i l'escala igualada no ajuda a respondre-la. Totes les referències es llegeixen en una graella local que respecta la convergència de meridians i l'escala de cada projecció (diferències finites de la projecció). Les mètriques són: error absolut mitjà, biaix (Ubac menys referència), P90 i màxim de l'error absolut, classe igual, i classe inferior (Ubac mostra una classe per sota de la referència: la direcció que importa per a la constitució I). Les columnes "Pintat" només compten els punts on la referència és 30° o més.
+
+**Estadística.** Les comparacions parella a parella (mateixos punts a dues zooms) donen el guany d'error absolut mitjà amb un interval del 95 % per remostreig (2.000 remostrejos, llavor fixa) i una prova de signes exacta bilateral sobre els punts on només una de les dues zooms llegeix una classe per sota. Els p-valors surten de l'script. Són moltes comparacions (4 escales, 2 parelles de zooms, 7 grups, 2 franges) sense correcció de comparacions múltiples: els p-valors orienten i no demostren. El remostreig tracta els punts com a independents, però són 80 per caixa i molts cauen a la mateixa vall o al mateix massís, així que els intervals són més estrets del que haurien de ser.
+
+## Referències
+
+| Regió | Referència | Consulta | Versió o data | Resolució | Origen respecte de la dada de Mapterhorn |
+| --- | --- | --- | --- | --- | --- |
+| Catalunya | ICGC, model d'elevacions del terreny LiDAR 5 m 2021-2023, COG | `https://datacloud.icgc.cat/datacloud/model-elevacions-terreny/tif_unzip/model-elevacions-terreny-lidar-catalunya-5m-2021-2023.tif`, lectura per rang | fitxer del 2026-05-04 12:11:06 GMT | 5 m | **Diferent.** Mapterhorn serveix CNIG MDT02 i MDT05, no l'ICGC. Es manté així per decisió; la diferència és real i es nota (vegeu més avall) |
+| Aragó | CNIG MDT05, pel WCS de l'IDEE | `https://servicios.idee.es/wcs-inspire/mdt`, cobertura `Elevacion25830_5`, WCS 2.0.1 | servei en viu, consultat el 2026-12-17, sense versió | 5 m | **Mateix productor, resolució menor.** Mapterhorn hi serveix MDT02 (2 m). **Feble** |
+| Pirineus francesos i Alps francesos | IGN, MNT LiDAR HD, com a ràster | `https://data.geopf.fr/wms-r/wms`, capa `IGNF_LIDAR-HD_MNT_ELEVATION.ELEVATIONGRIDCOVERAGE.LAMB93`, EPSG:2154, `image/x-bil;bits=32`, píxel de 0,5 m, Llicència Oberta 2.0 | servei en viu, consultat el 2026-12-17, sense versió | 0,5 m | **Mateix.** Mapterhorn hi serveix MNT LiDAR HD (`frhd*`) |
+| Suïssa | swisstopo, swissALTI3D, COG de 0,5 m | STAC `https://data.geo.admin.ch/api/stac/v0.9/collections/ch.swisstopo.swissalti3d`, la tessel·la d'1 km més recent per punt: 100 tessel·les (9 del 2022, 64 del 2024, 27 del 2025), identificadors a la sortida de l'script | col·lecció actualitzada el 2026-09-26 | 0,5 m | **Mateix.** Mapterhorn hi serveix swissALTI3D (`swissalti3d`) |
+
+Etiquetes GeoTIFF: s'ha comprovat que l'ICGC, la resposta del WCS de l'IDEE i el COG de swisstopo tenen `GTRasterTypeGeoKey` = 1 (pixel is area), així que `getOrigin()` és la vora de la cel·la i no hi ha desplaçament de mig píxel. La capa WMS de l'IGN no porta etiquetes: la finestra es demana amb una caixa explícita alineada a 0,5 m.
+
+Arxius Mapterhorn llegits (`HEAD` el 2026-12-17):
+
+| Arxiu | Mida (bytes) | Última modificació | etag |
+| --- | --- | --- | --- |
+| `planet.pmtiles` (z12) | 355 579 263 191 | 2026-09-11 | `fa356a37f6efbb757fe00d1767bddf01-2650` |
+| `6-31-23.pmtiles` | 195 284 593 672 | 2026-09-12 | `5364afbca86c33efe2d16e0e27798023-1455` |
+| `6-32-23.pmtiles` | 313 828 957 273 | 2026-09-12 | `02727c2912042b120694175173b99f02-2339` |
+| `6-33-22.pmtiles` | 614 918 478 203 | 2026-09-13 | `6045fc990cc7fab8e5669290a7512ca5-4582` |
+| `6-33-23.pmtiles` | 123 805 400 099 | 2026-09-13 | `b9f8221d3719cf4a518a1c8965b69a88-923` |
+
+Què no s'ha pogut fer, dit clarament:
+
+- **Aragó no té referència MDT02.** El CNIG només serveix MDT02 pel seu centre de descàrregues (sense servei OGC; el WCS de l'IDEE només té 5 m). La consulta d'un script a la seva API de fitxers va respondre 403, i no he insistit per altres vies. Per això Aragó es compara amb MDT05, que és del mateix productor però de 5 m contra els 2 m que serveix Mapterhorn. Si l'Alex vol una referència millor a Aragó, algú ha de baixar a mà unes quantes fulles MDT02 de la zona (Aneto, Posets, Monte Perdido) amb el navegador.
+- **França: RGE ALTI no serveix de reserva.** A la primera passada, 11 de 160 punts francesos no tenien LiDAR HD i es va provar amb la capa `ELEVATION.ELEVATIONGRIDCOVERAGE.HIGHRES` (RGE ALTI) del mateix servei. Diferia de Mapterhorn entre 69 i 205 m d'altitud en 7 d'aquests 11 punts, mentre que el LiDAR HD coincideix amb Mapterhorn a menys d'1,5 m en tots els altres. No he investigat per què. La passada final fa servir només LiDAR HD i rebutja els punts sense dada. Això probablement explica que l'estudi anterior (`research-hires.md`), que feia servir el servei d'altimetria de l'IGN per cel·la propera, veiés l'error pujar amb la zoom als Pirineus francesos.
+- **Catalunya fa servir una dada d'un altre productor** (ICGC, LiDAR 2021-2023) que no és la de Mapterhorn (CNIG). L'altitud difereix en -1,3 m de mitjana, i en un punt de 99 m.
+
+## Resultats
+
+Altitud d'Ubac menys la de la referència al centre del píxel. Serveix per comprovar que Ubac i la referència parlen del mateix terreny.
+
+| Regió | z12 mitjana | z12 mitjana abs. | z14 mitjana | z14 mitjana abs. | z14 màx. abs. |
+| --- | --- | --- | --- | --- | --- |
+| Catalunya | -1.3 | 1.8 | -1.3 | 1.8 | 99.2 |
+| Aragó | -1.3 | 1.4 | -1.2 | 1.4 | 4.4 |
+| Pirineus francesos | -0.0 | 0.5 | +0.0 | 0.1 | 1.1 |
+| Alps francesos | +0.0 | 0.4 | +0.0 | 0.1 | 1.4 |
+| Suïssa | +0.1 | 0.8 | +0.1 | 0.2 | 2.2 |
+
+LiDAR HD i swissALTI3D coincideixen amb Mapterhorn a 0,1 a 0,2 m de mitjana absoluta a z14. Catalunya és l'únic cas amb diferències grans, de 99 m en el pitjor punt (42,4144 N, 2,2126 E).
+
+### Escala fixa de 5 m, centrada al punt
+
+| Regió | Zoom | n | Error abs. mitjà | Biaix | P90 | Màx. | Mateixa classe | Classe inferior | Pintat (ref. 30+): n | Error abs. mitjà | Biaix | Mateixa classe | Classe inferior |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Catalunya | z12 | 80 | 3.0 | -0.2 | 7.8 | 20.1 | 62/80 | 9/80 | 40 | 3.0 | -1.3 | 26/40 | 9/40 |
+| Catalunya | z13 | 80 | 1.6 | -0.2 | 3.4 | 12.7 | 68/80 | 6/80 | 40 | 1.7 | -0.5 | 32/40 | 6/40 |
+| Catalunya | z14 | 80 | 1.7 | +0.2 | 3.8 | 10.7 | 68/80 | 7/80 | 40 | 1.9 | -0.0 | 29/40 | 7/40 |
+| Catalunya | z15 | 80 | 2.9 | +0.6 | 6.4 | 10.2 | 57/80 | 9/80 | 40 | 3.6 | +0.3 | 21/40 | 9/40 |
+| Aragó | z12 | 80 | 2.3 | -0.8 | 4.1 | 22.6 | 64/80 | 11/80 | 49 | 2.7 | -1.3 | 34/49 | 11/49 |
+| Aragó | z13 | 80 | 1.5 | -0.1 | 3.1 | 7.2 | 70/80 | 6/80 | 49 | 1.4 | -0.2 | 39/49 | 6/49 |
+| Aragó | z14 | 80 | 2.7 | +0.3 | 5.8 | 15.2 | 67/80 | 4/80 | 49 | 2.9 | +0.2 | 37/49 | 4/49 |
+| Aragó | z15 | 80 | 4.1 | +0.2 | 8.5 | 19.3 | 47/80 | 15/80 | 49 | 4.9 | +0.1 | 20/49 | 15/49 |
+| Pirineus francesos | z12 | 80 | 2.5 | -0.3 | 5.9 | 11.4 | 62/80 | 7/80 | 54 | 2.6 | -0.6 | 37/54 | 7/54 |
+| Pirineus francesos | z13 | 80 | 1.7 | -0.1 | 3.8 | 11.1 | 67/80 | 6/80 | 54 | 1.6 | -0.1 | 43/54 | 6/54 |
+| Pirineus francesos | z14 | 80 | 1.3 | +0.3 | 3.2 | 7.3 | 72/80 | 3/80 | 54 | 1.4 | +0.5 | 46/54 | 3/54 |
+| Pirineus francesos | z15 | 80 | 2.9 | +0.5 | 6.9 | 18.4 | 59/80 | 8/80 | 54 | 3.1 | +0.3 | 35/54 | 8/54 |
+| Alps francesos | z12 | 80 | 3.1 | +0.1 | 5.9 | 17.0 | 48/80 | 18/80 | 53 | 3.2 | -0.4 | 25/53 | 18/53 |
+| Alps francesos | z13 | 80 | 1.3 | -0.1 | 3.2 | 5.8 | 67/80 | 8/80 | 53 | 1.3 | -0.2 | 42/53 | 8/53 |
+| Alps francesos | z14 | 80 | 1.4 | +0.3 | 3.3 | 11.5 | 72/80 | 2/80 | 53 | 1.5 | +0.6 | 45/53 | 2/53 |
+| Alps francesos | z15 | 80 | 2.9 | +1.2 | 4.8 | 27.3 | 63/80 | 9/80 | 53 | 2.9 | +1.3 | 37/53 | 9/53 |
+| Suïssa | z12 | 80 | 4.5 | -1.7 | 10.3 | 31.3 | 51/80 | 19/80 | 55 | 5.3 | -2.7 | 29/55 | 19/55 |
+| Suïssa | z13 | 80 | 2.0 | -0.5 | 5.7 | 15.0 | 68/80 | 7/80 | 55 | 2.1 | -0.9 | 43/55 | 7/55 |
+| Suïssa | z14 | 80 | 2.2 | +0.3 | 5.2 | 23.6 | 62/80 | 10/80 | 55 | 2.5 | +0.1 | 38/55 | 10/55 |
+| Suïssa | z15 | 80 | 4.1 | +1.4 | 10.6 | 17.4 | 59/80 | 9/80 | 55 | 4.2 | +1.4 | 37/55 | 9/55 |
+| Total | z12 | 400 | 3.1 | -0.6 | 6.5 | 31.3 | 287/400 | 64/400 | 251 | 3.4 | -1.3 | 151/251 | 64/251 |
+| Total | z13 | 400 | 1.6 | -0.2 | 3.4 | 15.0 | 340/400 | 33/400 | 251 | 1.6 | -0.4 | 199/251 | 33/251 |
+| Total | z14 | 400 | 1.9 | +0.3 | 4.6 | 23.6 | 341/400 | 26/400 | 251 | 2.0 | +0.3 | 195/251 | 26/251 |
+| Total | z15 | 400 | 3.4 | +0.8 | 8.0 | 27.3 | 285/400 | 50/400 | 251 | 3.7 | +0.7 | 150/251 | 50/251 |
+| Referències bones | z12 | 240 | 3.4 | -0.7 | 7.6 | 31.3 | 161/240 | 44/240 | 162 | 3.7 | -1.3 | 91/162 | 44/162 |
+| Referències bones | z13 | 240 | 1.6 | -0.2 | 3.6 | 15.0 | 202/240 | 21/240 | 162 | 1.7 | -0.4 | 128/162 | 21/162 |
+| Referències bones | z14 | 240 | 1.6 | +0.3 | 3.9 | 23.6 | 206/240 | 15/240 | 162 | 1.8 | +0.4 | 129/162 | 15/162 |
+| Referències bones | z15 | 240 | 3.3 | +1.0 | 7.6 | 27.3 | 181/240 | 26/240 | 162 | 3.4 | +1.0 | 109/162 | 26/162 |
+
+### Escala fixa de 5 m, centrada al píxel d'Ubac
+
+| Regió | Zoom | n | Error abs. mitjà | Biaix | P90 | Màx. | Mateixa classe | Classe inferior | Pintat (ref. 30+): n | Error abs. mitjà | Biaix | Mateixa classe | Classe inferior |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Catalunya | z12 | 80 | 2.7 | -0.5 | 5.5 | 14.8 | 67/80 | 7/80 | 40 | 2.9 | -1.5 | 31/40 | 7/40 |
+| Catalunya | z13 | 80 | 1.2 | +0.0 | 3.3 | 13.3 | 71/80 | 4/80 | 41 | 1.1 | -0.6 | 36/41 | 4/41 |
+| Catalunya | z14 | 80 | 1.5 | +0.2 | 2.9 | 13.2 | 71/80 | 6/80 | 42 | 1.6 | -0.2 | 33/42 | 6/42 |
+| Catalunya | z15 | 80 | 2.9 | +0.5 | 6.5 | 10.5 | 55/80 | 11/80 | 42 | 3.4 | +0.1 | 21/42 | 11/42 |
+| Aragó | z12 | 80 | 2.4 | -0.9 | 6.2 | 11.4 | 59/80 | 15/80 | 46 | 2.8 | -1.7 | 27/46 | 15/46 |
+| Aragó | z13 | 80 | 1.5 | -0.0 | 3.0 | 12.5 | 72/80 | 3/80 | 47 | 1.6 | -0.3 | 41/47 | 3/47 |
+| Aragó | z14 | 80 | 2.8 | +0.2 | 5.7 | 14.3 | 65/80 | 5/80 | 48 | 2.9 | +0.1 | 35/48 | 5/48 |
+| Aragó | z15 | 80 | 4.2 | +0.2 | 8.5 | 18.5 | 47/80 | 15/80 | 49 | 4.9 | +0.1 | 20/49 | 15/49 |
+| Pirineus francesos | z12 | 80 | 2.5 | -0.4 | 6.8 | 10.6 | 64/80 | 7/80 | 56 | 2.4 | -0.4 | 40/56 | 7/56 |
+| Pirineus francesos | z13 | 80 | 0.9 | -0.2 | 2.2 | 4.0 | 74/80 | 3/80 | 54 | 1.0 | -0.3 | 50/54 | 3/54 |
+| Pirineus francesos | z14 | 80 | 1.1 | +0.3 | 3.1 | 5.4 | 73/80 | 3/80 | 54 | 1.1 | +0.3 | 47/54 | 3/54 |
+| Pirineus francesos | z15 | 80 | 2.8 | +0.6 | 7.3 | 16.9 | 58/80 | 8/80 | 54 | 2.9 | +0.3 | 34/54 | 8/54 |
+| Alps francesos | z12 | 80 | 2.2 | +0.1 | 4.5 | 13.3 | 63/80 | 6/80 | 52 | 2.3 | -0.0 | 37/52 | 6/52 |
+| Alps francesos | z13 | 80 | 0.9 | -0.1 | 1.8 | 7.3 | 71/80 | 6/80 | 53 | 1.0 | -0.3 | 46/53 | 6/53 |
+| Alps francesos | z14 | 80 | 1.1 | +0.3 | 2.5 | 11.0 | 75/80 | 2/80 | 53 | 1.2 | +0.5 | 48/53 | 2/53 |
+| Alps francesos | z15 | 80 | 2.8 | +1.1 | 4.8 | 26.0 | 63/80 | 10/80 | 53 | 2.9 | +1.2 | 37/53 | 10/53 |
+| Suïssa | z12 | 80 | 3.6 | -1.0 | 8.6 | 19.4 | 56/80 | 10/80 | 49 | 4.2 | -1.8 | 29/49 | 10/49 |
+| Suïssa | z13 | 80 | 1.0 | -0.4 | 2.2 | 7.6 | 73/80 | 6/80 | 55 | 1.2 | -0.6 | 48/55 | 6/55 |
+| Suïssa | z14 | 80 | 1.8 | +0.7 | 4.5 | 8.7 | 67/80 | 5/80 | 51 | 1.8 | +0.8 | 40/51 | 5/51 |
+| Suïssa | z15 | 80 | 4.2 | +1.6 | 11.0 | 17.6 | 58/80 | 8/80 | 52 | 4.1 | +1.2 | 36/52 | 8/52 |
+| Total | z12 | 400 | 2.7 | -0.5 | 6.3 | 19.4 | 309/400 | 45/400 | 243 | 2.9 | -1.0 | 164/243 | 45/243 |
+| Total | z13 | 400 | 1.1 | -0.1 | 2.6 | 13.3 | 361/400 | 22/400 | 250 | 1.2 | -0.4 | 221/250 | 22/250 |
+| Total | z14 | 400 | 1.7 | +0.3 | 4.3 | 14.3 | 351/400 | 21/400 | 248 | 1.7 | +0.3 | 203/248 | 21/248 |
+| Total | z15 | 400 | 3.4 | +0.8 | 7.8 | 26.0 | 281/400 | 52/400 | 250 | 3.6 | +0.6 | 148/250 | 52/250 |
+| Referències bones | z12 | 240 | 2.8 | -0.4 | 6.8 | 19.4 | 183/240 | 23/240 | 157 | 3.0 | -0.7 | 106/157 | 23/157 |
+| Referències bones | z13 | 240 | 1.0 | -0.2 | 2.2 | 7.6 | 218/240 | 15/240 | 162 | 1.1 | -0.4 | 144/162 | 15/162 |
+| Referències bones | z14 | 240 | 1.3 | +0.4 | 3.2 | 11.0 | 215/240 | 10/240 | 158 | 1.4 | +0.5 | 135/158 | 10/158 |
+| Referències bones | z15 | 240 | 3.3 | +1.1 | 7.7 | 26.0 | 179/240 | 26/240 | 159 | 3.3 | +0.9 | 107/159 | 26/159 |
+
+### Escala fixa de 15 m, centrada al punt
+
+| Regió | Zoom | n | Error abs. mitjà | Biaix | P90 | Màx. | Mateixa classe | Classe inferior | Pintat (ref. 30+): n | Error abs. mitjà | Biaix | Mateixa classe | Classe inferior |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Catalunya | z12 | 80 | 1.4 | +0.3 | 3.0 | 13.4 | 66/80 | 7/80 | 39 | 1.3 | +0.2 | 28/39 | 7/39 |
+| Catalunya | z13 | 80 | 2.4 | +0.3 | 7.3 | 17.4 | 72/80 | 4/80 | 39 | 2.2 | +0.6 | 33/39 | 4/39 |
+| Catalunya | z14 | 80 | 3.4 | +0.7 | 9.4 | 20.2 | 65/80 | 8/80 | 39 | 3.2 | +0.9 | 27/39 | 8/39 |
+| Catalunya | z15 | 80 | 4.6 | +1.1 | 9.8 | 24.1 | 54/80 | 11/80 | 39 | 4.9 | +0.9 | 19/39 | 11/39 |
+| Aragó | z12 | 80 | 1.3 | +0.3 | 2.6 | 9.0 | 67/80 | 6/80 | 47 | 1.3 | +0.2 | 36/47 | 6/47 |
+| Aragó | z13 | 80 | 2.5 | +1.0 | 6.1 | 14.1 | 63/80 | 6/80 | 47 | 2.3 | +0.7 | 34/47 | 6/47 |
+| Aragó | z14 | 80 | 4.0 | +1.4 | 8.3 | 28.5 | 57/80 | 8/80 | 47 | 3.5 | +0.6 | 29/47 | 8/47 |
+| Aragó | z15 | 80 | 5.3 | +1.3 | 11.8 | 24.0 | 48/80 | 15/80 | 47 | 5.6 | +0.4 | 22/47 | 15/47 |
+| Pirineus francesos | z12 | 80 | 1.2 | +0.4 | 3.1 | 8.8 | 69/80 | 3/80 | 54 | 1.1 | +0.4 | 44/54 | 3/54 |
+| Pirineus francesos | z13 | 80 | 2.5 | +0.6 | 6.7 | 14.0 | 62/80 | 8/80 | 54 | 2.5 | +0.9 | 39/54 | 8/54 |
+| Pirineus francesos | z14 | 80 | 3.7 | +1.0 | 8.9 | 17.7 | 61/80 | 8/80 | 54 | 3.8 | +1.4 | 36/54 | 8/54 |
+| Pirineus francesos | z15 | 80 | 4.9 | +1.2 | 12.2 | 19.6 | 49/80 | 13/80 | 54 | 4.9 | +1.2 | 26/54 | 13/54 |
+| Alps francesos | z12 | 80 | 1.1 | +0.5 | 2.1 | 8.9 | 70/80 | 2/80 | 53 | 1.2 | +0.6 | 45/53 | 2/53 |
+| Alps francesos | z13 | 80 | 2.3 | +0.3 | 5.1 | 13.3 | 53/80 | 11/80 | 53 | 2.6 | +0.4 | 30/53 | 11/53 |
+| Alps francesos | z14 | 80 | 4.0 | +0.7 | 6.9 | 21.2 | 43/80 | 14/80 | 53 | 4.5 | +0.7 | 20/53 | 14/53 |
+| Alps francesos | z15 | 80 | 5.0 | +1.6 | 8.6 | 32.5 | 44/80 | 15/80 | 53 | 5.3 | +1.6 | 21/53 | 15/53 |
+| Suïssa | z12 | 80 | 1.9 | +0.3 | 3.5 | 19.7 | 68/80 | 6/80 | 50 | 2.1 | -0.2 | 40/50 | 6/50 |
+| Suïssa | z13 | 80 | 3.4 | +1.5 | 7.7 | 32.2 | 57/80 | 8/80 | 50 | 3.3 | +0.7 | 32/50 | 8/50 |
+| Suïssa | z14 | 80 | 5.3 | +2.3 | 11.3 | 37.3 | 46/80 | 13/80 | 50 | 5.6 | +1.6 | 23/50 | 13/50 |
+| Suïssa | z15 | 80 | 7.3 | +3.5 | 19.9 | 40.0 | 45/80 | 13/80 | 50 | 7.4 | +2.2 | 24/50 | 13/50 |
+| Total | z12 | 400 | 1.4 | +0.4 | 2.9 | 19.7 | 340/400 | 24/400 | 243 | 1.4 | +0.2 | 193/243 | 24/243 |
+| Total | z13 | 400 | 2.6 | +0.8 | 6.0 | 32.2 | 307/400 | 37/400 | 243 | 2.6 | +0.7 | 168/243 | 37/243 |
+| Total | z14 | 400 | 4.1 | +1.2 | 9.4 | 37.3 | 272/400 | 51/400 | 243 | 4.2 | +1.1 | 135/243 | 51/243 |
+| Total | z15 | 400 | 5.4 | +1.7 | 11.8 | 40.0 | 240/400 | 67/400 | 243 | 5.6 | +1.3 | 112/243 | 67/243 |
+| Referències bones | z12 | 240 | 1.4 | +0.4 | 2.9 | 19.7 | 207/240 | 11/240 | 157 | 1.4 | +0.3 | 129/157 | 11/157 |
+| Referències bones | z13 | 240 | 2.7 | +0.8 | 5.8 | 32.2 | 172/240 | 27/240 | 157 | 2.8 | +0.7 | 101/157 | 27/157 |
+| Referències bones | z14 | 240 | 4.4 | +1.4 | 9.7 | 37.3 | 150/240 | 35/240 | 157 | 4.6 | +1.2 | 79/157 | 35/157 |
+| Referències bones | z15 | 240 | 5.7 | +2.1 | 13.2 | 40.0 | 138/240 | 41/240 | 157 | 5.9 | +1.7 | 71/157 | 41/157 |
+
+### Escala fixa de 15 m, centrada al píxel d'Ubac
+
+| Regió | Zoom | n | Error abs. mitjà | Biaix | P90 | Màx. | Mateixa classe | Classe inferior | Pintat (ref. 30+): n | Error abs. mitjà | Biaix | Mateixa classe | Classe inferior |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Catalunya | z12 | 80 | 0.6 | +0.1 | 0.9 | 12.3 | 76/80 | 2/80 | 40 | 0.5 | -0.1 | 38/40 | 2/40 |
+| Catalunya | z13 | 80 | 2.2 | +0.3 | 7.5 | 13.8 | 74/80 | 1/80 | 38 | 2.0 | +0.5 | 35/38 | 1/38 |
+| Catalunya | z14 | 80 | 3.4 | +0.7 | 9.1 | 17.8 | 63/80 | 8/80 | 39 | 3.2 | +0.8 | 25/39 | 8/39 |
+| Catalunya | z15 | 80 | 4.6 | +1.1 | 10.2 | 22.9 | 52/80 | 12/80 | 40 | 4.7 | +0.7 | 18/40 | 12/40 |
+| Aragó | z12 | 80 | 0.7 | +0.2 | 1.7 | 3.9 | 72/80 | 3/80 | 46 | 0.7 | +0.1 | 39/46 | 3/46 |
+| Aragó | z13 | 80 | 2.6 | +1.0 | 5.8 | 17.4 | 65/80 | 5/80 | 47 | 2.1 | +0.4 | 36/47 | 5/47 |
+| Aragó | z14 | 80 | 4.0 | +1.4 | 9.5 | 24.6 | 57/80 | 7/80 | 48 | 4.1 | +1.1 | 29/48 | 7/48 |
+| Aragó | z15 | 80 | 5.3 | +1.3 | 11.5 | 25.7 | 48/80 | 15/80 | 46 | 5.2 | -0.1 | 22/46 | 15/46 |
+| Pirineus francesos | z12 | 80 | 0.3 | +0.1 | 0.6 | 1.5 | 78/80 | 0/80 | 52 | 0.2 | +0.1 | 51/52 | 0/52 |
+| Pirineus francesos | z13 | 80 | 2.5 | +0.6 | 6.0 | 19.0 | 63/80 | 8/80 | 53 | 2.5 | +0.7 | 39/53 | 8/53 |
+| Pirineus francesos | z14 | 80 | 3.7 | +1.0 | 9.1 | 19.2 | 63/80 | 7/80 | 53 | 3.8 | +1.4 | 37/53 | 7/53 |
+| Pirineus francesos | z15 | 80 | 4.9 | +1.2 | 12.0 | 19.6 | 49/80 | 13/80 | 54 | 4.9 | +1.3 | 26/54 | 13/54 |
+| Alps francesos | z12 | 80 | 0.4 | +0.1 | 0.7 | 2.0 | 76/80 | 2/80 | 55 | 0.4 | +0.1 | 51/55 | 2/55 |
+| Alps francesos | z13 | 80 | 2.3 | +0.2 | 5.4 | 11.0 | 56/80 | 10/80 | 54 | 2.6 | +0.3 | 33/54 | 10/54 |
+| Alps francesos | z14 | 80 | 4.0 | +0.7 | 7.2 | 21.3 | 43/80 | 14/80 | 53 | 4.5 | +0.7 | 20/53 | 14/53 |
+| Alps francesos | z15 | 80 | 5.0 | +1.6 | 8.5 | 33.0 | 44/80 | 15/80 | 53 | 5.3 | +1.6 | 21/53 | 15/53 |
+| Suïssa | z12 | 80 | 0.5 | +0.2 | 1.2 | 3.3 | 78/80 | 1/80 | 50 | 0.6 | +0.2 | 48/50 | 1/50 |
+| Suïssa | z13 | 80 | 3.2 | +1.3 | 7.2 | 18.8 | 58/80 | 7/80 | 51 | 3.7 | +1.2 | 33/51 | 7/51 |
+| Suïssa | z14 | 80 | 5.3 | +2.4 | 11.7 | 33.2 | 45/80 | 13/80 | 50 | 5.7 | +1.7 | 22/50 | 13/50 |
+| Suïssa | z15 | 80 | 7.3 | +3.6 | 20.0 | 40.9 | 46/80 | 13/80 | 50 | 7.5 | +2.2 | 25/50 | 13/50 |
+| Total | z12 | 400 | 0.5 | +0.1 | 1.0 | 12.3 | 380/400 | 8/400 | 243 | 0.5 | +0.1 | 227/243 | 8/243 |
+| Total | z13 | 400 | 2.6 | +0.7 | 6.3 | 19.0 | 316/400 | 31/400 | 243 | 2.6 | +0.6 | 176/243 | 31/243 |
+| Total | z14 | 400 | 4.1 | +1.2 | 9.7 | 33.2 | 271/400 | 49/400 | 243 | 4.3 | +1.2 | 133/243 | 49/243 |
+| Total | z15 | 400 | 5.4 | +1.8 | 12.0 | 40.9 | 239/400 | 68/400 | 243 | 5.6 | +1.2 | 112/243 | 68/243 |
+| Referències bones | z12 | 240 | 0.4 | +0.1 | 0.8 | 3.3 | 232/240 | 3/240 | 157 | 0.4 | +0.1 | 150/157 | 3/157 |
+| Referències bones | z13 | 240 | 2.7 | +0.7 | 6.0 | 19.0 | 177/240 | 25/240 | 158 | 2.9 | +0.7 | 105/158 | 25/158 |
+| Referències bones | z14 | 240 | 4.3 | +1.4 | 9.7 | 33.2 | 151/240 | 34/240 | 156 | 4.7 | +1.3 | 79/156 | 34/156 |
+| Referències bones | z15 | 240 | 5.7 | +2.1 | 13.3 | 40.9 | 139/240 | 41/240 | 157 | 5.9 | +1.7 | 72/157 | 41/157 |
+
+### Escala igualada
+
+Mitjana de les cel·les de la referència a la mida de píxel de cada zoom.
+
+| Regió | Zoom | n | Error abs. mitjà | Biaix | P90 | Màx. | Mateixa classe | Classe inferior | Pintat (ref. 30+): n | Error abs. mitjà | Biaix | Mateixa classe | Classe inferior |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Catalunya | z12 | 80 | 0.6 | +0.1 | 0.9 | 12.2 | 77/80 | 2/80 | 41 | 0.5 | -0.2 | 39/41 | 2/41 |
+| Catalunya | z13 | 80 | 1.0 | -0.0 | 1.9 | 13.3 | 74/80 | 4/80 | 41 | 0.9 | -0.4 | 37/41 | 4/41 |
+| Catalunya | z14 | 80 | 1.4 | +0.1 | 2.8 | 11.4 | 71/80 | 6/80 | 40 | 1.5 | -0.2 | 31/40 | 6/40 |
+| Catalunya | z15 | 80 | 3.0 | +0.5 | 6.4 | 10.4 | 56/80 | 10/80 | 40 | 3.3 | +0.3 | 20/40 | 10/40 |
+| Aragó | z12 | 80 | 0.6 | +0.1 | 1.5 | 3.3 | 72/80 | 3/80 | 46 | 0.6 | -0.0 | 39/46 | 3/46 |
+| Aragó | z13 | 80 | 1.6 | +0.2 | 3.2 | 12.7 | 71/80 | 3/80 | 47 | 1.7 | -0.1 | 40/47 | 3/47 |
+| Aragó | z14 | 80 | 2.7 | +0.1 | 5.8 | 13.8 | 66/80 | 6/80 | 51 | 2.8 | +0.0 | 38/51 | 6/51 |
+| Aragó | z15 | 80 | 4.0 | -0.2 | 8.9 | 16.2 | 50/80 | 15/80 | 52 | 4.8 | -0.2 | 25/52 | 15/52 |
+| Pirineus francesos | z12 | 80 | 0.1 | +0.0 | 0.3 | 0.6 | 78/80 | 0/80 | 52 | 0.1 | +0.0 | 51/52 | 0/52 |
+| Pirineus francesos | z13 | 80 | 0.1 | -0.1 | 0.3 | 0.5 | 80/80 | 0/80 | 56 | 0.1 | -0.1 | 56/56 | 0/56 |
+| Pirineus francesos | z14 | 80 | 0.1 | +0.0 | 0.4 | 0.5 | 78/80 | 1/80 | 54 | 0.1 | +0.0 | 52/54 | 1/54 |
+| Pirineus francesos | z15 | 80 | 0.1 | +0.0 | 0.3 | 0.5 | 80/80 | 0/80 | 55 | 0.1 | -0.0 | 55/55 | 0/55 |
+| Alps francesos | z12 | 80 | 0.2 | +0.0 | 0.4 | 0.5 | 79/80 | 1/80 | 54 | 0.2 | +0.0 | 53/54 | 1/54 |
+| Alps francesos | z13 | 80 | 0.1 | +0.0 | 0.3 | 0.6 | 78/80 | 1/80 | 55 | 0.1 | +0.0 | 53/55 | 1/55 |
+| Alps francesos | z14 | 80 | 0.1 | +0.0 | 0.3 | 0.6 | 78/80 | 1/80 | 52 | 0.1 | +0.0 | 51/52 | 1/52 |
+| Alps francesos | z15 | 80 | 0.1 | -0.0 | 0.3 | 0.4 | 77/80 | 2/80 | 52 | 0.1 | +0.0 | 49/52 | 2/52 |
+| Suïssa | z12 | 80 | 0.2 | +0.0 | 0.3 | 0.7 | 78/80 | 1/80 | 51 | 0.1 | -0.0 | 49/51 | 1/51 |
+| Suïssa | z13 | 80 | 0.2 | -0.0 | 0.3 | 0.5 | 80/80 | 0/80 | 52 | 0.1 | -0.0 | 52/52 | 0/52 |
+| Suïssa | z14 | 80 | 0.1 | +0.0 | 0.3 | 0.5 | 80/80 | 0/80 | 52 | 0.1 | +0.0 | 52/52 | 0/52 |
+| Suïssa | z15 | 80 | 0.2 | -0.0 | 0.4 | 0.5 | 78/80 | 1/80 | 56 | 0.2 | -0.1 | 54/56 | 1/56 |
+| Total | z12 | 400 | 0.3 | +0.0 | 0.7 | 12.2 | 384/400 | 7/400 | 244 | 0.3 | -0.0 | 231/244 | 7/244 |
+| Total | z13 | 400 | 0.6 | +0.0 | 1.4 | 13.3 | 383/400 | 8/400 | 251 | 0.5 | -0.1 | 238/251 | 8/251 |
+| Total | z14 | 400 | 0.9 | +0.0 | 2.7 | 13.8 | 373/400 | 14/400 | 249 | 0.9 | -0.0 | 224/249 | 14/249 |
+| Total | z15 | 400 | 1.5 | +0.1 | 4.6 | 16.2 | 341/400 | 28/400 | 255 | 1.6 | +0.0 | 203/255 | 28/255 |
+| Referències bones | z12 | 240 | 0.2 | +0.0 | 0.4 | 0.7 | 235/240 | 2/240 | 157 | 0.1 | +0.0 | 153/157 | 2/157 |
+| Referències bones | z13 | 240 | 0.1 | -0.0 | 0.3 | 0.6 | 238/240 | 1/240 | 163 | 0.1 | -0.0 | 161/163 | 1/163 |
+| Referències bones | z14 | 240 | 0.1 | +0.0 | 0.3 | 0.6 | 236/240 | 2/240 | 158 | 0.1 | +0.0 | 155/158 | 2/158 |
+| Referències bones | z15 | 240 | 0.2 | -0.0 | 0.3 | 0.5 | 235/240 | 3/240 | 163 | 0.1 | -0.0 | 158/163 | 3/163 |
+
+Amb LiDAR HD i swissALTI3D l'error és de 0,1° a 0,2° a tots els zooms: les tessel·les de Mapterhorn z12 a z15 són la dada de la font reduïda a la mida del píxel, i Ubac la llegeix bé. Catalunya i Aragó pugen amb la zoom perquè la referència té cel·les de 5 m i un píxel de z14 (3,5 m) o z15 (1,8 m) ja no la pot resoldre: això és un límit de la referència, no un error d'Ubac. El mateix límit afecta la comparació a escala fixa de 5 m a z14 i z15 en aquestes dues regions (160 de 400 punts), i per això es dona també el bloc de regions amb referència bona. El mostreig puntual en comptes de la mitjana dona el mateix quadre (error absolut mitjà total 0,6°, 0,8°, 1,1° i 1,7° a z12, z13, z14 i z15).
+
+### Error per franja de pendent
+
+Franja de la referència, a escala fixa de 5 m centrada al punt. Cada cel·la: error absolut mitjà, biaix, màxim absolut (n). Cal llegir-ho amb la cautela habitual: triar per la referència fa que les franges extremes semblin tenir biaix per regressió cap a la mitjana, fins i tot amb un lector sense biaix.
+
+| Regió | Franja de la referència | z12 | z13 | z14 | z15 |
+| --- | --- | --- | --- | --- | --- |
+| Catalunya | <30 | 3.0, +1.0, 20.1 (40) | 1.5, +0.2, 12.7 (40) | 1.5, +0.5, 10.7 (40) | 2.3, +0.8, 10.1 (40) |
+| Catalunya | 30-35 | 2.6, -0.2, 15.1 (18) | 1.0, -0.1, 3.3 (18) | 1.6, -0.0, 5.5 (18) | 3.3, +0.8, 9.4 (18) |
+| Catalunya | 35-40 | 1.8, -0.2, 6.3 (10) | 1.2, +0.1, 6.0 (10) | 1.2, +0.0, 3.4 (10) | 3.4, -0.5, 6.2 (10) |
+| Catalunya | 40-45 | 5.0, -3.3, 7.8 (4) | 3.0, -1.9, 7.6 (4) | 1.4, -1.3, 4.5 (4) | 3.1, -1.0, 7.0 (4) |
+| Catalunya | 45+ | 4.3, -4.2, 8.9 (8) | 3.3, -1.6, 8.9 (8) | 3.7, +0.6, 8.9 (8) | 4.9, +0.9, 10.2 (8) |
+| Aragó | <30 | 1.6, -0.1, 4.1 (31) | 1.6, +0.1, 7.2 (31) | 2.5, +0.5, 12.6 (31) | 2.9, +0.5, 10.6 (31) |
+| Aragó | 30-35 | 1.7, -0.7, 8.5 (18) | 0.9, +0.0, 3.2 (18) | 2.1, +0.2, 5.8 (18) | 3.8, +0.3, 9.1 (18) |
+| Aragó | 35-40 | 1.7, +0.1, 5.6 (14) | 1.6, -0.2, 2.9 (14) | 1.6, -0.5, 4.9 (14) | 3.9, -1.3, 11.8 (14) |
+| Aragó | 40-45 | 6.2, -5.8, 22.6 (8) | 1.3, -1.0, 6.2 (8) | 3.9, +2.4, 15.2 (8) | 5.0, +2.9, 10.4 (8) |
+| Aragó | 45+ | 3.1, -0.5, 9.4 (9) | 2.4, +0.2, 6.2 (9) | 5.3, -0.4, 13.8 (9) | 8.6, -0.7, 19.3 (9) |
+| Pirineus francesos | <30 | 2.5, +0.2, 8.8 (26) | 1.8, +0.0, 11.1 (26) | 1.2, +0.0, 4.1 (26) | 2.6, +0.9, 8.4 (26) |
+| Pirineus francesos | 30-35 | 1.4, -0.3, 5.6 (16) | 0.8, +0.3, 1.9 (16) | 0.5, +0.4, 1.8 (16) | 1.4, +0.4, 3.9 (16) |
+| Pirineus francesos | 35-40 | 2.8, +0.9, 6.0 (14) | 1.0, -0.0, 2.5 (14) | 1.0, +0.5, 2.7 (14) | 1.4, +0.4, 3.7 (14) |
+| Pirineus francesos | 40-45 | 1.7, +0.4, 7.3 (8) | 1.7, -0.2, 3.6 (8) | 1.9, -0.4, 7.3 (8) | 4.9, -0.2, 17.3 (8) |
+| Pirineus francesos | 45+ | 4.0, -2.6, 11.4 (16) | 3.0, -0.5, 7.9 (16) | 2.4, +1.0, 4.9 (16) | 5.3, +0.3, 18.4 (16) |
+| Alps francesos | <30 | 2.8, +1.0, 8.1 (27) | 1.2, +0.2, 3.4 (27) | 1.1, -0.2, 5.2 (27) | 2.8, +1.1, 27.3 (27) |
+| Alps francesos | 30-35 | 1.8, -0.2, 4.5 (13) | 1.0, -0.1, 3.9 (13) | 1.2, +0.7, 3.9 (13) | 2.4, +0.5, 7.3 (13) |
+| Alps francesos | 35-40 | 2.7, -0.3, 10.1 (15) | 0.8, -0.3, 2.0 (15) | 0.6, +0.2, 2.2 (15) | 1.4, +0.2, 4.0 (15) |
+| Alps francesos | 40-45 | 3.0, +0.8, 9.4 (13) | 1.3, +0.9, 3.6 (13) | 2.3, +1.0, 11.5 (13) | 4.2, +1.6, 19.9 (13) |
+| Alps francesos | 45+ | 5.7, -2.2, 17.0 (12) | 2.4, -1.4, 5.8 (12) | 2.1, +0.4, 5.3 (12) | 4.0, +3.2, 17.3 (12) |
+| Suïssa | <30 | 2.7, +0.5, 12.4 (25) | 1.8, +0.2, 8.3 (25) | 1.8, +0.7, 8.1 (25) | 3.8, +1.4, 17.4 (25) |
+| Suïssa | 30-35 | 4.7, -0.7, 22.3 (17) | 1.5, -0.4, 7.3 (17) | 2.3, -1.1, 23.6 (17) | 3.0, +1.5, 15.1 (17) |
+| Suïssa | 35-40 | 2.5, -0.8, 5.5 (15) | 0.9, -0.1, 3.0 (15) | 1.6, +0.5, 5.0 (15) | 2.8, +1.0, 8.1 (15) |
+| Suïssa | 40-45 | 4.3, +0.9, 8.6 (4) | 1.5, +0.7, 3.2 (4) | 1.6, -0.6, 4.4 (4) | 4.1, -0.7, 9.6 (4) |
+| Suïssa | 45+ | 8.3, -6.8, 31.3 (19) | 3.6, -2.2, 15.0 (19) | 3.5, +1.0, 13.5 (19) | 6.4, +2.2, 16.9 (19) |
+| Total | <30 | 2.5, +0.5, 20.1 (149) | 1.6, +0.1, 12.7 (149) | 1.6, +0.3, 12.6 (149) | 2.8, +0.9, 27.3 (149) |
+| Total | 30-35 | 2.5, -0.4, 22.3 (82) | 1.0, -0.1, 7.3 (82) | 1.6, -0.0, 23.6 (82) | 2.8, +0.7, 15.1 (82) |
+| Total | 35-40 | 2.3, -0.1, 10.1 (68) | 1.1, -0.1, 6.0 (68) | 1.2, +0.1, 5.0 (68) | 2.5, -0.0, 11.8 (68) |
+| Total | 40-45 | 3.8, -1.2, 22.6 (37) | 1.6, -0.1, 7.6 (37) | 2.4, +0.6, 15.2 (37) | 4.4, +1.0, 19.9 (37) |
+| Total | 45+ | 5.5, -3.7, 31.3 (64) | 3.0, -1.2, 15.0 (64) | 3.2, +0.7, 13.8 (64) | 5.8, +1.3, 19.3 (64) |
+| Referències bones | <30 | 2.6, +0.6, 12.4 (78) | 1.6, +0.1, 11.1 (78) | 1.3, +0.2, 8.1 (78) | 3.1, +1.1, 27.3 (78) |
+| Referències bones | 30-35 | 2.7, -0.4, 22.3 (46) | 1.1, -0.1, 7.3 (46) | 1.3, -0.1, 23.6 (46) | 2.3, +0.8, 15.1 (46) |
+| Referències bones | 35-40 | 2.7, -0.1, 10.1 (44) | 0.9, -0.1, 3.0 (44) | 1.1, +0.4, 5.0 (44) | 1.9, +0.5, 8.1 (44) |
+| Referències bones | 40-45 | 2.8, +0.7, 9.4 (25) | 1.5, +0.5, 3.6 (25) | 2.0, +0.3, 11.5 (25) | 4.4, +0.7, 19.9 (25) |
+| Referències bones | 45+ | 6.2, -4.2, 31.3 (47) | 3.1, -1.4, 15.0 (47) | 2.7, +0.9, 13.5 (47) | 5.4, +1.8, 18.4 (47) |
+
+La mateixa taula a escala igualada:
+
+| Regió | Franja de la referència | z12 | z13 | z14 | z15 |
+| --- | --- | --- | --- | --- | --- |
+| Catalunya | <30 | 0.7, +0.4, 12.2 (39) | 1.1, +0.4, 13.3 (39) | 1.4, +0.4, 10.9 (40) | 2.7, +0.8, 10.4 (40) |
+| Catalunya | 30-35 | 0.4, +0.1, 2.0 (16) | 0.5, -0.1, 2.2 (19) | 1.1, +0.2, 3.6 (18) | 2.8, +1.0, 9.2 (16) |
+| Catalunya | 35-40 | 0.4, -0.1, 1.4 (15) | 0.6, -0.0, 1.4 (10) | 0.6, +0.1, 1.2 (8) | 3.8, -0.1, 7.2 (14) |
+| Catalunya | 40-45 | 0.2, +0.2, 0.5 (3) | 1.2, -0.6, 2.4 (5) | 1.5, -0.6, 2.9 (7) | 4.3, +2.1, 6.0 (3) |
+| Catalunya | 45+ | 1.3, -1.2, 6.7 (7) | 2.1, -1.7, 11.0 (7) | 3.5, -0.8, 11.4 (7) | 3.4, -1.1, 9.8 (7) |
+| Aragó | <30 | 0.6, +0.3, 3.0 (34) | 1.4, +0.5, 8.4 (33) | 2.5, +0.2, 11.9 (29) | 2.6, -0.1, 11.7 (28) |
+| Aragó | 30-35 | 0.4, +0.1, 0.9 (19) | 0.6, +0.0, 2.2 (17) | 2.2, +0.1, 5.8 (21) | 3.9, +0.7, 9.3 (22) |
+| Aragó | 35-40 | 0.7, -0.2, 1.5 (13) | 1.8, +0.5, 7.0 (15) | 1.7, -0.2, 5.0 (13) | 3.8, -2.5, 11.5 (12) |
+| Aragó | 40-45 | 0.8, +0.3, 2.3 (6) | 1.3, -0.2, 2.3 (6) | 2.0, +0.0, 3.4 (6) | 4.2, -0.7, 10.0 (7) |
+| Aragó | 45+ | 1.0, -0.3, 3.3 (8) | 3.9, -1.1, 12.7 (9) | 5.6, +0.3, 13.8 (11) | 8.1, +0.9, 16.2 (11) |
+| Pirineus francesos | <30 | 0.2, +0.1, 0.6 (28) | 0.2, -0.1, 0.4 (24) | 0.2, +0.0, 0.5 (26) | 0.2, +0.1, 0.5 (25) |
+| Pirineus francesos | 30-35 | 0.1, +0.0, 0.4 (13) | 0.1, -0.0, 0.5 (17) | 0.2, -0.0, 0.5 (17) | 0.1, -0.0, 0.5 (15) |
+| Pirineus francesos | 35-40 | 0.1, -0.0, 0.3 (11) | 0.1, -0.1, 0.4 (17) | 0.1, +0.0, 0.4 (11) | 0.2, +0.0, 0.4 (17) |
+| Pirineus francesos | 40-45 | 0.1, +0.0, 0.2 (14) | 0.1, -0.0, 0.2 (7) | 0.1, -0.0, 0.2 (10) | 0.1, -0.0, 0.2 (7) |
+| Pirineus francesos | 45+ | 0.1, +0.0, 0.2 (14) | 0.1, -0.0, 0.2 (15) | 0.1, +0.0, 0.1 (16) | 0.1, +0.0, 0.2 (16) |
+| Alps francesos | <30 | 0.2, -0.0, 0.4 (26) | 0.2, -0.0, 0.6 (25) | 0.2, +0.0, 0.6 (28) | 0.2, -0.0, 0.4 (28) |
+| Alps francesos | 30-35 | 0.2, -0.0, 0.5 (18) | 0.2, -0.0, 0.3 (18) | 0.1, -0.0, 0.3 (8) | 0.2, +0.0, 0.4 (10) |
+| Alps francesos | 35-40 | 0.2, +0.1, 0.4 (13) | 0.1, +0.1, 0.2 (13) | 0.1, +0.0, 0.3 (20) | 0.2, -0.1, 0.4 (18) |
+| Alps francesos | 40-45 | 0.1, +0.0, 0.3 (9) | 0.1, -0.0, 0.4 (13) | 0.1, +0.0, 0.4 (10) | 0.1, +0.0, 0.3 (10) |
+| Alps francesos | 45+ | 0.1, +0.0, 0.2 (14) | 0.1, +0.0, 0.2 (11) | 0.1, -0.0, 0.3 (14) | 0.1, +0.0, 0.3 (14) |
+| Suïssa | <30 | 0.2, +0.0, 0.7 (29) | 0.2, +0.0, 0.5 (28) | 0.2, +0.0, 0.4 (28) | 0.2, +0.0, 0.5 (24) |
+| Suïssa | 30-35 | 0.2, -0.0, 0.6 (18) | 0.2, -0.0, 0.4 (15) | 0.2, -0.0, 0.5 (15) | 0.2, -0.1, 0.5 (18) |
+| Suïssa | 35-40 | 0.2, +0.0, 0.4 (10) | 0.2, -0.0, 0.5 (13) | 0.2, +0.1, 0.4 (10) | 0.2, -0.1, 0.4 (11) |
+| Suïssa | 40-45 | 0.1, -0.1, 0.2 (6) | 0.1, -0.1, 0.2 (5) | 0.1, +0.1, 0.4 (9) | 0.1, +0.1, 0.4 (6) |
+| Suïssa | 45+ | 0.1, +0.0, 0.3 (17) | 0.1, -0.0, 0.2 (19) | 0.1, -0.0, 0.3 (18) | 0.1, -0.0, 0.4 (21) |
+| Total | <30 | 0.4, +0.2, 12.2 (156) | 0.7, +0.2, 13.3 (149) | 0.9, +0.2, 11.9 (151) | 1.3, +0.2, 11.7 (145) |
+| Total | 30-35 | 0.3, +0.0, 2.0 (84) | 0.3, -0.0, 2.2 (86) | 0.9, +0.0, 5.8 (79) | 1.7, +0.4, 9.3 (81) |
+| Total | 35-40 | 0.3, -0.1, 1.5 (62) | 0.6, +0.1, 7.0 (68) | 0.5, -0.0, 5.0 (62) | 1.5, -0.5, 11.5 (72) |
+| Total | 40-45 | 0.2, +0.0, 2.3 (38) | 0.5, -0.1, 2.4 (36) | 0.6, -0.1, 3.4 (42) | 1.4, +0.1, 10.0 (33) |
+| Total | 45+ | 0.3, -0.2, 6.7 (60) | 0.9, -0.4, 12.7 (61) | 1.4, -0.0, 13.8 (66) | 1.7, +0.0, 16.2 (69) |
+| Referències bones | <30 | 0.2, +0.0, 0.7 (83) | 0.2, -0.0, 0.6 (77) | 0.2, +0.0, 0.6 (82) | 0.2, +0.0, 0.5 (77) |
+| Referències bones | 30-35 | 0.2, -0.0, 0.6 (49) | 0.2, -0.0, 0.5 (50) | 0.1, -0.0, 0.5 (40) | 0.2, -0.0, 0.5 (43) |
+| Referències bones | 35-40 | 0.2, +0.0, 0.4 (34) | 0.1, -0.0, 0.5 (43) | 0.1, +0.0, 0.4 (41) | 0.2, -0.0, 0.4 (46) |
+| Referències bones | 40-45 | 0.1, -0.0, 0.3 (29) | 0.1, -0.0, 0.4 (25) | 0.1, +0.0, 0.4 (29) | 0.1, +0.0, 0.4 (23) |
+| Referències bones | 45+ | 0.1, +0.0, 0.3 (45) | 0.1, -0.0, 0.2 (45) | 0.1, -0.0, 0.3 (48) | 0.1, -0.0, 0.4 (51) |
+
+### Punts que llegeixen una classe per sota
+
+Direcció que importa (constitució I). Punts on Ubac mostra una classe inferior a la de la referència, sobre els punts de cada franja, els 400 junts.
+
+5 m, centrada al punt:
+
+| Franja de la referència | z12 | z13 | z14 | z15 |
+| --- | --- | --- | --- | --- |
+| 30-35 | 19/82 | 7/82 | 9/82 | 15/82 |
+| 35-40 | 15/68 | 11/68 | 7/68 | 17/68 |
+| 40-45 | 16/37 | 6/37 | 6/37 | 9/37 |
+| 45+ | 14/64 | 9/64 | 4/64 | 9/64 |
+
+5 m, centrada al píxel:
+
+| Franja de la referència | z12 | z13 | z14 | z15 |
+| --- | --- | --- | --- | --- |
+| 30-35 | 11/77 | 8/84 | 7/78 | 16/81 |
+| 35-40 | 14/70 | 7/65 | 6/67 | 18/68 |
+| 40-45 | 9/37 | 4/38 | 6/40 | 8/37 |
+| 45+ | 11/59 | 3/63 | 2/63 | 10/64 |
+
+15 m, centrada al punt:
+
+| Franja de la referència | z12 | z13 | z14 | z15 |
+| --- | --- | --- | --- | --- |
+| 30-35 | 9/85 | 8/85 | 17/85 | 21/85 |
+| 35-40 | 6/68 | 10/68 | 12/68 | 18/68 |
+| 40-45 | 2/32 | 9/32 | 11/32 | 13/32 |
+| 45+ | 7/58 | 10/58 | 11/58 | 15/58 |
+
+15 m, centrada al píxel:
+
+| Franja de la referència | z12 | z13 | z14 | z15 |
+| --- | --- | --- | --- | --- |
+| 30-35 | 4/80 | 7/86 | 16/87 | 22/86 |
+| 35-40 | 3/68 | 7/64 | 12/67 | 17/65 |
+| 40-45 | 0/36 | 10/36 | 10/34 | 15/34 |
+| 45+ | 1/59 | 7/57 | 11/55 | 14/58 |
+
+### Comparació parella a parella
+
+Mateixos punts a dues zooms. El guany és la diferència d'error absolut mitjà (positiu: la zoom nova s'acosta més a la referència), amb interval de confiança del 95 % per remostreig. "Només a z_x" són els punts pintats (referència de 30° o més) on només aquesta zoom llegeix una classe per sota, amb la prova de signes exacta bilateral. La fila "Referències bones" agrupa Pirineus francesos, Alps francesos i Suïssa.
+
+z12 a z13, 5 m centrada al punt:
+
+| Regió | n | Error abs. mitjà z12 | Error abs. mitjà z13 | Guany, interval 95 % | Pintats: n | Classe inferior només a z12 | Només a z13 | p (signes) | 45+: n | 45+ inferior només a z12 | Només a z13 | p (signes) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Catalunya | 80 | 3.0 | 1.6 | +1.4 (+0.7 to +2.2) | 40 | 3 | 0 | 0.25 | 8 | 1 | 0 | 1.00 |
+| Aragó | 80 | 2.3 | 1.5 | +0.8 (+0.1 to +1.6) | 49 | 8 | 3 | 0.23 | 9 | 0 | 0 | 1.00 |
+| Pirineus francesos | 80 | 2.5 | 1.7 | +0.9 (+0.4 to +1.4) | 54 | 3 | 2 | 1.00 | 16 | 1 | 1 | 1.00 |
+| Alps francesos | 80 | 3.1 | 1.3 | +1.8 (+1.3 to +2.4) | 53 | 11 | 1 | 0.01 | 12 | 2 | 1 | 1.00 |
+| Suïssa | 80 | 4.5 | 2.0 | +2.5 (+1.7 to +3.6) | 55 | 14 | 2 | 0.00 | 19 | 3 | 0 | 0.25 |
+| Total | 400 | 3.1 | 1.6 | +1.5 (+1.2 to +1.8) | 251 | 39 | 8 | 0.00 | 64 | 7 | 2 | 0.18 |
+| Referències bones | 240 | 3.4 | 1.6 | +1.7 (+1.3 to +2.2) | 162 | 28 | 5 | 0.00 | 47 | 6 | 2 | 0.29 |
+
+z12 a z13, 5 m centrada al píxel:
+
+| Regió | n | Error abs. mitjà z12 | Error abs. mitjà z13 | Guany, interval 95 % | Pintats: n | Classe inferior només a z12 | Només a z13 | p (signes) | 45+: n | 45+ inferior només a z12 | Només a z13 | p (signes) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Catalunya | 80 | 2.7 | 1.2 | +1.5 (+0.9 to +2.0) | 40 | 5 | 0 | 0.06 | 8 | 2 | 0 | 0.50 |
+| Aragó | 80 | 2.4 | 1.5 | +0.8 (+0.4 to +1.3) | 46 | 12 | 0 | 0.00 | 9 | 1 | 0 | 1.00 |
+| Pirineus francesos | 80 | 2.5 | 0.9 | +1.6 (+1.1 to +2.1) | 56 | 7 | 3 | 0.34 | 16 | 4 | 0 | 0.13 |
+| Alps francesos | 80 | 2.2 | 0.9 | +1.3 (+0.9 to +1.7) | 52 | 5 | 4 | 1.00 | 10 | 1 | 0 | 1.00 |
+| Suïssa | 80 | 3.6 | 1.0 | +2.6 (+1.9 to +3.3) | 49 | 8 | 2 | 0.11 | 16 | 2 | 0 | 0.50 |
+| Total | 400 | 2.7 | 1.1 | +1.5 (+1.3 to +1.8) | 243 | 37 | 9 | 0.00 | 59 | 10 | 0 | 0.00 |
+| Referències bones | 240 | 2.8 | 1.0 | +1.8 (+1.5 to +2.2) | 157 | 20 | 9 | 0.06 | 42 | 7 | 0 | 0.02 |
+
+z12 a z13, 15 m centrada al punt:
+
+| Regió | n | Error abs. mitjà z12 | Error abs. mitjà z13 | Guany, interval 95 % | Pintats: n | Classe inferior només a z12 | Només a z13 | p (signes) | 45+: n | 45+ inferior només a z12 | Només a z13 | p (signes) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Catalunya | 80 | 1.4 | 2.4 | -1.0 (-1.6 to -0.6) | 39 | 3 | 0 | 0.25 | 8 | 1 | 0 | 1.00 |
+| Aragó | 80 | 1.3 | 2.5 | -1.2 (-1.8 to -0.7) | 47 | 4 | 4 | 1.00 | 9 | 0 | 0 | 1.00 |
+| Pirineus francesos | 80 | 1.2 | 2.5 | -1.2 (-1.8 to -0.8) | 54 | 3 | 8 | 0.23 | 12 | 1 | 2 | 1.00 |
+| Alps francesos | 80 | 1.1 | 2.3 | -1.3 (-1.7 to -0.8) | 53 | 0 | 9 | 0.00 | 12 | 0 | 3 | 0.25 |
+| Suïssa | 80 | 1.9 | 3.4 | -1.5 (-2.3 to -0.6) | 50 | 3 | 5 | 0.73 | 17 | 0 | 0 | 1.00 |
+| Total | 400 | 1.4 | 2.6 | -1.2 (-1.5 to -1.0) | 243 | 13 | 26 | 0.05 | 58 | 2 | 5 | 0.45 |
+| Referències bones | 240 | 1.4 | 2.7 | -1.3 (-1.7 to -1.0) | 157 | 6 | 22 | 0.00 | 41 | 1 | 5 | 0.22 |
+
+z12 a z13, 15 m centrada al píxel:
+
+| Regió | n | Error abs. mitjà z12 | Error abs. mitjà z13 | Guany, interval 95 % | Pintats: n | Classe inferior només a z12 | Només a z13 | p (signes) | 45+: n | 45+ inferior només a z12 | Només a z13 | p (signes) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Catalunya | 80 | 0.6 | 2.2 | -1.6 (-2.2 to -1.1) | 40 | 1 | 0 | 1.00 | 7 | 0 | 0 | 1.00 |
+| Aragó | 80 | 0.7 | 2.6 | -1.9 (-2.6 to -1.2) | 46 | 3 | 4 | 1.00 | 8 | 0 | 0 | 1.00 |
+| Pirineus francesos | 80 | 0.3 | 2.5 | -2.2 (-2.9 to -1.6) | 52 | 0 | 8 | 0.01 | 14 | 0 | 2 | 0.50 |
+| Alps francesos | 80 | 0.4 | 2.3 | -2.0 (-2.4 to -1.5) | 55 | 1 | 8 | 0.04 | 13 | 0 | 3 | 0.25 |
+| Suïssa | 80 | 0.5 | 3.2 | -2.7 (-3.4 to -2.0) | 50 | 0 | 6 | 0.03 | 17 | 0 | 1 | 1.00 |
+| Total | 400 | 0.5 | 2.6 | -2.1 (-2.3 to -1.8) | 243 | 5 | 26 | 0.00 | 59 | 0 | 6 | 0.03 |
+| Referències bones | 240 | 0.4 | 2.7 | -2.3 (-2.6 to -1.9) | 157 | 1 | 22 | 0.00 | 44 | 0 | 6 | 0.03 |
+
+z13 a z14, 5 m centrada al punt:
+
+| Regió | n | Error abs. mitjà z13 | Error abs. mitjà z14 | Guany, interval 95 % | Pintats: n | Classe inferior només a z13 | Només a z14 | p (signes) | 45+: n | 45+ inferior només a z13 | Només a z14 | p (signes) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Catalunya | 80 | 1.6 | 1.7 | -0.1 (-0.5 to +0.3) | 40 | 2 | 3 | 1.00 | 8 | 0 | 0 | 1.00 |
+| Aragó | 80 | 1.5 | 2.7 | -1.2 (-1.9 to -0.6) | 49 | 4 | 2 | 0.69 | 9 | 0 | 0 | 1.00 |
+| Pirineus francesos | 80 | 1.7 | 1.3 | +0.4 (-0.0 to +0.8) | 54 | 6 | 3 | 0.51 | 16 | 3 | 1 | 0.63 |
+| Alps francesos | 80 | 1.3 | 1.4 | -0.1 (-0.5 to +0.2) | 53 | 7 | 1 | 0.07 | 12 | 3 | 0 | 0.25 |
+| Suïssa | 80 | 2.0 | 2.2 | -0.3 (-1.0 to +0.4) | 55 | 2 | 5 | 0.45 | 19 | 1 | 1 | 1.00 |
+| Total | 400 | 1.6 | 1.9 | -0.3 (-0.5 to -0.0) | 251 | 21 | 14 | 0.31 | 64 | 7 | 2 | 0.18 |
+| Referències bones | 240 | 1.6 | 1.6 | -0.0 (-0.3 to +0.3) | 162 | 15 | 9 | 0.31 | 47 | 7 | 2 | 0.18 |
+
+z13 a z14, 5 m centrada al píxel:
+
+| Regió | n | Error abs. mitjà z13 | Error abs. mitjà z14 | Guany, interval 95 % | Pintats: n | Classe inferior només a z13 | Només a z14 | p (signes) | 45+: n | 45+ inferior només a z13 | Només a z14 | p (signes) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Catalunya | 80 | 1.2 | 1.5 | -0.3 (-0.6 to +0.1) | 41 | 3 | 4 | 1.00 | 7 | 0 | 0 | 1.00 |
+| Aragó | 80 | 1.5 | 2.8 | -1.2 (-1.7 to -0.8) | 47 | 3 | 5 | 0.73 | 9 | 0 | 0 | 1.00 |
+| Pirineus francesos | 80 | 0.9 | 1.1 | -0.2 (-0.4 to +0.0) | 54 | 3 | 3 | 1.00 | 15 | 0 | 1 | 1.00 |
+| Alps francesos | 80 | 0.9 | 1.1 | -0.2 (-0.5 to +0.1) | 53 | 5 | 1 | 0.22 | 13 | 2 | 0 | 0.50 |
+| Suïssa | 80 | 1.0 | 1.8 | -0.7 (-1.1 to -0.4) | 55 | 6 | 5 | 1.00 | 19 | 1 | 1 | 1.00 |
+| Total | 400 | 1.1 | 1.7 | -0.5 (-0.7 to -0.4) | 250 | 20 | 18 | 0.87 | 63 | 3 | 2 | 1.00 |
+| Referències bones | 240 | 1.0 | 1.3 | -0.4 (-0.6 to -0.2) | 162 | 14 | 9 | 0.40 | 47 | 3 | 2 | 1.00 |
+
+z13 a z14, 15 m centrada al punt:
+
+| Regió | n | Error abs. mitjà z13 | Error abs. mitjà z14 | Guany, interval 95 % | Pintats: n | Classe inferior només a z13 | Només a z14 | p (signes) | 45+: n | 45+ inferior només a z13 | Només a z14 | p (signes) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Catalunya | 80 | 2.4 | 3.4 | -1.0 (-1.4 to -0.6) | 39 | 1 | 5 | 0.22 | 8 | 0 | 0 | 1.00 |
+| Aragó | 80 | 2.5 | 4.0 | -1.4 (-2.2 to -0.8) | 47 | 1 | 3 | 0.63 | 9 | 0 | 0 | 1.00 |
+| Pirineus francesos | 80 | 2.5 | 3.7 | -1.2 (-1.8 to -0.6) | 54 | 3 | 3 | 1.00 | 12 | 1 | 1 | 1.00 |
+| Alps francesos | 80 | 2.3 | 4.0 | -1.7 (-2.3 to -1.2) | 53 | 2 | 5 | 0.45 | 12 | 2 | 1 | 1.00 |
+| Suïssa | 80 | 3.4 | 5.3 | -1.9 (-2.8 to -1.1) | 50 | 0 | 5 | 0.06 | 17 | 0 | 2 | 0.50 |
+| Total | 400 | 2.6 | 4.1 | -1.5 (-1.7 to -1.2) | 243 | 7 | 21 | 0.01 | 58 | 3 | 4 | 1.00 |
+| Referències bones | 240 | 2.7 | 4.4 | -1.6 (-2.0 to -1.2) | 157 | 5 | 13 | 0.10 | 41 | 3 | 4 | 1.00 |
+
+z13 a z14, 15 m centrada al píxel:
+
+| Regió | n | Error abs. mitjà z13 | Error abs. mitjà z14 | Guany, interval 95 % | Pintats: n | Classe inferior només a z13 | Només a z14 | p (signes) | 45+: n | 45+ inferior només a z13 | Només a z14 | p (signes) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Catalunya | 80 | 2.2 | 3.4 | -1.2 (-1.6 to -0.7) | 38 | 0 | 7 | 0.02 | 7 | 0 | 0 | 1.00 |
+| Aragó | 80 | 2.6 | 4.0 | -1.4 (-2.0 to -0.8) | 47 | 1 | 3 | 0.63 | 9 | 0 | 0 | 1.00 |
+| Pirineus francesos | 80 | 2.5 | 3.7 | -1.2 (-1.8 to -0.7) | 53 | 4 | 3 | 1.00 | 14 | 1 | 1 | 1.00 |
+| Alps francesos | 80 | 2.3 | 4.0 | -1.7 (-2.2 to -1.1) | 54 | 1 | 5 | 0.22 | 12 | 1 | 1 | 1.00 |
+| Suïssa | 80 | 3.2 | 5.3 | -2.2 (-3.1 to -1.3) | 51 | 0 | 6 | 0.03 | 15 | 0 | 2 | 0.50 |
+| Total | 400 | 2.6 | 4.1 | -1.5 (-1.8 to -1.2) | 243 | 6 | 24 | 0.00 | 57 | 2 | 4 | 0.69 |
+| Referències bones | 240 | 2.7 | 4.3 | -1.7 (-2.1 to -1.3) | 158 | 5 | 14 | 0.06 | 41 | 2 | 4 | 0.69 |
+
+## Raonament
+
+1. **L'escala decideix.** Passar de z12 a z13 millora l'error a 5 m (2,7° a 1,1° amb la referència al píxel; guany de +1,5° amb la referència al punt, interval +1,2 a +1,8) i l'empitjora a 15 m (0,5° a 2,6° al píxel). De z13 a z14, a 5 m z14 no millora z13 (1,1° contra 1,7° al píxel) i a 15 m empitjora (2,6° contra 4,1°). Cap zoom no guanya a les dues escales.
+2. **A 5 m, z13.** Millor error mitjà que z12 i z14 en tots els blocs excepte un empat amb z14 a les regions bones amb la referència al punt (1,6° i 1,6°). La classe inferior no separa z13 de z14: 21 contra 14 punts només a una zoom (p = 0,31, referència al punt, totes) i 20 contra 18 (p = 0,87, referència al píxel). Contra z12, z13 llegeix per sota menys vegades (39 contra 8, p < 0,01, referència al punt).
+3. **A 15 m, z12.** A 15 m la finestra de 3x3 de z12 (42 m) és la que s'assembla a la referència. La zoom més fina llegeix els esglaons i les roques que una finestra de 45 m no veu, i llegeix per sota més sovint (51 punts a z14 contra 24 a z12, referència al punt).
+4. **Taula per regió.** A 5 m només es justificaria si una regió demostrés millora amb z14 de manera clara. No és el cas: el millor candidat és Pirineus francesos (z13 1,7° i z14 1,3° amb la referència al punt, l'interval toca zero) i amb la referència al píxel torna a z13 (0,9° i 1,1°). Aragó va al revés (1,5° contra 2,7°) amb una referència feble.
+5. **Cost.** Amb Zc = z13, una tessel·la de pendent a z12 vol 4 tessel·les DEM filles, a z11 16 i a z10 64 (contra 16, 64 i 256 amb z14). Amb Zc = z12 no hi ha arxius regionals ni tessel·les filles noves. T014 ha de decidir Zmin amb la xifra que correspongui.
+
+## Evidència feble
+
+- **Dues de cinc regions tenen una referència que no és la de la dada.** Aragó (MDT05 de 5 m contra MDT02 de 2 m) i Catalunya (ICGC contra CNIG). Les dues són de 5 m, de manera que a z14 i z15 no poden resoldre el píxel. Són 160 de 400 punts, i són les que fan pujar l'error de z14 i z15 a 5 m. Part de l'avantatge de z13 sobre z14 amb tots els punts (1,6° contra 1,9° amb la referència al punt) ve d'aquest límit: amb les regions de referència bona és un empat (1,6° i 1,6°).
+- **Mostra petita on importa.** 64 punts a 45+ en total, i entre 8 i 19 per regió. Les diferències de recompte de classe inferior entre z13 i z14 (7 contra 2 a 45+ amb la referència al punt) són indistingibles del soroll. Aquesta mostra no pot detectar una diferència petita en la direcció que més importa, ni a favor ni en contra de cap zoom.
+- **Comparacions múltiples i punts agrupats.** Vegeu Mètode: sense correcció, i amb punts d'una mateixa vall que no són independents.
+- **La màscara depèn d'Ubac i dels serveis.** Vegeu Mètode. El 63 % de punts pintats és una xifra d'aquesta màscara, no una proporció real de terreny.
+- **El resultat anterior no es reprodueix.** `research-hires.md` deia que a Catalunya llisa la cua 45+ era pitjor a z14 (error màxim 17,2°) que a z12 (12,4°), i que a Aragó i als Pirineus francesos l'error pujava de z13 a z14. Aquí, a Catalunya 45+ el màxim és 8,9° a z12, z13 i z14 (8 punts, d'una altra mostra). A Aragó l'error puja de z13 a z14 (1,5° a 2,7°), però amb una referència feble. Als Pirineus francesos baixa (1,7° a 1,3°) amb LiDAR HD.
+- **Només cinc regions.** Àustria, Itàlia, Escandinàvia i Andorra no s'han mesurat. Fora d'aquestes regions, qualsevol Zc és una suposició raonable i no una mesura.
+- **Una sola data.** Els serveis IGN, IDEE i swisstopo són en viu i canvien sense avís. La mostra es pot refer amb la mateixa llavor, però no amb les mateixes dades.
+- **No mesura** temps, mida ni mòbil: això és T014.
+
+## Conseqüència per a les tasques següents
+
+Si l'Alex tria 5 m: T013 i T014 fixen Zc = z13 (`maxzoom` de la capa de pendent a 13; límit de tessel·les filles de T014 amb 4 per tessel·la a z12). Si tria 15 m: Zc = z12, T012 i T013 perden el sentit per al pendent i caldria revisar-los. No es toca res més fins que ho decideixi.
