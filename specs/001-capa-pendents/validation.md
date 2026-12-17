@@ -5,6 +5,10 @@ The script is `apps/web/validation/slope-icgc.validation.ts`; the points are in 
 
 ## Verdict
 
+**The check fails on the current z12 data, and T010 stays open.** It will be re-run once the
+high-resolution source ships (read Mapterhorn z13 and up, slope up to z14, as set out in
+`research-hires.md`). T010 is ticked only when this check passes.
+
 **SC-002 fails.** The spec asks for a difference under 3 degrees at 5 control points. Four points
 pass (largest 2.3 degrees). Pedraforca differs by +4.0 degrees and falls in the next class.
 
