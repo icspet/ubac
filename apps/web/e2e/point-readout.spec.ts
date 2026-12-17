@@ -18,8 +18,8 @@ interface View {
 
 /**
  * The app flies to the Europe view on load, which would move the map under a tap, so jump to
- * the view and wait until the terrain under the centre is known (a tap on a pitched map
- * resolves to the wrong point until then).
+ * the view and wait until the terrain under the centre has loaded at full detail (a tap on a pitched
+ * map resolves to the wrong point while only coarse terrain is there).
  */
 async function openAt(page: Page, view: View) {
   await page.goto('/')
@@ -29,7 +29,7 @@ async function openAt(page: Page, view: View) {
     await page.waitForFunction(
       () => {
         const map = window.__ubacMap
-        return Boolean(map && (map.queryTerrainElevation(map.getCenter()) ?? 0) > 1000)
+        return Boolean(map && (map.queryTerrainElevation(map.getCenter()) ?? 0) > 3250)
       },
       undefined,
       { timeout: 45_000 },
