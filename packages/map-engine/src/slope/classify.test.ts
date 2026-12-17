@@ -44,4 +44,10 @@ describe('slopeColor', () => {
   ] as const)('paints %s degrees with the risc %s token', (deg, token) => {
     expect(slopeColor(deg)).toEqual([...hex(risc[token]), 255])
   })
+
+  it('decodes the token hex into channels', () => {
+    // Literal values, so a bug shared by the parser and the test helper cannot pass.
+    expect(risc[30]).toBe('#F2D33B')
+    expect(slopeColor(30)).toEqual([0xf2, 0xd3, 0x3b, 255])
+  })
 })

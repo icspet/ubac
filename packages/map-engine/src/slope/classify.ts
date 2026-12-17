@@ -1,16 +1,19 @@
 import { risc } from '@ubac/design-tokens'
 
 export type SlopeClass = 30 | 35 | 40 | 45
-export type Rgba = [number, number, number, number]
+export type Rgba = readonly [number, number, number, number]
 
 const TRANSPARENT: Rgba = [0, 0, 0, 0]
 
-const rgba = (hex: string): Rgba => [
-  Number.parseInt(hex.slice(1, 3), 16),
-  Number.parseInt(hex.slice(3, 5), 16),
-  Number.parseInt(hex.slice(5, 7), 16),
-  255,
-]
+const rgba = (hex: string): Rgba => {
+  if (!/^#[0-9a-f]{6}$/i.test(hex)) throw new Error(`Slope colour must be #RRGGBB, got ${hex}`)
+  return [
+    Number.parseInt(hex.slice(1, 3), 16),
+    Number.parseInt(hex.slice(3, 5), 16),
+    Number.parseInt(hex.slice(5, 7), 16),
+    255,
+  ]
+}
 
 const COLORS: Record<SlopeClass, Rgba> = {
   30: rgba(risc[30]),
