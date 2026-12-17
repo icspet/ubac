@@ -56,7 +56,7 @@ describe('slopeDegrees', () => {
     expect(s[2 * 5 + 2]).toBeCloseTo(45, 4)
   })
 
-  it('is independent of direction', () => {
+  it('is independent of direction along x', () => {
     const s = slopeDegrees(
       grid(5, 5, (x) => -x * 10),
       5,
@@ -64,6 +64,36 @@ describe('slopeDegrees', () => {
       10,
     )
     expect(s[2 * 5 + 2]).toBeCloseTo(45, 4)
+  })
+
+  it('is independent of direction along y', () => {
+    const s = slopeDegrees(
+      grid(5, 5, (_x, y) => -y * 10),
+      5,
+      5,
+      10,
+    )
+    expect(s[2 * 5 + 2]).toBeCloseTo(45, 4)
+  })
+
+  it('weights side neighbours twice as much as corners', () => {
+    // A plane cannot tell weightings apart, so use single raised cells around the centre.
+    // Side cell (x+1) at 80 m: dz/dx = 2 * 80 / (8 * 10) = 2, dz/dy = 0.
+    const side = slopeDegrees(
+      grid(3, 3, (x, y) => (x === 2 && y === 1 ? 80 : 0)),
+      3,
+      3,
+      10,
+    )
+    expect(side[1 * 3 + 1]).toBeCloseTo((Math.atan(2) * 180) / Math.PI, 4)
+    // Corner cell (x+1, y-1) at 80 m: dz/dx = 1 and dz/dy = -1, gradient = hypot(1, 1).
+    const corner = slopeDegrees(
+      grid(3, 3, (x, y) => (x === 2 && y === 0 ? 80 : 0)),
+      3,
+      3,
+      10,
+    )
+    expect(corner[1 * 3 + 1]).toBeCloseTo((Math.atan(Math.SQRT2) * 180) / Math.PI, 4)
   })
 
   it('matches atan of the gradient on a plane', () => {
