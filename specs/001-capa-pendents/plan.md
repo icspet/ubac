@@ -21,7 +21,7 @@ Calculem el pendent al navegador a partir de les mateixes tessel·les d'elevaci�
 - I. La llegenda diu que el pendent no és risc d'allaus. ✓
 - II. Colors `risc` dels tokens; llegenda amb xifres mono. ✓
 - IV. El càlcul és una funció pura amb proves unitàries; la UI amb Playwright. ✓
-- V. Si el càlcul passa de 4 ms per tessel·la al fil principal, es mou a un Web Worker (T008). ✓
+- V. Si el càlcul passa de 4 ms per tessel·la al fil principal, es mou a un Web Worker (T008). Mesurat: 20 ms per tessel·la al fil principal, per tant el càlcul va a dos workers. ✓
 - VI. Mapterhorn acreditat a l'atribució. ✓
 
 ## Project Structure
@@ -31,7 +31,10 @@ packages/map-engine/src/slope/
 ├── terrarium.ts        # decode RGB → metres
 ├── slope.ts            # Horn slope (degrees) over a grid, metres per pixel from lat/zoom
 ├── classify.ts         # degrees → class → RGBA, using risc tokens
-├── protocol.ts         # ubac-slope:// handler: PMTiles tile → slope PNG
+├── core.ts             # pure slopeTilePng(tile, deps, signal): decode, slope, classify, encode
+├── protocol.ts         # ubac-slope:// handler: PMTiles tile → worker → slope PNG
+├── pool.ts, worker.ts  # two Web Workers run the core off the main thread (T008)
+├── browser-image.ts    # createImageBitmap/OffscreenCanvas decode and PNG encode
 └── *.test.ts
 packages/map-engine/src/layers/slope-layer.ts   # source + layer spec, add/remove helpers
 apps/web/src/ui/LayerToggle.tsx, SlopeLegend.tsx, PointReadout.tsx
@@ -45,7 +48,7 @@ apps/web/e2e/slope.spec.ts
 - La capa de pendent fa servir `maxzoom` de l'arxiu PMTiles; per sobre, MapLibre sobreescala.
 - Els PNG es generen amb `OffscreenCanvas.convertToBlob` quan existeix, i amb un `<canvas>` si no.
 
-- Mesures de T008 (tessel�la de 512 px, ordinador de desenvolupament, Chromium amb SwiftShader): el c�lcul pur (Terrarium + Horn + classificaci�) fa una mediana de 20,5 ms al fil principal i 23,7 ms al test unitari de Node. Amb workers, el fil principal paga una mediana de 0,0 ms per tessel�la (m�xim 0,1 ms); el c�lcul als workers �s de 33 ms de mediana amb 8 tessel�les alhora. `perf.spec.ts` imposa menys de 4 ms al fil principal i informa dels temps del worker.
+- Mesures de T008 (tessel·la de 512 px, ordinador de desenvolupament, Chromium amb SwiftShader): el càlcul pur (Terrarium + Horn + classificació) fa una mediana de 20,5 ms al fil principal i 23,7 ms al test unitari de Node. Amb workers, el fil principal paga una mediana de 0,0 ms per tessel·la (màxim 0,1 ms); el càlcul als workers és de 33 ms de mediana amb 8 tessel·les alhora. `perf.spec.ts` imposa menys de 4 ms al fil principal i informa dels temps del worker.
 
 ## Complexity Tracking
 
