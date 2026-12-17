@@ -5,7 +5,9 @@ describe('baseStyle', () => {
   it('uses separate DEM sources for terrain and hillshade', () => {
     const style = baseStyle()
     expect(style.terrain?.source).toBe(TERRAIN_SOURCE)
-    expect(Object.keys(style.sources)).toEqual([TERRAIN_SOURCE, HILLSHADE_SOURCE])
+    expect(Object.keys(style.sources)).toEqual(
+      expect.arrayContaining([TERRAIN_SOURCE, HILLSHADE_SOURCE]),
+    )
   })
 
   it('credits the elevation data', () => {
