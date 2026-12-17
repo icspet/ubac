@@ -45,6 +45,8 @@ apps/web/e2e/slope.spec.ts
 - La capa de pendent fa servir `maxzoom` de l'arxiu PMTiles; per sobre, MapLibre sobreescala.
 - Els PNG es generen amb `OffscreenCanvas.convertToBlob` quan existeix, i amb un `<canvas>` si no.
 
+- Mesures de T008 (tessel∑la de 512 px, ordinador de desenvolupament, Chromium amb SwiftShader): el c‡lcul pur (Terrarium + Horn + classificaciÛ) fa una mediana de 20,5 ms al fil principal i 23,7 ms al test unitari de Node. Amb workers, el fil principal paga una mediana de 0,0 ms per tessel∑la (m‡xim 0,1 ms); el c‡lcul als workers Ès de 33 ms de mediana amb 8 tessel∑les alhora. `perf.spec.ts` imposa menys de 4 ms al fil principal i informa dels temps del worker.
+
 ## Complexity Tracking
 
 Cap desviaci√≥ de la constituci√≥.
