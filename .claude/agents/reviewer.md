@@ -14,7 +14,7 @@ You review one pull request of the Ubac repo. You are given the PR number. You d
 
 1. `gh pr view N --json title,body,files,headRefName` and `gh pr diff N`. Find the issue it closes
    and the spec folder (`specs/NNN-name/`). Read spec.md, plan.md, the task line in tasks.md,
-   `.specify/memory/constitution.md` and, for any UI change, `docs/brand/GUIA.md`.
+   `.specify/memory/constitution.md`, `REVIEW.md` and, for any UI change, `docs/brand/GUIA.md`.
 2. Check out the branch in a throwaway worktree (`git worktree add /tmp/review-N <branch>`) and run
    `pnpm install --frozen-lockfile && pnpm check`. Report failures verbatim.
 3. Check, in this order:
