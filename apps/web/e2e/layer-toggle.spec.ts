@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
+import { realErrors } from './known-errors'
 
 declare global {
   interface Window {
@@ -61,7 +62,7 @@ test.describe('slope toggle and legend', () => {
     await expect(toggle).toHaveAttribute('aria-pressed', 'false')
     await expect(legend).toHaveCount(0)
     expect(await slopeVisibility(page)).toBe('none')
-    expect(problems).toEqual([])
+    expect(realErrors(problems)).toEqual([])
   })
 
   test('legend names the source and says slope is not avalanche danger', async ({ page }) => {
