@@ -19,7 +19,7 @@ Una esquiadora de muntanya obre Ubac, va a la zona on vol sortir i activa la cap
 
 1. **Given** el mapa carregat, **When** activo Pendent, **Then** apareix la capa sobre el relleu 3D i una llegenda amb les quatre classes, amb les xifres en tipografia mono.
 2. **Given** la capa activa, **When** la desactivo, **Then** la capa i la llegenda desapareixen i l'estat es manté en recarregar la pàgina.
-3. **Given** la capa activa a qualsevol zoom entre 8 i 16, **When** moc el mapa, **Then** les tessel·les de pendent apareixen sense errors a la consola.
+3. **Given** la capa activa a qualsevol zoom des de la zoom mínima fins a 16, **When** moc el mapa, **Then** les tessel·les de pendent apareixen sense errors a la consola. Per sota de la zoom mínima la capa no es pinta i la interfície diu "Zoom in to see slope". La zoom mínima la fixa la mesura de T014 (probablement entre 11 i 12).
 4. **Given** la capa activa, **Then** l'atribució o la llegenda diu d'on surt la dada i que el pendent no indica el risc d'allaus.
 5. **Given** la capa activa, **When** miro una zona, **Then** la llegenda diu la font i la resolució de la dada que hi ha sota la vista (per exemple "CNIG MDT02, 2 m"), i l'atribució del mapa cita la llicència de cada font en ús.
 6. **Given** la capa activa i el mapa allunyat, **Then** la llegenda diu "Steepest class in each pixel when zoomed out".
@@ -45,7 +45,7 @@ En tocar o passar el ratolí per un punt, una fitxa petita mostra l'altitud (m) 
 
 - Dada gruixuda: on només hi ha el model global de 30 m (z12), les cares dretes i curtes poden llegir-se més baixes que a la realitat (a z12 s'han mesurat fins a 22° per sota en cares trencades). La llegenda ho diu.
 - Arxiu regional o tessel·la que falta: es torna a la tessel·la del planeta (z12) sense error visible.
-- Vista allunyada: el pendent es calcula a la resolució fina i cada píxel de sortida agafa la classe més alta que conté. No es fa mitjana del DEM.
+- Vista allunyada: per sota de la zoom mínima la capa s'amaga i apareix "Zoom in to see slope"; mai es mostra un pendent suavitzat que pugui amagar cares dretes. Per sobre de la zoom mínima, cada píxel de sortida agafa la classe més alta que conté, sense fer mitjana del DEM.
 - Vores de tessel·la: el pendent no pot mostrar línies ni costures visibles entre tessel·les (tasca de poliment).
 - Zones planes o mar: sense pintar, sense errors.
 - Latitud alta (Escandinàvia): la mida del píxel canvia amb la latitud i el càlcul ho ha de tenir en compte.
@@ -59,7 +59,8 @@ En tocar o passar el ratolí per un punt, una fitxa petita mostra l'altitud (m) 
 - **FR-001**: El mapa MUST mostrar el relleu 3D de tot Europa a partir d'un model d'elevació obert (Mapterhorn, PMTiles, codificació Terrarium).
 - **FR-008**: El pendent MUST usar la millor dada oberta que hi hagi a cada lloc, no només a Catalunya. Per a zoom de mapa 13 o més, el sistema MUST llegir els arxius regionals de Mapterhorn (`https://download.mapterhorn.com/6-X-Y.pmtiles`, amb `X = x >> (z - 6)` i `Y = y >> (z - 6)`). Si l'arxiu o la tessel·la no hi són, MUST tornar a `planet.pmtiles` (z12) sobreescalat. No s'allotja res propi.
 - **FR-009**: La zoom màxima de càlcul del pendent (z13 o z14, constant o per regió) MUST sortir de la mesura de T011, no d'una suposició. No es calcula amb dades més fines que z14.
-- **FR-010**: Amb el mapa allunyat (sota la zoom de dades fines), cada píxel de sortida MUST pintar la classe més alta que conté. El DEM no es redueix abans de calcular. Cap text de la interfície no pot dir "conservative" ni res que suggereixi que és la banda segura.
+- **FR-010**: Per sobre de la zoom mínima i sota la zoom de dades fines, cada píxel de sortida MUST pintar la classe més alta que conté. El DEM no es redueix abans de calcular. Cap text de la interfície no pot dir "conservative" ni res que suggereixi que és la banda segura.
+- **FR-013**: Per sota de la zoom mínima de pendent, la capa MUST estar amagada i la interfície MUST mostrar "Zoom in to see slope". El sistema MUST NOT mostrar mai un pendent suavitzat o reduït que pugui amagar cares dretes. La zoom mínima la fixa T014 per mesura, amb un màxim de tessel·les DEM per tessel·la de pendent.
 - **FR-011**: La llegenda MUST mostrar la font i la resolució de la vista actual, calculades amb les tessel·les de cobertura de Mapterhorn i `attribution.json`. L'atribució del mapa MUST citar la font i la llicència correctes de cada font en ús.
 - **FR-012**: La llegenda MUST mantenir "Slope is not avalanche danger." i MUST dir que les cares dretes i curtes poden llegir-se més planes on la dada és gruixuda.
 - **FR-002**: El sistema MUST calcular el pendent a partir del model d'elevació al navegador, sense servidor propi.
@@ -83,7 +84,7 @@ En tocar o passar el ratolí per un punt, una fitxa petita mostra l'altitud (m) 
 - **SC-003**: El JS de l'app es manté per sota del pressupost (420 KB gzip).
 - **SC-004**: Zero errors de consola en les proves e2e amb la capa activa.
 - **SC-005**: La tria de zoom de càlcul (T011) es fa amb una referència de la mateixa resolució i origen que la dada, amb punts no triats per la classe de la referència, i el resultat queda a `validation.md`.
-- **SC-006**: A zoom de mapa 13 o més, una tessel·la de pendent segueix costant 5 tessel·les DEM i menys de 4 ms al fil principal (T018). Amb el mapa allunyat, el nombre de tessel·les DEM per tessel·la de pendent té un màxim fixat i mesurat a T014.
+- **SC-006**: A zoom de mapa 13 o més, una tessel·la de pendent segueix costant 5 tessel·les DEM i menys de 4 ms al fil principal (T018). A la zoom mínima, el nombre de tessel·les DEM per tessel·la de pendent no passa d'un màxim fixat i mesurat a T014.
 
 ## Decisions (2026-12-17)
 
@@ -92,7 +93,7 @@ Preses per l'Alex amb l'evidència de `research-hires.md` i `validation.md`.
 1. **Fidelitat**: el pendent ha de ser molt fidel, amb la millor dada oberta a tot Europa on existeixi, no només a Catalunya.
 2. **Font**: llegir els arxius regionals de Mapterhorn (`6-X-Y.pmtiles`) per a zoom 13 o més. `planet.pmtiles` (z12) és la reserva on no hi ha arxiu o tessel·la. Sense allotjament propi de moment.
 3. **Catalunya**: hem demanat a Mapterhorn el model ICGC de 5 m (issue 395). Si no es mou en unes poques setmanes, construirem les nostres tessel·les catalanes (T019, diferida i condicionada a aquest issue).
-4. **Vista allunyada**: es pinta la classe més alta de cada píxel de sortida, sense reduir el DEM. Text de la llegenda: "Steepest class in each pixel when zoomed out". Mai "conservative" ni paraules de banda segura. Motiu: reduir el DEM fa desaparèixer el 69 a 74 % de les cel·les 45+ a z10 en un model sobre l'ICGC; la classe màxima no en perd cap, però pinta 1,7 vegades l'àrea real a z12 i 3,1 a 3,6 a z10, i la llegenda ho ha de deixar clar.
+4. **Vista allunyada**: es pinta la classe més alta de cada píxel de sortida, sense reduir el DEM. Text de la llegenda: "Steepest class in each pixel when zoomed out". Mai "conservative" ni paraules de banda segura. Motiu: reduir el DEM fa desaparèixer el 69 a 74 % de les cel·les 45+ a z10 en un model sobre l'ICGC; la classe màxima no en perd cap, però pinta 1,7 vegades l'àrea real a z12 i 3,1 a 3,6 a z10, i la llegenda ho ha de deixar clar. Per no pagar 4^n tessel·les DEM, la capa només es mostra des d'una zoom mínima (T014, probablement entre 11 i 12); per sota s'amaga amb "Zoom in to see slope". Decisió de l'Alex: mostrar el pendent només on pot ser fidel, mai un pendent suavitzat que amagui cares dretes.
 5. **Llegenda i atribució**: font i resolució de la vista actual, amb les tessel·les de cobertura i `attribution.json` de Mapterhorn, atribució correcta per font, "Slope is not avalanche danger." i l'avís que les cares curtes i dretes poden llegir-se més planes on la dada és gruixuda.
 6. **Pregunta oberta, primera tasca (T011)**: calcular a z13 o a z14, constant o per regió. L'evidència és mixta: z14 guanya a Suïssa i al terreny trencat de Catalunya; a Aragó i als Pirineus francesos l'error puja de z13 a z14; a Catalunya llisa la cua 45+ és pitjor a z14 (17,2°) que a z12 (12,4°). Es mesura contra una referència adequada abans de publicar, i les tasques d'implementació en depenen.
 
