@@ -1,0 +1,80 @@
+import { chromium } from '@playwright/test'
+import { browserDemDeps, MAPTERHORN_PLANET } from '@ubac/map-engine'
+import { createPointReader } from '../../../packages/map-engine/src/slope/point'
+
+/** Mapterhorn stores z13 and up in one archive per z6 tile, named `6-X-Y.pmtiles`. */
+const regional = (z: number, x: number, y: number) =>
+  `https://download.mapterhorn.com/6-${x >> (z - 6)}-${y >> (z - 6)}.pmtiles`
+
+export interface Ubac {
+  /** Elevation and Horn slope at a zoom, through the app's `createPointReader`. */
+  read: ReturnType<typeof createPointReader>
+  /** Raw tile bytes, routed to the planet or the regional archive like the app would. */
+  getTile: (tile: { z: number; x: number; y: number }) => Promise<ArrayBuffer | undefined>
+  /** Bytes fetched since the last call, by zoom. */
+  bytes: Map<number, { tiles: number; bytes: number }>
+  /** Decode `bytes` in Chromium, timing it. */
+  decodeTimed: (bytes: ArrayBuffer) => Promise<number>
+  close: () => Promise<void>
+}
+
+export async function openUbac(): Promise<Ubac> {
+  const browser = await chromium.launch({
+    ...(process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {}),
+  })
+  const page = await browser.newPage()
+  const script = `async (b64) => {
+    const t0 = performance.now()
+    const raw = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
+    const bitmap = await createImageBitmap(new Blob([raw]), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })
+    ctx.drawImage(bitmap, 0, 0)
+    const { data, width, height } = ctx.getImageData(0, 0, bitmap.width, bitmap.height)
+    const ms = performance.now() - t0
+    let binary = ''
+    for (let i = 0; i < data.length; i += 8192) binary += String.fromCharCode(...data.subarray(i, i + 8192))
+    return { data: btoa(binary), width, height, ms }
+  }`
+  const run = (b64: string) =>
+    page.evaluate(`(${script})(${JSON.stringify(b64)})`) as Promise<{
+      data: string
+      width: number
+      height: number
+      ms: number
+    }>
+  const decodeImage = async (bytes: ArrayBuffer) => {
+    const out = await run(Buffer.from(bytes).toString('base64'))
+    return {
+      data: new Uint8ClampedArray(Buffer.from(out.data, 'base64')),
+      width: out.width,
+      height: out.height,
+    }
+  }
+  const stats = new Map<number, { tiles: number; bytes: number }>()
+  const planet = browserDemDeps(MAPTERHORN_PLANET)
+  const archives = new Map<string, ReturnType<typeof browserDemDeps>>()
+  const getTile = async (tile: { z: number; x: number; y: number }) => {
+    let deps = planet
+    if (tile.z > 12) {
+      const url = regional(tile.z, tile.x, tile.y)
+      deps = archives.get(url) ?? browserDemDeps(url)
+      archives.set(url, deps)
+    }
+    const data = await deps.getTile(tile)
+    if (data) {
+      const s = stats.get(tile.z) ?? { tiles: 0, bytes: 0 }
+      s.tiles++
+      s.bytes += data.byteLength
+      stats.set(tile.z, s)
+    }
+    return data
+  }
+  return {
+    read: createPointReader({ getTile, decodeImage }),
+    getTile,
+    bytes: stats,
+    decodeTimed: async (bytes) => (await run(Buffer.from(bytes).toString('base64'))).ms,
+    close: () => browser.close(),
+  }
+}

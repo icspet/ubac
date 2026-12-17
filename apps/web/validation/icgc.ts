@@ -12,10 +12,9 @@ const A = 6378137
 const F = 1 / 298.257222101
 const K0 = 0.9996
 const FALSE_EASTING = 500000
-const CENTRAL_MERIDIAN = 3
 
-/** Longitude and latitude (ETRS89, degrees) to UTM 31N metres, Kruger series. */
-export function toUtm31(lat: number, lon: number): { e: number; n: number } {
+/** Longitude and latitude (ETRS89, degrees) to UTM metres for a central meridian, Kruger series. */
+export function toUtm(lat: number, lon: number, lon0: number): { e: number; n: number } {
   const n = F / (2 - F)
   const big = (A / (1 + n)) * (1 + (n * n) / 4 + n ** 4 / 64)
   const alpha = [
@@ -24,7 +23,7 @@ export function toUtm31(lat: number, lon: number): { e: number; n: number } {
     (61 * n ** 3) / 240,
   ]
   const phi = (lat * Math.PI) / 180
-  const lam = ((lon - CENTRAL_MERIDIAN) * Math.PI) / 180
+  const lam = ((lon - lon0) * Math.PI) / 180
   const q = (2 * Math.sqrt(n)) / (1 + n)
   const t = Math.sinh(Math.atanh(Math.sin(phi)) - q * Math.atanh(q * Math.sin(phi)))
   const xi = Math.atan2(t, Math.cos(lam))
@@ -55,6 +54,9 @@ export interface IcgcReading {
   /** Horn slope over cells 3 apart (45 m window, 15 m spacing), close to Ubac's pixel size. */
   slope15m: number
 }
+
+/** ETRS89 / UTM 31N (EPSG:25831), the grid of the ICGC files. */
+export const toUtm31 = (lat: number, lon: number) => toUtm(lat, lon, 3)
 
 export async function openIcgc() {
   const tiff = await fromUrl(ICGC_DTM_URL)
