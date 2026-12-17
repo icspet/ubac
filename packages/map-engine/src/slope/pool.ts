@@ -15,7 +15,12 @@ interface Slot {
 
 export interface SlopeWorkerPool {
   /** Slope PNG for a tile. Resolves on the main thread without computing anything there. */
-  run(tile: TileId, bytes: ArrayBuffer | undefined, signal?: AbortSignal): Promise<ArrayBuffer>
+  run(
+    tile: TileId,
+    bytes: ArrayBuffer | undefined,
+    neighbours: (ArrayBuffer | undefined)[],
+    signal?: AbortSignal,
+  ): Promise<ArrayBuffer>
   /** Stops every worker and rejects what is still pending. */
   dispose(): void
 }
@@ -86,7 +91,7 @@ export function createSlopeWorkerPool(
   }
 
   return {
-    run(tile, bytes, signal) {
+    run(tile, bytes, neighbours, signal) {
       signal?.throwIfAborted()
       const slot = ensure().reduce((a, b) => (b.busy < a.busy ? b : a))
       const id = nextId++
@@ -109,8 +114,9 @@ export function createSlopeWorkerPool(
           },
         })
         const begin = performance.now()
-        const request: WorkerRequest = { type: 'tile', id, tile, bytes }
-        slot.worker.postMessage(request, bytes ? [bytes] : [])
+        const request: WorkerRequest = { type: 'tile', id, tile, bytes, neighbours }
+        const transfer = [bytes, ...neighbours].filter((b) => b !== undefined)
+        slot.worker.postMessage(request, transfer)
         slot.busy++
         mainCost.set(id, performance.now() - begin)
       })

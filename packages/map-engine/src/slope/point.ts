@@ -1,5 +1,5 @@
 import { DEM_MAX_ZOOM } from '../sources'
-import { type SlopeTileDeps, type TileId, tileCentreLatitude } from './protocol'
+import { neighbourTile, type SlopeTileDeps, type TileId, tileCentreLatitude } from './core'
 import { metersPerPixel, slopeDegrees } from './slope'
 import { decodeTerrariumTile } from './terrarium'
 
@@ -45,7 +45,10 @@ export function lngLatToTilePixel(lng: number, lat: number, zoom: number): TileP
   return { tile: { z: zoom, x, y }, px, py }
 }
 
-/** Elevation and slope of one pixel of a decoded DEM tile. Edge pixels repeat, as in the layer. */
+/**
+ * Elevation and slope of one pixel of a decoded DEM tile. A pixel just outside the tile comes
+ * from `outside` (its x and y are -1 or the tile size) or, without it, repeats the edge pixel.
+ */
 export function readPixel(
   elevation: Float32Array,
   width: number,
@@ -53,13 +56,19 @@ export function readPixel(
   px: number,
   py: number,
   cellSize: number,
+  outside?: (x: number, y: number) => number | undefined,
 ): PointReading {
   const around = new Float32Array(9)
   for (let dy = -1; dy <= 1; dy++) {
     for (let dx = -1; dx <= 1; dx++) {
-      const x = Math.min(width - 1, Math.max(0, px + dx))
-      const y = Math.min(height - 1, Math.max(0, py + dy))
-      around[(dy + 1) * 3 + dx + 1] = elevation[y * width + x] ?? 0
+      const x = px + dx
+      const y = py + dy
+      const inside = x >= 0 && x < width && y >= 0 && y < height
+      const clamped =
+        elevation[
+          Math.min(height - 1, Math.max(0, y)) * width + Math.min(width - 1, Math.max(0, x))
+        ]
+      around[(dy + 1) * 3 + dx + 1] = (inside ? clamped : (outside?.(x, y) ?? clamped)) ?? 0
     }
   }
   return {
@@ -113,7 +122,34 @@ export function createPointReader(deps: Pick<SlopeTileDeps, 'getTile' | 'decodeI
       if (!dem || signal?.aborted) return undefined
       // Same cell size as the slope layer, which uses the tile centre, so both agree on a class.
       const cell = metersPerPixel(tileCentreLatitude(at.tile.z, at.tile.y), zoom)
-      return readPixel(dem.elevation, dem.size, dem.size, at.px, at.py, cell)
+      // On a tile border the 3x3 reaches into the neighbours, as the layer's borders do. A
+      // neighbour that is missing or fails to load is skipped: the edge pixel repeats there.
+      const last = dem.size - 1
+      const reach = new Map<string, Float32Array | undefined>()
+      const dxs = at.px === 0 ? [-1, 0] : at.px === last ? [0, 1] : [0]
+      const dys = at.py === 0 ? [-1, 0] : at.py === last ? [0, 1] : [0]
+      for (const dy of dys) {
+        for (const dx of dxs) {
+          const next = dx || dy ? neighbourTile(at.tile, dx, dy) : undefined
+          if (next) reach.set(`${dx},${dy}`, (await load(next).catch(() => undefined))?.elevation)
+        }
+      }
+      if (signal?.aborted) return undefined
+      const outside = (x: number, y: number) => {
+        const dx = x < 0 ? -1 : x > last ? 1 : 0
+        const dy = y < 0 ? -1 : y > last ? 1 : 0
+        const size = dem.size
+        const from = (tile: Float32Array | undefined, tx: number, ty: number) =>
+          tile?.[(((ty % size) + size) % size) * size + (((tx % size) + size) % size)]
+        const clamp = (v: number) => Math.min(last, Math.max(0, v))
+        // A missing corner borrows a side neighbour, as the layer does.
+        return (
+          from(reach.get(`${dx},${dy}`), x, y) ??
+          (dx && dy ? from(reach.get(`${dx},0`), x, clamp(y)) : undefined) ??
+          (dx && dy ? from(reach.get(`0,${dy}`), clamp(x), y) : undefined)
+        )
+      }
+      return readPixel(dem.elevation, dem.size, dem.size, at.px, at.py, cell, outside)
     } catch {
       return undefined
     }

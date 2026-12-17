@@ -44,7 +44,7 @@ apps/web/e2e/slope.spec.ts
 ## Design notes
 
 - Mida del píxel: `40075016.686 × cos(lat) / (2^z × 512)` metres, amb la latitud del centre de la tessel·la.
-- Vores: la primera versió repeteix el píxel de la vora (pot fer costures fines). T009 ho resol llegint les tessel·les veïnes o fent servir un buffer.
+- Vores (T009): el nucli de Horn rep una vora d'1 píxel amb les elevacions de les 8 tessel·les veïnes (`pad.ts`). El fil principal baixa les 9 tessel·les del PMTiles en paral·lel i les transfereix al worker, que només descodifica els píxels de vora dels veïns. Si falta una veïna (vora del món, tessel·la absent, error de xarxa) es repeteix el píxel de vora d'aquell costat. La lectura puntual fa servir la mateixa lògica.
 - La capa de pendent fa servir `maxzoom` de l'arxiu PMTiles; per sobre, MapLibre sobreescala.
 - Els PNG es generen amb `OffscreenCanvas.convertToBlob` quan existeix, i amb un `<canvas>` si no.
 

@@ -19,22 +19,47 @@ export function slopeDegrees(
   if (elevation.length !== width * height) {
     throw new Error(`Elevation has ${elevation.length} values, expected ${width * height}`)
   }
-  const out = new Float32Array(elevation.length)
-  const at = (x: number, y: number) =>
-    elevation[Math.min(height - 1, Math.max(0, y)) * width + Math.min(width - 1, Math.max(0, x))] ??
-    0
+  const stride = width + 2
+  const padded = new Float32Array(stride * (height + 2))
+  for (let y = -1; y <= height; y++) {
+    const row = Math.min(height - 1, Math.max(0, y)) * width
+    for (let x = -1; x <= width; x++) {
+      padded[(y + 1) * stride + x + 1] = elevation[row + Math.min(width - 1, Math.max(0, x))] ?? 0
+    }
+  }
+  return slopeDegreesPadded(padded, width, height, cellSize)
+}
+
+/**
+ * Horn slope in degrees for a `width` x `height` area, from a grid with one extra ring of
+ * elevations around it, so border cells see their real neighbours: `(width + 2) * (height + 2)`
+ * values, row-major.
+ */
+export function slopeDegreesPadded(
+  padded: Float32Array,
+  width: number,
+  height: number,
+  cellSize: number,
+): Float32Array {
+  const stride = width + 2
+  if (padded.length !== stride * (height + 2)) {
+    throw new Error(`Padded grid has ${padded.length} values, expected ${stride * (height + 2)}`)
+  }
+  const out = new Float32Array(width * height)
+  const k = 8 * cellSize
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
-      const a = at(x - 1, y - 1)
-      const b = at(x, y - 1)
-      const c = at(x + 1, y - 1)
-      const d = at(x - 1, y)
-      const f = at(x + 1, y)
-      const g = at(x - 1, y + 1)
-      const h = at(x, y + 1)
-      const i = at(x + 1, y + 1)
-      const dzdx = (c + 2 * f + i - (a + 2 * d + g)) / (8 * cellSize)
-      const dzdy = (g + 2 * h + i - (a + 2 * b + c)) / (8 * cellSize)
+      const i = y * stride + x
+      const a = padded[i] as number
+      const b = padded[i + 1] as number
+      const c = padded[i + 2] as number
+      const d = padded[i + stride] as number
+      const f = padded[i + stride + 2] as number
+      const g = padded[i + 2 * stride] as number
+      const h = padded[i + 2 * stride + 1] as number
+      const j = padded[i + 2 * stride + 2] as number
+      const dzdx = (c + 2 * f + j - (a + 2 * d + g)) / k
+      const dzdy = (g + 2 * h + j - (a + 2 * b + c)) / k
       out[y * width + x] = (Math.atan(Math.hypot(dzdx, dzdy)) * 180) / Math.PI
     }
   }
