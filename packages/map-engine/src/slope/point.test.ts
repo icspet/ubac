@@ -1,0 +1,155 @@
+import { describe, expect, it, vi } from 'vitest'
+import { createPointReader, lngLatToTilePixel, readoutZoom, readPixel } from './point'
+import { tileCentreLatitude } from './protocol'
+import { metersPerPixel, slopeDegrees } from './slope'
+
+const SIZE = 512
+
+/** RGBA Terrarium pixels for a plane rising `rise` metres per pixel eastwards from `base`. */
+function terrariumRamp(base: number, rise: number): Uint8ClampedArray {
+  const rgba = new Uint8ClampedArray(SIZE * SIZE * 4)
+  for (let y = 0; y < SIZE; y++) {
+    for (let x = 0; x < SIZE; x++) {
+      const v = (base + rise * x + 32768) * 256
+      const i = (y * SIZE + x) * 4
+      rgba[i] = Math.floor(v / 65536) % 256
+      rgba[i + 1] = Math.floor(v / 256) % 256
+      rgba[i + 2] = Math.floor(v) % 256
+      rgba[i + 3] = 255
+    }
+  }
+  return rgba
+}
+
+describe('lngLatToTilePixel', () => {
+  it('puts the origin of the world at the corner of tile 0/0/0', () => {
+    expect(lngLatToTilePixel(-180, 85, 0)).toMatchObject({ tile: { z: 0, x: 0, y: 0 }, px: 0 })
+  })
+
+  it('finds the tile and pixel of Aneto at zoom 12', () => {
+    const at = lngLatToTilePixel(0.6563, 42.6314, 12)
+    expect(at?.tile).toEqual({ z: 12, x: 2055, y: 1510 })
+    expect(at?.px).toBeGreaterThanOrEqual(0)
+    expect(at?.px).toBeLessThan(512)
+    expect(at?.py).toBeGreaterThanOrEqual(0)
+    expect(at?.py).toBeLessThan(512)
+  })
+
+  it('wraps longitudes past the antimeridian', () => {
+    expect(lngLatToTilePixel(190, 0, 3)?.tile.x).toBe(lngLatToTilePixel(-170, 0, 3)?.tile.x)
+  })
+
+  it('has no tile beyond Web Mercator or for non-finite input', () => {
+    expect(lngLatToTilePixel(0, 86, 5)).toBeUndefined()
+    expect(lngLatToTilePixel(Number.NaN, 0, 5)).toBeUndefined()
+  })
+})
+
+describe('readPixel', () => {
+  it('reads the slope the layer would paint for the same pixel', () => {
+    const w = 8
+    const grid = new Float32Array(w * w)
+    for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) grid[y * w + x] = 30 * x + 5 * y * y
+    const painted = slopeDegrees(grid, w, w, 20)
+    for (const [px, py] of [
+      [3, 3],
+      [0, 0],
+      [7, 4],
+      [2, 7],
+    ] as const) {
+      const r = readPixel(grid, w, w, px, py, 20)
+      expect(r.slope).toBeCloseTo(painted[py * w + px] ?? NaN, 4)
+      expect(r.elevation).toBe(grid[py * w + px])
+    }
+  })
+
+  it('gives 45 degrees where the ground rises one cell size per pixel', () => {
+    const w = 5
+    const grid = new Float32Array(w * w)
+    for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) grid[y * w + x] = 10 * x
+    expect(readPixel(grid, w, w, 2, 2, 10).slope).toBeCloseTo(45, 4)
+  })
+
+  it('gives 0 degrees on flat ground', () => {
+    expect(readPixel(new Float32Array(25).fill(1200), 5, 5, 2, 2, 10)).toEqual({
+      elevation: 1200,
+      slope: 0,
+    })
+  })
+})
+
+describe('createPointReader', () => {
+  const decodeImage = async () => ({ data: terrariumRamp(2000, 10), width: SIZE, height: SIZE })
+
+  it('returns elevation and slope using the cell size the slope layer uses', async () => {
+    const lat = 42.6314
+    const at = lngLatToTilePixel(0.6563, lat, 11)
+    if (!at) throw new Error('no tile')
+    const read = createPointReader({ getTile: async () => new ArrayBuffer(1), decodeImage })
+    const r = await read(0.6563, lat, 11)
+    expect(r?.elevation).toBeCloseTo(2000 + 10 * at.px, 2)
+    const cell = metersPerPixel(tileCentreLatitude(at.tile.z, at.tile.y), 11)
+    const expected = (Math.atan(10 / cell) * 180) / Math.PI
+    expect(r?.slope).toBeCloseTo(expected, 3)
+  })
+
+  it('still reads a tile when an earlier read of it was aborted', async () => {
+    let release: (b: ArrayBuffer) => void = () => {}
+    // Like the real archive, a fetch given a signal rejects when that signal aborts.
+    const getTile = vi.fn(
+      (_tile: unknown, signal?: AbortSignal) =>
+        new Promise<ArrayBuffer>((resolve, reject) => {
+          release = resolve
+          signal?.addEventListener('abort', () => reject(new Error('aborted')))
+        }),
+    )
+    const read = createPointReader({ getTile, decodeImage })
+    const first = new AbortController()
+    const a = read(0.6563, 42.6314, 11, first.signal)
+    first.abort()
+    const b = read(0.6564, 42.6314, 11, new AbortController().signal)
+    release(new ArrayBuffer(1))
+    expect(await a).toBeUndefined()
+    expect(await b).toBeDefined()
+    expect(getTile).toHaveBeenCalledTimes(1)
+  })
+
+  it('is undefined where the archive has no tile', async () => {
+    const read = createPointReader({ getTile: async () => undefined, decodeImage })
+    expect(await read(-150, 0, 8)).toBeUndefined()
+  })
+
+  it('is undefined beyond Web Mercator without asking for a tile', async () => {
+    const getTile = vi.fn(async () => new ArrayBuffer(1))
+    expect(await createPointReader({ getTile, decodeImage })(0, 89, 8)).toBeUndefined()
+    expect(getTile).not.toHaveBeenCalled()
+  })
+
+  it('is undefined, not a throw, when the tile fails, and retries next time', async () => {
+    const getTile = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('network'))
+      .mockResolvedValue(new ArrayBuffer(1))
+    const read = createPointReader({ getTile, decodeImage })
+    expect(await read(0.6563, 42.6314, 11)).toBeUndefined()
+    expect(await read(0.6563, 42.6314, 11)).toBeDefined()
+  })
+
+  it('decodes a tile once for repeated reads inside it', async () => {
+    const decode = vi.fn(decodeImage)
+    const getTile = vi.fn(async () => new ArrayBuffer(1))
+    const read = createPointReader({ getTile, decodeImage: decode })
+    await read(0.6563, 42.6314, 11)
+    await read(0.6564, 42.6315, 11)
+    expect(getTile).toHaveBeenCalledTimes(1)
+    expect(decode).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('readoutZoom', () => {
+  it('follows the painted tile zoom and stops at the archive max zoom', () => {
+    expect(readoutZoom(11.6)).toBe(11)
+    expect(readoutZoom(16.2)).toBe(12)
+    expect(readoutZoom(-1)).toBe(0)
+  })
+})
