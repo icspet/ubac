@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createPointReader, lngLatToTilePixel, readoutZoom, readPixel } from './point'
+import { tileCentreLatitude } from './protocol'
 import { metersPerPixel, slopeDegrees } from './slope'
 
 const SIZE = 512
@@ -80,15 +81,37 @@ describe('readPixel', () => {
 describe('createPointReader', () => {
   const decodeImage = async () => ({ data: terrariumRamp(2000, 10), width: SIZE, height: SIZE })
 
-  it('returns elevation and slope using the cell size at the point latitude', async () => {
+  it('returns elevation and slope using the cell size the slope layer uses', async () => {
     const lat = 42.6314
     const at = lngLatToTilePixel(0.6563, lat, 11)
     if (!at) throw new Error('no tile')
     const read = createPointReader({ getTile: async () => new ArrayBuffer(1), decodeImage })
     const r = await read(0.6563, lat, 11)
     expect(r?.elevation).toBeCloseTo(2000 + 10 * at.px, 2)
-    const expected = (Math.atan(10 / metersPerPixel(lat, 11)) * 180) / Math.PI
+    const cell = metersPerPixel(tileCentreLatitude(at.tile.z, at.tile.y), 11)
+    const expected = (Math.atan(10 / cell) * 180) / Math.PI
     expect(r?.slope).toBeCloseTo(expected, 3)
+  })
+
+  it('still reads a tile when an earlier read of it was aborted', async () => {
+    let release: (b: ArrayBuffer) => void = () => {}
+    // Like the real archive, a fetch given a signal rejects when that signal aborts.
+    const getTile = vi.fn(
+      (_tile: unknown, signal?: AbortSignal) =>
+        new Promise<ArrayBuffer>((resolve, reject) => {
+          release = resolve
+          signal?.addEventListener('abort', () => reject(new Error('aborted')))
+        }),
+    )
+    const read = createPointReader({ getTile, decodeImage })
+    const first = new AbortController()
+    const a = read(0.6563, 42.6314, 11, first.signal)
+    first.abort()
+    const b = read(0.6564, 42.6314, 11, new AbortController().signal)
+    release(new ArrayBuffer(1))
+    expect(await a).toBeUndefined()
+    expect(await b).toBeDefined()
+    expect(getTile).toHaveBeenCalledTimes(1)
   })
 
   it('is undefined where the archive has no tile', async () => {

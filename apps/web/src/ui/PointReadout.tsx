@@ -31,6 +31,7 @@ const elevationFormat = new Intl.NumberFormat('en', { maximumFractionDigits: 0 }
 export function PointReadout({ map }: Props) {
   const [target, setTarget] = useState<Target | null>(null)
   const [shown, setShown] = useState<Shown | null>(null)
+  const [zoom, setZoom] = useState(0)
   const anchor = useRef<HTMLDivElement>(null)
   const card = useRef<HTMLDivElement>(null)
 
@@ -86,6 +87,17 @@ export function PointReadout({ map }: Props) {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
+  // A pinned reading follows the DEM zoom the slope layer paints at.
+  useEffect(() => {
+    if (!map) return
+    const update = () => setZoom(readoutZoom(map.getZoom()))
+    update()
+    map.on('zoomend', update)
+    return () => {
+      map.off('zoomend', update)
+    }
+  }, [map])
+
   // Sample the DEM for the current target. A newer target abandons an older read.
   useEffect(() => {
     if (!map || !target) {
@@ -93,11 +105,11 @@ export function PointReadout({ map }: Props) {
       return
     }
     const abort = new AbortController()
-    readPoint(target.lng, target.lat, readoutZoom(map.getZoom()), abort.signal).then((reading) => {
+    readPoint(target.lng, target.lat, zoom, abort.signal).then((reading) => {
       if (!abort.signal.aborted) setShown({ target, reading })
     })
     return () => abort.abort()
-  }, [map, target])
+  }, [map, target, zoom])
 
   // Follow the map without a React render per frame.
   useEffect(() => {

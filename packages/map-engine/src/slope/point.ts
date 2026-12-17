@@ -1,5 +1,5 @@
 import { DEM_MAX_ZOOM } from '../sources'
-import type { SlopeTileDeps, TileId } from './protocol'
+import { type SlopeTileDeps, type TileId, tileCentreLatitude } from './protocol'
 import { metersPerPixel, slopeDegrees } from './slope'
 import { decodeTerrariumTile } from './terrarium'
 
@@ -77,7 +77,9 @@ export function readPixel(
 export function createPointReader(deps: Pick<SlopeTileDeps, 'getTile' | 'decodeImage'>) {
   const cache = new Map<string, Promise<{ elevation: Float32Array; size: number } | undefined>>()
 
-  const load = (tile: TileId, signal?: AbortSignal) => {
+  // The fetch is shared by every read of a tile, so it never takes one read's abort signal:
+  // aborting a hover that moved on must not turn the next read of the same tile into no data.
+  const load = (tile: TileId) => {
     const key = `${tile.z}/${tile.x}/${tile.y}`
     const hit = cache.get(key)
     if (hit) {
@@ -86,7 +88,7 @@ export function createPointReader(deps: Pick<SlopeTileDeps, 'getTile' | 'decodeI
       return hit
     }
     const pending = (async () => {
-      const bytes = await deps.getTile(tile, signal)
+      const bytes = await deps.getTile(tile)
       if (!bytes) return undefined
       const { data, width } = await deps.decodeImage(bytes)
       return { elevation: decodeTerrariumTile(data), size: width }
@@ -107,9 +109,10 @@ export function createPointReader(deps: Pick<SlopeTileDeps, 'getTile' | 'decodeI
     const at = lngLatToTilePixel(lng, lat, zoom)
     if (!at) return undefined
     try {
-      const dem = await load(at.tile, signal)
-      if (!dem) return undefined
-      const cell = metersPerPixel(lat, zoom)
+      const dem = await load(at.tile)
+      if (!dem || signal?.aborted) return undefined
+      // Same cell size as the slope layer, which uses the tile centre, so both agree on a class.
+      const cell = metersPerPixel(tileCentreLatitude(at.tile.z, at.tile.y), zoom)
       return readPixel(dem.elevation, dem.size, dem.size, at.px, at.py, cell)
     } catch {
       return undefined
