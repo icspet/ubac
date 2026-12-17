@@ -9,7 +9,8 @@
     "preview": "vite preview --port 4173 --strictPort",
     "typecheck": "tsc -p .",
     "test": "vitest run --passWithNoTests",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "validate:slope": "vitest run --config vitest.validation.config.ts"
   },
   "dependencies": {
     "@fontsource/atkinson-hyperlegible-mono": "^5.3.1",
@@ -27,6 +28,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "vite": "^8.4.3",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "geotiff": "^2.1.3"
   }
 }
