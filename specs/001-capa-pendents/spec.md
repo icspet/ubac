@@ -35,7 +35,7 @@ En tocar o passar el ratolí per un punt, una fitxa petita mostra l'altitud (m) 
 **Acceptance Scenarios**:
 
 1. **Given** el mapa en 3D, **When** toco un punt, **Then** veig l'altitud i el pendent amb xifres mono, en una fitxa que no tapa el punt.
-2. **Given** un punt fora de les dades d'elevació, **Then** la fitxa diu "Sense dades" i no mostra xifres.
+2. **Given** un punt fora de les dades d'elevació, **Then** la fitxa diu "No data" i no mostra xifres.
 
 ---
 

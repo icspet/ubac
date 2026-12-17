@@ -26,7 +26,7 @@ Each task is one GitHub issue and one PR.
 
 ## Phase 4: User Story 2 - Llegir el pendent i l'altitud d'un punt (P2)
 
-- [x] T007 [US2] Point readout: on tap or hover show elevation (m) and slope (°) in a small card with mono figures, "Sense dades" when missing; e2e test (`apps/web/src/ui/PointReadout.tsx`)
+- [x] T007 [US2] Point readout: on tap or hover show elevation (m) and slope (°) in a small card with mono figures, "No data" when missing; e2e test (`apps/web/src/ui/PointReadout.tsx`)
 
 ## Phase 5: Polish
 
