@@ -100,14 +100,26 @@ async function encodePng(rgba: Uint8ClampedArray, width: number, height: number)
   return blob.arrayBuffer()
 }
 
-/** Registers `ubac-slope://z/x/y`, reading DEM tiles from a PMTiles archive. */
-export function registerSlopeProtocol(demUrl: string = MAPTERHORN_PLANET): void {
-  const archive = new PMTiles(demUrl)
-  const deps: SlopeTileDeps = {
-    getTile: async ({ z, x, y }, signal) => (await archive.getZxy(z, x, y, signal))?.data,
+const archives = new Map<string, PMTiles>()
+
+/** Browser DEM access shared by the slope protocol and the point readout: one archive per URL. */
+export function browserDemDeps(demUrl: string = MAPTERHORN_PLANET): SlopeTileDeps {
+  let archive = archives.get(demUrl)
+  if (!archive) {
+    archive = new PMTiles(demUrl)
+    archives.set(demUrl, archive)
+  }
+  const source = archive
+  return {
+    getTile: async ({ z, x, y }, signal) => (await source.getZxy(z, x, y, signal))?.data,
     decodeImage,
     encodePng,
   }
+}
+
+/** Registers `ubac-slope://z/x/y`, reading DEM tiles from a PMTiles archive. */
+export function registerSlopeProtocol(demUrl: string = MAPTERHORN_PLANET): void {
+  const deps = browserDemDeps(demUrl)
   addProtocol('ubac-slope', async (params, abort) => ({
     data: await slopeTilePng(parseSlopeUrl(params.url), deps, abort.signal),
   }))

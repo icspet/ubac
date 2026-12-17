@@ -12,6 +12,7 @@ import { configureWorker } from './worker'
 interface Props {
   view: ViewName
   slope: boolean
+  onMap?: (map: MapLibreMap | null) => void
 }
 
 declare global {
@@ -21,11 +22,13 @@ declare global {
   }
 }
 
-export function MapView({ view, slope }: Props) {
+export function MapView({ view, slope, onMap }: Props) {
   const container = useRef<HTMLElement>(null)
   const map = useRef<MapLibreMap | null>(null)
   const slopeRef = useRef(slope)
   slopeRef.current = slope
+  const onMapRef = useRef(onMap)
+  onMapRef.current = onMap
   const styleReady = useRef(false)
 
   useEffect(() => {
@@ -54,8 +57,10 @@ export function MapView({ view, slope }: Props) {
     })
     map.current = instance
     window.__ubacMap = instance
+    onMapRef.current?.(instance)
     return () => {
       styleReady.current = false
+      onMapRef.current?.(null)
       instance.remove()
       map.current = null
     }
