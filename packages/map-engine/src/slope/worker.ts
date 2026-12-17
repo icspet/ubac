@@ -1,6 +1,5 @@
 import { decodeImage, encodePng } from './browser-image'
-import { neighbourTile, type SlopeTileTiming, slopeTilePng, type TileId } from './core'
-import { NEIGHBOUR_OFFSETS } from './pad'
+import { bytesLookup, type SlopeTileTiming, slopeTilePng, type TileId } from './core'
 
 /**
  * Main thread to worker. `bytes` is the raw DEM tile and `neighbours` the 8 around it in
@@ -36,12 +35,6 @@ scope.onmessage = async ({ data }) => {
     return
   }
   const { id, tile, bytes, neighbours } = data
-  const key = (t: TileId) => `${t.z}/${t.x}/${t.y}`
-  const available = new Map<string, ArrayBuffer | undefined>([[key(tile), bytes]])
-  NEIGHBOUR_OFFSETS.forEach(([dx, dy], i) => {
-    const next = neighbourTile(tile, dx, dy)
-    if (next) available.set(key(next), neighbours[i])
-  })
   const controller = new AbortController()
   jobs.set(id, controller)
   try {
@@ -49,7 +42,7 @@ scope.onmessage = async ({ data }) => {
     const png = await slopeTilePng(
       tile,
       {
-        getTile: async (t) => available.get(key(t)),
+        getTile: bytesLookup(tile, bytes, neighbours),
         decodeImage,
         encodePng,
         onTiming: (t) => {

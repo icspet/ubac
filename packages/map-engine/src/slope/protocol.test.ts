@@ -1,6 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { slopeColor } from './classify'
+import { pixelAt, planeDeps } from './plane-fixture'
 import {
+  bytesLookup,
+  fetchTileAndNeighbours,
   neighbourTile,
   parseSlopeUrl,
   type SlopeTileDeps,
@@ -215,7 +218,7 @@ describe('slopeTilePng across tile borders', () => {
     expect(classAt(encoded[0], SIZE - 1, 200)).not.toEqual(Array.from(slopeColor(40.5)))
   })
 
-  it('treats a neighbour that fails to load as missing', async () => {
+  it('treats a neighbour that fails to load as missing: the border repeats the edge pixel', async () => {
     const { deps, encoded } = rowDeps(() => true)
     const getTile = deps.getTile
     deps.getTile = async (t, signal) => {
@@ -223,7 +226,12 @@ describe('slopeTilePng across tile borders', () => {
       return getTile(t, signal)
     }
     await expect(slopeTilePng({ z, x: 2051, y }, deps)).resolves.toBeInstanceOf(ArrayBuffer)
-    expect(encoded).toHaveLength(1)
+    const want = Array.from(slopeColor(40.5))
+    expect(classAt(encoded[0], 200, 200)).toEqual(want)
+    // The east border sees half the run, as before neighbours were used.
+    expect(classAt(encoded[0], SIZE - 1, 200)).toEqual(
+      Array.from(slopeColor((Math.atan(0.5 * Math.tan((40.5 * Math.PI) / 180)) * 180) / Math.PI)),
+    )
   })
 
   it('stops when aborted while neighbours load', async () => {
@@ -237,5 +245,136 @@ describe('slopeTilePng across tile borders', () => {
     }
     await expect(slopeTilePng({ z, x: 2051, y }, deps, controller.signal)).rejects.toBeDefined()
     expect(encoded).toHaveLength(0)
+  })
+})
+
+describe('slopeTilePng with a plane rising in x and y', () => {
+  const z = 12
+  const origin = { x: 2051, y: 1496 }
+  const cell = metersPerPixel(tileCentreLatitude(z, origin.y), z)
+  // Gradient hypot(a, b) / cell = tan(40.5 degrees), split between x and y.
+  const run = Math.tan((40.5 * Math.PI) / 180) * cell
+  const [a, b] = [run * 0.6, run * 0.8]
+  const want = Array.from(slopeColor(40.5))
+  const last = SIZE - 1
+
+  it('keeps the same class along every border of the middle tile and its neighbours', async () => {
+    const { deps, encoded } = planeDeps(origin, a, b)
+    const tiles = [-1, 0, 1].flatMap((oy) => [-1, 0, 1].map((ox) => ({ ox, oy })))
+    for (const { ox, oy } of tiles) {
+      await slopeTilePng({ z, x: origin.x + ox, y: origin.y + oy }, deps)
+    }
+    for (const out of encoded) {
+      for (const [px, py] of [
+        [0, 200],
+        [last, 200],
+        [200, 0],
+        [200, last],
+      ] as const) {
+        expect(pixelAt(out, px, py)).toEqual(want)
+      }
+    }
+  })
+
+  it('paints the four corner pixels from the side neighbours, by design', async () => {
+    const { deps, encoded } = planeDeps(origin, a, b)
+    await slopeTilePng({ z, ...origin }, deps)
+    // Corners are not fetched: the ring corner repeats a side neighbour's edge pixel, so the
+    // class may differ from the plane's by one step, but never goes transparent.
+    for (const [px, py] of [
+      [0, 0],
+      [last, 0],
+      [0, last],
+      [last, last],
+    ] as const) {
+      expect(pixelAt(encoded[0], px, py)[3]).toBe(255)
+    }
+    expect(pixelAt(encoded[0], 200, 200)).toEqual(want)
+  })
+})
+
+describe('low zoom, where neighbours wrap onto the tile itself', () => {
+  it('bytesLookup keeps the tile bytes when a neighbour entry is a gap', async () => {
+    const bytes = new ArrayBuffer(8)
+    const get = bytesLookup({ z: 0, x: 0, y: 0 }, bytes, new Array(8).fill(undefined))
+    expect(await get({ z: 0, x: 0, y: 0 })).toBe(bytes)
+    const z1 = bytesLookup({ z: 1, x: 0, y: 0 }, bytes, new Array(8).fill(undefined))
+    expect(await z1({ z: 1, x: 0, y: 0 })).toBe(bytes)
+  })
+
+  it('fetches each distinct tile once at z0 and z1, and 5 tiles at most elsewhere', async () => {
+    for (const [z, distinct] of [
+      [0, 1],
+      [1, 3],
+    ] as const) {
+      const { deps, getCalls } = planeDeps({ x: 0, y: 0 }, 1, 1)
+      const { bytes, neighbours } = await fetchTileAndNeighbours({ z, x: 0, y: 0 }, deps.getTile)
+      expect(getCalls).toHaveLength(distinct)
+      expect(bytes).toBeDefined()
+      expect(neighbours).toHaveLength(8)
+    }
+  })
+
+  it('computes a z0 tile from shared bytes, decoding them once', async () => {
+    const { deps, encoded } = planeDeps({ x: 0, y: 0 }, 1, 1)
+    const { bytes, neighbours } = await fetchTileAndNeighbours({ z: 0, x: 0, y: 0 }, deps.getTile)
+    const decodeImage = vi.fn(deps.decodeImage)
+    const lookup = {
+      ...deps,
+      decodeImage,
+      getTile: bytesLookup({ z: 0, x: 0, y: 0 }, bytes, neighbours),
+    }
+    await slopeTilePng({ z: 0, x: 0, y: 0 }, lookup)
+    expect(decodeImage).toHaveBeenCalledTimes(1)
+    expect(encoded).toHaveLength(1)
+  })
+})
+
+describe('fetchTileAndNeighbours', () => {
+  const tile = { z: 12, x: 2051, y: 1496 }
+
+  it('asks for the tile and its 4 side neighbours only', async () => {
+    const { deps, getCalls } = planeDeps(tile, 1, 1)
+    await fetchTileAndNeighbours(tile, deps.getTile)
+    expect(getCalls).toHaveLength(5)
+    expect(getCalls.some((t) => t.x !== tile.x && t.y !== tile.y)).toBe(false)
+  })
+
+  it('cancels the neighbour fetches when the tile is missing', async () => {
+    const signals: AbortSignal[] = []
+    const getTile = async (t: { x: number; y: number }, signal?: AbortSignal) => {
+      if (signal && (t.x !== tile.x || t.y !== tile.y)) signals.push(signal)
+      return t.x === tile.x && t.y === tile.y ? undefined : new ArrayBuffer(1)
+    }
+    const out = await fetchTileAndNeighbours(tile, getTile)
+    expect(out).toEqual({ bytes: undefined, neighbours: [] })
+    expect(signals.length).toBeGreaterThan(0)
+    expect(signals.every((s) => s.aborted)).toBe(true)
+  })
+
+  it('cancels the neighbour fetches when the tile fails', async () => {
+    const signals: AbortSignal[] = []
+    const getTile = async (t: { x: number; y: number }, signal?: AbortSignal) => {
+      if (t.x === tile.x && t.y === tile.y) throw new Error('network')
+      if (signal) signals.push(signal)
+      return new ArrayBuffer(1)
+    }
+    await expect(fetchTileAndNeighbours(tile, getTile)).rejects.toThrow('network')
+    expect(signals.every((s) => s.aborted)).toBe(true)
+  })
+
+  it('aborts the neighbour fetches when the request is aborted', async () => {
+    const request = new AbortController()
+    const seen: AbortSignal[] = []
+    const getTile = (t: { x: number; y: number }, signal?: AbortSignal) =>
+      new Promise<ArrayBuffer>((_resolve, reject) => {
+        if (t.x !== tile.x || t.y !== tile.y) seen.push(signal as AbortSignal)
+        signal?.addEventListener('abort', () => reject(signal.reason))
+      })
+    const pending = fetchTileAndNeighbours(tile, getTile, request.signal)
+    request.abort(new Error('gone'))
+    await expect(pending).rejects.toThrow('gone')
+    expect(seen.length).toBe(4)
+    expect(seen.every((s) => s.aborted)).toBe(true)
   })
 })

@@ -115,7 +115,8 @@ export function createSlopeWorkerPool(
         })
         const begin = performance.now()
         const request: WorkerRequest = { type: 'tile', id, tile, bytes, neighbours }
-        const transfer = [bytes, ...neighbours].filter((b) => b !== undefined)
+        // At low zoom entries share one buffer, which may be listed for transfer only once.
+        const transfer = [...new Set([bytes, ...neighbours])].filter((b) => b !== undefined)
         slot.worker.postMessage(request, transfer)
         slot.busy++
         mainCost.set(id, performance.now() - begin)

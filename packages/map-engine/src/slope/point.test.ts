@@ -1,4 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
+import { slopeColor } from './classify'
+import { slopeTilePng } from './core'
+import { pixelAt, planeDeps } from './plane-fixture'
 import { createPointReader, lngLatToTilePixel, readoutZoom, readPixel } from './point'
 import { tileCentreLatitude } from './protocol'
 import { metersPerPixel, slopeDegrees } from './slope'
@@ -194,7 +197,33 @@ describe('createPointReader at tile borders', () => {
     })
     const x0 = (1027 * 360) / 2 ** z - 180
     const r = await read(x0 + (360 / 2 ** z) * 0.9999, 42.6314, z)
-    expect(r?.slope).toBeGreaterThan(0)
+    // The east border repeats the edge pixel: half the run, so half the gradient.
+    expect(r?.slope).toBeCloseTo((Math.atan(5 / cell) * 180) / Math.PI, 3)
+  })
+
+  it('agrees with the layer at the corner pixels, which both fill from the side neighbours', async () => {
+    const zoom = 12
+    const origin = { x: 2051, y: 1496 }
+    const tileCell = metersPerPixel(tileCentreLatitude(zoom, origin.y), zoom)
+    const run = Math.tan((38 * Math.PI) / 180) * tileCell
+    const { deps, encoded } = planeDeps(origin, run * 0.6, run * 0.8)
+    await slopeTilePng({ z: zoom, ...origin }, deps)
+    const read = createPointReader(deps)
+    const n = 2 ** zoom
+    for (const [px, py] of [
+      [0, 0],
+      [SIZE - 1, 0],
+      [0, SIZE - 1],
+      [SIZE - 1, SIZE - 1],
+    ] as const) {
+      // Centre of that pixel.
+      const lng = ((origin.x + (px + 0.5) / SIZE) / n) * 360 - 180
+      const fy = (origin.y + (py + 0.5) / SIZE) / n
+      const lat = (Math.atan(Math.sinh(Math.PI * (1 - 2 * fy))) * 180) / Math.PI
+      expect(lngLatToTilePixel(lng, lat, zoom)).toMatchObject({ px, py })
+      const r = await read(lng, lat, zoom)
+      expect(pixelAt(encoded[0], px, py)).toEqual(Array.from(slopeColor(r?.slope ?? 0)))
+    }
   })
 })
 

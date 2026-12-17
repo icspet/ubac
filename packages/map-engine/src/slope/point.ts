@@ -128,12 +128,15 @@ export function createPointReader(deps: Pick<SlopeTileDeps, 'getTile' | 'decodeI
       const reach = new Map<string, Float32Array | undefined>()
       const dxs = at.px === 0 ? [-1, 0] : at.px === last ? [0, 1] : [0]
       const dys = at.py === 0 ? [-1, 0] : at.py === last ? [0, 1] : [0]
-      for (const dy of dys) {
-        for (const dx of dxs) {
-          const next = dx || dy ? neighbourTile(at.tile, dx, dy) : undefined
+      const wanted = dys
+        .flatMap((dy) => dxs.map((dx) => [dx, dy] as const))
+        .filter(([dx, dy]) => (dx || dy) && !(dx && dy))
+      await Promise.all(
+        wanted.map(async ([dx, dy]) => {
+          const next = neighbourTile(at.tile, dx, dy)
           if (next) reach.set(`${dx},${dy}`, (await load(next).catch(() => undefined))?.elevation)
-        }
-      }
+        }),
+      )
       if (signal?.aborted) return undefined
       const outside = (x: number, y: number) => {
         const dx = x < 0 ? -1 : x > last ? 1 : 0

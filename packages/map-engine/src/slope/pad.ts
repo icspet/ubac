@@ -54,11 +54,12 @@ export function padElevation(
     else value = centre[clamp(py) * size + clamp(px)] ?? 0
     out[(py + 1) * stride + px + 1] = value
   }
-  for (let i = -1; i <= size; i++) {
+  for (let i = 0; i < size; i++) {
     ring(i, -1)
     ring(i, size)
     ring(-1, i)
     ring(size, i)
   }
+  for (const py of [-1, size]) for (const px of [-1, size]) ring(px, py)
   return out
 }
