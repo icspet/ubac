@@ -23,7 +23,9 @@ test('style is ready within budget', async ({ page }, info) => {
 // bytes and taking the PNG back. The worker-side times are reported so a regression in the
 // compute itself shows up in the annotations, but they are not a budget: they scale with the
 // runner's CPU, and the main thread no longer waits for them.
-test('slope tiles cost under 4 ms each on the main thread', async ({ page }, info) => {
+test('handing a slope tile to a worker and back costs the main thread under 4 ms', async ({
+  page,
+}, info) => {
   test.skip(info.project.name !== 'desktop', 'measured once, on desktop')
   test.setTimeout(120_000)
   await page.goto('/')
