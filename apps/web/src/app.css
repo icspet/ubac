@@ -304,6 +304,11 @@ body {
   margin: 0;
   color: var(--ubac-grafit-300);
   font: 400 13px / 1.4 var(--ubac-font-sans);
+  text-wrap: pretty;
+}
+
+.legend__note .legend__figure {
+  font-size: 13px;
 }
 
 .legend__note + .legend__note {
@@ -319,8 +324,4 @@ body {
   .legend {
     animation: none;
   }
-}
-
-.legend__note .legend__figure {
-  font-size: 13px;
 }

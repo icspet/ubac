@@ -55,6 +55,7 @@ export function MapView({ view, slope }: Props) {
     map.current = instance
     window.__ubacMap = instance
     return () => {
+      styleReady.current = false
       instance.remove()
       map.current = null
     }
