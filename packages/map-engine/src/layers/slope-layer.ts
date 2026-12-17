@@ -24,6 +24,8 @@ export function slopeLayer(visible = false): LayerSpecification {
     type: 'raster',
     source: SLOPE_SOURCE,
     layout: { visibility: visible ? 'visible' : 'none' },
+    // Classes are discrete: no blur across their borders, and no fade while panning.
+    paint: { 'raster-resampling': 'nearest', 'raster-fade-duration': 0 },
   }
 }
 

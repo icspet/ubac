@@ -26,6 +26,13 @@ describe('slope layer', () => {
     })
   })
 
+  it('draws classes with hard edges and no fade', () => {
+    expect(slopeLayer().paint).toEqual({
+      'raster-resampling': 'nearest',
+      'raster-fade-duration': 0,
+    })
+  })
+
   it('can be created visible', () => {
     expect(slopeLayer(true).layout?.visibility).toBe('visible')
   })

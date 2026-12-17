@@ -1,5 +1,12 @@
 import { expect, test } from '@playwright/test'
 
+declare global {
+  interface Window {
+    __slopeTiles?: number
+    __mapErrors?: string[]
+  }
+}
+
 // Tiles come from the remote Mapterhorn archive, so this needs network access like the rest.
 test.describe('slope layer', () => {
   test('is hidden by default', async ({ page }) => {
@@ -11,7 +18,7 @@ test.describe('slope layer', () => {
     expect(visibility).toBe('none')
   })
 
-  test('loads slope tiles at zoom 8 to 16 without console errors', async ({ page }) => {
+  test('decodes slope tiles at zoom 8 to 16 without errors', async ({ page }) => {
     test.setTimeout(120_000)
     const problems: string[] = []
     page.on('pageerror', (error) => problems.push(error.message))
@@ -22,31 +29,37 @@ test.describe('slope layer', () => {
     await page.goto('/')
     await page.locator('[data-map-ready]').waitFor()
 
+    // MapLibre marks a failed tile as loaded for the source and reports the failure on the
+    // map's error event, not the console. So count tiles that really decoded, and collect
+    // map errors, instead of trusting isSourceLoaded.
+    await page.evaluate(() => {
+      const map = window.__ubacMap
+      if (!map) throw new Error('map is not exposed')
+      window.__slopeTiles = 0
+      window.__mapErrors = []
+      map.on('sourcedata', (e) => {
+        if (e.sourceId === 'ubac-slope' && e.tile?.state === 'loaded') {
+          window.__slopeTiles = (window.__slopeTiles ?? 0) + 1
+        }
+      })
+      map.on('error', (e) => window.__mapErrors?.push(String(e.error?.message ?? e.error)))
+      map.setLayoutProperty('slope', 'visibility', 'visible')
+    })
+
     for (const zoom of [8, 12, 16]) {
       // Aneto, Pyrenees. Zoom 16 is above the DEM archive max (12), so it exercises overzoom.
-      await page.evaluate(
-        async ({ zoom }) => {
-          const map = window.__ubacMap
-          if (!map) throw new Error('map is not exposed')
-          map.setLayoutProperty('slope', 'visibility', 'visible')
-          map.jumpTo({ center: [0.6563, 42.6314], zoom, pitch: 60 })
-          await new Promise<void>((resolve) => {
-            const check = () => {
-              if (map.isSourceLoaded('ubac-slope') && map.areTilesLoaded()) resolve()
-              else map.once('idle', check)
-            }
-            check()
-          })
-        },
-        { zoom },
+      await page.evaluate((z) => {
+        window.__slopeTiles = 0
+        window.__ubacMap?.jumpTo({ center: [0.6563, 42.6314], zoom: z, pitch: 60 })
+      }, zoom)
+      await page.waitForFunction(
+        () => (window.__slopeTiles ?? 0) > 0 && window.__ubacMap?.areTilesLoaded(),
+        undefined,
+        { timeout: 30_000 },
       )
     }
 
-    const state = await page.evaluate(() => ({
-      visibility: window.__ubacMap?.getLayoutProperty('slope', 'visibility'),
-      loaded: window.__ubacMap?.isSourceLoaded('ubac-slope'),
-    }))
-    expect(state).toEqual({ visibility: 'visible', loaded: true })
+    expect(await page.evaluate(() => window.__mapErrors)).toEqual([])
     expect(problems).toEqual([])
   })
 })
