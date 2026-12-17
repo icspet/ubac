@@ -155,6 +155,8 @@ Executat el 2026-12-17 i revisat després de la revisió del PR 49. Es repeteix 
 
 ## Decisió
 
+**Decisió presa per l'Alex el 2026-12-18: Zc = z13 a tot arreu.** Vol que el color digui el pendent sobre trams d'uns 7 m (la branca de 5 m), perquè les cares curtes i dretes no s'han d'alisar. La llegenda ho diu. Les dues branques i l'evidència que segueixen es mantenen tal com es van mesurar.
+
 **La zoom de càlcul depèn de l'escala a què vol dir alguna cosa el color. Això és una decisió de producte de l'Alex, i les mesures no la poden prendre per ell.** Cada zoom guanya just a l'escala que s'assembla a la seva mida de píxel: la cel·la és de 14,1 m a z12, 7,0 m a z13 i 3,5 m a z14 (a 42,5 N), i una finestra de Horn 3x3 en fa 42, 21 i 10 m.
 
 | Si el color ha de dir el pendent a escala de... | Zc | Per què |
