@@ -3,7 +3,7 @@ import { slopeClass } from '../../../packages/map-engine/src/slope/classify'
 import { tileCentreLatitude } from '../../../packages/map-engine/src/slope/core'
 import { lngLatToTilePixel } from '../../../packages/map-engine/src/slope/point'
 import { metersPerPixel, slopeDegrees } from '../../../packages/map-engine/src/slope/slope'
-import { hornSlope, openIcgc, toUtm31 } from './icgc'
+import { hornSlope, icgcFileVersion, openIcgc, toUtm31 } from './icgc'
 import { type ControlPoint, POINTS, REGIONS, ROUGH, SUPPLEMENTARY } from './points'
 import { openIcgcWindow, type RefReader, readFrance, readSpain, readSwitzerland } from './refs'
 import { openUbac } from './ubac'
@@ -64,6 +64,21 @@ test('hires spike', async () => {
   try {
     const icgc = await openIcgc()
     const win = await openIcgcWindow()
+    // Versions of what is read, since the services change without notice.
+    for (const url of [
+      'https://download.mapterhorn.com/planet.pmtiles',
+      'https://download.mapterhorn.com/6-32-23.pmtiles',
+      'https://download.mapterhorn.com/6-33-22.pmtiles',
+      'https://download.mapterhorn.com/6-35-14.pmtiles',
+    ]) {
+      const head = await fetch(url, { method: 'HEAD' })
+      log(
+        `${url}: ${head.headers.get('content-length')} bytes, last modified ${head.headers.get('last-modified')}, etag ${head.headers.get('etag')}`,
+      )
+    }
+    log(
+      `ICGC DTM last modified ${await icgcFileVersion()}; IGN, IDEE and swisstopo services are live, queried ${new Date().toISOString().slice(0, 10)}`,
+    )
     const ZOOMS = [12, 13, 14, 15]
     const CAT_ZOOMS = [12, 13, 14, 15, 16]
 
@@ -102,6 +117,7 @@ test('hires spike', async () => {
           const g = [1, 0, -1].flatMap((dn) =>
             [-1, 0, 1].map((de) => w.sample(mid.e + de * c.cell, mid.n + dn * c.cell)),
           )
+          // Point sampling (bilinear) at the pixel spacing, not an average over the pixel area.
           const k = `ICGC 5 m resampled to z${z}`
           perZoom.set(k, [...(perZoom.get(k) ?? []), { ref: r.slope5m, got: hornSlope(g, c.cell) }])
         }
@@ -212,7 +228,8 @@ test('hires spike', async () => {
       for (const z of [10, 11, 12]) {
         const b = Math.round(metersPerPixel(lat, z) / 5)
         const nb = Math.floor((size - 2) / b)
-        // DEM downsample: block mean, then Horn on the coarse grid (the app's own slopeDegrees).
+        // Modelled on ICGC 5 m, not on Mapterhorn's z10 to z12 tiles: block mean of the heights, then
+        // the engine's slopeDegrees on the coarse grid.
         const coarse = new Float32Array(nb * nb)
         for (let by = 0; by < nb; by++) {
           for (let bx = 0; bx < nb; bx++) {

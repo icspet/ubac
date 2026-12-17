@@ -11,7 +11,7 @@ import { slopeClass } from '../../../packages/map-engine/src/slope/classify'
 import { ICGC_DTM_URL, icgcFileVersion, openIcgc } from './icgc'
 import { POINTS, SUPPLEMENTARY } from './points'
 
-const TOLERANCE_DEGREES = 3 // SC-001 of specs/001-capa-pendents/spec.md
+const TOLERANCE_DEGREES = 3 // SC-002 of specs/001-capa-pendents/spec.md
 const ELEVATION_TOLERANCE_M = 30
 const MAP_ZOOM = 12 // the finest zoom the app reads (DEM_MAX_ZOOM)
 
@@ -119,6 +119,8 @@ test('slope against ICGC at the control points', async () => {
     }
     console.log(lines.join('\n'))
     expect(rows).toHaveLength(POINTS.length)
+    // Fails while the slope layer is outside the spec tolerance. T010 stays open until it passes.
+    expect(worst, 'largest difference in degrees').toBeLessThan(TOLERANCE_DEGREES)
   } finally {
     await browser.close()
   }

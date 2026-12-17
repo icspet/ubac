@@ -1,343 +1,419 @@
-# Research: high-resolution slope data
+# Recerca: dades de pendent d'alta resolució
 
-Spike for the decision "make the slope layer faithful with 5 m data". Run on 2026-12-17 with the
-tooling in `apps/web/validation/` (`hires.validation.ts`, `refs.ts`, `ubac.ts`). Nothing in the
-product code changed. Every number below was printed by that script; run it with
-`cd apps/web && npx vitest run --config vitest.validation.config.ts hires --silent=false`
-(about 2 minutes, needs network and Chromium). No account, key or paid service was needed.
+Estudi previ a la decisió "fer la capa de pendent fidel amb dades de 5 m". Executat el 2026-12-17
+amb les eines de `apps/web/validation/` (`hires.validation.ts`, `refs.ts`, `ubac.ts`). No s'ha
+canviat cap codi de producte. El document és en català perquè és per a l'Alex; els identificadors
+tècnics i les taules es deixen com són.
 
-## Answer in short
+Es repeteix amb `pnpm validate:hires` (uns 2 minuts, cal xarxa i Chromium). Cap pas no ha
+necessitat compte, clau ni servei de pagament.
 
-1. Mapterhorn already serves z13 to z17 over the Pyrenees and most of the Alps, from national
-   LiDAR and 2 to 5 m models, as 512 px Terrarium WebP tiles in regional PMTiles files. Ubac can
-   read them with no hosting of its own. The code path (`createPointReader`, Horn) works on them
-   unchanged.
-2. Mapterhorn does not use ICGC data. In Catalonia it uses the Spanish national models (CNIG
-   MDT02 and MDT05). So "ICGC 5 m" is not what Mapterhorn serves there, and the two disagree on
-   rough terrain (see section 3).
-3. Resolution helps, but only to a point and only on smooth faces. On rough short faces the
-   error stays large at every zoom, and part of it comes from the data source, not the pixel size.
-4. When zoomed out, computing slope from a downsampled DEM hides most of the steepest class
-   (about 70 to 75 percent of class 45+ cells vanish at z10). Taking the maximum class per output
-   pixel keeps all of them, and paints 1.7 to 3.6 times the true area.
-5. Recommendation: one reader over Mapterhorn (planet z0-12 as the fallback, regional z13-14 where
-   they exist), slope computed at z14 at most, max-class when zoomed out, and a coverage-driven
-   resolution label. Hosting cost is zero, requests per tile and worker time do not change.
+## D'on surt cada dada
 
-## 1. Mapterhorn high zoom
+Mesurat per l'script (`pnpm validate:hires`, `pnpm validate:slope`): totes les taules de la
+secció 3, la secció 4, la mida i el temps de descodificació de les tessel·les, i els 14,4 ms de
+`slopeDegreesPadded`. L'script també imprimeix `content-length`, `last-modified` i `etag` dels
+arxius Mapterhorn que llegeix, i la data de l'arxiu ICGC.
 
-Source: https://mapterhorn.com/data-access, `https://download.mapterhorn.com/download_urls.json`
-(459 archives), `https://download.mapterhorn.com/attribution.json` (151 sources).
+Llegit a mà de pàgines i respostes de servei, consultat el 2026-12-17 (poden canviar):
 
-- Layout: `planet.pmtiles` holds z0 to z12 (355.6 GB, the file Ubac reads today). Zoom 13 and up
-  live in one archive per z6 tile, named `6-X-Y.pmtiles`, with X and Y from the tile coordinates
-  (`X = x >> (z - 6)`). The whole Pyrenees from Aragon to the Cerdanya is in one file,
-  `https://download.mapterhorn.com/6-32-23.pmtiles`: z13 to z17, 313.8 GB.
-- Single tile endpoint also exists: `https://tiles.mapterhorn.com/{z}/{x}/{y}.webp`.
-- Where only the global 30 m model exists there is no regional archive (the file for Toubkal,
-  `6-30-26.pmtiles`, is not in the list). A missing archive or tile is the fallback signal.
-- Licence: Mapterhorn adds none of its own. Each source keeps its licence and most ask for
-  attribution (https://mapterhorn.com/faq). It says commercial use, caching and self-hosting are
-  allowed, and the tile endpoint has no rate limit.
-- Sources over the Pyrenees, from the coverage tiles
-  (`https://single-archive-tiles.mapterhorn.com/coverage/{z}/{x}/{y}.mvt`, property `source`):
-  Pla de Beret, Pedraforca, Puigmal, Aneto and Posets list `es2a` (MDT02, 2 m) and `es5a`/`es5c`
-  (5 m); Pica d'Estats lists `es5a`/`es5c`; the French side lists `frrgealti1metro`,
-  `frrgealti5metro` and `frhd2154c` (LiDAR HD 0.5 m); the Andorra summits list `es5a`/`es5c` and
-  the French sources too. Coverage polygons overlap, so a point lists several sources. I assume
-  the finest one wins; the Swiss result below agrees with that, but I did not confirm it with
-  Mapterhorn.
-- Tile bytes do not grow with zoom. Mean lossless WebP size over 3x3 tiles: Pica d'Estats 157 KB at
-  z12, 160 KB at z13, 171 KB at z14, 182 KB at z15; Matterhorn 155, 154, 167, 185 KB.
+- Nombre d'arxius i de fonts de Mapterhorn (459 arxius a `download_urls.json`, 151 fonts a
+  `attribution.json`), mida de `planet.pmtiles` (355,6 GB) i de `6-32-23.pmtiles` (313,8 GB).
+- Fonts de cobertura per punt, de les tessel·les `coverage/{z}/{x}/{y}.mvt` (script temporal,
+  no inclòs al repositori). Els polígons se superposen: he suposat que guanya la font més fina i
+  no ho he confirmat amb Mapterhorn.
+- Llicències (FAQ de Mapterhorn, `attribution.json`, condicions de reutilització de l'ICGC) i preus
+  de Cloudflare R2 (https://developers.cloudflare.com/r2/pricing/).
+- Mida de l'arxiu ICGC (4,37 GB, capçalera `Content-Length`) i estructura COG (compressió,
+  pre-visualitzacions), llegides amb `geotiff` en un script temporal.
+- Estimacions de nombre i mida de tessel·les per a Catalunya: càlcul a partir de l'àrea i de la mida
+  mitjana mesurada, no d'un arxiu construït.
 
-## 2. Best open DEM per region
+Versions de les dades llegides (els serveis en viu no en tenen d'estable):
 
-All of these are in Mapterhorn already (`attribution.json`), except where noted. "Host ourselves"
-means what we would have to store to read the source directly. The answer is nothing if we go
-through Mapterhorn.
+| Dada | Versió |
+| --- | --- |
+| `planet.pmtiles` | 2026-09-11, etag `fa356a37f6efbb757fe00d1767bddf01-2650` |
+| `6-32-23.pmtiles` (Pirineus) | 313 828 957 273 bytes, 2026-09-12, etag `02727c2912042b120694175173b99f02-2339` |
+| `6-33-22.pmtiles` (Alps, Mont Blanc i Matterhorn) | 614 918 478 203 bytes, 2026-09-13, etag `6045fc990cc7fab8e5669290a7512ca5-4582` |
+| `6-35-14.pmtiles` (Tromsø) | 16 833 805 949 bytes, 2026-09-13, etag `bc92396845f31bedc4f9b7a8c0c6a7e3-126` |
+| ICGC LiDAR 5 m 2021-2023 | fitxer del 2026-05-04 |
+| IGN altimetria, IDEE WCS, swisstopo `height` | serveis en viu, sense versió; consultats el 2026-12-17 |
 
-| Region | Source in Mapterhorn | Resolution | Licence | Direct source format | Notes |
+## En resum
+
+1. Mapterhorn ja serveix z13 a z17 als Pirineus i a bona part dels Alps, amb LiDAR nacional i
+   models de 2 a 5 m, en tessel·les Terrarium WebP de 512 px dins d'arxius PMTiles regionals. Ubac
+   els pot llegir sense allotjar res. El camí de codi (`createPointReader`, Horn) funciona igual.
+2. Mapterhorn no fa servir dades de l'ICGC. A Catalunya fa servir els models nacionals del CNIG
+   (MDT02 i MDT05). Per tant, "ICGC 5 m" no és el que serveix Mapterhorn, i els dos difereixen en
+   terreny trencat (secció 3).
+3. La resolució ajuda, però no igual a tot arreu. A Suïssa i a les cares trencades de Catalunya
+   z14 guanya clarament. A Aragó i als Pirineus francesos l'error puja de z13 a z14. A les cares
+   llises de Catalunya la mitjana millora, però l'error màxim de la franja 45+ és pitjor a z14
+   (17,2 graus) que a z12 (12,4). No hi ha prou evidència per fixar z14 a tot arreu: és una
+   pregunta oberta per a la tasca d'implementació.
+4. Allunyat, calcular el pendent sobre un DEM reduït amaga la major part de la classe més alta (en
+   un model sobre l'ICGC de 5 m, el 69 a 74 % de les cel·les 45+ desapareix a z10). Agafar la
+   classe màxima per píxel de sortida no en perd cap, per construcció, i pinta 1,7 vegades l'àrea
+   real a z12 i 3,1 a 3,6 a z10.
+5. Recomanació aprovada per l'Alex: llegir Mapterhorn a la millor zoom que té, amb z12 de reserva,
+   calcular el pendent fins a z13 o z14 (a decidir amb mesures, vegeu 5), classe màxima per píxel
+   quan el mapa és allunyat, i dir la font i la resolució a la llegenda. Cost d'allotjament: zero.
+   Peticions per tessel·la i temps de worker no canvien de manera apreciable.
+
+## 1. Mapterhorn d'alta zoom
+
+Fonts: https://mapterhorn.com/data-access, `https://download.mapterhorn.com/download_urls.json`,
+`https://download.mapterhorn.com/attribution.json`.
+
+- Disposició: `planet.pmtiles` conté z0 a z12 (el fitxer que Ubac llegeix avui). De z13 amunt hi ha
+  un arxiu per tessel·la z6, de nom `6-X-Y.pmtiles`, amb `X = x >> (z - 6)` i `Y = y >> (z - 6)`.
+  Tots els Pirineus, d'Aragó a la Cerdanya, són a `6-32-23.pmtiles` (z13 a z17).
+- També hi ha un endpoint de tessel·la sola: `https://tiles.mapterhorn.com/{z}/{x}/{y}.webp`.
+- On només hi ha el model global de 30 m no hi ha arxiu regional (el de Toubkal,
+  `6-30-26.pmtiles`, no és a la llista). Un arxiu o una tessel·la que falten són el senyal per
+  tornar a z12.
+- Llicència: Mapterhorn no n'hi afegeix cap. Cada font conserva la seva i la majoria demanen
+  atribució (https://mapterhorn.com/faq). Diu que l'ús comercial, la memòria cau i l'allotjament
+  propi són permesos i que l'endpoint no té límit de peticions.
+- Fonts als Pirineus segons la cobertura: Pla de Beret, Pedraforca, Puigmal, Aneto i Posets llisten
+  `es2a` (MDT02, 2 m) i `es5a`/`es5c` (5 m); Pica d'Estats llista `es5a`/`es5c`; el vessant francès
+  llista `frrgealti1metro`, `frrgealti5metro` i `frhd2154c` (LiDAR HD 0,5 m); els cims d'Andorra
+  llisten `es5a`/`es5c` i també les franceses.
+- Mida de tessel·la: de z12 a z15 passa de 157 a 182 KB a Pica d'Estats (+16 %) i de 155 a 185 KB
+  al Matterhorn (+19 %); a z16, 187 i 208 KB. La mida creix poc, però creix.
+
+## 2. Millor DEM obert per regió
+
+Totes són a Mapterhorn (`attribution.json`), tret de les excepcions indicades. "Allotjar" vol dir
+què hauríem de guardar nosaltres per llegir la font directament. Passant per Mapterhorn, res.
+
+| Regió | Font a Mapterhorn | Resolució | Llicència | Format de la font | Notes |
 | --- | --- | --- | --- | --- | --- |
-| Catalonia | CNIG MDT02 (`es2a`..), MDT05 (`es5a`..) | 2 m, 5 m | CC BY 4.0, "scne.es" | CNIG GeoTIFF | ICGC 5 m LiDAR is not in Mapterhorn (below) |
-| Rest of Spain (Aragon, Navarra, Picos, Sierra Nevada) | CNIG MDT02, MDT05, MDT50 (`esmdt50*`) | 0.5, 2, 5 m | CC BY 4.0 | CNIG GeoTIFF, WCS `servicios.idee.es/wcs-inspire/mdt` | MDT50 only partial |
-| Andorra | `es5a`/`es5c` and French polygons overlap it | unverified | CC BY 4.0 and Licence Ouverte | none found | IGN says its MDT excludes the Andorra sheets. No official Andorran open DEM found. Treat as unverified |
-| France | RGE ALTI 1 m and 5 m, LiDAR HD 0.5 m (partial) | 5 m country-wide, 1 m partial, 0.5 m partial | Licence Ouverte 2.0 | IGN downloads, altimetry API | Attribution to IGN |
-| Switzerland | swissALTI3D | 0.5 m | swisstopo Open Government Data | swisstopo, API `api3.geo.admin.ch/rest/services/height` | Attribution to swisstopo |
-| Austria | `at1` (BEV ALS-DGM), Länder 1 m (Kärnten, Salzburg, Oberösterreich), `at10` | 1 m, 10 m | CC BY 4.0 | BEV and Länder downloads | Tirol and Vorarlberg not checked |
-| Italy | Aosta 2 m, Bozen 2.5 m (CC0), Lombardia 5 m, Piemonte 5 m, Trentino 5 m (CC BY 2.5), TINITALY 10 m | 2 to 10 m | CC BY 4.0, CC0, CC BY 2.5 | regional portals | Veneto, Friuli not in the list |
-| Germany (Alps) | Bayern 1 m | 1 m | per source | Bayern portal | licence not read |
-| Slovenia | `si` ARSO | 1 m | CC BY 4.0 | ARSO | |
-| Norway | `no` Kartverket | 1 m | CC BY 4.0 | Kartverket | Tromso z13 tile exists |
-| Sweden | `se` Lantmateriet | 1 m | CC0 | Lantmateriet | Kebnekaise z13 tile exists |
-| Elsewhere | `glo30` Copernicus | 30 m | Copernicus open licence | | z12 fallback |
+| Catalunya | CNIG MDT02 (`es2a`..), MDT05 (`es5a`..) | 2 m, 5 m | CC BY 4.0, "scne.es" | GeoTIFF del CNIG | El LiDAR 5 m de l'ICGC no és a Mapterhorn (vegeu sota) |
+| Resta d'Espanya (Aragó, Navarra, Picos, Sierra Nevada) | CNIG MDT02, MDT05, MDT50 (`esmdt50*`) | 0,5, 2, 5 m | CC BY 4.0 | GeoTIFF del CNIG, WCS `servicios.idee.es/wcs-inspire/mdt` | MDT50 només parcial |
+| Andorra | `es5a`/`es5c` i polígons francesos la cobreixen | no verificada | CC BY 4.0 i Licence Ouverte | cap trobada | L'IGN diu que el seu MDT exclou les fulles d'Andorra. No he trobat cap DEM obert oficial andorrà. Cal tractar-la com a no verificada |
+| França | RGE ALTI 1 m i 5 m, LiDAR HD 0,5 m (parcial) | 5 m a tot el país, 1 m i 0,5 m parcials | Licence Ouverte 2.0 | descàrregues de l'IGN, API d'altimetria | Atribució a l'IGN |
+| Suïssa | swissALTI3D | 0,5 m | swisstopo Open Government Data | swisstopo, API `api3.geo.admin.ch/rest/services/height` | Atribució a swisstopo |
+| Àustria | `at1` (BEV ALS-DGM), models d'1 m dels Länder (Kärnten, Salzburg, Oberösterreich), `at10` | 1 m, 10 m | CC BY 4.0 | descàrregues del BEV i dels Länder | Tirol i Vorarlberg no mirats |
+| Itàlia | Aosta 2 m, Bozen 2,5 m (CC0), Lombardia 5 m, Piemonte 5 m, Trentino 5 m (CC BY 2.5), TINITALY 10 m | 2 a 10 m | CC BY 4.0, CC0, CC BY 2.5 | portals regionals | Veneto i Friuli no són a la llista |
+| Alemanya (Alps) | Bayern 1 m | 1 m | segons la font | portal de Bayern | llicència no llegida |
+| Eslovènia | `si` ARSO | 1 m | CC BY 4.0 | ARSO | |
+| Noruega | `no` Kartverket | 1 m | CC BY 4.0 | Kartverket | Existeix tessel·la z13 a Tromsø |
+| Suècia | `se` Lantmäteriet | 1 m | CC0 | Lantmäteriet | Existeix tessel·la z13 a Kebnekaise |
+| Resta | `glo30` Copernicus | 30 m | llicència oberta de Copernicus | | reserva a z12 |
 
-Catalonia only, separate from Mapterhorn:
+Només Catalunya, fora de Mapterhorn:
 
-- ICGC "Model d'elevacions del terreny, LiDAR 5 m 2021-2023". GeoTIFF, EPSG:25831, float32, null
-  -9999, 53,800 x 52,400 cells, 4.37 GB (`Content-Length 4369565862`, last modified 2026-05-04),
+- ICGC "Model d'elevacions del terreny, LiDAR 5 m 2021-2023". GeoTIFF, EPSG:25831, float32, nul
+  -9999, 53 800 x 52 400 cel·les, 4,37 GB, última modificació 2026-05-04,
   `https://datacloud.icgc.cat/datacloud/model-elevacions-terreny/tif_unzip/model-elevacions-terreny-lidar-catalunya-5m-2021-2023.tif`.
-  It is a Cloud Optimized GeoTIFF: 512 px tiles, deflate with predictor 2, 8 overview levels
-  (10,918 tiles at full size), and it answers HTTP range requests. The spike read it with
-  `geotiff` without downloading it. Finer versions (2 m, 1 m, 0.5 m) sit in the same folder.
-- Licence: ICGC geoinformation is CC BY 4.0 and the user must cite the source in all cases
-  (https://icgc.cat/en/Web/Help/Re-use-of-the-information). The pages give an example for
-  derived products, "map derived from ... of the ICGC, used under CC BY 4.0". Exact wording for
-  elevation models still needs confirming on the product page.
-- The old services are gone or going: the DEM WCS (`icc_mdt`) and the old elevation WMS return
-  404; the new WMS `https://geoserveis.icgc.cat/servei/catalunya/elevacions-territorial/wms`
-  returns only 8 bit shaded images, not heights.
+  És un Cloud Optimized GeoTIFF: tessel·les de 512 px, deflate amb predictor 2, 8 nivells de
+  pre-visualització (10 918 tessel·les a mida completa) i admet peticions de rang. L'estudi el va
+  llegir amb `geotiff` sense baixar-lo. Les versions més fines (2 m, 1 m, 0,5 m) són a la mateixa
+  carpeta.
+- Llicència: la geoinformació de l'ICGC és CC BY 4.0 i cal citar la font en tots els casos
+  (https://icgc.cat/en/Web/Help/Re-use-of-the-information). Les pàgines donen un exemple per a
+  productes derivats. La redacció exacta per als models d'elevacions cal confirmar-la a la pàgina
+  del producte abans de publicar.
+- Els serveis antics s'han retirat o es retiren: el WCS del model (`icc_mdt`) i l'antic WMS
+  d'elevacions responen 404; el WMS nou
+  `https://geoserveis.icgc.cat/servei/catalunya/elevacions-territorial/wms` només retorna imatges
+  ombrejades de 8 bits, no altituds.
 
-### Adding ICGC 5 m at z13 and z14: effort and size
+### Afegir l'ICGC de 5 m a z13 i z14: feina i mida
 
-- Two ways. (a) Ask Mapterhorn to add the ICGC model as a source (they take dataset requests as
-  GitHub issues, https://mapterhorn.com/faq). Cost to us: an issue. Timing is theirs. (b) Build the
-  tiles ourselves: reproject to Web Mercator, encode Terrarium, write 512 px lossless WebP tiles,
-  pack into PMTiles for z13 and z14. Mapterhorn's pipeline is open source and could be reused;
-  I did not run it. Expect days of the owner's time, not hours, plus a disk of about 20 GB for the
-  intermediate files (estimate).
-- Size, from the measured 160 to 170 KB per tile: Catalonia is about 32,000 km², a z14 tile at
-  42.5 N covers about 3.25 km², so about 10,000 tiles, about 1.7 GB at z14 and 0.4 GB at z13. The
-  Pyrenees alone would be about a quarter of that. These are estimates from tile counts, not
-  a built archive.
-- Hosting under constitution VI (50 EUR a month): Cloudflare R2 lists $0.0185 per GB-month, free
-  egress, $0.36 per million reads, and a free tier of 10 GB and 10 million reads
-  (https://developers.cloudflare.com/r2/pricing/). Two GB costs under $0.04 a month. Hosting is not
-  the obstacle. The obstacle is keeping a second tile pipeline alive.
+- Dues vies. (a) Demanar a Mapterhorn que afegeixi el model ICGC com a font (accepten peticions de
+  dades com a issues de GitHub, https://mapterhorn.com/faq). Cost per a nosaltres: un issue; el
+  calendari és d'ells. L'Alex ja ho ha decidit. (b) Construir les tessel·les nosaltres: reprojectar
+  a Web Mercator, codificar Terrarium, escriure tessel·les WebP sense pèrdua de 512 px i empaquetar
+  en PMTiles per a z13 i z14. El pipeline de Mapterhorn és de codi obert i es podria reutilitzar;
+  no l'he executat. Calen dies de feina de l'Alex, no hores, i uns 20 GB de disc per als fitxers
+  intermedis (estimació).
+- Mida, a partir de 160 a 170 KB per tessel·la mesurats: Catalunya fa uns 32 000 km² i una tessel·la
+  z14 a 42,5 N en cobreix uns 3,25 km², així que unes 10 000 tessel·les, uns 1,7 GB a z14 i 0,4 GB
+  a z13. Només els Pirineus serien una quarta part. Són estimacions pel nombre de tessel·les, no un
+  arxiu construït.
+- Allotjament segons la constitució VI (50 EUR al mes): Cloudflare R2 llista 0,0185 $ per GB i mes,
+  sortida gratuïta, 0,36 $ per milió de lectures i un nivell gratuït de 10 GB i 10 milions de
+  lectures. Dos GB costen menys de 0,04 $ al mes. L'allotjament no és l'obstacle. L'obstacle és
+  mantenir un segon pipeline de tessel·les.
 
-## 3. Fidelity
+## 3. Fidelitat
 
-Method. Ubac value: `createPointReader` (Horn over the 3x3 pixels around the point) at the DEM
-zoom named, over the real archives, with the WebP decoded in Chromium as in the app. Reference:
-Horn on 5 m spacing (15 m window) from the official source named in each table. Bands are the
-class of the reference, so a bin picked on the reference shows regression to the mean (low bins
-read high, high bins read low) even for a noisy but unbiased reader. "Read lower class" counts
-points where Ubac shows a lower class than the reference, the direction that matters for
-constitution I. Pass line from SC-002 is under 3 degrees.
+Mètode. Valor d'Ubac: `createPointReader` (Horn sobre els 3x3 píxels del voltant del punt) a la
+zoom DEM indicada, sobre els arxius reals, amb el WebP descodificat a Chromium com fa l'app.
+Referència: Horn a 5 m de separació (finestra de 15 m) de la font oficial que diu cada taula. Les
+franges són la classe de la referència, així que triar per la referència produeix regressió cap a
+la mitjana (les franges baixes es llegeixen altes i les altes, baixes) fins i tot amb un lector
+amb soroll i sense biaix. "Classe inferior" compta els punts on Ubac mostra una classe més baixa
+que la referència, la direcció que importa per a la constitució I. El llindar de SC-002 és menys
+de 3 graus.
 
-Points. Catalonia smooth: the 5 control and 20 extra points of `validation.md` (25). Catalonia
-rough: 16 new cells, two per massif in eight massifs (Pica d'Estats, Besiberri Sud, Puigmal,
-Pedraforca, Pla de Beret, Tuc de Colomers, Montsent de Pallars, Comaloforno), chosen as the cells
-steeper than 38 degrees with the largest spread of slope over a 35 m window. They are cliffs,
-rock bands, gully walls and in one massif (Pla de Beret) cuts in a ski area. Massif coordinates
-for the scan are approximate; the point coordinates are exact (`points.ts`). Other regions: a 3x3
-grid 150 m apart around each summit, no selection on slope.
+Punts. Catalunya llisos: els 5 punts de control i els 20 extra de `validation.md` (25).
+Catalunya trencats: 16 cel·les noves, dues per massís en vuit massissos (Pica d'Estats, Besiberri
+Sud, Puigmal, Pedraforca, Pla de Beret, Tuc de Colomers, Montsent de Pallars, Comaloforno), triades
+com les cel·les de més de 38 graus amb més dispersió de pendent en una finestra de 35 m. Són
+cingleres, bandes de roca, parets de canal i, a Pla de Beret, talls d'una pista d'esquí. Els
+centres de massís de l'escaneig són aproximats; les coordenades dels punts són exactes
+(`points.ts`). L'escaneig es pot repetir amb `pnpm validate:scan`: reprodueix els 16 punts trencats i
+els 20 extra, i tres dels cinc de control. Altres regions: una graella 3x3 amb 150 m de separació
+al voltant de cada cim, sense triar per pendent.
 
-Cases. (a) Mapterhorn z12. (b) Mapterhorn z13 to z16. (c) the ICGC 5 m grid sampled bilinearly
-at the pixel size Ubac would have (14.1 m, 7.0 m, 3.5 m at 42.5 N), then the same Horn.
+Casos. (a) Mapterhorn z12. (b) Mapterhorn z13 a z16. (c) la graella ICGC de 5 m mostrejada de
+manera bilineal puntual a la mida de píxel que tindria Ubac (14,1 m, 7,0 m i 3,5 m a 42,5 N), amb
+el mateix Horn. El cas (c) és un mostreig puntual, no una mitjana per l'àrea del píxel com faria un
+pipeline de tessel·les. La mitjana per àrea suavitza més i donaria pendents més baixos, així que
+(c) és un indici de què aporta la dada, no una predicció del resultat.
 
-### Catalonia, per band, smooth points (ICGC 5 m reference)
+### Catalunya, per franja, punts llisos (referència ICGC 5 m)
 
-| Case | Band | n | Mean diff | Mean abs | Max abs | Within 3 deg | Same class | Read lower class |
+| Cas | Franja | n | Dif. mitjana | Mitjana abs. | Màx. abs. | Dins de 3 graus | Mateixa classe | Classe inferior |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a) Mapterhorn z12 | below 30 | 5 | +0.9 | 1.4 | 2.4 | 5/5 | 5/5 | 0 |
-| | 30-35 | 5 | -0.1 | 0.6 | 1.0 | 5/5 | 5/5 | 0 |
-| | 35-40 | 5 | -1.5 | 1.9 | 4.2 | 4/5 | 4/5 | 1 |
-| | 40-45 | 5 | -0.5 | 2.1 | 4.0 | 3/5 | 3/5 | 1 |
-| | 45+ | 5 | -4.9 | 5.2 | 12.4 | 3/5 | 3/5 | 2 |
-| | 30+ | 20 | -1.7 | 2.4 | 12.4 | 15/20 | 15/20 | 4 |
-| b) Mapterhorn z14 | below 30 | 5 | -0.2 | 0.9 | 1.6 | 5/5 | 5/5 | 0 |
-| | 30-35 | 5 | -0.1 | 0.8 | 1.7 | 5/5 | 5/5 | 0 |
-| | 35-40 | 5 | +0.3 | 0.7 | 1.2 | 5/5 | 5/5 | 0 |
-| | 40-45 | 5 | 0.0 | 1.8 | 2.6 | 5/5 | 4/5 | 0 |
-| | 45+ | 5 | -3.1 | 5.0 | 17.2 | 4/5 | 4/5 | 1 |
-| | 30+ | 20 | -0.7 | 2.1 | 17.2 | 19/20 | 18/20 | 1 |
-| c) ICGC at z12 pixel | 30+ | 20 | -1.3 | 1.6 | 8.7 | 17/20 | 16/20 | 4 |
-| c) ICGC at z13 pixel | 30+ | 20 | -0.8 | 1.1 | 4.6 | 18/20 | 18/20 | 2 |
-| c) ICGC at z14 pixel | below 30 | 5 | -0.2 | 0.4 | 1.0 | 5/5 | 5/5 | 0 |
-| | 30-35 | 5 | -0.3 | 0.4 | 1.2 | 5/5 | 5/5 | 0 |
-| | 35-40 | 5 | 0.0 | 0.3 | 0.6 | 5/5 | 5/5 | 0 |
-| | 40-45 | 5 | +0.2 | 0.3 | 1.1 | 5/5 | 5/5 | 0 |
-| | 45+ | 5 | 0.0 | 0.6 | 1.4 | 5/5 | 5/5 | 0 |
-| | 30+ | 20 | -0.1 | 0.4 | 1.4 | 20/20 | 20/20 | 0 |
+| a) Mapterhorn z12 | menys de 30 | 5 | +0,9 | 1,4 | 2,4 | 5/5 | 5/5 | 0 |
+| | 30-35 | 5 | -0,1 | 0,6 | 1,0 | 5/5 | 5/5 | 0 |
+| | 35-40 | 5 | -1,5 | 1,9 | 4,2 | 4/5 | 4/5 | 1 |
+| | 40-45 | 5 | -0,5 | 2,1 | 4,0 | 3/5 | 3/5 | 1 |
+| | 45+ | 5 | -4,9 | 5,2 | 12,4 | 3/5 | 3/5 | 2 |
+| | 30+ | 20 | -1,7 | 2,4 | 12,4 | 15/20 | 15/20 | 4 |
+| b) Mapterhorn z14 | menys de 30 | 5 | -0,2 | 0,9 | 1,6 | 5/5 | 5/5 | 0 |
+| | 30-35 | 5 | -0,1 | 0,8 | 1,7 | 5/5 | 5/5 | 0 |
+| | 35-40 | 5 | +0,3 | 0,7 | 1,2 | 5/5 | 5/5 | 0 |
+| | 40-45 | 5 | 0,0 | 1,8 | 2,6 | 5/5 | 4/5 | 0 |
+| | 45+ | 5 | -3,1 | 5,0 | 17,2 | 4/5 | 4/5 | 1 |
+| | 30+ | 20 | -0,7 | 2,1 | 17,2 | 19/20 | 18/20 | 1 |
+| c) ICGC a píxel z12 | 30+ | 20 | -1,3 | 1,6 | 8,7 | 17/20 | 16/20 | 4 |
+| c) ICGC a píxel z13 | 30+ | 20 | -0,8 | 1,1 | 4,6 | 18/20 | 18/20 | 2 |
+| c) ICGC a píxel z14 | menys de 30 | 5 | -0,2 | 0,4 | 1,0 | 5/5 | 5/5 | 0 |
+| | 30-35 | 5 | -0,3 | 0,4 | 1,2 | 5/5 | 5/5 | 0 |
+| | 35-40 | 5 | 0,0 | 0,3 | 0,6 | 5/5 | 5/5 | 0 |
+| | 40-45 | 5 | +0,2 | 0,3 | 1,1 | 5/5 | 5/5 | 0 |
+| | 45+ | 5 | 0,0 | 0,6 | 1,4 | 5/5 | 5/5 | 0 |
+| | 30+ | 20 | -0,1 | 0,4 | 1,4 | 20/20 | 20/20 | 0 |
 
-Mapterhorn at other zooms, 30+ rows, smooth points: z13 mean abs 2.2, 16/20 within 3 deg;
-z15 mean abs 3.5, 12/20; z16 mean abs 4.7, 7/20.
+Mapterhorn a altres zooms, fila 30+, punts llisos: z13 mitjana abs. 2,2 i 16/20 dins de 3 graus;
+z15, 3,5 i 12/20; z16, 4,7 i 7/20. Atenció a la cua: a la franja 45+ de punts llisos, l'error màxim
+és 12,4 graus a z12, 16,6 a z13 i 17,2 a z14. La mitjana millora amb la zoom, però el pitjor cas
+no.
 
-### Catalonia, rough points (16)
+### Catalunya, punts trencats (16)
 
-| Case | Band | n | Mean diff | Mean abs | Max abs | Within 3 deg | Same class | Read lower class |
+| Cas | Franja | n | Dif. mitjana | Mitjana abs. | Màx. abs. | Dins de 3 graus | Mateixa classe | Classe inferior |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a) Mapterhorn z12 | 35-40 | 3 | -16.1 | 16.1 | 17.6 | 0/3 | 0/3 | 3 |
-| | 40-45 | 6 | -1.6 | 12.0 | 20.9 | 0/6 | 0/6 | 4 |
-| | 45+ | 7 | -2.9 | 10.0 | 22.6 | 1/7 | 5/7 | 2 |
-| | all | 16 | -4.9 | 11.9 | 22.6 | 1/16 | 5/16 | 9 |
-| b) Mapterhorn z13 | all | 16 | -0.6 | 9.3 | 32.1 | 3/16 | 8/16 | 6 |
-| b) Mapterhorn z14 | 35-40 | 3 | -2.3 | 2.3 | 3.2 | 2/3 | 3/3 | 0 |
-| | 40-45 | 6 | -5.0 | 7.5 | 15.8 | 2/6 | 2/6 | 3 |
-| | 45+ | 7 | +0.5 | 8.7 | 19.8 | 2/7 | 5/7 | 2 |
-| | all | 16 | -2.1 | 7.0 | 19.8 | 6/16 | 10/16 | 5 |
-| b) Mapterhorn z15 | all | 16 | -1.9 | 6.0 | 16.9 | 6/16 | 10/16 | 3 |
-| b) Mapterhorn z16 | all | 16 | -1.8 | 9.5 | 18.5 | 2/16 | 5/16 | 6 |
-| c) ICGC at z12 pixel | all | 16 | -4.1 | 11.5 | 22.4 | 1/16 | 5/16 | 9 |
-| c) ICGC at z13 pixel | all | 16 | 0.0 | 8.2 | 34.8 | 3/16 | 7/16 | 7 |
-| c) ICGC at z14 pixel | 35-40 | 3 | -0.9 | 1.5 | 2.6 | 3/3 | 2/3 | 0 |
-| | 40-45 | 6 | -4.0 | 4.7 | 13.6 | 4/6 | 4/6 | 2 |
-| | 45+ | 7 | +1.4 | 3.1 | 8.6 | 4/7 | 6/7 | 1 |
-| | all | 16 | -1.0 | 3.4 | 13.6 | 11/16 | 12/16 | 3 |
+| a) Mapterhorn z12 | 35-40 | 3 | -16,1 | 16,1 | 17,6 | 0/3 | 0/3 | 3 |
+| | 40-45 | 6 | -1,6 | 12,0 | 20,9 | 0/6 | 0/6 | 4 |
+| | 45+ | 7 | -2,9 | 10,0 | 22,6 | 1/7 | 5/7 | 2 |
+| | tots | 16 | -4,9 | 11,9 | 22,6 | 1/16 | 5/16 | 9 |
+| b) Mapterhorn z13 | tots | 16 | -0,6 | 9,3 | 32,1 | 3/16 | 8/16 | 6 |
+| b) Mapterhorn z14 | 35-40 | 3 | -2,3 | 2,3 | 3,2 | 2/3 | 3/3 | 0 |
+| | 40-45 | 6 | -5,0 | 7,5 | 15,8 | 2/6 | 2/6 | 3 |
+| | 45+ | 7 | +0,5 | 8,7 | 19,8 | 2/7 | 5/7 | 2 |
+| | tots | 16 | -2,1 | 7,0 | 19,8 | 6/16 | 10/16 | 5 |
+| b) Mapterhorn z15 | tots | 16 | -1,9 | 6,0 | 16,9 | 6/16 | 10/16 | 3 |
+| b) Mapterhorn z16 | tots | 16 | -1,8 | 9,5 | 18,5 | 2/16 | 5/16 | 6 |
+| c) ICGC a píxel z12 | tots | 16 | -4,1 | 11,5 | 22,4 | 1/16 | 5/16 | 9 |
+| c) ICGC a píxel z13 | tots | 16 | 0,0 | 8,2 | 34,8 | 3/16 | 7/16 | 7 |
+| c) ICGC a píxel z14 | 35-40 | 3 | -0,9 | 1,5 | 2,6 | 3/3 | 2/3 | 0 |
+| | 40-45 | 6 | -4,0 | 4,7 | 13,6 | 4/6 | 4/6 | 2 |
+| | 45+ | 7 | +1,4 | 3,1 | 8,6 | 4/7 | 6/7 | 1 |
+| | tots | 16 | -1,0 | 3,4 | 13,6 | 11/16 | 12/16 | 3 |
 
-What this shows:
+Què en surt:
 
-- At z12 the 14 m pixel is the limit. ICGC resampled to the same pixel size gives almost the same
-  errors (rough: mean abs 11.5 against 11.9). Better data would not help at z12.
-- Moving to z14 helps a lot on smooth faces (30+ within 3 degrees: 15/20 to 19/20) and halves the
-  error on rough ones with Mapterhorn data (11.9 to 7.0), and with ICGC data cuts it to 3.4.
-- On rough faces Mapterhorn z14 (7.0) is worse than ICGC at the same pixel size (3.4). The gap is
-  the data: CNIG MDT02/MDT05 against ICGC LiDAR 2021-2023, different survey years and processing.
-  Putting the ICGC model into the tiles would buy about 3.6 degrees of mean absolute error on rough
-  terrain at z14. I did not test it in a built archive; this is the resampled-ICGC result.
-- Going finer than z14 makes it worse. At z15 and z16 the 3x3 window shrinks to 5 m and 2.5 m and
-  starts to measure boulders and ledges, while the reference window is 15 m. This is a scale
-  mismatch more than an error, but a skier looking for a 30 degree line wants the 10 to 15 m scale.
-  Suggested cap: compute slope from z14 data and overscale above.
-- The under-reading at 45+ is not gone at z14 for rough terrain: 2 of 7 points read a lower class,
-  worst case 19.8 degrees. Higher resolution reduces it but does not remove it.
+- A z12 el límit és el píxel de 14 m. L'ICGC remostrejat a la mateixa mida dona gairebé els mateixos
+  errors (trencats: mitjana abs. 11,5 contra 11,9). Una dada millor no hi ajudaria.
+- Passar a z14 ajuda en cares llises (30+ dins de 3 graus: 15/20 a 19/20) i redueix l'error mitjà
+  absolut en cares trencades amb dades de Mapterhorn d'11,9 a 7,0 (un 41 % menys). Amb l'ICGC
+  remostrejat amb mostreig puntual baixa a 3,4.
+- En cares trencades, Mapterhorn z14 (7,0) és pitjor que l'ICGC a la mateixa mida de píxel (3,4).
+  La diferència és la dada: CNIG MDT02/MDT05 contra LiDAR ICGC 2021-2023, amb anys de vol i
+  processats diferents. Posar el model ICGC a les tessel·les podria aportar uns 3,6 graus de
+  mitjana absoluta en terreny trencat a z14, però no s'ha provat en un arxiu construït i (c) fa
+  servir mostreig puntual, de manera que és un indici, no una predicció.
+- Anar més fi que z14 no millora. A z15 i z16 la finestra 3x3 passa a 5 m i 2,5 m i mesura blocs i
+  esglaons, mentre la referència té 15 m. És més un desajust d'escala que un error, però una
+  esquiadora que busca una línia de 30 graus vol l'escala de 10 a 15 m.
+- Els 45+ trencats no queden resolts a z14: 2 de 7 punts llegeixen una classe inferior, i el pitjor
+  cas és 19,8 graus. La resolució ho redueix, no ho elimina.
 
-### Other regions, Mapterhorn against the official source (3x3 grids around summits)
+### Altres regions, Mapterhorn contra la font oficial (graelles 3x3 al voltant de cims)
 
-Reference per region: Aragon is `servicios.idee.es/wcs-inspire/mdt` coverage `Elevacion25830_5`
-(MDT05, 5 m); France is the IGN altimetry service `resource=ign_rge_alti_wld` sampled at 1 m
-over 15 m and fitted with a plane (nearest-cell values, resolution varies by source); Switzerland
-is the swisstopo height service, 5 m spacing. Aragon uses MDT05 as reference while Mapterhorn
-serves MDT02 there, so part of the gap is the source. No independent reference exists for
-Andorra.
+Referència per regió: Aragó és `servicios.idee.es/wcs-inspire/mdt` cobertura `Elevacion25830_5`
+(MDT05, 5 m); França és el servei d'altimetria de l'IGN `resource=ign_rge_alti_wld` mostrejat cada
+1 m en 15 m i ajustat amb un pla (valors de la cel·la més propera, resolució variable segons la
+font); Suïssa és el servei `height` de swisstopo, a 5 m. A Aragó la referència és MDT05 i
+Mapterhorn hi serveix MDT02, i la finestra de ±17,5 m del WCS no està alineada amb la graella, així
+que el píxel central pot quedar desplaçat uns metres. Per a Andorra no hi ha referència
+independent.
 
-| Region | Points | Zoom | Mean diff (all) | Mean abs (all) | Within 3 deg | Same class | Read lower class | 30+ mean abs |
+| Regió | Punts | Zoom | Dif. mitjana (tots) | Mitjana abs. (tots) | Dins de 3 graus | Mateixa classe | Classe inferior | Mitjana abs. 30+ |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Aragon | 27 | z12 | -1.4 | 3.0 | 13/27 | 19/27 | 7 | 3.8 |
-| | | z13 | +0.8 | 3.0 | 15/27 | 21/27 | 3 | 2.9 |
-| | | z14 | +0.7 | 4.2 | 11/27 | 22/27 | 2 | 4.4 |
-| | | z15 | 0.0 | 6.0 | 6/27 | 18/27 | 4 | 6.4 |
-| French Pyrenees | 26 | z12 | +4.2 | 5.2 | 15/26 | 19/26 | 1 | 5.0 |
-| | | z13 | +3.1 | 5.6 | 9/26 | 18/26 | 2 | 5.2 |
-| | | z14 | +2.5 | 6.6 | 7/26 | 18/26 | 3 | 6.3 |
-| | | z15 | +1.6 | 6.3 | 7/26 | 17/26 | 4 | 6.4 |
-| French Alps (La Meije) | 9 | z12 | -2.7 | 3.2 | 6/9 | 8/9 | 1 | 2.4 |
-| | | z14 | -2.0 | 4.3 | 6/9 | 7/9 | 1 | 3.4 |
-| Swiss Alps | 27 | z12 | -1.1 | 4.1 | 13/27 | 24/27 | 2 | 4.3 |
-| | | z13 | -1.0 | 2.9 | 16/27 | 24/27 | 2 | 2.4 |
-| | | z14 | +0.5 | 2.5 | 19/27 | 24/27 | 1 | 2.4 |
-| | | z15 | +0.3 | 5.0 | 9/27 | 23/27 | 2 | 4.9 |
+| Aragó | 27 | z12 | -1,4 | 3,0 | 13/27 | 19/27 | 7 | 3,8 |
+| | | z13 | +0,8 | 3,0 | 15/27 | 21/27 | 3 | 2,9 |
+| | | z14 | +0,7 | 4,2 | 11/27 | 22/27 | 2 | 4,4 |
+| | | z15 | 0,0 | 6,0 | 6/27 | 18/27 | 4 | 6,4 |
+| Pirineus francesos | 26 | z12 | +4,2 | 5,2 | 15/26 | 19/26 | 1 | 5,0 |
+| | | z13 | +3,1 | 5,6 | 9/26 | 18/26 | 2 | 5,2 |
+| | | z14 | +2,5 | 6,6 | 7/26 | 18/26 | 3 | 6,3 |
+| | | z15 | +1,6 | 6,3 | 7/26 | 17/26 | 4 | 6,4 |
+| Alps francesos (La Meije) | 9 | z12 | -2,7 | 3,2 | 6/9 | 8/9 | 1 | 2,4 |
+| | | z14 | -2,0 | 4,3 | 6/9 | 7/9 | 1 | 3,4 |
+| Alps suïssos | 27 | z12 | -1,1 | 4,1 | 13/27 | 24/27 | 2 | 4,3 |
+| | | z13 | -1,0 | 2,9 | 16/27 | 24/27 | 2 | 2,4 |
+| | | z14 | +0,5 | 2,5 | 19/27 | 24/27 | 1 | 2,4 |
+| | | z15 | +0,3 | 5,0 | 9/27 | 23/27 | 2 | 4,9 |
 
-Of the Swiss points 20 are in the 45+ band (Matterhorn, Jungfrau and Bernina grids): z12 8/20
-within 3 degrees, z13 12/20, z14 14/20, z15 4/20. Here resolution clearly pays: swissALTI3D is
-0.5 m LiDAR and the reference is a different service on the same source.
+Dels punts suïssos, 20 són a la franja 45+ (graelles del Matterhorn, Jungfrau i Bernina): dins de
+3 graus, z12 8/20, z13 12/20, z14 14/20, z15 4/20. Aquí la resolució paga: swissALTI3D és LiDAR de
+0,5 m i la referència és un servei diferent sobre la mateixa font.
 
-Reading the French and Aragon rows with care:
+La imatge per regió, en poques línies:
 
-- Higher zoom does not improve them. The references are 5 m models or 15 m plane fits, and the
-  reference service is not guaranteed to be the same dataset as the tiles (RGE ALTI against LiDAR HD
-  in Mapterhorn). The French "within 3 degrees" rates of 7/26 at z14 mean my reference and the tile
-  disagree on terrain nobody would call close to the limit, so this reference is weaker evidence
-  than the Catalan and Swiss ones. I did not find a reference of known resolution for France that
-  needs no account. The result is "not demonstrated", not "worse".
-- The positive mean diff in the French low bands (below 30) is partly the binning effect noted above.
-- Andorra: the z13 to z15 readings differ from the z12 reading by 3.6 to 5.2 degrees mean absolute
-  over 18 grid cells, so the regional archive holds finer content there than the planet file
-  (z12 against z12 is 0.0 by construction). I cannot say it is accurate.
+- Suïssa: z14 és el millor (mitjana abs. 2,5; 45+ dins de 3 graus 14/20), z13 és quasi igual
+  (2,9) i z15 empitjora (5,0).
+- Catalunya, terreny trencat: z14 (7,0) millor que z13 (9,3) i que z12 (11,9). Catalunya, terreny
+  llis: z14 millor en mitjana, però la cua 45+ no millora.
+- Aragó: z13 i z12 empaten (3,0), z14 és pitjor (4,2; dins de 3 graus 15/27 a 11/27).
+- Pirineus francesos: l'error creix amb la zoom (5,2, 5,6, 6,6). Alps francesos (només 9 punts):
+  també (3,2, 3,9, 4,3).
+- Andorra: sense referència.
 
-## 4. Zoomed-out views
+No he provat que la culpa sigui de la referència. Aragó i França tenen una referència de resolució
+o origen diferent de la dada de les tessel·les (MDT05 contra MDT02, RGE ALTI per cel·la propera
+contra LiDAR HD), cosa que pot comptar, però també pot ser que a z14 la finestra de Horn sigui
+massa petita per a la dada o que Mapterhorn hi tingui un problema. No ho sé. Dit d'una altra
+manera: z14 no s'ha demostrat millor fora de Catalunya i Suïssa, i a Aragó i França les dades fan
+pensar el contrari. Què més:
 
-ICGC 5 m, three 4 km windows (Pica d'Estats, Pedraforca, Besiberri Sud). Full-resolution slope is
-Horn on 5 m. For each view zoom the output pixel is a block of cells (55 m at z10, 30 m at z11,
-15 m at z12; block size is rounded to whole 5 m cells).
+- El biaix mitjà positiu a les franges baixes franceses (menys de 30) és en part l'efecte de triar
+  per la referència, ja explicat.
+- Andorra: les lectures a z13 a z15 difereixen de la de z12 en 3,6 a 5,2 graus de mitjana absoluta
+  en 18 cel·les, de manera que l'arxiu regional té contingut més fi que el planeta (z12 contra z12 és
+  0,0 per construcció). No puc dir que sigui exacte.
 
-- A, downsample the DEM: mean height per block, then the engine's `slopeDegrees` on the coarse grid
-  (what a tile built at that zoom does).
-- B, full resolution then max: Horn at 5 m, then the maximum slope per block sets the class.
+## 4. Vista allunyada
 
-Class 45+ (first number for A, second for B):
+Tres finestres de 4 km amb l'ICGC de 5 m (Pica d'Estats, Pedraforca, Besiberri Sud). El pendent a
+resolució completa és Horn a 5 m. Per a cada zoom de vista, el píxel de sortida és un bloc de
+cel·les (55 m a z10, 30 m a z11, 15 m a z12; la mida de bloc s'arrodoneix a cel·les senceres de
+5 m).
 
-| Window | Zoom | Class 45+ cells (5 m) | Share of them drawn as 45+ | Painted 45+ area over true area | Blocks holding a 45+ cell but drawn lower |
+Atenció: tot això és un model sobre l'ICGC de 5 m, no les tessel·les reals de Mapterhorn a z10 a
+z12 (que ja arriben remostrejades pel seu pipeline). Serveix per veure l'ordre de magnitud.
+
+- A, reduir el DEM: mitjana d'altituds per bloc i després `slopeDegrees` del motor sobre la
+  graella gruixuda.
+- B, resolució completa i després màxim: Horn a 5 m, i el pendent màxim de cada bloc fixa la
+  classe. Que B pinti el 100 % de les cel·les 45+ és cert per construcció i no és un resultat.
+
+Classe 45+ (A, B):
+
+| Finestra | Zoom | Cel·les 45+ (5 m) | Part dibuixada com a 45+ | Àrea pintada 45+ sobre la real | Blocs amb cel·la 45+ dibuixats més baix |
 | --- | --- | --- | --- | --- | --- |
-| Pica d'Estats | z10 | 129,745 | A 27%, B 100% | A 0.50, B 3.06 | A 86% |
-| | z11 | 131,323 | A 47%, B 100% | A 0.69, B 2.35 | A 72% |
-| | z12 | 131,323 | A 67%, B 100% | A 0.85, B 1.67 | A 51% |
-| Pedraforca | z10 | 79,845 | A 31%, B 100% | A 0.46, B 3.63 | A 87% |
-| | z11 | 80,115 | A 48%, B 100% | A 0.68, B 2.55 | A 74% |
-| | z12 | 80,115 | A 65%, B 100% | A 0.84, B 1.73 | A 53% |
-| Besiberri Sud | z10 | 119,302 | A 26%, B 100% | A 0.70, B 3.38 | A 83% |
-| | z11 | 121,378 | A 50%, B 100% | A 0.87, B 2.45 | A 69% |
-| | z12 | 121,378 | A 69%, B 100% | A 0.93, B 1.69 | A 49% |
+| Pica d'Estats | z10 | 129 745 | A 27 %, B 100 % | A 0,50, B 3,06 | A 86 % |
+| | z11 | 131 323 | A 47 %, B 100 % | A 0,69, B 2,35 | A 72 % |
+| | z12 | 131 323 | A 67 %, B 100 % | A 0,85, B 1,67 | A 51 % |
+| Pedraforca | z10 | 79 845 | A 31 %, B 100 % | A 0,46, B 3,63 | A 87 % |
+| | z11 | 80 115 | A 48 %, B 100 % | A 0,68, B 2,55 | A 74 % |
+| | z12 | 80 115 | A 65 %, B 100 % | A 0,84, B 1,73 | A 53 % |
+| Besiberri Sud | z10 | 119 302 | A 26 %, B 100 % | A 0,70, B 3,38 | A 83 % |
+| | z11 | 121 378 | A 50 %, B 100 % | A 0,87, B 2,45 | A 69 % |
+| | z12 | 121 378 | A 69 %, B 100 % | A 0,93, B 1,69 | A 49 % |
 
-For every class from 30 up taken together (the painted terrain), A draws 74 to 75 percent at z10
-(Pica d'Estats, Pedraforca) and 69 percent at Besiberri; 79 to 84 percent at z11; 86 to 91 percent
-at z12. B overpaints class 30 and up by 1.45, 1.42 and 1.65 times at z10, and by 1.18 to 1.31 times
-at z12.
+Per a totes les classes de 30 amunt juntes (el terreny pintat), A en dibuixa el 74 al 75 % a z10
+(Pica d'Estats, Pedraforca) i el 69 % a Besiberri; el 79 al 84 % a z11; el 86 al 91 % a z12. B
+sobrepinta les classes 30 i més 1,45, 1,42 i 1,65 vegades a z10, i 1,18 a 1,31 vegades a z12.
 
-So downsampling loses most of the steepest class when zoomed out, as feared: at z10 about 7 in
-10 cells of 45+ disappear. Max-class never loses one, by construction, and at z12 the extra paint
-is 1.7 times the true 45+ area. At z10 it is 3 to 3.6 times: a ridge line of steep cells becomes a
-broad band. That is the conservative direction but it is not neutral. Options not measured: a
-threshold on the share of steep cells in a block (for example paint 45+ if 10 percent of the cells
-reach it), which sits between A and B. Worth a measurement before choosing.
+Reduir el DEM perd la major part de la classe més alta quan el mapa és allunyat: a z10, de 7 de
+cada 10 cel·les 45+ desapareixen. La classe màxima no en perd cap i a z12 pinta 1,7 vegades l'àrea
+real 45+; a z10, entre 3,1 i 3,6: una línia de cel·les dretes es converteix en una banda ampla. Va
+cap a pintar de més, no de menys, però no és neutre. No he mesurat una opció intermèdia, un llindar
+sobre la part de cel·les dretes d'un bloc (per exemple pintar 45+ si el 10 % del bloc hi arriba),
+que seria entre A i B. Val la pena mesurar-la abans de fixar la regla.
 
-## 5. Recommendation
+## 5. Recomanació
 
-One approach: read Mapterhorn at the best zoom it has, compute slope at that data, paint with
-max-class when zoomed out, and tell the user which resolution applies.
+Aprovada per l'Alex el 2026-12-17: llegir Mapterhorn d'alta resolució amb z12 de reserva, demanar a
+Mapterhorn que afegeixi el model ICGC (l'Alex obre l'issue), classe màxima per píxel quan el mapa és
+allunyat, i font i resolució a la llegenda.
 
-1. Source. Keep `planet.pmtiles` for z0 to z12. For map zoom 13 and above, route DEM tile
-   requests to the regional archive `6-X-Y.pmtiles` (tile math in `ubac.ts`), and fall back to the
-   planet tile (overscaled) when the archive or the tile does not exist. Compute slope on data up
-   to z14 and overscale above: z15 and z16 got worse in Catalonia, Aragon and Switzerland.
-2. Do not host anything for the first version. Cost: zero. Dependency: Mapterhorn's free endpoint
-   and Cloudflare. Their FAQ allows self-hosting if that changes. Self-hosting only the Pyrenees
-   and Alps z13-z14 slices would be tens of GB, still cheap on R2 (about $0.0185 per GB-month).
-3. Ask Mapterhorn to add the ICGC LiDAR model. Result expected, from case (c): rough-terrain mean
-   absolute error 7.0 to about 3.4 degrees at z14 in Catalonia. It costs one GitHub issue and
-   needs no hosting. Building our own tiles is the fallback and is a pipeline to maintain, which
-   the 5 hours a week of constitution VII does not favour.
-4. Zoomed out, compute slope at z14 (or the finest available) and take the maximum class per
-   output pixel when the map is below z12. Needs a decision on overpaint (1.7 times at z12, 3
-   to 3.6 times at z10) and a measurement of a share threshold. This is a change to the slope tile
-   protocol, not to the data.
-5. Costs measured in the Chromium harness: a slope tile needs 5 DEM tiles (centre and 4
-   neighbours) at any zoom, the same as today. Mean tile size 157 to 187 KB, so about 0.8 to 0.9 MB
-   per slope tile at z13 to z16 against 0.8 MB at z12. WebP decode in Chromium: 22.8 ms at z12,
-   24.3 ms at z14, 24.7 ms at z15 per tile (headless, including a base64 round trip, so an upper
-   bound for the decode alone). `slopeDegreesPadded` for 512x512: median 14.4 ms in Node, independent
-   of zoom. The extra cost of high zoom is a few milliseconds per tile and one more archive
-   header and directory fetch per z6 region. The first fetch of a regional archive directory was
-   not timed.
+1. Font. Mantenir `planet.pmtiles` per a z0 a z12. Per a zoom de mapa 13 i més, enviar les
+   peticions de tessel·la DEM a l'arxiu regional `6-X-Y.pmtiles` (càlcul de tessel·la a `ubac.ts`)
+   i tornar a la tessel·la del planeta (sobreescalada) quan l'arxiu o la tessel·la no hi siguin.
+   No calcular el pendent amb dades més fines que z14: z15 i z16 van pitjor a Catalunya, Aragó i
+   Suïssa.
+2. **Pregunta oberta per a la tasca d'implementació: calcular a z13 o a z14, potser per regió.**
+   Les dades diuen: Suïssa i el terreny trencat de Catalunya guanyen a z14; Aragó i els Pirineus
+   francesos empitjoren de z13 a z14; a Catalunya llisa, la cua 45+ és pitjor a z14 (17,2 graus)
+   que a z12 (12,4). Cal mesurar-ho amb una referència adequada abans de publicar (una
+   referència de la mateixa resolució i origen que la dada de les tessel·les, més punts, i punts
+   no triats per la referència), i decidir si la zoom màxima de càlcul és una constant (z13 o z14)
+   o una taula per regió amb dades de coberta.
+3. No allotjar res en la primera versió. Cost: zero. Dependència: l'endpoint gratuït de Mapterhorn i
+   Cloudflare. La seva FAQ permet l'allotjament propi si cal canviar. Allotjar només les franges de
+   Pirineus i Alps a z13 i z14 serien desenes de GB, encara barat a R2 (uns 0,0185 $ per GB i mes).
+4. Demanar a Mapterhorn el model LiDAR de l'ICGC. Resultat esperable segons el cas (c), amb les
+   reserves de més amunt: l'error mitjà absolut en terreny trencat a Catalunya, de 7,0 cap a 3,4
+   graus a z14. Costa un issue i no cal allotjar. Construir les nostres tessel·les és el pla B i és
+   un pipeline per mantenir, cosa que les 5 hores setmanals de la constitució VII no afavoreixen.
+5. Allunyat, calcular el pendent a z14 (o a la més fina disponible) i agafar la classe màxima per
+   píxel de sortida quan el mapa és per sota de z12. Cal decidir el sobrepintat (1,7 vegades a z12;
+   3,1 a 3,6 a z10) i mesurar un llindar per part de cel·les. És un canvi del protocol de
+   tessel·les de pendent, no de les dades.
+6. Costos mesurats a Chromium: una tessel·la de pendent necessita 5 tessel·les DEM (la central i 4
+   veïnes) a qualsevol zoom, igual que ara. Mida mitjana de tessel·la, de 157 a 187 KB, així que
+   uns 0,8 a 0,9 MB per tessel·la de pendent a z13 a z16 contra 0,8 MB a z12. Descodificació WebP a
+   Chromium: 22,8 ms a z12, 24,3 ms a z14 i 24,7 ms a z15 per tessel·la (sense interfície, amb un
+   viatge base64, així que és una cota superior). `slopeDegreesPadded` de 512x512: mediana de 14,4
+   ms a Node, independent de la zoom. El cost afegit de l'alta zoom és uns quants mil·lisegons per
+   tessel·la i una lectura més de capçalera i directori per regió z6. No s'ha cronometrat la
+   primera lectura d'un arxiu regional.
 
-### Outside Catalonia
+### Fora de Catalunya
 
-- Aragon, Navarra, rest of Spain: MDT02 and MDT05 in Mapterhorn. Fidelity at z13 is comparable
-  to z12 against MDT05 (mean abs 3.0 both); the reference is lower resolution than the tiles, so
-  this is a lower bound on what z13 and z14 deliver.
-- France: RGE ALTI 5 m country-wide, 1 m and 0.5 m partial, in Mapterhorn. Agreement with the
-  IGN service is weak in my test and does not improve with zoom, for reasons that look like
-  reference quality. Needs a better reference before claiming a number.
-- Andorra: no official open DEM found; tiles exist at z13 and differ from z12. Label as unverified.
-- Switzerland, Austria, Italy (regional), Slovenia, Norway, Sweden: high-resolution data in
-  Mapterhorn; Swiss z14 verified (14/20 within 3 degrees on 45+ terrain, mean abs 2.4).
-  Austria, Italy, Norway and Sweden were not measured, only confirmed present (z13 tiles exist at
-  Tromso and Kebnekaise, coverage lists at Grossglockner and the Dolomites).
-- Elsewhere: z12 and 30 m. The honest fallback is to say so.
+- Aragó, Navarra, resta d'Espanya: MDT02 i MDT05 a Mapterhorn. A z13 la fidelitat és comparable a
+  z12 contra MDT05 (mitjana abs. 3,0 en tots dos) i z14 és pitjor (4,2). La referència té menys
+  resolució que les tessel·les, així que no sé què val a z13 i z14.
+- França: RGE ALTI 5 m a tot el país, 1 m i 0,5 m parcials, a Mapterhorn. La concordança amb el
+  servei de l'IGN és feble a la meva prova i empitjora amb la zoom. Cal una referència millor
+  abans de donar cap xifra.
+- Andorra: no he trobat cap DEM obert oficial; hi ha tessel·les a z13 i difereixen de z12. Etiquetar
+  com a no verificada.
+- Suïssa, Àustria, Itàlia (regional), Eslovènia, Noruega, Suècia: dades d'alta resolució a
+  Mapterhorn; Suïssa verificada a z13 i z14. Àustria, Itàlia, Noruega i Suècia no s'han mesurat:
+  només he confirmat que la font hi és (hi ha tessel·les z13 a Tromsø i Kebnekaise, i la cobertura
+  llista fonts al Grossglockner i als Dolomites).
+- Altres llocs: z12 i 30 m. La reserva honesta és dir-ho.
 
-### What the legend and map must say
+### Què han de dir la llegenda i el mapa
 
-- Every view shows the resolution in use, not a generic claim. Mapterhorn publishes coverage as
-  vector tiles with a `source` per polygon; join it to `attribution.json` (the FAQ allows hosting
-  our copy) to show, for the centre of the view, text like "Slope from CNIG MDT02, 2 m, z14" or
-  "Slope from Copernicus GLO-30, 30 m". Overlapping polygons need a rule for which wins; I
-  assumed the finest and it agrees with the Swiss data, but it is not documented by Mapterhorn.
-- Attribution per source in the map credit (CC BY 4.0 and the open licences above), as the
-  constitution requires.
-- The legend keeps "Slope is not avalanche danger." and adds the resolution and the paint rule
-  ("steepest class in each pixel when zoomed out" if max-class is chosen).
-- Never imply a slope is safe or that an unpainted slope is below a threshold. Where the data is
-  30 m, say it is coarse and steep short faces can read low; this study measured up to 22 degrees
-  low on rough faces at z12.
+- Cada vista mostra la resolució en ús, no una afirmació genèrica. Mapterhorn publica la cobertura
+  en tessel·les vectorials amb un `source` per polígon; combinat amb `attribution.json` (la FAQ
+  permet allotjar-ne una còpia) dona, per al centre de la vista, un text com "Slope from CNIG
+  MDT02, 2 m, z14" o "Slope from Copernicus GLO-30, 30 m". Els polígons superposats necessiten una
+  regla de quin guanya; he suposat el més fi i coincideix amb les dades suïsses, però Mapterhorn no
+  ho documenta.
+- Atribució per font al crèdit del mapa (CC BY 4.0 i les altres llicències de dalt), com demana la
+  constitució.
+- La llegenda manté "Slope is not avalanche danger." i hi afegeix la resolució i la regla de
+  pintat, amb aquesta redacció: "Steepest class in each pixel when zoomed out". No s'hi ha de
+  posar "conservative" ni cap paraula que suggereixi que és la banda segura.
+- Mai no s'ha d'implicar que un pendent és segur ni que un pendent sense pintar és per sota d'un
+  llindar. On la dada és de 30 m, cal dir que és gruixuda i que les cares dretes i curtes poden
+  llegir-se més baixes; aquest estudi n'ha mesurat fins a 22 graus per sota en cares trencades a
+  z12.
 
-## Limits of this study
+## Límits d'aquest estudi
 
-- 25 smooth and 16 rough points in Catalonia, 27 or fewer per other region. Small samples; bands
-  have 3 to 7 points. Treat the per-band numbers as signs, not rates.
-- Smooth points were chosen for smoothness; rough points were chosen to be hard. Real terrain is in
-  between.
-- The ICGC reference is a 15 m window of a 5 m model. A skier's 30 degree question may live at a
-  different scale.
-- Mapterhorn's input dates differ from the ICGC survey. Differences include real terrain change.
-- Not measured: first-load latency of regional archives, behaviour near archive borders, mobile
-  timings (Chromium desktop only), Austria, Italy, Norway, Sweden, Germany.
+- 25 punts llisos i 16 trencats a Catalunya, 27 o menys per a les altres regions. Mostres petites;
+  les franges tenen de 3 a 7 punts. Les xifres per franja són indicis, no taxes.
+- Els punts llisos s'han triat per ser llisos i els trencats per ser difícils. El terreny real és
+  entremig.
+- La referència ICGC és una finestra de 15 m d'un model de 5 m. La pregunta de 30 graus d'una
+  esquiadora pot viure a una altra escala.
+- Les dates d'entrada de Mapterhorn difereixen de les de l'ICGC. Les diferències inclouen canvi real
+  del terreny.
+- No s'ha mesurat: latència de la primera càrrega dels arxius regionals, comportament a les vores
+  dels arxius, temps en mòbil (només Chromium d'escriptori), Àustria, Itàlia, Noruega, Suècia,
+  Alemanya.

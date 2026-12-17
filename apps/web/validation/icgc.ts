@@ -92,3 +92,22 @@ export async function icgcFileVersion(): Promise<string> {
   const res = await fetch(ICGC_DTM_URL, { method: 'HEAD' })
   return res.headers.get('last-modified') ?? 'unknown'
 }
+
+/** UTM 31N metres back to latitude and longitude, by Newton steps on `toUtm31`. */
+export function fromUtm31(e: number, n: number, lat0: number, lon0: number): [number, number] {
+  let lat = lat0
+  let lon = lon0
+  for (let i = 0; i < 20; i++) {
+    const p = toUtm31(lat, lon)
+    const q = toUtm31(lat + 1e-5, lon)
+    const r = toUtm31(lat, lon + 1e-5)
+    const a = (q.e - p.e) / 1e-5
+    const b = (r.e - p.e) / 1e-5
+    const c = (q.n - p.n) / 1e-5
+    const d = (r.n - p.n) / 1e-5
+    const det = a * d - b * c
+    lat += (d * (e - p.e) - b * (n - p.n)) / det
+    lon += (-c * (e - p.e) + a * (n - p.n)) / det
+  }
+  return [lat, lon]
+}
