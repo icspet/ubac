@@ -187,3 +187,141 @@ body {
     transition: none;
   }
 }
+
+/* Slope layer: toggle in the top row, legend bottom left. */
+.chrome--top {
+  gap: 8px;
+  align-items: center;
+}
+
+.layer-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: var(--ubac-touch);
+  padding: 0 16px;
+  border-radius: var(--ubac-radius-chip);
+  corner-shape: var(--ubac-corner);
+  color: var(--ubac-grafit-300);
+  font: 700 15px / 1 var(--ubac-font-sans);
+  cursor: pointer;
+  transition:
+    background-color 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    color 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.layer-toggle:hover,
+.layer-toggle[aria-pressed="true"] {
+  color: var(--ubac-neu);
+}
+
+.layer-toggle[aria-pressed="true"] {
+  background: var(--ubac-grafit-700);
+}
+
+.layer-toggle:focus-visible {
+  outline: 2px solid var(--ubac-blau-400);
+  outline-offset: 2px;
+}
+
+/* A small ramp of the four classes: reads as "slope" without an icon. */
+.layer-toggle__mark {
+  width: 20px;
+  height: 8px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    var(--ubac-risc-30) 0 25%,
+    var(--ubac-risc-35) 25% 50%,
+    var(--ubac-risc-40) 50% 75%,
+    var(--ubac-risc-45) 75%
+  );
+  opacity: 0.5;
+  transition: opacity 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.layer-toggle[aria-pressed="true"] .layer-toggle__mark {
+  opacity: 1;
+}
+
+.legend {
+  position: absolute;
+  left: max(16px, env(safe-area-inset-left));
+  bottom: max(24px, env(safe-area-inset-bottom));
+  width: 208px;
+  padding: 12px 16px 14px;
+  border-radius: 16px;
+  corner-shape: var(--ubac-corner);
+  animation: legend-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* On a phone the zone switcher spans the bottom, so the legend sits above it. */
+@media (max-width: 720px) {
+  .legend {
+    bottom: calc(max(24px, env(safe-area-inset-bottom)) + var(--ubac-touch) + 16px);
+  }
+}
+
+@keyframes legend-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.legend__title {
+  margin: 0 0 8px;
+  font: 700 15px / 1.2 var(--ubac-font-sans);
+}
+
+.legend__list {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+
+.legend__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.legend__swatch {
+  flex: none;
+  width: 24px;
+  height: 12px;
+  border-radius: 999px;
+}
+
+.legend__figure {
+  font: 500 15px / 1.3 var(--ubac-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.legend__note {
+  margin: 0;
+  color: var(--ubac-grafit-300);
+  font: 400 13px / 1.4 var(--ubac-font-sans);
+  text-wrap: pretty;
+}
+
+.legend__note .legend__figure {
+  font-size: 13px;
+}
+
+.legend__note + .legend__note {
+  margin-top: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .layer-toggle,
+  .layer-toggle__mark {
+    transition: none;
+  }
+
+  .legend {
+    animation: none;
+  }
+}

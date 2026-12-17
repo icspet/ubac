@@ -30,7 +30,9 @@ export function slopeLayer(visible = false): LayerSpecification {
 }
 
 export function setSlopeVisible(
-  map: { setLayoutProperty: (layer: string, name: 'visibility', value: string) => unknown },
+  map: {
+    setLayoutProperty: (layer: string, name: 'visibility', value: 'visible' | 'none') => unknown
+  },
   visible: boolean,
 ): void {
   map.setLayoutProperty(SLOPE_LAYER, 'visibility', visible ? 'visible' : 'none')
