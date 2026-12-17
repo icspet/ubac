@@ -22,7 +22,7 @@ Each task is one GitHub issue and one PR.
 ## Phase 3: User Story 1 - Veure on el terreny passa de 30° (P1) MVP
 
 - [x] T005 [US1] Slope raster source and layer in the style, drawn over the 3D terrain, hidden by default; e2e test that tiles load without console errors (`packages/map-engine/src/layers/slope-layer.ts`, `apps/web/e2e/slope.spec.ts`)
-- [ ] T006 [US1] "Slope" layer toggle with legend (four classes, mono figures, source and "Slope is not avalanche danger."), state saved in localStorage; e2e and visual baseline (`apps/web/src/ui/LayerToggle.tsx`, `SlopeLegend.tsx`)
+- [x] T006 [US1] "Slope" layer toggle with legend (four classes, mono figures, source and "Slope is not avalanche danger."), state saved in localStorage; e2e and visual baseline (`apps/web/src/ui/LayerToggle.tsx`, `SlopeLegend.tsx`)
 
 ## Phase 4: User Story 2 - Llegir el pendent i l'altitud d'un punt (P2)
 

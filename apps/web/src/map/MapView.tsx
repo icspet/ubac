@@ -1,10 +1,17 @@
-import { baseStyle, registerProtocols, type ViewName, views } from '@ubac/map-engine'
+import {
+  baseStyle,
+  registerProtocols,
+  setSlopeVisible,
+  type ViewName,
+  views,
+} from '@ubac/map-engine'
 import { Map as MapLibreMap, NavigationControl } from 'maplibre-gl'
 import { useEffect, useRef } from 'react'
 import { configureWorker } from './worker'
 
 interface Props {
   view: ViewName
+  slope: boolean
 }
 
 declare global {
@@ -14,9 +21,12 @@ declare global {
   }
 }
 
-export function MapView({ view }: Props) {
+export function MapView({ view, slope }: Props) {
   const container = useRef<HTMLElement>(null)
   const map = useRef<MapLibreMap | null>(null)
+  const slopeRef = useRef(slope)
+  slopeRef.current = slope
+  const styleReady = useRef(false)
 
   useEffect(() => {
     if (!container.current) return
@@ -37,6 +47,8 @@ export function MapView({ view }: Props) {
     // Marks the moment the style is parsed and sources are declared. Tests and perf
     // measurements wait for this; tiles keep streaming in afterwards.
     instance.once('style.load', () => {
+      styleReady.current = true
+      setSlopeVisible(instance, slopeRef.current)
       container.current?.setAttribute('data-map-ready', '')
       performance.mark('ubac:style-ready')
     })
@@ -51,6 +63,12 @@ export function MapView({ view }: Props) {
   useEffect(() => {
     map.current?.flyTo({ ...views[view], duration: 2400, essential: true })
   }, [view])
+
+  useEffect(() => {
+    const instance = map.current
+    // Not isStyleLoaded(): it is false while tiles stream in, and the click would be lost.
+    if (instance && styleReady.current) setSlopeVisible(instance, slope)
+  }, [slope])
 
   return <section ref={container} className="map" aria-label="3D map" />
 }
