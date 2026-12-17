@@ -24,7 +24,18 @@ interface View {
 async function openAt(page: Page, view: View) {
   await page.goto('/')
   await page.locator('[data-map-ready]').waitFor()
-  await page.evaluate((v) => window.__ubacMap?.jumpTo(v), view)
+  // Idle means every tile for the view is loaded and drawn, so the next tap is resolved
+  // against the finished terrain and not a frame from before it arrived.
+  await page.evaluate(
+    (v) =>
+      new Promise<void>((resolve) => {
+        const map = window.__ubacMap
+        if (!map) throw new Error('map is not exposed')
+        map.jumpTo(v)
+        map.once('idle', () => resolve())
+      }),
+    view,
+  )
   if (view.pitch > 0) {
     await page.waitForFunction(
       () => {
