@@ -1,5 +1,6 @@
 import { grafit } from '@ubac/design-tokens'
 import type { StyleSpecification } from 'maplibre-gl'
+import { SLOPE_SOURCE, slopeLayer, slopeSource } from './layers/slope-layer'
 import { type DemSourceOptions, demSource } from './sources'
 
 export const TERRAIN_SOURCE = 'ubac-dem'
@@ -23,6 +24,7 @@ export function baseStyle(options: StyleOptions = {}): StyleSpecification {
     sources: {
       [TERRAIN_SOURCE]: demSource(options.dem),
       [HILLSHADE_SOURCE]: demSource(options.dem),
+      [SLOPE_SOURCE]: slopeSource(),
     },
     terrain: { source: TERRAIN_SOURCE, exaggeration: options.exaggeration ?? 1.3 },
     sky: {
@@ -47,6 +49,7 @@ export function baseStyle(options: StyleOptions = {}): StyleSpecification {
           'hillshade-exaggeration': 0.7,
         },
       },
+      slopeLayer(),
     ],
   }
 }

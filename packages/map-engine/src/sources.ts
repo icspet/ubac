@@ -5,6 +5,9 @@
  */
 export const MAPTERHORN_PLANET = 'https://download.mapterhorn.com/planet.pmtiles'
 
+/** Highest zoom in the planet archive header. Layers built on it overzoom above this. */
+export const DEM_MAX_ZOOM = 12
+
 export const DEM_ATTRIBUTION = '<a href="https://mapterhorn.com/attribution">© Mapterhorn</a>'
 
 export interface DemSourceOptions {
