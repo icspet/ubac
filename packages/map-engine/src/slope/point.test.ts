@@ -1,4 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
+import { slopeColor } from './classify'
+import { slopeTilePng } from './core'
+import { pixelAt, planeDeps } from './plane-fixture'
 import { createPointReader, lngLatToTilePixel, readoutZoom, readPixel } from './point'
 import { tileCentreLatitude } from './protocol'
 import { metersPerPixel, slopeDegrees } from './slope'
@@ -143,6 +146,84 @@ describe('createPointReader', () => {
     await read(0.6564, 42.6315, 11)
     expect(getTile).toHaveBeenCalledTimes(1)
     expect(decode).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('createPointReader at tile borders', () => {
+  const z = 11
+  const cell = metersPerPixel(tileCentreLatitude(z, 755), z)
+  // One plane rising 10 m per pixel along x across the whole row of tiles.
+  const elevationOf = (tx: number, px: number) => 2000 + 10 * (px + tx * SIZE)
+  const tiles = new Map<ArrayBuffer, number>()
+  const getTile = async (t: { x: number; y: number }) => {
+    if (t.y !== 755) return undefined
+    const bytes = new ArrayBuffer(1)
+    tiles.set(bytes, t.x)
+    return bytes
+  }
+  const decode = async (bytes: ArrayBuffer) => {
+    const tx = tiles.get(bytes) ?? 0
+    const rgba = new Uint8ClampedArray(SIZE * SIZE * 4)
+    for (let y = 0; y < SIZE; y++) {
+      for (let x = 0; x < SIZE; x++) {
+        const v = Math.round((elevationOf(tx, x) + 32768) * 256)
+        rgba.set(
+          [Math.floor(v / 65536) % 256, Math.floor(v / 256) % 256, v % 256, 255],
+          (y * SIZE + x) * 4,
+        )
+      }
+    }
+    return { data: rgba, width: SIZE, height: SIZE }
+  }
+  const expected = (Math.atan(10 / cell) * 180) / Math.PI
+
+  it('reads the full slope on the first and last pixel of a tile', async () => {
+    const read = createPointReader({ getTile, decodeImage: decode })
+    const west = lngLatToTilePixel(0.6563, 42.6314, z)
+    if (!west) throw new Error('no tile')
+    // Aim at pixel columns 0 and SIZE - 1 of the tile by stepping across its width.
+    const tileWidthDeg = 360 / 2 ** z
+    const x0 = (west.tile.x * 360) / 2 ** z - 180
+    for (const frac of [0.0001, 0.9999]) {
+      const r = await read(x0 + tileWidthDeg * frac, 42.6314, z)
+      expect(r?.slope).toBeCloseTo(expected, 3)
+    }
+  })
+
+  it('still reads when a neighbour is missing', async () => {
+    const read = createPointReader({
+      getTile: async (t) => (t.x === 1027 ? getTile(t) : undefined),
+      decodeImage: decode,
+    })
+    const x0 = (1027 * 360) / 2 ** z - 180
+    const r = await read(x0 + (360 / 2 ** z) * 0.9999, 42.6314, z)
+    // The east border repeats the edge pixel: half the run, so half the gradient.
+    expect(r?.slope).toBeCloseTo((Math.atan(5 / cell) * 180) / Math.PI, 3)
+  })
+
+  it('agrees with the layer at the corner pixels, which both fill from the side neighbours', async () => {
+    const zoom = 12
+    const origin = { x: 2051, y: 1496 }
+    const tileCell = metersPerPixel(tileCentreLatitude(zoom, origin.y), zoom)
+    const run = Math.tan((38 * Math.PI) / 180) * tileCell
+    const { deps, encoded } = planeDeps(origin, run * 0.6, run * 0.8)
+    await slopeTilePng({ z: zoom, ...origin }, deps)
+    const read = createPointReader(deps)
+    const n = 2 ** zoom
+    for (const [px, py] of [
+      [0, 0],
+      [SIZE - 1, 0],
+      [0, SIZE - 1],
+      [SIZE - 1, SIZE - 1],
+    ] as const) {
+      // Centre of that pixel.
+      const lng = ((origin.x + (px + 0.5) / SIZE) / n) * 360 - 180
+      const fy = (origin.y + (py + 0.5) / SIZE) / n
+      const lat = (Math.atan(Math.sinh(Math.PI * (1 - 2 * fy))) * 180) / Math.PI
+      expect(lngLatToTilePixel(lng, lat, zoom)).toMatchObject({ px, py })
+      const r = await read(lng, lat, zoom)
+      expect(pixelAt(encoded[0], px, py)).toEqual(Array.from(slopeColor(r?.slope ?? 0)))
+    }
   })
 })
 

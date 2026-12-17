@@ -31,7 +31,7 @@ Each task is one GitHub issue and one PR.
 ## Phase 5: Polish
 
 - [x] T008 Measure slope time per tile in the perf test; move the computation into a Web Worker if it exceeds 4 ms on the main thread (`packages/map-engine/src/slope/worker.ts`)
-- [ ] T009 No visible seams in the slope layer at tile borders, using neighbouring tiles or a buffer (`packages/map-engine/src/slope/protocol.ts`)
+- [x] T009 No visible seams in the slope layer at tile borders, using neighbouring tiles or a buffer (`packages/map-engine/src/slope/protocol.ts`)
 - [ ] T010 Check slope against official maps at 5 Pyrenees control points (ICGC) and record results in `specs/001-capa-pendents/validation.md`
 
 ## Dependencies

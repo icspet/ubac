@@ -2,7 +2,12 @@ import { addProtocol } from 'maplibre-gl'
 import { PMTiles } from 'pmtiles'
 import { MAPTERHORN_PLANET } from '../sources'
 import { decodeImage, encodePng } from './browser-image'
-import type { SlopeTileDeps, SlopeTileTiming, TileId } from './core'
+import {
+  fetchTileAndNeighbours,
+  type SlopeTileDeps,
+  type SlopeTileTiming,
+  type TileId,
+} from './core'
 
 import { createSlopeWorkerPool } from './pool'
 
@@ -61,7 +66,8 @@ export function registerSlopeProtocol(demUrl: string = MAPTERHORN_PLANET): void 
   const pool = createSlopeWorkerPool(WORKERS, recordTiming)
   addProtocol('ubac-slope', async (params, abort) => {
     const tile = parseSlopeUrl(params.url)
-    const bytes = await deps.getTile(tile, abort.signal)
-    return { data: await pool.run(tile, bytes, abort.signal) }
+    // The borders need the 8 neighbours' edge pixels, so all 9 are fetched at once.
+    const { bytes, neighbours } = await fetchTileAndNeighbours(tile, deps.getTile, abort.signal)
+    return { data: await pool.run(tile, bytes, neighbours, abort.signal) }
   })
 }

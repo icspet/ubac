@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { metersPerPixel, slopeDegrees } from './slope'
+import { metersPerPixel, slopeDegrees, slopeDegreesPadded } from './slope'
 
 describe('metersPerPixel', () => {
   it('matches the Web Mercator ground resolution at the equator', () => {
@@ -135,5 +135,22 @@ describe('slopeDegrees', () => {
 
   it('throws when the grid size does not match', () => {
     expect(() => slopeDegrees(new Float32Array(5), 2, 2, 10)).toThrow()
+  })
+})
+
+describe('slopeDegreesPadded', () => {
+  it('uses the ring so border cells keep the full gradient', () => {
+    // 3x3 area of a plane rising 10 m per 10 m cell along x, plus its ring: 5x5 values.
+    const s = slopeDegreesPadded(
+      grid(5, 5, (x) => x * 10),
+      3,
+      3,
+      10,
+    )
+    for (const v of s) expect(v).toBeCloseTo(45, 4)
+  })
+
+  it('throws when the padded size does not match', () => {
+    expect(() => slopeDegreesPadded(new Float32Array(9), 3, 3, 10)).toThrow()
   })
 })
