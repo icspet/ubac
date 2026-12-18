@@ -3,6 +3,19 @@ import { expect, type Page, test } from '@playwright/test'
 
 const MIN_ZOOM = 5
 
+/** The camera once the map is ready: is it moving, and where is it. */
+function camera(page: Page) {
+  return page.evaluate(() => {
+    const map = window.__ubacMap
+    return {
+      moving: map?.isMoving() ?? true,
+      zoom: map?.getZoom() ?? Number.NaN,
+      lng: map?.getCenter().lng ?? Number.NaN,
+      lat: map?.getCenter().lat ?? Number.NaN,
+    }
+  })
+}
+
 function mapZoom(page: Page): Promise<number> {
   return page.evaluate(() => window.__ubacMap?.getZoom() ?? Number.NaN)
 }
@@ -51,13 +64,13 @@ test.describe('app shell', () => {
   test('clamps a deep link below the minimum zoom', async ({ page }) => {
     await page.goto('/#2/0/0')
     await page.locator('[data-map-ready]').waitFor()
-    expect(await mapZoom(page)).toBeCloseTo(MIN_ZOOM, 5)
+    // The link keeps its place: no fly to the Europe view is under way.
+    const view = await camera(page)
+    expect(view.moving).toBe(false)
+    expect(view.zoom).toBeCloseTo(MIN_ZOOM, 5)
+    expect(view.lng).toBeCloseTo(0, 1)
+    expect(view.lat).toBeCloseTo(0, 1)
     await expect.poll(() => hashZoom(page)).toBeCloseTo(MIN_ZOOM, 2)
-    // The link keeps its place: the opening view does not fly back to Europe.
-    await page.waitForTimeout(3000)
-    const center = await page.evaluate(() => window.__ubacMap?.getCenter().toArray())
-    expect(center?.[0]).toBeCloseTo(0, 1)
-    expect(center?.[1]).toBeCloseTo(0, 1)
     // A link edited while the app is open is clamped the same way.
     await page.evaluate(() => {
       window.location.hash = '#3/42.6/1.5'
@@ -71,8 +84,11 @@ test.describe('app shell', () => {
   test('keeps a deep link above the minimum zoom', async ({ page }) => {
     await page.goto('/#10/42.6/1.5')
     await page.locator('[data-map-ready]').waitFor()
-    await page.waitForTimeout(3000)
-    expect(await mapZoom(page)).toBeCloseTo(10, 5)
+    const view = await camera(page)
+    expect(view.moving).toBe(false)
+    expect(view.zoom).toBeCloseTo(10, 5)
+    expect(view.lng).toBeCloseTo(1.5, 3)
+    expect(view.lat).toBeCloseTo(42.6, 3)
   })
 
   test('chrome matches the visual baseline', async ({ page }) => {
