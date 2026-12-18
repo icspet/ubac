@@ -19,7 +19,8 @@
     "validate:slope": "pnpm --filter @ubac/web validate:slope",
     "validate:hires": "pnpm --filter @ubac/web validate:hires",
     "validate:scan": "pnpm --filter @ubac/web validate:scan",
-    "validate:zc": "pnpm --filter @ubac/web validate:zc"
+    "validate:zc": "pnpm --filter @ubac/web validate:zc",
+    "validate:zmin": "pnpm --filter @ubac/web validate:zmin"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",
