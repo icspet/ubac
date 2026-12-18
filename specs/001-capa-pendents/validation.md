@@ -678,9 +678,27 @@ Si l'Alex tria 5 m: T013 i T014 fixen Zc = z13 (`maxzoom` de la capa de pendent 
 
 Executat el 2026-12-18 amb `pnpm validate:zmin` (cal xarxa i el Chromium de Playwright). Prototip a
 `apps/web/validation/zmin.validation.ts` i `zmin.worker.ts`; no s'envia i no toca codi de producte
-(T015). **Recomanació, pendent que l'Alex confirmi Zmin. T014 no es marca fins que ho faci.**
+(T015).
 
-## Recomanació per a l'opció A (càlcul al navegador)
+## Decisió de l'Alex, 2026-12-18
+
+**Opció B: tot el pendent es precalcula fora de línia en tessel·les de classe i el navegador deixa
+de calcular pendent a partir del DEM.** De moment les tessel·les es guarden en aquest portàtil;
+l'allotjament a Cloudflare R2 s'ajorna fins al desplegament. Motius, amb les xifres d'aquest
+document: el client llegeix 1 petició de 48 a 63 KB i triga de 2 a 5 ms a descodificar, contra 14
+a 98 peticions, 2 a 15 MB i de 0,18 a 6,4 s de CPU per tessel·la amb l'opció A; i la càrrega sobre
+l'endpoint gratuït de Mapterhorn (principi VI) baixa d'uns 12 a 184 MB per pantalla a una baixada
+única en construir, amb els arxius regionals sencers.
+
+**Zmin ja no la fixa el cost al client.** La piràmide de màxims precalculada fa barates les vistes
+allunyades: una tessel·la costa el mateix a qualsevol zoom. Zmin i el nivell més baix de la
+piràmide es triaran a la nova feina d'especificació (el límit passa a ser la fidelitat, que a z10
+sobrepinta 3,1 a 3,6 vegades l'àrea 45+, i la mida del pipeline). La recomanació de Zmin = 12 i del
+màxim de 4 tessel·les filles de sota era per a l'opció A i es conserva només com a evidència. El
+`minZoom` del mapa provisional (T021) continua sent 5. La reestructuració de l'especificació i de
+les tasques es fa a part, no en aquest PR.
+
+## Evidència: recomanació per a l'opció A (càlcul al navegador), no adoptada
 
 - **Zmin = 12.** Una tessel·la de pendent a z12 costa 4 tessel·les DEM filles a z13 (12 amb la
   vora de veïnes que demana Horn), 2,1 MB i 0,2 s de CPU d'escriptori. A z11 costa 32 tessel·les
@@ -785,7 +803,7 @@ Com a alternativa al càlcul al navegador: es calcula el pendent una vegada, amb
 d'Ubac, a partir de z13 de Mapterhorn, i es guarden les classes com a tessel·les ràster en un
 PMTiles a Cloudflare R2. Els nivells z12, z11, z10 (i inferiors) es construeixen amb el màxim de
 classe 2x2. El client llegeix 1 tessel·la per tessel·la de pendent, sense descodificar DEM ni Horn.
-No és una recomanació: **decideix l'Alex.**
+**L'Alex l'ha triada el 2026-12-18** (vegeu dalt).
 
 Mesurat en un bloc real: la tessel·la z10 d'Aneto (8x8 tessel·les z13, uns 28 per 28 km, 64
 tessel·les, amb la vora de 32 més, 96 baixades, 14,7 MB). Terreny de molt de relleu, així que és un
