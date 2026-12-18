@@ -21,6 +21,10 @@ export const tileKey = (z: number, x: number, y: number) => `${z}/${x}/${y}`
  * class of the 2x2 child pixels it covers, so one steep pixel survives every level. The DEM is
  * never reduced. A parent is absent (`undefined`) only when all four children are; otherwise an
  * absent child counts as class 0 everywhere. `size` must be even, as 512 is.
+ *
+ * Regions are z6 archives, so at z8 and deeper a parent never straddles two regions. Inside a
+ * built region an absent child therefore means the DEM has no data there (sea or void), and
+ * class 0 is the right fill.
  */
 export function reduceTile(children: Children, size: number): Uint8Array | undefined {
   if (!Number.isInteger(size) || size < 2 || size % 2 !== 0) {
@@ -71,19 +75,21 @@ export function reducePyramid(
   if (base.some((t) => t.z !== baseZoom)) throw new Error('Base tiles are not all on one zoom')
   if (minZoom > baseZoom) throw new Error(`Zp ${minZoom} is above the base zoom ${baseZoom}`)
   const out: PyramidTile[] = []
-  let level = new Map(base.map((t) => [tileKey(t.z, t.x, t.y), t.indices]))
+  let level = new Map(
+    base.map((t) => [tileKey(t.z, t.x, t.y), { x: t.x, y: t.y, indices: t.indices }]),
+  )
   for (let z = baseZoom - 1; z >= minZoom; z--) {
     const parents = new Map<string, { x: number; y: number }>()
-    for (const key of level.keys()) {
-      const [, x, y] = key.split('/').map(Number) as [number, number, number]
+    for (const { x, y } of level.values()) {
       parents.set(tileKey(z, x >> 1, y >> 1), { x: x >> 1, y: y >> 1 })
     }
-    const next = new Map<string, Uint8Array>()
+    const next = new Map<string, { x: number; y: number; indices: Uint8Array }>()
     for (const [key, { x, y }] of parents) {
-      const at = (dx: number, dy: number) => level.get(tileKey(z + 1, 2 * x + dx, 2 * y + dy))
+      const at = (dx: number, dy: number) =>
+        level.get(tileKey(z + 1, 2 * x + dx, 2 * y + dy))?.indices
       const indices = reduceTile([at(0, 0), at(1, 0), at(0, 1), at(1, 1)], size)
       if (indices === undefined) continue
-      next.set(key, indices)
+      next.set(key, { x, y, indices })
       out.push({ z, x, y, indices })
     }
     level = next

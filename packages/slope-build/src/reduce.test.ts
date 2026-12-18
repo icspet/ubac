@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { readClassPng, writeClassPng } from './png'
-import { type Children, type PyramidTile, reducePyramid, reduceTile } from './reduce'
+import { type PyramidTile, reducePyramid, reduceTile } from './reduce'
 
 const SIZE = 8
+type U = Uint8Array | undefined
 const grid = (fill = 0) => new Uint8Array(SIZE * SIZE).fill(fill)
 const withPixel = (x: number, y: number, value: number, base = grid()) => {
   base[y * SIZE + x] = value
@@ -20,12 +21,7 @@ describe('reduceTile', () => {
     expect(Array.from(out.subarray(0, 4))).toEqual([3, 4, 0, 0])
     // The other three quadrants come from absent children: class 0.
     expect(out.subarray(4, SIZE).every((v) => v === 0)).toBe(true)
-    expect(
-      out
-        .subarray(SIZE)
-        .slice(0, 4)
-        .every((v) => v === 0),
-    ).toBe(true)
+    expect(Array.from(out.subarray(SIZE, SIZE + 4))).toEqual([0, 0, 0, 0])
   })
 
   it.each([
@@ -34,9 +30,9 @@ describe('reduceTile', () => {
     ['south-west', 2, 0, 4],
     ['south-east', 3, 4, 4],
   ])('places the %s child in its quadrant of the parent', (_name, which, x0, y0) => {
-    const children: (Uint8Array | undefined)[] = [undefined, undefined, undefined, undefined]
+    const children: [U, U, U, U] = [undefined, undefined, undefined, undefined]
     children[which] = withPixel(2, 2, 4) // steep pixel; its block is (1,1) in the quadrant
-    const out = reduceTile(children as unknown as Children, SIZE) as Uint8Array
+    const out = reduceTile(children, SIZE) as Uint8Array
     const steep = where(out, 4)
     expect(steep).toEqual([(y0 + 1) * SIZE + x0 + 1])
   })
