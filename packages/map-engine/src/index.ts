@@ -3,5 +3,6 @@ export { SLOPE_LAYER, SLOPE_SOURCE, setSlopeVisible } from './layers/slope-layer
 export { registerProtocols } from './protocols'
 export { createPointReader, type PointReading, readoutZoom } from './slope/point'
 export { browserDemDeps } from './slope/protocol'
+export { SLOPE_MIN_ZOOM, SLOPE_PYRAMID_ZOOM } from './slope/zooms'
 export { DEM_ATTRIBUTION, demSource, MAPTERHORN_PLANET } from './sources'
 export { baseStyle, HILLSHADE_SOURCE, type StyleOptions, TERRAIN_SOURCE } from './style'

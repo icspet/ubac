@@ -1,3 +1,4 @@
+import { SLOPE_PYRAMID_ZOOM } from '@ubac/map-engine/slope'
 import { describe, expect, it } from 'vitest'
 import {
   type Archive,
@@ -137,5 +138,13 @@ describe('regions', () => {
 
   it('leaves out a neighbour past the north or south edge of the world', () => {
     expect(ringOf([{ z: 13, x: 5, y: 0 }])).toHaveLength(4)
+  })
+})
+
+describe('PYRAMID_ZOOM', () => {
+  // The client reads Zp from map-engine; regions.ts keeps its own copy because it is part of
+  // the code hash, and editing it would mark every built archive as stale.
+  it('is the Zp the client reads', () => {
+    expect(PYRAMID_ZOOM).toBe(SLOPE_PYRAMID_ZOOM)
   })
 })
