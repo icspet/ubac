@@ -684,16 +684,18 @@ Executat el 2026-12-18 amb `pnpm validate:zmin` (cal xarxa i el Chromium de Play
 
 **Opció B: tot el pendent es precalcula fora de línia en tessel·les de classe i el navegador deixa
 de calcular pendent a partir del DEM.** De moment les tessel·les es guarden en aquest portàtil;
-l'allotjament a Cloudflare R2 s'ajorna fins al desplegament. Motius, amb les xifres d'aquest
-document: el client llegeix 1 petició de 48 a 63 KB i triga de 2 a 5 ms a descodificar, contra 14
+l'allotjament a Cloudflare R2 s'ajorna fins al desplegament. Motius que les mesures donen per a B
+(l'anàlisi; l'Alex ha triat B després de veure aquestes xifres): el client llegeix 1 petició de 48 a 63 KB i triga de 2 a 5 ms a descodificar, contra 14
 a 98 peticions, 2 a 15 MB i de 0,18 a 6,4 s de CPU per tessel·la amb l'opció A; i la càrrega sobre
 l'endpoint gratuït de Mapterhorn (principi VI) baixa d'uns 12 a 184 MB per pantalla a una baixada
 única en construir, amb els arxius regionals sencers.
 
 **Zmin ja no la fixa el cost al client.** La piràmide de màxims precalculada fa barates les vistes
 allunyades: una tessel·la costa el mateix a qualsevol zoom. Zmin i el nivell més baix de la
-piràmide es triaran a la nova feina d'especificació (el límit passa a ser la fidelitat, que a z10
-sobrepinta 3,1 a 3,6 vegades l'àrea 45+, i la mida del pipeline). La recomanació de Zmin = 12 i del
+piràmide es triaran a la nova feina d'especificació (el límit passa a ser la fidelitat i la mida del
+pipeline). Sobre la fidelitat: `research-hires.md`, secció 4, estima que el màxim de classe pinta 1,7
+vegades l'àrea 45+ real a z12 i 3,1 a 3,6 a z10; és un model sobre l'ICGC de 5 m en tres finestres
+de 4 km, no una mesura sobre tessel·les de Mapterhorn ni de T014, i només és un ordre de magnitud. La recomanació de Zmin = 12 i del
 màxim de 4 tessel·les filles de sota era per a l'opció A i es conserva només com a evidència. El
 `minZoom` del mapa provisional (T021) continua sent 5. La reestructuració de l'especificació i de
 les tasques es fa a part, no en aquest PR.
@@ -719,7 +721,8 @@ cada tessel·la: baixada amb 6 peticions en paral·lel (PMTiles, `cache: no-stor
 memòria cau buida), descodificació WebP amb `createImageBitmap`, Horn i classificació amb les
 funcions de l'app (`padElevation`, `slopeDegreesPadded`, `slopeClass`), màxim de classe per píxel
 de sortida (el que farà `reduce.ts`) i codificació PNG. Les tessel·les "amb vora" són les de
-nucli (2^n per 2^n) més les 4 vores de veïnes de costat: z12 4+8, z11 16+16, z10 64+32.
+nucli (2^n per 2^n) més les 4 vores de veïnes de costat, sense les 4 cantonades (com fa
+`padElevation` a T009, que les omple des del veí de costat): z12 4+8, z11 16+16, z10 64+32.
 
 Emulació, no un mòbil real: Chromium sense capçalera, CDP `Emulation.setCPUThrottlingRate` 4x i
 `Network.emulateNetworkConditions` (4G: 9 Mbps, 170 ms; Fast 3G: 1,6 Mbps, 562 ms). Troballa:
@@ -728,8 +731,12 @@ workers** (un bucle fix triga 118 ms al worker i 111 ms al fil principal sense l
 ms al worker i 643 ms al fil principal). Per això les xifres de mòbil són de la mateixa funció
 executada al fil principal amb l'estrangulament, i serveixen com a cost de CPU d'un fil de mòbil;
 no representen el fil principal del mòbil, que a producció no farà aquest treball (constitució V).
+Sonda de xarxa (una petició de rang d'1 MB a `planet.pmtiles`): al fil principal, 229 ms sense límit,
+1.108 ms amb 4G emulat i 5.646 ms amb Fast 3G (coherent amb 9 i 1,6 Mbps més la latència); al
+worker, 3.033 ms sense límit (primera connexió en fred), 300 ms amb 4G i 265 ms amb Fast 3G, és a
+dir, tampoc s'estrangula.
 
-## Per tessel·la de pendent (Aneto, escriptori, worker, mitjana de dos llocs)
+## Per tessel·la de pendent (escriptori, worker; intervals entre Aneto i Mont Blanc, una execució cada un)
 
 | Zoom | Filles + vora | Peticions | Descàrrega | Baixada | Descodif. total (mediana per tessel·la) | Horn total (mediana) | Màxim | CPU total |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -757,7 +764,11 @@ real en un worker de mòbil és entre la columna d'escriptori i aquesta.
 
 Tessel·les de pendent visibles amb mapa pla i pitjor alineació, `ceil(amplada/512)+1` per
 `ceil(alçada/512)+1`: escriptori 1440x900, 4x3 = 12; mòbil 390x844, 2x3 = 6. Amb inclinació de
-60 graus se'n carreguen més i no s'ha mesurat. Els totals són el producte de les xifres per
+60 graus se'n carreguen més i no s'ha mesurat. Les CPU per pantalla no són 12 o 6 vegades la CPU per
+tessel·la mesurada: surten de costos unitaris (descodificació 7 ms per tessel·la DEM a l'escriptori i
+11,5 ms al mòbil; Horn 15,5 i 73 ms per tessel·la de nucli; màxim 2 a 22 ms per fill; codificació 8 i
+35 ms per tessel·la de pendent) multiplicats pels recomptes de cada cas, i per això difereixen una
+mica del producte. Els totals són el producte de les xifres per
 tessel·la (no una càrrega real de pantalla sencera, per no malmenar l'endpoint gratuït, constitució
 VI), amb 160 KB per tessel·la DEM. "Independents" és com ho fa T009 avui (cada tessel·la baixa les
 seves); "compartides" és la unió de tessel·les DEM de la pantalla, el mínim si T015 les
@@ -806,8 +817,9 @@ classe 2x2. El client llegeix 1 tessel·la per tessel·la de pendent, sense desc
 **L'Alex l'ha triada el 2026-12-18** (vegeu dalt).
 
 Mesurat en un bloc real: la tessel·la z10 d'Aneto (8x8 tessel·les z13, uns 28 per 28 km, 64
-tessel·les, amb la vora de 32 més, 96 baixades, 14,7 MB). Terreny de molt de relleu, així que és un
-límit alt de mida.
+tessel·les, amb la vora de 32 més, 96 baixades, 14,7 MB). Terreny de molt de relleu, però és un sol bloc: les mides són un
+ordre de magnitud i no un límit; dades alpines de més resolució (Suïssa, Àustria) poden fer
+fitxers més grans.
 
 | Format | z13 | z12 | z11 | z10 |
 | --- | --- | --- | --- | --- |
@@ -826,7 +838,7 @@ no estalvien res respecte del DEM: el pendent és tan soroll com l'altitud.
 descodificacions per 64 tessel·les), Horn i classificació 18,3 ms, piràmide de màxims 0,6 ms,
 codificació PNG de 4 bits 11,8 ms (més uns 4 ms dels nivells superiors): uns 44 ms.
 
-**Mida total (extrapolada, límit alt).** Per àrea d'una tessel·la z13 la piràmide fa 53,7 KB (37,0 +
+**Mida total (extrapolada d'un sol bloc d'Aneto, ordre de magnitud).** Per àrea d'una tessel·la z13 la piràmide fa 53,7 KB (37,0 +
 48,5/4 + 57,6/16 + 63,2/64). Una caixa gran, no una màscara de muntanya (inclou conques i plana,
 que comprimeixen molt més):
 
@@ -841,17 +853,20 @@ Les tessel·les de graus a z13 sumarien 0,5 GB (Pirineus) i 4,8 GB (Alps).
 
 | | A, z12 | A, z11 | A, z10 | B, qualsevol zoom |
 | --- | --- | --- | --- | --- |
-| Peticions | 14 (12 sense l'arxiu) | 34 | 98 | 1 |
-| Bytes | 2,1 MB | 5,2 MB | 15 MB | 48 a 63 KB |
+| Peticions | 14 (12 sense l'arxiu) | 34 | 98 | 1 (+3 la primera vegada, com la primera lectura d'A) |
+| Bytes | 2,1 MB | 5,2 MB | 15 MB | 37 KB (z13) a 63 KB (z10) |
 | Baixada 4G emulat | 2,6 s | 5,3 s | 14,1 s | uns 0,2 s (170 ms de latència més 0,05 s de bytes, calculat) |
 | CPU, escriptori | 0,18 s | 0,58 s | 1,7 s | 2 ms (WebP) a 3 ms (PNG de paleta) de descodificació |
 | CPU, mòbil 4x | 0,54 s | 1,8 s | 6,4 s | 3 ms (WebP) a 4,6 ms (PNG de paleta) |
 | Pantalla de mòbil (6 tessel·les) | 7 a 12 MB | 22 a 31 MB | 74 a 92 MB | 0,29 a 0,38 MB |
 
 La descodificació de B és la d'una tessel·la ràster normal (`createImageBitmap`), sense worker
-propi. Amb B, MapLibre pot carregar les tessel·les directament amb `pmtiles://` si es guarden amb
+propi. Les xifres de descodificació de B són orientatives: es van mesurar només a z12, sobre un PNG
+RGBA i un WebP del codificador del navegador (no sobre el PNG de paleta de `writePng`), i
+`createImageBitmap` descodifica fora del fil estrangulat, així que el 4x del mòbil no hi arriba del
+tot (a A el mateix pas passa d'1,8x, no de 4x). Amb B, MapLibre pot carregar les tessel·les directament amb `pmtiles://` si es guarden amb
 els colors ja posats; Zmin deixa de dependre del cost de baixada i es podria baixar més (la
-fidelitat a z10 és la del màxim, que sobrepinta 3,1 a 3,6 vegades l'àrea 45+). La primera lectura
+fidelitat a z10 és la del màxim, que sobrepinta, segons el model de `research-hires.md` secció 4 i no una mesura d'aquí, 1,7 a 3,6 vegades l'àrea 45+). La primera lectura
 de l'arxiu R2 no s'ha mesurat (no existeix); s'espera el mateix ordre que el regional (3
 peticions i uns 26 KB).
 
@@ -879,7 +894,7 @@ peticions i uns 26 KB).
 
 ## Límits
 
-- Dos llocs d'alta muntanya, una execució cada un; la CPU varia fins a un 8 % entre llocs i la baixada fins a 2 vegades.
+- Dos llocs d'alta muntanya (Aneto i Mont Blanc), una execució d'escriptori cada un; el mòbil emulat només a Aneto; la CPU varia fins a un 8 % entre llocs i la baixada fins a 2 vegades.
 - Mòbil emulat: la CPU i la xarxa estrangulades només al fil principal. Cap dispositiu real.
 - Totals de pantalla calculats a partir d'una tessel·la, no mesurats; inclinació no mesurada.
 - Baixada de z10 amb Fast 3G i primera lectura estrangulada: calculades, no mesurades.

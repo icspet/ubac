@@ -577,7 +577,8 @@ async function precompute(tile10: Tile) {
   // Client: what reading one precomputed tile costs to turn into pixels.
   const clientDecode: Record<string, number[]> = { png4: [], webp: [] }
   for (const cls of [...(levels[1] as { tiles: Map<string, Uint8Array> }).tiles.values()]) {
-    // Encode as the client would receive it, with the real writer, then decode it with the browser.
+    // Indicative only: an RGBA image encoded by the browser (not the palette PNG of writePng),
+    // decoded at z12 only. createImageBitmap decodes off the throttled thread.
     const rgba = new Uint8ClampedArray(SIZE * SIZE * 4)
     for (let i = 0; i < cls.length; i++) rgba.set(PALETTE[cls[i] as number] as number[], i * 4)
     const canvas = new OffscreenCanvas(SIZE, SIZE)
