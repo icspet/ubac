@@ -7,6 +7,7 @@
     "validation",
     "vitest.validation.config.ts",
     "vite.config.ts",
+    "vite-plugin-*.ts",
     "vitest.config.ts",
     "playwright.config.ts"
   ]

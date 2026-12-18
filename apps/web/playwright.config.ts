@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import { defineConfig, devices } from '@playwright/test'
 
 const ci = Boolean(process.env.CI)
@@ -38,6 +39,8 @@ export default defineConfig({
   ],
   webServer: {
     command: 'pnpm build && pnpm preview',
+    // Serve the committed fixture archive at /slope-data/, never the real data folder.
+    env: { UBAC_SLOPE_DIR: fileURLToPath(new URL('./e2e/fixtures/slope', import.meta.url)) },
     url: 'http://localhost:4173',
     reuseExistingServer: !ci,
     timeout: 120_000,
