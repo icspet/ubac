@@ -1,6 +1,6 @@
 {
   "extends": "../../tsconfig.base.json",
-  "compilerOptions": { "types": ["vite/client", "node"] },
+  "compilerOptions": { "types": ["vite/client", "node"], "allowImportingTsExtensions": true },
   "include": [
     "src",
     "e2e",

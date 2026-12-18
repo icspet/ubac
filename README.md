@@ -22,7 +22,9 @@ Els arxius de pendent (`slope-6-X-Y.pmtiles`, de `pnpm slope:build`) no són al 
 i `pnpm preview` serveixen la carpeta `UBAC_SLOPE_DIR` a `/slope-data/`, amb peticions de rang. Si
 no la defineixes, és `~/ubac-data/slope`, la mateixa que fa servir la construcció. Sense arxius,
 l'app funciona igual i el servidor respon 404. Només se serveixen fitxers `.pmtiles` de dins la
-carpeta. Les proves e2e hi apunten la carpeta de l'arxiu de prova, `apps/web/e2e/fixtures/slope`.
+carpeta. Les proves e2e fan servir la carpeta de l'arxiu de prova, `apps/web/e2e/fixtures/slope`.
+A Windows, atura `pnpm dev` mentre corre `pnpm slope:build`: no es pot reanomenar un fitxer per
+sobre d'un arxiu obert, i la construcció acaba amb aquest canvi de nom.
 
 ```sh
 UBAC_SLOPE_DIR=/una/altra/carpeta pnpm dev

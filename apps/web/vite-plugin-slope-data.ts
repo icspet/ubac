@@ -1,7 +1,8 @@
-import { createReadStream, type Stats, statSync } from 'node:fs'
+import { type FileHandle, open } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { pipeline } from 'node:stream'
 import type { Plugin } from 'vite'
 
 const PREFIX = '/slope-data/'
@@ -56,47 +57,55 @@ function send(res: ServerResponse, status: number, headers: Record<string, strin
   res.end()
 }
 
-function serve(dir: string, req: IncomingMessage, res: ServerResponse, next: () => void) {
-  if (!req.url?.startsWith(PREFIX)) return next()
+async function serve(dir: string, req: IncomingMessage, res: ServerResponse) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { Allow: 'GET, HEAD' })
 
-  const file = archivePath(dir, req.url)
-  let stats: Stats | undefined
+  const file = archivePath(dir, req.url ?? '')
+  // One handle for stat and stream, so a rebuild between the two cannot mix two archives.
+  let handle: FileHandle
   try {
-    stats = file ? statSync(file) : undefined
+    if (!file) return send(res, 404)
+    handle = await open(file, 'r')
   } catch {
-    stats = undefined
+    return send(res, 404)
   }
-  if (!file || !stats?.isFile()) return send(res, 404)
+  let streaming = false
+  try {
+    const stats = await handle.stat()
+    if (!stats.isFile()) return send(res, 404)
 
-  const size = stats.size
-  // Strong validators: the pmtiles client checks the ETag to notice a rebuilt archive.
-  const etag = `"${size.toString(16)}-${Math.floor(stats.mtimeMs).toString(16)}"`
-  const lastModified = stats.mtime.toUTCString()
-  const headers: Record<string, string> = {
-    'Accept-Ranges': 'bytes',
-    'Cache-Control': 'no-cache',
-    'Content-Type': 'application/octet-stream',
-    ETag: etag,
-    'Last-Modified': lastModified,
+    const size = stats.size
+    // Strong validators: the pmtiles client checks the ETag to notice a rebuilt archive.
+    const etag = `"${size.toString(16)}-${Math.floor(stats.mtimeMs).toString(16)}"`
+    const lastModified = stats.mtime.toUTCString()
+    const headers: Record<string, string> = {
+      'Accept-Ranges': 'bytes',
+      'Cache-Control': 'no-cache',
+      'Content-Type': 'application/octet-stream',
+      ETag: etag,
+      'Last-Modified': lastModified,
+    }
+
+    // A stale If-Range means the client holds another version: send the whole file instead.
+    const ifRange = req.headers['if-range']
+    const rangeHeader =
+      !ifRange || ifRange === etag || ifRange === lastModified ? req.headers.range : undefined
+    const range = parseRange(rangeHeader, size)
+    if (range === 'unsatisfiable')
+      return send(res, 416, { ...headers, 'Content-Range': `bytes */${size}` })
+
+    const { start, end } = range ?? { start: 0, end: size - 1 }
+    if (range) headers['Content-Range'] = `bytes ${start}-${end}/${size}`
+    headers['Content-Length'] = String(size === 0 ? 0 : end - start + 1)
+    res.writeHead(range ? 206 : 200, headers)
+    if (req.method === 'HEAD' || size === 0) return res.end()
+    // pipeline, not pipe: it destroys the stream, and so closes the handle, when the client
+    // aborts. A handle left open blocks the rename of a rebuilt archive on Windows.
+    streaming = true
+    pipeline(handle.createReadStream({ start, end }), res, () => {})
+  } finally {
+    if (!streaming) await handle.close()
   }
-
-  // A stale If-Range means the client holds another version: send the whole file instead.
-  const ifRange = req.headers['if-range']
-  const rangeHeader =
-    !ifRange || ifRange === etag || ifRange === lastModified ? req.headers.range : undefined
-  const range = parseRange(rangeHeader, size)
-  if (range === 'unsatisfiable')
-    return send(res, 416, { ...headers, 'Content-Range': `bytes */${size}` })
-
-  const { start, end } = range ?? { start: 0, end: size - 1 }
-  if (range) headers['Content-Range'] = `bytes ${start}-${end}/${size}`
-  headers['Content-Length'] = String(size === 0 ? 0 : end - start + 1)
-  res.writeHead(range ? 206 : 200, headers)
-  if (req.method === 'HEAD' || size === 0) return res.end()
-  createReadStream(file, { start, end })
-    .on('error', () => res.destroy())
-    .pipe(res)
 }
 
 /**
@@ -107,8 +116,13 @@ export function slopeData(options: { dir?: string } = {}): Plugin {
   const dir = resolve(
     options.dir ?? (process.env.UBAC_SLOPE_DIR || join(homedir(), 'ubac-data', 'slope')),
   )
-  const handler = (req: IncomingMessage, res: ServerResponse, next: () => void) =>
-    serve(dir, req, res, next)
+  const handler = (req: IncomingMessage, res: ServerResponse, next: () => void) => {
+    if (!req.url?.startsWith(PREFIX)) return next()
+    serve(dir, req, res).catch(() => {
+      if (res.headersSent) res.destroy()
+      else send(res, 500)
+    })
+  }
   return {
     name: 'ubac-slope-data',
     // Added directly, not returned, so it runs before Vite's own static and SPA fallback.
