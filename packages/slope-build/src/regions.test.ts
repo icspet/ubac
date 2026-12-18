@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
+  archivesOf,
   type Bbox,
   baseTilesOf,
-  archivesOf,
   REGIONS,
   ringOf,
   tileBbox,
@@ -49,7 +49,12 @@ describe('regions', () => {
       south: tileBbox(13, 4110, 3021).south,
     }
     const tiles = baseTilesOf({ z: 8, x: 128, y: 94 }, box)
-    expect(tiles.map((t) => `${t.x},${t.y}`)).toEqual(['4110,3020', '4111,3020', '4110,3021', '4111,3021'])
+    expect(tiles.map((t) => `${t.x},${t.y}`)).toEqual([
+      '4110,3020',
+      '4111,3020',
+      '4110,3021',
+      '4111,3021',
+    ])
     expect(baseTilesOf({ z: 8, x: 129, y: 94 }, box)).toEqual([])
   })
 

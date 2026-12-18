@@ -12,14 +12,11 @@ import { tileBbox } from './regions'
 // 6.5 m per pixel (about 43 degrees, class 3), the east column 9 m per pixel (class 4).
 const WEST = 4110
 const SIZE = FAKE_SIZE
-const elevation = (tx: number) => (x: number) =>
-  tx === WEST ? 6.5 * x : 6.5 * SIZE + 9 * x
+const elevation = (tx: number) => (x: number) => (tx === WEST ? 6.5 * x : 6.5 * SIZE + 9 * x)
 const key = (t: TileId) => `${t.z}/${t.x}/${t.y}`
 
 function tiles(...at: Array<[number, number]>) {
-  return new Map(
-    at.map(([x, y]) => [key({ z: 13, x, y }), demTile(SIZE, elevation(x))] as const),
-  )
+  return new Map(at.map(([x, y]) => [key({ z: 13, x, y }), demTile(SIZE, elevation(x))] as const))
 }
 const ALL = tiles([4110, 3020], [4111, 3020], [4110, 3021], [4111, 3021])
 const BOX = {
@@ -170,5 +167,4 @@ describe('buildTiles', () => {
     const b = writePmtiles((await buildTiles(input(fakeReader(ALL).reader))).tiles)
     expect(Buffer.from(a).equals(Buffer.from(b))).toBe(true)
   })
-
 })

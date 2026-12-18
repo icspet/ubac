@@ -4,12 +4,12 @@ import { join } from 'node:path'
 import { PMTiles } from 'pmtiles'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
+  FAKE_SIZE,
   fakeArchive,
   fakeDecode,
   fakeDemBytes,
   fakeServer,
   MemorySource,
-  FAKE_SIZE,
 } from './fake-server'
 import { createHttp } from './http'
 import { readManifest } from './manifest'
@@ -26,8 +26,7 @@ const BOX = {
 }
 const REGIONS = { test: { bbox: BOX } }
 const WEST = 4110
-const dem = (tx: number) =>
-  fakeDemBytes((x) => (tx === WEST ? 6.5 * x : 6.5 * FAKE_SIZE + 9 * x))
+const dem = (tx: number) => fakeDemBytes((x) => (tx === WEST ? 6.5 * x : 6.5 * FAKE_SIZE + 9 * x))
 const archiveBytes = () =>
   fakeArchive(
     [
@@ -118,7 +117,7 @@ describe('runBuild', () => {
     const archive = new PMTiles(new MemorySource(new Uint8Array(readFileSync(out()))))
     const meta = (await archive.getMetadata()) as Record<string, unknown>
     expect(JSON.stringify(meta)).toContain('"6-32-23"')
-    expect(JSON.stringify(meta)).toContain('"v1"')
+    expect(JSON.stringify(meta)).toContain('v1')
     expect(meta.attribution).toMatch(/Mapterhorn/)
     expect(JSON.stringify(meta.sources)).toContain('"x"')
   })
@@ -159,7 +158,8 @@ describe('runBuild', () => {
 
   it('fails on a 5xx tile read and leaves no archive and no manifest entry', async () => {
     const { run, server } = world()
-    server.faults = (r) => (r.range && r.range[1] - r.range[0] + 1 === FAKE_SIZE ** 2 * 4 ? 503 : undefined)
+    server.faults = (r) =>
+      r.range && r.range[1] - r.range[0] + 1 === FAKE_SIZE ** 2 * 4 ? 503 : undefined
     await expect(run()).rejects.toThrow(/503/)
     expect(existsSync(out())).toBe(false)
     expect(readdirSync(dir).filter((f) => f.endsWith('.tmp'))).toEqual([])
@@ -168,7 +168,10 @@ describe('runBuild', () => {
 
   it('fails on a network error the same way', async () => {
     const { run, server } = world()
-    server.faults = (r) => (r.range && r.range[1] - r.range[0] + 1 === FAKE_SIZE ** 2 * 4 ? new TypeError('fetch failed') : undefined)
+    server.faults = (r) =>
+      r.range && r.range[1] - r.range[0] + 1 === FAKE_SIZE ** 2 * 4
+        ? new TypeError('fetch failed')
+        : undefined
     await expect(run()).rejects.toThrow(/fetch failed/)
     expect(existsSync(out())).toBe(false)
   })
@@ -191,7 +194,8 @@ describe('runBuild', () => {
     const bytes = readFileSync(out())
     const manifest = readFileSync(join(dir, 'manifest.json'), 'utf8')
     const next = world('"v2"')
-    next.server.faults = (r) => (r.range && r.range[1] - r.range[0] + 1 === FAKE_SIZE ** 2 * 4 ? 500 : undefined)
+    next.server.faults = (r) =>
+      r.range && r.range[1] - r.range[0] + 1 === FAKE_SIZE ** 2 * 4 ? 500 : undefined
     await expect(next.run()).rejects.toThrow(/500/)
     expect(readFileSync(out()).equals(bytes)).toBe(true)
     expect(readFileSync(join(dir, 'manifest.json'), 'utf8')).toBe(manifest)

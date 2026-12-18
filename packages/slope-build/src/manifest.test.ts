@@ -7,8 +7,8 @@ import {
   type Manifest,
   type ManifestEntry,
   readManifest,
-  shouldBuild,
   type SourceInfo,
+  shouldBuild,
   writeManifest,
 } from './manifest'
 
