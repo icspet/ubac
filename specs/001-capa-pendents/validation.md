@@ -900,3 +900,72 @@ peticions i uns 26 KB).
 - Baixada de z10 amb Fast 3G i primera lectura estrangulada: calculades, no mesurades.
 - Mapterhorn no té garantia de servei; la baixada depenia de l'endpoint gratuït i de la xarxa del
   dia.
+
+# T025: construcció dels Pirineus i dels Alps
+
+`pnpm slope:build --region pyrenees` i `--region alps`, 2026-12-18, al portàtil de l'Alex, node v24.14.0 (el valor de `.nvmrc` és 22; el manifest en desa la versió), carpeta de dades `C:/Users/aljua/ubac-data/slope`. Cap error ni reintent: 0 reintents en totes les execucions, concurrència 6.
+
+## Com llegeix el DEM
+
+Només les tessel·les z13 de cada bloc z8 i les seves veïnes de costat, amb peticions de rang a través de `pmtiles`, sense baixar mai un arxiu sencer (`6-32-23.pmtiles` fa 313,8 GB). Les tessel·les llegides es queden a `cache/` fins que canvia l'ETag de l'arxiu. Les regions són caixes, sense filtre de relleu: una caixa és honesta i acotada (uns 3.500 i 31.700 z13), un filtre demanaria un llindar d'elevació o de relleu que és una decisió de producte, i les tessel·les de terra plana s'emmagatzemen una sola vegada. Un arxiu z6 pot servir dues regions (`6-32-23` té els Pirineus de l'est i la vora de ponent dels Alps), de manera que es construeix amb les caixes de totes dues. Ho vam veure en llançar els Alps, que van sobreescriure l'arxiu dels Pirineus amb la vora; s'ha corregit i les xifres de sota són d'abans de la correcció només on es diu.
+
+## Pirineus
+
+| Arxiu | Mida | Tessel·les (z13) | Peticions | Baixada | Temps |
+| --- | --- | --- | --- | --- | --- |
+| `slope-6-31-23.pmtiles` | 31,5 MB | 1.772 (1.288) | 1.445 | 181,7 MB | 111 s |
+| `slope-6-32-23.pmtiles` | 65,2 MB | 3.000 (2.184) | 2.285 | 278,7 MB | 193 s |
+| Total | 96,7 MB | 4.772 (3.472) | 3.730 | 460,5 MB | 304 s |
+
+Aquesta és la primera execució, en fred, abans de la correcció de l'arxiu compartit. Amb el codi final, reconstruït des de la memòria cau, `6-31-23` fa 31,5 MB en 76 s i `6-32-23` fa 68,5 MB (3.190 tessel·les, 2.310 z13, perquè hi ha la vora dels Alps) en 143 s, amb 9 peticions i 0,2 MB: el temps és de CPU. Les 3.472 tessel·les z13 coincideixen amb les 3.470 de T014. Estimació de T014: uns 190 MB i uns 0,8 GB de baixada. Mesura: uns 100 MB i 0,46 GB.
+
+Segona execució: tot s'omet ("unchanged"), 5 peticions (un HEAD per font), 1,5 s, l'arxiu `6-32-23` té el mateix SHA-256.
+
+## Alps
+
+Els sis arxius z6 dels Alps es van construir tots, en una sola execució de 43 minuts (menys dels 90 de límit), amb el codi final.
+
+| Arxiu | Mida | Tessel·les (z13) | Peticions | Baixada | Temps |
+| --- | --- | --- | --- | --- | --- |
+| `slope-6-32-22.pmtiles` | 2,2 MB | 438 (291) | 4 | 0,1 MB | 15 s |
+| `slope-6-32-23.pmtiles` | 68,5 MB | ja construït amb els Pirineus | | | |
+| `slope-6-33-22.pmtiles` | 328,1 MB | 16.632 (12.416) | 12.585 | 1.425,6 MB | 985 s |
+| `slope-6-33-23.pmtiles` | 110,7 MB | 7.200 (5.376) | 5.297 | 491,8 MB | 390 s |
+| `slope-6-34-22.pmtiles` | 251,5 MB | 12.669 (9.409) | 9.288 | 1.033,2 MB | 816 s |
+| `slope-6-34-23.pmtiles` | 10,7 MB | 5.485 (4.074) | 2.961 | 93,2 MB | 350 s |
+| Total Alps | 771,7 MB amb `6-32-23` | | 30.140 | 3.043,8 MB | uns 2.556 s |
+
+Estimació de T014: uns 1,7 GB i uns 7,3 GB de baixada. Mesura: 0,77 GB i 3,0 GB. El cap de `6-33-22` és de 328 MB, per sota dels 0,7 GB de tessel·les que preveia la nota de la revisió de #68. La memòria cau de disc de les dues regions fa 3,55 GB; l'ús màxim de disc és ben per sota dels 50 GB. Una segona execució dels Alps omet les sis regions amb 25 peticions i 0 MB.
+
+## Proporció de classes (píxels z13)
+
+| Arxiu | < 30° | 30° | 35° | 40° | 45° o més |
+| --- | --- | --- | --- | --- | --- |
+| `6-31-23` | 81,59 % | 8,96 % | 5,08 % | 2,07 % | 2,29 % |
+| `6-32-23` | 75,64 % | 11,06 % | 6,97 % | 3,11 % | 3,22 % |
+| `6-32-22` | 95,57 % | 2,18 % | 1,25 % | 0,44 % | 0,55 % |
+| `6-33-22` | 75,72 % | 8,17 % | 6,82 % | 3,89 % | 5,39 % |
+| `6-33-23` | 81,63 % | 7,76 % | 5,54 % | 2,52 % | 2,55 % |
+| `6-34-22` | 76,18 % | 9,10 % | 6,87 % | 3,48 % | 4,37 % |
+| `6-34-23` | 98,02 % | 1,13 % | 0,55 % | 0,20 % | 0,09 % |
+
+## Tessel·les sense z13 regional i vores
+
+`overscaledTiles` al manifest compta les tessel·les z13 que l'arxiu regional no té i que `dem-source` omple amb el planeta z12 sobreescalat: 0 a `6-31-23`, 124 a `6-32-23`, 180 a `6-33-23`, 666 a `6-34-22` i 2.402 a `6-34-23`. A `6-32-23` les 107 tessel·les absents dins la caixa són a la mar (golf de Roses i golf del Lleó, 42,5 a 43,0 N, 3,0 a 3,5 E); a la resta no s'ha mirat on són, però `6-34-23` és sobretot l'Adriàtic. El pendent d'aquestes tessel·les és el del planeta (més gruixut) i la llegenda ho ha de poder dir (T016 i T017). `edgeRepeats` és 0 a totes: cap veïna de costat falta de veritat.
+
+## Punts coneguts (`pnpm --filter @ubac/slope-build exec vitest run --config vitest.validation.config.ts spot-check`)
+
+Les expectatives es van escriure abans de mirar la sortida. Finestra al voltant del punt, a les tessel·les z13 dels arxius construïts:
+
+| Punt | Classe al centre | Classe màxima | Píxels per classe (0/1/2/3/4) |
+| --- | --- | --- | --- |
+| Aneto, 42,6325 N 0,6564 E, ±15 px | 0 | 4 | 204/47/61/96/553 |
+| Pic du Midi d'Ossau, 42,8506 N -0,4383 E, ±15 px | 0 | 4 | 543/172/74/47/125 |
+| Cerdanya, Puigcerdà, 42,4325 N 1,9285 E, ±30 px | 0 | 2 | 3.673/36/12/0/0 |
+| Val d'Aran, Vielha, 42,7020 N 0,7960 E, ±10 px | 0 | 0 | 441/0/0/0/0 |
+
+La primera versió demanava zero píxels dretes a la finestra de Puigcerdà; hi surten 48 píxels de 3.721 (1,3 %), de la vora d'una terrassa del Segre. El criteri és ara: centre classe 0 i com a mínim el 95 % de la finestra a classe 0. El centre de l'Aneto és a classe 0 perquè és el cim, pla; al voltant el 61 % dels píxels és de 45° o més.
+
+## Límits
+
+No s'ha comparat byte a byte dues construccions completes amb el mateix codi (només la segona execució d'una regió omesa, que no reescriu res). Els temps són de CPU en gran part (la reconstrucció des de la memòria cau triga 219 s contra 304 s en fred als Pirineus). El `.nvmrc` fixa node 22 i la construcció s'ha fet amb 24.14 al portàtil.
