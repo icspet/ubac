@@ -1,3 +1,5 @@
+import type { ConsoleMessage } from '@playwright/test'
+
 /**
  * Headless Chromium without a GPU sometimes fails to decode a DEM tile when many decode at
  * once. It hits the stock pmtiles hillshade source as well as ours, and the same tiles
@@ -7,4 +9,15 @@ const RUNNER_DECODE_ERROR = 'The source image could not be decoded.'
 
 export function realErrors(messages: string[] | undefined): string[] {
   return (messages ?? []).filter((m) => !m.includes(RUNNER_DECODE_ERROR))
+}
+
+/**
+ * Chromium logs every 4xx response to the console itself, and no page code can silence it. A
+ * region with no slope archive answers 404, which the `ubac-slope` protocol reads as "no data"
+ * (T029): expected, not an app error. Only that log is matched: the 404 must come from
+ * `/slope-data/`, so a 404 on any other URL still fails the tests. Users see the same line in
+ * devtools for each region without an archive; T031 decides whether to avoid the request.
+ */
+export function isMissingSlopeArchive(msg: ConsoleMessage): boolean {
+  return msg.location().url.includes('/slope-data/') && msg.text().includes('status of 404')
 }

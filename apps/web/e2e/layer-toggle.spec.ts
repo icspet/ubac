@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
-import { realErrors } from './known-errors'
+import { isMissingSlopeArchive, realErrors } from './known-errors'
 
 declare global {
   interface Window {
@@ -28,10 +28,12 @@ test.describe('slope toggle and legend', () => {
     const problems: string[] = []
     page.on('pageerror', (error) => problems.push(error.message))
     page.on('console', (msg) => {
-      if (msg.type() === 'error') problems.push(msg.text())
+      // The pitched view reaches regions the fixture has no archive for.
+      if (msg.type() === 'error' && !isMissingSlopeArchive(msg)) problems.push(msg.text())
     })
 
-    await page.goto('/#8/42.6314/0.6563/0/60')
+    // Aneto at z11: above Zmin, where the fixture archive (playwright.config.ts) has tiles.
+    await page.goto('/#11/42.6314/0.6563/0/60')
     await page.locator('[data-map-ready]').waitFor()
     await page.evaluate(() => {
       window.__slopeTiles = 0

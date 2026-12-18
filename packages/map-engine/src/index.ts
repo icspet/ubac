@@ -1,6 +1,7 @@
 export { clampHashZoom, MAP_MIN_ZOOM, type ViewName, views } from './camera'
 export { SLOPE_LAYER, SLOPE_SOURCE, setSlopeVisible } from './layers/slope-layer'
-export { registerProtocols } from './protocols'
+export { type ProtocolOptions, registerProtocols, slopeClassSource } from './protocols'
+export type { ClassTile, CoverageEvent, SlopeCoverage } from './slope/class-source'
 export { createPointReader, type PointReading, readoutZoom } from './slope/point'
 export { browserDemDeps } from './slope/protocol'
 export { SLOPE_MIN_ZOOM, SLOPE_PYRAMID_ZOOM } from './slope/zooms'

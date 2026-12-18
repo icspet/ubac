@@ -36,7 +36,7 @@ export function MapView({ view, slope, onMap }: Props) {
   useEffect(() => {
     if (!container.current) return
     configureWorker()
-    registerProtocols()
+    registerProtocols({ slopeBaseUrl: import.meta.env.VITE_SLOPE_BASE_URL })
     // Registered before the map so it runs before MapLibre's own hashchange listener.
     clampLocationHash()
     const onHashChange = () => clampLocationHash()
