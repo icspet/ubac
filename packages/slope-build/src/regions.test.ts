@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest'
+import {
+  type Bbox,
+  baseTilesOf,
+  archivesOf,
+  REGIONS,
+  ringOf,
+  tileBbox,
+  tileIntersects,
+  tileRange,
+} from './regions'
+
+const names = (bbox: Bbox) => archivesOf(bbox).map((a) => a.name)
+
+describe('regions', () => {
+  it('maps the Pyrenees box to two z6 archives, with Aneto in 6-32-23', () => {
+    expect(names(REGIONS.pyrenees.bbox)).toEqual(['6-31-23', '6-32-23'])
+    // Aneto, 42.63 N 0.65 E, is z13 4110/3021 and lives in the z6 archive 6-32-23.
+    expect(4110 >> 7).toBe(32)
+    expect(3021 >> 7).toBe(23)
+  })
+
+  it('maps the Alps box to six z6 archives, 6-33-22 among them', () => {
+    const alps = names(REGIONS.alps.bbox)
+    expect(alps).toHaveLength(6)
+    expect(alps).toContain('6-33-22')
+    expect(alps[0]).toBe('6-32-22')
+  })
+
+  it('counts about 3 500 z13 tiles in the Pyrenees box, the estimate of T014', () => {
+    const r = tileRange(REGIONS.pyrenees.bbox, 13)
+    const count = (r.maxX - r.minX + 1) * (r.maxY - r.minY + 1)
+    expect(count).toBeGreaterThan(3400)
+    expect(count).toBeLessThan(3600)
+  })
+
+  it('does not take a tile that only touches the box', () => {
+    const tile = tileBbox(13, 4110, 3020)
+    expect(tileRange(tile, 13)).toEqual({ minX: 4110, maxX: 4110, minY: 3020, maxY: 3020 })
+    expect(tileIntersects(13, 4111, 3020, tile)).toBe(false)
+    expect(tileIntersects(13, 4110, 3021, tile)).toBe(false)
+    expect(tileIntersects(13, 4110, 3020, tile)).toBe(true)
+  })
+
+  it('lists the z13 tiles of a block that are inside the box, in reading order', () => {
+    const box = {
+      ...tileBbox(13, 4110, 3020),
+      east: tileBbox(13, 4111, 3020).east,
+      south: tileBbox(13, 4110, 3021).south,
+    }
+    const tiles = baseTilesOf({ z: 8, x: 128, y: 94 }, box)
+    expect(tiles.map((t) => `${t.x},${t.y}`)).toEqual(['4110,3020', '4111,3020', '4110,3021', '4111,3021'])
+    expect(baseTilesOf({ z: 8, x: 129, y: 94 }, box)).toEqual([])
+  })
+
+  it('adds the side neighbours to a set of tiles, once each', () => {
+    const one = [{ z: 13, x: 100, y: 100 }]
+    expect(ringOf(one)).toHaveLength(5)
+    const two = [
+      { z: 13, x: 100, y: 100 },
+      { z: 13, x: 101, y: 100 },
+      { z: 13, x: 100, y: 101 },
+      { z: 13, x: 101, y: 101 },
+    ]
+    expect(ringOf(two)).toHaveLength(12)
+  })
+
+  it('leaves out a neighbour past the north or south edge of the world', () => {
+    expect(ringOf([{ z: 13, x: 5, y: 0 }])).toHaveLength(4)
+  })
+})
