@@ -34,5 +34,7 @@ describe('clampHashZoom', () => {
     expect(clampHashZoom('#about')).toBeNull()
     expect(clampHashZoom('#x/0/0')).toBeNull()
     expect(clampHashZoom('#2/0')).toBeNull()
+    // A named hash (`hash: 'map'`) is not the format this app uses.
+    expect(clampHashZoom('#map=2/0/0')).toBeNull()
   })
 })

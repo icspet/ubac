@@ -8,6 +8,10 @@ export const MAP_MIN_ZOOM = 5
  * Rewrites a `#zoom/lat/lng[/bearing/pitch]` deep link whose zoom is below `minZoom` so it
  * opens at `minZoom`. MapLibre discards such a hash and opens the default view instead.
  * Returns the new hash, or null when there is nothing to change.
+ *
+ * Only the zoom is clamped: a link that also has a pitch above the map's maxPitch (80) or a
+ * bearing outside ±180 still fails MapLibre's check and opens the default view. It reads the
+ * unnamed hash format (`hash: true`); a named one (`hash: 'map'`, `#map=...`) is left alone.
  */
 export function clampHashZoom(hash: string, minZoom: number = MAP_MIN_ZOOM): string | null {
   const body = hash.replace(/^#/, '')

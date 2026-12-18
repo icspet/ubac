@@ -1,6 +1,5 @@
 import {
   baseStyle,
-  clampHashZoom,
   MAP_MIN_ZOOM,
   registerProtocols,
   setSlopeVisible,
@@ -9,6 +8,7 @@ import {
 } from '@ubac/map-engine'
 import { Map as MapLibreMap, NavigationControl } from 'maplibre-gl'
 import { useEffect, useRef } from 'react'
+import { clampLocationHash, removeKeepingHash } from './hash'
 import { configureWorker } from './worker'
 
 interface Props {
@@ -39,7 +39,8 @@ export function MapView({ view, slope, onMap }: Props) {
     registerProtocols()
     // Registered before the map so it runs before MapLibre's own hashchange listener.
     clampLocationHash()
-    window.addEventListener('hashchange', clampLocationHash)
+    const onHashChange = () => clampLocationHash()
+    window.addEventListener('hashchange', onHashChange)
     const instance = new MapLibreMap({
       container: container.current,
       style: baseStyle(),
@@ -65,10 +66,10 @@ export function MapView({ view, slope, onMap }: Props) {
     window.__ubacMap = instance
     onMapRef.current?.(instance)
     return () => {
-      window.removeEventListener('hashchange', clampLocationHash)
+      window.removeEventListener('hashchange', onHashChange)
       styleReady.current = false
       onMapRef.current?.(null)
-      instance.remove()
+      removeKeepingHash(instance)
       map.current = null
     }
   }, [])
@@ -89,10 +90,4 @@ export function MapView({ view, slope, onMap }: Props) {
   }, [slope])
 
   return <section ref={container} className="map" aria-label="3D map" />
-}
-
-/** A deep link below the minimum zoom opens at the minimum instead of being ignored. */
-function clampLocationHash() {
-  const hash = clampHashZoom(window.location.hash)
-  if (hash) window.history.replaceState(window.history.state, '', hash)
 }
