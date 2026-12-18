@@ -12,7 +12,7 @@
 
 ## Requirement Completeness
 
-- [x] Cap marca [NEEDS CLARIFICATION]: els dubtes són a "Preguntes obertes", amb proposta
+- [x] Cap marca [NEEDS CLARIFICATION]: les preguntes obertes les va respondre l'Alex el 2026-12-18 (Decisions de `spec.md`)
 - [x] Requisits comprovables
 - [x] Criteris d'èxit mesurables (SC-001 a SC-012)
 - [x] Escenaris d'acceptació per a les tres històries
@@ -24,8 +24,8 @@
 
 - [x] Cada requisit té un criteri o un escenari
 - [x] Les històries cobreixen els tres fluxos que l'Alex ha demanat
-- [ ] Llindars de densitat i franges: provisionals fins a la sessió amb l'Alex (Pregunta oberta 1)
+- [x] Llindars de densitat i franges: decidits com a proposta (decisió 9); es fixen a la sessió amb l'Alex (T013)
 
 ## Notes
 
-- Els dos punts sense marcar són intencionats i no bloquegen `/speckit-tasks` un cop l'Alex respongui les preguntes obertes.
+- El punt sense marcar és intencionat (constitució VI) i no bloqueja `/speckit-tasks`.

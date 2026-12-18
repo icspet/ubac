@@ -1,20 +1,22 @@
 # Implementation Plan: Orientació (noms, bruixola i cercador)
 
-**Branch**: `002-orientacio` | **Date**: 2026-12-18 | **Spec**: [spec.md](./spec.md)
+**Branch**: `002-orientacio` | **Date**: 2026-12-18, aprovat per l'Alex el mateix dia | **Spec**: [spec.md](./spec.md)
+
+Decisions de l'Alex del 2026-12-18 (`spec.md`, Decisions 1 a 9): opció A per als noms (extracte de Protomaps a z14 més `ubac-muntanya`), pistes neutres, sense itineraris d'esquí de muntanya, cota "3143 m", bruixola a dalt al centre que manté la inclinació, noms d'OSM tal com són, etiquetes sempre actives, Photon públic ara i índex propi a llarg termini, i els llindars de densitat proposats fins a la sessió amb l'Alex.
 
 ## Summary
 
 Tres peces independents, cada una amb les seves tasques:
 
-1. **Noms al mapa** (US1). Dos arxius PMTiles vectorials per regió (Pirineus i Alps), servits igual que el pendent (carpeta local amb peticions de rang ara, R2 després): a) un extracte del mapa base diari de Protomaps per a carreteres, pistes forestals, pobles, aigua i límits; b) una capa pròpia de muntanya, `ubac-muntanya`, construïda amb Planetiler i un esquema YAML (sense codi Java), amb cims amb cota, colls, serralades, valls, glaceres, paratges, refugis, estacions d'esquí, remuntadors i pistes, i amb les franges de zoom de la spec. La capa pròpia cal perquè el mapa base estàndard no té el que l'Alex demana (Recerca 2). L'estil viu a `packages/map-engine` amb els tokens; els glifs d'Atkinson es generen una vegada i es serveixen com a fitxers estàtics.
-2. **Bruixola** (US3). Un control propi que substitueix la icona de la `NavigationControl`: un botó rodó de 48 px amb la rosa (N marcada, E, S, W) que gira amb el rumb per CSS `transform`, sense renderitzar React a cada fotograma.
+1. **Noms al mapa** (US1). Dos arxius PMTiles vectorials que cobreixen les regions construïdes (Pirineus i Alps), servits igual que el pendent (carpeta local amb peticions de rang ara, R2 després): a) un extracte del mapa base diari de Protomaps per a carreteres, pistes forestals, pobles, aigua i límits; b) una capa pròpia de muntanya, `ubac-muntanya`, construïda amb Planetiler i un esquema YAML (sense codi Java), amb cims amb cota, colls, serralades, valls, glaceres, paratges, refugis, estacions d'esquí, remuntadors i pistes, i amb les franges de zoom de la spec. La capa pròpia cal perquè el mapa base estàndard no té el que l'Alex demana (Recerca 2). L'estil viu a `packages/map-engine` amb els tokens; els glifs d'Atkinson es generen una vegada i es serveixen com a fitxers estàtics.
+2. **Bruixola** (US3). Un control propi a dalt al centre que substitueix la `NavigationControl`: un botó rodó de 48 px amb la rosa (N marcada, E, S, W) que gira amb el rumb per CSS `transform`, sense renderitzar React a cada fotograma.
 3. **Cercador** (US2). Un combobox propi (sense llibreria) que consulta el servei públic de Photon amb la caixa d'Europa i el biaix de la vista, i porta la càmera al resultat amb una regla per tipus. Reserva: Nominatim, només amb Enter.
 
 ## Technical Context
 
 **Language/Version**: TypeScript 5.9 (strict), React 19; construcció de dades amb eines fora de línia (Planetiler, CLI `pmtiles`), sense codi nou al client per a elles
 **Primary Dependencies**: maplibre-gl 6 i pmtiles 4 (ja hi són). Cap dependència nova al client. Eines noves només al portàtil de construcció: Planetiler 0.11 (Java 21 o la imatge Docker `ghcr.io/onthegomap/planetiler`) i el CLI `pmtiles` de Protomaps (un binari de Go)
-**Storage**: PMTiles per regió a `UBAC_BASEMAP_DIR` (local) i R2 (desplegament); glifs PBF a `apps/web/public/glyphs/`
+**Storage**: `basemap.pmtiles` i `ubac-muntanya.pmtiles` a `UBAC_BASEMAP_DIR` (local) i R2 (desplegament); glifs PBF a `apps/web/public/glyphs/`
 **Testing**: Vitest per a les funcions pures (estil, franges, ordre d'etiquetes, format de la cota, regla de càmera per tipus, normalització de resultats, rumb de la bruixola); Playwright per a l'e2e amb un arxiu de prova comès i respostes de cerca gravades; baselines visuals; mesura de rendiment a `perf.spec.ts`
 **Target Platform**: navegadors moderns d'escriptori i mòbil (WebGL2)
 **Performance Goals**: SC-005 (p95 de fotograma de 20 ms a l'escriptori i 40 ms al mòbil emulat en òrbita amb noms i pendent), SC-010 (15 KB gzip o menys de JS afegit)
@@ -22,7 +24,7 @@ Tres peces independents, cada una amb les seves tasques:
 
 ## Constitution Check
 
-- I. Cap text diu "safe", "recommended" ni res semblant (FR-008); els remuntadors i les pistes no diuen si estan oberts; els itineraris d'esquí de muntanya d'OSM queden fora fins que l'Alex ho decideixi (Pregunta oberta 4). Les etiquetes no són una capa de risc: no cal data ni butlletí, però la font (OSM) es cita a l'atribució. ✓
+- I. Cap text diu "safe", "recommended" ni res semblant (FR-008); els remuntadors i les pistes no diuen si estan oberts; els itineraris d'esquí de muntanya d'OSM queden fora (decisió 3). Les etiquetes no són una capa de risc: no cal data ni butlletí, però la font (OSM) es cita a l'atribució. ✓
 - II. Colors i lletres dels tokens; cap color càlid a etiquetes ni línies, i un test ho comprova (SC-012). Les pistes no fan servir els colors de dificultat. La bruixola i el cercador es dissenyen abans amb `/ubac-mockups` i porten baseline visual. ✓
 - IV. Les decisions d'estil i de càmera són funcions pures a `packages/map-engine` amb tests unitaris; el comportament visible té e2e sense xarxa externa (arxiu de prova i respostes gravades). ✓
 - V. **Risc principal.** La col·locació d'etiquetes (`symbol`) de MapLibre i la detecció de col·lisions corren al fil principal, i amb relleu 3D i inclinació s'han de refer en cada moviment de càmera. La descodificació de tessel·les vectorials va als workers de MapLibre. Mitigació: franges de zoom i graella de densitat a la construcció (menys símbols per tessel·la), `symbol-sort-key`, cap etiqueta de línia (`symbol-placement: line`) fora de valls i glaceres. Mesura: SC-005 a `perf.spec.ts` amb i sense noms, abans de fixar les franges. ✓, condicionat a la mesura.
@@ -45,7 +47,7 @@ Tres peces independents, cada una amb les seves tasques:
 | Refugi | `tourism=alpine_hut` (guardat), `tourism=wilderness_hut` (no guardat) | "Refugi de Colomèrs" és `tourism=alpine_hut` |
 | Estació d'esquí | `landuse=winter_sports` amb `name` | "Ordino-Arcalís" ho és, amb caixa |
 | Remuntador | `aerialway=cable_car`, `gondola`, `mixed_lift`, `chair_lift`, `drag_lift`, `t-bar`, `j-bar`, `platter`, `rope_tow`, `magic_carpet` | |
-| Pista d'esquí | `piste:type=downhill` (i `nordic`), `piste:difficulty`, `piste:name` o `name` | `piste:type=skitour` queda fora (Pregunta oberta 4) |
+| Pista d'esquí | `piste:type=downhill` (i `nordic`), `piste:difficulty`, `piste:name` o `name` | `piste:type=skitour` queda fora (decisió 3) |
 | Pista forestal | `highway=track`, `tracktype` | |
 
 Les cotes de la spec (Aneto, Pica d'Estats, Dufourspitze) són les d'OSM a la data de construcció; l'e2e llegeix l'esperat de l'arxiu de prova, no d'una xifra escrita al test.
@@ -70,7 +72,7 @@ Conclusió: el mapa base estàndard serveix per a carreteres, pobles, aigua i l�
 
 ### 3. Opcions per a les dades de noms
 
-- **A (proposta)**: extracte del mapa base de Protomaps (`pmtiles extract` amb la caixa de cada regió) més una capa pròpia `ubac-muntanya` amb Planetiler i un esquema YAML. El YAML de Planetiler ja té el que cal: `min_zoom` per expressió, `sort_key_descending` (per cota o prominència), `point_label_grid` (límit de punts per cel·la de la graella a les zooms baixes, que dona la densitat relativa: el cim més alt de cada zona guanya, tant als Pirineus com als Alps), `polygon_point_on_surface` per als noms de glacera i d'estació. Carreteres i pobles els fa bé el mapa base (generalització i fusió de línies, que el YAML no fa).
+- **A (triada per l'Alex, decisió 1)**: extracte del mapa base de Protomaps (`pmtiles extract` amb la caixa de cada regió) més una capa pròpia `ubac-muntanya` amb Planetiler i un esquema YAML. El YAML de Planetiler ja té el que cal: `min_zoom` per expressió, `sort_key_descending` (per cota o prominència), `point_label_grid` (límit de punts per cel·la de la graella a les zooms baixes, que dona la densitat relativa: el cim més alt de cada zona guanya, tant als Pirineus com als Alps), `polygon_point_on_surface` per als noms de glacera i d'estació. Carreteres i pobles els fa bé el mapa base (generalització i fusió de línies, que el YAML no fa).
 - **B**: només una construcció pròpia amb Planetiler per a tot. Arxius més petits (sense edificis ni POI urbans), però les carreteres i els pobles els hauríem de fer i mantenir nosaltres.
 - **C**: OpenFreeMap (esquema OpenMapTiles, allotjat i gratuït). Té cims amb cota des de z7 i tots els remuntadors, però no té pistes ni noms de vall, i cada tessel·la seria una crida a un tercer (constitució VI). Descartada.
 
@@ -110,7 +112,7 @@ Una pantalla de mòbil a z12 llegeix unes 6 tessel·les: amb 47 KB de mitjana a 
 - **Ús des del client**: 250 ms d'espera després de l'última tecla, 2 caràcters mínim, `AbortController` per a la consulta anterior, `limit=10` i se'n mostren 6 després d'una reordenació lleugera per tipus (estació, cim, coll, refugi, poble abans que carrers i comerços), memòria cau en memòria de la sessió per consulta. No es fa cap consulta en obrir l'app.
 - **Privadesa**: el text que s'escriu i el centre de la vista arrodonit a 0,1° van a komoot GmbH (Alemanya, RGPD). Sense cookies ni identificadors. Ubac no desa les consultes. Es diu a l'atribució del cercador i a la PR, com demana la constitució VI.
 - **Reserva**: Nominatim de l'OSMF. La seva política prohibeix l'autocompletat ("you must not implement such a service on the client side using the API"), limita a 1 petició per segon, demana identificar l'aplicació (Referer o User-Agent) i guardar els resultats. Per tant només es crida amb Enter, una vegada, quan Photon ha fallat, amb el Referer de l'app.
-- **Més endavant** (Pregunta oberta 3): a) un índex propi estàtic de les regions, construït amb la mateixa capa `ubac-muntanya` (noms, tipus, punt, caixa), uns quants MB comprimits, carregat només en obrir el cercador; sense tercers i útil sense connexió al mòbil; només cobreix les regions construïdes; ODbL per a l'índex. b) Photon propi: el bolcat d'Europa pesa 13,5 GB comprimit (el planeta, 27,3 GB) i la documentació recomana SSD i 64 GB de RAM per al planeta; per a Europa, un servidor amb uns 16 a 32 GB de RAM, que costaria una part gran del límit de 50 EUR (estimació, no pressupostat).
+- **Més endavant** (decisió 8: l'opció a, en una spec a part): a) un índex propi estàtic de les regions, construït amb la mateixa capa `ubac-muntanya` (noms, tipus, punt, caixa), uns quants MB comprimits, carregat només en obrir el cercador; sense tercers i útil sense connexió al mòbil; només cobreix les regions construïdes; ODbL per a l'índex. b) Photon propi: el bolcat d'Europa pesa 13,5 GB comprimit (el planeta, 27,3 GB) i la documentació recomana SSD i 64 GB de RAM per al planeta; per a Europa, un servidor amb uns 16 a 32 GB de RAM, que costaria una part gran del límit de 50 EUR (estimació, no pressupostat).
 
 ### 8. Glifs
 
@@ -137,8 +139,14 @@ apps/web/public/glyphs/                       # generated PBF glyph ranges (comm
 apps/web/e2e/fixtures/basemap/                # small committed archives for CI (under 500 KB each)
 apps/web/e2e/fixtures/geocode/                # recorded Photon responses
 apps/web/e2e/labels.spec.ts, search.spec.ts, compass.spec.ts
-data/ubac-muntanya.yml                        # Planetiler schema (build tool input)
-scripts/basemap-build.md or a pnpm script      # extract and build commands, documented
+packages/basemap-build/                       # node CLI around the two offline tools (T004, T005)
+├── ubac-muntanya.yml      # Planetiler schema (build tool input)
+├── src/regions.ts         # region polygons, shared boxes with packages/slope-build
+├── src/muntanya.ts        # pnpm basemap:muntanya, runs Planetiler (Java 21 or Docker)
+├── src/extract.ts         # pnpm basemap:extract, runs pmtiles extract on a pinned daily build
+├── src/manifest.ts        # sources (build date, PBF date, b3sum), tool versions, sizes
+└── src/*.test.ts          # arguments, polygons, manifest; no network
+apps/web/vite-plugin-slope-data.ts            # T028 plugin, parametrised: prefix and env variable
 ```
 
 ## Design notes
@@ -148,20 +156,14 @@ scripts/basemap-build.md or a pnpm script      # extract and build commands, doc
 - **Franges i densitat**: `zoom-bands.ts` diu les zooms de cada classe; la construcció de `ubac-muntanya` les fa servir com a `min_zoom`, amb `point_label_grid` als cims de z9 a z12 i `sort_key_descending` per prominència i després cota. Al client, `symbol-sort-key` amb el mateix ordre i un `text-padding` més gran a les zooms baixes. SC-003 es mesura amb `queryRenderedFeatures` sobre les capes d'etiquetes a vistes fixes.
 - **Etiquetes tapades pel relleu**: es comprova si la versió de MapLibre amaga els símbols darrere del terreny amb inclinació; si no, la tasca ho mesura i proposa reduir la densitat de les etiquetes llunyanes (SC-007).
 - **Rendiment** (SC-005): `perf.spec.ts` afegeix una òrbita automàtica de 10 s amb `requestAnimationFrame` que desa els temps de fotograma i les tasques llargues (`PerformanceObserver` de `longtask`), amb i sense les capes de noms, a l'escriptori i al mòbil emulat. Les franges i els llindars no es fixen fins tenir aquesta mesura.
-- **Bruixola**: un `IControl` petit o un component a la mateixa cantonada; escolta `rotate` i `pitch` i escriu `transform: rotate(-bearing deg)` a l'element (compositor, sense render de React). Clic: `map.resetNorth()` (no `resetNorthPitch`), de manera que la inclinació es manté. El rumb en text es dona al nom accessible ("Reset bearing to north, bearing 135°").
-- **Cercador**: a dalt al centre a l'escriptori (uns 360 px); al mòbil, un botó de 48 px a la fila de dalt que s'obre a amplada completa. La llista creix des del camp (180 a 240 ms, `prefers-reduced-motion` sense animació). Cada fila: nom, tipus en anglès i país, amb les xifres en Mono si n'hi ha. El resultat triat posa una marca d'accent i actualitza l'URL (el mapa ja fa servir `hash`).
-- **Servei de dades en local**: el plugin de Vite de T028 (spec 001) es generalitza per servir també `UBAC_BASEMAP_DIR` a `/basemap-data/`, i el client llegeix `VITE_BASEMAP_BASE_URL`. Si T028 encara no hi és quan comenci aquesta feature, la primera tasca d'aquí el fa per a les dues carpetes.
+- **Bruixola**: un component a dalt al centre (decisió 5), fora de les cantonades de MapLibre; es treu la `NavigationControl` de `MapView.tsx`; escolta `rotate` i `pitch` i escriu `transform: rotate(-bearing deg)` a l'element (compositor, sense render de React). Clic: `map.resetNorth()` (no `resetNorthPitch`), de manera que la inclinació es manté. El rumb en text es dona al nom accessible ("Reset bearing to north, bearing 135°").
+- **Cercador i bruixola a la fila de dalt**: a l'escriptori, marca i interruptor del pendent a l'esquerra, bruixola al centre i cercador a la dreta (uns 360 px, on hi havia la `NavigationControl`); al mòbil, la bruixola al centre sota la fila de dalt i el cercador com a botó de 48 px a la fila de dalt, que s'obre a amplada completa. La disposició final surt de `/ubac-mockups` (T001). La llista creix des del camp (180 a 240 ms, `prefers-reduced-motion` sense animació). Cada fila: nom, tipus en anglès i país, amb les xifres en Mono si n'hi ha. El resultat triat posa una marca d'accent i actualitza l'URL (el mapa ja fa servir `hash`).
+- **Servei de dades en local**: es reutilitza el plugin de T028 (`apps/web/vite-plugin-slope-data.ts`, ja a `main`), que serveix qualsevol `*.pmtiles` d'una carpeta amb peticions de rang. Es parametritza amb el prefix i la variable d'entorn i es registra dues vegades: `/slope-data/` amb `UBAC_SLOPE_DIR` (sense canvis) i `/basemap-data/` amb `UBAC_BASEMAP_DIR`. El client llegeix `VITE_BASEMAP_BASE_URL` (per defecte `/basemap-data/`). Noms dels arxius: `basemap.pmtiles` i `ubac-muntanya.pmtiles`, cadascun amb totes les regions construïdes (`pmtiles extract --region` accepta un multipolígon, i Planetiler, un polígon), de manera que l'estil té una sola font per arxiu i no cal un protocol per regió com el del pendent. Si una sola passada de Planetiler sobre les dues regions no és viable al portàtil, T004 ho diu i es torna a un arxiu per regió.
 - **Arxiu de prova**: un retall de cada arxiu (una o dues tessel·les a z10 i z12 sobre l'Aneto i la Pica d'Estats) per a l'e2e, menys de 500 KB cadascun, amb la comanda per tornar-lo a generar.
 
-## Ordre proposat (per a `tasks.md`, quan l'Alex aprovi)
+## Ordre
 
-1. Bruixola (independent, petita).
-2. Cercador amb Photon i respostes gravades, i la reserva.
-3. Glifs i servei de dades en local.
-4. Extracte de Protomaps i capes de carreteres, pobles i pistes forestals.
-5. Esquema `ubac-muntanya`, primera construcció i mides (SC-011).
-6. Capes de muntanya, franges i densitat.
-7. Mesura de rendiment i sessió amb l'Alex per fixar els llindars (SC-003, SC-005).
+Les tasques, les dependències i les que es poden fer en paral·lel són a [tasks.md](./tasks.md). La primera tasca de dades (T004) construeix `ubac-muntanya` als Pirineus i en mesura la mida abans de fer-ne l'estil.
 
 ## Complexity Tracking
 
