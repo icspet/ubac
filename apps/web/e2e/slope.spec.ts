@@ -1,9 +1,10 @@
 import { expect, type Page, test } from '@playwright/test'
-import { realErrors } from './known-errors'
+import { isMissingSlopeArchive, realErrors } from './known-errors'
 
 declare global {
   interface Window {
     __slopeTiles?: number
+    __slopeLoaded?: string[]
     __mapErrors?: string[]
   }
 }
@@ -28,12 +29,7 @@ function watch(page: Page) {
   const responses: SlopeResponse[] = []
   page.on('pageerror', (error) => problems.push(error.message))
   page.on('console', (msg) => {
-    if (msg.type() !== 'error') return
-    // Chromium logs every 4xx response itself. A missing region archive is an expected 404
-    // (the protocol reads it as "no data"), not an error of the app.
-    const browser404 =
-      msg.location().url.includes('/slope-data/') && msg.text().includes('status of 404')
-    if (!browser404) problems.push(msg.text())
+    if (msg.type() === 'error' && !isMissingSlopeArchive(msg)) problems.push(msg.text())
   })
   page.on('response', (response) => {
     if (!response.url().includes('/slope-data/')) return
@@ -52,12 +48,15 @@ async function showSlope(page: Page) {
     const map = window.__ubacMap
     if (!map) throw new Error('map is not exposed')
     window.__slopeTiles = 0
+    window.__slopeLoaded = []
     window.__mapErrors = []
     // MapLibre marks a failed tile as loaded for the source and reports the failure on the
     // map's error event, not the console, so count loaded tiles and collect errors instead.
     map.on('sourcedata', (e) => {
       if (e.sourceId === 'ubac-slope' && e.tile?.state === 'loaded') {
         window.__slopeTiles = (window.__slopeTiles ?? 0) + 1
+        const { z, x, y } = e.tile.tileID.canonical
+        window.__slopeLoaded?.push(`${z}/${x}/${y}`)
       }
     })
     map.on('error', (e) => window.__mapErrors?.push(String(e.error?.message ?? e.error)))
@@ -65,15 +64,35 @@ async function showSlope(page: Page) {
   })
 }
 
+/** The slope tile under a point: z13 tiles stand in above z13, where MapLibre overzooms. */
+function tileUnder([lng, lat]: [number, number], zoom: number): string {
+  const z = Math.min(zoom, 13)
+  const n = 2 ** z
+  const rad = (lat * Math.PI) / 180
+  const x = Math.floor(((lng + 180) / 360) * n)
+  const y = Math.floor(((1 - Math.asinh(Math.tan(rad)) / Math.PI) / 2) * n)
+  return `${z}/${x}/${y}`
+}
+
+/** Jumps to a view and waits until the slope tile under its centre has loaded. */
 async function jumpAndWaitForTiles(page: Page, center: [number, number], zoom: number) {
   await page.evaluate(
     ([c, z]) => {
-      window.__slopeTiles = 0
-      window.__ubacMap?.jumpTo({ center: c, zoom: z, pitch: 0 })
+      window.__slopeLoaded = []
+      const map = window.__ubacMap
+      map?.jumpTo({ center: c, zoom: z, pitch: 0 })
+      // Above z13 the view reuses z13 tiles already loaded, which fires no new event: reload them.
+      map?.refreshTiles('ubac-slope')
     },
     [center, zoom] as const,
   )
-  await page.waitForFunction(() => (window.__slopeTiles ?? 0) > 0, undefined, { timeout: 30_000 })
+  await page.waitForFunction(
+    (key) => window.__slopeLoaded?.includes(key),
+    tileUnder(center, zoom),
+    {
+      timeout: 30_000,
+    },
+  )
 }
 
 test.describe('slope layer', () => {
@@ -110,17 +129,19 @@ test.describe('slope layer', () => {
   test('asks for no slope tiles below Zmin', async ({ page }) => {
     test.setTimeout(90_000)
     const { responses } = watch(page)
-    await page.goto(`/#9/${ANETO[1]}/${ANETO[0]}`)
+    await page.goto('/')
     await page.locator('[data-map-ready]').waitFor()
+    await page.evaluate((c) => window.__ubacMap?.jumpTo({ center: c, zoom: 9, pitch: 0 }), ANETO)
     await showSlope(page)
     await page.evaluate(
       () =>
         new Promise<void>((resolve) => {
           const map = window.__ubacMap
-          map?.triggerRepaint()
           map?.once('idle', () => resolve())
+          map?.triggerRepaint()
         }),
     )
+    expect(await page.evaluate(() => window.__ubacMap?.getZoom())).toBe(9)
     expect(await page.evaluate(() => window.__slopeTiles)).toBe(0)
     expect(responses).toEqual([])
 

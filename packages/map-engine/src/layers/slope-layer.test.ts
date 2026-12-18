@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { SLOPE_BASE_ZOOM, SLOPE_MIN_ZOOM, SLOPE_PYRAMID_ZOOM } from '../slope/zooms'
+import { SLOPE_BASE_ZOOM } from '../slope/class-source'
+import { SLOPE_MIN_ZOOM, SLOPE_PYRAMID_ZOOM } from '../slope/zooms'
 import { baseStyle } from '../style'
 import { SLOPE_LAYER, SLOPE_SOURCE, setSlopeVisible, slopeLayer, slopeSource } from './slope-layer'
 
