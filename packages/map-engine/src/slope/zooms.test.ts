@@ -9,7 +9,7 @@ describe('slope zooms (T026, pending Alex confirmation)', () => {
     expect(SLOPE_PYRAMID_ZOOM).toBe(8)
   })
 
-  it('never shows the layer below the lowest built level, and stays under the map minimum zoom 5', () => {
+  it('never shows the layer below the lowest built level, and stays above the map minimum zoom 5', () => {
     expect(SLOPE_MIN_ZOOM).toBeGreaterThanOrEqual(SLOPE_PYRAMID_ZOOM)
     expect(SLOPE_MIN_ZOOM).toBeLessThanOrEqual(13)
     expect(SLOPE_PYRAMID_ZOOM).toBeGreaterThan(5)

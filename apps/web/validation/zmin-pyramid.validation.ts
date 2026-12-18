@@ -8,7 +8,12 @@ import {
   measureBlock,
   overpaint,
 } from '../../../packages/slope-build/src/overpaint'
-import { tileXOfLon, tileYOfLat } from '../../../packages/slope-build/src/regions'
+import {
+  BASE_ZOOM,
+  PYRAMID_ZOOM,
+  tileXOfLon,
+  tileYOfLat,
+} from '../../../packages/slope-build/src/regions'
 
 /**
  * T026: overpaint and size of the class pyramid, read from the built archives in UBAC_SLOPE_DIR
@@ -21,8 +26,8 @@ import { tileXOfLon, tileYOfLat } from '../../../packages/slope-build/src/region
  * the build's `reduceTile`, to show what a lower Zp would paint.
  */
 const dir = process.env.UBAC_SLOPE_DIR || join(homedir(), 'ubac-data', 'slope')
-const BASE = 13
-const ZP = 8
+const BASE = BASE_ZOOM
+const ZP = PYRAMID_ZOOM
 const LOWEST = 6
 const CLASSES = ['30+', '35+', '40+', '45+']
 
