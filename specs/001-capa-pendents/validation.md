@@ -673,3 +673,197 @@ z13 a z14, 15 m centrada al píxel:
 ## Conseqüència per a les tasques següents
 
 Si l'Alex tria 5 m: T013 i T014 fixen Zc = z13 (`maxzoom` de la capa de pendent a 13; límit de tessel·les filles de T014 amb 4 per tessel·la a z12). Si tria 15 m: Zc = z12, T012 i T013 perden el sentit per al pendent i caldria revisar-los. No es toca res més fins que ho decideixi.
+
+# T014: zoom mínima de la capa (Zmin) i màxim de tessel·les filles
+
+Executat el 2026-12-18 amb `pnpm validate:zmin` (cal xarxa i el Chromium de Playwright). Prototip a
+`apps/web/validation/zmin.validation.ts` i `zmin.worker.ts`; no s'envia i no toca codi de producte
+(T015). **Recomanació, pendent que l'Alex confirmi Zmin. T014 no es marca fins que ho faci.**
+
+## Recomanació per a l'opció A (càlcul al navegador)
+
+- **Zmin = 12.** Una tessel·la de pendent a z12 costa 4 tessel·les DEM filles a z13 (12 amb la
+  vora de veïnes que demana Horn), 2,1 MB i 0,2 s de CPU d'escriptori. A z11 costa 32 tessel·les
+  (5,2 MB) i en el mòbil emulat 5,3 s de baixada i 1,8 s de CPU per tessel·la; una pantalla de
+  mòbil en 22 a 31 MB. A z10 són 96 tessel·les (15 MB) per tessel·la i 6,4 s de CPU al mòbil emulat.
+- **Màxim de tessel·les filles: 4 de nucli (12 DEM amb la vora), no 16.** El límit provisional de 16
+  deixaria entrar z11, que les mesures no sostenen al mòbil. Amb la vora, z11 ja són 32, així que
+  el 16 provisional no deia el mateix que el que es baixa.
+- **`minZoom` del mapa: 5** (T021), sense canvis. És independent de Zmin.
+- Si l'Alex vol Zmin = 11, cal acceptar 32 tessel·les DEM (5,2 MB) per tessel·la i 22 MB per
+  pantalla de mòbil; amb 4G emulat la pantalla triga uns 20 s a omplir-se.
+
+## Com s'ha mesurat
+
+Pendent a z12, z11 i z10 a partir de tessel·les z13 reals de Mapterhorn (arxius regionals
+`6-X-Y.pmtiles`), en dos llocs: Aneto (Pirineus, `6-32-23`) i Mont Blanc (Alps, `6-33-22`). Per a
+cada tessel·la: baixada amb 6 peticions en paral·lel (PMTiles, `cache: no-store`, és a dir
+memòria cau buida), descodificació WebP amb `createImageBitmap`, Horn i classificació amb les
+funcions de l'app (`padElevation`, `slopeDegreesPadded`, `slopeClass`), màxim de classe per píxel
+de sortida (el que farà `reduce.ts`) i codificació PNG. Les tessel·les "amb vora" són les de
+nucli (2^n per 2^n) més les 4 vores de veïnes de costat: z12 4+8, z11 16+16, z10 64+32.
+
+Emulació, no un mòbil real: Chromium sense capçalera, CDP `Emulation.setCPUThrottlingRate` 4x i
+`Network.emulateNetworkConditions` (4G: 9 Mbps, 170 ms; Fast 3G: 1,6 Mbps, 562 ms). Troballa:
+**l'estrangulament de CPU i de xarxa del CDP arriba al fil principal de la pàgina i no als
+workers** (un bucle fix triga 118 ms al worker i 111 ms al fil principal sense límit; amb 4x, 120
+ms al worker i 643 ms al fil principal). Per això les xifres de mòbil són de la mateixa funció
+executada al fil principal amb l'estrangulament, i serveixen com a cost de CPU d'un fil de mòbil;
+no representen el fil principal del mòbil, que a producció no farà aquest treball (constitució V).
+
+## Per tessel·la de pendent (Aneto, escriptori, worker, mitjana de dos llocs)
+
+| Zoom | Filles + vora | Peticions | Descàrrega | Baixada | Descodif. total (mediana per tessel·la) | Horn total (mediana) | Màxim | CPU total |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| z12 | 4 + 8 | 14 | 1,98 a 2,15 MB | 0,7 a 1,3 s | 81 a 96 ms (7 ms) | 63 a 65 ms (15 ms) | 17 ms | 173 a 186 ms |
+| z11 | 16 + 16 | 34 | 5,00 a 5,44 MB | 1,2 s | 235 a 245 ms (7 ms) | 264 a 286 ms (17 ms) | 49 a 55 ms | 554 a 596 ms |
+| z10 | 64 + 32 | 98 | 14,7 a 15,4 MB | 2,2 a 2,9 s | 639 a 657 ms (6 ms) | 910 ms (14 ms) | 142 a 150 ms | 1.699 a 1.722 ms |
+
+Les peticions inclouen la lectura de capçalera i directori de l'arxiu (2) i una per tessel·la. La
+tessel·la DEM fa 153 a 190 KB. Horn costa 14 a 18 ms per tessel·la z13 i la descodificació WebP 6
+a 7 ms. La baixada de l'escriptori no és de xarxa estrangulada.
+
+## Mòbil emulat (4x CPU al fil principal, Aneto)
+
+| Zoom | Baixada 4G | Baixada Fast 3G | Descodif. total | Horn total (mediana) | Màxim | CPU total |
+| --- | --- | --- | --- | --- | --- | --- |
+| z12 | 2,6 s | 12,2 s | 145 a 183 ms | 280 a 300 ms (72 a 78 ms) | 87 a 89 ms | 542 a 607 ms |
+| z11 | 5,3 s | 27,5 s | 367 a 408 ms | 1.175 a 1.385 ms (74 a 86 ms) | 233 a 294 ms | 1.816 a 2.118 ms |
+| z10 | 14,1 s | 73 s (calculat: 14,7 MB a 1,6 Mbps, no mesurat) | 1.064 ms | 4.616 ms (71 ms) | 739 ms | 6.448 ms |
+
+Al fil principal d'un mòbil, un sol Horn (72 ms) ja supera 18 vegades els 4 ms de la constitució V:
+el càlcul va als workers, com ja decideix T008. Aquí no s'ha pogut estrangular un worker; el cost
+real en un worker de mòbil és entre la columna d'escriptori i aquesta.
+
+## Per pantalla
+
+Tessel·les de pendent visibles amb mapa pla i pitjor alineació, `ceil(amplada/512)+1` per
+`ceil(alçada/512)+1`: escriptori 1440x900, 4x3 = 12; mòbil 390x844, 2x3 = 6. Amb inclinació de
+60 graus se'n carreguen més i no s'ha mesurat. Els totals són el producte de les xifres per
+tessel·la (no una càrrega real de pantalla sencera, per no malmenar l'endpoint gratuït, constitució
+VI), amb 160 KB per tessel·la DEM. "Independents" és com ho fa T009 avui (cada tessel·la baixa les
+seves); "compartides" és la unió de tessel·les DEM de la pantalla, el mínim si T015 les
+reaprofita.
+
+| Zoom | Pantalla | DEM independents | MB | DEM compartides | MB | CPU (indep. / compart.) | Baixada 4G (compart.) | Baixada Fast 3G (compart.) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| z12 | escriptori | 144 | 23 | 76 | 12 | 2,0 s / 1,6 s | no estrangulat | no estrangulat |
+| z11 | escriptori | 384 | 61 | 248 | 40 | 6,4 s / 5,4 s | | |
+| z10 | escriptori | 1.152 | 184 | 880 | 141 | 21,8 s / 19,9 s | | |
+| z12 | mòbil | 72 | 11,5 | 44 | 7 | 3,3 s / 3,0 s | 6 s | 35 s |
+| z11 | mòbil | 192 | 31 | 136 | 22 | 10,8 s / 10,2 s | 19 s | 109 s |
+| z10 | mòbil | 576 | 92 | 464 | 74 | 39,3 s / 38,0 s | 66 s | 371 s |
+
+La CPU és suma de fils; amb dos workers el temps de paret és la meitat com a mínim. Per
+comparació, a z13 o més una pantalla d'escriptori són uns 12 x 5 = 60 tessel·les (uns 10 MB).
+Només z12 es manté dins d'un ordre de magnitud d'això; z11 és 4 a 6 vegades més i z10 15 a 18.
+
+## Principis
+
+- **V (fil principal sota 4 ms, feina pesada als workers):** compleix si tot el treball (baixada,
+  descodificació, Horn, màxim) va a workers; el que queda al fil principal és passar els buffers
+  (transferibles, sense còpia). Aquest cost de traspàs no s'ha mesurat a un protocol real (és
+  feina de T015, que haurà d'ampliar `perf.spec.ts`). Memòria: a z10 el worker veu 96 tessel·les;
+  si les manté descodificades són uns 96 MB de RGBA, així que T015 les ha de processar una a una.
+- **VI (endpoint gratuït):** una pantalla d'escriptori a z11 baixa 40 a 61 MB i a z10 141 a 184 MB
+  de Mapterhorn, contra uns 10 MB a z13. Zmin = 12 la deixa a 12 a 23 MB. Amb z11 el càrrec per
+  usuari seria 4 a 6 vegades més per al servei gratuït.
+
+## Primera lectura d'un arxiu regional
+
+Mesurada a l'escriptori, sense estrangular (3 peticions): capçalera i directori arrel (1 petició,
+16.384 B, 135 a 168 ms), i la primera tessel·la (2 peticions: directori de fulles i tessel·la, 254
+a 298 ms; 10 a 11 KB de directori més la tessel·la). La segona tessel·la de la mateixa regió: 1
+petició, 121 a 167 ms. Planet: igual (127 ms, 254 ms, 167 ms). És una vegada per regió z6 i sessió.
+Les tres peticions van en sèrie: amb 170 ms de latència (4G) són uns 0,5 s i amb 562 ms (Fast 3G)
+uns 1,7 s, **calculat, no mesurat** (aquesta lectura va passar pel worker, que no s'estrangula). Una
+tessel·la z10 pot tocar dues regions z6: dues primeres lectures.
+
+## Opció B: pendent precomputat fora de línia
+
+Com a alternativa al càlcul al navegador: es calcula el pendent una vegada, amb el mateix codi
+d'Ubac, a partir de z13 de Mapterhorn, i es guarden les classes com a tessel·les ràster en un
+PMTiles a Cloudflare R2. Els nivells z12, z11, z10 (i inferiors) es construeixen amb el màxim de
+classe 2x2. El client llegeix 1 tessel·la per tessel·la de pendent, sense descodificar DEM ni Horn.
+No és una recomanació: **decideix l'Alex.**
+
+Mesurat en un bloc real: la tessel·la z10 d'Aneto (8x8 tessel·les z13, uns 28 per 28 km, 64
+tessel·les, amb la vora de 32 més, 96 baixades, 14,7 MB). Terreny de molt de relleu, així que és un
+límit alt de mida.
+
+| Format | z13 | z12 | z11 | z10 |
+| --- | --- | --- | --- | --- |
+| Classe, PNG amb paleta de 4 bits (mitjana, mín. a màx.) | 37,0 KB (19 a 50) | 48,5 KB (39 a 56) | 57,6 KB (54 a 60) | 63,2 KB |
+| Classe, PNG amb paleta de 8 bits | 39,6 KB | 52,1 KB | 62,2 KB | 68,5 KB |
+| Classe, WebP sense pèrdua (comprovat: 0 píxels diferents) | 40,9 KB | 54,5 KB | 65,2 KB | 71,3 KB |
+| Graus, PNG gris de 8 bits (graus x 2, 0,5 graus de pas) | 152 KB (129 a 173) | | | |
+| Graus, WebP sense pèrdua | 203 KB | | | |
+| Referència: tessel·la DEM Terrarium | 153 KB | | | |
+
+El PNG de paleta és el més petit, amb el `deflate` del navegador sense optimitzar (un optimitzador
+dedicat podria guanyar una mica, no mesurat). Cap tessel·la del bloc és buida. Els graus en 8 bits
+no estalvien res respecte del DEM: el pendent és tan soroll com l'altitud.
+
+**Temps de construcció per tessel·la z13, un fil d'escriptori:** descodificació 8,7 ms (96
+descodificacions per 64 tessel·les), Horn i classificació 18,3 ms, piràmide de màxims 0,6 ms,
+codificació PNG de 4 bits 11,8 ms (més uns 4 ms dels nivells superiors): uns 44 ms.
+
+**Mida total (extrapolada, límit alt).** Per àrea d'una tessel·la z13 la piràmide fa 53,7 KB (37,0 +
+48,5/4 + 57,6/16 + 63,2/64). Una caixa gran, no una màscara de muntanya (inclou conques i plana,
+que comprimeixen molt més):
+
+| Àrea | Caixa | Tessel·les z13 | Mida (classes) | Construcció, un fil | Baixada de DEM (230 KB per tessel·la amb vora) |
+| --- | --- | --- | --- | --- | --- |
+| Pirineus | 42,2 a 43,1 N, -2,0 a 3,4 E | 3.472 | uns 190 MB | uns 2,5 min | uns 0,8 GB |
+| Alps | 43,8 a 48,0 N, 5,5 a 15,5 E | 31.692 | uns 1,7 GB | uns 23 min | uns 7,3 GB |
+
+Les tessel·les de graus a z13 sumarien 0,5 GB (Pirineus) i 4,8 GB (Alps).
+
+**Cost al client per tessel·la de pendent, al costat de l'opció A.**
+
+| | A, z12 | A, z11 | A, z10 | B, qualsevol zoom |
+| --- | --- | --- | --- | --- |
+| Peticions | 14 (12 sense l'arxiu) | 34 | 98 | 1 |
+| Bytes | 2,1 MB | 5,2 MB | 15 MB | 48 a 63 KB |
+| Baixada 4G emulat | 2,6 s | 5,3 s | 14,1 s | uns 0,2 s (170 ms de latència més 0,05 s de bytes, calculat) |
+| CPU, escriptori | 0,18 s | 0,58 s | 1,7 s | 2 ms (WebP) a 3 ms (PNG de paleta) de descodificació |
+| CPU, mòbil 4x | 0,54 s | 1,8 s | 6,4 s | 3 ms (WebP) a 4,6 ms (PNG de paleta) |
+| Pantalla de mòbil (6 tessel·les) | 7 a 12 MB | 22 a 31 MB | 74 a 92 MB | 0,29 a 0,38 MB |
+
+La descodificació de B és la d'una tessel·la ràster normal (`createImageBitmap`), sense worker
+propi. Amb B, MapLibre pot carregar les tessel·les directament amb `pmtiles://` si es guarden amb
+els colors ja posats; Zmin deixa de dependre del cost de baixada i es podria baixar més (la
+fidelitat a z10 és la del màxim, que sobrepinta 3,1 a 3,6 vegades l'àrea 45+). La primera lectura
+de l'arxiu R2 no s'ha mesurat (no existeix); s'espera el mateix ordre que el regional (3
+peticions i uns 26 KB).
+
+**Què implica B:**
+
+- **Lectura puntual.** Mostra graus, i les tessel·les de graus de 8 bits pesen com el DEM (152
+  KB), de manera que no estalvien res. B conservaria la lectura de 5 tessel·les DEM a z13 (T012) per a
+  la lectura puntual, o mostraria només la classe. Les dues fonts podrien no coincidir als límits
+  de classe si es canvia de dada.
+- **Actualitzacions de Mapterhorn.** El client A veu les dades noves sense fer res. B congela el
+  pendent a la data de construcció: cal vigilar `attribution.json` i els arxius regionals, i
+  reconstruir. No s'ha mesurat quant sovint canvia Mapterhorn. També cal replicar les regles de
+  Mapterhorn (arxiu regional o planeta amb sobreescala) a la construcció.
+- **Atribució i llicència.** Les tessel·les són dades derivades de fonts nacionals sota llicències
+  diferents (CC BY 4.0 i d'altres, `attribution.json`); cada tessel·la ha de dur l'atribució de la
+  seva font i la llicència s'ha de revisar per font abans de publicar. No s'ha revisat cap llicència
+  aquí.
+- **Cost d'allotjament.** Uns 2 GB a R2 són menys de 0,04 USD al mes i la sortida és gratuïta (mateix
+  ordre que el pla B de Catalunya, T020). Els 8 GB de baixada de DEM per construir els Alps s'han de
+  fer amb els arxius regionals sencers, no tessel·la a tessel·la, pel principi VI.
+- **Constitució.** VI: passem de "cost de servidor zero" a un allotjament propi petit i un
+  proveïdor més (R2). VII: un pipeline de construcció per mantenir, com ja diu el pla per a T020.
+  V: millora, el client deixa de fer feina pesada. I: la llegenda i el màxim de classe no canvien.
+  Qualsevol canvi de llindar o de colors vol reconstruir.
+
+## Límits
+
+- Dos llocs d'alta muntanya, una execució cada un; la CPU varia fins a un 8 % entre llocs i la baixada fins a 2 vegades.
+- Mòbil emulat: la CPU i la xarxa estrangulades només al fil principal. Cap dispositiu real.
+- Totals de pantalla calculats a partir d'una tessel·la, no mesurats; inclinació no mesurada.
+- Baixada de z10 amb Fast 3G i primera lectura estrangulada: calculades, no mesurades.
+- Mapterhorn no té garantia de servei; la baixada depenia de l'endpoint gratuït i de la xarxa del
+  dia.
