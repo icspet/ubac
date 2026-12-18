@@ -1,9 +1,9 @@
-import { PMTiles, type RangeResponse, type Source } from 'pmtiles'
-import { afterEach, describe, expect, test } from 'vitest'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { TileId } from '@ubac/map-engine/slope'
+import { PMTiles, type RangeResponse, type Source } from 'pmtiles'
+import { afterEach, describe, expect, test } from 'vitest'
 import {
   buildFixture,
   checkFixtureSize,
@@ -197,7 +197,12 @@ describe('readFixtureInput', () => {
   const entry = (over: Partial<ManifestEntry> = {}): ManifestEntry => ({
     file: 'slope-6-32-23.pmtiles',
     sources: [
-      { name: '6-32-23', url: 'u', etag: VERSION.sourceEtag, lastModified: VERSION.sourceLastModified },
+      {
+        name: '6-32-23',
+        url: 'u',
+        etag: VERSION.sourceEtag,
+        lastModified: VERSION.sourceLastModified,
+      },
     ],
     codeHash: VERSION.codeHash,
     boxes: [],
@@ -218,7 +223,10 @@ describe('readFixtureInput', () => {
     const dir = mkdtempSync(join(tmpdir(), 'ubac-fixture-'))
     dirs.push(dir)
     writeFileSync(join(dir, 'slope-6-32-23.pmtiles'), new Uint8Array(4))
-    writeFileSync(join(dir, 'manifest.json'), JSON.stringify({ version: 1, regions: { '6-32-23': e } }))
+    writeFileSync(
+      join(dir, 'manifest.json'),
+      JSON.stringify({ version: 1, regions: { '6-32-23': e } }),
+    )
     return dir
   }
 
@@ -255,23 +263,32 @@ describe('readFixtureInput', () => {
     const dir = dataDir(entry())
     mkdirSync(join(dir, 'empty'))
     writeFileSync(join(dir, 'empty', 'manifest.json'), JSON.stringify({ version: 1, regions: {} }))
-    expect(() => readFixtureInput(join(dir, 'empty'), { codeHash: 'x' })).toThrow(/not in the manifest/)
+    expect(() => readFixtureInput(join(dir, 'empty'), { codeHash: 'x' })).toThrow(
+      /not in the manifest/,
+    )
   })
 })
 
 describe('writeReadmeVersion', () => {
-  const readme = '# Arxiu\n\nText.\n\n## VersiÛ de la font\n\nVell.\n'
+  const readme = '# Arxiu\n\nText.\n\n## Versi√≥ de la font\n\nVell.\n'
 
   test('rewrites the version section and keeps the rest', () => {
     const out = writeReadmeVersion(readme, VERSION, 487_939, 10)
-    expect(out.startsWith('# Arxiu\n\nText.\n\n## VersiÛ de la font\n')).toBe(true)
+    expect(out.startsWith('# Arxiu\n\nText.\n\n## Versi√≥ de la font\n')).toBe(true)
     expect(out).not.toContain('Vell.')
-    for (const part of [VERSION.builtAt, VERSION.node, VERSION.codeHash, VERSION.sourceEtag, '487939', '10'])
+    for (const part of [
+      VERSION.builtAt,
+      VERSION.node,
+      VERSION.codeHash,
+      VERSION.sourceEtag,
+      '487939',
+      '10',
+    ])
       expect(out).toContain(part as string)
     expect(writeReadmeVersion(out, VERSION, 487_939, 10)).toBe(out)
   })
 
   test('fails when the README has no version section', () => {
-    expect(() => writeReadmeVersion('# Arxiu\n', VERSION, 1, 1)).toThrow(/VersiÛ de la font/)
+    expect(() => writeReadmeVersion('# Arxiu\n', VERSION, 1, 1)).toThrow(/Versi√≥ de la font/)
   })
 })

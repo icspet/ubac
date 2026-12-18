@@ -30,6 +30,8 @@ jobs:
       - run: pnpm test
       - name: Build CLI starts under the pinned node
         run: node --import ./scripts/register-ts.mjs packages/slope-build/src/cli.ts --help
+      - name: Fixture CLI starts under the pinned node
+        run: node --import ./scripts/register-ts.mjs packages/slope-build/src/fixture-cli.ts --help
       - run: pnpm build
       - name: Bundle budget
         run: pnpm perf:budget
