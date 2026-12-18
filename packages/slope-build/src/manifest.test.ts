@@ -1,8 +1,10 @@
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { readFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
+  CODE_FILES,
   computeCodeHash,
   type Manifest,
   type ManifestEntry,
@@ -104,6 +106,24 @@ describe('code hash', () => {
     const lf = computeCodeHash(['a.ts'], () => 'x\ny\n', {})
     const crlf = computeCodeHash(['a.ts'], () => 'x\r\ny\r\n', {})
     expect(crlf).toBe(lf)
+  })
+})
+
+describe('code files', () => {
+  it('lists every module that decides a class or the archive layout, and they exist', () => {
+    const names = CODE_FILES.map((f) => f.replace(/^.*//, ''))
+    for (const wanted of [
+      'dem-source.ts',
+      'dem-reader.ts',
+      'regions.ts',
+      'image.ts',
+      'class-tile.ts',
+      'reduce.ts',
+      'slope.ts',
+    ])
+      expect(names).toContain(wanted)
+    for (const file of CODE_FILES)
+      expect(() => readFileSync(fileURLToPath(new URL(file, import.meta.url)))).not.toThrow()
   })
 })
 

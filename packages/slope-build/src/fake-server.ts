@@ -27,7 +27,10 @@ export function fakeArchive(tiles: PmtilesTile[]): Uint8Array {
 }
 
 export class MemorySource implements Source {
-  constructor(private readonly bytes: Uint8Array) {}
+  private readonly bytes: Uint8Array
+  constructor(bytes: Uint8Array) {
+    this.bytes = bytes
+  }
   getKey() {
     return 'memory'
   }
@@ -51,7 +54,7 @@ export interface FakeRequest {
 }
 
 /** What to do with a request: a status to answer with, or an error to throw (a network failure). */
-export type Fault = number | Error
+export type Fault = number | Error | { status: number; headers: Record<string, string> }
 
 /**
  * A `fetch` over in-memory files. `files` maps a URL to its bytes and ETag; a URL that is not
@@ -83,7 +86,8 @@ export function fakeServer(files: Map<string, FakeEntry>) {
         await new Promise((resolve) => setTimeout(resolve, 1))
         const fault = state.faults?.(request)
         if (fault instanceof Error) throw fault
-        if (fault !== undefined) return new Response(null, { status: fault })
+        if (typeof fault === 'number') return new Response(null, { status: fault })
+        if (fault) return new Response(null, { status: fault.status, headers: fault.headers })
         const entry = files.get(url)
         if (!entry) return new Response(null, { status: 404 })
         const base = {

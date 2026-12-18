@@ -1,5 +1,5 @@
 {
   "extends": "../../tsconfig.base.json",
   "include": ["src", "validation"],
-  "compilerOptions": { "types": ["node"] }
+  "compilerOptions": { "types": ["node"], "erasableSyntaxOnly": true }
 }

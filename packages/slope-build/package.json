@@ -9,11 +9,11 @@
     "validate:tile": "vitest run --config vitest.validation.config.ts --silent=false"
   },
   "dependencies": {
+    "@jsquash/webp": "^1.5.0",
     "@ubac/map-engine": "workspace:*",
     "pmtiles": "^4.5.0"
   },
   "devDependencies": {
-    "@jsquash/webp": "^1.5.0",
     "@types/node": "^22.20.8",
     "vitest": "^5.1.2"
   }

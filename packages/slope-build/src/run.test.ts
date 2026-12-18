@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PMTiles } from 'pmtiles'
@@ -14,7 +14,7 @@ import {
 import { createHttp } from './http'
 import { readManifest } from './manifest'
 import { readClassPng } from './png'
-import { tileBbox } from './regions'
+import { snapToZp, tileBbox } from './regions'
 import { runBuild } from './run'
 
 const ARCHIVE_URL = 'https://download.mapterhorn.com/6-32-23.pmtiles'
@@ -60,6 +60,8 @@ function world(etag = '"v1"') {
       http,
       decode: fakeDecode,
       tileSize: FAKE_SIZE,
+      // The fake box is four z13 tiles: no snapping, unless a test asks for it.
+      snapZoom: 13,
       log: (line) => lines.push(line),
       now: () => new Date('2026-12-18T10:00:00.000Z'),
       ...over,
@@ -185,8 +187,13 @@ describe('runBuild', () => {
           throw new Error('bad WebP')
         },
       }),
-    ).rejects.toThrow('bad WebP')
+    ).rejects.toThrow(/bad WebP[sS]*cache/)
     expect(existsSync(out())).toBe(false)
+    // The tile that would not decode is gone from the cache, so the next run fetches it again.
+    const left = readdirSync(join(dir, 'cache', '6-32-23', '13'), { recursive: true }).filter((f) =>
+      String(f).endsWith('.tile'),
+    )
+    expect(left).toHaveLength(11)
   })
 
   it('keeps the previous archive and manifest when a rebuild fails', async () => {
@@ -229,6 +236,43 @@ describe('runBuild', () => {
     const again = await run({ regions, region: 'first' })
     expect(again.skipped).toEqual([{ name: '6-32-23', reason: 'unchanged' }])
   })
+
+  it('fails when the archive being built has no file, instead of building from the planet', async () => {
+    const { run, server } = world()
+    server.files.delete(ARCHIVE_URL)
+    await expect(run()).rejects.toThrow(/6-32-23/)
+    expect(existsSync(out())).toBe(false)
+    expect(readManifest(dir).regions).toEqual({})
+  })
+
+  it('refuses to run while another build holds the lock, and names the lock file', async () => {
+    const { run } = world()
+    writeFileSync(join(dir, 'build.lock'), '1')
+    await expect(run()).rejects.toThrow(/build.lock/)
+    expect(existsSync(out())).toBe(false)
+    expect(existsSync(join(dir, 'build.lock'))).toBe(true)
+  })
+
+  it('releases the lock after a build and after a failed one', async () => {
+    const ok = world()
+    await ok.run()
+    expect(existsSync(join(dir, 'build.lock'))).toBe(false)
+    const bad = world('"v2"')
+    bad.server.faults = (r) =>
+      r.range && r.range[1] - r.range[0] + 1 === FAKE_SIZE ** 2 * 4 ? 500 : undefined
+    await expect(bad.run()).rejects.toThrow()
+    expect(existsSync(join(dir, 'build.lock'))).toBe(false)
+  })
+
+  it('snaps the boxes to the z8 grid, so a z8 tile is built whole', async () => {
+    const { run } = world()
+    await run({ snapZoom: 8 })
+    const entry = readManifest(dir).regions['6-32-23']
+    expect(entry?.boxes).toEqual([snapToZp(BOX)])
+    // The fake archive has 4 z13 tiles; the rest of the z8 tile is absent, not flat.
+    expect(entry?.tilesByZoom[13]).toBe(4)
+    expect(entry?.tilesByZoom[8]).toBe(1)
+  }, 60_000)
 
   it('rejects an archive name that is not in the region', async () => {
     const { run } = world()

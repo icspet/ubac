@@ -48,6 +48,31 @@ describe('http', () => {
     expect(http.stats.retries).toBe(2)
   })
 
+  it('waits for the Retry-After of a 429 when it is longer than the backoff', async () => {
+    const server = serve()
+    let n = 0
+    server.faults = () => (n++ === 0 ? { status: 429, headers: { 'retry-after': '7' } } : undefined)
+    const { http, delays } = make(server, { baseDelayMs: 100 })
+    await http.range(URL, 0, 4)
+    expect(delays).toEqual([7000])
+  })
+
+  it('gives every request a timeout signal', async () => {
+    const signals: Array<AbortSignal | null | undefined> = []
+    const base = serve()
+    const http = createHttp({
+      fetch: ((input: RequestInfo | URL, init?: RequestInit) => {
+        signals.push(init?.signal)
+        return base.fetch(input, init)
+      }) as typeof fetch,
+    })
+    await http.head(URL)
+    await http.range(URL, 0, 4)
+    await http.get(URL)
+    expect(signals).toHaveLength(3)
+    for (const s of signals) expect(s).toBeInstanceOf(AbortSignal)
+  })
+
   it('fails after the retries are used up, saying what failed', async () => {
     const server = serve()
     server.faults = () => 500

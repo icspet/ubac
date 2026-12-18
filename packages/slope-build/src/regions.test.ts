@@ -5,6 +5,10 @@ import {
   type Bbox,
   baseTilesOf,
   boxesOfArchive,
+  PYRAMID_ZOOM,
+  snapToZp,
+  tileXOfLon,
+  tileYOfLat,
   REGIONS,
   ringOf,
   tileBbox,
@@ -65,11 +69,11 @@ describe('regions', () => {
     const shared = archivesOf(REGIONS.pyrenees.bbox).find((a) => a.name === '6-32-23')
     expect(shared).toBeDefined()
     expect(boxesOfArchive(shared as Archive, REGIONS)).toEqual([
-      REGIONS.pyrenees.bbox,
-      REGIONS.alps.bbox,
+      snapToZp(REGIONS.pyrenees.bbox),
+      snapToZp(REGIONS.alps.bbox),
     ])
     const alone = archivesOf(REGIONS.pyrenees.bbox).find((a) => a.name === '6-31-23')
-    expect(boxesOfArchive(alone as Archive, REGIONS)).toEqual([REGIONS.pyrenees.bbox])
+    expect(boxesOfArchive(alone as Archive, REGIONS)).toEqual([snapToZp(REGIONS.pyrenees.bbox)])
   })
 
   it('joins the tiles of two boxes without repeating any', () => {
@@ -77,6 +81,40 @@ describe('regions', () => {
     const b = { ...tileBbox(13, 4111, 3020), south: tileBbox(13, 4111, 3021).south }
     const tiles = baseTilesOf({ z: 8, x: 128, y: 94 }, [a, b, a])
     expect(tiles.map((t) => `${t.x},${t.y}`)).toEqual(['4110,3020', '4111,3020', '4111,3021'])
+  })
+
+  it('snaps a box outward to the z8 grid', () => {
+    for (const { bbox } of Object.values(REGIONS)) {
+      const snapped = snapToZp(bbox)
+      expect(snapped.west).toBeLessThanOrEqual(bbox.west)
+      expect(snapped.east).toBeGreaterThanOrEqual(bbox.east)
+      expect(snapped.south).toBeLessThanOrEqual(bbox.south)
+      expect(snapped.north).toBeGreaterThanOrEqual(bbox.north)
+      for (const x of [tileXOfLon(snapped.west, PYRAMID_ZOOM), tileXOfLon(snapped.east, PYRAMID_ZOOM)])
+        expect(Math.abs(x - Math.round(x))).toBeLessThan(1e-9)
+      for (const y of [tileYOfLat(snapped.north, PYRAMID_ZOOM), tileYOfLat(snapped.south, PYRAMID_ZOOM)])
+        expect(Math.abs(y - Math.round(y))).toBeLessThan(1e-9)
+      expect(snapToZp(snapped)).toEqual(snapped)
+    }
+  })
+
+  it('builds every z8 tile whole or not at all: all 1024 z13 descendants, or none', () => {
+    let total = 0
+    for (const { bbox } of Object.values(REGIONS)) {
+      for (const archive of archivesOf(bbox)) {
+        const boxes = boxesOfArchive(archive, REGIONS)
+        for (let by = 0; by < 4; by++) {
+          for (let bx = 0; bx < 4; bx++) {
+            const block = { z: PYRAMID_ZOOM, x: archive.x * 4 + bx, y: archive.y * 4 + by }
+            const n = baseTilesOf(block, boxes).length
+            expect([0, 1024], `${archive.name} block ${block.x}/${block.y}`).toContain(n)
+            total += n
+          }
+        }
+      }
+    }
+    // Pyrenees and Alps together, the shared archive counted once per region that reaches it.
+    expect(total).toBeGreaterThan(60_000)
   })
 
   it('adds the side neighbours to a set of tiles, once each', () => {

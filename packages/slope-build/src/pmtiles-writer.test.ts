@@ -16,7 +16,10 @@ import { type PmtilesTile, tileIdOf, writePmtiles } from './pmtiles-writer'
 /** In-memory `Source` that also records each range the reader asks for. */
 class MemorySource implements Source {
   readonly ranges: Array<[number, number]> = []
-  constructor(private readonly bytes: Uint8Array) {}
+  private readonly bytes: Uint8Array
+  constructor(bytes: Uint8Array) {
+    this.bytes = bytes
+  }
   getKey() {
     return 'memory'
   }

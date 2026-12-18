@@ -91,6 +91,9 @@ importers:
 
   packages/slope-build:
     dependencies:
+      '@jsquash/webp':
+        specifier: ^1.5.0
+        version: 1.5.0
       '@ubac/map-engine':
         specifier: workspace:*
         version: link:../map-engine
@@ -98,9 +101,6 @@ importers:
         specifier: ^4.5.0
         version: 4.5.0
     devDependencies:
-      '@jsquash/webp':
-        specifier: ^1.5.0
-        version: 1.5.0
       '@types/node':
         specifier: ^22.20.8
         version: 22.20.8

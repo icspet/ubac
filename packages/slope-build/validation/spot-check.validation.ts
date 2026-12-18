@@ -12,7 +12,10 @@ import { BASE_ZOOM, REGION_ZOOM, tileXOfLon, tileYOfLat } from '../src/regions'
 const dir = process.env.UBAC_SLOPE_DIR || join(homedir(), 'ubac-data', 'slope')
 
 class FileSource implements Source {
-  constructor(private readonly path: string) {}
+  private readonly path: string
+  constructor(path: string) {
+    this.path = path
+  }
   getKey() {
     return this.path
   }
