@@ -1,4 +1,4 @@
-import { readFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -111,7 +111,7 @@ describe('code hash', () => {
 
 describe('code files', () => {
   it('lists every module that decides a class or the archive layout, and they exist', () => {
-    const names = CODE_FILES.map((f) => f.replace(/^.*//, ''))
+    const names = CODE_FILES.map((f) => f.split('/').pop() as string)
     for (const wanted of [
       'dem-source.ts',
       'dem-reader.ts',
@@ -123,7 +123,9 @@ describe('code files', () => {
     ])
       expect(names).toContain(wanted)
     for (const file of CODE_FILES)
-      expect(() => readFileSync(fileURLToPath(new URL(file, import.meta.url)))).not.toThrow()
+      expect(() =>
+        readFileSync(fileURLToPath(new globalThis.URL(file, import.meta.url))),
+      ).not.toThrow()
   })
 })
 

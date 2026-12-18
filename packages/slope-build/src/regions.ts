@@ -89,14 +89,30 @@ export const tileIntersectsAny = (z: number, x: number, y: number, boxes: readon
   boxes.some((box) => tileIntersects(z, x, y, box))
 
 /**
- * The boxes of every region whose archives include this one. A z6 archive can serve two regions
- * (6-32-23 holds the east Pyrenees and the west edge of the Alps), and its output file is one, so
- * it is always built from all of them.
+ * A box widened outward to whole tiles of `zoom` (default: the pyramid zoom Zp). Every tile of
+ * that zoom is then wholly inside or wholly outside the build area, so no pyramid parent has a
+ * child outside the area that would be painted as "under 30 degrees" when it is real terrain.
  */
-export function boxesOfArchive(archive: Archive, regions: Record<string, { bbox: Bbox }>): Bbox[] {
+export function snapToZp(bbox: Bbox, zoom: number = PYRAMID_ZOOM): Bbox {
+  const r = tileRange(bbox, zoom)
+  const nw = tileBbox(zoom, r.minX, r.minY)
+  const se = tileBbox(zoom, r.maxX, r.maxY)
+  return { west: nw.west, north: nw.north, east: se.east, south: se.south }
+}
+
+/**
+ * The boxes of every region whose archives include this one, snapped to the z8 grid. A z6
+ * archive can serve two regions (6-32-23 holds the east Pyrenees and the west edge of the Alps),
+ * and its output file is one, so it is always built from all of them. `snapZoom` is for tests.
+ */
+export function boxesOfArchive(
+  archive: Archive,
+  regions: Record<string, { bbox: Bbox }>,
+  snapZoom: number = PYRAMID_ZOOM,
+): Bbox[] {
   return Object.values(regions)
     .filter((r) => archivesOf(r.bbox).some((a) => a.name === archive.name))
-    .map((r) => r.bbox)
+    .map((r) => snapToZp(r.bbox, snapZoom))
 }
 
 /** The z13 tiles under a tile (of zoom 13 or less) that overlap any box, in reading order. */

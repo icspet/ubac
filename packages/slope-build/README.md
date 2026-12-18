@@ -46,9 +46,16 @@ manifest counts them.
 
 Plain bounding boxes in `src/regions.ts` (Pyrenees 42.2 to 43.1 N and -2.0 to 3.4 E, Alps
 43.8 to 48.0 N and 5.5 to 15.5 E, the boxes of T014), mapped to z6 archives. There is no relief
-filter: a filter needs a threshold on elevation or relief, and that is a product decision. The
-boxes hold about 3 500 and 31 700 z13 tiles, which is cheap enough to read in full, and tiles of
-lowland compress to a few bytes because identical tiles are stored once.
+filter: a filter needs a threshold on elevation or relief, and that is a product decision. Each box is snapped outward to the z8 grid (`snapToZp`), so a z8 tile is built whole or not at
+all and no pyramid parent has a child outside the built area (which would paint real terrain as
+under 30 degrees). The snapped boxes hold 10 240 (Pyrenees) and 55 296 (Alps) z13 tiles. Tiles of
+lowland compress to a few bytes because identical tiles are stored once. The header bounds of an
+archive are the box around its built z8 tiles; they are not a coverage mask, the client reads
+coverage from tile absence (T031). The exact boxes are in the metadata under `boxes`.
+
+The build fails when the archive being built has no file (404) instead of building it from the
+planet archive alone, and it takes `build.lock` in the data folder so two builds cannot run at
+once. A crashed build leaves the lock behind: delete it by hand.
 
 ## Memory
 
@@ -59,7 +66,9 @@ end through the PMTiles writer, to `slope-6-X-Y.pmtiles.tmp`, then renamed.
 
 ## Node
 
-`.nvmrc` pins node 22 and CI reads it. The CLI runs the TypeScript sources with node's own type
+`.nvmrc` pins node 22.18 (the first 22.x that strips types by default), the root `engines` says
+`>=22.18`, and CI reads `.nvmrc` and runs `cli.ts --help` as a smoke test. `tsconfig` has
+`erasableSyntaxOnly`. The CLI runs the TypeScript sources with node's own type
 stripping (`scripts/register-ts.mjs` resolves the extensionless imports), so the sources avoid
 syntax that needs compiling: no enums, no parameter properties. The manifest keeps the node
 version; two builds with the same inputs and node version give the same bytes.

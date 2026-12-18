@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { createDemSource, type DemSourceDeps } from '@ubac/map-engine/dem-source'
+import { createDemSource, type DemSourceDeps, type DemTile } from '@ubac/map-engine/dem-source'
 import type { DecodedImage, TileId } from '@ubac/map-engine/slope'
 import { type CachedArchive, createCachedArchive } from './cached-archive'
 import type { Http } from './http'
@@ -69,14 +69,41 @@ export function createDemReader(options: DemReaderOptions): DemReaderHandle {
   const source = createDemSource({ decodeImage: decode, encodePng, openArchive: open })
 
   const decoded = new Map<string, DemImage | undefined>()
+  /** Overscaled tiles made by `prefetch`, kept until `get` uses them, so each is made once. */
+  const overscaled = new Map<string, DemTile>()
+  async function demTile(tile: TileId): Promise<DemTile | undefined> {
+    const k = key(tile)
+    const made = overscaled.get(k)
+    if (made) {
+      overscaled.delete(k)
+      return made
+    }
+    return source.getDemTile(tile)
+  }
+
   async function load(tile: TileId): Promise<DemImage | undefined> {
-    const dem = await source.getDemTile(tile)
-    if (!dem) return undefined
-    const image =
-      dem.source === 'planet-overscaled'
-        ? readRgbaPng(new Uint8Array(dem.data))
-        : await decode(dem.data)
-    return { image, source: dem.source === 'regional' ? 'regional' : dem.source }
+    try {
+      const dem = await demTile(tile)
+      if (!dem) return undefined
+      const image =
+        dem.source === 'planet-overscaled'
+          ? readRgbaPng(new Uint8Array(dem.data))
+          : await decode(dem.data)
+      return { image, source: dem.source }
+    } catch (error) {
+      // A cached tile that will not decode is deleted, so the next run reads it again.
+      const gone = [...archives.values()].flatMap((a) =>
+        [a.evict(tile.z, tile.x, tile.y), a.evict(tile.z - 1, tile.x >> 1, tile.y >> 1)].filter(
+          (p): p is string => p !== undefined,
+        ),
+      )
+      if (gone.length === 0) throw error
+      const why = error instanceof Error ? error.message : String(error)
+      throw new Error(
+        `${why} (DEM tile ${key(tile)}). Removed from the cache, so the next run fetches it again: ${gone.join(', ')}`,
+        { cause: error },
+      )
+    }
   }
 
   return {
@@ -100,7 +127,9 @@ export function createDemReader(options: DemReaderOptions): DemReaderHandle {
       let next = 0
       const worker = async () => {
         for (let i = next++; i < tiles.length; i = next++) {
-          await source.getDemTile(tiles[i] as TileId)
+          const tile = tiles[i] as TileId
+          const dem = await source.getDemTile(tile)
+          if (dem?.source === 'planet-overscaled') overscaled.set(key(tile), dem)
         }
       }
       await Promise.all(Array.from({ length: Math.min(parallel, tiles.length) }, worker))

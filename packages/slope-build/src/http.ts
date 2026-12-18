@@ -49,7 +49,32 @@ export interface Http {
 const MAX_DELAY_MS = 30_000
 const TRANSIENT = new Set([408, 425, 429])
 
-class Transient extends Error {}
+class Transient extends Error {
+  /** Wait the server asked for with Retry-After, in ms. */
+  readonly retryAfterMs: number | undefined
+  constructor(message: string, retryAfterMs?: number) {
+    super(message)
+    this.retryAfterMs = retryAfterMs
+  }
+}
+
+/** Longest a single request may take, connection to last byte. */
+const REQUEST_TIMEOUT_MS = 60_000
+
+/** Retry-After as a wait in ms: seconds, or an HTTP date. */
+function retryAfter(response: Response): number | undefined {
+  const value = response.headers.get('retry-after')
+  if (!value) return undefined
+  const seconds = Number(value)
+  if (Number.isFinite(seconds)) return Math.max(0, seconds * 1000)
+  const date = Date.parse(value)
+  return Number.isNaN(date) ? undefined : Math.max(0, date - Date.now())
+}
+
+const withTimeout = (signal?: AbortSignal) =>
+  signal
+    ? AbortSignal.any([signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)])
+    : AbortSignal.timeout(REQUEST_TIMEOUT_MS)
 
 const isTransient = (status: number) => TRANSIENT.has(status) || status >= 500
 
@@ -91,14 +116,17 @@ export function createHttp(options: HttpOptions = {}): Http {
           throw new Error(`${what} failed after ${n + 1} attempts: ${why}`, { cause: error })
         }
         stats.retries++
-        await sleep(Math.min(MAX_DELAY_MS, baseDelay * 2 ** n))
+        const asked = error instanceof Transient ? (error.retryAfterMs ?? 0) : 0
+        await sleep(Math.min(MAX_DELAY_MS, Math.max(asked, baseDelay * 2 ** n)))
       }
     }
   }
 
   const checkStatus = (response: Response, ok: number[]) => {
     if (ok.includes(response.status)) return
-    if (isTransient(response.status)) throw new Transient(`Bad response code: ${response.status}`)
+    if (isTransient(response.status)) {
+      throw new Transient(`Bad response code: ${response.status}`, retryAfter(response))
+    }
     throw new Error(`Bad response code: ${response.status}`)
   }
 
@@ -110,7 +138,7 @@ export function createHttp(options: HttpOptions = {}): Http {
     async head(url) {
       return withRetries(`HEAD ${url}`, async () => {
         stats.requests++
-        const response = await doFetch(url, { method: 'HEAD' })
+        const response = await doFetch(url, { method: 'HEAD', signal: withTimeout() })
         if (response.status === 404)
           return { found: false, etag: null, lastModified: null, size: null }
         checkStatus(response, [200])
@@ -127,8 +155,10 @@ export function createHttp(options: HttpOptions = {}): Http {
     async range(url, offset, length, signal) {
       return withRetries(`GET ${url} bytes ${offset}+${length}`, async () => {
         stats.requests++
-        const init: RequestInit = { headers: { Range: `bytes=${offset}-${offset + length - 1}` } }
-        if (signal) init.signal = signal
+        const init: RequestInit = {
+          headers: { Range: `bytes=${offset}-${offset + length - 1}` },
+          signal: withTimeout(signal),
+        }
         const response = await doFetch(url, init)
         if (response.status === 200) {
           await response.body?.cancel()
@@ -149,7 +179,7 @@ export function createHttp(options: HttpOptions = {}): Http {
     async get(url) {
       return withRetries(`GET ${url}`, async () => {
         stats.requests++
-        const response = await doFetch(url)
+        const response = await doFetch(url, { signal: withTimeout() })
         checkStatus(response, [200])
         const data = await response.arrayBuffer()
         stats.bytes += data.byteLength

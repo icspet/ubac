@@ -1,10 +1,12 @@
 import { existsSync, mkdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
+import { regionalArchiveUrl } from '@ubac/map-engine/dem-source'
 import type { DecodedImage } from '@ubac/map-engine/slope'
 import { writeFileAtomic } from './atomic'
 import { buildTiles } from './build'
 import { cacheDirOf, createDemReader } from './dem-reader'
 import type { Http } from './http'
+import { acquireLock } from './lock'
 import {
   currentCodeHash,
   FORMAT_VERSION,
@@ -38,6 +40,8 @@ export interface RunOptions {
   regions?: Record<string, { bbox: Bbox }>
   /** Build only this z6 archive of the region, such as `6-33-22`. */
   only?: string
+  /** Zoom whose tile grid the boxes snap to. Default Zp; tests with tiny boxes pass 13. */
+  snapZoom?: number
   force?: boolean
   http: Http
   decode?: (bytes: ArrayBuffer) => Promise<DecodedImage>
@@ -66,7 +70,11 @@ export interface RunReport {
   skipped: Array<{ name: string; reason: string }>
 }
 
-/** The part of the boxes that lies inside the archive's z6 tile, as one box. */
+/**
+ * Header bounds of the archive: the one box around the built z8 tiles. With two regions in one
+ * archive it also covers the gap between them, so it is not a coverage mask. The client reads
+ * coverage from tile absence (T031); the exact boxes are in the metadata under `boxes`.
+ */
 function boundsOf(archive: Archive, boxes: readonly Bbox[]): Bbox {
   const t = tileBbox(REGION_ZOOM, archive.x, archive.y)
   const clipped = boxes
@@ -86,8 +94,6 @@ function boundsOf(archive: Archive, boxes: readonly Bbox[]): Bbox {
 }
 /** Builds each z6 archive of a region, one at a time, skipping the ones that are up to date. */
 export async function runBuild(options: RunOptions): Promise<RunReport> {
-  const { dir, http } = options
-  const log = options.log ?? (() => {})
   const table: Record<string, { bbox: Bbox }> = options.regions ?? REGIONS
   const def = table[options.region]
   if (!def) throw new Error(`Unknown region ${options.region}`)
@@ -98,7 +104,19 @@ export async function runBuild(options: RunOptions): Promise<RunReport> {
       throw new Error(`Archive ${options.only} is not part of the region ${options.region}`)
     }
   }
-  mkdirSync(dir, { recursive: true })
+  mkdirSync(options.dir, { recursive: true })
+  const release = acquireLock(options.dir)
+  try {
+    return await runLocked(options, archives)
+  } finally {
+    release()
+  }
+}
+
+async function runLocked(options: RunOptions, archives: Archive[]): Promise<RunReport> {
+  const { dir, http } = options
+  const log = options.log ?? (() => {})
+  const table: Record<string, { bbox: Bbox }> = options.regions ?? REGIONS
   const codeHash = currentCodeHash()
   const report: RunReport = { built: [], skipped: [] }
 
@@ -107,7 +125,7 @@ export async function runBuild(options: RunOptions): Promise<RunReport> {
     const path = join(dir, file)
     rmSync(`${path}.tmp`, { force: true })
     const entry = readManifest(dir).regions[archive.name]
-    const boxes = boxesOfArchive(archive, table)
+    const boxes = boxesOfArchive(archive, table, options.snapZoom)
     const decision = await shouldBuild({
       entry,
       codeHash,
@@ -124,6 +142,12 @@ export async function runBuild(options: RunOptions): Promise<RunReport> {
       continue
     }
     log(`${archive.name}: building (${decision.reason})`)
+    const own = await http.head(regionalArchiveUrl(archive.x, archive.y))
+    if (!own.found) {
+      throw new Error(
+        `${archive.name}: Mapterhorn has no archive ${regionalArchiveUrl(archive.x, archive.y)} (404). Not building this region from the planet archive alone.`,
+      )
+    }
 
     const started = performance.now()
     const requests = http.stats.requests
@@ -157,6 +181,7 @@ export async function runBuild(options: RunOptions): Promise<RunReport> {
         baseZoom: BASE_ZOOM,
         pyramidZoom: PYRAMID_ZOOM,
         codeHash,
+        boxes,
         inputs: sources,
         sources: JSON.parse(new TextDecoder().decode(attribution.data)) as unknown,
       },

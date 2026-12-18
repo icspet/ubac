@@ -1,4 +1,12 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PMTiles } from 'pmtiles'
@@ -187,13 +195,13 @@ describe('runBuild', () => {
           throw new Error('bad WebP')
         },
       }),
-    ).rejects.toThrow(/bad WebP[sS]*cache/)
+    ).rejects.toThrow(/bad WebP.*cache/)
     expect(existsSync(out())).toBe(false)
     // The tile that would not decode is gone from the cache, so the next run fetches it again.
     const left = readdirSync(join(dir, 'cache', '6-32-23', '13'), { recursive: true }).filter((f) =>
       String(f).endsWith('.tile'),
     )
-    expect(left).toHaveLength(11)
+    expect(left).toHaveLength(3)
   })
 
   it('keeps the previous archive and manifest when a rebuild fails', async () => {
@@ -248,7 +256,7 @@ describe('runBuild', () => {
   it('refuses to run while another build holds the lock, and names the lock file', async () => {
     const { run } = world()
     writeFileSync(join(dir, 'build.lock'), '1')
-    await expect(run()).rejects.toThrow(/build.lock/)
+    await expect(run()).rejects.toThrow(/build\.lock/)
     expect(existsSync(out())).toBe(false)
     expect(existsSync(join(dir, 'build.lock'))).toBe(true)
   })

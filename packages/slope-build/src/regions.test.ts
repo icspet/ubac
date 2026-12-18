@@ -6,14 +6,14 @@ import {
   baseTilesOf,
   boxesOfArchive,
   PYRAMID_ZOOM,
-  snapToZp,
-  tileXOfLon,
-  tileYOfLat,
   REGIONS,
   ringOf,
+  snapToZp,
   tileBbox,
   tileIntersects,
   tileRange,
+  tileXOfLon,
+  tileYOfLat,
 } from './regions'
 
 const names = (bbox: Bbox) => archivesOf(bbox).map((a) => a.name)
@@ -90,9 +90,15 @@ describe('regions', () => {
       expect(snapped.east).toBeGreaterThanOrEqual(bbox.east)
       expect(snapped.south).toBeLessThanOrEqual(bbox.south)
       expect(snapped.north).toBeGreaterThanOrEqual(bbox.north)
-      for (const x of [tileXOfLon(snapped.west, PYRAMID_ZOOM), tileXOfLon(snapped.east, PYRAMID_ZOOM)])
+      for (const x of [
+        tileXOfLon(snapped.west, PYRAMID_ZOOM),
+        tileXOfLon(snapped.east, PYRAMID_ZOOM),
+      ])
         expect(Math.abs(x - Math.round(x))).toBeLessThan(1e-9)
-      for (const y of [tileYOfLat(snapped.north, PYRAMID_ZOOM), tileYOfLat(snapped.south, PYRAMID_ZOOM)])
+      for (const y of [
+        tileYOfLat(snapped.north, PYRAMID_ZOOM),
+        tileYOfLat(snapped.south, PYRAMID_ZOOM),
+      ])
         expect(Math.abs(y - Math.round(y))).toBeLessThan(1e-9)
       expect(snapToZp(snapped)).toEqual(snapped)
     }

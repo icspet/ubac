@@ -85,16 +85,20 @@ export function computeCodeHash(
 }
 
 /** The files whose bytes change the classes or the archive layout. */
-const CODE_FILES = [
+export const CODE_FILES = [
   '../../map-engine/src/slope/classify.ts',
   '../../map-engine/src/slope/core.ts',
   '../../map-engine/src/slope/pad.ts',
   '../../map-engine/src/slope/slope.ts',
   '../../map-engine/src/slope/terrarium.ts',
+  '../../map-engine/src/slope/dem-source.ts',
   './build.ts',
   './class-tile.ts',
+  './dem-reader.ts',
+  './image.ts',
   './pmtiles-writer.ts',
   './png.ts',
+  './regions.ts',
   './reduce.ts',
 ]
 

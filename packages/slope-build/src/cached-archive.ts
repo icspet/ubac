@@ -19,6 +19,8 @@ export interface CachedArchive {
   /** Resolves when the archive exists (a HEAD found it), rejects with the PMTiles 404 message when not. */
   getHeader(): Promise<undefined>
   getZxy(z: number, x: number, y: number, signal?: AbortSignal): Promise<ArrayBuffer | undefined>
+  /** Deletes a tile from the disk cache so the next read fetches it again. Returns its path if it was there. */
+  evict(z: number, x: number, y: number): string | undefined
 }
 
 export interface CachedArchiveOptions {
@@ -85,6 +87,13 @@ export function createCachedArchive(options: CachedArchiveOptions): CachedArchiv
       await init()
       if (!reader) throw new Error('Bad response code: 404')
       return undefined
+    },
+
+    evict(z, x, y) {
+      const file = `${tilePath(z, x, y)}.tile`
+      if (!readIfThere(file)) return undefined
+      rmSync(file, { force: true })
+      return file
     },
 
     async getZxy(z, x, y, signal) {
