@@ -1,0 +1,76 @@
+import { describe, expect, it } from 'vitest'
+import { advance, atRest, retarget, type Spring, squash, VIEW_SWITCH_SPRING } from './spring'
+
+const FRAME = 1 / 60
+
+/** Runs whole frames until the spring rests or `seconds` of frames have passed. */
+function run(spring: Spring, seconds: number) {
+  let s = spring
+  const xs: number[] = []
+  for (let t = 0; t < seconds && !atRest(s); t += FRAME) {
+    s = advance(s, FRAME)
+    xs.push(s.x)
+  }
+  return { s, xs }
+}
+
+describe('view switcher spring', () => {
+  it('uses the stiffness and damping of the reference segmented control', () => {
+    expect(VIEW_SWITCH_SPRING).toEqual({ stiffness: 300, damping: 20 })
+  })
+
+  it('settles on the target within a second and a half', () => {
+    const { s } = run({ x: 0, v: 0, target: 100 }, 1.5)
+    expect(atRest(s)).toBe(true)
+    expect(s.x).toBe(100)
+    expect(s.v).toBe(0)
+  })
+
+  it('overshoots once, by about a tenth of the move', () => {
+    const { xs } = run({ x: 0, v: 0, target: 100 }, 2)
+    const peak = Math.max(...xs)
+    expect(peak).toBeGreaterThan(105)
+    expect(peak).toBeLessThan(115)
+  })
+
+  it('keeps position and speed when the target changes mid-flight', () => {
+    let s: Spring = { x: 0, v: 0, target: 200 }
+    for (let i = 0; i < 6; i++) s = advance(s, FRAME)
+    const turned = retarget(s, 0)
+    expect(turned.x).toBe(s.x)
+    expect(turned.v).toBe(s.v)
+    expect(turned.v).toBeGreaterThan(0)
+    // The next frame carries on from there, no jump back.
+    expect(Math.abs(advance(turned, FRAME).x - s.x)).toBeLessThan(Math.abs(s.v) * FRAME + 1)
+  })
+
+  it('treats a long stall as one 30 fps frame', () => {
+    const start: Spring = { x: 0, v: 0, target: 100 }
+    expect(advance(start, 1)).toEqual(advance(start, 1 / 30))
+  })
+
+  it('is at rest only near the target and nearly still', () => {
+    expect(atRest({ x: 100, v: 0, target: 100 })).toBe(true)
+    expect(atRest({ x: 99.5, v: 0, target: 100 })).toBe(false)
+    expect(atRest({ x: 100, v: 5, target: 100 })).toBe(false)
+  })
+})
+
+describe('squash', () => {
+  it('leaves a still highlight at its size', () => {
+    expect(squash(0)).toEqual({ x: 1, y: 1 })
+  })
+
+  it('widens and flattens with speed in either direction', () => {
+    const right = squash(140)
+    expect(right.x).toBeCloseTo(1.1, 6)
+    expect(right.y).toBeCloseTo(0.95, 6)
+    expect(squash(-140)).toEqual(right)
+  })
+
+  it('stops at 22 % wider and 11 % shorter', () => {
+    const fast = squash(10_000)
+    expect(fast.x).toBeCloseTo(1.22, 6)
+    expect(fast.y).toBeCloseTo(0.89, 6)
+  })
+})
