@@ -55,6 +55,7 @@ describe('parseClassUrl', () => {
     expect(() => parseClassUrl('pmtiles://13/4110/3021')).toThrow()
     expect(() => parseClassUrl('ubac-slope://8/256/0')).toThrow()
     expect(() => parseClassUrl('ubac-slope://5/16/11')).toThrow()
+    expect(() => parseClassUrl('ubac-slope://7/64/47')).toThrow()
   })
 })
 
@@ -150,6 +151,38 @@ describe('createClassSource', () => {
     expect(events).toEqual([])
   })
 
+  it('reads a tile above z13 from its z13 parent, which MapLibre overzooms', async () => {
+    const bytes = new ArrayBuffer(16)
+    const { source, events } = sourceWith({ [ARCHIVE]: fakeArchive({ '13/4110/3021': bytes }) })
+    expect(await source.getClassTile({ z: 15, x: 4110 * 4 + 3, y: 3021 * 4 + 1 })).toEqual({
+      coverage: 'data',
+      data: bytes,
+    })
+    expect(events).toEqual([{ tile: ANETO, coverage: 'data' }])
+  })
+
+  it('rejects a tile below Zp instead of calling it no data', async () => {
+    const { source, opened, events } = sourceWith({ [ARCHIVE]: fakeArchive() })
+    await expect(source.getClassTile({ z: 5, x: 16, y: 11 })).rejects.toThrow(/below/)
+    await expect(source.getClassTile({ z: 7, x: 64, y: 47 })).rejects.toThrow(/below/)
+    expect(opened).toEqual([])
+    expect(events).toEqual([])
+  })
+
+  it('still returns the tile when a coverage listener throws', async () => {
+    const bytes = new ArrayBuffer(4)
+    const { source, events } = sourceWith({ [ARCHIVE]: fakeArchive({ '13/4110/3021': bytes }) })
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    source.onCoverage(() => {
+      throw new Error('listener bug')
+    })
+    source.onCoverage((e) => events.push(e))
+    expect(await source.load('ubac-slope://13/4110/3021')).toBe(bytes)
+    expect(events).toHaveLength(2)
+    expect(errors).toHaveBeenCalledOnce()
+    errors.mockRestore()
+  })
+
   it('stops reporting to a listener once it unsubscribes', async () => {
     const source = createClassSource({ openArchive: () => fakeArchive() })
     const seen: CoverageEvent[] = []
@@ -191,6 +224,11 @@ describe('createClassSource on the committed fixture archive', () => {
     expect((await source.getClassTile({ z: 8, x: 128, y: 94 })).coverage).toBe('data')
     expect((await source.getClassTile({ z: 12, x: 2048, y: 1501 })).coverage).toBe('no-data')
     expect((await source.getClassTile({ z: 13, x: 4112, y: 3021 })).coverage).toBe('no-data')
+  })
+
+  it('reads a z14 tile over the Aneto as data', async () => {
+    const { source } = fixture()
+    expect((await source.getClassTile({ z: 14, x: 8221, y: 6043 })).coverage).toBe('data')
   })
 })
 

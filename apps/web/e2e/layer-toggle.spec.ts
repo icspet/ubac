@@ -32,12 +32,10 @@ test.describe('slope toggle and legend', () => {
       if (msg.type() === 'error' && !isMissingSlopeArchive(msg)) problems.push(msg.text())
     })
 
-    await page.goto('/')
+    // Aneto at z11: above Zmin, where the fixture archive (playwright.config.ts) has tiles.
+    await page.goto('/#11/42.6314/0.6563/0/60')
     await page.locator('[data-map-ready]').waitFor()
     await page.evaluate(() => {
-      // Aneto, above Zmin, where the fixture archive (playwright.config.ts) has tiles. A jump,
-      // not the URL hash: the opening flight to the Europe view would override the hash.
-      window.__ubacMap?.jumpTo({ center: [0.6563, 42.6314], zoom: 11, pitch: 60 })
       window.__slopeTiles = 0
       window.__ubacMap?.on('sourcedata', (e) => {
         if (e.sourceId === 'ubac-slope' && e.tile?.state === 'loaded') {

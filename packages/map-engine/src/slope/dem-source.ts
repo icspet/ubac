@@ -1,6 +1,7 @@
 import { PMTiles } from 'pmtiles'
 import { MAPTERHORN_PLANET } from '../sources'
 import type { DecodedImage, SlopeTileDeps, TileId } from './core'
+import { isNotFound } from './not-found'
 import { decodeTerrariumTile } from './terrarium'
 
 const TILE_SIZE = 512
@@ -126,16 +127,13 @@ export function overscaleTerrarium(
   return out
 }
 
-/** The message PMTiles' fetch source gives for an HTTP 404. */
-const isNotFound = (error: unknown) =>
-  error instanceof Error && /^Bad response code: 404$/.test(error.message)
-
 /**
  * DEM tiles for the slope layer. Up to z12 they come from `planet.pmtiles`. From z13 they come
  * from the regional Mapterhorn archive of the tile. When that archive does not exist (404 on
  * its header) or has no such tile, the z12 planet tile stands in, overscaled, with no error.
- * Any other failure (network, 5xx, a 404 on tile data) rejects so MapLibre retries the tile,
- * and the archive is opened afresh: PMTiles keeps a failed header read for good.
+ * Any other failure (network, 5xx, a 404 on tile data) rejects. MapLibre 6.22 then marks the
+ * tile errored and loads it again only on a later request for it or a source `reload()`; the
+ * archive is opened afresh for that request, because PMTiles keeps a failed header read for good.
  * One PMTiles instance per archive.
  */
 export function createDemSource(deps: DemSourceDeps) {

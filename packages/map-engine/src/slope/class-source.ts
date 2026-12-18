@@ -1,5 +1,7 @@
 import { PMTiles } from 'pmtiles'
 import type { TileId } from './core'
+import { isNotFound } from './not-found'
+import { SLOPE_PYRAMID_ZOOM } from './zooms'
 
 /** Zoom of the tile that names a region archive, `slope-6-X-Y.pmtiles` (as Mapterhorn's). */
 export const SLOPE_REGION_ZOOM = 6
@@ -42,14 +44,30 @@ export interface ClassSourceOptions {
   openArchive?: (url: string) => ClassArchive
 }
 
-/** Parses `ubac-slope://z/x/y`. Zooms below the region archive zoom have no archive. */
+/** Parses `ubac-slope://z/x/y`. The source never asks below Zp, where the archives hold nothing. */
 export function parseClassUrl(url: string): TileId {
   const m = /^ubac-slope:\/\/(\d+)\/(\d+)\/(\d+)$/.exec(url)
   if (!m) throw new Error(`Expected ubac-slope://z/x/y, got ${url}`)
   const [z, x, y] = [Number(m[1]), Number(m[2]), Number(m[3])]
   if (x >= 2 ** z || y >= 2 ** z) throw new Error(`Tile ${x}/${y} is outside zoom ${z}`)
-  if (z < SLOPE_REGION_ZOOM) throw new Error(`Zoom ${z} is below the region archives`)
+  assertInPyramid(z)
   return { z, x, y }
+}
+
+/**
+ * Below Zp the archives hold no tiles by design, so "no data" there would be a lie about
+ * coverage: such a request is a caller error and throws.
+ */
+function assertInPyramid(z: number): void {
+  if (z < SLOPE_PYRAMID_ZOOM)
+    throw new Error(`Zoom ${z} is below the class pyramid (Zp ${SLOPE_PYRAMID_ZOOM})`)
+}
+
+/** The tile of the archives that covers `tile`: itself, or its z13 parent above z13. */
+export function archiveTile(tile: TileId): TileId {
+  const shift = tile.z - SLOPE_BASE_ZOOM
+  if (shift <= 0) return tile
+  return { z: SLOPE_BASE_ZOOM, x: tile.x >> shift, y: tile.y >> shift }
 }
 
 /** URL of the region archive that holds a tile: `X = x >> (z - 6)`, `Y = y >> (z - 6)`. */
@@ -58,10 +76,6 @@ export function classArchiveUrl(baseUrl: string, { z, x, y }: TileId): string {
   const base = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`
   return `${base}slope-${SLOPE_REGION_ZOOM}-${x >> shift}-${y >> shift}.pmtiles`
 }
-
-/** The message PMTiles' fetch source gives for an HTTP 404. */
-const isNotFound = (error: unknown) =>
-  error instanceof Error && /^Bad response code: 404$/.test(error.message)
 
 /**
  * Class tiles from the precomputed `slope-6-X-Y.pmtiles` archives, one PMTiles instance per
@@ -113,11 +127,25 @@ export function createClassSource(options: ClassSourceOptions = {}) {
     }
   }
 
-  /** Reads one class tile and tells the coverage listeners what it found. */
-  async function getClassTile(tile: TileId, signal?: AbortSignal): Promise<ClassTile> {
+  /**
+   * Reads the class tile that covers `tile` (above z13, its z13 parent) and tells the coverage
+   * listeners what it found. Rejects below Zp, and on any read failure (network, 5xx, abort):
+   * a rejection says nothing about coverage and is not reported to the listeners. T031 must
+   * read a rejection as "cannot tell" and show the "No slope data here yet" message.
+   */
+  async function getClassTile(requested: TileId, signal?: AbortSignal): Promise<ClassTile> {
+    assertInPyramid(requested.z)
+    const tile = archiveTile(requested)
     const data = await read(tile, signal)
     const result: ClassTile = data ? { coverage: 'data', data } : { coverage: 'no-data' }
-    for (const listener of listeners) listener({ tile, coverage: result.coverage })
+    for (const listener of listeners) {
+      // A broken listener must not cost the map its tile.
+      try {
+        listener({ tile, coverage: result.coverage })
+      } catch (error) {
+        console.error(error)
+      }
+    }
     return result
   }
 
@@ -131,7 +159,11 @@ export function createClassSource(options: ClassSourceOptions = {}) {
       const tile = await getClassTile(parseClassUrl(url), signal)
       return tile.coverage === 'data' ? tile.data : new ArrayBuffer(0)
     },
-    /** Called with the coverage of every tile read. Returns a function that unsubscribes. */
+    /**
+     * Called with the coverage of every tile read successfully (`tile` is the archive tile, z13
+     * at most). Failed reads are not reported: see `getClassTile`. Returns a function that
+     * unsubscribes.
+     */
     onCoverage(listener: (event: CoverageEvent) => void): () => void {
       listeners.add(listener)
       return () => listeners.delete(listener)
