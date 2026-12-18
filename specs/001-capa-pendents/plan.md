@@ -17,7 +17,7 @@ Alta resolució (decisions del 2026-12-17 i 2026-12-18): el càlcul és a z13 (T
 ## Technical Context
 
 **Language/Version**: TypeScript 5.9 (strict), React 19, node 22 per a la construcció
-**Primary Dependencies**: maplibre-gl 6, pmtiles 4, i `sharp` (nova; devDependency només de `packages/slope-build`, mai de `apps/web` ni de `map-engine`). `sharp` descodifica el WebP Terrarium de Mapterhorn a node i serveix de `decodeImage` per a `dem-source`. Criteri: descodificar WebP sense navegador, amb binaris precompilats per a Windows, Linux i macOS, sense compilar res. Alternativa: `@jsquash/webp` (wasm només de WebP), que evita el binari natiu i l'entrada a `onlyBuiltDependencies` de pnpm, però és més lenta; T022 tria amb una mesura de temps sobre una tessel·la i ho diu al PR. El PNG de paleta de 4 bits i el PNG RGBA (`encodePng` per a `dem-source`) s'escriuen amb `node:zlib`; l'escriptor PMTiles és propi (T023, es comprova llegint-lo amb `pmtiles`).
+**Primary Dependencies**: maplibre-gl 6, pmtiles 4, i `@jsquash/webp` (nova; devDependency només de `packages/slope-build`, mai de `apps/web` ni de `map-engine`). `@jsquash/webp` descodifica el WebP Terrarium de Mapterhorn a node (wasm de 138 KB, sense binari natiu ni entrada a `onlyBuiltDependencies`) i serveix de `decodeImage` per a `dem-source`. T022 l'ha triat contra `sharp` amb una mesura sobre la tessel·la 13/4110/3021: mediana de 5,4 ms contra 10,6 ms en 15 descodificacions, mateixos bytes RGBA. El PNG de paleta de 4 bits i el PNG RGBA (`encodePng` per a `dem-source`) s'escriuen amb `node:zlib`; l'escriptor PMTiles és propi (T023, es comprova llegint-lo amb `pmtiles`).
 **Storage**: localStorage per a l'estat de capes; arxius PMTiles de classes (una carpeta local, més tard R2)
 **Testing**: Vitest (càlcul pur i pipeline, sense xarxa), Playwright (e2e, visual, rendiment) amb l'arxiu de prova
 **Target Platform**: navegadors moderns d'escriptori i mòbil (WebGL2); la construcció corre al portàtil
@@ -98,4 +98,4 @@ Fins que no arribi T033, el camí de càlcul antic continua al repositori però 
 
 ## Complexity Tracking
 
-Dues peces noves, totes dues només per a la construcció. 1) `sharp`, devDependency només de `packages/slope-build`: descodifica WebP a node (criteri i alternativa wasm `@jsquash/webp` a Technical Context; T022 tria i ho justifica al PR). 2) L'escriptor PMTiles propi (T023): el paquet `pmtiles` només llegeix, i les eines de Go o Python trencarien FR-015 (només node). Cap altra desviació de la constitució.
+Dues peces noves, totes dues només per a la construcció. 1) `@jsquash/webp`, devDependency només de `packages/slope-build`: descodifica WebP a node (T022 el tria contra `sharp` amb la mesura de Technical Context i ho justifica al PR). 2) L'escriptor PMTiles propi (T023): el paquet `pmtiles` només llegeix, i les eines de Go o Python trencarien FR-015 (només node). Cap altra desviació de la constitució.
