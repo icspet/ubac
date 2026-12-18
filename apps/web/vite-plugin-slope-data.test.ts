@@ -70,6 +70,9 @@ describe('archivePath', () => {
       '/slope-data/a.pmtiles:stream',
       '/slope-data/%E0%A4%A.pmtiles',
       '/slope-data/C:%5Cx.pmtiles',
+      '/slope-data/x.pmtiles%00',
+      '/slope-data/%00x.pmtiles',
+      '/slope-data/%5c%5chost%5cshare%5cx.pmtiles',
     ]) {
       expect(archivePath(dir, url), url).toBeNull()
     }

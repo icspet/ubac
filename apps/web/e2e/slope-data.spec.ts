@@ -1,4 +1,14 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readlinkSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
+import { get } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -42,6 +52,27 @@ test.describe('slope data on the preview server', () => {
   })
 })
 
+/** Whether this process still holds `path` open: the dev and preview servers below run in it. */
+function heldOpen(path: string, spare: string): boolean {
+  if (process.platform === 'linux') {
+    return readdirSync('/proc/self/fd').some((fd) => {
+      try {
+        return readlinkSync(`/proc/self/fd/${fd}`) === path
+      } catch {
+        return false
+      }
+    })
+  }
+  // On Windows a rename over an open file fails, as the final rename of slope-build does.
+  try {
+    writeFileSync(spare, 'new')
+    renameSync(spare, path)
+    return false
+  } catch {
+    return true
+  }
+}
+
 // A tiny archive generated here, so these checks do not depend on the fixture.
 for (const mode of ['dev', 'preview'] as const) {
   test.describe(`slope data on the ${mode} server`, () => {
@@ -49,13 +80,14 @@ for (const mode of ['dev', 'preview'] as const) {
 
     const bytes = Uint8Array.from({ length: 1000 }, (_, i) => i % 251)
     let root: string
+    let dir: string
     let baseUrl: string
     let close: () => Promise<void>
 
     test.beforeAll(async () => {
       // root/slope is served; root/outside.pmtiles must stay out of reach.
       root = mkdtempSync(join(tmpdir(), 'ubac-slope-'))
-      const dir = join(root, 'slope')
+      dir = join(root, 'slope')
       mkdirSync(dir)
       writeFileSync(join(dir, 'slope-6-1-2.pmtiles'), bytes)
       writeFileSync(join(root, 'outside.pmtiles'), 'outside')
@@ -117,6 +149,34 @@ for (const mode of ['dev', 'preview'] as const) {
       expect(response.status()).toBe(200)
       expect(response.headers()['accept-ranges']).toBe('bytes')
       expect((await response.body()).length).toBe(1000)
+    })
+
+    test('answers HEAD with the length and no body', async ({ request }) => {
+      const response = await request.head(`${baseUrl}/slope-data/slope-6-1-2.pmtiles`, {
+        headers: { Range: 'bytes=10-19' },
+      })
+      expect(response.status()).toBe(206)
+      expect(response.headers()['content-length']).toBe('10')
+      expect((await response.body()).length).toBe(0)
+    })
+
+    test('closes the archive when the client aborts mid-body', async () => {
+      // Large enough that the body is still streaming when the client goes away.
+      const archive = join(dir, 'slope-6-9-9.pmtiles')
+      writeFileSync(archive, Buffer.alloc(32 * 1024 * 1024))
+      await new Promise<void>((done, fail) => {
+        const req = get(`${baseUrl}/slope-data/slope-6-9-9.pmtiles`, (res) => {
+          res.once('data', () => {
+            req.destroy()
+            done()
+          })
+        })
+        req.on('error', (error) => {
+          if (!req.destroyed) fail(error)
+        })
+      })
+      const spare = join(root, 'spare.pmtiles')
+      await expect.poll(() => heldOpen(archive, spare), { timeout: 5_000 }).toBe(false)
     })
 
     test('answers 404 for a missing archive and for a file outside the folder', async ({
