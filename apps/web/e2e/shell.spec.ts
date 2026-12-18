@@ -1,5 +1,17 @@
 import { fileURLToPath } from 'node:url'
-import { expect, test } from '@playwright/test'
+import { expect, type Page, test } from '@playwright/test'
+
+const MIN_ZOOM = 5
+
+function mapZoom(page: Page): Promise<number> {
+  return page.evaluate(() => window.__ubacMap?.getZoom() ?? Number.NaN)
+}
+
+/** Zoom level written in the `#zoom/lat/lng` hash that MapLibre keeps in sync. */
+async function hashZoom(page: Page): Promise<number> {
+  const hash = await page.evaluate(() => window.location.hash)
+  return Number(/^#([\d.]+)\//.exec(hash)?.[1])
+}
 
 test.describe('app shell', () => {
   test('loads the map without script errors', async ({ page }) => {
@@ -17,6 +29,39 @@ test.describe('app shell', () => {
     await page.goto('/')
     await page.getByRole('radio', { name: 'Pyrenees' }).check({ force: true })
     await expect(page.getByRole('radio', { name: 'Pyrenees' })).toBeChecked()
+  })
+
+  test('stops zooming out at the minimum zoom', async ({ page }) => {
+    await page.goto('/')
+    await page.locator('[data-map-ready]').waitFor()
+    // Scroll-wheel zoom out over the map, much further than the minimum allows.
+    const box = await page.getByRole('region', { name: '3D map' }).boundingBox()
+    if (!box) throw new Error('map region has no box')
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    for (let i = 0; i < 20; i++) await page.mouse.wheel(0, 600)
+    await expect.poll(() => mapZoom(page)).toBeCloseTo(MIN_ZOOM, 5)
+    // And through the API, as a keyboard or pinch gesture would.
+    await page.evaluate(() => window.__ubacMap?.jumpTo({ zoom: 1 }))
+    expect(await mapZoom(page)).toBeCloseTo(MIN_ZOOM, 5)
+  })
+
+  test('clamps a deep link below the minimum zoom', async ({ page }) => {
+    await page.goto('/#2/0/0')
+    await page.locator('[data-map-ready]').waitFor()
+    expect(await mapZoom(page)).toBeCloseTo(MIN_ZOOM, 5)
+    await expect.poll(() => hashZoom(page)).toBeCloseTo(MIN_ZOOM, 2)
+    // The link keeps its place: the opening view does not fly back to Europe.
+    await page.waitForTimeout(3000)
+    const center = await page.evaluate(() => window.__ubacMap?.getCenter().toArray())
+    expect(center?.[0]).toBeCloseTo(0, 1)
+    expect(center?.[1]).toBeCloseTo(0, 1)
+  })
+
+  test('keeps a deep link above the minimum zoom', async ({ page }) => {
+    await page.goto('/#10/42.6/1.5')
+    await page.locator('[data-map-ready]').waitFor()
+    await page.waitForTimeout(3000)
+    expect(await mapZoom(page)).toBeCloseTo(10, 5)
   })
 
   test('chrome matches the visual baseline', async ({ page }) => {
