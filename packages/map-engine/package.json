@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./slope": "./src/slope/index.ts"
   },
   "scripts": {
     "typecheck": "tsc -p .",
@@ -18,6 +19,7 @@
     "maplibre-gl": "^6.0.0"
   },
   "devDependencies": {
+    "@types/node": "^22.20.8",
     "maplibre-gl": "^6.22.0",
     "vitest": "^5.1.2"
   }
