@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import { expect, type Page, test } from '@playwright/test'
 import { isMissingSlopeArchive, realErrors } from './known-errors'
 
@@ -168,5 +169,84 @@ test.describe('slope layer', () => {
     ).toContain(404)
     expect(realErrors(await page.evaluate(() => window.__mapErrors))).toEqual([])
     expect(realErrors(problems)).toEqual([])
+  })
+})
+
+/** Centre of a z13 tile, so a test view can keep its corners inside the tiles of the fixture. */
+function tileCentre(x: number, y: number): [number, number] {
+  const n = 2 ** 13
+  const lng = ((x + 0.5) / n) * 360 - 180
+  const lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * (y + 0.5)) / n))) * 180) / Math.PI
+  return [lng, lat]
+}
+
+// The fixture holds 13/4109 to 4111/3021 around the Aneto and the all-flat 13/4097/3002 in
+// Tarbes, with no z13 neighbours. At z14 a z13 tile is 1024 px wide and at z15 2048 px, so the
+// views below keep all five points inside those tiles on desktop (1440x900) and mobile.
+const ANETO_TILE = tileCentre(4110, 3021)
+const TARBES_TILE = tileCentre(4097, 3002)
+
+test.describe('coverage message', () => {
+  const message = (page: Page) => page.getByText('No slope data here yet')
+  const legend = (page: Page) => page.getByRole('region', { name: 'Slope legend' })
+
+  /** Opens the app with the layer on, then jumps to a view and waits for its coverage check. */
+  async function viewAt(page: Page, center: [number, number], zoom: number, coverage: string) {
+    await page.evaluate(
+      ([c, z]) => window.__ubacMap?.jumpTo({ center: c, zoom: z, pitch: 0, bearing: 0 }),
+      [center, zoom] as const,
+    )
+    await expect(legend(page)).toHaveAttribute('data-coverage', coverage, { timeout: 30_000 })
+  }
+
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/')
+    await page.locator('[data-map-ready]').waitFor()
+    await page.getByRole('button', { name: 'Slope' }).click()
+    await expect(legend(page)).toBeVisible()
+  })
+
+  test('does not show inside coverage, at the Aneto', async ({ page }) => {
+    const { problems } = watch(page)
+    await viewAt(page, ANETO_TILE, 14, 'covered')
+    await expect(message(page)).toHaveCount(0)
+    expect(realErrors(problems)).toEqual([])
+  })
+
+  test('shows outside coverage, in Chamonix, and the layer paints nothing', async ({ page }) => {
+    const { problems } = watch(page)
+    await showSlope(page)
+    await jumpAndWaitForTiles(page, CHAMONIX, 12)
+    await expect(legend(page)).toHaveAttribute('data-coverage', 'outside', { timeout: 30_000 })
+    await expect(message(page)).toBeVisible()
+    expect(realErrors(await page.evaluate(() => window.__mapErrors))).toEqual([])
+    expect(realErrors(problems)).toEqual([])
+  })
+
+  test('shows when a corner of the view is outside the fixture tiles', async ({ page }) => {
+    // At z13 the view is wider and taller than the Aneto tile, and the rows above and below
+    // are not in the fixture: the centre has data, the corners do not.
+    await viewAt(page, ANETO_TILE, 13, 'outside')
+    await expect(message(page)).toBeVisible()
+    // One move back inside clears it: the check above could not pass by accident.
+    await viewAt(page, ANETO_TILE, 14, 'covered')
+    await expect(message(page)).toHaveCount(0)
+  })
+
+  test('does not show on the all-flat Tarbes tile: no slope is not no data', async ({ page }) => {
+    await viewAt(page, TARBES_TILE, 15, 'covered')
+    await expect(message(page)).toHaveCount(0)
+  })
+
+  test('does not show below Zmin, where the layer is hidden', async ({ page }) => {
+    await viewAt(page, CHAMONIX, 9, 'zoomed-out')
+    await expect(message(page)).toHaveCount(0)
+  })
+
+  test('message matches the visual baseline', async ({ page }) => {
+    await viewAt(page, CHAMONIX, 12, 'outside')
+    await expect(legend(page)).toHaveScreenshot('coverage-message.png', {
+      stylePath: fileURLToPath(new URL('./screenshot.css', import.meta.url)),
+    })
   })
 })
