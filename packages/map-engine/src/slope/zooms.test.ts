@@ -3,7 +3,7 @@ import * as engine from '../index'
 import * as slope from './index'
 import { SLOPE_MIN_ZOOM, SLOPE_PYRAMID_ZOOM } from './zooms'
 
-describe('slope zooms (T026, pending Alex confirmation)', () => {
+describe('slope zooms (T026, confirmed by Alex on 2026-12-18)', () => {
   it('shows the layer from z10 and reads class tiles from z8', () => {
     expect(SLOPE_MIN_ZOOM).toBe(10)
     expect(SLOPE_PYRAMID_ZOOM).toBe(8)

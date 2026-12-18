@@ -1,6 +1,6 @@
 /**
  * Zooms of the precomputed slope layer, decided in T026 (`specs/001-capa-pendents/validation.md`).
- * PENDING ALEX CONFIRMATION: both values are the T026 recommendation until Alex confirms them.
+ * Confirmed by Alex on 2026-12-18.
  */
 
 /**
