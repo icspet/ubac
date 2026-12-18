@@ -100,6 +100,17 @@ describe('slopeTilePng', () => {
     expect(encoded[0]?.width).toBe(SIZE)
   })
 
+  it('names the tile and the decoder error when the centre tile cannot be decoded', async () => {
+    const { deps } = fakeDeps(rampTile(0))
+    deps.decodeImage = async () => {
+      throw new Error('The source image could not be decoded.')
+    }
+    // The worker passes only error.message across, so the cause must be in the message.
+    await expect(slopeTilePng({ z: 8, x: 128, y: 94 }, deps)).rejects.toThrow(
+      'Could not decode tile 8/128/94: The source image could not be decoded.',
+    )
+  })
+
   it('still classifies slope on the clamped polar row', async () => {
     const z = 20
     const cell = metersPerPixel(85.0511, z)

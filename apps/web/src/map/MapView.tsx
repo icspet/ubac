@@ -1,5 +1,6 @@
 import {
   baseStyle,
+  MAP_MIN_ZOOM,
   registerProtocols,
   setSlopeVisible,
   type ViewName,
@@ -7,6 +8,7 @@ import {
 } from '@ubac/map-engine'
 import { Map as MapLibreMap, NavigationControl } from 'maplibre-gl'
 import { useEffect, useRef } from 'react'
+import { clampLocationHash, removeKeepingHash } from './hash'
 import { configureWorker } from './worker'
 
 interface Props {
@@ -35,10 +37,15 @@ export function MapView({ view, slope, onMap }: Props) {
     if (!container.current) return
     configureWorker()
     registerProtocols({ slopeBaseUrl: import.meta.env.VITE_SLOPE_BASE_URL })
+    // Registered before the map so it runs before MapLibre's own hashchange listener.
+    clampLocationHash()
+    const onHashChange = () => clampLocationHash()
+    window.addEventListener('hashchange', onHashChange)
     const instance = new MapLibreMap({
       container: container.current,
       style: baseStyle(),
       ...views.europe,
+      minZoom: MAP_MIN_ZOOM,
       maxPitch: 80,
       attributionControl: { compact: true },
       hash: true,
@@ -59,14 +66,20 @@ export function MapView({ view, slope, onMap }: Props) {
     window.__ubacMap = instance
     onMapRef.current?.(instance)
     return () => {
+      window.removeEventListener('hashchange', onHashChange)
       styleReady.current = false
       onMapRef.current?.(null)
-      instance.remove()
+      removeKeepingHash(instance)
       map.current = null
     }
   }, [])
 
+  // Fly only when the user picks another view. On mount the map already starts at the
+  // default view, or at the `#zoom/lat/lng` deep link, which a fly would override.
+  const shownView = useRef(view)
   useEffect(() => {
+    if (view === shownView.current) return
+    shownView.current = view
     map.current?.flyTo({ ...views[view], duration: 2400, essential: true })
   }, [view])
 

@@ -1017,3 +1017,101 @@ Les proporcions són més baixes que abans perquè les z8 senceres inclouen més
 | Val d'Aran, Vielha, ±10 px | 0 | 0 | 441/0/0/0/0 |
 
 El punt del Montsec és al sud de l'antiga vora de la caixa (42,2 N) i només es construeix des de l'ajust a z8: té tessel·les de classe, amb 72 píxels de 40° o més entre els 6.561 de la finestra, i no és transparent. Els altres punts no canvien.
+
+# T026: zoom mínima de la capa (Zmin) i zoom base de la piràmide (Zp)
+
+Executat el 2026-12-18 amb `pnpm --filter @ubac/web validate:zmin-pyramid` sobre els arxius construïts a `C:/Users/aljua/ubac-data/slope` (segona construcció de T025, caixes ajustades a z8), sense reconstruir res. Codi: `apps/web/validation/zmin-pyramid.validation.ts` i `packages/slope-build/src/overpaint.ts` (amb tests unitaris).
+
+## Decisió de l'Alex, 2026-12-18
+
+**Zmin = 10 i Zp = 8**, la recomanació d'aquesta mesura, confirmada per l'Alex el 2026-12-18. Constants a `packages/map-engine/src/slope/zooms.ts` (`SLOPE_MIN_ZOOM`, `SLOPE_PYRAMID_ZOOM`), on les llegiran T029 (la capa i la font) i T017 (la llegenda). No s'ha tocat cap arxiu ni `PYRAMID_ZOOM`.
+
+- **Zmin = 10.** És el nivell més baix on l'àrea de 45° o més pintada queda per sota de 4 vegades la real en els quatre blocs d'alta muntanya (2,7 a 3,8 vegades) i en el conjunt dels set arxius (3,1). A z9 ja és de 4,0 a 6,3 vegades als blocs i a z8 de 5,5 a 10,2: el llindar de 4 vegades de la decisió 11 no es compleix a z8, i la regla "Zmin = 8 si z8 queda per sota de 4" no s'aplica. Excepció: als arxius sencers amb molta terra plana, on el 45+ és escàs i escampat, z10 passa de 4 vegades en quatre dels set. Els dos arxius sencers dels Pirineus queden a 4,3 i 4,4 (`6-31-23` 4,41, `6-32-23` 4,26), i els dos de la vora dels Alps a 4,7 i 5,5 (`6-34-23` 4,70, `6-32-22` 5,46). Zmin = 11 queda per sota de 3 vegades a tot arreu (1,9 a 2,8) i és l'alternativa si l'Alex prefereix la fidelitat a veure el massís sencer. La sobrepintada va en la direcció conservadora (mai amaga una cara dreta), i la llegenda ja diu que el terreny dret es pot veure més gran.
+- **Zp = 8.** z8 i z9 junts fan 9,3 MB dels 900,7 MB dels set arxius (1,0 %; de 0,85 a 2,8 % per arxiu, més on hi ha més terra plana, que comprimeix millor a z13). Deixen baixar Zmin a 9 o 8 més endavant sense reconstruir (Zmin és una constant del client). Baixar a z7 o z6 no val la pena: no es mostrarien (Zmin 10) i pintarien de 7 a 21 vegades l'àrea 45+. Pujar Zp a 10 estalviaria aquests 9,3 MB i obligaria a reconstruir els arxius (uns 55 min, el que va trigar la segona construcció de T025 amb la memòria cau de disc plena), la fixture (`pnpm slope:fixture`) i el test que en fixa les zooms. Possible avantatge no mesurat: en una vista 3D inclinada MapLibre demana tessel·les de zoom més baixa per al terreny llunyà, fins a la `minzoom` de la font.
+
+Què veuria l'usuari, amb el `minZoom` 5 del mapa: de z5 a z9,99 la capa no es pinta i la llegenda diu "Zoom in to see slope". A z10 (un píxel de tessel·la fa uns 55 m a 45° N) cada píxel mostra la classe més dreta dels uns 64 píxels z13 que conté, i el 45+ ocupa unes 3 vegades la seva àrea real. A z11 unes 2 vegades, a z12 unes 1,4, i de z13 en amunt l'àrea és la real. MapLibre arrodoneix la zoom per triar la tessel·la ràster, així que de z10 a z10,5 es veu el nivell z10.
+
+## Mètode
+
+Sobrepintada d'una classe a un nivell: l'àrea pintada d'aquella classe o més dreta (30+, 35+, 40+, 45+) sobre la mateixa àrea a z13. Un píxel de z13 − k cobreix 4^k píxels z13, i com que el bloc és el mateix a tots els nivells la ràtio és exacta, sense correcció de Mercator. Es compta "o més dreta" perquè una classe exacta pot perdre àrea en pujar, tapada per una de més dreta; el que importa és quanta àrea es veu almenys així de dreta. Cada bloc és una tessel·la z8 sencera (1.024 tessel·les z13, totes construïdes). z7 i z6 no són als arxius: es calculen aquí a partir del bloc z8 amb el `reduceTile` de la construcció, comptant només la seva petjada.
+
+## Per bloc z8 (sobrepintada contra z13; * = calculat, no és a l'arxiu)
+
+| Bloc | Àrea 30+ / 35+ / 40+ / 45+ a z13 |
+| --- | --- |
+| Aneto, 8/128/94 (`6-32-23`) | 33,2 / 19,1 / 9,6 / 5,1 % |
+| Pic du Midi d'Ossau, 8/127/94 (`6-31-23`) | 20,3 / 10,7 / 5,1 / 2,7 % |
+| Mont Blanc, 8/132/91 (`6-33-22`) | 33,4 / 21,6 / 12,1 / 7,0 % |
+| Matterhorn, 8/133/91 (`6-33-22`) | 36,8 / 25,4 / 15,0 / 8,9 % |
+
+Sobrepintada de 45+:
+
+| Zoom | Aneto | Ossau | Mont Blanc | Matterhorn |
+| --- | --- | --- | --- | --- |
+| z12 | 1,45 | 1,45 | 1,36 | 1,33 |
+| z11 | 2,27 | 2,28 | 1,98 | 1,89 |
+| z10 | 3,67 | 3,77 | 2,98 | 2,74 |
+| z9 | 5,97 | 6,31 | 4,57 | 3,97 |
+| z8 | 9,35 | 10,22 | 6,85 | 5,50 |
+| z7* | 13,42 | 15,38 | 9,51 | 6,95 |
+| z6* | 17,06 | 21,21 | 11,83 | 7,96 |
+
+Per classe, Aneto i Mont Blanc (30+ / 35+ / 40+ / 45+):
+
+| Zoom | Aneto | Mont Blanc |
+| --- | --- | --- |
+| z12 | 1,17 / 1,26 / 1,36 / 1,45 | 1,15 / 1,21 / 1,29 / 1,36 |
+| z11 | 1,44 / 1,67 / 1,98 / 2,27 | 1,39 / 1,55 / 1,77 / 1,98 |
+| z10 | 1,79 / 2,28 / 2,98 / 3,67 | 1,70 / 2,04 / 2,52 / 2,98 |
+| z9 | 2,21 / 3,08 / 4,47 / 5,97 | 2,05 / 2,66 / 3,62 / 4,57 |
+| z8 | 2,60 / 3,98 / 6,40 / 9,35 | 2,38 / 3,33 / 5,00 / 6,85 |
+
+Ossau: z10 2,02 / 2,55 / 3,27 / 3,77, z8 3,32 / 4,94 / 7,68 / 10,22. Matterhorn: z10 1,51 / 1,79 / 2,24 / 2,74, z8 1,93 / 2,61 / 3,87 / 5,50. La sobrepintada creix com més rara i estreta és la classe: on el 45+ és escàs (Ossau, 2,7 %) es veu més gran que on és abundant (Matterhorn, 8,9 %). El model de `research-hires.md` (1,7 a z12, 3,1 a 3,6 a z10) quadra amb la mesura a z10 i és una mica alt a z12 (1,33 a 1,45).
+
+Mida per nivell dins el bloc (KB, suma de les tessel·les):
+
+| Bloc | z13 | z12 | z11 | z10 | z9 | z8 | z8 + z9 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Aneto | 25.841 | 8.982 | 2.902 | 888 | 246 | 59 | 0,78 % |
+| Ossau | 16.958 | 6.093 | 2.058 | 667 | 201 | 55 | 0,98 % |
+| Mont Blanc | 25.633 | 8.780 | 2.788 | 837 | 231 | 57 | 0,75 % |
+| Matterhorn | 25.070 | 8.340 | 2.514 | 711 | 182 | 40 | 0,60 % |
+
+## Per arxiu sencer (tots els blocs z8 construïts)
+
+Mida per nivell (MB, suma lògica; les tessel·les idèntiques es desen una vegada, per això la suma supera el fitxer):
+
+| Arxiu | Fitxer | z13 | z12 | z11 | z10 | z9 | z8 | z8 + z9 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `6-31-23` | 50,3 | 32,1 | 12,0 | 4,3 | 1,5 | 0,5 | 0,2 | 1,28 % |
+| `6-32-23` | 106,9 | 69,0 | 25,3 | 8,8 | 3,0 | 1,0 | 0,3 | 1,20 % |
+| `6-32-22` | 10,2 | 6,1 | 2,5 | 1,1 | 0,5 | 0,2 | 0,1 | 2,82 % |
+| `6-33-22` | 327,3 | 218,3 | 75,1 | 24,0 | 7,4 | 2,2 | 0,6 | 0,85 % |
+| `6-33-23` | 113,5 | 74,3 | 26,8 | 9,1 | 3,0 | 0,9 | 0,3 | 1,04 % |
+| `6-34-22` | 265,6 | 175,0 | 61,7 | 20,4 | 6,6 | 2,0 | 0,6 | 0,98 % |
+| `6-34-23` | 26,9 | 17,2 | 6,9 | 2,7 | 1,0 | 0,4 | 0,1 | 1,91 % |
+| Total | 900,7 | 592,0 | 210,3 | 70,4 | 22,9 | 7,2 | 2,1 | 1,04 % |
+
+z7 i z6 afegirien 5 tessel·les per arxiu, unes 0,3 MB: la mida no decideix Zp, la decideix la fidelitat.
+
+Sobrepintada de 45+ per arxiu (la validació imprimeix també 30+, 35+ i 40+):
+
+| Arxiu | z12 | z11 | z10 | z9 | z8 |
+| --- | --- | --- | --- | --- | --- |
+| `6-31-23` | 1,50 | 2,50 | 4,41 | 7,99 | 14,28 |
+| `6-32-23` | 1,50 | 2,47 | 4,26 | 7,50 | 13,02 |
+| `6-32-22` | 1,58 | 2,81 | 5,46 | 11,41 | 25,13 |
+| `6-33-22` | 1,35 | 1,95 | 2,90 | 4,35 | 6,40 |
+| `6-33-23` | 1,39 | 2,10 | 3,34 | 5,49 | 9,07 |
+| `6-34-22` | 1,35 | 1,97 | 2,99 | 4,66 | 7,23 |
+| `6-34-23` | 1,43 | 2,42 | 4,70 | 10,05 | 22,15 |
+| Tots junts | 1,37 | 2,03 | 3,12 | 4,92 | 7,72 |
+
+Tots junts, per classe (30+ / 35+ / 40+ / 45+): z12 1,17 / 1,23 / 1,30 / 1,37; z11 1,44 / 1,60 / 1,83 / 2,03; z10 1,83 / 2,17 / 2,67 / 3,12; z9 2,36 / 3,00 / 3,98 / 4,92; z8 3,02 / 4,06 / 5,85 / 7,72.
+
+## Límits
+
+- Sobrepintada d'àrea, no d'aspecte: no diu on es pinta de més (vores de cares, cingles aïllats). No s'ha mirat a la pantalla.
+- Els arxius sencers inclouen planes i mar, on un píxel dret aïllat es fa gran; per això hi pinta més que als blocs de muntanya.
+- Les tessel·les sobreescalades del planeta (T025) entren al compte com les altres.
+- Que una vista inclinada demani nivells per sota de la zoom del mapa no s'ha comprovat aquí.

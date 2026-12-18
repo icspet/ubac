@@ -156,17 +156,25 @@ export async function slopeTilePng(
   const t0 = performance.now()
   // Neighbours that share bytes (low zoom) are decoded once.
   const decoded = new Map<ArrayBuffer, Promise<DecodedImage | undefined>>()
+  let centreError: unknown
   const decode = (b: ArrayBuffer | undefined) => {
     if (!b) return undefined
     let image = decoded.get(b)
     if (!image) {
-      image = deps.decodeImage(b).catch(() => undefined)
+      image = deps.decodeImage(b).catch((error: unknown) => {
+        if (b === bytes) centreError = error
+        return undefined
+      })
       decoded.set(b, image)
     }
     return image
   }
   const [centre, ...around] = await Promise.all([decode(bytes), ...neighbourBytes.map(decode)])
-  if (!centre) throw new Error(`Could not decode tile ${tileKey(tile)}`)
+  if (!centre) {
+    // The worker passes only the message across, so the cause goes in the message.
+    const cause = centreError instanceof Error ? `: ${centreError.message}` : ''
+    throw new Error(`Could not decode tile ${tileKey(tile)}${cause}`)
+  }
   const { data, width, height } = centre
   signal?.throwIfAborted()
   const t1 = performance.now()

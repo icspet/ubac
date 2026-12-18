@@ -14,7 +14,8 @@
     "validate:hires": "vitest run --config vitest.validation.config.ts hires --silent=false",
     "validate:scan": "vitest run --config vitest.validation.config.ts scan-points --silent=false",
     "validate:zc": "vitest run --config vitest.validation.config.ts zc --silent=false",
-    "validate:zmin": "vitest run --config vitest.validation.config.ts zmin --silent=false"
+    "validate:zmin": "vitest run --config vitest.validation.config.ts zmin.validation --silent=false",
+    "validate:zmin-pyramid": "vitest run --config vitest.validation.config.ts zmin-pyramid --silent=false"
   },
   "dependencies": {
     "@fontsource/atkinson-hyperlegible-mono": "^5.3.1",
