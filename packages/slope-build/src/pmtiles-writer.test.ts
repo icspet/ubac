@@ -184,6 +184,15 @@ describe('deduplication and run-length', () => {
     expect(await bytesOf(archive, 8, 5, 0)).toEqual([9, 9])
   })
 
+  it('throws when two different tiles get the same hash', () => {
+    const tiles = [tile(3, 0, 0, [1]), tile(3, 1, 0, [2])]
+    expect(() => writePmtiles(tiles, { hash: () => 'same' })).toThrow(/same hash/)
+    expect(
+      header(writePmtiles([tile(3, 0, 0, [1]), tile(3, 1, 0, [1])], { hash: () => 'same' }))
+        .numTileContents,
+    ).toBe(1)
+  })
+
   it('does not merge a run across a gap in the ids', async () => {
     const tiles = [tile(3, 0, 0, [7]), tile(3, 7, 7, [7])]
     const bytes = writePmtiles(tiles)

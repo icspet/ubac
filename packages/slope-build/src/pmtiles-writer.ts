@@ -26,6 +26,8 @@ export interface PmtilesOptions {
   bounds?: { west: number; south: number; east: number; north: number }
   /** Default: the middle of the bounds at the minimum zoom. */
   center?: { lon: number; lat: number; zoom: number }
+  /** Key that groups tiles with equal bytes. Default: sha-256. Tests pass a weak one to force a collision. */
+  hash?: (data: Uint8Array) => string
 }
 
 interface Entry {
@@ -154,7 +156,8 @@ export function writePmtiles(
   list.sort((a, b) => a.id - b.id)
 
   const entries: Entry[] = []
-  const stored = new Map<string, { offset: number; length: number }>()
+  const stored = new Map<string, { offset: number; length: number; data: Uint8Array }>()
+  const hashOf = options.hash ?? ((d: Uint8Array) => createHash('sha256').update(d).digest('hex'))
   const data: Uint8Array[] = []
   let dataLength = 0
   let minZoom = MAX_ZOOM
@@ -174,14 +177,17 @@ export function writePmtiles(
     north = Math.max(north, latOf(tile.y, tile.z))
     south = Math.min(south, latOf(tile.y + 1, tile.z))
 
-    const key = createHash('sha256').update(tile.data).digest('hex')
+    const key = hashOf(tile.data)
     let place = stored.get(key)
     if (!place) {
-      place = { offset: dataLength, length: tile.data.length }
+      place = { offset: dataLength, length: tile.data.length, data: tile.data }
       stored.set(key, place)
       data.push(tile.data)
       dataLength += tile.data.length
-    }
+    } else if (
+      !Buffer.from(place.data.buffer, place.data.byteOffset, place.data.length).equals(tile.data)
+    )
+      throw new Error(`Tile ${tile.z}/${tile.x}/${tile.y} has the same hash as other bytes`)
     const last = entries[entries.length - 1]
     if (last && last.offset === place.offset && id === last.tileId + last.runLength)
       last.runLength++
