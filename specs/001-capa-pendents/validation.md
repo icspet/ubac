@@ -928,6 +928,11 @@ Els sis arxius z6 dels Alps es van construir tots, en una sola execució de 43 m
 | Arxiu | Mida | Tessel·les (z13) | Peticions | Baixada | Temps |
 | --- | --- | --- | --- | --- | --- |
 | `slope-6-32-22.pmtiles` | 2,2 MB | 438 (291) | 4 | 0,1 MB | 15 s |
+
+Nota: la fila de `6-32-22` (4 peticions, 0,1 MB) i els totals d'aquesta taula, presentats com una sola execució, venen d'una memòria cau en part escalfada per l'execució anterior dels Alps, que vaig interrompre en veure que sobreescrivia `6-32-23`. Les xifres de baixada d'aquesta taula són per tant un mínim, no una baixada en fred.
+
+| Arxiu | Mida | Tessel·les (z13) | Peticions | Baixada | Temps |
+| --- | --- | --- | --- | --- | --- |
 | `slope-6-32-23.pmtiles` | 68,5 MB | ja construït amb els Pirineus | | | |
 | `slope-6-33-22.pmtiles` | 328,1 MB | 16.632 (12.416) | 12.585 | 1.425,6 MB | 985 s |
 | `slope-6-33-23.pmtiles` | 110,7 MB | 7.200 (5.376) | 5.297 | 491,8 MB | 390 s |
@@ -969,3 +974,46 @@ La primera versió demanava zero píxels dretes a la finestra de Puigcerdà; hi 
 ## Límits
 
 No s'ha comparat byte a byte dues construccions completes amb el mateix codi (només la segona execució d'una regió omesa, que no reescriu res). Els temps són de CPU en gran part (la reconstrucció des de la memòria cau triga 219 s contra 304 s en fred als Pirineus). El `.nvmrc` fixa node 22 i la construcció s'ha fet amb 24.14 al portàtil.
+# T025: segona construcció, amb les caixes ajustades a la graella z8
+
+Decisió de l'Alex després de la revisió de #70: cada caixa s'eixampla cap enfora fins a la graella z8 (`snapToZp`), de manera que una tessel·la z8 es construeix sencera o gens. Abans, els pares z8 a z12 que travessaven la vora de la caixa tenien fills fora de l'àrea construïda i `reduceTile` els omplia amb classe 0, de manera que terreny real fora de la caixa es pintava com "menys de 30°". Ara cap pare té un fill fora de l'àrea construïda (un test ho comprova per a cada tessel·la z8 dels dos conjunts: tenen les 1.024 z13 o cap). Les xifres de dalt (primera construcció) queden com a registre de la caixa sense ajustar.
+
+Caixes ajustades: 10.240 tessel·les z13 als Pirineus i 55.296 als Alps (abans uns 3.470 i 31.700). Execució del 2026-12-18, node v24.14.0, concurrència 6, 0 reintents, cap refús de l'endpoint. Codi amb el bloqueig `build.lock`, la fallada si l'arxiu construït fa 404, i temps màxim de 60 s per petició.
+
+| Arxiu | Mida | Tessel·les (z13) | Peticions | Baixada nova | Temps |
+| --- | --- | --- | --- | --- | --- |
+| `slope-6-31-23.pmtiles` | 52,7 MB | 5.460 (4.096) | 2.699 | 222,5 MB | 347 s |
+| `slope-6-32-23.pmtiles` | 112,1 MB | 10.920 (8.192) | 5.571 | 483,0 MB | 453 s |
+| Total Pirineus | 164,8 MB | | 8.272 | 705,4 MB | 800 s |
+| `slope-6-32-22.pmtiles` | 10,7 MB | 5.460 (4.096) | 3.879 | 301,0 MB | 197 s |
+| `slope-6-33-22.pmtiles` | 343,2 MB | 21.840 (16.384) | 3.982 | 326,2 MB | 744 s |
+| `slope-6-33-23.pmtiles` | 119,0 MB | 10.920 (8.192) | 2.201 | 103,3 MB | 353 s |
+| `slope-6-34-22.pmtiles` | 278,5 MB | 21.840 (16.384) | 6.598 | 551,0 MB | 822 s |
+| `slope-6-34-23.pmtiles` | 28,3 MB | 10.920 (8.192) | 2.939 | 196,8 MB | 374 s |
+| Total Alps (amb `6-32-23`, ja construït) | 892,0 MB | | 19.609 | 1.478,3 MB | 2.490 s |
+
+"Baixada nova" és el que va baixar aquesta execució: la memòria cau de disc ja tenia les tessel·les de la primera construcció, de manera que no és una baixada en fred. La memòria cau total és de 5,5 GB (límit de 50 GB, lluny). El temps és en part CPU: la construcció d'una regió amb la memòria cau plena va fer 76 s i 143 s als Pirineus de la primera construcció.
+
+| Arxiu | < 30° | 30° | 35° | 40° | 45° o més | Tessel·les del planeta sobreescalat |
+| --- | --- | --- | --- | --- | --- | --- |
+| `6-31-23` | 91,43 % | 4,52 % | 2,31 % | 0,87 % | 0,87 % | 528 |
+| `6-32-23` | 90,22 % | 4,84 % | 2,70 % | 1,12 % | 1,12 % | 1.020 |
+| `6-32-22` | 98,99 % | 0,59 % | 0,25 % | 0,08 % | 0,08 % | 0 |
+| `6-33-22` | 81,20 % | 6,49 % | 5,25 % | 2,96 % | 4,10 % | 0 |
+| `6-33-23` | 87,48 % | 5,38 % | 3,73 % | 1,69 % | 1,71 % | 1.536 |
+| `6-34-22` | 85,46 % | 5,76 % | 4,17 % | 2,06 % | 2,54 % | 1.708 |
+| `6-34-23` | 97,53 % | 1,48 % | 0,67 % | 0,22 % | 0,10 % | 5.140 |
+
+Les proporcions són més baixes que abans perquè les z8 senceres inclouen més terra plana i mar. `edgeRepeats` és 0 a totes. Segona execució de les dues regions: tot omès (8 peticions els Pirineus, 30 els Alps).
+
+## Punts coneguts
+
+| Punt | Centre | Classe màxima | Píxels per classe (0/1/2/3/4) |
+| --- | --- | --- | --- |
+| Aneto, ±15 px | 0 | 4 | 204/47/61/96/553 |
+| Pic du Midi d'Ossau, ±15 px | 0 | 4 | 543/172/74/47/125 |
+| Montsec, Congost de Mont-rebei (42,05 N 0,75 E), ±40 px | 0 | 4 | 5.773/521/195/32/40 |
+| Cerdanya, Puigcerdà, ±30 px | 0 | 2 | 3.673/36/12/0/0 |
+| Val d'Aran, Vielha, ±10 px | 0 | 0 | 441/0/0/0/0 |
+
+El punt del Montsec és al sud de l'antiga vora de la caixa (42,2 N) i només es construeix des de l'ajust a z8: té tessel·les de classe, amb 72 píxels de 40° o més entre els 6.561 de la finestra, i no és transparent. Els altres punts no canvien.

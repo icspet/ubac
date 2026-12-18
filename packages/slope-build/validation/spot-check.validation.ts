@@ -75,6 +75,8 @@ async function window(lon: number, lat: number, radius: number) {
 const POINTS = [
   { name: 'Aneto summit (3404 m)', lon: 0.6564, lat: 42.6325, radius: 15, steep: true },
   { name: 'Pic du Midi d Ossau', lon: -0.4383, lat: 42.8506, radius: 15, steep: true },
+  // South of the old 42.2 N box edge: only built since the boxes snap to the z8 grid.
+  { name: 'Montsec, Congost de Mont-rebei', lon: 0.75, lat: 42.05, radius: 40, steep: true },
   { name: 'Cerdanya floor near Puigcerda', lon: 1.9285, lat: 42.4325, radius: 30, steep: false },
   { name: 'Aran valley floor near Vielha', lon: 0.796, lat: 42.702, radius: 10, steep: false },
 ] as const
