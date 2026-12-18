@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { PMTiles, type RangeResponse } from 'pmtiles'
-import { expect, test } from 'vitest'
+import { afterAll, expect, test } from 'vitest'
 import {
   FIXTURE_DIR,
   FIXTURE_FILE,
@@ -17,7 +17,9 @@ import { PYRAMID_ZOOM } from './regions'
 // Reads back the committed archive in apps/web/e2e/fixtures/slope, as the client would.
 const path = fileURLToPath(new URL(FIXTURE_FILE, FIXTURE_DIR))
 const readme = fileURLToPath(new URL('README.md', FIXTURE_DIR))
-const archive = new PMTiles(fileSource(path))
+const file = fileSource(path)
+const archive = new PMTiles(file)
+afterAll(() => file.close())
 
 async function classes(z: number, x: number, y: number): Promise<Uint8Array> {
   const got = await archive.getZxy(z, x, y)
@@ -36,42 +38,50 @@ test('the committed fixture holds exactly the chosen tiles', async () => {
   expect([header.minZoom, header.maxZoom]).toEqual([PYRAMID_ZOOM, 13])
   for (const t of wanted)
     expect(await archive.getZxy(t.z, t.x, t.y), `${t.z}/${t.x}/${t.y}`).toBeDefined()
-  // A neighbour of each z13 tile is not there: the client must see it as missing.
-  expect(await archive.getZxy(13, FIXTURE_STEEP.x + 1, FIXTURE_STEEP.y)).toBeUndefined()
+  // The next tile out on each side is not there: the client must see it as missing.
+  expect(await archive.getZxy(13, 4108, 3021)).toBeUndefined()
+  expect(await archive.getZxy(13, 4112, 3021)).toBeUndefined()
+  expect(await archive.getZxy(13, 4110, 3020)).toBeUndefined()
   expect(await archive.getZxy(13, FIXTURE_FLAT.x + 1, FIXTURE_FLAT.y)).toBeUndefined()
 })
 
-test('the Aneto tile has every class and each parent is the steepest 2x2 of its child', async () => {
-  let { x, y } = FIXTURE_STEEP
-  let child = await classes(13, x, y)
+test('the Aneto tile has every class and its neighbours are steep', async () => {
   const counts = [0, 0, 0, 0, 0]
-  for (const c of child) counts[c] = (counts[c] as number) + 1
+  const aneto = await classes(13, 4110, 3021)
+  for (const c of aneto) counts[c] = (counts[c] as number) + 1
   // Every class appears, and at least 5% of the tile is 45 degrees or more.
   for (const n of counts) expect(n).toBeGreaterThan(0)
-  expect(counts[4] as number).toBeGreaterThan(0.05 * child.length)
+  expect(counts[4] as number).toBeGreaterThan(0.05 * aneto.length)
+  for (const x of [4109, 4111]) expect((await classes(13, x, 3021)).some((c) => c === 4)).toBe(true)
+})
 
-  const size = Math.sqrt(child.length)
-  const half = size / 2
-  for (let z = 12; z >= PYRAMID_ZOOM; z--) {
-    const parent = await classes(z, x >> 1, y >> 1)
-    const ox = (x & 1) * half
-    const oy = (y & 1) * half
-    for (let j = 0; j < half; j++) {
-      for (let i = 0; i < half; i++) {
-        const a = (2 * j * size + 2 * i) as number
-        const steepest = Math.max(
-          child[a] as number,
-          child[a + 1] as number,
-          child[a + size] as number,
-          child[a + size + 1] as number,
-        )
-        if (parent[(oy + j) * size + ox + i] !== steepest)
-          throw new Error(`z${z} pixel ${ox + i},${oy + j} is not the steepest of its children`)
+test('each parent is the steepest 2x2 of every child the fixture holds', async () => {
+  for (const steep of FIXTURE_STEEP) {
+    let { x, y } = steep
+    let child = await classes(13, x, y)
+    const size = Math.sqrt(child.length)
+    const half = size / 2
+    for (let z = 12; z >= PYRAMID_ZOOM; z--) {
+      const parent = await classes(z, x >> 1, y >> 1)
+      const ox = (x & 1) * half
+      const oy = (y & 1) * half
+      for (let j = 0; j < half; j++) {
+        for (let i = 0; i < half; i++) {
+          const a = 2 * j * size + 2 * i
+          const steepest = Math.max(
+            child[a] as number,
+            child[a + 1] as number,
+            child[a + size] as number,
+            child[a + size + 1] as number,
+          )
+          if (parent[(oy + j) * size + ox + i] !== steepest)
+            throw new Error(`z${z} pixel ${ox + i},${oy + j} is not the steepest of its children`)
+        }
       }
+      x >>= 1
+      y >>= 1
+      child = parent
     }
-    x >>= 1
-    y >>= 1
-    child = parent
   }
 })
 
