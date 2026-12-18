@@ -1,11 +1,14 @@
+import { SLOPE_BASE_ZOOM, SLOPE_PYRAMID_ZOOM, SLOPE_REGION_ZOOM } from '@ubac/map-engine/slope'
 import { describe, expect, it } from 'vitest'
 import {
   type Archive,
   archivesOf,
+  BASE_ZOOM,
   type Bbox,
   baseTilesOf,
   boxesOfArchive,
   PYRAMID_ZOOM,
+  REGION_ZOOM,
   REGIONS,
   ringOf,
   snapToZp,
@@ -137,5 +140,15 @@ describe('regions', () => {
 
   it('leaves out a neighbour past the north or south edge of the world', () => {
     expect(ringOf([{ z: 13, x: 5, y: 0 }])).toHaveLength(4)
+  })
+})
+
+describe('zooms shared with the client', () => {
+  // The client reads these from map-engine; the build keeps its own copy so that editing the
+  // client file does not change the build's code hash. They must stay equal.
+  it('match the slope source of map-engine', () => {
+    expect(PYRAMID_ZOOM).toBe(SLOPE_PYRAMID_ZOOM)
+    expect(BASE_ZOOM).toBe(SLOPE_BASE_ZOOM)
+    expect(REGION_ZOOM).toBe(SLOPE_REGION_ZOOM)
   })
 })

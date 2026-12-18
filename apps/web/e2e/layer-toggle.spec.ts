@@ -31,7 +31,8 @@ test.describe('slope toggle and legend', () => {
       if (msg.type() === 'error') problems.push(msg.text())
     })
 
-    await page.goto('/#8/42.6314/0.6563/0/60')
+    // Aneto, at a zoom above Zmin that the fixture archive (playwright.config.ts) covers.
+    await page.goto('/#11/42.6314/0.6563/0/60')
     await page.locator('[data-map-ready]').waitFor()
     await page.evaluate(() => {
       window.__slopeTiles = 0

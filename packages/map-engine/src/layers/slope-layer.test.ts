@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEM_MAX_ZOOM } from '../sources'
+import { SLOPE_BASE_ZOOM, SLOPE_MIN_ZOOM, SLOPE_PYRAMID_ZOOM } from '../slope/zooms'
 import { baseStyle } from '../style'
 import { SLOPE_LAYER, SLOPE_SOURCE, setSlopeVisible, slopeLayer, slopeSource } from './slope-layer'
 
@@ -10,9 +10,11 @@ describe('slope source', () => {
     expect(src.tileSize).toBe(512)
   })
 
-  it('stops at the DEM archive max zoom so MapLibre overzooms above it', () => {
-    expect(slopeSource().maxzoom).toBe(DEM_MAX_ZOOM)
-    expect(slopeSource().minzoom).toBe(0)
+  it('spans the class pyramid: Zp to z13, overzoomed above', () => {
+    expect(slopeSource().minzoom).toBe(SLOPE_PYRAMID_ZOOM)
+    expect(slopeSource().maxzoom).toBe(SLOPE_BASE_ZOOM)
+    expect(SLOPE_PYRAMID_ZOOM).toBe(8)
+    expect(SLOPE_BASE_ZOOM).toBe(13)
   })
 })
 
@@ -31,6 +33,12 @@ describe('slope layer', () => {
       'raster-resampling': 'nearest',
       'raster-fade-duration': 0,
     })
+  })
+
+  it('is hidden below Zmin, where the pyramid would paint too much steep ground', () => {
+    expect(slopeLayer().minzoom).toBe(SLOPE_MIN_ZOOM)
+    expect(SLOPE_MIN_ZOOM).toBeGreaterThanOrEqual(SLOPE_PYRAMID_ZOOM)
+    expect(SLOPE_MIN_ZOOM).toBeLessThanOrEqual(SLOPE_BASE_ZOOM)
   })
 
   it('can be created visible', () => {
