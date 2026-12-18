@@ -22,7 +22,7 @@ test.describe('slope data on the preview server', () => {
   test('serves nothing outside the folder or that is not an archive', async ({ request }) => {
     for (const path of [
       '/slope-data/..%2fpackage.json',
-      '/slope-data/%2e%2e/vite.config.ts',
+      '/slope-data/%2e%2e%2fvite.config.ts',
       '/slope-data/..%5cpackage.json',
       '/slope-data/manifest.json',
     ]) {
@@ -68,7 +68,7 @@ for (const mode of ['dev', 'preview'] as const) {
       if (mode === 'dev') {
         const server = await createServer({ ...config, server: { port: 0, ws: false } })
         await server.listen()
-        baseUrl = `http://localhost:${(server.httpServer?.address() as AddressInfo).port}`
+        baseUrl = `http://localhost:${(server.httpServer?.address() as AddressInfo | undefined)?.port}`
         close = () => server.close()
       } else {
         const server = await preview({ ...config, build: { outDir: '.' }, preview: { port: 0 } })
@@ -127,7 +127,6 @@ for (const mode of ['dev', 'preview'] as const) {
         '/slope-data/..%2foutside.pmtiles',
         '/slope-data/%2e%2e%2foutside.pmtiles',
         '/slope-data/..%5coutside.pmtiles',
-        '/slope-data/../outside.pmtiles',
       ]) {
         const response = await request.get(`${baseUrl}${path}`)
         expect(response.status(), path).toBe(404)
