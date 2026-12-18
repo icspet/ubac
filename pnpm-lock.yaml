@@ -91,19 +91,19 @@ importers:
 
   packages/slope-build:
     dependencies:
-      '@ubac/map-engine':
-        specifier: workspace:*
-        version: link:../map-engine
-    devDependencies:
       '@jsquash/webp':
         specifier: ^1.5.0
         version: 1.5.0
-      '@types/node':
-        specifier: ^22.20.8
-        version: 22.20.8
+      '@ubac/map-engine':
+        specifier: workspace:*
+        version: link:../map-engine
       pmtiles:
         specifier: ^4.5.0
         version: 4.5.0
+    devDependencies:
+      '@types/node':
+        specifier: ^22.20.8
+        version: 22.20.8
       vitest:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@22.20.8)(vite@8.4.3(@types/node@22.20.8))

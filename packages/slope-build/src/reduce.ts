@@ -22,9 +22,9 @@ export const tileKey = (z: number, x: number, y: number) => `${z}/${x}/${y}`
  * never reduced. A parent is absent (`undefined`) only when all four children are; otherwise an
  * absent child counts as class 0 everywhere. `size` must be even, as 512 is.
  *
- * Regions are z6 archives, so at z8 and deeper a parent never straddles two regions. Inside a
- * built region an absent child therefore means the DEM has no data there (sea or void), and
- * class 0 is the right fill.
+ * Boxes are snapped to the z8 grid (`snapToZp`), so a z8 tile is built whole and a parent never has
+ * a child outside the built area. Inside a built z8 tile an absent child therefore means only
+ * that the DEM has no source tile there (sea or void), and class 0 is the right fill.
  */
 export function reduceTile(children: Children, size: number): Uint8Array | undefined {
   if (!Number.isInteger(size) || size < 2 || size % 2 !== 0) {
