@@ -22,6 +22,7 @@ export interface DemTile {
 
 /** The part of PMTiles the source needs, so tests can stand in an archive. */
 export interface DemArchive {
+  getHeader: () => Promise<unknown>
   getZxy: (
     z: number,
     x: number,
@@ -47,7 +48,10 @@ export function regionalArchiveUrl(x: number, y: number): string {
 /** The regional archive tile (z6) that holds a tile of zoom 6 or more. */
 export function regionOf({ z, x, y }: TileId): { x: number; y: number } {
   if (z < REGION_ZOOM) throw new Error(`Zoom ${z} is above the regional archive zoom`)
-  return { x: Math.floor(x / 2 ** (z - REGION_ZOOM)), y: Math.floor(y / 2 ** (z - REGION_ZOOM)) }
+  return {
+    x: Math.floor(x / 2 ** (z - REGION_ZOOM)),
+    y: Math.floor(y / 2 ** (z - REGION_ZOOM)),
+  }
 }
 
 /**
@@ -66,7 +70,11 @@ export function overscaleWindow(tile: TileId): {
   const scale = 2 ** shift
   const size = TILE_SIZE / scale
   return {
-    parent: { z: PLANET_MAX_ZOOM, x: Math.floor(tile.x / scale), y: Math.floor(tile.y / scale) },
+    parent: {
+      z: PLANET_MAX_ZOOM,
+      x: Math.floor(tile.x / scale),
+      y: Math.floor(tile.y / scale),
+    },
     scale,
     x0: (tile.x % scale) * size,
     y0: (tile.y % scale) * size,
@@ -87,6 +95,9 @@ function encodeTerrarium(metres: number, out: Uint8ClampedArray, offset: number)
  * Upsamples a square window of a Terrarium tile to the full tile size. Elevations (not the
  * colour channels) are interpolated bilinearly between pixel centres, so a ramp stays a ramp.
  * Samples at the window edge read the parent's pixels just outside it, clamped to the parent.
+ * Known limit: at the edge of the parent the clamp repeats its last pixel, so between two
+ * neighbouring parents the gradient is flat over one or two output columns (a seam that
+ * only appears in fallback tiles, every second tile).
  */
 export function overscaleTerrarium(
   parent: DecodedImage,
@@ -115,19 +126,24 @@ export function overscaleTerrarium(
   return out
 }
 
-const isNotFound = (error: unknown) => error instanceof Error && /\b404\b/.test(error.message)
+/** The message PMTiles' fetch source gives for an HTTP 404. */
+const isNotFound = (error: unknown) =>
+  error instanceof Error && /^Bad response code: 404$/.test(error.message)
 
 /**
  * DEM tiles for the slope layer. Up to z12 they come from `planet.pmtiles`. From z13 they come
- * from the regional Mapterhorn archive of the tile, and when that archive or tile is missing the
- * z12 planet tile stands in, overscaled, with no error. One PMTiles instance per archive.
+ * from the regional Mapterhorn archive of the tile. When that archive does not exist (404 on
+ * its header) or has no such tile, the z12 planet tile stands in, overscaled, with no error.
+ * Any other failure (network, 5xx, a 404 on tile data) rejects so MapLibre retries the tile,
+ * and the archive is opened afresh: PMTiles keeps a failed header read for good.
+ * One PMTiles instance per archive.
  */
 export function createDemSource(deps: DemSourceDeps) {
   const planetUrl = deps.planetUrl ?? MAPTERHORN_PLANET
   const regionalUrl = deps.regionalUrl ?? regionalArchiveUrl
   const open = deps.openArchive ?? ((url: string) => new PMTiles(url))
   const archives = new Map<string, DemArchive>()
-  /** Regional archives that answered 404: not asked again. */
+  /** Regional archives whose header answered 404: not asked again. */
   const absent = new Set<string>()
 
   const archive = (url: string) => {
@@ -139,8 +155,20 @@ export function createDemSource(deps: DemSourceDeps) {
     return a
   }
 
+  /** Forgets a failed instance, unless a newer one has already replaced it. */
+  const drop = (url: string, instance: DemArchive) => {
+    if (archives.get(url) === instance) archives.delete(url)
+  }
+
   async function planetTile(tile: TileId, signal?: AbortSignal): Promise<ArrayBuffer | undefined> {
-    return (await archive(planetUrl).getZxy(tile.z, tile.x, tile.y, signal))?.data
+    const instance = archive(planetUrl)
+    try {
+      return (await instance.getZxy(tile.z, tile.x, tile.y, signal))?.data
+    } catch (error) {
+      signal?.throwIfAborted()
+      drop(planetUrl, instance)
+      throw error
+    }
   }
 
   async function regionalTile(
@@ -150,14 +178,21 @@ export function createDemSource(deps: DemSourceDeps) {
     const region = regionOf(tile)
     const url = regionalUrl(region.x, region.y)
     if (absent.has(url)) return undefined
+    const instance = archive(url)
     try {
-      return (await archive(url).getZxy(tile.z, tile.x, tile.y, signal))?.data
+      try {
+        await instance.getHeader()
+      } catch (error) {
+        if (!isNotFound(error)) throw error
+        absent.add(url)
+        drop(url, instance)
+        return undefined
+      }
+      return (await instance.getZxy(tile.z, tile.x, tile.y, signal))?.data
     } catch (error) {
       signal?.throwIfAborted()
-      if (isNotFound(error)) absent.add(url)
-      // PMTiles keeps a failed header read, so a failed archive is opened afresh next time.
-      archives.delete(url)
-      return undefined
+      drop(url, instance)
+      throw error
     }
   }
 
