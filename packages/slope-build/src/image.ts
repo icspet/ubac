@@ -13,7 +13,11 @@ function load(): Promise<void> {
     await init({
       wasmBinary: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length),
     })
-  })()
+  })().catch((error) => {
+    // A failed load must not be cached: the next call tries again.
+    ready = undefined
+    throw error
+  })
   return ready
 }
 

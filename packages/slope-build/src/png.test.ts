@@ -121,6 +121,34 @@ describe('class PNG', () => {
     expect(() => readClassPng(rgba)).toThrow(/bit depth 4/)
   })
 
+  it('rejects a zero width or height', () => {
+    const header = (w: number, h: number) =>
+      Buffer.concat([u32(w), u32(h), Buffer.from([4, 3, 0, 0, 0])])
+    for (const [w, h] of [
+      [0, 4],
+      [4, 0],
+    ] as const) {
+      const file = new Uint8Array(
+        Buffer.concat([
+          SIGNATURE,
+          chunk('IHDR', header(w, h)),
+          chunk('IDAT', deflateSync(new Uint8Array(0))),
+          chunk('IEND', new Uint8Array()),
+        ]),
+      )
+      expect(() => readClassPng(file)).toThrow(/not valid/)
+    }
+  })
+
+  it('refuses pixel data that inflates to more than the header allows', () => {
+    // 64 MB of zeros deflates to about 64 KB; the 8x8 header allows 40 bytes.
+    const bomb = png(8, 8, 4, 3, new Uint8Array(64 * 1024 * 1024))
+    expect(bomb.length).toBeLessThan(200_000)
+    expect(() => readClassPng(bomb)).toThrow(/wrong size/)
+    const rgbaBomb = png(8, 8, 8, 6, new Uint8Array(64 * 1024 * 1024))
+    expect(() => readRgbaPng(rgbaBomb)).toThrow(/wrong size/)
+  })
+
   it('rejects a damaged chunk and a truncated file', () => {
     const good = Buffer.from(writeClassPng(pattern(8, 8), 8, 8))
     const damaged = Buffer.from(good)

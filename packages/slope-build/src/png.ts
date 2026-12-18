@@ -143,11 +143,27 @@ function unfilter(raw: Uint8Array, rowBytes: number, height: number, pixelBytes:
   return out
 }
 
+/** Inflates the pixel data, refusing anything but exactly `size` bytes (never allocates more). */
+function inflateExact(idat: Uint8Array, size: number): Buffer {
+  let raw: Buffer
+  try {
+    raw = inflateSync(idat, { maxOutputLength: size })
+  } catch (error) {
+    if ((error as { code?: string }).code === 'ERR_BUFFER_TOO_LARGE') {
+      throw new Error('PNG pixel data has the wrong size')
+    }
+    throw error
+  }
+  if (raw.length !== size) throw new Error('PNG pixel data has the wrong size')
+  return raw
+}
+
 function readHeader(chunks: Chunk[], bitDepth: number, colourType: number) {
   const header = chunks[0]
   if (header?.type !== 'IHDR' || header.data.length !== 13) throw new Error('PNG has no header')
   const width = header.data.readUInt32BE(0)
   const height = header.data.readUInt32BE(4)
+  if (width === 0 || height === 0) throw new Error(`PNG size ${width}x${height} is not valid`)
   if (header.data[8] !== bitDepth || header.data[9] !== colourType || header.data[12] !== 0) {
     throw new Error(
       `Expected bit depth ${bitDepth}, colour type ${colourType} and no interlace, got ` +
@@ -162,8 +178,7 @@ function readHeader(chunks: Chunk[], bitDepth: number, colourType: number) {
 export function readClassPng(png: Uint8Array) {
   const { width, height, idat } = readHeader(readChunks(png), CLASS_BITS, COLOUR_PALETTE)
   const rowBytes = Math.ceil((width * CLASS_BITS) / 8)
-  const raw = inflateSync(idat)
-  if (raw.length !== (rowBytes + 1) * height) throw new Error('PNG pixel data has the wrong size')
+  const raw = inflateExact(idat, (rowBytes + 1) * height)
   const packed = unfilter(raw, rowBytes, height, 1)
   const indices = new Uint8Array(width * height)
   for (let y = 0; y < height; y++) {
@@ -195,7 +210,6 @@ export async function encodePng(
 /** Reads an 8-bit RGBA PNG (any row filters). For tests and tools; the app decodes in the browser. */
 export function readRgbaPng(png: Uint8Array) {
   const { width, height, idat } = readHeader(readChunks(png), 8, COLOUR_RGBA)
-  const raw = inflateSync(idat)
-  if (raw.length !== (width * 4 + 1) * height) throw new Error('PNG pixel data has the wrong size')
+  const raw = inflateExact(idat, (width * 4 + 1) * height)
   return { data: new Uint8ClampedArray(unfilter(raw, width * 4, height, 4)), width, height }
 }

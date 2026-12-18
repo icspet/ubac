@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 const here = new URL('.', import.meta.url)
 const source = (file: string) => readFileSync(new URL(file, here), 'utf8')
 const importsOf = (file: string) =>
-  [...source(file).matchAll(/(?:from|import)\s+['"]([^'"]+)['"]/g)].map((m) => m[1] as string)
+  [...source(file).matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)].map((m) => m[1] as string)
 
 /** Local modules `file` pulls in, followed transitively, with the bare packages each uses. */
 function reach(entry: string) {

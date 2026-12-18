@@ -34,7 +34,11 @@ describe('classTile on planes', () => {
     [40, 3],
     [45, 4],
   ])('puts a plane of exactly %i degrees in class index %i', (degrees, expected) => {
-    const cell = 1 / tan(degrees)
+    // atan(tan(x)) can land one ulp under x in floating point, which would drop the plane a
+    // class for a reason that has nothing to do with the code. The cell is built for
+    // degrees + 1e-9, so the slope is at or above the threshold by a margin no rounding can
+    // eat. The inclusive lower bound itself is tested on `classIndex` above.
+    const cell = 1 / tan(degrees + 1e-9)
     const out = classTile(plane(), { east: plane(1), west: plane(-1) }, cell)
     for (let x = 0; x < SIZE; x++) expect(column(out, x)).toEqual(filled(expected))
   })
