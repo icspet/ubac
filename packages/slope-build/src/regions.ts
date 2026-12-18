@@ -85,26 +85,38 @@ export function archivesOf(bbox: Bbox): Archive[] {
   return out
 }
 
-/** The z13 tiles under a tile (of zoom 13 or less) that overlap the box, in reading order. */
-export function baseTilesOf(block: TileId, bbox: Bbox): TileId[] {
-  const shift = BASE_ZOOM - block.z
-  const size = 2 ** shift
-  const range = tileRange(bbox, BASE_ZOOM)
-  const out: TileId[] = []
-  const x0 = Math.max(range.minX, block.x * size)
-  const x1 = Math.min(range.maxX, (block.x + 1) * size - 1)
-  for (
-    let y = Math.max(range.minY, block.y * size);
-    y <= Math.min(range.maxY, (block.y + 1) * size - 1);
-    y++
-  ) {
-    for (let x = x0; x <= x1; x++) {
-      if (tileIntersects(BASE_ZOOM, x, y, bbox)) out.push({ z: BASE_ZOOM, x, y })
-    }
-  }
-  return out
+export const tileIntersectsAny = (z: number, x: number, y: number, boxes: readonly Bbox[]) =>
+  boxes.some((box) => tileIntersects(z, x, y, box))
+
+/**
+ * The boxes of every region whose archives include this one. A z6 archive can serve two regions
+ * (6-32-23 holds the east Pyrenees and the west edge of the Alps), and its output file is one, so
+ * it is always built from all of them.
+ */
+export function boxesOfArchive(archive: Archive, regions: Record<string, { bbox: Bbox }>): Bbox[] {
+  return Object.values(regions)
+    .filter((r) => archivesOf(r.bbox).some((a) => a.name === archive.name))
+    .map((r) => r.bbox)
 }
 
+/** The z13 tiles under a tile (of zoom 13 or less) that overlap any box, in reading order. */
+export function baseTilesOf(block: TileId, boxes: readonly Bbox[]): TileId[] {
+  const size = 2 ** (BASE_ZOOM - block.z)
+  const found = new Map<number, TileId>()
+  for (const box of boxes) {
+    const range = tileRange(box, BASE_ZOOM)
+    const x1 = Math.min(range.maxX, (block.x + 1) * size - 1)
+    const y1 = Math.min(range.maxY, (block.y + 1) * size - 1)
+    for (let y = Math.max(range.minY, block.y * size); y <= y1; y++) {
+      for (let x = Math.max(range.minX, block.x * size); x <= x1; x++) {
+        if (tileIntersects(BASE_ZOOM, x, y, box)) {
+          found.set(y * 2 ** BASE_ZOOM + x, { z: BASE_ZOOM, x, y })
+        }
+      }
+    }
+  }
+  return [...found.entries()].sort((a, b) => a[0] - b[0]).map(([, tile]) => tile)
+}
 /** The tiles and their side neighbours, once each (the four the class computation reads). */
 export function ringOf(tiles: readonly TileId[]): TileId[] {
   const seen = new Map<string, TileId>()

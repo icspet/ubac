@@ -93,7 +93,7 @@ describe('runBuild', () => {
       file: 'slope-6-32-23.pmtiles',
       node: process.version,
       builtAt: '2026-12-18T10:00:00.000Z',
-      bbox: BOX,
+      boxes: [BOX],
       baseZoom: 13,
       pyramidZoom: 8,
       tiles: 9,
@@ -217,6 +217,17 @@ describe('runBuild', () => {
     expect(built[0]?.requests).toBeGreaterThan(0)
     expect(built[0]?.downloadedBytes).toBeGreaterThan(0)
     expect(built[0]?.bytes).toBe(statSync(out()).size)
+  })
+
+  it('builds a shared archive from the boxes of all regions, whichever region asks', async () => {
+    const { run } = world()
+    const regions = { first: { bbox: BOX }, second: { bbox: tileBbox(13, 4111, 3021) } }
+    await run({ regions, region: 'second' })
+    const entry = readManifest(dir).regions['6-32-23']
+    expect(entry?.boxes).toEqual([regions.first.bbox, regions.second.bbox])
+    expect(entry?.tilesByZoom[13]).toBe(4)
+    const again = await run({ regions, region: 'first' })
+    expect(again.skipped).toEqual([{ name: '6-32-23', reason: 'unchanged' }])
   })
 
   it('rejects an archive name that is not in the region', async () => {

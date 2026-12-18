@@ -12,13 +12,14 @@ import {
   REGION_ZOOM,
   ringOf,
   TILE_SIZE,
-  tileIntersects,
+  tileIntersectsAny,
 } from './regions'
 
 export type { DemImage, DemReader } from './dem-reader'
 
 export interface BuildInput {
-  bbox: Bbox
+  /** Boxes whose tiles are built: a z13 tile is built when it overlaps any of them. */
+  boxes: readonly Bbox[]
   /** The z6 archive (region) to build. */
   archive: { x: number; y: number }
   reader: DemReader
@@ -59,7 +60,7 @@ export async function buildTiles(input: BuildInput): Promise<BuildOutput> {
   const size = input.tileSize ?? TILE_SIZE
   const base = input.baseZoom ?? BASE_ZOOM
   const top = input.pyramidZoom ?? PYRAMID_ZOOM
-  const { bbox, reader } = input
+  const { boxes, reader } = input
   const tiles: PmtilesTile[] = []
   const stats: BuildStats = {
     tilesByZoom: {},
@@ -105,7 +106,7 @@ export async function buildTiles(input: BuildInput): Promise<BuildOutput> {
   }
 
   async function node(z: number, x: number, y: number): Promise<Uint8Array | undefined> {
-    if (!tileIntersects(z, x, y, bbox)) return undefined
+    if (!tileIntersectsAny(z, x, y, boxes)) return undefined
     let indices: Uint8Array | undefined
     if (z === base) indices = await leaf(x, y)
     else {
@@ -126,7 +127,7 @@ export async function buildTiles(input: BuildInput): Promise<BuildOutput> {
   for (let by = 0; by < blocks; by++) {
     for (let bx = 0; bx < blocks; bx++) {
       const block = { z: top, x: input.archive.x * blocks + bx, y: input.archive.y * blocks + by }
-      const wanted = baseTilesOf(block, bbox)
+      const wanted = baseTilesOf(block, boxes)
       if (wanted.length === 0) continue
       await reader.prefetch(ringOf(wanted))
       await node(block.z, block.x, block.y)

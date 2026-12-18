@@ -30,11 +30,15 @@ export interface CachedArchiveOptions {
 
 /** A PMTiles `Source` over range requests that fails if the file changes under it. */
 class RangeSource implements Source {
-  constructor(
-    private readonly url: string,
-    private readonly http: Http,
-    private readonly etag: string,
-  ) {}
+  private readonly url: string
+  private readonly http: Http
+  private readonly etag: string
+  // No parameter properties: node strips types and cannot compile them.
+  constructor(url: string, http: Http, etag: string) {
+    this.url = url
+    this.http = http
+    this.etag = etag
+  }
   getKey() {
     return this.url
   }

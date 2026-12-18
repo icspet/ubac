@@ -29,7 +29,7 @@ const entry = (over: Partial<ManifestEntry> = {}): ManifestEntry => ({
   file: 'slope-6-32-23.pmtiles',
   sources: [source('6-32-23', '"a"')],
   codeHash: 'code1',
-  bbox,
+  boxes: [bbox],
   baseZoom: 13,
   pyramidZoom: 8,
   builtAt: '2026-12-18T10:00:00.000Z',
@@ -52,7 +52,7 @@ const URL = 'https://example.test/6-32-23.pmtiles'
 const base = (over: Record<string, unknown> = {}) => ({
   entry: entry(),
   codeHash: 'code1',
-  bbox,
+  boxes: [bbox],
   baseZoom: 13,
   pyramidZoom: 8,
   outputExists: true,
@@ -135,7 +135,7 @@ describe('shouldBuild', () => {
 
   it('builds when the code hash, box or zooms changed', async () => {
     expect((await shouldBuild(base({ codeHash: 'code2' }))).reason).toMatch(/code/)
-    expect((await shouldBuild(base({ bbox: { ...bbox, east: 2 } }))).reason).toMatch(/box/)
+    expect((await shouldBuild(base({ boxes: [{ ...bbox, east: 2 }] }))).reason).toMatch(/box/)
     expect((await shouldBuild(base({ pyramidZoom: 9 }))).reason).toMatch(/zoom/)
   })
 

@@ -21,7 +21,8 @@ export interface ManifestEntry {
   file: string
   sources: SourceInfo[]
   codeHash: string
-  bbox: Bbox
+  /** Boxes the archive was built for (every region that overlaps it). */
+  boxes: Bbox[]
   baseZoom: number
   pyramidZoom: number
   /** ISO date. The only place a date is kept: the archive bytes carry none. */
@@ -113,7 +114,7 @@ export interface BuildDecision {
 export interface ShouldBuildInput {
   entry: ManifestEntry | undefined
   codeHash: string
-  bbox: Bbox
+  boxes: readonly Bbox[]
   baseZoom: number
   pyramidZoom: number
   outputExists: boolean
@@ -137,7 +138,11 @@ export async function shouldBuild(input: ShouldBuildInput): Promise<BuildDecisio
   if (entry.codeHash !== input.codeHash) {
     return { build: true, reason: 'code or thresholds changed' }
   }
-  if (!sameBox(entry.bbox, input.bbox)) return { build: true, reason: 'box changed' }
+  const sameBoxes =
+    Array.isArray(entry.boxes) &&
+    entry.boxes.length === input.boxes.length &&
+    entry.boxes.every((box, i) => sameBox(box, input.boxes[i] as Bbox))
+  if (!sameBoxes) return { build: true, reason: 'box changed' }
   if (entry.baseZoom !== input.baseZoom || entry.pyramidZoom !== input.pyramidZoom) {
     return { build: true, reason: 'zoom levels changed' }
   }

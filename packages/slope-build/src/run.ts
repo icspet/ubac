@@ -19,6 +19,7 @@ import {
   archivesOf,
   BASE_ZOOM,
   type Bbox,
+  boxesOfArchive,
   outputFile,
   PYRAMID_ZOOM,
   REGION_ZOOM,
@@ -65,16 +66,24 @@ export interface RunReport {
   skipped: Array<{ name: string; reason: string }>
 }
 
-const isWithin = (archive: Archive, bbox: Bbox): Bbox => {
+/** The part of the boxes that lies inside the archive's z6 tile, as one box. */
+function boundsOf(archive: Archive, boxes: readonly Bbox[]): Bbox {
   const t = tileBbox(REGION_ZOOM, archive.x, archive.y)
+  const clipped = boxes
+    .map((b) => ({
+      west: Math.max(t.west, b.west),
+      south: Math.max(t.south, b.south),
+      east: Math.min(t.east, b.east),
+      north: Math.min(t.north, b.north),
+    }))
+    .filter((b) => b.west < b.east && b.south < b.north)
   return {
-    west: Math.max(t.west, bbox.west),
-    south: Math.max(t.south, bbox.south),
-    east: Math.min(t.east, bbox.east),
-    north: Math.min(t.north, bbox.north),
+    west: Math.min(...clipped.map((b) => b.west)),
+    south: Math.min(...clipped.map((b) => b.south)),
+    east: Math.max(...clipped.map((b) => b.east)),
+    north: Math.max(...clipped.map((b) => b.north)),
   }
 }
-
 /** Builds each z6 archive of a region, one at a time, skipping the ones that are up to date. */
 export async function runBuild(options: RunOptions): Promise<RunReport> {
   const { dir, http } = options
@@ -98,10 +107,11 @@ export async function runBuild(options: RunOptions): Promise<RunReport> {
     const path = join(dir, file)
     rmSync(`${path}.tmp`, { force: true })
     const entry = readManifest(dir).regions[archive.name]
+    const boxes = boxesOfArchive(archive, table)
     const decision = await shouldBuild({
       entry,
       codeHash,
-      bbox: def.bbox,
+      boxes,
       baseZoom: BASE_ZOOM,
       pyramidZoom: PYRAMID_ZOOM,
       outputExists: existsSync(path),
@@ -125,7 +135,7 @@ export async function runBuild(options: RunOptions): Promise<RunReport> {
     })
     const size = options.tileSize ?? TILE_SIZE
     const { tiles, stats } = await buildTiles({
-      bbox: def.bbox,
+      boxes,
       archive,
       reader,
       tileSize: size,
@@ -136,7 +146,7 @@ export async function runBuild(options: RunOptions): Promise<RunReport> {
     const attribution = await http.get(ATTRIBUTION_URL)
     const sources = reader.sources()
     const bytes = writePmtiles(tiles, {
-      bounds: isWithin(archive, def.bbox),
+      bounds: boundsOf(archive, boxes),
       metadata: {
         name: `Ubac slope classes ${archive.name}`,
         description:
@@ -158,7 +168,7 @@ export async function runBuild(options: RunOptions): Promise<RunReport> {
       file,
       sources,
       codeHash,
-      bbox: def.bbox,
+      boxes: [...boxes],
       baseZoom: BASE_ZOOM,
       pyramidZoom: PYRAMID_ZOOM,
       builtAt: (options.now?.() ?? new Date()).toISOString(),

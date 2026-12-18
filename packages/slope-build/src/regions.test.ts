@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
+  type Archive,
   archivesOf,
   type Bbox,
   baseTilesOf,
+  boxesOfArchive,
   REGIONS,
   ringOf,
   tileBbox,
@@ -48,14 +50,33 @@ describe('regions', () => {
       east: tileBbox(13, 4111, 3020).east,
       south: tileBbox(13, 4110, 3021).south,
     }
-    const tiles = baseTilesOf({ z: 8, x: 128, y: 94 }, box)
+    const tiles = baseTilesOf({ z: 8, x: 128, y: 94 }, [box])
     expect(tiles.map((t) => `${t.x},${t.y}`)).toEqual([
       '4110,3020',
       '4111,3020',
       '4110,3021',
       '4111,3021',
     ])
-    expect(baseTilesOf({ z: 8, x: 129, y: 94 }, box)).toEqual([])
+    expect(baseTilesOf({ z: 8, x: 129, y: 94 }, [box])).toEqual([])
+  })
+
+  it('gives an archive the boxes of every region that overlaps it', () => {
+    // 6-32-23 holds the east Pyrenees and the west edge of the Alps: one output file, two boxes.
+    const shared = archivesOf(REGIONS.pyrenees.bbox).find((a) => a.name === '6-32-23')
+    expect(shared).toBeDefined()
+    expect(boxesOfArchive(shared as Archive, REGIONS)).toEqual([
+      REGIONS.pyrenees.bbox,
+      REGIONS.alps.bbox,
+    ])
+    const alone = archivesOf(REGIONS.pyrenees.bbox).find((a) => a.name === '6-31-23')
+    expect(boxesOfArchive(alone as Archive, REGIONS)).toEqual([REGIONS.pyrenees.bbox])
+  })
+
+  it('joins the tiles of two boxes without repeating any', () => {
+    const a = tileBbox(13, 4110, 3020)
+    const b = { ...tileBbox(13, 4111, 3020), south: tileBbox(13, 4111, 3021).south }
+    const tiles = baseTilesOf({ z: 8, x: 128, y: 94 }, [a, b, a])
+    expect(tiles.map((t) => `${t.x},${t.y}`)).toEqual(['4110,3020', '4111,3020', '4111,3021'])
   })
 
   it('adds the side neighbours to a set of tiles, once each', () => {

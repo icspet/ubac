@@ -45,7 +45,7 @@ function fakeReader(
   return { reader, got, prefetched }
 }
 const input = (reader: DemReader, over: Partial<BuildInput> = {}): BuildInput => ({
-  bbox: BOX,
+  boxes: [BOX],
   archive: { x: 32, y: 23 },
   reader,
   tileSize: SIZE,
@@ -115,11 +115,11 @@ describe('buildTiles', () => {
   it('does not repeat an edge where the neighbour exists', async () => {
     // Same terrain, one tile alone: its west edge repeats; with its west neighbour it does not.
     const alone = await buildTiles(
-      input(fakeReader(tiles([4111, 3020])).reader, { bbox: tileBbox(13, 4111, 3020) }),
+      input(fakeReader(tiles([4111, 3020])).reader, { boxes: [tileBbox(13, 4111, 3020)] }),
     )
     const joined = await buildTiles(
       input(fakeReader(tiles([4110, 3020], [4111, 3020])).reader, {
-        bbox: tileBbox(13, 4111, 3020),
+        boxes: [tileBbox(13, 4111, 3020)],
       }),
     )
     const first = (o: typeof alone) =>
