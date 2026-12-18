@@ -1,12 +1,13 @@
 {
   "extends": "../../tsconfig.base.json",
-  "compilerOptions": { "types": ["vite/client", "node"] },
+  "compilerOptions": { "types": ["vite/client", "node"], "allowImportingTsExtensions": true },
   "include": [
     "src",
     "e2e",
     "validation",
     "vitest.validation.config.ts",
     "vite.config.ts",
+    "vite-plugin-*.ts",
     "vitest.config.ts",
     "playwright.config.ts"
   ]
