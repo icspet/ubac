@@ -1,4 +1,4 @@
-export { type ViewName, views } from './camera'
+export { clampHashZoom, MAP_MIN_ZOOM, type ViewName, views } from './camera'
 export { SLOPE_LAYER, SLOPE_SOURCE, setSlopeVisible } from './layers/slope-layer'
 export { registerProtocols } from './protocols'
 export { createPointReader, type PointReading, readoutZoom } from './slope/point'

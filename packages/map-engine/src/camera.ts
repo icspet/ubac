@@ -1,3 +1,25 @@
+/**
+ * The map cannot zoom out past z5: the globe stays out of view, but all of the Pyrenees or the
+ * Alps still fit.
+ */
+export const MAP_MIN_ZOOM = 5
+
+/**
+ * Rewrites a `#zoom/lat/lng[/bearing/pitch]` deep link whose zoom is below `minZoom` so it
+ * opens at `minZoom`. MapLibre discards such a hash and opens the default view instead.
+ * Returns the new hash, or null when there is nothing to change.
+ */
+export function clampHashZoom(hash: string, minZoom: number = MAP_MIN_ZOOM): string | null {
+  const body = hash.replace(/^#/, '')
+  const end = body.indexOf('&')
+  const view = end === -1 ? body : body.slice(0, end)
+  const parts = view.split('/')
+  if (parts.length < 3 || parts.some((p) => p === '' || Number.isNaN(Number(p)))) return null
+  if (Number(parts[0]) >= minZoom) return null
+  parts[0] = String(minZoom)
+  return `#${parts.join('/')}${end === -1 ? '' : body.slice(end)}`
+}
+
 /** Named starting views. Europe-wide by default; showcase zones come later. */
 export const views = {
   europe: { center: [9.5, 46.2] as [number, number], zoom: 5.2, pitch: 0, bearing: 0 },
