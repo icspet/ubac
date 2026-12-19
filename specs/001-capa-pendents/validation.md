@@ -1191,3 +1191,146 @@ treu codi mort del repositori, no bytes de l'app. Els 0,2 KB que hi ha de més s
 - Els scripts de validació antics `slope-icgc` i `ubac.ts` han passat de `browserDemDeps` a un
   `archiveDeps` local, i `real-tile.validation.ts` ja no compara amb `slopeTilePng`; el
   document T010 descriu l'execució d'abans.
+
+
+---
+
+# T018: SC-002 amb les tessel·les de classe z13
+
+Executat el 2026-12-19 amb `pnpm validate:slope` (cal xarxa per a l'ICGC i les tessel·les construïdes
+a `UBAC_SLOPE_DIR`). L'script és `apps/web/validation/slope-icgc.validation.ts`; substitueix el de
+T010, que llegia el DEM a z12 (els resultats d'aquella execució són més amunt). Els punts són els
+cinc de control de T010 (`points.ts`) i 48 de nous (`class-points.ts`).
+
+## Veredicte
+
+**SC-002 no passa amb les tessel·les de classe z13, i T010 (#9) es queda obert.** Els cinc punts de
+control hi passen (el pitjor és a 1,7 graus de la classe de la tessel·la, Pedraforca). Dels 48 punts
+nous, 43 hi passen i 5 fallen, de manera que 48 de 53 punts són dins la tolerància i 5 no.
+
+Els cinc punts que fallen:
+
+| Punt | Referència ICGC 5 m | Classe ICGC | Classe de la tessel·la | Graus fora de la classe |
+| --- | --- | --- | --- | --- |
+| Besiberri Sud 42.61691, 0.84447 | 39,2 | 35-40 | 45 o més | 5,8 |
+| Pedraforca 42.24123, 1.69883 | 38,0 | 35-40 | 45 o més | 7,0 |
+| Tuc de Colomers 42.65693, 0.96289 | 41,3 | 40-45 | 45 o més | 3,7 |
+| Montsent de Pallars 42.67568, 1.25532 | 35,0 | 30-35 | menys de 30 | 5,0 |
+| Comaloforno 42.58708, 0.81479 | 27,0 | menys de 30 | 35-40 | 8,0 |
+
+Quatre dels cinc es llegeixen més drets a la tessel·la que a la referència (el pitjor, Comaloforno,
+passa de menys de 30 a 35-40). Un es llegeix més pla (Montsent de Pallars, de 30-35 a menys de 30,
+amb la referència a 35,0 graus). Sobre tots els punts, la classe de la tessel·la és per sota de la de
+l'ICGC en 6 i per sobre en 6: no hi ha biaix cap avall en aquesta mostra, però un punt de 53 queda
+cinc graus per sota (Montsent), i és la direcció que més importa (constitució I).
+
+## Mètode
+
+1. **Tessel·la.** La classe és el píxel z13 sota el punt, de `slope-6-X-Y.pmtiles` (construïts el
+   2026-12-18 amb `pnpm slope:build`, node v24.14.0, hash de codi `f7b84ba8...`, fonts Mapterhorn
+   `6-X-Y.pmtiles` i `planet.pmtiles` amb les etags del manifest). Es llegeix amb `readClassPng`.
+2. **Referència.** El mateix que a T010: pendent de Horn sobre les 3x3 cel·les de 5 m del model
+   ICGC LiDAR 2021-2023 al punt (fitxer del 2026-05-04).
+3. **Tolerància.** Una tessel·la dona una classe, no graus. La tolerància de 3 graus de SC-002 s'aplica
+   a la classe: un punt passa quan el pendent de referència és a menys de 3 graus de l'interval de la
+   classe de la tessel·la (menys de 30, 30-35, 35-40, 40-45, 45 o més; els extrems són oberts).
+   Dins l'interval la distància és 0 i és una coincidència exacta. Aquesta lectura es va fixar abans
+   de veure els resultats i té tests a `class-tile-tolerance.test.ts`. SC-002 demana que el criteri
+   valgui per a tots els punts; un sol punt fora el fa fallar.
+4. **Punts nous.** Sense mirar cap classe ni cap pendent: sis punts per massís, en un disc de 2.500 m
+   al voltant de vuit massissos dels Pirineus catalans, d'un generador amb llavor (20261219). Els
+   centres són els dels punts de T010 (Pica d'Estats, Besiberri Sud, Puigmal, Pedraforca, Pla de
+   Beret, Tuc de Colomers, Montsent de Pallars, Comaloforno). Un candidat sense cel·la ICGC (el
+   massís és a la frontera i el model s'atura a Catalunya) se salta en l'ordre de sorteig, i es
+   queden els primers sis amb dada: se'n van saltar 3. Això mira on hi ha referència, mai una classe.
+   A diferència de T010, els punts no són cares llises: hi ha cingleres, canals, crestes i punts
+   a prop d'un llindar de classe, que és on una cel·la de 7 m i una de 5 m es poden separar.
+
+## Resultats
+
+Pendent ICGC en graus. "Graus fora" és la distància del pendent ICGC a l'interval de la classe de la
+tessel·la.
+
+| Grup | Punt | Lat, lon | ICGC 5 m (graus) | Classe ICGC | Classe tessel·la | Graus fora | Dins de 3 graus |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| control | Pla de Beret ski area (Val d’Aran) | 42.70406, 0.93361 | 17.9 | <30 | <30 | 0.0 | yes |
+| control | Besiberri Sud massif (Vall de Boi) | 42.60418, 0.84707 | 32.5 | 30-35 | 30-35 | 0.0 | yes |
+| control | Puigmal (Ripolles) | 42.38453, 2.11863 | 37.9 | 35-40 | 35-40 | 0.0 | yes |
+| control | Pedraforca (Bergueda) | 42.24084, 1.70193 | 43.3 | 40-45 | >=45 | 1.7 | yes |
+| control | Pica d’Estats (Pallars Sobira) | 42.66680, 1.39902 | 49.9 | >=45 | >=45 | 0.0 | yes |
+| random | Pica d’Estats | 42.67329, 1.38143 | 18.6 | <30 | <30 | 0.0 | yes |
+| random | Pica d’Estats | 42.64637, 1.38744 | 18.2 | <30 | <30 | 0.0 | yes |
+| random | Pica d’Estats | 42.65660, 1.39400 | 28.4 | <30 | <30 | 0.0 | yes |
+| random | Pica d’Estats | 42.65342, 1.41065 | 33.0 | 30-35 | 30-35 | 0.0 | yes |
+| random | Pica d’Estats | 42.67048, 1.39166 | 31.1 | 30-35 | 30-35 | 0.0 | yes |
+| random | Pica d’Estats | 42.68120, 1.38312 | 25.4 | <30 | <30 | 0.0 | yes |
+| random | Besiberri Sud | 42.58865, 0.84168 | 33.6 | 30-35 | 30-35 | 0.0 | yes |
+| random | Besiberri Sud | 42.59990, 0.85135 | 31.6 | 30-35 | <30 | 1.6 | yes |
+| random | Besiberri Sud | 42.62392, 0.85127 | 27.8 | <30 | <30 | 0.0 | yes |
+| random | Besiberri Sud | 42.60529, 0.82979 | 21.0 | <30 | <30 | 0.0 | yes |
+| random | Besiberri Sud | 42.61691, 0.84447 | 39.2 | 35-40 | >=45 | 5.8 | **no** |
+| random | Besiberri Sud | 42.59203, 0.82901 | 66.6 | >=45 | >=45 | 0.0 | yes |
+| random | Puigmal | 42.37236, 2.14160 | 35.2 | 35-40 | 35-40 | 0.0 | yes |
+| random | Puigmal | 42.36331, 2.11815 | 26.1 | <30 | <30 | 0.0 | yes |
+| random | Puigmal | 42.39441, 2.12827 | 12.8 | <30 | <30 | 0.0 | yes |
+| random | Puigmal | 42.38572, 2.13346 | 27.1 | <30 | <30 | 0.0 | yes |
+| random | Puigmal | 42.38890, 2.14440 | 31.2 | 30-35 | 30-35 | 0.0 | yes |
+| random | Puigmal | 42.38446, 2.09132 | 10.7 | <30 | <30 | 0.0 | yes |
+| random | Pedraforca | 42.23668, 1.72858 | 26.1 | <30 | <30 | 0.0 | yes |
+| random | Pedraforca | 42.22156, 1.68683 | 33.1 | 30-35 | 30-35 | 0.0 | yes |
+| random | Pedraforca | 42.23878, 1.70103 | 43.8 | 40-45 | 40-45 | 0.0 | yes |
+| random | Pedraforca | 42.22129, 1.69673 | 18.3 | <30 | <30 | 0.0 | yes |
+| random | Pedraforca | 42.24123, 1.69883 | 38.0 | 35-40 | >=45 | 7.0 | **no** |
+| random | Pedraforca | 42.25160, 1.70124 | 33.3 | 30-35 | 30-35 | 0.0 | yes |
+| random | Pla de Beret | 42.69426, 0.92474 | 25.7 | <30 | <30 | 0.0 | yes |
+| random | Pla de Beret | 42.70925, 0.95219 | 7.8 | <30 | <30 | 0.0 | yes |
+| random | Pla de Beret | 42.68394, 0.93794 | 41.2 | 40-45 | 35-40 | 1.2 | yes |
+| random | Pla de Beret | 42.72191, 0.91860 | 15.2 | <30 | <30 | 0.0 | yes |
+| random | Pla de Beret | 42.71158, 0.96171 | 9.3 | <30 | <30 | 0.0 | yes |
+| random | Pla de Beret | 42.71406, 0.91882 | 37.6 | 35-40 | 35-40 | 0.0 | yes |
+| random | Tuc de Colomers | 42.66928, 0.98319 | 6.4 | <30 | <30 | 0.0 | yes |
+| random | Tuc de Colomers | 42.66110, 1.01055 | 35.8 | 35-40 | 30-35 | 0.8 | yes |
+| random | Tuc de Colomers | 42.65693, 0.96289 | 41.3 | 40-45 | >=45 | 3.7 | **no** |
+| random | Tuc de Colomers | 42.65491, 0.97230 | 21.5 | <30 | <30 | 0.0 | yes |
+| random | Tuc de Colomers | 42.66050, 0.97949 | 18.8 | <30 | <30 | 0.0 | yes |
+| random | Tuc de Colomers | 42.65503, 0.96771 | 23.1 | <30 | <30 | 0.0 | yes |
+| random | Montsent de Pallars | 42.66910, 1.22093 | 18.4 | <30 | <30 | 0.0 | yes |
+| random | Montsent de Pallars | 42.67568, 1.25532 | 35.0 | 30-35 | <30 | 5.0 | **no** |
+| random | Montsent de Pallars | 42.68560, 1.24567 | 13.6 | <30 | <30 | 0.0 | yes |
+| random | Montsent de Pallars | 42.66544, 1.24639 | 39.1 | 35-40 | 40-45 | 0.9 | yes |
+| random | Montsent de Pallars | 42.65957, 1.22748 | 36.6 | 35-40 | 35-40 | 0.0 | yes |
+| random | Montsent de Pallars | 42.69029, 1.21726 | 27.8 | <30 | <30 | 0.0 | yes |
+| random | Comaloforno | 42.54995, 0.82519 | 45.4 | >=45 | 40-45 | 0.4 | yes |
+| random | Comaloforno | 42.58708, 0.81479 | 27.0 | <30 | 35-40 | 8.0 | **no** |
+| random | Comaloforno | 42.58165, 0.80847 | 14.1 | <30 | <30 | 0.0 | yes |
+| random | Comaloforno | 42.56489, 0.82772 | 35.6 | 35-40 | 30-35 | 0.6 | yes |
+| random | Comaloforno | 42.57507, 0.81804 | 0.3 | <30 | <30 | 0.0 | yes |
+| random | Comaloforno | 42.58347, 0.82554 | 21.2 | <30 | <30 | 0.0 | yes |
+
+- Punts: 53 (5 de control, 48 aleatoris).
+- Coincidència exacta de classe: 41 de 53. Dins de 3 graus de la classe de la tessel·la: 48 de 53.
+- Classe de la tessel·la per sota de l'ICGC: 6. Per sobre: 6.
+- Distància més gran a la classe de la tessel·la: 1,7 graus als punts de control i 8,0 graus als
+  aleatoris.
+
+## Què vol dir
+
+Als cinc punts de control, tots de cara llisa, la tessel·la compleix. Amb punts triats sense mirar
+la referència, un 9 % (5 de 53) cau a més de 3 graus de la classe, i la causa més probable és la
+mateixa de T010 i T011: una cel·la de 7 m amb finestra de Horn de 21 m i una de 5 m amb finestra de
+15 m no veuen la mateixa cara quan el terreny és trencat. No s'ha investigat punt per punt si és la
+font (Mapterhorn serveix MDT02 o MDT05 del CNIG, no el LiDAR de l'ICGC), la data del vol o la
+posició del punt dins del píxel. No s'ha tocat l'algorisme ni el criteri.
+
+Decisió que queda per a l'Alex: el criteri literal de SC-002 és "tots els punts". Si es vol un
+criteri per proporció, cal escriure'l a l'especificació abans de tornar a mirar aquests números. La
+capa és una ajuda de lectura: no diu que cap pendent sigui segur ni que sigui perillós.
+
+## Límits
+
+- Una sola mostra de 48 punts aleatoris. La llavor la fa repetible, però una altra llavor donaria
+  altres punts i un recompte de fallades una mica diferent.
+- La referència és un pendent calculat per nosaltres sobre el model oficial, no un mapa publicat
+  (vegeu T010).
+- Només Catalunya (l'ICGC no cobreix la resta dels Pirineus ni els Alps).
+- 53 punts no donen un interval de confiança per a una taxa de fallada: 5 de 53 és el que s'ha mesurat.
