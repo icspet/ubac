@@ -16,6 +16,7 @@ export {
 } from './protocols'
 export type { ClassTile, CoverageEvent, SlopeCoverage } from './slope/class-source'
 export { type ViewCoverage, viewSamplePoints } from './slope/coverage'
+export type { Risc } from './slope/palette'
 export {
   createPointReader,
   formatSlope,

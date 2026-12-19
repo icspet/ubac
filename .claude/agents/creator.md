@@ -8,6 +8,7 @@ skills:
   - ubac-ui
   - karpathy-guidelines
   - ubac-writing
+  - ubac-typescript
   - verify
 hooks:
   Stop:

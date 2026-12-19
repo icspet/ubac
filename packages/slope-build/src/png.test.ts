@@ -1,6 +1,10 @@
 import { crc32, deflateSync } from 'node:zlib'
 import { slopeColor } from '@ubac/map-engine/slope'
 import { describe, expect, it } from 'vitest'
+// Relative: slope-build does not depend on the tokens or on the client palette module, but the
+// test below must see both to prove they agree with what the build writes.
+import { risc } from '../../design-tokens/src/index'
+import { recolourClassTile } from '../../map-engine/src/slope/palette'
 import { encodePng, readClassPng, readRgbaPng, writeClassPng } from './png'
 
 /** A deterministic mix of the five classes, with runs, so deflate has something to do. */
@@ -83,6 +87,18 @@ describe('class PNG', () => {
     const trns = bytes.indexOf('tRNS')
     expect(bytes.readUInt32BE(trns - 4)).toBe(1)
     expect(bytes[trns + 4]).toBe(0)
+  })
+
+  it('writes the class order and colours of the risc tokens and of the client palette', () => {
+    const bytes = Buffer.from(writeClassPng(pattern(8, 8), 8, 8))
+    const at = bytes.indexOf('PLTE')
+    const palette = Array.from(bytes.subarray(at + 4, at + 4 + 15))
+    const hex = (c: string) => [1, 3, 5].map((i) => Number.parseInt(c.slice(i, i + 2), 16))
+    // Entry 0 is "under 30 degrees", then 30, 35, 40 and 45, as in the tokens.
+    expect(palette).toEqual([0, 0, 0, ...[30, 35, 40, 45].flatMap((d) => hex(risc[d as 30]))])
+    // The client rewrite with the tokens must leave a freshly built tile byte for byte as it is.
+    const input = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)
+    expect(Buffer.from(recolourClassTile(input))).toEqual(bytes)
   })
 
   it('gives the same bytes for the same input', () => {
