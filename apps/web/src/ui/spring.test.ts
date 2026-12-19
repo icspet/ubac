@@ -23,7 +23,7 @@ function run(spring: Spring, seconds: number) {
 }
 
 describe('view switcher spring', () => {
-  it('uses the stiffness and damping of the reference segmented control', () => {
+  it('uses the reference stiffness with damping that barely overshoots', () => {
     expect(VIEW_SWITCH_SPRING).toEqual({ stiffness: 300, damping: 28 })
   })
 
