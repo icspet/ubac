@@ -16,7 +16,8 @@ export function realErrors(messages: string[] | undefined): string[] {
  * region with no slope archive answers 404, which the `ubac-slope` protocol reads as "no data"
  * (T029): expected, not an app error. Only that log is matched: the 404 must come from
  * `/slope-data/`, so a 404 on any other URL still fails the tests. Users see the same line in
- * devtools for each region without an archive; T031 decides whether to avoid the request.
+ * devtools, once per region without an archive per page load (the source never asks again).
+ * T031 kept the request rather than add a list of built regions: see PR #104.
  */
 export function isMissingSlopeArchive(msg: ConsoleMessage): boolean {
   return msg.location().url.includes('/slope-data/') && msg.text().includes('status of 404')

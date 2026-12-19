@@ -26,7 +26,7 @@ export function App() {
         <LayerToggle pressed={slope} onChange={setSlope} />
       </header>
       <Compass map={map} />
-      {slope && <SlopeLegend />}
+      {slope && <SlopeLegend map={map} />}
       <footer className="chrome chrome--bottom">
         <ViewSwitcher value={view} onChange={setView} />
       </footer>

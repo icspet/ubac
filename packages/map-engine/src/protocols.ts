@@ -2,11 +2,13 @@ import { addProtocol } from 'maplibre-gl'
 import { PMTiles, Protocol } from 'pmtiles'
 import { decodeImage, encodePng } from './slope/browser-image'
 import { type ClassSource, createClassSource } from './slope/class-source'
+import { type CoverageChecker, createCoverageChecker, type ViewCoverage } from './slope/coverage'
 import { createDemSource, type DemArchive } from './slope/dem-source'
 import { createPointReader } from './slope/point'
 
 let registered = false
 let classSource: ClassSource | undefined
+let checkCoverage: CoverageChecker | undefined
 let pmtiles: Protocol | undefined
 
 /** The page's `pmtiles://` protocol, made on first use so the readout can share its archives. */
@@ -31,16 +33,29 @@ export function registerProtocols(options: ProtocolOptions = {}): void {
     data: await source.load(params.url, abort.signal),
   }))
   classSource = source
+  checkCoverage = createCoverageChecker(source)
   registered = true
 }
 
 /**
- * The class source behind `ubac-slope://`, for coverage: `onCoverage` reports `data` or `no-data`
- * for each tile the layer reads, and `getClassTile` checks any tile. Undefined before
+ * The class source behind `ubac-slope://`, for coverage: `onCoverage` reports `data`, `no-data` or
+ * `error` for each tile the layer reads, and `getClassTile` checks any tile. Undefined before
  * `registerProtocols`.
  */
 export function slopeClassSource(): ClassSource | undefined {
   return classSource
+}
+
+/**
+ * Whether the slope archives cover every `[lng, lat]` point given (the sampled view points): `outside` when one has no tile or its read failed. Rejects when `signal` aborts, and
+ * before `registerProtocols`.
+ */
+export function slopeViewCoverage(
+  points: readonly (readonly [number, number])[],
+  signal?: AbortSignal,
+): Promise<ViewCoverage> {
+  if (!checkCoverage) return Promise.reject(new Error('registerProtocols has not run'))
+  return checkCoverage(points, signal)
 }
 
 /**
