@@ -22,6 +22,7 @@
     "maplibre-gl": "^6.0.0"
   },
   "devDependencies": {
+    "@maplibre/maplibre-gl-style-spec": "^27.4.0",
     "@types/node": "^22.20.8",
     "maplibre-gl": "^6.22.0",
     "vitest": "^5.1.2"

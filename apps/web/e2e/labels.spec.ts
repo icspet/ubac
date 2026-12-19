@@ -1,0 +1,249 @@
+import { expect, type Page, test } from '@playwright/test'
+import { formatElevation } from '../../../packages/map-engine/src/labels/peak-label'
+import { isMissingLabelArchive, realErrors } from './known-errors'
+
+// Places in the committed fixture archives (e2e/fixtures/basemap): Aneto and Pica d'Estats in the
+// Pyrenees, Dufourspitze in the Alps. [lng, lat].
+const ANETO: [number, number] = [0.6564, 42.6314]
+const PICA_D_ESTATS: [number, number] = [1.3977, 42.6667]
+const DUFOURSPITZE: [number, number] = [7.8667, 45.937]
+const PEAK_LAYER = 'peak-label'
+
+interface PlacedPeak {
+  name: string
+  ele: string | undefined
+}
+
+declare global {
+  interface Window {
+    __labelErrors?: string[]
+  }
+}
+
+/** Shows only the label layers on a flat map, so no elevation data is read and the pixels are the labels. */
+async function isolateLabels(page: Page) {
+  await page.goto('/')
+  await page.locator('[data-map-ready]').waitFor()
+  await page.evaluate(() => {
+    const map = window.__ubacMap
+    if (!map) throw new Error('map is not exposed')
+    map.setTerrain(null)
+    for (const layer of map.getStyle().layers) {
+      const label = layer.id.startsWith('basemap-') || layer.id.startsWith('peak-')
+      if (layer.id !== 'background') {
+        map.setLayoutProperty(layer.id, 'visibility', label ? 'visible' : 'none')
+      }
+    }
+  })
+}
+
+/** Moves the camera, then waits for the frame that asks for the tiles of the new view. */
+async function view(page: Page, center: [number, number], zoom: number, pitch = 0, bearing = 0) {
+  await page.evaluate(
+    async ([c, z, p, b]) => {
+      const map = window.__ubacMap
+      if (!map) throw new Error('map is not exposed')
+      const rendered = new Promise<void>((resolve) => map.once('render', () => resolve()))
+      map.jumpTo({ center: c, zoom: z, pitch: p, bearing: b })
+      await rendered
+    },
+    [center, zoom, pitch, bearing] as const,
+  )
+  await page.waitForFunction(
+    () => {
+      const map = window.__ubacMap
+      return Boolean(map?.loaded() && !map.isMoving())
+    },
+    undefined,
+    { timeout: 60_000 },
+  )
+}
+
+/** The peaks MapLibre placed on screen (the collision pass has run), with the name and the raw `ele`. */
+function placedPeaks(page: Page): Promise<PlacedPeak[]> {
+  return page.evaluate((layer) => {
+    const map = window.__ubacMap
+    const features = map?.queryRenderedFeatures(undefined, { layers: [layer] }) ?? []
+    return features.map((f) => ({
+      name: String(f.properties?.name ?? ''),
+      ele: f.properties?.ele === undefined ? undefined : String(f.properties.ele),
+    }))
+  }, PEAK_LAYER)
+}
+
+/** The peaks in the fixture tiles in view, whether placed or not: where the expected values come from. */
+function peaksInTiles(page: Page): Promise<PlacedPeak[]> {
+  return page.evaluate(() => {
+    const map = window.__ubacMap
+    const features = map?.querySourceFeatures('ubac-muntanya', { sourceLayer: 'peak' }) ?? []
+    return features.map((f) => ({
+      name: String(f.properties?.name ?? ''),
+      ele: f.properties?.ele === undefined ? undefined : String(f.properties.ele),
+    }))
+  })
+}
+
+async function expectPeak(page: Page, namePart: string) {
+  await expect
+    .poll(async () => (await placedPeaks(page)).some((p) => p.name.includes(namePart)), {
+      timeout: 60_000,
+      message: `${namePart} is placed`,
+    })
+    .toBe(true)
+  const placed = (await placedPeaks(page)).find((p) => p.name.includes(namePart))
+  const inTiles = (await peaksInTiles(page)).find((p) => p.name.includes(namePart))
+  // The elevation to show is the one the fixture tile holds, written in whole metres.
+  expect(placed?.ele, `${namePart} has an elevation`).toBeDefined()
+  expect(placed?.ele).toBe(inTiles?.ele)
+  return formatElevation(placed?.ele)
+}
+
+test.describe('labels', () => {
+  test('credits OpenStreetMap with its copyright link, and Protomaps (FR-010)', async ({
+    page,
+  }) => {
+    await isolateLabels(page)
+    await view(page, ANETO, 10)
+    const attribution = page.locator('.maplibregl-ctrl-attrib-inner')
+    await expect(attribution).toContainText('© OpenStreetMap contributors')
+    await expect(attribution).toContainText('Protomaps')
+    await expect(attribution).toContainText('Mapterhorn')
+    const link = attribution.getByRole('link', { name: '© OpenStreetMap contributors' })
+    await expect(link).toHaveAttribute('href', 'https://www.openstreetmap.org/copyright')
+    // One credit per source, not one per archive.
+    await expect(attribution.getByText('© OpenStreetMap contributors')).toHaveCount(1)
+  })
+
+  test("shows Aneto and Pica d'Estats with their elevation at z10 (SC-004)", async ({ page }) => {
+    test.setTimeout(120_000)
+    await isolateLabels(page)
+    await view(page, ANETO, 10)
+    const aneto = await expectPeak(page, 'Aneto')
+    expect(aneto).toMatch(/^\d{4} m$/)
+    await view(page, PICA_D_ESTATS, 10)
+    const pica = await expectPeak(page, "Pica d'Estats")
+    expect(pica).toMatch(/^\d{4} m$/)
+  })
+
+  test('shows Dufourspitze with 4634 m at z10 (SC-004)', async ({ page }) => {
+    test.setTimeout(120_000)
+    await isolateLabels(page)
+    await view(page, DUFOURSPITZE, 10)
+    expect(await expectPeak(page, 'Dufourspitze')).toBe('4634 m')
+  })
+
+  test('shows no peak at z8 or below, and some from z9 (SC-004)', async ({ page }) => {
+    test.setTimeout(120_000)
+    await isolateLabels(page)
+    await view(page, ANETO, 9.2)
+    await expect.poll(async () => (await placedPeaks(page)).length, { timeout: 60_000 }).toBeGreaterThan(0)
+    for (const zoom of [8.9, 8, 6, 5]) {
+      await view(page, ANETO, zoom)
+      expect(await placedPeaks(page), `z${zoom}`).toEqual([])
+    }
+  })
+
+  test('shows ten peaks or more in the Pyrenees view at pitch 62 (SC-004)', async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name === 'mobile', 'The 390 px screen holds fewer labels (SC-003).')
+    test.setTimeout(120_000)
+    await isolateLabels(page)
+    await view(page, [1.0, 42.65], 11.6, 62)
+    await expect
+      .poll(async () => (await placedPeaks(page)).filter((p) => p.ele).length, {
+        timeout: 60_000,
+      })
+      .toBeGreaterThanOrEqual(10)
+  })
+
+  for (const pitch of [0, 45, 70]) {
+    test(`keeps the labels upright to the screen at pitch ${pitch} (SC-007)`, async ({ page }) => {
+      test.setTimeout(120_000)
+      await isolateLabels(page)
+      await view(page, ANETO, 11, pitch, 35)
+      await expect
+        .poll(async () => (await placedPeaks(page)).length, { timeout: 60_000 })
+        .toBeGreaterThan(0)
+      const alignment = await page.evaluate((layer) => {
+        const map = window.__ubacMap
+        return {
+          pitch: map?.getLayoutProperty(layer, 'text-pitch-alignment'),
+          rotation: map?.getLayoutProperty(layer, 'text-rotation-alignment'),
+          iconPitch: map?.getLayoutProperty(layer, 'icon-pitch-alignment'),
+          iconRotation: map?.getLayoutProperty(layer, 'icon-rotation-alignment'),
+          bearing: map?.getBearing(),
+          mapPitch: map?.getPitch(),
+        }
+      }, PEAK_LAYER)
+      expect(alignment).toMatchObject({
+        pitch: 'viewport',
+        rotation: 'viewport',
+        iconPitch: 'viewport',
+        iconRotation: 'viewport',
+        bearing: 35,
+      })
+      expect(alignment.mapPitch).toBeCloseTo(pitch, 0)
+    })
+  }
+
+  test('keeps the map working, with no console errors, when the archives are missing (FR-011)', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000)
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    page.on('console', (msg) => {
+      if (msg.type() === 'error' && !isMissingLabelArchive(msg)) errors.push(msg.text())
+    })
+    await page.route('**/basemap-data/**', (route) => route.fulfill({ status: 404 }))
+    await isolateLabels(page)
+    await view(page, ANETO, 11)
+    // Give the failed requests time to come back before reading the log.
+    await page.waitForTimeout(1500)
+    expect(await placedPeaks(page)).toEqual([])
+    expect(realErrors(errors)).toEqual([])
+    await expect(page.locator('canvas.maplibregl-canvas')).toBeVisible()
+    // The map still moves.
+    await view(page, PICA_D_ESTATS, 12)
+    expect(await page.evaluate(() => window.__ubacMap?.getZoom())).toBeCloseTo(12, 5)
+  })
+})
+
+test.describe('labels: visual baselines', () => {
+  /** Hides the page chrome, so the baseline is the canvas alone. */
+  async function canvasOnly(page: Page) {
+    await page.evaluate(() => {
+      const canvas = document.querySelector('canvas.maplibregl-canvas')
+      for (const el of document.body.querySelectorAll<HTMLElement>('*')) {
+        if (!el.contains(canvas) && !canvas?.contains(el)) el.style.visibility = 'hidden'
+      }
+    })
+  }
+
+  for (const [name, center, zoom, pitch] of [
+    ['peaks-z10-flat', ANETO, 10, 0],
+    ['peaks-z11-pitch62', ANETO, 11.4, 62],
+  ] as const) {
+    test(`${name} matches the visual baseline`, async ({ page }) => {
+      test.setTimeout(120_000)
+      await isolateLabels(page)
+      await view(page, center, zoom, pitch)
+      await expect
+        .poll(async () => (await placedPeaks(page)).length, { timeout: 60_000 })
+        .toBeGreaterThan(0)
+      // Let the fade-in of the symbols finish before the picture is taken.
+      await page.evaluate(
+        () =>
+          new Promise<void>((resolve) => {
+            window.__ubacMap?.once('idle', () => resolve())
+            window.__ubacMap?.triggerRepaint()
+          }),
+      )
+      await canvasOnly(page)
+      await expect(page.locator('canvas.maplibregl-canvas')).toHaveScreenshot(`${name}.png`, {
+        maxDiffPixels: 400,
+      })
+    })
+  }
+})

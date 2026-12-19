@@ -1,12 +1,25 @@
+import { existsSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { SLOPE_SOURCE } from './layers/slope-layer'
-import { baseStyle, HILLSHADE_SOURCE, TERRAIN_SOURCE } from './style'
+import { fontsUsed } from './labels/fonts'
+import { BASEMAP_SOURCE, MUNTANYA_SOURCE } from './labels/sources'
+import { baseStyle, GLYPHS_URL, HILLSHADE_SOURCE, TERRAIN_SOURCE } from './style'
+
+/** The folder `apps/web/public/glyphs`, which the app serves at `/glyphs/`. */
+const GLYPHS_DIR = new URL('../../../apps/web/public/glyphs/', import.meta.url)
+const RANGES = ['0-255', '256-511']
 
 describe('baseStyle', () => {
   it('uses separate DEM sources for terrain and hillshade', () => {
     const style = baseStyle()
     expect(style.terrain?.source).toBe(TERRAIN_SOURCE)
-    expect(Object.keys(style.sources)).toEqual([TERRAIN_SOURCE, HILLSHADE_SOURCE, SLOPE_SOURCE])
+    expect(Object.keys(style.sources)).toEqual([
+      TERRAIN_SOURCE,
+      HILLSHADE_SOURCE,
+      SLOPE_SOURCE,
+      BASEMAP_SOURCE,
+      MUNTANYA_SOURCE,
+    ])
   })
 
   it('credits the elevation data', () => {
@@ -19,5 +32,38 @@ describe('baseStyle', () => {
       TERRAIN_SOURCE
     ] as { url?: string }
     expect(src.url).toBe('pmtiles://https://example.test/dem.pmtiles')
+  })
+
+  it('draws the labels above the slope layer', () => {
+    const ids = baseStyle().layers.map((l) => l.id)
+    expect(ids.indexOf('slope')).toBeGreaterThan(ids.indexOf('hillshade'))
+    expect(ids.indexOf('peak-label')).toBeGreaterThan(ids.indexOf('slope'))
+    expect(ids.at(-1)).toBe('peak-label')
+  })
+
+  it('reads the label archives from the base URL it is given', () => {
+    const style = baseStyle({ labels: { baseUrl: 'https://cdn.example/labels/' } })
+    expect((style.sources[BASEMAP_SOURCE] as { url?: string }).url).toBe(
+      'pmtiles://https://cdn.example/labels/basemap.pmtiles',
+    )
+  })
+})
+
+describe('glyphs', () => {
+  it('points at the committed folder, which the app serves at /glyphs/', () => {
+    expect(baseStyle().glyphs).toBe(GLYPHS_URL)
+    expect(GLYPHS_URL).toBe('/glyphs/{fontstack}/{range}.pbf')
+    expect(existsSync(GLYPHS_DIR)).toBe(true)
+  })
+
+  it('holds the ranges 0-255 and 256-511 of every font the layers write in', () => {
+    const fonts = fontsUsed(baseStyle().layers)
+    expect(fonts.length).toBeGreaterThan(0)
+    for (const font of fonts) {
+      for (const range of RANGES) {
+        const file = new URL(`${font}/${range}.pbf`, GLYPHS_DIR)
+        expect(existsSync(file), `${font}/${range}.pbf`).toBe(true)
+      }
+    }
   })
 })

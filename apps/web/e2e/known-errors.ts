@@ -22,3 +22,11 @@ export function realErrors(messages: string[] | undefined): string[] {
 export function isMissingSlopeArchive(msg: ConsoleMessage): boolean {
   return msg.location().url.includes('/slope-data/') && msg.text().includes('status of 404')
 }
+
+/**
+ * The same for the label archives (spec 002, FR-011): a missing `/basemap-data/` archive answers
+ * 404, the app carries on without labels, and Chromium still logs the failed request itself.
+ */
+export function isMissingLabelArchive(msg: ConsoleMessage): boolean {
+  return msg.location().url.includes('/basemap-data/') && msg.text().includes('status of 404')
+}
