@@ -274,8 +274,6 @@ test.describe('coverage message', () => {
 
   test('message matches the visual baseline', async ({ page }) => {
     await viewAt(page, CHAMONIX, 12, 'outside')
-    // The canvas is hidden in the shot, but a map still streaming Chamonix's basemap keeps a CI
-    // runner on software WebGL so busy that two matching shots do not fit in the timeout.
     await page.evaluate(
       () =>
         new Promise<void>((resolve) => {
@@ -284,7 +282,13 @@ test.describe('coverage message', () => {
           else map.once('idle', () => resolve())
         }),
     )
-    await expect(legend(page)).toHaveScreenshot('coverage-message.png', {
+    // A page shot clipped to the legend: on the Linux runner Playwright's element "stable" check
+    // never passed here (2026-12-19), though the legend does not move or change. Locally, even
+    // at 6x CPU throttling, it keeps one box with no DOM mutations. The pixels are still compared.
+    const box = await legend(page).boundingBox()
+    if (!box) throw new Error('no slope legend')
+    await expect(page).toHaveScreenshot('coverage-message.png', {
+      clip: box,
       stylePath: fileURLToPath(new URL('./screenshot.css', import.meta.url)),
     })
   })
