@@ -1,0 +1,99 @@
+import { readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import { REGIONS as SLOPE_REGIONS } from '../../slope-build/src/regions.ts'
+import {
+  PBF_ROUTES,
+  PLANETILER_VERSION,
+  planetilerArgs,
+  schemaText,
+  sourcesYaml,
+} from './muntanya.ts'
+import { REGIONS } from './regions.ts'
+
+describe('regions', () => {
+  it('uses the same boxes as the slope build', () => {
+    expect(REGIONS.pyrenees.bbox).toEqual(SLOPE_REGIONS.pyrenees.bbox)
+    expect(REGIONS.alps.bbox).toEqual(SLOPE_REGIONS.alps.bbox)
+  })
+
+  it('names a PBF route for every region', () => {
+    expect(PBF_ROUTES.pyrenees).toEqual(['spain', 'france', 'andorra'])
+    expect(PBF_ROUTES.alps).toEqual(['alps'])
+  })
+})
+
+describe('sourcesYaml', () => {
+  it('writes one osm source per PBF, downloading from Geofabrik when the file is missing', () => {
+    const yaml = sourcesYaml(['spain', 'andorra'], 'C:/data/sources')
+    expect(yaml).toContain('sources:')
+    expect(yaml).toContain('osm_spain:')
+    expect(yaml).toContain('osm_andorra:')
+    expect(yaml).toContain('url: "geofabrik:spain"')
+    expect(yaml).toContain('local_path: "C:/data/sources/spain.osm.pbf"')
+  })
+
+  it('turns backslashes of a Windows path into slashes, so YAML does not read an escape', () => {
+    expect(sourcesYaml(['alps'], 'C:\\Users\\a\\data')).toContain(
+      'local_path: "C:/Users/a/data/alps.osm.pbf"',
+    )
+  })
+})
+
+describe('schemaText', () => {
+  const schema = readFileSync(new URL('../ubac-muntanya.yml', import.meta.url), 'utf8')
+
+  it('puts the sources in front of the schema and keeps the schema as it is', () => {
+    const text = schemaText(['alps'], '/d', schema)
+    expect(text.indexOf('sources:')).toBeLessThan(text.indexOf('schema_name:'))
+    expect(text).toContain(schema)
+  })
+
+  it('has no sources block of its own, so the CLI is the only place that names PBFs', () => {
+    expect(schema).not.toMatch(/^sources:/m)
+  })
+
+  it('never draws ski touring routes (decision 3)', () => {
+    expect(schema).not.toMatch(/^\s*-\s*skitour/m)
+    expect(schema).toContain('downhill')
+    expect(schema).toContain('nordic')
+  })
+})
+
+describe('planetilerArgs', () => {
+  const args = planetilerArgs({
+    schemaPath: '/w/schema.yml',
+    output: '/w/out.pmtiles',
+    bbox: { west: -2, south: 42.2, east: 3.4, north: 43.1 },
+    tmpDir: '/w/tmp',
+    layerStats: true,
+  })
+
+  it('runs generate-custom with the schema and the region box', () => {
+    expect(args[0]).toBe('generate-custom')
+    expect(args).toContain('--schema=/w/schema.yml')
+    expect(args).toContain('--output=/w/out.pmtiles')
+    expect(args).toContain('--bounds=-2,42.2,3.4,43.1')
+  })
+
+  it('stops at z14 like the basemap and keeps the temp files out of the data folder', () => {
+    expect(args).toContain('--maxzoom=14')
+    expect(args).toContain('--tmpdir=/w/tmp')
+    expect(args).toContain('--force')
+  })
+
+  it('asks for layer statistics only when told to', () => {
+    expect(args).toContain('--output_layerstats=true')
+    expect(
+      planetilerArgs({
+        schemaPath: 's',
+        output: 'o',
+        bbox: { west: 0, south: 0, east: 1, north: 1 },
+        tmpDir: 't',
+      }),
+    ).not.toContain('--output_layerstats=true')
+  })
+
+  it('pins Planetiler 0.11', () => {
+    expect(PLANETILER_VERSION).toMatch(/^0\.11\./)
+  })
+})
