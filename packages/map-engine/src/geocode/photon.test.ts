@@ -1,7 +1,33 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { EUROPE_BBOX, parsePhoton, photonUrl } from './photon'
-import type { ResultType, SearchResult } from './types'
+import { EUROPE_BBOX, MAX_RETRY_AFTER_S, parsePhoton, photonUrl, searchPhoton } from './photon'
+import { type ResultType, type SearchResult, SearchUnavailableError } from './types'
+
+describe('searchPhoton', () => {
+  const view = { lng: 1, lat: 42, zoom: 10 }
+  const answer = (retryAfter: string) => async () =>
+    new Response('', { status: 429, headers: { 'retry-after': retryAfter } })
+  const failure = (retryAfter: string) =>
+    searchPhoton('aneto', view, new AbortController().signal, answer(retryAfter)).catch(
+      (err: unknown) => err,
+    )
+
+  it('keeps a short Retry-After as it is', async () => {
+    const err = await failure('5')
+    expect(err).toBeInstanceOf(SearchUnavailableError)
+    expect((err as SearchUnavailableError).retryAfter).toBe(5)
+  })
+
+  it('caps a long Retry-After so search comes back within a minute', async () => {
+    const err = (await failure('86400')) as SearchUnavailableError
+    expect(err.retryAfter).toBe(MAX_RETRY_AFTER_S)
+  })
+
+  it('ignores a Retry-After that is not a number of seconds', async () => {
+    const err = (await failure('Wed, 21 Oct 2026 07:28:00 GMT')) as SearchUnavailableError
+    expect(err.retryAfter).toBeUndefined()
+  })
+})
 
 function fixture(name: string): unknown {
   return JSON.parse(readFileSync(new URL(`./fixtures/${name}.json`, import.meta.url), 'utf8'))

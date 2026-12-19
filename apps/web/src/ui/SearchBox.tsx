@@ -253,7 +253,8 @@ export function SearchBox({ map }: Props) {
       }
       case 'Escape':
         event.preventDefault()
-        if (open) setOpen(false)
+        // Only a visible list counts: with nothing shown, the first Escape clears the field.
+        if (open && shown !== null) setOpen(false)
         else {
           clear()
           setExpanded(false)

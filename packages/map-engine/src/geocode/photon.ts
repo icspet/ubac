@@ -15,6 +15,8 @@ const PHOTON_URL = 'https://photon.komoot.io/api'
 const FETCH = 10
 const KEEP = 6
 export const PHOTON_TIMEOUT_MS = 8000
+/** The longest `Retry-After` honoured, in seconds: a larger one must not block search all session. */
+export const MAX_RETRY_AFTER_S = 60
 
 const round1 = (n: number) => (Math.round(n * 10) / 10).toFixed(1).replace(/^-0\.0$/, '0.0')
 
@@ -118,7 +120,7 @@ export async function searchPhoton(
     const wait = Number(response.headers.get('retry-after'))
     throw new SearchUnavailableError(
       `Photon answered ${response.status} for ${url}`,
-      Number.isFinite(wait) && wait > 0 ? wait : undefined,
+      Number.isFinite(wait) && wait > 0 ? Math.min(wait, MAX_RETRY_AFTER_S) : undefined,
     )
   }
   try {

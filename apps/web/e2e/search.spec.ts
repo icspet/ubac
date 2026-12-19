@@ -164,6 +164,10 @@ test.describe('search', () => {
     await expect(box).toHaveValue('ordino')
     await box.press('Escape')
     await expect(box).toHaveValue('')
+    // One character shows no list, so a single Escape clears the field.
+    await box.fill('o')
+    await box.press('Escape')
+    await expect(box).toHaveValue('')
   })
 
   test('says "No places found" and does not move the camera', async ({ page }) => {
