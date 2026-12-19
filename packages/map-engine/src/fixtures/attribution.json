@@ -1,0 +1,93 @@
+[
+  {
+    "source": "es2a",
+    "name": "Modelo Digital del Terreno - MDT02",
+    "website": "https://centrodedescargas.cnig.es/CentroDescargas/modelo-digital-terreno-mdt02-segunda-cobertura",
+    "license": "CC BY 4.0",
+    "producer": "MDT02-cob2 2015-2021 CC-BY 4.0 scne.es",
+    "license_pdf": "https://github.com/mapterhorn/mapterhorn/blob/main/source-catalog/es2a/LICENSE.pdf",
+    "resolution": 2,
+    "access_year": 2025,
+    "tarball_size": 235630561280,
+    "tarball_md5sum": "40814444ea702811bb03a74a27648419",
+    "tarball_url": "https://download.mapterhorn.com/sources/es2a.tar"
+  },
+  {
+    "source": "es5a",
+    "name": "Digital Terrain Model 1st Coverage with 5 m grid spacing",
+    "website": "https://centrodedescargas.cnig.es/CentroDescargas/modelo-digital-terreno-mdt05-primera-cobertura",
+    "license": "CC BY 4.0",
+    "producer": "CC-BY 4.0 scne.es 2025",
+    "license_pdf": "https://github.com/mapterhorn/mapterhorn/blob/main/source-catalog/es5a/LICENSE.pdf",
+    "resolution": 5,
+    "access_year": 2025,
+    "tarball_size": 33663764480,
+    "tarball_md5sum": "3948bb07711176c93d08b21c9f732407",
+    "tarball_url": "https://download.mapterhorn.com/sources/es5a.tar"
+  },
+  {
+    "source": "es5c",
+    "name": "Digital Terrain Model 1st Coverage with 5 m grid spacing",
+    "website": "https://centrodedescargas.cnig.es/CentroDescargas/modelo-digital-terreno-mdt05-primera-cobertura",
+    "license": "CC BY 4.0",
+    "producer": "CC-BY 4.0 scne.es 2025",
+    "license_pdf": "https://github.com/mapterhorn/mapterhorn/blob/main/source-catalog/es5c/LICENSE.pdf",
+    "resolution": 5,
+    "access_year": 2025,
+    "tarball_size": 3918407680,
+    "tarball_md5sum": "b6f0b2f9a4d420fed0b977e55e76f608",
+    "tarball_url": "https://download.mapterhorn.com/sources/es5c.tar"
+  },
+  {
+    "source": "frhd2154d",
+    "name": "MNT LiDAR HD",
+    "website": "https://www.data.gouv.fr/datasets/mnt-lidar-hd",
+    "license": "Licence Ouverte / Open Licence version 2.0",
+    "producer": "Institut national de l'information géographique et forestière IGN",
+    "license_pdf": "https://github.com/mapterhorn/mapterhorn/blob/main/source-catalog/frhd2154d/LICENSE.pdf",
+    "resolution": 0.5,
+    "access_year": 2026,
+    "tarball_size": 571632998400,
+    "tarball_md5sum": "5ada8a1190ed407afbed1b0822efcfb2",
+    "tarball_url": "https://download.mapterhorn.com/sources/frhd2154d.tar"
+  },
+  {
+    "source": "frrgealti1metro",
+    "name": "RGE ALTI® 1m Metropolitan France",
+    "website": "https://geoservices.ign.fr/rgealti",
+    "license": "Licence Ouverte / Open Licence version 2.0",
+    "producer": "Institut national de l'information géographique et forestière IGN",
+    "license_pdf": "https://github.com/mapterhorn/mapterhorn/blob/main/source-catalog/frrgealti1metro/LICENSE.pdf",
+    "resolution": 1,
+    "access_year": 2025,
+    "tarball_size": 414477957120,
+    "tarball_md5sum": "ceabdb4a4305454446904c399f0941a2",
+    "tarball_url": "https://download.mapterhorn.com/sources/frrgealti1metro.tar"
+  },
+  {
+    "source": "frrgealti5metro",
+    "name": "RGE ALTI® 5m Metropolitan France",
+    "website": "https://geoservices.ign.fr/rgealti",
+    "license": "Licence Ouverte / Open Licence version 2.0",
+    "producer": "Institut national de l'information géographique et forestière IGN",
+    "license_pdf": "https://github.com/mapterhorn/mapterhorn/blob/main/source-catalog/frrgealti5metro/LICENSE.pdf",
+    "resolution": 5,
+    "access_year": 2025,
+    "tarball_size": 23398768640,
+    "tarball_md5sum": "f58088cf02f41a35e300e8985d283fca",
+    "tarball_url": "https://download.mapterhorn.com/sources/frrgealti5metro.tar"
+  },
+  {
+    "source": "glo30",
+    "name": "COPERNICUS GLO-30",
+    "website": "https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM",
+    "license": "COPERNICUS full, free and open license",
+    "producer": "DLR e.V. 2010-2014, Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA. All rights reserved. Accessed via OpenTopography and AWS Open Data.",
+    "license_pdf": "https://github.com/mapterhorn/mapterhorn/blob/main/source-catalog/glo30/LICENSE.pdf",
+    "resolution": 30,
+    "access_year": 2025,
+    "tarball_size": 306375178240,
+    "tarball_md5sum": "133453b85b63c4a04538d77956c314d3",
+    "tarball_url": "https://download.mapterhorn.com/sources/glo30.tar"
+  }
+]
