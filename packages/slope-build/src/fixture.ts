@@ -1,7 +1,8 @@
 import { closeSync, existsSync, openSync, readSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import type { TileId } from '@ubac/map-engine/slope'
-import type { PMTiles, RangeResponse, Source } from 'pmtiles'
+import { PMTiles, type RangeResponse, type Source } from 'pmtiles'
 import { readManifest } from './manifest'
 import { type PmtilesTile, writePmtiles } from './pmtiles-writer'
 import { readClassPng } from './png'
@@ -98,6 +99,20 @@ export function fileSource(path: string): Source & { close: () => void } {
       if (fd !== undefined) closeSync(fd)
       fd = undefined
     },
+  }
+}
+
+/**
+ * Class indices (0 to 4, row-major) of a tile of the committed fixture, or undefined when the
+ * fixture does not have it. The point readout e2e compares the card with them (SC-009).
+ */
+export async function committedFixtureClasses(tile: TileId): Promise<Uint8Array | undefined> {
+  const file = fileSource(fileURLToPath(new URL(FIXTURE_FILE, FIXTURE_DIR)))
+  try {
+    const got = await new PMTiles(file).getZxy(tile.z, tile.x, tile.y)
+    return got ? readClassPng(new Uint8Array(got.data)).indices : undefined
+  } finally {
+    file.close()
   }
 }
 

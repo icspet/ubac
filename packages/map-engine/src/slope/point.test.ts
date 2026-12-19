@@ -1,27 +1,77 @@
 import { describe, expect, it, vi } from 'vitest'
-import { slopeColor } from './classify'
-import { slopeTilePng } from './core'
-import { pixelAt, planeDeps } from './plane-fixture'
-import { createPointReader, lngLatToTilePixel, readoutZoom, readPixel } from './point'
-import { tileCentreLatitude } from './protocol'
+import { slopeClass } from './classify'
+import { type DecodedImage, tileCentreLatitude } from './core'
+import { type DemData, overscaleTerrarium, overscaleWindow } from './dem-source'
+import { terrarium } from './plane-fixture'
+import {
+  createPointReader,
+  type ElevationGrid,
+  formatSlope,
+  imageGrid,
+  lngLatToTilePixel,
+  overscaledGrid,
+  READOUT_ZOOM,
+  readPixel,
+} from './point'
 import { metersPerPixel, slopeDegrees } from './slope'
 
 const SIZE = 512
+const ANETO = { lng: 0.6563, lat: 42.6314 }
+const ANETO_TILE = { z: 13, x: 4110, y: 3021 }
 
-/** RGBA Terrarium pixels for a plane rising `rise` metres per pixel eastwards from `base`. */
-function terrariumRamp(base: number, rise: number): Uint8ClampedArray {
-  const rgba = new Uint8ClampedArray(SIZE * SIZE * 4)
-  for (let y = 0; y < SIZE; y++) {
-    for (let x = 0; x < SIZE; x++) {
-      const v = (base + rise * x + 32768) * 256
-      const i = (y * SIZE + x) * 4
-      rgba[i] = Math.floor(v / 65536) % 256
-      rgba[i + 1] = Math.floor(v / 256) % 256
-      rgba[i + 2] = Math.floor(v) % 256
-      rgba[i + 3] = 255
-    }
+/** A Terrarium tile whose elevation at pixel (x, y) is `metres(x, y)`. */
+function image(metres: (x: number, y: number) => number, size = SIZE): DecodedImage {
+  const data = new Uint8ClampedArray(size * size * 4)
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) data.set([...terrarium(metres(x, y)), 255], (y * size + x) * 4)
   }
-  return rgba
+  return { data, width: size, height: size }
+}
+
+/** An elevation grid straight from numbers, for `readPixel`. */
+function grid(values: Float32Array, size: number): ElevationGrid {
+  return { size, at: (x, y) => values[y * size + x] ?? Number.NaN }
+}
+
+/** Centre of a pixel of a tile, in degrees. */
+function pixelCentre(tile: { z: number; x: number; y: number }, px: number, py: number) {
+  const n = 2 ** tile.z
+  const lng = ((tile.x + (px + 0.5) / SIZE) / n) * 360 - 180
+  const fy = (tile.y + (py + 0.5) / SIZE) / n
+  const lat = (Math.atan(Math.sinh(Math.PI * (1 - 2 * fy))) * 180) / Math.PI
+  return { lng, lat }
+}
+
+/**
+ * A DEM source over decoded tiles: `tiles` by `z/x/y` are regional tiles, `parents` by `z/x/y`
+ * are planet tiles that stand in, overscaled, for any finer tile not in `tiles`.
+ */
+function fakeDem(tiles: Record<string, DecodedImage>, parents: Record<string, DecodedImage> = {}) {
+  const images = new Map<ArrayBuffer, DecodedImage>()
+  const bytesOf = (img: DecodedImage) => {
+    const b = new ArrayBuffer(1)
+    images.set(b, img)
+    return b
+  }
+  const getDemData = vi.fn(
+    async (
+      t: { z: number; x: number; y: number },
+      _signal?: AbortSignal,
+    ): Promise<DemData | undefined> => {
+      const own = tiles[`${t.z}/${t.x}/${t.y}`]
+      if (own) return { source: 'regional', dataZoom: t.z, data: bytesOf(own) }
+      const window = overscaleWindow(t)
+      const p = parents[`${window.parent.z}/${window.parent.x}/${window.parent.y}`]
+      if (!p) return undefined
+      return { source: 'planet-overscaled', dataZoom: 12, parent: bytesOf(p), window }
+    },
+  )
+  const decodeImage = vi.fn(async (b: ArrayBuffer) => {
+    const img = images.get(b)
+    if (!img) throw new Error('not an image')
+    return img
+  })
+  return { dem: { getDemData }, decodeImage }
 }
 
 describe('lngLatToTilePixel', () => {
@@ -29,13 +79,9 @@ describe('lngLatToTilePixel', () => {
     expect(lngLatToTilePixel(-180, 85, 0)).toMatchObject({ tile: { z: 0, x: 0, y: 0 }, px: 0 })
   })
 
-  it('finds the tile and pixel of Aneto at zoom 12', () => {
-    const at = lngLatToTilePixel(0.6563, 42.6314, 12)
-    expect(at?.tile).toEqual({ z: 12, x: 2055, y: 1510 })
-    expect(at?.px).toBeGreaterThanOrEqual(0)
-    expect(at?.px).toBeLessThan(512)
-    expect(at?.py).toBeGreaterThanOrEqual(0)
-    expect(at?.py).toBeLessThan(512)
+  it('finds the tile of Aneto at the readout zoom', () => {
+    const at = lngLatToTilePixel(ANETO.lng, ANETO.lat, READOUT_ZOOM)
+    expect(at?.tile).toEqual(ANETO_TILE)
   })
 
   it('wraps longitudes past the antimeridian', () => {
@@ -48,189 +94,298 @@ describe('lngLatToTilePixel', () => {
   })
 })
 
+describe('READOUT_ZOOM', () => {
+  it('is z13, the zoom of the class tiles, whatever the map zoom', () => {
+    expect(READOUT_ZOOM).toBe(13)
+  })
+})
+
 describe('readPixel', () => {
-  it('reads the slope the layer would paint for the same pixel', () => {
+  it('reads the slope slopeDegrees gives the same pixel, inside and on the edge', () => {
     const w = 8
-    const grid = new Float32Array(w * w)
-    for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) grid[y * w + x] = 30 * x + 5 * y * y
-    const painted = slopeDegrees(grid, w, w, 20)
+    const values = new Float32Array(w * w)
+    for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) values[y * w + x] = 30 * x + 5 * y * y
+    const painted = slopeDegrees(values, w, w, 20)
     for (const [px, py] of [
       [3, 3],
       [0, 0],
       [7, 4],
       [2, 7],
     ] as const) {
-      const r = readPixel(grid, w, w, px, py, 20)
-      expect(r.slope).toBeCloseTo(painted[py * w + px] ?? NaN, 4)
-      expect(r.elevation).toBe(grid[py * w + px])
+      const r = readPixel(grid(values, w), {}, px, py, 20)
+      expect(r.slope).toBe(painted[py * w + px])
+      expect(r.elevation).toBe(values[py * w + px])
     }
   })
 
-  it('gives 45 degrees where the ground rises one cell size per pixel', () => {
+  it('throws when a side grid has a different size than the centre', () => {
+    const centre = grid(new Float32Array(25), 5)
+    const small = grid(new Float32Array(16), 4)
+    expect(() => readPixel(centre, { west: small }, 0, 0, 10)).toThrow(/west.*4x4, expected 5x5/)
+  })
+
+  it('gives exactly 45 degrees where the ground rises one cell size per pixel', () => {
     const w = 5
-    const grid = new Float32Array(w * w)
-    for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) grid[y * w + x] = 10 * x
-    expect(readPixel(grid, w, w, 2, 2, 10).slope).toBeCloseTo(45, 4)
+    const values = new Float32Array(w * w)
+    for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) values[y * w + x] = 10 * x
+    expect(readPixel(grid(values, w), {}, 2, 2, 10).slope).toBe(45)
   })
 
   it('gives 0 degrees on flat ground', () => {
-    expect(readPixel(new Float32Array(25).fill(1200), 5, 5, 2, 2, 10)).toEqual({
+    expect(readPixel(grid(new Float32Array(25).fill(1200), 5), {}, 2, 2, 10)).toEqual({
       elevation: 1200,
       slope: 0,
     })
   })
+
+  it('reads across the border from a side neighbour, and repeats the edge without one', () => {
+    const w = 4
+    // One plane rising 1 m per pixel eastwards, cut into tiles.
+    const tile = (tx: number) => {
+      const v = new Float32Array(w * w)
+      for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) v[y * w + x] = x + tx * w
+      return grid(v, w)
+    }
+    expect(readPixel(tile(0), { east: tile(1) }, w - 1, 1, 1).slope).toBe(45)
+    expect(readPixel(tile(0), { west: tile(-1) }, 0, 1, 1).slope).toBe(45)
+    const alone = (Math.atan(0.5) * 180) / Math.PI
+    expect(readPixel(tile(0), {}, w - 1, 1, 1).slope).toBeCloseTo(alone, 4)
+  })
+
+  it('fills a corner from the side neighbour, as padElevation does', () => {
+    const w = 4
+    const tile = (tx: number, ty: number) => {
+      const v = new Float32Array(w * w)
+      for (let y = 0; y < w; y++) {
+        for (let x = 0; x < w; x++) v[y * w + x] = 0.5 * (x + tx * w) + 0.8 * (y + ty * w)
+      }
+      return grid(v, w)
+    }
+    // With only the east neighbour, the south-east corner reads the east tile's last row.
+    const r = readPixel(tile(0, 0), { east: tile(1, 0) }, w - 1, w - 1, 1)
+    const around = new Float32Array(9)
+    const value = (x: number, y: number) => 0.5 * x + 0.8 * Math.min(w - 1, y)
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) around[(dy + 1) * 3 + dx + 1] = value(w - 1 + dx, w - 1 + dy)
+    }
+    expect(r.slope).toBe(slopeDegrees(around, 3, 3, 1)[4])
+  })
+})
+
+describe('imageGrid and overscaledGrid', () => {
+  const rough = image((x, y) => 2000 + 300 * Math.sin(x / 7) * Math.cos(y / 11) + 0.37 * x * y)
+
+  it('imageGrid decodes Terrarium pixels as Float32, like decodeTerrariumTile', () => {
+    const g = imageGrid(rough)
+    expect(g.size).toBe(SIZE)
+    const i = (40 * SIZE + 17) * 4
+    const [r = 0, g8 = 0, b = 0] = rough.data.subarray(i, i + 3)
+    const metres = r * 256 + g8 + b / 256 - 32768
+    expect(g.at(17, 40)).toBe(Math.fround(metres))
+  })
+
+  it('overscaledGrid gives the elevations of the overscaled tile, without making it', () => {
+    const win = overscaleWindow({ z: 13, x: 11, y: 20 })
+    const made = imageGrid({ data: overscaleTerrarium(rough, win), width: SIZE, height: SIZE })
+    const lazy = overscaledGrid(rough, win)
+    for (const [x, y] of [
+      [0, 0],
+      [511, 511],
+      [300, 40],
+      [17, 255],
+    ] as const) {
+      expect(lazy.at(x, y)).toBe(made.at(x, y))
+    }
+  })
+})
+
+describe('formatSlope', () => {
+  const below = (v: number) => v - v * Number.EPSILON
+  it.each([
+    [0, '0.0'],
+    [12.34, '12.3'],
+    [12.35, '12.4'],
+    [61.27, '61.3'],
+    [45, '45.0'],
+    [29.96, '29.9'],
+    [44.96, '44.9'],
+    [31.96, '32.0'],
+    ...[30, 35, 40, 45].flatMap((t) => [
+      [t - 0.06, (t - 0.06).toFixed(1)],
+      [t - 0.04, (t - 0.1).toFixed(1)],
+      [t, t.toFixed(1)],
+      [t + 0.04, t.toFixed(1)],
+      [t + 0.06, (t + 0.1).toFixed(1)],
+    ]),
+  ] as [number, string][])('shows %f as %s', (degrees, shown) => {
+    expect(formatSlope(degrees)).toBe(shown)
+  })
+
+  it('never shows a figure of another class than the slope, even one ulp under a threshold', () => {
+    for (const threshold of [30, 35, 40, 45]) {
+      for (const degrees of [below(threshold), threshold, threshold + 1e-12, threshold - 0.05]) {
+        expect(slopeClass(Number(formatSlope(degrees))), String(degrees)).toBe(slopeClass(degrees))
+      }
+    }
+    for (let d = 0; d < 90; d += 0.0137) {
+      expect(slopeClass(Number(formatSlope(d)))).toBe(slopeClass(d))
+    }
+  })
 })
 
 describe('createPointReader', () => {
-  const decodeImage = async () => ({ data: terrariumRamp(2000, 10), width: SIZE, height: SIZE })
+  const cell = metersPerPixel(tileCentreLatitude(13, ANETO_TILE.y), 13)
+  const ramp = image((x) => 2000 + 5 * x)
+  const key = `13/${ANETO_TILE.x}/${ANETO_TILE.y}`
 
-  it('returns elevation and slope using the cell size the slope layer uses', async () => {
-    const lat = 42.6314
-    const at = lngLatToTilePixel(0.6563, lat, 11)
-    if (!at) throw new Error('no tile')
-    const read = createPointReader({ getTile: async () => new ArrayBuffer(1), decodeImage })
-    const r = await read(0.6563, lat, 11)
-    expect(r?.elevation).toBeCloseTo(2000 + 10 * at.px, 2)
-    const cell = metersPerPixel(tileCentreLatitude(at.tile.z, at.tile.y), 11)
-    const expected = (Math.atan(10 / cell) * 180) / Math.PI
-    expect(r?.slope).toBeCloseTo(expected, 3)
+  it('reads the z13 tile under the point with the cell size of the class tiles', async () => {
+    const { dem, decodeImage } = fakeDem({ [key]: ramp })
+    const read = createPointReader({ dem, decodeImage })
+    const at = lngLatToTilePixel(ANETO.lng, ANETO.lat, 13)
+    const r = await read(ANETO.lng, ANETO.lat)
+    expect(r?.elevation).toBe(2000 + 5 * (at?.px ?? 0))
+    expect(r?.slope).toBeCloseTo((Math.atan(5 / cell) * 180) / Math.PI, 4)
+    expect(dem.getDemData.mock.calls[0]?.[0]).toEqual(ANETO_TILE)
+  })
+
+  it('reads the overscaled planet tile where there is no regional tile, without encoding it', async () => {
+    const parent = image((x, y) => 2400 + 300 * Math.sin(x / 9) + 40 * Math.cos(y / 5))
+    const parentKey = `12/${ANETO_TILE.x >> 1}/${ANETO_TILE.y >> 1}`
+    const { dem, decodeImage } = fakeDem({}, { [parentKey]: parent })
+    const read = createPointReader({ dem, decodeImage })
+    // Reference: the overscaled tile as the build makes it, read as a regional tile. Inside the
+    // tile only: the reference has no neighbours, the overscaled tile does.
+    const made = image(() => 0)
+    made.data.set(overscaleTerrarium(parent, overscaleWindow(ANETO_TILE)))
+    const ref = fakeDem({ [key]: made })
+    const readMade = createPointReader(ref)
+    for (const [px, py] of [
+      [100, 200],
+      [1, 1],
+      [510, 300],
+    ] as const) {
+      const p = pixelCentre(ANETO_TILE, px, py)
+      expect(await read(p.lng, p.lat)).toEqual(await readMade(p.lng, p.lat))
+    }
+  })
+
+  it('decodes a planet parent once for its z13 tiles', async () => {
+    const parent = image((x) => 1000 + x)
+    const { dem, decodeImage } = fakeDem(
+      {},
+      { [`12/${ANETO_TILE.x >> 1}/${ANETO_TILE.y >> 1}`]: parent },
+    )
+    const read = createPointReader({ dem, decodeImage })
+    await read(pixelCentre(ANETO_TILE, 200, 200).lng, pixelCentre(ANETO_TILE, 200, 200).lat)
+    const sibling = { ...ANETO_TILE, x: ANETO_TILE.x + 1 }
+    await read(pixelCentre(sibling, 200, 200).lng, pixelCentre(sibling, 200, 200).lat)
+    expect(decodeImage).toHaveBeenCalledTimes(1)
   })
 
   it('still reads a tile when an earlier read of it was aborted', async () => {
-    let release: (b: ArrayBuffer) => void = () => {}
-    // Like the real archive, a fetch given a signal rejects when that signal aborts.
-    const getTile = vi.fn(
-      (_tile: unknown, signal?: AbortSignal) =>
-        new Promise<ArrayBuffer>((resolve, reject) => {
-          release = resolve
+    let release: () => void = () => {}
+    const { dem, decodeImage } = fakeDem({ [key]: ramp })
+    const real = dem.getDemData.getMockImplementation()
+    if (!real) throw new Error('no implementation')
+    // Like the real archive, a read given a signal rejects when that signal aborts.
+    dem.getDemData.mockImplementation(
+      (t, signal?: AbortSignal) =>
+        new Promise((resolve, reject) => {
+          release = () => resolve(real(t))
           signal?.addEventListener('abort', () => reject(new Error('aborted')))
         }),
     )
-    const read = createPointReader({ getTile, decodeImage })
+    const read = createPointReader({ dem, decodeImage })
     const first = new AbortController()
-    const a = read(0.6563, 42.6314, 11, first.signal)
+    const a = read(ANETO.lng, ANETO.lat, first.signal)
     first.abort()
-    const b = read(0.6564, 42.6314, 11, new AbortController().signal)
-    release(new ArrayBuffer(1))
+    const b = read(ANETO.lng + 0.0001, ANETO.lat, new AbortController().signal)
+    release()
     expect(await a).toBeUndefined()
     expect(await b).toBeDefined()
-    expect(getTile).toHaveBeenCalledTimes(1)
+    expect(dem.getDemData).toHaveBeenCalledTimes(1)
   })
 
-  it('is undefined where the archive has no tile', async () => {
-    const read = createPointReader({ getTile: async () => undefined, decodeImage })
-    expect(await read(-150, 0, 8)).toBeUndefined()
+  it('is undefined where the DEM has no tile', async () => {
+    const { dem, decodeImage } = fakeDem({})
+    expect(await createPointReader({ dem, decodeImage })(-150, 0)).toBeUndefined()
   })
 
   it('is undefined beyond Web Mercator without asking for a tile', async () => {
-    const getTile = vi.fn(async () => new ArrayBuffer(1))
-    expect(await createPointReader({ getTile, decodeImage })(0, 89, 8)).toBeUndefined()
-    expect(getTile).not.toHaveBeenCalled()
+    const { dem, decodeImage } = fakeDem({})
+    expect(await createPointReader({ dem, decodeImage })(0, 89)).toBeUndefined()
+    expect(dem.getDemData).not.toHaveBeenCalled()
   })
 
   it('is undefined, not a throw, when the tile fails, and retries next time', async () => {
-    const getTile = vi
-      .fn()
-      .mockRejectedValueOnce(new Error('network'))
-      .mockResolvedValue(new ArrayBuffer(1))
-    const read = createPointReader({ getTile, decodeImage })
-    expect(await read(0.6563, 42.6314, 11)).toBeUndefined()
-    expect(await read(0.6563, 42.6314, 11)).toBeDefined()
+    const { dem, decodeImage } = fakeDem({ [key]: ramp })
+    dem.getDemData.mockRejectedValueOnce(new Error('network'))
+    const read = createPointReader({ dem, decodeImage })
+    expect(await read(ANETO.lng, ANETO.lat)).toBeUndefined()
+    expect(await read(ANETO.lng, ANETO.lat)).toBeDefined()
   })
 
   it('decodes a tile once for repeated reads inside it', async () => {
-    const decode = vi.fn(decodeImage)
-    const getTile = vi.fn(async () => new ArrayBuffer(1))
-    const read = createPointReader({ getTile, decodeImage: decode })
-    await read(0.6563, 42.6314, 11)
-    await read(0.6564, 42.6315, 11)
-    expect(getTile).toHaveBeenCalledTimes(1)
-    expect(decode).toHaveBeenCalledTimes(1)
+    const { dem, decodeImage } = fakeDem({ [key]: ramp })
+    const read = createPointReader({ dem, decodeImage })
+    await read(ANETO.lng, ANETO.lat)
+    await read(ANETO.lng + 0.0001, ANETO.lat + 0.0001)
+    expect(dem.getDemData).toHaveBeenCalledTimes(1)
+    expect(decodeImage).toHaveBeenCalledTimes(1)
+  })
+
+  it('reads at another zoom when asked, for the validation tools', async () => {
+    const z12 = { z: 12, x: ANETO_TILE.x >> 1, y: ANETO_TILE.y >> 1 }
+    const { dem, decodeImage } = fakeDem({ [`12/${z12.x}/${z12.y}`]: ramp })
+    const r = await createPointReader({ dem, decodeImage }, 12)(ANETO.lng, ANETO.lat)
+    const cell12 = metersPerPixel(tileCentreLatitude(12, z12.y), 12)
+    expect(r?.slope).toBeCloseTo((Math.atan(5 / cell12) * 180) / Math.PI, 4)
   })
 })
 
 describe('createPointReader at tile borders', () => {
-  const z = 11
-  const cell = metersPerPixel(tileCentreLatitude(z, 755), z)
+  const y = ANETO_TILE.y
+  const cell = metersPerPixel(tileCentreLatitude(13, y), 13)
   // One plane rising 10 m per pixel along x across the whole row of tiles.
-  const elevationOf = (tx: number, px: number) => 2000 + 10 * (px + tx * SIZE)
-  const tiles = new Map<ArrayBuffer, number>()
-  const getTile = async (t: { x: number; y: number }) => {
-    if (t.y !== 755) return undefined
-    const bytes = new ArrayBuffer(1)
-    tiles.set(bytes, t.x)
-    return bytes
-  }
-  const decode = async (bytes: ArrayBuffer) => {
-    const tx = tiles.get(bytes) ?? 0
-    const rgba = new Uint8ClampedArray(SIZE * SIZE * 4)
-    for (let y = 0; y < SIZE; y++) {
-      for (let x = 0; x < SIZE; x++) {
-        const v = Math.round((elevationOf(tx, x) + 32768) * 256)
-        rgba.set(
-          [Math.floor(v / 65536) % 256, Math.floor(v / 256) % 256, v % 256, 255],
-          (y * SIZE + x) * 4,
-        )
-      }
-    }
-    return { data: rgba, width: SIZE, height: SIZE }
-  }
+  const row = (tx: number) => image((x) => 2000 + 10 * (x + (tx - ANETO_TILE.x) * SIZE))
+  const tiles = Object.fromEntries(
+    [-1, 0, 1].map((d) => [`13/${ANETO_TILE.x + d}/${y}`, row(ANETO_TILE.x + d)]),
+  )
   const expected = (Math.atan(10 / cell) * 180) / Math.PI
 
   it('reads the full slope on the first and last pixel of a tile', async () => {
-    const read = createPointReader({ getTile, decodeImage: decode })
-    const west = lngLatToTilePixel(0.6563, 42.6314, z)
-    if (!west) throw new Error('no tile')
-    // Aim at pixel columns 0 and SIZE - 1 of the tile by stepping across its width.
-    const tileWidthDeg = 360 / 2 ** z
-    const x0 = (west.tile.x * 360) / 2 ** z - 180
-    for (const frac of [0.0001, 0.9999]) {
-      const r = await read(x0 + tileWidthDeg * frac, 42.6314, z)
-      expect(r?.slope).toBeCloseTo(expected, 3)
+    const { dem, decodeImage } = fakeDem(tiles)
+    const read = createPointReader({ dem, decodeImage })
+    for (const px of [0, SIZE - 1]) {
+      const p = pixelCentre(ANETO_TILE, px, 100)
+      expect((await read(p.lng, p.lat))?.slope).toBeCloseTo(expected, 4)
     }
   })
 
-  it('still reads when a neighbour is missing', async () => {
-    const read = createPointReader({
-      getTile: async (t) => (t.x === 1027 ? getTile(t) : undefined),
-      decodeImage: decode,
+  it('repeats the edge pixel where a neighbour is missing: half the run', async () => {
+    const { dem, decodeImage } = fakeDem({ [`13/${ANETO_TILE.x}/${y}`]: row(ANETO_TILE.x) })
+    const read = createPointReader({ dem, decodeImage })
+    const p = pixelCentre(ANETO_TILE, SIZE - 1, 100)
+    expect((await read(p.lng, p.lat))?.slope).toBeCloseTo((Math.atan(5 / cell) * 180) / Math.PI, 4)
+  })
+
+  it('treats a neighbour that fails as missing', async () => {
+    const { dem, decodeImage } = fakeDem(tiles)
+    const real = dem.getDemData.getMockImplementation()
+    if (!real) throw new Error('no implementation')
+    dem.getDemData.mockImplementation(async (t, s) => {
+      if (t.x === ANETO_TILE.x + 1) throw new Error('network')
+      return real(t, s)
     })
-    const x0 = (1027 * 360) / 2 ** z - 180
-    const r = await read(x0 + (360 / 2 ** z) * 0.9999, 42.6314, z)
-    // The east border repeats the edge pixel: half the run, so half the gradient.
-    expect(r?.slope).toBeCloseTo((Math.atan(5 / cell) * 180) / Math.PI, 3)
+    const read = createPointReader({ dem, decodeImage })
+    const p = pixelCentre(ANETO_TILE, SIZE - 1, 100)
+    expect((await read(p.lng, p.lat))?.slope).toBeCloseTo((Math.atan(5 / cell) * 180) / Math.PI, 4)
   })
 
-  it('agrees with the layer at the corner pixels, which both fill from the side neighbours', async () => {
-    const zoom = 12
-    const origin = { x: 2051, y: 1496 }
-    const tileCell = metersPerPixel(tileCentreLatitude(zoom, origin.y), zoom)
-    const run = Math.tan((38 * Math.PI) / 180) * tileCell
-    const { deps, encoded } = planeDeps(origin, run * 0.6, run * 0.8)
-    await slopeTilePng({ z: zoom, ...origin }, deps)
-    const read = createPointReader(deps)
-    const n = 2 ** zoom
-    for (const [px, py] of [
-      [0, 0],
-      [SIZE - 1, 0],
-      [0, SIZE - 1],
-      [SIZE - 1, SIZE - 1],
-    ] as const) {
-      // Centre of that pixel.
-      const lng = ((origin.x + (px + 0.5) / SIZE) / n) * 360 - 180
-      const fy = (origin.y + (py + 0.5) / SIZE) / n
-      const lat = (Math.atan(Math.sinh(Math.PI * (1 - 2 * fy))) * 180) / Math.PI
-      expect(lngLatToTilePixel(lng, lat, zoom)).toMatchObject({ px, py })
-      const r = await read(lng, lat, zoom)
-      expect(pixelAt(encoded[0], px, py)).toEqual(Array.from(slopeColor(r?.slope ?? 0)))
-    }
-  })
-})
-
-describe('readoutZoom', () => {
-  it('follows the painted tile zoom and stops at the archive max zoom', () => {
-    expect(readoutZoom(11.6)).toBe(11)
-    expect(readoutZoom(16.2)).toBe(12)
-    expect(readoutZoom(-1)).toBe(0)
+  it('asks only for the tile itself away from its border', async () => {
+    const { dem, decodeImage } = fakeDem(tiles)
+    const p = pixelCentre(ANETO_TILE, 200, 200)
+    await createPointReader({ dem, decodeImage })(p.lng, p.lat)
+    expect(dem.getDemData).toHaveBeenCalledTimes(1)
   })
 })

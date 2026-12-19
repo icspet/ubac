@@ -1,14 +1,27 @@
 import { chromium } from '@playwright/test'
 import { browserDemDeps, MAPTERHORN_PLANET } from '@ubac/map-engine'
+import type { DemData } from '../../../packages/map-engine/src/slope/dem-source'
 import { createPointReader } from '../../../packages/map-engine/src/slope/point'
 
 /** Mapterhorn stores z13 and up in one archive per z6 tile, named `6-X-Y.pmtiles`. */
 const regional = (z: number, x: number, y: number) =>
   `https://download.mapterhorn.com/6-${x >> (z - 6)}-${y >> (z - 6)}.pmtiles`
 
+type TileId = { z: number; x: number; y: number }
+
+/** Raw tile bytes as the DEM source the point reader takes: every tile counts as its own data. */
+export function rawDem(getTile: (tile: TileId) => Promise<ArrayBuffer | undefined>) {
+  return {
+    getDemData: async (tile: TileId): Promise<DemData | undefined> => {
+      const data = await getTile(tile)
+      return data ? { source: 'regional', dataZoom: tile.z, data } : undefined
+    },
+  }
+}
+
 export interface Ubac {
   /** Elevation and Horn slope at a zoom, through the app's `createPointReader`. */
-  read: ReturnType<typeof createPointReader>
+  read: (lng: number, lat: number, zoom: number) => ReturnType<ReturnType<typeof createPointReader>>
   /** Raw tile bytes, routed to the planet or the regional archive like the app would. */
   getTile: (tile: { z: number; x: number; y: number }) => Promise<ArrayBuffer | undefined>
   /** Bytes fetched since the last call, by zoom. */
@@ -70,8 +83,17 @@ export async function openUbac(): Promise<Ubac> {
     }
     return data
   }
+  const readers = new Map<number, ReturnType<typeof createPointReader>>()
+  const readerAt = (zoom: number) => {
+    let reader = readers.get(zoom)
+    if (!reader) {
+      reader = createPointReader({ dem: rawDem(getTile), decodeImage }, zoom)
+      readers.set(zoom, reader)
+    }
+    return reader
+  }
   return {
-    read: createPointReader({ getTile, decodeImage }),
+    read: (lng, lat, zoom) => readerAt(zoom)(lng, lat),
     getTile,
     bytes: stats,
     decodeTimed: async (bytes) => (await run(Buffer.from(bytes).toString('base64'))).ms,

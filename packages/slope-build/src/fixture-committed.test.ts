@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { PMTiles, type RangeResponse } from 'pmtiles'
 import { afterAll, expect, test } from 'vitest'
 import {
+  committedFixtureClasses,
   FIXTURE_DIR,
   FIXTURE_FILE,
   FIXTURE_FLAT,
@@ -111,4 +112,11 @@ test('the metadata has the keys of a built archive and the README names the sour
   expect(text).toContain(fixture.builtAt)
   expect(text).toContain(fixture.sourceEtag)
   expect(text).toContain(metadata.codeHash as string)
+})
+
+test('committedFixtureClasses reads a tile of the fixture, and nothing for one it lacks', async () => {
+  expect(await committedFixtureClasses({ z: 13, x: 4110, y: 3021 })).toEqual(
+    await classes(13, 4110, 3021),
+  )
+  expect(await committedFixtureClasses({ z: 13, x: 4108, y: 3021 })).toBeUndefined()
 })

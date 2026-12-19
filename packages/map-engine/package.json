@@ -6,7 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./slope": "./src/slope/index.ts",
-    "./dem-source": "./src/slope/dem-source.ts"
+    "./dem-source": "./src/slope/dem-source.ts",
+    "./point": "./src/slope/point.ts"
   },
   "scripts": {
     "typecheck": "tsc -p .",

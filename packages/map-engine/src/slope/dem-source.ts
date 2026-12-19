@@ -55,17 +55,20 @@ export function regionOf({ z, x, y }: TileId): { x: number; y: number } {
   }
 }
 
-/**
- * The planet tile that stands in for a finer tile, and the square of it that the finer tile
- * covers: `size` pixels from (`x0`, `y0`), to be upsampled by `scale` to the tile size.
- */
-export function overscaleWindow(tile: TileId): {
+/** The square of a planet tile that a finer tile covers. See `overscaleWindow`. */
+export interface OverscaleWindow {
   parent: TileId
   scale: number
   x0: number
   y0: number
   size: number
-} {
+}
+
+/**
+ * The planet tile that stands in for a finer tile, and the square of it that the finer tile
+ * covers: `size` pixels from (`x0`, `y0`), to be upsampled by `scale` to the tile size.
+ */
+export function overscaleWindow(tile: TileId): OverscaleWindow {
   const shift = tile.z - PLANET_MAX_ZOOM
   if (shift < 1) throw new Error(`Zoom ${tile.z} needs no overscale`)
   const scale = 2 ** shift
@@ -93,6 +96,29 @@ function encodeTerrarium(metres: number, out: Uint8ClampedArray, offset: number)
 }
 
 /**
+ * Elevation of pixel (`i`, `j`) of an overscaled tile, rounded to the 1/256 m step of Terrarium,
+ * so it is exactly what decoding the tile `overscaleTerrarium` makes would give. `parentAt`
+ * reads the parent's elevation and clamps to its edge. The point readout uses it to read a few
+ * pixels without making the whole tile.
+ */
+export function overscaledElevation(
+  parentAt: (px: number, py: number) => number,
+  win: Pick<OverscaleWindow, 'scale' | 'x0' | 'y0'>,
+  i: number,
+  j: number,
+): number {
+  const sy = win.y0 + (j + 0.5) / win.scale - 0.5
+  const y0 = Math.floor(sy)
+  const fy = sy - y0
+  const sx = win.x0 + (i + 0.5) / win.scale - 0.5
+  const x0 = Math.floor(sx)
+  const fx = sx - x0
+  const top = parentAt(x0, y0) * (1 - fx) + parentAt(x0 + 1, y0) * fx
+  const bottom = parentAt(x0, y0 + 1) * (1 - fx) + parentAt(x0 + 1, y0 + 1) * fx
+  return Math.round((top * (1 - fy) + bottom * fy + 32768) * 256) / 256 - 32768
+}
+
+/**
  * Upsamples a square window of a Terrarium tile to the full tile size. Elevations (not the
  * colour channels) are interpolated bilinearly between pixel centres, so a ramp stays a ramp.
  * Samples at the window edge read the parent's pixels just outside it, clamped to the parent.
@@ -102,7 +128,7 @@ function encodeTerrarium(metres: number, out: Uint8ClampedArray, offset: number)
  */
 export function overscaleTerrarium(
   parent: DecodedImage,
-  win: { scale: number; x0: number; y0: number },
+  win: Pick<OverscaleWindow, 'scale' | 'x0' | 'y0'>,
 ): Uint8ClampedArray {
   const { width, height } = parent
   const elevation = decodeTerrariumTile(parent.data)
@@ -112,20 +138,20 @@ export function overscaleTerrarium(
       Math.min(height - 1, Math.max(0, py)) * width + Math.min(width - 1, Math.max(0, px))
     ] ?? 0
   for (let j = 0; j < TILE_SIZE; j++) {
-    const sy = win.y0 + (j + 0.5) / win.scale - 0.5
-    const y0 = Math.floor(sy)
-    const fy = sy - y0
     for (let i = 0; i < TILE_SIZE; i++) {
-      const sx = win.x0 + (i + 0.5) / win.scale - 0.5
-      const x0 = Math.floor(sx)
-      const fx = sx - x0
-      const top = at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx
-      const bottom = at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx
-      encodeTerrarium(top * (1 - fy) + bottom * fy, out, (j * TILE_SIZE + i) * 4)
+      encodeTerrarium(overscaledElevation(at, win, i, j), out, (j * TILE_SIZE + i) * 4)
     }
   }
   return out
 }
+
+/**
+ * Where the DEM data of a tile comes from, before any decoding: the tile's own bytes, or the
+ * bytes of the planet tile that stands in for it and the window of it to overscale.
+ */
+export type DemData =
+  | { source: 'planet' | 'regional'; dataZoom: number; data: ArrayBuffer }
+  | { source: 'planet-overscaled'; dataZoom: number; parent: ArrayBuffer; window: OverscaleWindow }
 
 /**
  * DEM tiles for the slope layer. Up to z12 they come from `planet.pmtiles`. From z13 they come
@@ -194,29 +220,37 @@ export function createDemSource(deps: DemSourceDeps) {
     }
   }
 
-  async function overscaled(tile: TileId, signal?: AbortSignal): Promise<DemTile | undefined> {
-    const win = overscaleWindow(tile)
-    const bytes = await planetTile(win.parent, signal)
-    if (!bytes) return undefined
-    const parent = await deps.decodeImage(bytes)
-    signal?.throwIfAborted()
-    const rgba = overscaleTerrarium(parent, win)
-    const data = await deps.encodePng(rgba, TILE_SIZE, TILE_SIZE)
-    return { data, dataZoom: PLANET_MAX_ZOOM, source: 'planet-overscaled' }
+  async function getDemData(tile: TileId, signal?: AbortSignal): Promise<DemData | undefined> {
+    if (tile.z <= PLANET_MAX_ZOOM) {
+      const data = await planetTile(tile, signal)
+      return data ? { source: 'planet', dataZoom: tile.z, data } : undefined
+    }
+    const data = await regionalTile(tile, signal)
+    if (data) return { source: 'regional', dataZoom: tile.z, data }
+    const window = overscaleWindow(tile)
+    const parent = await planetTile(window.parent, signal)
+    if (!parent) return undefined
+    return { source: 'planet-overscaled', dataZoom: PLANET_MAX_ZOOM, parent, window }
   }
 
   async function getDemTile(tile: TileId, signal?: AbortSignal): Promise<DemTile | undefined> {
-    if (tile.z <= PLANET_MAX_ZOOM) {
-      const data = await planetTile(tile, signal)
-      return data ? { data, dataZoom: tile.z, source: 'planet' } : undefined
-    }
-    const data = await regionalTile(tile, signal)
-    if (data) return { data, dataZoom: tile.z, source: 'regional' }
-    return overscaled(tile, signal)
+    const dem = await getDemData(tile, signal)
+    if (!dem) return undefined
+    if (dem.source !== 'planet-overscaled') return dem
+    const parent = await deps.decodeImage(dem.parent)
+    signal?.throwIfAborted()
+    const rgba = overscaleTerrarium(parent, dem.window)
+    const data = await deps.encodePng(rgba, TILE_SIZE, TILE_SIZE)
+    return { data, dataZoom: dem.dataZoom, source: dem.source }
   }
 
   return {
     getDemTile,
+    /**
+     * The same tiles as `getDemTile`, without decoding or re-encoding: an overscaled tile comes
+     * back as its planet parent's bytes and the window, for a reader that needs a few pixels.
+     */
+    getDemData,
     /** Same contract as `SlopeTileDeps.getTile`. */
     getTile: async (tile: TileId, signal?: AbortSignal) => (await getDemTile(tile, signal))?.data,
   }

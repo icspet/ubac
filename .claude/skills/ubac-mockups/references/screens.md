@@ -29,10 +29,16 @@ mocking up anything here again, so a second pass builds on the first instead of 
 | 5 | Conditions per slope | Planned (flagship) | Per slope: today's danger from the EAWS bulletin by problem type, expected snow quality, each with source and date, and a link to the official bulletin. |
 | 6 | Landing page | Planned | One terrain hero, the tagline, what it does, who it is for. No card grid, no pricing table yet. |
 | 7 | Offline area | Planned (app) | Pick an area, size in MB, progress, what works offline and what does not. |
+| 8 | Top row with compass and search | Specced (002, US2 and US3) | Brand and Slope left, a 48 px round compass at the top centre (N, E, S and W upright and fixed, only the needle turns with the bearing), search on the right: a 360 px field with the "/" hint on web, a 48 px button on the app that opens full width. On the app the compass sits centred under the row, and the open search covers the brand and Slope. |
+| 9 | Search result list | Specced (002, US2) | Grows from the field, up to 6 rows of name, type and country, the first row selected, the matched words in bold, "Search by Photon, © OpenStreetMap contributors" at the foot. On the app it stops above the keyboard, at most 60 % of the height. |
+| 10 | Search, no results and no service | Specced (002, US2) | "No places found", and "Search is unavailable right now" with the map still usable. No warm colour on either. |
+| 11 | Peak label | Specced (002, US1) | Triangle on the summit, the name under it, then the height in mono ("3143 m"), both in neu on a nit halo, checked over bright snow and over dark rock at actual size and at x2. |
 
-All seven are mocked up, nine artboards: the four map screens and the route at 1440, three app
-screens at 390, and the landing page as a fluid page. What they settled, and what they left open,
-is written on the canvas as notes rather than repeated here.
+Screens 1 to 7 are mocked up in nine artboards: the four map screens and the route at 1440, three
+app screens at 390, and the landing page as a fluid page. Screens 8 to 11 (spec 002, task T001)
+are boards 17 to 25 in the row "002 Orientation", five at 1440 and four at 390, over a frame of
+the running app at the Pyrenees view. What each row settled, and what it left open, is written on
+the canvas as notes rather than repeated here.
 
 ## Zones
 
