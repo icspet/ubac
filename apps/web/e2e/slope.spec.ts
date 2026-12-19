@@ -273,22 +273,12 @@ test.describe('coverage message', () => {
   })
 
   test('message matches the visual baseline', async ({ page }) => {
+    // The shot hides the canvas, so the map has nothing to show here. Stop its terrain and
+    // hillshade streaming in from Mapterhorn: on the Linux runner, software WebGL drawing
+    // Chamonix kept the page so busy that one screenshot took over 15 s (traces, 2026-12-19).
+    await page.route('https://download.mapterhorn.com/planet.pmtiles', (route) => route.abort())
     await viewAt(page, CHAMONIX, 12, 'outside')
-    await page.evaluate(
-      () =>
-        new Promise<void>((resolve) => {
-          const map = window.__ubacMap
-          if (!map || map.loaded()) resolve()
-          else map.once('idle', () => resolve())
-        }),
-    )
-    // A page shot clipped to the legend: on the Linux runner Playwright's element "stable" check
-    // never passed here (2026-12-19), though the legend does not move or change. Locally, even
-    // at 6x CPU throttling, it keeps one box with no DOM mutations. The pixels are still compared.
-    const box = await legend(page).boundingBox()
-    if (!box) throw new Error('no slope legend')
-    await expect(page).toHaveScreenshot('coverage-message.png', {
-      clip: box,
+    await expect(legend(page)).toHaveScreenshot('coverage-message.png', {
       stylePath: fileURLToPath(new URL('./screenshot.css', import.meta.url)),
     })
   })
