@@ -8,6 +8,9 @@ import { PMTiles, type Source } from 'pmtiles'
 const STYLE_READY_BUDGET_MS = 4000
 // Constitution V: slope work may cost at most 4 ms on the main thread.
 const SLOPE_MAIN_BUDGET_MS = 4
+// A loose ceiling on the worst warm palette time: a tail spike (GC, a busy CI core) is allowed,
+// a palette that regularly costs a frame is not.
+const SLOPE_MAIN_TAIL_MS = 16
 
 test('style is ready within budget', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'measured once, on desktop')
@@ -30,6 +33,8 @@ const SAMPLES = 20
 const RELOADS = 10
 
 const median = (values: number[]) => [...values].sort((a, b) => a - b)[values.length >> 1] ?? 0
+const percentile = (values: number[], p: number) =>
+  [...values].sort((a, b) => a - b)[Math.min(values.length - 1, Math.floor(values.length * p))] ?? 0
 
 /** The class tile bytes of the Aneto z13 tile, read from the fixture archive the server serves. */
 async function anetoTile(): Promise<Buffer> {
@@ -103,14 +108,16 @@ test('a slope screen costs few requests and the palette stays under 4 ms on the 
   const [first = 0, ...warm] = palette
   const paletteMedian = median(warm)
   const paletteMax = Math.max(...warm)
+  const paletteP90 = percentile(warm, 0.9)
   const report =
     `${info.project.name}${mobile ? ' (CPU 4x)' : ''}: ${network.requests} slope-data requests, ` +
     `${network.bytes} bytes; palette on ${palette.length} tile reads: first ` +
-    `${first.toFixed(2)} ms, then median ${paletteMedian.toFixed(2)} ms, max ${paletteMax.toFixed(2)} ms`
+    `${first.toFixed(2)} ms, then median ${paletteMedian.toFixed(2)} ms, p90 ${paletteP90.toFixed(2)} ms, max ${paletteMax.toFixed(2)} ms`
   info.annotations.push({ type: 'perf', description: report })
   console.info(report)
   expect(warm.length).toBeGreaterThan(0)
   expect(paletteMedian).toBeLessThan(SLOPE_MAIN_BUDGET_MS)
+  expect(paletteMax).toBeLessThan(SLOPE_MAIN_TAIL_MS)
 })
 
 test('decoding a class tile image costs the main thread a few milliseconds', async ({
@@ -148,5 +155,6 @@ test('decoding a class tile image costs the main thread a few milliseconds', asy
   info.annotations.push({ type: 'perf', description: report })
   console.info(report)
   // Decode runs off the main thread in a browser; the wait itself must stay far under a frame.
-  expect(median(times)).toBeLessThan(50)
+  // Measured: median 2.5 ms on desktop and 5.8 ms at CPU 4x; 25 ms leaves room for a slow CI core.
+  expect(median(times)).toBeLessThan(25)
 })

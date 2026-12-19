@@ -218,9 +218,9 @@ export function createClassSource(options: ClassSourceOptions = {}) {
   }
 
   async function lookupTile(tile: TileId, signal: AbortSignal): Promise<SlopeCoverage> {
-    const coverage = (await exists(tile, signal)) ? 'data' : 'no-data'
-    emit({ tile, coverage })
-    return coverage
+    // No coverage event: a lookup resolving late must not clear the `error` of a layer read that
+    // failed meanwhile. The caller decides what to remember.
+    return (await exists(tile, signal)) ? 'data' : 'no-data'
   }
 
   interface Inflight<T> {
@@ -300,8 +300,9 @@ export function createClassSource(options: ClassSourceOptions = {}) {
 
   /**
    * Whether the archives have the class tile that covers `requested`, read from the PMTiles
-   * directories only: no tile bytes are downloaded. Same coverage events, sharing and failure
-   * rules as `getClassTile`; a tile the layer is already reading is joined, not looked up.
+   * directories only: no tile bytes are downloaded. Same sharing and failure rules as
+   * `getClassTile`, but it emits no coverage event (only the layer's own read does); a tile the
+   * layer is already reading is joined, not looked up.
    */
   async function hasClassTile(requested: TileId, signal?: AbortSignal): Promise<SlopeCoverage> {
     assertInPyramid(requested.z)

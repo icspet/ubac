@@ -265,7 +265,7 @@ describe('createClassSource', () => {
       expect(await source.hasClassTile(ANETO)).toBe('data')
       expect(await source.hasClassTile({ z: 13, x: 4111, y: 3021 })).toBe('no-data')
       expect(archive.getZxy).not.toHaveBeenCalled()
-      expect(events.map((e) => e.coverage)).toEqual(['data', 'no-data'])
+      expect(events).toEqual([])
     })
 
     it('asks for the z13 parent above z13 and rejects below Zp', async () => {

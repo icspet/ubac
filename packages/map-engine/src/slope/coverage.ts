@@ -108,7 +108,12 @@ export function createCoverageChecker(source: Pick<ClassSource, 'hasClassTile' |
     const cached = known.get(key(tile))
     if (cached) return cached
     try {
-      return await source.hasClassTile(tile, signal)
+      const found = await source.hasClassTile(tile, signal)
+      // The layer may have failed this tile while the lookup was in flight: it is blank, whatever
+      // the directory says.
+      if (failed.has(key(tile))) return 'cannot-tell'
+      known.set(key(tile), found)
+      return found
     } catch {
       signal?.throwIfAborted()
       return 'cannot-tell'

@@ -30,6 +30,16 @@ describe('writeFileAtomic', () => {
     expect([...files]).toEqual(['a.pmtiles'])
   })
 
+  it('uses a different temp file for each write, so two writers never collide', () => {
+    const temps: string[] = []
+    const { fs } = fakeFs([])
+    const spying: AtomicFs = { ...fs, writeFileSync: (path) => void temps.push(path) }
+    writeFileAtomic('a.pmtiles', 'x', spying)
+    writeFileAtomic('a.pmtiles', 'x', spying)
+    expect(temps[0]).not.toBe(temps[1])
+    for (const t of temps) expect(t).toMatch(/^a\.pmtiles\.\d+\.[0-9a-f]+\.tmp$/)
+  })
+
   it('retries after two EPERM and then succeeds, waiting longer each time', () => {
     const { fs, files, waits, renames } = fakeFs(['EPERM', 'EBUSY'])
     writeFileAtomic('a.pmtiles', 'x', fs)
