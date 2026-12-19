@@ -1,5 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import { expect, type Locator, type Page, test } from '@playwright/test'
+import { slopeClass } from '@ubac/map-engine/slope'
+import { committedFixtureClasses } from '../../../packages/slope-build/src/fixture'
 import { realErrors } from './known-errors'
 
 // Aneto, Pyrenees (3,404 m), and open Pacific, where the Mapterhorn archive has no tile.
@@ -163,5 +165,80 @@ test.describe('point readout', () => {
     await expect(readout).toHaveScreenshot('card.png', {
       stylePath: fileURLToPath(new URL('./screenshot.css', import.meta.url)),
     })
+  })
+})
+
+// SC-009 c and d: the card's degrees fall in the class the fixture's class tile has under the
+// point. The card reads the live Mapterhorn DEM and the fixture was built from it (its README
+// records the ETag), so a later republish could move a pixel near a threshold. These pixels
+// were chosen so that the slope of each pixel and of the 8 around it is at least 1.8 degrees
+// from every threshold: a republish or a tap one pixel off still gives the same class.
+const ANETO_TILE = { z: 13, x: 4110, y: 3021 }
+const PARITY_PIXELS = [
+  { px: 173, py: 63, label: 'flat (0.0 degrees)' },
+  { px: 416, py: 196, label: '30 to 35 (32.9 degrees)' },
+  { px: 319, py: 494, label: '35 to 40 (37.3 degrees)' },
+  { px: 272, py: 483, label: '40 to 45 (42.6 degrees)' },
+  { px: 258, py: 99, label: '45 and over (76.4 degrees)' },
+]
+
+const classIndex = (degrees: number) => {
+  const cls = slopeClass(degrees)
+  return cls === null ? 0 : { 30: 1, 35: 2, 40: 3, 45: 4 }[cls]
+}
+
+/** Centre of a pixel of a 512 px tile, in degrees. */
+function pixelCentre(tile: { z: number; x: number; y: number }, px: number, py: number) {
+  const n = 2 ** tile.z
+  const lng = ((tile.x + (px + 0.5) / 512) / n) * 360 - 180
+  const fy = (tile.y + (py + 0.5) / 512) / n
+  return { lng, lat: (Math.atan(Math.sinh(Math.PI * (1 - 2 * fy))) * 180) / Math.PI }
+}
+
+test.describe('point readout matches the class tile', () => {
+  test.setTimeout(180_000)
+
+  test('the class of the degrees shown is the class tile pixel under the point', async ({
+    page,
+  }) => {
+    const classes = await committedFixtureClasses(ANETO_TILE)
+    if (!classes) throw new Error('the fixture has no Aneto tile')
+    // Straight down, so the tap at the centre resolves to the centre whatever the terrain;
+    // at z16 one z13 DEM pixel is 8 px wide.
+    await openAt(page, { center: [0.6563, 42.6314], zoom: 16, pitch: 0 })
+    const at = await mapCentre(page)
+    for (const { px, py, label } of PARITY_PIXELS) {
+      const { lng, lat } = pixelCentre(ANETO_TILE, px, py)
+      await page.evaluate(
+        (c) =>
+          new Promise<void>((resolve) => {
+            const map = window.__ubacMap
+            if (!map) throw new Error('map is not exposed')
+            map.jumpTo({ center: c })
+            map.once('idle', () => resolve())
+          }),
+        [lng, lat] as [number, number],
+      )
+      await page.keyboard.press('Escape')
+      await tap(page, at)
+      const slope = card(page).locator('dd').nth(1)
+      await expect(slope, label).toHaveText(/^\d+\.\d°$/, { timeout: 45_000 })
+      const degrees = Number((await slope.innerText()).replace('°', ''))
+      const painted = classes[py * 512 + px]
+      expect(classIndex(degrees), `${label}: card says ${degrees}°`).toBe(painted)
+
+      // SC-009 d: zoomed out, the map paints the steepest class of the pixels under each
+      // pixel, so it is never lower than the card's.
+      for (let z = 12; z >= 8; z--) {
+        const shift = 13 - z
+        const parent = { z, x: ANETO_TILE.x >> shift, y: ANETO_TILE.y >> shift }
+        const parentClasses = await committedFixtureClasses(parent)
+        if (!parentClasses) throw new Error(`the fixture has no ${z}/${parent.x}/${parent.y}`)
+        const gx = (ANETO_TILE.x * 512 + px) >> shift
+        const gy = (ANETO_TILE.y * 512 + py) >> shift
+        const zoomedOut = parentClasses[(gy - parent.y * 512) * 512 + (gx - parent.x * 512)] ?? 0
+        expect(zoomedOut, `${label} at z${z}`).toBeGreaterThanOrEqual(classIndex(degrees))
+      }
+    }
   })
 })

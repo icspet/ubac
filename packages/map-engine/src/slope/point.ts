@@ -1,24 +1,25 @@
-import { DEM_MAX_ZOOM } from '../sources'
-import { neighbourTile, type SlopeTileDeps, type TileId, tileCentreLatitude } from './core'
+import { SLOPE_BASE_ZOOM } from './class-source'
+import { type DecodedImage, neighbourTile, type TileId, tileCentreLatitude } from './core'
+import { type DemData, type OverscaleWindow, overscaledElevation } from './dem-source'
 import { metersPerPixel, slopeDegrees } from './slope'
-import { decodeTerrariumTile } from './terrarium'
+import { decodeTerrarium } from './terrarium'
 
 const TILE_SIZE = 512
 const MAX_LATITUDE = 85.0511
-const CACHE_SIZE = 4
+/** Decoded images kept: a tap on a corner needs the tile and two side neighbours. */
+const CACHE_SIZE = 6
 
 /**
- * DEM zoom to read for a map zoom: the zoom of the 512 px tiles the slope layer paints, so a
- * readout agrees with the colour under it. The archive stops at its max zoom.
+ * The DEM zoom the readout reads, whatever the map zoom: z13, the zoom the class tiles are built
+ * at, so the degrees shown fall in the class the map paints there (SC-009). Below z13 the map
+ * paints the steepest class of the pixels under each pixel, which is never lower.
  */
-export function readoutZoom(mapZoom: number): number {
-  return Math.min(DEM_MAX_ZOOM, Math.max(0, Math.floor(mapZoom)))
-}
+export const READOUT_ZOOM = SLOPE_BASE_ZOOM
 
 export interface PointReading {
   /** Metres above sea level at the DEM pixel under the point. */
   elevation: number
-  /** Horn slope in degrees over the 3x3 pixels around it, as the slope layer paints it. */
+  /** Horn slope in degrees over the 3x3 pixels around it, as the class tile is built. */
   slope: number
 }
 
@@ -27,6 +28,21 @@ export interface TilePixel {
   /** Pixel column and row inside the 512 px tile. */
   px: number
   py: number
+}
+
+/** Elevations of a square DEM tile, read one pixel at a time. */
+export interface ElevationGrid {
+  size: number
+  /** Metres at pixel (x, y), both inside the tile. */
+  at: (x: number, y: number) => number
+}
+
+/** The four side neighbours of a tile. A missing one makes the border repeat the edge pixel. */
+export interface SideGrids {
+  north?: ElevationGrid | undefined
+  south?: ElevationGrid | undefined
+  west?: ElevationGrid | undefined
+  east?: ElevationGrid | undefined
 }
 
 /** Which DEM pixel a longitude and latitude fall in at a zoom. Undefined beyond Web Mercator. */
@@ -46,113 +62,185 @@ export function lngLatToTilePixel(lng: number, lat: number, zoom: number): TileP
 }
 
 /**
- * Elevation and slope of one pixel of a decoded DEM tile. A pixel just outside the tile comes
- * from `outside` (its x and y are -1 or the tile size) or, without it, repeats the edge pixel.
+ * A decoded Terrarium tile as an elevation grid. Each pixel is decoded when read and rounded to
+ * Float32, as `decodeTerrariumTile` stores it, so the readout sees the values the build sees.
  */
-export function readPixel(
-  elevation: Float32Array,
-  width: number,
-  height: number,
-  px: number,
-  py: number,
-  cellSize: number,
-  outside?: (x: number, y: number) => number | undefined,
-): PointReading {
-  const around = new Float32Array(9)
-  for (let dy = -1; dy <= 1; dy++) {
-    for (let dx = -1; dx <= 1; dx++) {
-      const x = px + dx
-      const y = py + dy
-      const inside = x >= 0 && x < width && y >= 0 && y < height
-      const clamped =
-        elevation[
-          Math.min(height - 1, Math.max(0, y)) * width + Math.min(width - 1, Math.max(0, x))
-        ]
-      around[(dy + 1) * 3 + dx + 1] = (inside ? clamped : (outside?.(x, y) ?? clamped)) ?? 0
-    }
-  }
+export function imageGrid({ data, width }: DecodedImage): ElevationGrid {
   return {
-    elevation: elevation[py * width + px] ?? 0,
-    slope: slopeDegrees(around, 3, 3, cellSize)[4] ?? 0,
+    size: width,
+    at: (x, y) => {
+      const i = (y * width + x) * 4
+      return Math.fround(decodeTerrarium(data[i] ?? 0, data[i + 1] ?? 0, data[i + 2] ?? 0))
+    },
   }
 }
 
 /**
- * Reads elevation and slope at a point. Resolves to undefined when the archive has no tile
- * there (no data), and also when the tile cannot be fetched or decoded: showing a figure we
- * could not read would be worse than showing none.
- * Keeps the last few decoded tiles, so a hovering pointer does not decode on every move.
+ * The tile that `overscaleTerrarium` would make from a planet parent, as an elevation grid that
+ * computes only the pixels read: no full tile, no PNG.
  */
-export function createPointReader(deps: Pick<SlopeTileDeps, 'getTile' | 'decodeImage'>) {
-  const cache = new Map<string, Promise<{ elevation: Float32Array; size: number } | undefined>>()
+export function overscaledGrid(parent: DecodedImage, win: OverscaleWindow): ElevationGrid {
+  const source = imageGrid(parent)
+  const clamp = (v: number, size: number) => Math.min(size - 1, Math.max(0, v))
+  const parentAt = (px: number, py: number) =>
+    source.at(clamp(px, parent.width), clamp(py, parent.height))
+  return {
+    size: TILE_SIZE,
+    at: (i, j) => Math.fround(overscaledElevation(parentAt, win, i, j)),
+  }
+}
 
-  // The fetch is shared by every read of a tile, so it never takes one read's abort signal:
-  // aborting a hover that moved on must not turn the next read of the same tile into no data.
-  const load = (tile: TileId) => {
-    const key = `${tile.z}/${tile.x}/${tile.y}`
+/**
+ * Elevation and Horn slope of one pixel. Pixels just across the border come from the side
+ * neighbours exactly as `padElevation` fills the ring of a class tile: a corner reads the side
+ * neighbour next to it, and where there is none the edge pixel of the tile repeats.
+ */
+export function readPixel(
+  centre: ElevationGrid,
+  sides: SideGrids,
+  px: number,
+  py: number,
+  cellSize: number,
+): PointReading {
+  const size = centre.size
+  for (const [name, side] of Object.entries(sides)) {
+    if (side && side.size !== size) {
+      throw new Error(`Side grid ${name} is ${side.size}x${side.size}, expected ${size}x${size}`)
+    }
+  }
+  const clamp = (v: number) => Math.min(size - 1, Math.max(0, v))
+  const wrap = (v: number) => ((v % size) + size) % size
+  const sample = (x: number, y: number): number => {
+    const dx = x < 0 ? -1 : x >= size ? 1 : 0
+    const dy = y < 0 ? -1 : y >= size ? 1 : 0
+    if (!dx && !dy) return centre.at(x, y)
+    // The diagonal tiles are never read: the class tiles fill their corner from a side tile.
+    const beside = dx ? (dx < 0 ? sides.west : sides.east) : undefined
+    const above = dy ? (dy < 0 ? sides.north : sides.south) : undefined
+    if (dx && dy) {
+      if (beside) return beside.at(wrap(x), clamp(y))
+      if (above) return above.at(clamp(x), wrap(y))
+    } else {
+      const side = beside ?? above
+      if (side) return side.at(wrap(x), wrap(y))
+    }
+    return centre.at(clamp(x), clamp(y))
+  }
+  const around = new Float32Array(9)
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) around[(dy + 1) * 3 + dx + 1] = sample(px + dx, py + dy)
+  }
+  return {
+    elevation: centre.at(px, py),
+    slope: slopeDegrees(around, 3, 3, cellSize)[4] ?? 0,
+  }
+}
+
+const CLASS_THRESHOLDS = [30, 35, 40, 45]
+
+/**
+ * Degrees as the card shows them: rounded to one decimal, but never across a class threshold.
+ * A value under 30 that would round to 30.0 shows 29.9, because 30.0 would name a class the
+ * map does not paint there. 31.96 still shows 32.0, and values at or above a threshold round
+ * normally.
+ */
+export function formatSlope(degrees: number): string {
+  let tenths = Math.round(degrees * 10)
+  for (const threshold of CLASS_THRESHOLDS) {
+    if (degrees < threshold && tenths >= threshold * 10) tenths = threshold * 10 - 1
+  }
+  return (tenths / 10).toFixed(1)
+}
+
+export interface PointReaderDeps {
+  /** DEM tiles by where their data comes from: `createDemSource().getDemData`. */
+  dem: { getDemData: (tile: TileId, signal?: AbortSignal) => Promise<DemData | undefined> }
+  decodeImage: (bytes: ArrayBuffer) => Promise<DecodedImage>
+}
+
+/**
+ * Reads elevation and slope at a point from the z13 DEM tile under it and, on its border, the
+ * side neighbours, through `dem-source`: the same tiles, maths and neighbours as the class
+ * tiles, so the class of the degrees is the class painted there (SC-009). Where the regional
+ * archive has no tile, the planet parent stands in and only the 3x3 pixels read are overscaled.
+ * Resolves to undefined when the DEM has no tile there (no data), and also when the tile cannot
+ * be fetched or decoded: showing a figure we could not read would be worse than showing none.
+ * Keeps the last few decoded images, so a hovering pointer does not decode on every move.
+ * `zoom` is only for the validation tools; the app reads at `READOUT_ZOOM`.
+ */
+export function createPointReader(deps: PointReaderDeps, zoom: number = READOUT_ZOOM) {
+  const cache = new Map<string, Promise<DecodedImage>>()
+
+  /** One decoded image per key: a planet parent is decoded once for all its z13 tiles. */
+  const decoded = (key: string, bytes: ArrayBuffer) => {
     const hit = cache.get(key)
     if (hit) {
       cache.delete(key)
       cache.set(key, hit)
       return hit
     }
-    const pending = (async () => {
-      const bytes = await deps.getTile(tile)
-      if (!bytes) return undefined
-      const { data, width } = await deps.decodeImage(bytes)
-      return { elevation: decodeTerrariumTile(data), size: width }
-    })()
+    const pending = deps.decodeImage(bytes)
     cache.set(key, pending)
-    // Failures and aborts must not stay cached.
+    // Failures must not stay cached.
     pending.catch(() => cache.delete(key))
     if (cache.size > CACHE_SIZE) cache.delete(cache.keys().next().value as string)
+    return pending
+  }
+
+  const pendingTiles = new Map<string, Promise<ElevationGrid | undefined>>()
+
+  // The fetch is shared by every read of a tile, so it never takes one read's abort signal:
+  // aborting a hover that moved on must not turn the next read of the same tile into no data.
+  const load = (tile: TileId): Promise<ElevationGrid | undefined> => {
+    const key = `${tile.z}/${tile.x}/${tile.y}`
+    const hit = pendingTiles.get(key)
+    if (hit) {
+      pendingTiles.delete(key)
+      pendingTiles.set(key, hit)
+      return hit
+    }
+    const pending = (async () => {
+      const dem = await deps.dem.getDemData(tile)
+      if (!dem) return undefined
+      if (dem.source !== 'planet-overscaled') return imageGrid(await decoded(key, dem.data))
+      const { parent } = dem.window
+      const image = await decoded(`${parent.z}/${parent.x}/${parent.y}`, dem.parent)
+      return overscaledGrid(image, dem.window)
+    })()
+    pendingTiles.set(key, pending)
+    pending.catch(() => pendingTiles.delete(key))
+    if (pendingTiles.size > CACHE_SIZE) {
+      pendingTiles.delete(pendingTiles.keys().next().value as string)
+    }
     return pending
   }
 
   return async function readPoint(
     lng: number,
     lat: number,
-    zoom: number,
     signal?: AbortSignal,
   ): Promise<PointReading | undefined> {
     const at = lngLatToTilePixel(lng, lat, zoom)
     if (!at) return undefined
     try {
-      const dem = await load(at.tile)
-      if (!dem || signal?.aborted) return undefined
-      // Same cell size as the slope layer, which uses the tile centre, so both agree on a class.
-      const cell = metersPerPixel(tileCentreLatitude(at.tile.z, at.tile.y), zoom)
-      // On a tile border the 3x3 reaches into the neighbours, as the layer's borders do. A
-      // neighbour that is missing or fails to load is skipped: the edge pixel repeats there.
-      const last = dem.size - 1
-      const reach = new Map<string, Float32Array | undefined>()
-      const dxs = at.px === 0 ? [-1, 0] : at.px === last ? [0, 1] : [0]
-      const dys = at.py === 0 ? [-1, 0] : at.py === last ? [0, 1] : [0]
-      const wanted = dys
-        .flatMap((dy) => dxs.map((dx) => [dx, dy] as const))
-        .filter(([dx, dy]) => (dx || dy) && !(dx && dy))
-      await Promise.all(
-        wanted.map(async ([dx, dy]) => {
-          const next = neighbourTile(at.tile, dx, dy)
-          if (next) reach.set(`${dx},${dy}`, (await load(next).catch(() => undefined))?.elevation)
-        }),
-      )
-      if (signal?.aborted) return undefined
-      const outside = (x: number, y: number) => {
-        const dx = x < 0 ? -1 : x > last ? 1 : 0
-        const dy = y < 0 ? -1 : y > last ? 1 : 0
-        const size = dem.size
-        const from = (tile: Float32Array | undefined, tx: number, ty: number) =>
-          tile?.[(((ty % size) + size) % size) * size + (((tx % size) + size) % size)]
-        const clamp = (v: number) => Math.min(last, Math.max(0, v))
-        // A missing corner borrows a side neighbour, as the layer does.
-        return (
-          from(reach.get(`${dx},${dy}`), x, y) ??
-          (dx && dy ? from(reach.get(`${dx},0`), x, clamp(y)) : undefined) ??
-          (dx && dy ? from(reach.get(`0,${dy}`), clamp(x), y) : undefined)
-        )
+      const centre = await load(at.tile)
+      if (!centre || signal?.aborted) return undefined
+      // On the border the 3x3 reaches into a side neighbour. One that is missing or fails to
+      // load is left out, so the edge pixel repeats there, as in the class tile.
+      const last = centre.size - 1
+      const side = async (dx: number, dy: number) => {
+        const next = neighbourTile(at.tile, dx, dy)
+        return next ? load(next).catch(() => undefined) : undefined
       }
-      return readPixel(dem.elevation, dem.size, dem.size, at.px, at.py, cell, outside)
+      const [north, south, west, east] = await Promise.all([
+        at.py === 0 ? side(0, -1) : undefined,
+        at.py === last ? side(0, 1) : undefined,
+        at.px === 0 ? side(-1, 0) : undefined,
+        at.px === last ? side(1, 0) : undefined,
+      ])
+      if (signal?.aborted) return undefined
+      const cell = metersPerPixel(tileCentreLatitude(at.tile.z, at.tile.y), at.tile.z)
+      return readPixel(centre, { north, south, west, east }, at.px, at.py, cell)
     } catch {
       return undefined
     }

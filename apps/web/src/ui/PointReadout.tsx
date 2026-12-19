@@ -1,4 +1,4 @@
-import { browserDemDeps, createPointReader, type PointReading, readoutZoom } from '@ubac/map-engine'
+import { browserPointReader, formatSlope, type PointReading } from '@ubac/map-engine'
 import type { Map as MapLibreMap, MapMouseEvent } from 'maplibre-gl'
 import { useEffect, useRef, useState } from 'react'
 
@@ -23,7 +23,8 @@ const HOVER_INTERVAL_MS = 80
 const GAP = 20
 const EDGE = 8
 
-const readPoint = createPointReader(browserDemDeps())
+// Always the z13 DEM, whatever the map zoom, so the degrees fall in the class painted there.
+const readPoint = browserPointReader()
 const canHover = () => window.matchMedia('(hover: hover) and (pointer: fine)').matches
 
 const elevationFormat = new Intl.NumberFormat('en', { maximumFractionDigits: 0 })
@@ -31,7 +32,6 @@ const elevationFormat = new Intl.NumberFormat('en', { maximumFractionDigits: 0 }
 export function PointReadout({ map }: Props) {
   const [target, setTarget] = useState<Target | null>(null)
   const [shown, setShown] = useState<Shown | null>(null)
-  const [zoom, setZoom] = useState(0)
   const anchor = useRef<HTMLDivElement>(null)
   const card = useRef<HTMLDivElement>(null)
 
@@ -87,17 +87,6 @@ export function PointReadout({ map }: Props) {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  // A pinned reading follows the DEM zoom the slope layer paints at.
-  useEffect(() => {
-    if (!map) return
-    const update = () => setZoom(readoutZoom(map.getZoom()))
-    update()
-    map.on('zoomend', update)
-    return () => {
-      map.off('zoomend', update)
-    }
-  }, [map])
-
   // Sample the DEM for the current target. A newer target abandons an older read.
   useEffect(() => {
     if (!map || !target) {
@@ -105,11 +94,11 @@ export function PointReadout({ map }: Props) {
       return
     }
     const abort = new AbortController()
-    readPoint(target.lng, target.lat, zoom, abort.signal).then((reading) => {
+    readPoint(target.lng, target.lat, abort.signal).then((reading) => {
       if (!abort.signal.aborted) setShown({ target, reading })
     })
     return () => abort.abort()
-  }, [map, target, zoom])
+  }, [map, target])
 
   // Follow the map without a React render per frame.
   useEffect(() => {
@@ -159,7 +148,7 @@ export function PointReadout({ map }: Props) {
               </div>
               <div>
                 <dt>Slope</dt>
-                <dd>{reading.slope.toFixed(1)}°</dd>
+                <dd>{formatSlope(reading.slope)}°</dd>
               </div>
             </dl>
           ) : (

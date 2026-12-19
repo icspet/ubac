@@ -4,16 +4,17 @@ import {
   createPointReader,
   MAPTERHORN_PLANET,
   type PointReading,
-  readoutZoom,
 } from '@ubac/map-engine'
 import { expect, test } from 'vitest'
 import { slopeClass } from '../../../packages/map-engine/src/slope/classify'
 import { ICGC_DTM_URL, icgcFileVersion, openIcgc } from './icgc'
 import { POINTS, SUPPLEMENTARY } from './points'
+import { rawDem } from './ubac'
 
 const TOLERANCE_DEGREES = 3 // SC-002 of specs/001-capa-pendents/spec.md
 const ELEVATION_TOLERANCE_M = 30
-const MAP_ZOOM = 12 // the finest zoom the app reads (DEM_MAX_ZOOM)
+// The planet's finest zoom, as SC-002 was first run (T010). T018 re-runs it on the z13 readout.
+const MAP_ZOOM = 12
 
 const label = (degrees: number) => {
   const cls = slopeClass(degrees)
@@ -55,16 +56,18 @@ test('slope against ICGC at the control points', async () => {
 
     const head = await fetch(MAPTERHORN_PLANET, { method: 'HEAD' })
     // The app's own archive access (PMTiles over range requests); only the image decode differs.
-    const readPoint = createPointReader({ getTile: browserDemDeps().getTile, decodeImage })
+    const readPoint = createPointReader(
+      { dem: rawDem(browserDemDeps().getTile), decodeImage },
+      MAP_ZOOM,
+    )
     const readIcgc = await openIcgc()
-    const zoom = readoutZoom(MAP_ZOOM)
 
     const rows: string[] = []
     let worst = 0
     let classMisses = 0
     let signed = 0
     for (const p of POINTS) {
-      const ubac: PointReading | undefined = await readPoint(p.lon, p.lat, zoom)
+      const ubac: PointReading | undefined = await readPoint(p.lon, p.lat)
       if (!ubac) throw new Error(`Ubac has no DEM data at ${p.name}`)
       const icgc = await readIcgc(p.lat, p.lon)
       const diff = ubac.slope - icgc.slope5m
@@ -82,7 +85,7 @@ test('slope against ICGC at the control points', async () => {
 
     const lines = [
       '',
-      `Ubac: ${MAPTERHORN_PLANET} (last modified ${head.headers.get('last-modified')}, etag ${head.headers.get('etag')}), DEM zoom ${zoom}, readPoint from @ubac/map-engine`,
+      `Ubac: ${MAPTERHORN_PLANET} (last modified ${head.headers.get('last-modified')}, etag ${head.headers.get('etag')}), DEM zoom ${MAP_ZOOM}, readPoint from @ubac/map-engine`,
       `ICGC: ${ICGC_DTM_URL} (last modified ${await icgcFileVersion()}), Horn on 5 m cells`,
       '',
       '| Point | Lat, lon | ICGC 5 m (deg) | ICGC 15 m (deg) | Ubac (deg) | Ubac - ICGC 5 m | Class ICGC / Ubac | Same class | Elevation ICGC / Ubac (diff, m) |',
@@ -99,7 +102,7 @@ test('slope against ICGC at the control points', async () => {
     // Supplementary points: direction of the difference by ICGC slope class.
     const bands = new Map<string, number[]>()
     for (const p of SUPPLEMENTARY) {
-      const ubac = await readPoint(p.lon, p.lat, zoom)
+      const ubac = await readPoint(p.lon, p.lat)
       if (!ubac) continue
       const icgc = await readIcgc(p.lat, p.lon)
       const key = label(icgc.slope5m)

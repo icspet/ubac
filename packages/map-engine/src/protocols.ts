@@ -1,9 +1,19 @@
 import { addProtocol } from 'maplibre-gl'
-import { Protocol } from 'pmtiles'
+import { PMTiles, Protocol } from 'pmtiles'
+import { decodeImage, encodePng } from './slope/browser-image'
 import { type ClassSource, createClassSource } from './slope/class-source'
+import { createDemSource, type DemArchive } from './slope/dem-source'
+import { createPointReader } from './slope/point'
 
 let registered = false
 let classSource: ClassSource | undefined
+let pmtiles: Protocol | undefined
+
+/** The page's `pmtiles://` protocol, made on first use so the readout can share its archives. */
+const pmtilesProtocol = () => {
+  pmtiles ??= new Protocol({ metadata: true })
+  return pmtiles
+}
 
 export interface ProtocolOptions {
   /** Folder URL of the slope archives. Unset or empty: `/slope-data/`. */
@@ -13,8 +23,7 @@ export interface ProtocolOptions {
 /** Registers the `pmtiles://` and `ubac-slope://` protocols once per page. */
 export function registerProtocols(options: ProtocolOptions = {}): void {
   if (registered) return
-  const protocol = new Protocol({ metadata: true })
-  addProtocol('pmtiles', protocol.tile)
+  addProtocol('pmtiles', pmtilesProtocol().tile)
   // Precomputed class tiles. The client compute path (slope/protocol.ts) is no longer wired;
   // T033 deletes it.
   const source = createClassSource({ baseUrl: options.slopeBaseUrl })
@@ -32,4 +41,36 @@ export function registerProtocols(options: ProtocolOptions = {}): void {
  */
 export function slopeClassSource(): ClassSource | undefined {
   return classSource
+}
+
+/**
+ * One PMTiles instance per archive URL for the page: the terrain and hillshade sources read the
+ * planet through `pmtiles://`, and the readout reads it through the same instance, so the header
+ * and directories are fetched once. `dem-source` opens an archive again only after a failed
+ * read, and PMTiles keeps a failed header for good, so that second call gets a fresh instance,
+ * which also replaces the failed one for the map.
+ */
+const handedOut = new WeakSet<PMTiles>()
+function sharedArchive(url: string): DemArchive {
+  const protocol = pmtilesProtocol()
+  let archive = protocol.get(url)
+  if (!archive || handedOut.has(archive)) {
+    archive = new PMTiles(url)
+    protocol.add(archive)
+  }
+  handedOut.add(archive)
+  return archive
+}
+
+/**
+ * The app's point readout: elevation and slope at a point from the z13 DEM, through the page's
+ * shared archives. See `createPointReader`.
+ *
+ * A second `browserPointReader()`, for example after a Vite HMR reload, swaps the map's planet
+ * instance (`sharedArchive` makes a new one once the first was handed out) and costs one header
+ * refetch. The behaviour is deliberate.
+ */
+export function browserPointReader() {
+  const dem = createDemSource({ decodeImage, encodePng, openArchive: sharedArchive })
+  return createPointReader({ dem, decodeImage })
 }
