@@ -85,4 +85,5 @@ p.catch(() => { if (cache.get(key) === p) cache.delete(key); });
 ## Numbers shown to users
 
 - **Displayed values must agree with what the map paints.** `formatSlope` must never round across
-  a class threshold: 29.6 degrees painted as the 25-30 class must not read as `30°`.
+  a class threshold (30, 35, 40, 45): 29.96° is painted as under 30°, so it reads `29.9°`, not
+  `30.0°`.
