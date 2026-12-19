@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
 import { PMTiles, type Source } from 'pmtiles'
+import { mockMapterhorn } from './mapterhorn-mock'
 
 // Time from navigation until MapLibre has loaded the style. Tiles are excluded on purpose:
 // they depend on the network, not on our code.
@@ -11,6 +12,11 @@ const SLOPE_MAIN_BUDGET_MS = 4
 // A loose ceiling on the worst warm palette time: a tail spike (GC, a busy CI core) is allowed,
 // a palette that regularly costs a frame is not.
 const SLOPE_MAIN_TAIL_MS = 16
+
+// The legend reads Mapterhorn's coverage and attribution: a fixed answer keeps its size steady.
+test.beforeEach(async ({ page }) => {
+  await mockMapterhorn(page)
+})
 
 test('style is ready within budget', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'measured once, on desktop')

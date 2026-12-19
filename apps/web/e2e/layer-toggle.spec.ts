@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
 import { isMissingSlopeArchive, realErrors } from './known-errors'
+import { mockMapterhorn } from './mapterhorn-mock'
 
 declare global {
   interface Window {
@@ -10,6 +11,11 @@ declare global {
 
 const slopeVisibility = (page: import('@playwright/test').Page) =>
   page.evaluate(() => window.__ubacMap?.getLayoutProperty('slope', 'visibility'))
+
+// The legend reads Mapterhorn's coverage and attribution: a fixed answer keeps its size steady.
+test.beforeEach(async ({ page }) => {
+  await mockMapterhorn(page)
+})
 
 test.describe('slope toggle and legend', () => {
   test('is off by default, with no legend', async ({ page }) => {

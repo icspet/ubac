@@ -12,6 +12,12 @@ import { useEffect, useState } from 'react'
 /** Same wait as the coverage check: a quick series of moves costs one read. */
 const SETTLE_MS = 200
 
+/** Same answer as before: keeps the state, so the legend and the map credit are not redone. */
+const same = (a: ViewSource | undefined, b: ViewSource) =>
+  a !== undefined &&
+  a.status === b.status &&
+  (a.status === 'known' ? a.source === (b as typeof a).source : true)
+
 export interface ViewSourceState {
   /** The source under the view centre. `undefined` until read, and below Zmin where nothing is read. */
   source: ViewSource | undefined
@@ -51,7 +57,10 @@ export function useViewSource(map: MapLibreMap | null): ViewSourceState {
       abort = current
       viewSource(lng, lat, current.signal).then(
         (source) => {
-          if (!current.signal.aborted) setState({ source, reduced })
+          if (!current.signal.aborted)
+            setState((s) =>
+              same(s.source, source) && s.reduced === reduced ? s : { source, reduced },
+            )
         },
         // Aborted by a newer move, which runs its own read.
         () => {},
