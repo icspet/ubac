@@ -12,6 +12,7 @@ and the task's acceptance criteria are the bar; these rules say how to report ag
 - Check that the tests would fail without the change. A test that only mirrors the code proves
   nothing.
 - For UI changes, look at the visual baseline diff, not only the code.
+- For TypeScript, check the rules in `.claude/skills/ubac-typescript`.
 - Skip `pnpm-lock.yaml`, generated files and `__screenshots__` binaries except to confirm they
   changed when they should.
 - At most five non-blocking nits. Leave the rest out.

@@ -40,5 +40,6 @@ design system.
 - When design plugins disagree, the order is: constitution, then `docs/brand/GUIA.md` and
   `DESIGN.md`, then `ubac-ui`, then the plugins. Plugins only change `DESIGN.md` or the tokens when
   Alex asks.
+- TypeScript work follows `.claude/skills/ubac-typescript`.
 - ADRs go in `docs/adr/NNNN-title.md`.
 - If `graphify-out/` exists on this machine, query the graph before searching files.

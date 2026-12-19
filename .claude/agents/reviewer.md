@@ -7,6 +7,7 @@ disallowedTools: Edit, Write, NotebookEdit
 skills:
   - karpathy-guidelines
   - ubac-writing
+  - ubac-typescript
 color: purple
 ---
 
