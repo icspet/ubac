@@ -3,6 +3,7 @@ import type { Map as MapLibreMap } from 'maplibre-gl'
 import { useEffect, useState } from 'react'
 import { MapView } from './map/MapView'
 import { Brand } from './ui/Brand'
+import { Compass } from './ui/Compass'
 import { LayerToggle } from './ui/LayerToggle'
 import { loadSlopeVisible, saveSlopeVisible } from './ui/layerState'
 import { PointReadout } from './ui/PointReadout'
@@ -24,6 +25,7 @@ export function App() {
         <Brand />
         <LayerToggle pressed={slope} onChange={setSlope} />
       </header>
+      <Compass map={map} />
       {slope && <SlopeLegend map={map} />}
       <footer className="chrome chrome--bottom">
         <ViewSwitcher value={view} onChange={setView} />

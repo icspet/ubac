@@ -32,3 +32,18 @@ export const views = {
 } as const
 
 export type ViewName = keyof typeof views
+
+/** Degrees to rotate the compass needle for a map bearing, so its tip keeps pointing at north. */
+export function compassRotation(bearing: number): number {
+  return bearing === 0 ? 0 : -bearing
+}
+
+/** The compass bearing as a whole number from 0 to 359. */
+function compassDegrees(bearing: number): number {
+  return ((Math.round(bearing) % 360) + 360) % 360
+}
+
+/** Accessible name of the compass button. */
+export function compassLabel(bearing: number): string {
+  return `Reset bearing to north, bearing ${compassDegrees(bearing)}°`
+}

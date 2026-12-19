@@ -7,7 +7,7 @@ import {
   type ViewName,
   views,
 } from '@ubac/map-engine'
-import { Map as MapLibreMap, NavigationControl } from 'maplibre-gl'
+import { Map as MapLibreMap } from 'maplibre-gl'
 import { useEffect, useRef } from 'react'
 import { clampLocationHash, removeKeepingHash } from './hash'
 import { configureWorker } from './worker'
@@ -56,10 +56,6 @@ export function MapView({ view, slope, onMap }: Props) {
       attributionControl: { compact: true },
       hash: true,
     })
-    instance.addControl(
-      new NavigationControl({ visualizePitch: true, showZoom: false }),
-      'top-right',
-    )
     // Marks the moment the style is parsed and sources are declared. Tests and perf
     // measurements wait for this; tiles keep streaming in afterwards.
     instance.once('style.load', () => {
