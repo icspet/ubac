@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test'
 import { risc } from '@ubac/design-tokens'
-import { isMissingSlopeArchive, realErrors } from './known-errors'
+import { isMissingArchive, realErrors } from './known-errors'
 import { mockMapterhorn } from './mapterhorn-mock'
 
 declare global {
@@ -110,7 +110,7 @@ test.describe('slope colours from the tokens', () => {
     const problems: string[] = []
     page.on('pageerror', (error) => problems.push(error.message))
     page.on('console', (msg) => {
-      if (msg.type() === 'error' && !isMissingSlopeArchive(msg)) problems.push(msg.text())
+      if (msg.type() === 'error' && !isMissingArchive(msg)) problems.push(msg.text())
     })
     await isolateSlope(page)
     await view(page, 14)

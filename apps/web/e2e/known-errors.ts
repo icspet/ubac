@@ -30,3 +30,8 @@ export function isMissingSlopeArchive(msg: ConsoleMessage): boolean {
 export function isMissingLabelArchive(msg: ConsoleMessage): boolean {
   return msg.location().url.includes('/basemap-data/') && msg.text().includes('status of 404')
 }
+
+/** A 404 on any archive folder the app reads and tolerates missing: slope or labels. */
+export function isMissingArchive(msg: ConsoleMessage): boolean {
+  return isMissingSlopeArchive(msg) || isMissingLabelArchive(msg)
+}

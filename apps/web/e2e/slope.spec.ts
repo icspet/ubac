@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import { expect, type Page, test } from '@playwright/test'
-import { isMissingSlopeArchive, realErrors } from './known-errors'
+import { isMissingArchive, realErrors } from './known-errors'
 import { mockMapterhorn } from './mapterhorn-mock'
 
 declare global {
@@ -31,7 +31,7 @@ function watch(page: Page) {
   const responses: SlopeResponse[] = []
   page.on('pageerror', (error) => problems.push(error.message))
   page.on('console', (msg) => {
-    if (msg.type() === 'error' && !isMissingSlopeArchive(msg)) problems.push(msg.text())
+    if (msg.type() === 'error' && !isMissingArchive(msg)) problems.push(msg.text())
   })
   page.on('response', (response) => {
     if (!response.url().includes('/slope-data/')) return

@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
-import { isMissingSlopeArchive, realErrors } from './known-errors'
+import { isMissingArchive, realErrors } from './known-errors'
 import { mockMapterhorn } from './mapterhorn-mock'
 
 declare global {
@@ -35,7 +35,7 @@ test.describe('slope toggle and legend', () => {
     page.on('pageerror', (error) => problems.push(error.message))
     page.on('console', (msg) => {
       // The pitched view reaches regions the fixture has no archive for.
-      if (msg.type() === 'error' && !isMissingSlopeArchive(msg)) problems.push(msg.text())
+      if (msg.type() === 'error' && !isMissingArchive(msg)) problems.push(msg.text())
     })
 
     // Aneto at z11: above Zmin, where the fixture archive (playwright.config.ts) has tiles.
