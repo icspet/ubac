@@ -7,10 +7,10 @@ interface Props {
 }
 
 const LETTERS = [
-  { id: 'n', text: 'N', x: 24, y: 8 },
-  { id: 'e', text: 'E', x: 40, y: 24 },
-  { id: 's', text: 'S', x: 24, y: 40 },
-  { id: 'w', text: 'W', x: 8, y: 24 },
+  { id: 'n', text: 'N', x: 24, y: 7 },
+  { id: 'e', text: 'E', x: 41, y: 24 },
+  { id: 's', text: 'S', x: 24, y: 41 },
+  { id: 'w', text: 'W', x: 7, y: 24 },
 ]
 
 /**
@@ -67,8 +67,8 @@ export function Compass({ map }: Props) {
           ))}
         </g>
         <g ref={needle} className="compass__needle">
-          <path className="compass__tip" d="M24 15 L27 24 L21 24 Z" />
-          <path className="compass__tail" d="M24 33 L27 24 L21 24 Z" />
+          <path className="compass__tip" d="M24 16 L27 24 L21 24 Z" />
+          <path className="compass__tail" d="M24 32 L27 24 L21 24 Z" />
         </g>
       </svg>
     </button>

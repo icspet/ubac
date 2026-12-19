@@ -467,7 +467,7 @@ body {
 
 .compass__letter {
   fill: currentColor;
-  font: 500 8px / 1 var(--ubac-font-sans);
+  font: 400 13px / 1 var(--ubac-font-sans);
 }
 
 .compass__letter--north {
