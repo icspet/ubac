@@ -19,6 +19,7 @@ design system.
   with the Spec Kit tasks as GitHub sub-issues. One card, one branch (`NNN-short-name`), one PR that
   says `Closes #card` and `Closes #sub` for each sub-issue, reviewable in about thirty minutes.
   Ask Alex the card's product questions up front, before building.
+- After a merge, delete the local branch and remove its worktree in the same step.
 - Map logic goes in `packages/map-engine` as pure functions, because that is where it gets unit
   tests; React components stay thin.
 - Colours and fonts come from `packages/design-tokens`; the brand palette reserves warm colours for
