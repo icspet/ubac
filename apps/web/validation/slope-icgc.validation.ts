@@ -1,15 +1,10 @@
 import { chromium } from '@playwright/test'
-import {
-  browserDemDeps,
-  createPointReader,
-  MAPTERHORN_PLANET,
-  type PointReading,
-} from '@ubac/map-engine'
+import { createPointReader, MAPTERHORN_PLANET, type PointReading } from '@ubac/map-engine'
 import { expect, test } from 'vitest'
 import { slopeClass } from '../../../packages/map-engine/src/slope/classify'
 import { ICGC_DTM_URL, icgcFileVersion, openIcgc } from './icgc'
 import { POINTS, SUPPLEMENTARY } from './points'
-import { rawDem } from './ubac'
+import { archiveDeps, rawDem } from './ubac'
 
 const TOLERANCE_DEGREES = 3 // SC-002 of specs/001-capa-pendents/spec.md
 const ELEVATION_TOLERANCE_M = 30
@@ -57,7 +52,7 @@ test('slope against ICGC at the control points', async () => {
     const head = await fetch(MAPTERHORN_PLANET, { method: 'HEAD' })
     // The app's own archive access (PMTiles over range requests); only the image decode differs.
     const readPoint = createPointReader(
-      { dem: rawDem(browserDemDeps().getTile), decodeImage },
+      { dem: rawDem(archiveDeps(MAPTERHORN_PLANET).getTile), decodeImage },
       MAP_ZOOM,
     )
     const readIcgc = await openIcgc()

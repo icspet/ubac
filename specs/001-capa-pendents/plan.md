@@ -53,7 +53,7 @@ packages/map-engine/src/slope/
 ├── class-source.ts        # ubac-slope:// protocol: region archive -> class tile, coverage state (T029)
 ├── palette.ts             # swaps the PNG palette for the risc token colours (T030)
 ├── index.ts               # pure subpath export (must not import ../sources, which pulls maplibre) `@ubac/map-engine/slope` used by the build (T022)
-└── (removed by T033: protocol.ts compute path, pool.ts, worker.ts, compute part of core.ts, browser-image.ts if unused)
+└── (removed by T033: protocol.ts compute path, pool.ts, worker.ts, compute part of core.ts; browser-image.ts stays: the point readout uses it)
 packages/map-engine/src/layers/slope-layer.ts   # source minzoom Zp, layer minzoom Zmin (T029)
 packages/map-engine/src/camera.ts              # map minZoom 5 and the deep link clamp (T021)
 apps/web/src/map/MapView.tsx, hash.ts          # minZoom in the map options, hash kept across remounts (T021)
@@ -96,7 +96,7 @@ Decisió (VII, el més simple): el client no ha de dur dos camins. El càlcul al
 | `layers/slope-layer.ts` | Es queda; `minzoom` i `maxzoom` canvien, i el test del `minzoom: 0` canvia (T029) | |
 | `apps/web/e2e/perf.spec.ts` | La mesura de temps de càlcul al fil principal es substitueix per la de descodificació i paleta (T019) | |
 
-Fins que no arribi T033, el camí de càlcul antic continua al repositori però no s'hi connecta: T029 canvia el registre del protocol a `protocols.ts`, de manera que la capa ja no el fa servir.
+El camí de càlcul antic va desaparèixer amb T033; el bundle no va baixar perquè T029 ja el havia deixat fora (vegeu T019 a `validation.md`).
 
 ## Complexity Tracking
 

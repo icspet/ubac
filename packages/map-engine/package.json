@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./slope": "./src/slope/index.ts",
+    "./class-source": "./src/slope/class-source.ts",
     "./dem-source": "./src/slope/dem-source.ts",
     "./point": "./src/slope/point.ts"
   },

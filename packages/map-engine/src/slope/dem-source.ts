@@ -1,6 +1,6 @@
 import { PMTiles } from 'pmtiles'
 import { MAPTERHORN_PLANET } from '../sources'
-import type { DecodedImage, SlopeTileDeps, TileId } from './core'
+import type { DecodedImage, TileId } from './core'
 import { isNotFound } from './not-found'
 import { decodeTerrariumTile } from './terrarium'
 
@@ -33,8 +33,8 @@ export interface DemArchive {
 }
 
 export interface DemSourceDeps {
-  decodeImage: SlopeTileDeps['decodeImage']
-  encodePng: SlopeTileDeps['encodePng']
+  decodeImage: (bytes: ArrayBuffer) => Promise<DecodedImage>
+  encodePng: (rgba: Uint8ClampedArray, width: number, height: number) => Promise<ArrayBuffer>
   planetUrl?: string
   /** Regional archive URL for a region tile. Defaults to Mapterhorn `6-X-Y.pmtiles`. */
   regionalUrl?: (x: number, y: number) => string
@@ -251,7 +251,7 @@ export function createDemSource(deps: DemSourceDeps) {
      * back as its planet parent's bytes and the window, for a reader that needs a few pixels.
      */
     getDemData,
-    /** Same contract as `SlopeTileDeps.getTile`. */
+    /** Raw DEM tile bytes, or undefined when the archive has no such tile. */
     getTile: async (tile: TileId, signal?: AbortSignal) => (await getDemTile(tile, signal))?.data,
   }
 }

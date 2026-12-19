@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { regionalArchiveUrl } from '@ubac/map-engine/dem-source'
 import type { DecodedImage } from '@ubac/map-engine/slope'
@@ -123,7 +123,10 @@ async function runLocked(options: RunOptions, archives: Archive[]): Promise<RunR
   for (const archive of archives) {
     const file = outputFile(archive)
     const path = join(dir, file)
-    rmSync(`${path}.tmp`, { force: true })
+    // Temp files a killed run left behind (`<file>.<pid>.<random>.tmp`, or the old `<file>.tmp`).
+    for (const leftover of readdirSync(dir))
+      if (leftover.startsWith(`${file}.`) && leftover.endsWith('.tmp'))
+        rmSync(join(dir, leftover), { force: true })
     const entry = readManifest(dir).regions[archive.name]
     const boxes = boxesOfArchive(archive, table, options.snapZoom)
     const decision = await shouldBuild({

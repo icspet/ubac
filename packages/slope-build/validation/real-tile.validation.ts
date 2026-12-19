@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { slopeColor, slopeTilePng, type TileId } from '@ubac/map-engine/slope'
+import type { TileId } from '@ubac/map-engine/slope'
 import { PMTiles } from 'pmtiles'
 import { expect, test } from 'vitest'
 import { classIndex, classTile, tileCellSize } from '../src/class-tile'
@@ -58,30 +58,5 @@ test('Aneto z13 and its neighbours to a class PNG', async () => {
   expect(readClassPng(png).indices).toEqual(indices)
   expect(counts.slice(1).every((n) => n > 0)).toBe(true)
 
-  // The client's own tile path (slopeTilePng) must paint the same class in every pixel.
-  const bytes = new Map<string, ArrayBuffer | undefined>([
-    ['0,0', centre],
-    ['0,-1', north],
-    ['0,1', south],
-    ['-1,0', west],
-    ['1,0', east],
-  ])
-  let painted: Uint8ClampedArray | undefined
-  await slopeTilePng(TILE, {
-    getTile: async (t) => bytes.get(`${t.x - TILE.x},${t.y - TILE.y}`),
-    decodeImage,
-    encodePng: async (rgba) => {
-      painted = rgba
-      return new ArrayBuffer(0)
-    },
-  })
-  let different = 0
-  for (let i = 0; i < indices.length; i++) {
-    const want = [30, 35, 40, 45][(indices[i] as number) - 1]
-    const rgba = want === undefined ? [0, 0, 0, 0] : slopeColor(want)
-    if (!rgba.every((v, k) => v === painted?.[i * 4 + k])) different++
-  }
-  console.log(`pixels where the client path paints another class: ${different}`)
-  expect(different).toBe(0)
   expect(classIndex(0)).toBe(0)
 }, 120_000)
