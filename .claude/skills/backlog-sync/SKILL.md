@@ -21,5 +21,9 @@ Create one GitHub issue per unchecked task in a feature's `tasks.md`.
    - Body: link to `specs/NNN-name/spec.md` and `tasks.md`, the full task line, the acceptance
      criteria copied from the user story it belongs to, and `Blocked by: #X` lines for dependencies
      (earlier tasks in the same phase that are not marked [P], and the whole previous phase).
-6. Report the created issue numbers in a short table. Do not create a project board or milestones
+6. Group the tasks into cards: one parent issue per outcome Alex can see (label `card`, body with the
+   outcome, the product questions to ask up front and `Blocked by:` lines), with the task issues
+   attached as sub-issues (`gh api -X POST repos/icspet/ubac/issues/CARD/sub_issues -F
+   sub_issue_id=<issue id>`). Aim for two to six tasks per card.
+7. Report the created cards and issue numbers in a short table. Do not create a project board or milestones
    unless Alex asks.
