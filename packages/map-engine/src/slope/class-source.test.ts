@@ -128,7 +128,7 @@ describe('createClassSource', () => {
       archive.getHeader.mockRejectedValueOnce(failure)
       const { source, opened, events } = sourceWith({ [ARCHIVE]: archive })
       await expect(source.load('ubac-slope://13/4110/3021')).rejects.toBe(failure)
-      expect(events).toEqual([])
+      expect(events).toEqual([{ tile: ANETO, coverage: 'error' }])
       // PMTiles keeps a failed header read for good, so the retry needs a new instance.
       expect((await source.load('ubac-slope://13/4110/3021')).byteLength).toBe(4)
       expect(opened).toEqual([ARCHIVE, ARCHIVE])
@@ -140,7 +140,67 @@ describe('createClassSource', () => {
     archive.getZxy.mockRejectedValueOnce(new Error('Bad response code: 404'))
     const { source, events } = sourceWith({ [ARCHIVE]: archive })
     await expect(source.load('ubac-slope://13/4110/3021')).rejects.toThrow('404')
+    // The layer's failed read is reported as `error`: MapLibre will not retry the tile.
+    expect(events).toEqual([{ tile: ANETO, coverage: 'error' }])
+  })
+
+  it('does not report `error` for a failed coverage read, which the checker handles itself', async () => {
+    const archive = fakeArchive()
+    archive.getZxy.mockRejectedValueOnce(new Error('network'))
+    const { source, events } = sourceWith({ [ARCHIVE]: archive })
+    await expect(source.getClassTile(ANETO)).rejects.toThrow('network')
     expect(events).toEqual([])
+  })
+
+  it('shares one in-flight read between the layer and a coverage check', async () => {
+    let release: () => void = () => {}
+    const archive = fakeArchive({ '13/4110/3021': new ArrayBuffer(4) })
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const original = archive.getZxy.getMockImplementation()
+    archive.getZxy.mockImplementation(async (...args) => {
+      await gate
+      return original?.(...args)
+    })
+    const { source } = sourceWith({ [ARCHIVE]: archive })
+    const layer = source.load('ubac-slope://13/4110/3021')
+    const check = source.getClassTile(ANETO)
+    const zoomed = source.load('ubac-slope://14/8220/6042')
+    release()
+    expect((await check).coverage).toBe('data')
+    expect((await layer).byteLength).toBe(4)
+    expect((await zoomed).byteLength).toBe(4)
+    expect(archive.getZxy).toHaveBeenCalledTimes(1)
+  })
+
+  it('reads again once the shared read has finished', async () => {
+    const archive = fakeArchive({ '13/4110/3021': new ArrayBuffer(4) })
+    const { source } = sourceWith({ [ARCHIVE]: archive })
+    await source.getClassTile(ANETO)
+    await source.getClassTile(ANETO)
+    expect(archive.getZxy).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps a shared read going for the caller that still waits when the other aborts', async () => {
+    let release: () => void = () => {}
+    const archive = fakeArchive({ '13/4110/3021': new ArrayBuffer(4) })
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const original = archive.getZxy.getMockImplementation()
+    archive.getZxy.mockImplementation(async (...args) => {
+      await gate
+      return original?.(...args)
+    })
+    const { source } = sourceWith({ [ARCHIVE]: archive })
+    const controller = new AbortController()
+    const aborted = source.getClassTile(ANETO, controller.signal)
+    const waiting = source.getClassTile(ANETO)
+    controller.abort()
+    await expect(aborted).rejects.toThrow()
+    release()
+    expect((await waiting).coverage).toBe('data')
   })
 
   it('rejects an aborted request without reporting coverage', async () => {
@@ -255,6 +315,6 @@ describe('createClassSource over HTTP with PMTiles', () => {
     )
     const { source, events } = httpSource()
     await expect(source.load('ubac-slope://13/4110/3021')).rejects.toThrow('500')
-    expect(events).toEqual([])
+    expect(events).toEqual([{ tile: ANETO, coverage: 'error' }])
   })
 })

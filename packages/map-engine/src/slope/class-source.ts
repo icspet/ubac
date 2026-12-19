@@ -19,9 +19,13 @@ export const DEFAULT_SLOPE_BASE_URL = '/slope-data/'
  */
 export type SlopeCoverage = 'data' | 'no-data'
 
+/**
+ * `error`: the layer's read of the tile failed. MapLibre does not retry an errored raster tile,
+ * so the tile stays blank, and the view must show the message until a later read succeeds.
+ */
 export interface CoverageEvent {
   tile: TileId
-  coverage: SlopeCoverage
+  coverage: SlopeCoverage | 'error'
 }
 
 export type ClassTile = { coverage: 'data'; data: ArrayBuffer } | { coverage: 'no-data' }
@@ -127,26 +131,88 @@ export function createClassSource(options: ClassSourceOptions = {}) {
     }
   }
 
-  /**
-   * Reads the class tile that covers `tile` (above z13, its z13 parent) and tells the coverage
-   * listeners what it found. Rejects below Zp, and on any read failure (network, 5xx, abort):
-   * a rejection says nothing about coverage and is not reported to the listeners. T031 must
-   * read a rejection as "cannot tell" and show the "No slope data here yet" message.
-   */
-  async function getClassTile(requested: TileId, signal?: AbortSignal): Promise<ClassTile> {
-    assertInPyramid(requested.z)
-    const tile = archiveTile(requested)
-    const data = await read(tile, signal)
-    const result: ClassTile = data ? { coverage: 'data', data } : { coverage: 'no-data' }
+  const emit = (event: CoverageEvent) => {
     for (const listener of listeners) {
       // A broken listener must not cost the map its tile.
       try {
-        listener({ tile, coverage: result.coverage })
+        listener(event)
       } catch (error) {
         console.error(error)
       }
     }
+  }
+
+  async function fetchTile(tile: TileId, signal: AbortSignal): Promise<ClassTile> {
+    const data = await read(tile, signal)
+    const result: ClassTile = data ? { coverage: 'data', data } : { coverage: 'no-data' }
+    emit({ tile, coverage: result.coverage })
     return result
+  }
+
+  /** Reads in flight, by archive tile: the layer and a coverage check never fetch one twice. */
+  const inflight = new Map<
+    string,
+    { promise: Promise<ClassTile>; abort: AbortController; waiters: number }
+  >()
+
+  /**
+   * Joins the read of `tile` that is in flight, or starts it. The read is aborted only when every
+   * caller that joined has aborted, so one caller leaving does not fail the others.
+   */
+  function shared(tile: TileId, signal?: AbortSignal): Promise<ClassTile> {
+    signal?.throwIfAborted()
+    const key = `${tile.z}/${tile.x}/${tile.y}`
+    let entry = inflight.get(key)
+    if (!entry) {
+      const abort = new AbortController()
+      const created = {
+        abort,
+        waiters: 0,
+        promise: fetchTile(tile, abort.signal).finally(() => {
+          if (inflight.get(key) === created) inflight.delete(key)
+        }),
+      }
+      // Callers handle the failure; this keeps it from being reported as unhandled if all left.
+      created.promise.catch(() => {})
+      inflight.set(key, created)
+      entry = created
+    }
+    const joined = entry
+    joined.waiters++
+    return new Promise<ClassTile>((resolve, reject) => {
+      const leave = () => {
+        if (--joined.waiters === 0) {
+          if (inflight.get(key) === joined) inflight.delete(key)
+          joined.abort.abort()
+        }
+      }
+      const onAbort = () => {
+        leave()
+        reject(signal?.reason)
+      }
+      signal?.addEventListener('abort', onAbort, { once: true })
+      joined.promise.then(
+        (result) => {
+          signal?.removeEventListener('abort', onAbort)
+          resolve(result)
+        },
+        (error) => {
+          signal?.removeEventListener('abort', onAbort)
+          reject(error)
+        },
+      )
+    })
+  }
+
+  /**
+   * Reads the class tile that covers `tile` (above z13, its z13 parent) and tells the coverage
+   * listeners what it found. Concurrent calls for one tile share one read. Rejects below Zp, and
+   * on any read failure (network, 5xx, abort): a rejection says nothing about coverage and is not
+   * reported to the listeners. A coverage check must read a rejection as "cannot tell".
+   */
+  async function getClassTile(requested: TileId, signal?: AbortSignal): Promise<ClassTile> {
+    assertInPyramid(requested.z)
+    return shared(archiveTile(requested), signal)
   }
 
   return {
@@ -156,12 +222,19 @@ export function createClassSource(options: ClassSourceOptions = {}) {
      * MapLibre draws as a loaded, fully transparent tile, so no parent tile shows through.
      */
     async load(url: string, signal?: AbortSignal): Promise<ArrayBuffer> {
-      const tile = await getClassTile(parseClassUrl(url), signal)
-      return tile.coverage === 'data' ? tile.data : new ArrayBuffer(0)
+      const requested = parseClassUrl(url)
+      try {
+        const tile = await getClassTile(requested, signal)
+        return tile.coverage === 'data' ? tile.data : new ArrayBuffer(0)
+      } catch (error) {
+        // MapLibre does not retry an errored raster tile, so say the tile is blank.
+        if (!signal?.aborted) emit({ tile: archiveTile(requested), coverage: 'error' })
+        throw error
+      }
     },
     /**
      * Called with the coverage of every tile read successfully (`tile` is the archive tile, z13
-     * at most). Failed reads are not reported: see `getClassTile`. Returns a function that
+     * at most). A failed read of the layer is reported as `error`; one of `getClassTile` is not. Returns a function that
      * unsubscribes.
      */
     onCoverage(listener: (event: CoverageEvent) => void): () => void {

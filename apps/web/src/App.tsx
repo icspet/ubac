@@ -24,7 +24,7 @@ export function App() {
         <Brand />
         <LayerToggle pressed={slope} onChange={setSlope} />
       </header>
-      {slope && <SlopeLegend />}
+      {slope && <SlopeLegend map={map} />}
       <footer className="chrome chrome--bottom">
         <ViewSwitcher value={view} onChange={setView} />
       </footer>
