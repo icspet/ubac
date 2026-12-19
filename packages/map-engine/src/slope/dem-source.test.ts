@@ -4,12 +4,13 @@ import type { DecodedImage } from './core'
 import {
   createDemSource,
   type DemArchive,
+  overscaledElevation,
   overscaleTerrarium,
   overscaleWindow,
   regionalArchiveUrl,
   regionOf,
 } from './dem-source'
-import { decodeTerrarium } from './terrarium'
+import { decodeTerrarium, decodeTerrariumTile } from './terrarium'
 
 const SIZE = 512
 const PLANET = 'https://example.test/planet.pmtiles'
@@ -405,5 +406,79 @@ describe('abort during decode', () => {
     })
     await expect(source.getDemTile({ z: 13, x: 10, y: 20 }, controller.signal)).rejects.toThrow()
     expect(encodePng).not.toHaveBeenCalled()
+  })
+})
+
+describe('DEM data without re-encoding (for the point readout)', () => {
+  const missing = new Error('Bad response code: 404')
+
+  it('gives the tile bytes where the archive has the tile', async () => {
+    const { source, decodeImage } = setup({
+      [PLANET]: fakeArchive({}),
+      [regionalArchiveUrl(32, 23)]: fakeArchive({ '13/4110/3021': 7 }),
+    })
+    expect(await source.getDemData({ z: 13, x: 4110, y: 3021 })).toEqual({
+      source: 'regional',
+      dataZoom: 13,
+      data: bytes(7),
+    })
+    expect(decodeImage).not.toHaveBeenCalled()
+  })
+
+  it('gives the planet parent bytes and the window to overscale, and encodes nothing', async () => {
+    const { source, decodeImage, encodePng } = setup({
+      [PLANET]: fakeArchive({ '12/5/10': 3 }),
+      [regionalArchiveUrl(0, 0)]: fakeArchive({}, { headerError: missing }),
+    })
+    expect(await source.getDemData({ z: 13, x: 11, y: 21 })).toEqual({
+      source: 'planet-overscaled',
+      dataZoom: 12,
+      parent: bytes(3),
+      window: overscaleWindow({ z: 13, x: 11, y: 21 }),
+    })
+    expect(decodeImage).not.toHaveBeenCalled()
+    expect(encodePng).not.toHaveBeenCalled()
+  })
+
+  it('is undefined when the planet has no parent either', async () => {
+    const { source } = setup({
+      [PLANET]: fakeArchive({}),
+      [regionalArchiveUrl(0, 0)]: fakeArchive({}),
+    })
+    expect(await source.getDemData({ z: 13, x: 11, y: 21 })).toBeUndefined()
+  })
+})
+
+describe('overscaledElevation', () => {
+  // Rough ground, so a sampling or rounding difference would show.
+  const rough = (() => {
+    const data = new Uint8ClampedArray(SIZE * SIZE * 4)
+    for (let y = 0; y < SIZE; y++) {
+      for (let x = 0; x < SIZE; x++) {
+        const metres = 2000 + 300 * Math.sin(x / 7) * Math.cos(y / 11) + 0.37 * x * y
+        data.set([...terrarium(metres), 255], (y * SIZE + x) * 4)
+      }
+    }
+    return { data, width: SIZE, height: SIZE }
+  })()
+  const elevation = decodeTerrariumTile(rough.data)
+  const at = (x: number, y: number) =>
+    elevation[Math.min(SIZE - 1, Math.max(0, y)) * SIZE + Math.min(SIZE - 1, Math.max(0, x))] ?? 0
+
+  it.each([
+    { z: 13, x: 10, y: 21 },
+    { z: 13, x: 11, y: 20 },
+    { z: 14, x: 7, y: 6 },
+  ])('gives the elevation the overscaled tile %j decodes to, at every pixel', (tile) => {
+    const win = overscaleWindow(tile)
+    const tileElevation = decodeTerrariumTile(overscaleTerrarium(rough, win))
+    for (let j = 0; j < SIZE; j++) {
+      for (let i = 0; i < SIZE; i++) {
+        const got = Math.fround(overscaledElevation(at, win, i, j))
+        if (got !== tileElevation[j * SIZE + i]) {
+          expect(got, `pixel ${i}, ${j}`).toBe(tileElevation[j * SIZE + i])
+        }
+      }
+    }
   })
 })
