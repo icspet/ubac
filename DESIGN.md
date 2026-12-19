@@ -52,6 +52,7 @@ metric 40 / 22 / 15 mono. Sentence case, never small caps or letter-spaced label
 Short and physical: 180–240 ms for UI, eased `cubic-bezier(0.2, 0.8, 0.2, 1)`; camera moves
 2–2.5 s. Sheets and popovers grow from their trigger. Everything respects
 `prefers-reduced-motion`.
+View switcher highlight: spring 300/20, settles in about 0.8 s (#100).
 
 ## Components so far
 

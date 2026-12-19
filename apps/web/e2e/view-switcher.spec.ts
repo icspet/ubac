@@ -89,7 +89,9 @@ test.describe('view switcher', () => {
       const elementWidths: number[] = []
       for (let i = 0; i < 4; i++) {
         await new Promise((res) => requestAnimationFrame(res))
-        widths.push(highlight.getBoundingClientRect().width)
+        // Divide the speed squash out (x scale 1 + s, y scale 1 - s / 2) to leave the springing width.
+        const m = new DOMMatrix(getComputedStyle(highlight).transform)
+        widths.push((highlight.offsetWidth * m.a) / (1 + 2 * (1 - m.d)))
         elementWidths.push(highlight.offsetWidth)
       }
       return { fixed, widths, elementWidths, from: europe.offsetWidth, to: chamonix.offsetWidth }
@@ -128,7 +130,8 @@ test.describe('view switcher', () => {
       }
       return { before, after }
     })
-    const [a, b] = r.before.slice(-2) as { x: number; t: number }[]
+    const a = r.before.at(-2) as { x: number; t: number }
+    const b = r.before.at(-1) as { x: number; t: number }
     const v = (b.x - a.x) / Math.max(1e-3, (b.t - a.t) / 1000)
     expect(v).toBeGreaterThan(0)
     const deltas = r.after.slice(1).map((x, i) => x - (r.after[i] as number))

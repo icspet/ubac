@@ -1,6 +1,6 @@
 import type { ViewName } from '@ubac/map-engine'
 import { useLayoutEffect, useRef } from 'react'
-import { advance, atRest, retarget, type Spring, squash } from './spring'
+import { advance, retarget, type Spring, squash } from './spring'
 
 const options: { id: ViewName; label: string }[] = [
   { id: 'europe', label: 'Europe' },
@@ -15,31 +15,53 @@ interface Props {
 
 /**
  * Moves the highlight under the checked item. Per frame it writes only `transform`, straight to
- * the DOM, so React does not render while it moves. Size changes are written once per move.
+ * the DOM, so React does not render while it moves. Position and width are two springs with the
+ * same stiffness; the element keeps one width during a move and the width spring scales it.
  */
 function createHighlight(group: HTMLElement, highlight: HTMLElement) {
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)')
-  let spring: Spring | null = null
+  let pos: Spring | null = null
+  let size: Spring | null = null
+  /** The width the element really has; the transform scales it to the springing width. */
+  let elementWidth = 0
   let frame = 0
   let last = 0
   let view = ''
 
-  const draw = (s: Spring) => {
-    const k = squash(s.v)
-    highlight.style.transform = `translateX(${s.x.toFixed(2)}px) scale(${k.x.toFixed(4)}, ${k.y.toFixed(4)})`
+  const draw = (p: Spring, w: Spring) => {
+    const k = squash(p.v)
+    // The element is `elementWidth` wide and scales about its centre, so shift that centre to
+    // the middle of the springing width.
+    const shift = p.x + w.x / 2 - elementWidth / 2
+    const sx = (k.x * w.x) / elementWidth
+    highlight.style.transform = `translateX(${shift.toFixed(2)}px) scale(${sx.toFixed(4)}, ${k.y.toFixed(4)})`
   }
 
+  const settled = (p: Spring, w: Spring) =>
+    p.v === 0 && p.x === p.target && w.v === 0 && w.x === w.target
+
   const tick = (now: number) => {
-    if (!spring) return
-    spring = advance(spring, Math.max(0, now - last) / 1000)
+    if (!pos || !size) return
+    const dt = Math.max(0, now - last) / 1000
     last = now
-    draw(spring)
-    frame = atRest(spring) ? 0 : requestAnimationFrame(tick)
+    pos = advance(pos, dt)
+    size = advance(size, dt)
+    if (settled(pos, size)) {
+      // On its label: give the element the final width so the transform is a plain move again.
+      elementWidth = size.x
+      highlight.style.width = `${elementWidth}px`
+      frame = 0
+      reduce.removeEventListener('change', onReduceChange)
+    } else {
+      frame = requestAnimationFrame(tick)
+    }
+    draw(pos, size)
   }
 
   const stop = () => {
     cancelAnimationFrame(frame)
     frame = 0
+    reduce.removeEventListener('change', onReduceChange)
   }
 
   /** Puts the highlight on the item for `next`: springing there, or straight there. */
@@ -47,22 +69,35 @@ function createHighlight(group: HTMLElement, highlight: HTMLElement) {
     view = next
     const item = group.querySelector(`input[value="${next}"]`)?.closest('label')
     if (!item) return
-    highlight.style.width = `${item.offsetWidth}px`
-    highlight.style.height = `${item.offsetHeight}px`
-    highlight.style.top = `${item.offsetTop}px`
-    const x = item.offsetLeft
-    if (!spring || !animate || reduce.matches) {
+    // Read every layout value first, then write.
+    const g = group.getBoundingClientRect()
+    const r = item.getBoundingClientRect()
+    const x = r.left - g.left - group.clientLeft
+    const top = r.top - g.top - group.clientTop
+    const { width, height } = r
+    highlight.style.height = `${height}px`
+    highlight.style.top = `${top}px`
+    if (!pos || !size || !animate || reduce.matches) {
       stop()
-      spring = { x, v: 0, target: x }
-      draw(spring)
+      elementWidth = width
+      highlight.style.width = `${width}px`
+      pos = { x, v: 0, target: x }
+      size = { x: width, v: 0, target: width }
+      draw(pos, size)
       return
     }
     // Retargeting keeps position and speed, so a new pick mid-flight turns without a jump.
-    spring = retarget(spring, x)
+    pos = retarget(pos, x)
+    size = retarget(size, width)
     if (!frame) {
       last = performance.now()
+      reduce.addEventListener('change', onReduceChange)
       frame = requestAnimationFrame(tick)
     }
+  }
+
+  function onReduceChange() {
+    place(view, false)
   }
 
   /** Re-measures after a layout change, keeping any move under way. */
