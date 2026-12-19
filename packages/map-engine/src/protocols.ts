@@ -4,6 +4,7 @@ import { decodeImage, encodePng } from './slope/browser-image'
 import { type ClassSource, createClassSource } from './slope/class-source'
 import { type CoverageChecker, createCoverageChecker, type ViewCoverage } from './slope/coverage'
 import { createDemSource, type DemArchive } from './slope/dem-source'
+import { type Risc, recolourClassTile } from './slope/palette'
 import { createPointReader } from './slope/point'
 
 let registered = false
@@ -20,6 +21,8 @@ const pmtilesProtocol = () => {
 export interface ProtocolOptions {
   /** Folder URL of the slope archives. Unset or empty: `/slope-data/`. */
   slopeBaseUrl?: string | undefined
+  /** Colours for the slope classes in place of the `risc` tokens. For tests only. */
+  slopeColours?: Risc | undefined
 }
 
 /** Registers the `pmtiles://` and `ubac-slope://` protocols once per page. */
@@ -30,7 +33,9 @@ export function registerProtocols(options: ProtocolOptions = {}): void {
   // T033 deletes it.
   const source = createClassSource({ baseUrl: options.slopeBaseUrl })
   addProtocol('ubac-slope', async (params, abort) => ({
-    data: await source.load(params.url, abort.signal),
+    // The archives carry the `risc` colours too; this overrides them, so the tokens are the
+    // only source of what is shown.
+    data: recolourClassTile(await source.load(params.url, abort.signal), options.slopeColours),
   }))
   classSource = source
   checkCoverage = createCoverageChecker(source)

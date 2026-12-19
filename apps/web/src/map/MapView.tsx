@@ -1,6 +1,7 @@
 import {
   baseStyle,
   MAP_MIN_ZOOM,
+  type Risc,
   registerProtocols,
   setSlopeVisible,
   type ViewName,
@@ -21,6 +22,7 @@ declare global {
   interface Window {
     /** Exposed for end-to-end tests only. */
     __ubacMap?: MapLibreMap
+    __ubacSlopeColours?: Risc
   }
 }
 
@@ -36,7 +38,11 @@ export function MapView({ view, slope, onMap }: Props) {
   useEffect(() => {
     if (!container.current) return
     configureWorker()
-    registerProtocols({ slopeBaseUrl: import.meta.env.VITE_SLOPE_BASE_URL })
+    registerProtocols({
+      slopeBaseUrl: import.meta.env.VITE_SLOPE_BASE_URL,
+      // Test builds only (the e2e server sets the flag); read once, here. Never set in production.
+      slopeColours: import.meta.env.VITE_TEST_HOOKS ? window.__ubacSlopeColours : undefined,
+    })
     // Registered before the map so it runs before MapLibre's own hashchange listener.
     clampLocationHash()
     const onHashChange = () => clampLocationHash()

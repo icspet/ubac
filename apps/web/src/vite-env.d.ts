@@ -1,4 +1,6 @@
 interface ImportMetaEnv {
   /** Base URL of the slope archives. Unset means `/slope-data/`, served by vite-plugin-slope-data. */
   readonly VITE_SLOPE_BASE_URL?: string
+  /** Set to 1 only by the e2e server: lets a test set `window.__ubacSlopeColours`. */
+  readonly VITE_TEST_HOOKS?: string
 }
