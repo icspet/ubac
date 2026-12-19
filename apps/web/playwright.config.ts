@@ -2,6 +2,8 @@ import { fileURLToPath } from 'node:url'
 import { defineConfig, devices } from '@playwright/test'
 
 const ci = Boolean(process.env.CI)
+// UBAC_E2E_PORT lets a second worktree run its own server beside the default one.
+const port = Number(process.env.UBAC_E2E_PORT ?? 4173)
 
 export default defineConfig({
   testDir: './e2e',
@@ -22,7 +24,7 @@ export default defineConfig({
     toHaveScreenshot: { maxDiffPixelRatio: 0.01, animations: 'disabled' },
   },
   use: {
-    baseURL: 'http://localhost:4173',
+    baseURL: `http://localhost:${port}`,
     trace: 'retain-on-failure',
     launchOptions: {
       args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
@@ -38,10 +40,14 @@ export default defineConfig({
     { name: 'mobile', use: { ...devices['Pixel 7'] } },
   ],
   webServer: {
-    command: 'pnpm build && pnpm preview',
+    command: `pnpm build && pnpm exec vite preview --port ${port} --strictPort`,
     // Serve the committed fixture archive at /slope-data/, never the real data folder.
-    env: { UBAC_SLOPE_DIR: fileURLToPath(new URL('./e2e/fixtures/slope', import.meta.url)) },
-    url: 'http://localhost:4173',
+    env: {
+      // Compiles in the slope colour override that slope-colour.spec.ts uses; production builds lack it.
+      VITE_TEST_HOOKS: '1',
+      UBAC_SLOPE_DIR: fileURLToPath(new URL('./e2e/fixtures/slope', import.meta.url)),
+    },
+    url: `http://localhost:${port}`,
     reuseExistingServer: !ci,
     timeout: 120_000,
   },

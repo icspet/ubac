@@ -12,10 +12,15 @@ declare global {
 const ANETO: [number, number] = [0.6563, 42.6314]
 const CLASSES = [risc[30], risc[35], risc[40], risc[45]]
 
+// Not the tokens: the archives hold the token colours, so only other colours prove the client swap.
+const OTHER = { 30: '#00AA00', 35: '#0000CC', 40: '#00CCCC', 45: '#CC00CC' } as const
+
 const rgb = (hex: string) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16))
 
 /** Shows only the slope layer on a flat map, so the pixels are the class colours and nothing else. */
-async function isolateSlope(page: Page) {
+async function isolateSlope(page: Page, colours?: typeof OTHER) {
+  // The test build reads this once when the protocols are registered (VITE_TEST_HOOKS).
+  if (colours) await page.addInitScript((c) => (window.__ubacSlopeColours = c), colours)
   await page.goto('/')
   await page.locator('[data-map-ready]').waitFor()
   await page.evaluate(() => {
@@ -109,6 +114,28 @@ test.describe('slope colours from the tokens', () => {
     expect(realErrors(problems)).toEqual([])
   })
 
+  test('the swap, not the archive, sets the colours: other colours replace the tokens', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000)
+    await isolateSlope(page, OTHER)
+    await view(page, 14)
+    const other = await countClassPixels(page, Object.values(OTHER).map(rgb))
+    for (const count of other.slice(0, 3)) expect(count).toBeGreaterThan(100)
+    // The archive still holds the token colours; none of them may reach the screen.
+    expect(await countClassPixels(page, CLASSES.map(rgb))).toEqual([0, 0, 0, 0])
+  })
+
+  for (const zoom of [15, 16]) {
+    test(`all four classes are drawn in their exact token colour at z${zoom}`, async ({ page }) => {
+      test.setTimeout(120_000)
+      await isolateSlope(page)
+      await view(page, zoom)
+      const counts = await countClassPixels(page, CLASSES.map(rgb))
+      for (const count of counts) expect(count).toBeGreaterThan(0)
+    })
+  }
+
   for (const zoom of [14, 15, 16]) {
     test(`slope classes at z${zoom} match the visual baseline`, async ({ page }) => {
       test.setTimeout(120_000)
@@ -123,6 +150,8 @@ test.describe('slope colours from the tokens', () => {
       })
       await expect(page.locator('canvas.maplibregl-canvas')).toHaveScreenshot(
         `classes-z${zoom}.png`,
+        // Tight on purpose: the default 1% of a 1440 x 900 canvas would hide a recoloured class.
+        { maxDiffPixels: 100 },
       )
     })
   }
