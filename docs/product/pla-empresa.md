@@ -59,6 +59,7 @@ El "punt més" respecte a FATMAP és respondre cada dia, per a cada pala, dues p
 | [LAWIS](https://cartography.univie.ac.at/lehre/hgex/media/2018-09-P18.2-ISSW-LAWIS.pdf) | Portal públic austríac amb estacions, perfils de neu i accidents, entrats per experts i usuaris | No és un mapa de planificació; centrat a Àustria |
 | [onX Backcountry](https://www.onxmaps.com/insights/fatmap-alternatives) | Butlletins d'allaus i dades SNOTEL sobre el mapa | Només Nord-amèrica |
 | [Outmap](https://snowbrains.com/the-outmap-app-is-the-clear-successor-to-fatmap-for-backcountry-planning/) | Capes de pendent, orientació i relacionades amb allaus, imatge d'hivern | No consta que creu butlletí, meteo i observacions per pala |
+| [RealityMaps](https://www.realitymaps.app/en/alternative-zu-fatmap/) | 3D dels Alps amb fotografia aèria d'alta resolució, capes de pendent i orientació (Alps i Pirineus), rutes en 3D, importació de GPX, sense connexió i GPS, planificador web i app | No consta que creu el butlletí amb el terreny per pala ni que parli de neu; centrat als Alps |
 
 **Com funcionaria (quatre capes que es combinen):**
 
@@ -198,6 +199,7 @@ Aquestes xifres són objectius proposats, no dades de mercat.
 - [Informe de viabilitat, dades i stack](https://claude.ai/artifact/SLkckK5FypGibS3aiwHfoY)
 - [Matt Ruta: Replacing FATMAP (des. 2024)](https://mattruta.com/2024/12/07/replacing-fatmap/)
 - [Outmap: preus i funcions](https://www.outmap.pro/blog/fatmap-replacement)
+- [RealityMaps: alternativa a FATMAP (nov. 2024)](https://www.realitymaps.app/en/alternative-zu-fatmap/)
 - [SnowBrains: Outmap com a successor de FATMAP](https://snowbrains.com/the-outmap-app-is-the-clear-successor-to-fatmap-for-backcountry-planning/)
 - [AltiMap a l'App Store](https://apps.apple.com/app/id6796680018)
 - [onX: alternatives a FATMAP](https://www.onxmaps.com/insights/fatmap-alternatives)
