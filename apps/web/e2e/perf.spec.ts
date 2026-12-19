@@ -12,6 +12,9 @@ const SLOPE_MAIN_BUDGET_MS = 4
 // a palette that regularly costs a frame is not.
 const SLOPE_MAIN_TAIL_MS = 16
 
+// No `page.route` here: any route sends every request of the page through Playwright and turns
+// off the HTTP cache, which would skew what these tests measure.
+
 test('style is ready within budget', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'measured once, on desktop')
   await page.goto('/')

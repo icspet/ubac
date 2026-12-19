@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import { expect, type Page, test } from '@playwright/test'
 import { isMissingSlopeArchive, realErrors } from './known-errors'
+import { mockMapterhorn } from './mapterhorn-mock'
 
 declare global {
   interface Window {
@@ -95,6 +96,11 @@ async function jumpAndWaitForTiles(page: Page, center: [number, number], zoom: n
     },
   )
 }
+
+// The legend reads Mapterhorn's coverage and attribution: a fixed answer keeps its size steady.
+test.beforeEach(async ({ page }) => {
+  await mockMapterhorn(page)
+})
 
 test.describe('slope layer', () => {
   test('is hidden by default', async ({ page }) => {
@@ -267,6 +273,10 @@ test.describe('coverage message', () => {
   })
 
   test('message matches the visual baseline', async ({ page }) => {
+    // The shot hides the canvas. With the Mapterhorn mock routed, every terrain request goes
+    // through Playwright uncached, and on the Linux runner the page drawing Chamonix could not
+    // produce a screenshot within 15 s (traces, 2026-12-19). The map has nothing to show here.
+    await page.route('https://download.mapterhorn.com/planet.pmtiles', (route) => route.abort())
     await viewAt(page, CHAMONIX, 12, 'outside')
     await expect(legend(page)).toHaveScreenshot('coverage-message.png', {
       stylePath: fileURLToPath(new URL('./screenshot.css', import.meta.url)),

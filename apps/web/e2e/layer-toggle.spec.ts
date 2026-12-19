@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
 import { isMissingSlopeArchive, realErrors } from './known-errors'
+import { mockMapterhorn } from './mapterhorn-mock'
 
 declare global {
   interface Window {
@@ -10,6 +11,11 @@ declare global {
 
 const slopeVisibility = (page: import('@playwright/test').Page) =>
   page.evaluate(() => window.__ubacMap?.getLayoutProperty('slope', 'visibility'))
+
+// The legend reads Mapterhorn's coverage and attribution: a fixed answer keeps its size steady.
+test.beforeEach(async ({ page }) => {
+  await mockMapterhorn(page)
+})
 
 test.describe('slope toggle and legend', () => {
   test('is off by default, with no legend', async ({ page }) => {
@@ -103,6 +109,10 @@ test.describe('slope toggle and legend', () => {
   })
 
   test('legend matches the visual baseline', async ({ page }) => {
+    // The shot hides the canvas. With the Mapterhorn mock routed, every terrain request goes
+    // through Playwright uncached, and on the Linux runner the page drawing it could not produce
+    // a screenshot within 15 s (2026-12-19). The map has nothing to show here, so stop it.
+    await page.route('https://download.mapterhorn.com/planet.pmtiles', (route) => route.abort())
     await page.goto('/')
     await page.getByRole('button', { name: 'Slope' }).click()
     await page.locator('[data-map-ready]').waitFor()

@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test'
 import { risc } from '@ubac/design-tokens'
 import { isMissingSlopeArchive, realErrors } from './known-errors'
+import { mockMapterhorn } from './mapterhorn-mock'
 
 declare global {
   interface Window {
@@ -95,6 +96,11 @@ async function countClassPixels(page: Page, colours: number[][]): Promise<number
     colours,
   )
 }
+
+// The legend reads Mapterhorn's coverage and attribution: a fixed answer keeps its size steady.
+test.beforeEach(async ({ page }) => {
+  await mockMapterhorn(page)
+})
 
 test.describe('slope colours from the tokens', () => {
   test('tiles are drawn with the risc token colours, from the swapped palette', async ({

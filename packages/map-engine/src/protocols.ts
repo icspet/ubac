@@ -1,5 +1,6 @@
 import { addProtocol } from 'maplibre-gl'
 import { PMTiles, Protocol } from 'pmtiles'
+import { createMapterhornViewSource, type ViewSource } from './coverage'
 import { decodeImage, encodePng } from './slope/browser-image'
 import { type ClassSource, createClassSource } from './slope/class-source'
 import { type CoverageChecker, createCoverageChecker, type ViewCoverage } from './slope/coverage'
@@ -66,6 +67,18 @@ export function slopeViewCoverage(
 ): Promise<ViewCoverage> {
   if (!checkCoverage) return Promise.reject(new Error('registerProtocols has not run'))
   return checkCoverage(points, signal)
+}
+
+let viewSourceReader: ReturnType<typeof createMapterhornViewSource> | undefined
+
+/**
+ * The source and resolution of the elevation data under a point, from Mapterhorn's coverage
+ * tiles and `attribution.json` (T016). `unknown` on any failure, with the reason; it rejects only
+ * when `signal` aborts. Never part of tile loading, so it cannot block the layer.
+ */
+export function viewSource(lng: number, lat: number, signal?: AbortSignal): Promise<ViewSource> {
+  viewSourceReader ??= createMapterhornViewSource((url) => new PMTiles(url))
+  return viewSourceReader(lng, lat, signal)
 }
 
 /**

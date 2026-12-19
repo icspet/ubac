@@ -4,6 +4,7 @@ import {
   type Risc,
   registerProtocols,
   setSlopeVisible,
+  setViewCredit,
   type ViewName,
   views,
 } from '@ubac/map-engine'
@@ -53,9 +54,11 @@ export function MapView({ view, slope, onMap }: Props) {
       ...views.europe,
       minZoom: MAP_MIN_ZOOM,
       maxPitch: 80,
-      attributionControl: { compact: true },
+      // Added through `setViewCredit`, so the legend can add the credit of the source in view.
+      attributionControl: false,
       hash: true,
     })
+    setViewCredit(instance)
     // Marks the moment the style is parsed and sources are declared. Tests and perf
     // measurements wait for this; tiles keep streaming in afterwards.
     instance.once('style.load', () => {

@@ -8,6 +8,14 @@ export {
   type ViewName,
   views,
 } from './camera'
+export {
+  COARSE_RESOLUTION_M,
+  creditHtml,
+  isCoarse,
+  type SourceInfo,
+  type ViewSource,
+} from './coverage'
+export { setViewCredit } from './credit'
 export * from './geocode'
 export { SLOPE_LAYER, SLOPE_SOURCE, setSlopeVisible } from './layers/slope-layer'
 export {
@@ -16,8 +24,14 @@ export {
   registerProtocols,
   slopeClassSource,
   slopeViewCoverage,
+  viewSource,
 } from './protocols'
-export type { ClassTile, CoverageEvent, SlopeCoverage } from './slope/class-source'
+export {
+  type ClassTile,
+  type CoverageEvent,
+  SLOPE_BASE_ZOOM,
+  type SlopeCoverage,
+} from './slope/class-source'
 export { type ViewCoverage, viewSamplePoints } from './slope/coverage'
 export type { Risc } from './slope/palette'
 export {
