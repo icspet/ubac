@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { advance, atRest, retarget, type Spring, squash, VIEW_SWITCH_SPRING } from './spring'
+import {
+  advance,
+  atRest,
+  clampSpan,
+  retarget,
+  type Spring,
+  squash,
+  VIEW_SWITCH_SPRING,
+} from './spring'
 
 const FRAME = 1 / 60
 
@@ -16,7 +24,7 @@ function run(spring: Spring, seconds: number) {
 
 describe('view switcher spring', () => {
   it('uses the stiffness and damping of the reference segmented control', () => {
-    expect(VIEW_SWITCH_SPRING).toEqual({ stiffness: 300, damping: 20 })
+    expect(VIEW_SWITCH_SPRING).toEqual({ stiffness: 300, damping: 28 })
   })
 
   it('settles on the target within a second and a half', () => {
@@ -26,11 +34,11 @@ describe('view switcher spring', () => {
     expect(s.v).toBe(0)
   })
 
-  it('overshoots once, by about a tenth of the move', () => {
+  it('overshoots by no more than 2 % of the move', () => {
     const { xs } = run({ x: 0, v: 0, target: 100 }, 2)
     const peak = Math.max(...xs)
-    expect(peak).toBeGreaterThan(105)
-    expect(peak).toBeLessThan(115)
+    expect(peak).toBeGreaterThan(100)
+    expect(peak).toBeLessThan(102)
   })
 
   it('keeps position and speed when the target changes mid-flight', () => {
@@ -72,5 +80,23 @@ describe('squash', () => {
     const fast = squash(10_000)
     expect(fast.x).toBeCloseTo(1.22, 6)
     expect(fast.y).toBeCloseTo(0.89, 6)
+  })
+})
+
+describe('clampSpan', () => {
+  it('leaves a span inside the bounds alone', () => {
+    expect(clampSpan(10, 50, 0, 100)).toEqual({ left: 10, width: 50 })
+  })
+
+  it('pushes a span that overshoots the end back inside', () => {
+    expect(clampSpan(70, 50, 0, 100)).toEqual({ left: 50, width: 50 })
+  })
+
+  it('pushes a span that overshoots the start back inside', () => {
+    expect(clampSpan(-8, 50, 0, 100)).toEqual({ left: 0, width: 50 })
+  })
+
+  it('fits a span wider than the room to the room', () => {
+    expect(clampSpan(-10, 140, 4, 104)).toEqual({ left: 4, width: 100 })
   })
 })

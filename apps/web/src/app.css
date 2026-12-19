@@ -466,7 +466,8 @@ body {
   gap: 8px;
   width: 360px;
   height: var(--ubac-touch);
-  padding: 0 8px 0 14px;
+  /* The 40 px buttons sit 3 px inside the 1 px border on every side, so their hover fills the end. */
+  padding: 0 3px 0 14px;
   border-radius: var(--ubac-radius-chip);
   corner-shape: var(--ubac-corner);
   color: var(--ubac-neu);
@@ -505,7 +506,7 @@ body {
   flex: none;
   min-width: 24px;
   height: 24px;
-  margin-right: 6px;
+  margin-right: 11px;
   border: 1px solid var(--ubac-grafit-600);
   border-radius: 6px;
   color: var(--ubac-grafit-300);
@@ -527,7 +528,8 @@ body {
   width: 40px;
   height: 40px;
   padding: 0;
-  border-radius: var(--ubac-radius-chip);
+  /* Concentric with the field's corner, which is 4 px further out (3 px gap and the border). */
+  border-radius: calc(var(--ubac-radius-chip) - 4px);
   corner-shape: var(--ubac-corner);
   color: var(--ubac-grafit-300);
   cursor: pointer;
@@ -692,6 +694,7 @@ body {
     right: 0;
     z-index: 2;
     width: auto;
+    padding-left: 3px;
   }
 
   .search__panel {
