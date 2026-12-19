@@ -1,125 +1,136 @@
-import { chromium } from '@playwright/test'
-import { createPointReader, MAPTERHORN_PLANET, type PointReading } from '@ubac/map-engine'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+import { PMTiles } from 'pmtiles'
 import { expect, test } from 'vitest'
-import { slopeClass } from '../../../packages/map-engine/src/slope/classify'
+import { fileSource } from '../../../packages/slope-build/src/fixture'
+import { readClassPng } from '../../../packages/slope-build/src/png'
+import { candidatePoints, MASSIFS, POINTS_PER_MASSIF, RADIUS_M, SEED } from './class-points'
+import { CLASS_NAMES, classOf, distanceToClass, TOLERANCE_DEGREES } from './class-tile-tolerance'
 import { ICGC_DTM_URL, icgcFileVersion, openIcgc } from './icgc'
-import { POINTS, SUPPLEMENTARY } from './points'
-import { archiveDeps, rawDem } from './ubac'
+import { POINTS } from './points'
 
-const TOLERANCE_DEGREES = 3 // SC-002 of specs/001-capa-pendents/spec.md
-const ELEVATION_TOLERANCE_M = 30
-// The planet's finest zoom, as SC-002 was first run (T010). T018 re-runs it on the z13 readout.
-const MAP_ZOOM = 12
+/**
+ * T018: SC-002 on the precomputed class tiles (z13, built by `pnpm slope:build`). For each point
+ * the class of the z13 pixel under it is compared with the Horn slope on the ICGC 5 m model at
+ * the same point, with the 3 degree tolerance of SC-002 applied to the class (see
+ * `class-tile-tolerance.ts`). The five control points of T010 plus at least 40 points drawn at
+ * random around eight massifs, none picked by looking at a class (`class-points.ts`).
+ *
+ * Needs the built archives in UBAC_SLOPE_DIR (default ~/ubac-data/slope) and network for the ICGC.
+ */
+const SLOPE_DIR = process.env.UBAC_SLOPE_DIR ?? join(homedir(), 'ubac-data', 'slope')
+const ZOOM = 13
 
-const label = (degrees: number) => {
-  const cls = slopeClass(degrees)
-  return cls === null ? '<30' : cls === 45 ? '>=45' : `${cls}-${cls + 5}`
+function tileOf(lat: number, lon: number) {
+  const n = 2 ** ZOOM
+  const fx = ((lon + 180) / 360) * n
+  const fy = ((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * n
+  return { x: Math.floor(fx), y: Math.floor(fy), fx: fx - Math.floor(fx), fy: fy - Math.floor(fy) }
 }
 
-test('slope against ICGC at the control points', async () => {
-  const browser = await chromium.launch({
-    ...(process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {}),
-  })
+test('class tiles against the ICGC 5 m model', async () => {
+  const sources = new Map<string, ReturnType<typeof fileSource>>()
+  const archives = new Map<string, PMTiles>()
+  const archiveFor = (x: number, y: number) => {
+    const name = `slope-6-${x >> (ZOOM - 6)}-${y >> (ZOOM - 6)}.pmtiles`
+    let archive = archives.get(name)
+    if (!archive) {
+      const source = fileSource(join(SLOPE_DIR, name))
+      sources.set(name, source)
+      archive = new PMTiles(source)
+      archives.set(name, archive)
+    }
+    return archive
+  }
+
   try {
-    const page = await browser.newPage()
-    // Same decode as packages/map-engine/src/slope/browser-image.ts, run in a real browser.
-    const decodeImage = async (bytes: ArrayBuffer) => {
-      const base64 = Buffer.from(bytes).toString('base64')
-      const out = await page.evaluate(async (b64) => {
-        const raw = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
-        const bitmap = await createImageBitmap(new Blob([raw]), {
-          colorSpaceConversion: 'none',
-          premultiplyAlpha: 'none',
-        })
-        const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
-        const ctx = canvas.getContext('2d', { willReadFrequently: true })
-        if (!ctx) throw new Error('2D canvas is not available')
-        ctx.drawImage(bitmap, 0, 0)
-        const { data, width, height } = ctx.getImageData(0, 0, bitmap.width, bitmap.height)
-        let binary = ''
-        for (let i = 0; i < data.length; i += 8192) {
-          binary += String.fromCharCode(...data.subarray(i, i + 8192))
-        }
-        return { data: btoa(binary), width, height }
-      }, base64)
-      return {
-        data: new Uint8ClampedArray(Buffer.from(out.data, 'base64')),
-        width: out.width,
-        height: out.height,
+    const readIcgc = await openIcgc()
+    type Reading = Awaited<ReturnType<typeof readIcgc>>
+    const readOrNull = async (lat: number, lon: number): Promise<Reading | null> => {
+      try {
+        return await readIcgc(lat, lon)
+      } catch (error) {
+        // Only "no cell here" is a skip: it says nothing about a class. Any other failure stops.
+        if (error instanceof Error && error.message.startsWith('ICGC has no data')) return null
+        throw error
       }
     }
-
-    const head = await fetch(MAPTERHORN_PLANET, { method: 'HEAD' })
-    // The app's own archive access (PMTiles over range requests); only the image decode differs.
-    const readPoint = createPointReader(
-      { dem: rawDem(archiveDeps(MAPTERHORN_PLANET).getTile), decodeImage },
-      MAP_ZOOM,
-    )
-    const readIcgc = await openIcgc()
+    const all: { name: string; lat: number; lon: number; group: string; icgc: Reading }[] = []
+    for (const p of POINTS) {
+      const icgc = await readOrNull(p.lat, p.lon)
+      if (!icgc) throw new Error(`ICGC has no data at the control point ${p.name}`)
+      all.push({ ...p, group: 'control', icgc })
+    }
+    let skipped = 0
+    for (const candidates of candidatePoints()) {
+      let kept = 0
+      for (const p of candidates) {
+        if (kept === POINTS_PER_MASSIF) break
+        const icgc = await readOrNull(p.lat, p.lon)
+        if (!icgc) {
+          skipped++
+          continue
+        }
+        all.push({ ...p, group: 'random', icgc })
+        kept++
+      }
+      if (kept < POINTS_PER_MASSIF)
+        throw new Error(`Only ${kept} points with ICGC data near ${candidates[0]?.name}`)
+    }
+    const extra = all.filter((p) => p.group === 'random')
+    expect(extra.length, 'extra points').toBeGreaterThanOrEqual(40)
 
     const rows: string[] = []
-    let worst = 0
-    let classMisses = 0
-    let signed = 0
-    for (const p of POINTS) {
-      const ubac: PointReading | undefined = await readPoint(p.lon, p.lat)
-      if (!ubac) throw new Error(`Ubac has no DEM data at ${p.name}`)
-      const icgc = await readIcgc(p.lat, p.lon)
-      const diff = ubac.slope - icgc.slope5m
-      const agree = label(ubac.slope) === label(icgc.slope5m)
-      worst = Math.max(worst, Math.abs(diff))
-      signed += diff
-      if (!agree) classMisses++
+    const failures: string[] = []
+    const stats = { exact: 0, within: 0, lower: 0, higher: 0 }
+    const worst = { control: 0, random: 0 }
+    for (const p of all) {
+      const { x, y, fx, fy } = tileOf(p.lat, p.lon)
+      const tile = await archiveFor(x, y).getZxy(ZOOM, x, y)
+      if (!tile)
+        throw new Error(`No class tile ${ZOOM}/${x}/${y} for ${p.name} (${p.lat}, ${p.lon})`)
+      const { indices, width, height } = readClassPng(new Uint8Array(tile.data))
+      const px = Math.min(width - 1, Math.floor(fx * width))
+      const py = Math.min(height - 1, Math.floor(fy * height))
+      const tileClass = indices[py * width + px] as number
+      const { icgc } = p
+      const refClass = classOf(icgc.slope5m)
+      const gap = distanceToClass(icgc.slope5m, tileClass)
+      const ok = gap < TOLERANCE_DEGREES
+      if (gap === 0) stats.exact++
+      if (ok) stats.within++
+      else failures.push(`${p.name} ${p.lat}, ${p.lon}`)
+      if (tileClass < refClass) stats.lower++
+      if (tileClass > refClass) stats.higher++
+      worst[p.group as 'control' | 'random'] = Math.max(worst[p.group as 'control' | 'random'], gap)
       rows.push(
-        `| ${p.name} | ${p.lat.toFixed(5)}, ${p.lon.toFixed(5)} | ${icgc.slope5m.toFixed(1)} | ` +
-          `${icgc.slope15m.toFixed(1)} | ${ubac.slope.toFixed(1)} | ${diff >= 0 ? '+' : ''}${diff.toFixed(1)} | ` +
-          `${label(icgc.slope5m)} / ${label(ubac.slope)} | ${agree ? 'yes' : 'no'} | ` +
-          `${icgc.elevation.toFixed(0)} / ${ubac.elevation.toFixed(0)} (${(ubac.elevation - icgc.elevation).toFixed(0)}) |`,
+        `| ${p.group} | ${p.name} | ${p.lat.toFixed(5)}, ${p.lon.toFixed(5)} | ${icgc.slope5m.toFixed(1)} | ` +
+          `${CLASS_NAMES[refClass]} | ${CLASS_NAMES[tileClass]} | ${gap.toFixed(1)} | ${ok ? 'yes' : '**no**'} |`,
       )
     }
 
+    const total = all.length
     const lines = [
       '',
-      `Ubac: ${MAPTERHORN_PLANET} (last modified ${head.headers.get('last-modified')}, etag ${head.headers.get('etag')}), DEM zoom ${MAP_ZOOM}, readPoint from @ubac/map-engine`,
-      `ICGC: ${ICGC_DTM_URL} (last modified ${await icgcFileVersion()}), Horn on 5 m cells`,
+      `Class tiles: ${SLOPE_DIR}, z${ZOOM}. ICGC: ${ICGC_DTM_URL} (last modified ${await icgcFileVersion()}), Horn on 5 m cells.`,
+      `Random points: seed ${SEED}, ${POINTS_PER_MASSIF} per massif in a ${RADIUS_M} m disc around ${MASSIFS.length} massifs.`,
       '',
-      '| Point | Lat, lon | ICGC 5 m (deg) | ICGC 15 m (deg) | Ubac (deg) | Ubac - ICGC 5 m | Class ICGC / Ubac | Same class | Elevation ICGC / Ubac (diff, m) |',
-      '| --- | --- | --- | --- | --- | --- | --- | --- | --- |',
+      '| Group | Point | Lat, lon | ICGC 5 m (deg) | Class ICGC | Class tile | Degrees outside tile class | Within 3 deg |',
+      '| --- | --- | --- | --- | --- | --- | --- | --- |',
       ...rows,
       '',
-      `Largest absolute difference: ${worst.toFixed(1)} deg (tolerance ${TOLERANCE_DEGREES}).`,
-      `Mean signed difference: ${(signed / POINTS.length).toFixed(1)} deg.`,
-      `Class mismatches: ${classMisses} of ${POINTS.length}.`,
-      `Elevation tolerance: ${ELEVATION_TOLERANCE_M} m.`,
-      worst < TOLERANCE_DEGREES ? 'SC-002: PASS' : 'SC-002: FAIL',
+      `Points: ${total} (${POINTS.length} control, ${extra.length} random; ${skipped} candidates skipped for lack of an ICGC cell).`,
+      `Exact class match: ${stats.exact} of ${total}. Within ${TOLERANCE_DEGREES} deg of the tile class: ${stats.within} of ${total}.`,
+      `Tile class below the ICGC class: ${stats.lower}. Above: ${stats.higher}.`,
+      `Largest distance to the tile class: control ${worst.control.toFixed(1)} deg, random ${worst.random.toFixed(1)} deg.`,
+      failures.length ? `Failing points: ${failures.join('; ')}.` : 'Failing points: none.',
+      failures.length === 0 ? 'SC-002: PASS' : 'SC-002: FAIL',
       '',
     ]
-    // Supplementary points: direction of the difference by ICGC slope class.
-    const bands = new Map<string, number[]>()
-    for (const p of SUPPLEMENTARY) {
-      const ubac = await readPoint(p.lon, p.lat)
-      if (!ubac) continue
-      const icgc = await readIcgc(p.lat, p.lon)
-      const key = label(icgc.slope5m)
-      lines.push(
-        `  ${p.name} ${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}: ICGC ${icgc.slope5m.toFixed(1)}, Ubac ${ubac.slope.toFixed(1)}`,
-      )
-      bands.set(key, [...(bands.get(key) ?? []), ubac.slope - icgc.slope5m])
-    }
-    lines.push('Supplementary points (not part of the verdict), Ubac minus ICGC 5 m by ICGC class:')
-    for (const [key, diffs] of [...bands].sort()) {
-      const mean = diffs.reduce((a, b) => a + b, 0) / diffs.length
-      const max = Math.max(...diffs.map(Math.abs))
-      const beyond = diffs.filter((d) => Math.abs(d) >= TOLERANCE_DEGREES).length
-      lines.push(
-        `  ${key}: n=${diffs.length}, mean ${mean >= 0 ? '+' : ''}${mean.toFixed(1)}, largest ${max.toFixed(1)}, beyond ${TOLERANCE_DEGREES} deg: ${beyond}`,
-      )
-    }
     console.log(lines.join('\n'))
-    expect(rows).toHaveLength(POINTS.length)
-    // Fails while the slope layer is outside the spec tolerance. T010 stays open until it passes.
-    expect(worst, 'largest difference in degrees').toBeLessThan(TOLERANCE_DEGREES)
+    // T010 (#9) closes only when this passes.
+    expect(failures, 'points more than 3 degrees from the class tile').toEqual([])
   } finally {
-    await browser.close()
+    for (const source of sources.values()) source.close()
   }
 })
