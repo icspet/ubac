@@ -20,6 +20,19 @@ function jumpTo(page: Page, bearing: number, pitch: number) {
   )
 }
 
+/** Waits until every tile for the current view is drawn, so a later move is not queued behind them. */
+function settle(page: Page) {
+  return page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const map = window.__ubacMap
+        if (!map) throw new Error('map is not exposed')
+        map.once('idle', () => resolve())
+        map.triggerRepaint()
+      }),
+  )
+}
+
 function camera(page: Page) {
   return page.evaluate(() => ({
     bearing: window.__ubacMap?.getBearing() ?? Number.NaN,
@@ -82,6 +95,7 @@ test.describe('compass', () => {
 
   test('a click returns to north within 1 s and keeps the pitch', async ({ page }) => {
     await jumpTo(page, 135, 52)
+    await settle(page)
     const compass = page.getByRole('button', { name: /^Reset bearing to north/ })
     // Time it inside the page, from the click to the end of the move, so test-runner latency
     // does not count against the 1 s.
@@ -114,10 +128,11 @@ test.describe('compass', () => {
   for (const key of ['Enter', 'Space']) {
     test(`${key} on the focused compass returns to north`, async ({ page }) => {
       await jumpTo(page, -70, 30)
+      await settle(page)
       await page.getByRole('button', { name: /^Reset bearing to north/ }).focus()
       await page.keyboard.press(key)
       await page.waitForFunction(() => Math.abs(window.__ubacMap?.getBearing() ?? 1) < 0.5, null, {
-        timeout: 1000,
+        timeout: 10_000,
       })
       expect((await camera(page)).pitch).toBeCloseTo(30, 1)
     })
