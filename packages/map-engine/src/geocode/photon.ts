@@ -21,8 +21,9 @@ export const MAX_RETRY_AFTER_S = 60
 const round1 = (n: number) => (Math.round(n * 10) / 10).toFixed(1).replace(/^-0\.0$/, '0.0')
 
 /**
- * The Photon request for a text and a view. The text and the view centre rounded to 0.1° are all
- * that leaves the browser (FR-018). No `lang`: names come as they are in OSM.
+ * The Photon request for a text and a view. The text, the view centre rounded to 0.1° and the zoom
+ * rounded to a whole number are all that leaves the browser (FR-018). No `lang`: names come as they
+ * are in OSM.
  */
 export function photonUrl(query: string, view: SearchView): string {
   const url = new URL(PHOTON_URL)
