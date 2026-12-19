@@ -137,6 +137,8 @@ describe('createPointReader and the build on a synthetic Aneto', () => {
       '13/4109/3021': tileBytes(tileImage({ ...T, x: 4109 }, ground13)),
     }),
   }
+  // Fake decoder: the parity claim is class parity through the shared maths. The browser canvas
+  // decoder is not covered here, only by the 5 pixels of the e2e.
   const decodeImage = async (b: ArrayBuffer) => {
     const img = images.get(b)
     if (!img) throw new Error('not a test image')

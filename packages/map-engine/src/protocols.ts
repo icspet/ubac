@@ -65,6 +65,10 @@ function sharedArchive(url: string): DemArchive {
 /**
  * The app's point readout: elevation and slope at a point from the z13 DEM, through the page's
  * shared archives. See `createPointReader`.
+ *
+ * A second `browserPointReader()`, for example after a Vite HMR reload, swaps the map's planet
+ * instance (`sharedArchive` makes a new one once the first was handed out) and costs one header
+ * refetch. The behaviour is deliberate.
  */
 export function browserPointReader() {
   const dem = createDemSource({ decodeImage, encodePng, openArchive: sharedArchive })

@@ -103,6 +103,11 @@ export function readPixel(
   cellSize: number,
 ): PointReading {
   const size = centre.size
+  for (const [name, side] of Object.entries(sides)) {
+    if (side && side.size !== size) {
+      throw new Error(`Side grid ${name} is ${side.size}x${side.size}, expected ${size}x${size}`)
+    }
+  }
   const clamp = (v: number) => Math.min(size - 1, Math.max(0, v))
   const wrap = (v: number) => ((v % size) + size) % size
   const sample = (x: number, y: number): number => {

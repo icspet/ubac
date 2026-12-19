@@ -118,6 +118,12 @@ describe('readPixel', () => {
     }
   })
 
+  it('throws when a side grid has a different size than the centre', () => {
+    const centre = grid(new Float32Array(25), 5)
+    const small = grid(new Float32Array(16), 4)
+    expect(() => readPixel(centre, { west: small }, 0, 0, 10)).toThrow(/west.*4x4, expected 5x5/)
+  })
+
   it('gives exactly 45 degrees where the ground rises one cell size per pixel', () => {
     const w = 5
     const values = new Float32Array(w * w)
