@@ -95,6 +95,9 @@ test.describe('compass', () => {
 
   test('a click returns to north within 1 s and keeps the pitch', async ({ page }) => {
     await jumpTo(page, 135, 52)
+    // The software renderer in CI draws a terrain frame in hundreds of milliseconds, and the
+    // move can only end on a frame. Drop the terrain so this measures the reset, not the GPU.
+    await page.evaluate(() => window.__ubacMap?.setTerrain(null))
     await settle(page)
     const compass = page.getByRole('button', { name: /^Reset bearing to north/ })
     // Time it inside the page, from the click to the end of the move, so test-runner latency

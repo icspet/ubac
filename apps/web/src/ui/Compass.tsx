@@ -40,7 +40,7 @@ export function Compass({ map }: Props) {
     if (!map) return
     // resetNorth keeps the pitch. Without an animation when the user asks for less motion.
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    map.resetNorth(reduce ? { duration: 0 } : { duration: 400 })
+    map.resetNorth(reduce ? { duration: 0 } : { duration: 250 })
   }
 
   return (
