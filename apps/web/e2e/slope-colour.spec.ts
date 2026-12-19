@@ -115,8 +115,11 @@ test.describe('slope colours from the tokens', () => {
       await isolateSlope(page)
       await view(page, zoom)
       // Controls sit over the canvas and are not part of this baseline.
-      await page.addStyleTag({
-        content: 'button, .maplibregl-ctrl, [role="region"], [role="group"] { visibility: hidden }',
+      await page.evaluate(() => {
+        const canvas = document.querySelector('canvas.maplibregl-canvas')
+        for (const el of document.body.querySelectorAll<HTMLElement>('*')) {
+          if (!el.contains(canvas) && !canvas?.contains(el)) el.style.visibility = 'hidden'
+        }
       })
       await expect(page.locator('canvas.maplibregl-canvas')).toHaveScreenshot(
         `classes-z${zoom}.png`,
