@@ -181,8 +181,10 @@ function tileCentre(x: number, y: number): [number, number] {
 }
 
 // The fixture holds 13/4109 to 4111/3021 around the Aneto and the all-flat 13/4097/3002 in
-// Tarbes, with no z13 neighbours. At z14 a z13 tile is 1024 px wide and at z15 2048 px, so the
-// views below keep all five points inside those tiles on desktop (1440x900) and mobile.
+// Tarbes, with no z13 neighbours. At z15 a z13 tile is 2048 px wide, so a view centred on one
+// keeps all five points inside those tiles on desktop (1440x900) and mobile. Not z14: the Aneto
+// summit is 3,800 m high, and once the terrain loads the lower ground at the corners lies
+// farther from the camera, which on desktop puts them in the rows above and below.
 const ANETO_TILE = tileCentre(4110, 3021)
 const TARBES_TILE = tileCentre(4097, 3002)
 
@@ -208,7 +210,7 @@ test.describe('coverage message', () => {
 
   test('does not show inside coverage, at the Aneto', async ({ page }) => {
     const { problems } = watch(page)
-    await viewAt(page, ANETO_TILE, 14, 'covered')
+    await viewAt(page, ANETO_TILE, 15, 'covered')
     await expect(message(page)).toHaveCount(0)
     expect(realErrors(problems)).toEqual([])
   })
@@ -229,7 +231,7 @@ test.describe('coverage message', () => {
     await viewAt(page, ANETO_TILE, 13, 'outside')
     await expect(message(page)).toBeVisible()
     // One move back inside clears it: the check above could not pass by accident.
-    await viewAt(page, ANETO_TILE, 14, 'covered')
+    await viewAt(page, ANETO_TILE, 15, 'covered')
     await expect(message(page)).toHaveCount(0)
   })
 
