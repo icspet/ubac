@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { gzipTile, writePmtiles } from '../../slope-build/src/pmtiles-writer'
+import {
+  checkFixtureSize,
+  FIXTURE_MAX_BYTES,
+  PEAKS,
+  selectTiles,
+  tileBboxOf,
+  tileOf,
+  wantedTiles,
+} from './fixture'
 
 describe('writing a fixture archive', () => {
   it('gives the same bytes on two runs from the same tiles', () => {
@@ -14,16 +23,6 @@ describe('writing a fixture archive', () => {
     expect(Buffer.from(write()).equals(Buffer.from(write()))).toBe(true)
   })
 })
-
-import {
-  checkFixtureSize,
-  FIXTURE_MAX_BYTES,
-  PEAKS,
-  selectTiles,
-  tileBboxOf,
-  tileOf,
-  wantedTiles,
-} from './fixture'
 
 describe('tileOf', () => {
   it('finds the tile that contains the point', () => {
