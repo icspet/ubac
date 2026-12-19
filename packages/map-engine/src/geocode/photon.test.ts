@@ -144,10 +144,14 @@ describe('parsePhoton', () => {
     const out = parsePhoton({
       features: [
         feature({ osm_type: 'N', osm_id: 1, osm_key: 'natural', osm_value: 'peak' }, [1, 2]),
-        feature({ osm_type: 'N', osm_id: 2, name: 'Ok', osm_key: 'natural', osm_value: 'peak' }, []),
-        feature({ osm_type: 'N', osm_id: 3, name: 'Fine', osm_key: 'natural', osm_value: 'peak' }, [
-          1, 2,
-        ]),
+        feature(
+          { osm_type: 'N', osm_id: 2, name: 'Ok', osm_key: 'natural', osm_value: 'peak' },
+          [],
+        ),
+        feature(
+          { osm_type: 'N', osm_id: 3, name: 'Fine', osm_key: 'natural', osm_value: 'peak' },
+          [1, 2],
+        ),
       ],
     })
     expect(out.map((r) => r.name)).toEqual(['Fine'])
@@ -159,7 +163,14 @@ describe('type mapping', () => {
     parsePhoton({
       features: [
         {
-          properties: { osm_type: 'N', osm_id: 1, name: 'X', osm_key, osm_value, countrycode: 'FR' },
+          properties: {
+            osm_type: 'N',
+            osm_id: 1,
+            name: 'X',
+            osm_key,
+            osm_value,
+            countrycode: 'FR',
+          },
           geometry: { type: 'Point', coordinates: [1, 2] },
         },
       ],
@@ -207,10 +218,11 @@ describe('re-rank and the 12 queries of SC-002', () => {
 
   it('puts streets and hotels after the named place', () => {
     const names = parsePhoton(fixture('photon-vall-de-nuria')).map((r) => r.name)
-    const place = names.findIndex((n) => n.includes('Vall de Núria') && !/^(Hotel|Avinguda|Carrer)/.test(n))
+    const place = names.findIndex(
+      (n) => n.includes('Vall de Núria') && !/^(Hotel|Avinguda|Carrer)/.test(n),
+    )
     const street = names.findIndex((n) => /^(Hotel|Avinguda|Carrer)/.test(n))
     expect(place).toBeGreaterThanOrEqual(0)
     expect(street).toBeGreaterThan(place)
   })
-})
 })

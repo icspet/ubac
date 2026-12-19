@@ -1,1 +1,23 @@
-{"type":"FeatureCollection","features":[{"type":"Feature","properties":{"osm_type":"N","osm_id":414760065,"osm_key":"natural","osm_value":"peak","type":"other","name":"Dufourspitze","city":"Zermatt","county":"Visp","state":"Valais/Wallis","country":"Schweiz/Suisse/Svizzera/Svizra","postcode":"3920","countrycode":"CH"},"geometry":{"type":"Point","coordinates":[7.866757,45.9369238]}}]}
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "N",
+        "osm_id": 414760065,
+        "osm_key": "natural",
+        "osm_value": "peak",
+        "type": "other",
+        "name": "Dufourspitze",
+        "city": "Zermatt",
+        "county": "Visp",
+        "state": "Valais/Wallis",
+        "country": "Schweiz/Suisse/Svizzera/Svizra",
+        "postcode": "3920",
+        "countrycode": "CH"
+      },
+      "geometry": { "type": "Point", "coordinates": [7.866757, 45.9369238] }
+    }
+  ]
+}

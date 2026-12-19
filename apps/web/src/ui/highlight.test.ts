@@ -30,8 +30,8 @@ describe('highlightParts', () => {
 
   it('does not treat query characters as a pattern', () => {
     expect(highlightParts('A (b)', '(b')).toEqual([
-      { text: 'A (', bold: false },
-      { text: 'b', bold: true },
+      { text: 'A ', bold: false },
+      { text: '(b', bold: true },
       { text: ')', bold: false },
     ])
   })

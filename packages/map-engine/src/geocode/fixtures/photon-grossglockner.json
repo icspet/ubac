@@ -1,1 +1,176 @@
-{"type":"FeatureCollection","features":[{"type":"Feature","properties":{"osm_type":"W","osm_id":7387241,"osm_key":"highway","osm_value":"service","type":"street","name":"Grossglockner","locality":"De Aker","district":"Nieuw-West","city":"Amsterdam","state":"Noord-Holland","country":"Nederland","postcode":"1060 NJ","countrycode":"NL","extent":[4.7774406,52.3523823,4.7777461,52.3521042]},"geometry":{"type":"Point","coordinates":[4.7775934,52.3522432]}},{"type":"Feature","properties":{"osm_type":"N","osm_id":26863041,"osm_key":"natural","osm_value":"peak","type":"other","name":"Großglockner","city":"Heiligenblut","county":"Bezirk Spittal an der Drau","state":"Kärnten","country":"Österreich","postcode":"9844","countrycode":"AT"},"geometry":{"type":"Point","coordinates":[12.6938826,47.0745464]}},{"type":"Feature","properties":{"osm_type":"N","osm_id":736902088,"osm_key":"natural","osm_value":"peak","type":"other","name":"Großglockner","city":"Lichtenberg","county":"Landkreis Bautzen","state":"Sachsen","country":"Deutschland","postcode":"01896","countrycode":"DE"},"geometry":{"type":"Point","coordinates":[13.9399408,51.1787583]}},{"type":"Feature","properties":{"osm_type":"W","osm_id":30273573,"osm_key":"highway","osm_value":"residential","type":"street","name":"Großglocknerweg","district":"Limmersdorf","city":"Klagenfurt","state":"Kärnten","country":"Österreich","postcode":"9020","countrycode":"AT","extent":[14.3942233,46.6366985,14.3948323,46.6321391]},"geometry":{"type":"Point","coordinates":[14.3943117,46.6344655]}},{"type":"Feature","properties":{"osm_type":"W","osm_id":71846231,"osm_key":"highway","osm_value":"living_street","type":"street","name":"Großglockner Weg","locality":"Schwanebeck West","district":"Schwanebeck","city":"Panketal","county":"Barnim","state":"Brandenburg","country":"Deutschland","postcode":"16341","countrycode":"DE","extent":[13.5286828,52.6326642,13.5295636,52.6326371]},"geometry":{"type":"Point","coordinates":[13.5291232,52.6326507]}},{"type":"Feature","properties":{"osm_type":"W","osm_id":341908909,"osm_key":"landuse","osm_value":"winter_sports","type":"other","name":"Großglockner Heiligenblut","city":"Heiligenblut","county":"Bezirk Spittal an der Drau","state":"Kärnten","country":"Österreich","countrycode":"AT","extent":[12.8357143,47.0769221,12.9100601,47.0367699]},"geometry":{"type":"Point","coordinates":[12.8555977,47.0579736]}},{"type":"Feature","properties":{"osm_type":"W","osm_id":114236775,"osm_key":"highway","osm_value":"tertiary","type":"street","name":"Großglockner Hochalpenstraße","city":"Heiligenblut","county":"Bezirk Spittal an der Drau","state":"Kärnten","country":"Österreich","postcode":"9844","countrycode":"AT","extent":[12.8194963,47.0685068,12.8197542,47.0684058]},"geometry":{"type":"Point","coordinates":[12.8196344,47.0684789]}},{"type":"Feature","properties":{"osm_type":"W","osm_id":25882268,"osm_key":"highway","osm_value":"tertiary","type":"street","name":"Großglockner Hochalpenstraße","city":"Rauris","county":"Bezirk Zell am See","state":"Salzburg","country":"Österreich","postcode":"5661","countrycode":"AT","extent":[12.842528,47.0839951,12.8425858,47.0811877]},"geometry":{"type":"Point","coordinates":[12.8425569,47.0825914]}},{"type":"Feature","properties":{"osm_type":"W","osm_id":176328488,"osm_key":"highway","osm_value":"tertiary","type":"street","name":"Großglocknerstraße","district":"Untertürkheim","city":"Stuttgart","state":"Baden-Württemberg","country":"Deutschland","postcode":"70327","countrycode":"DE","extent":[9.2521431,48.778625,9.2522332,48.7785488]},"geometry":{"type":"Point","coordinates":[9.2521787,48.7785763]}}]}
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 7387241,
+        "osm_key": "highway",
+        "osm_value": "service",
+        "type": "street",
+        "name": "Grossglockner",
+        "locality": "De Aker",
+        "district": "Nieuw-West",
+        "city": "Amsterdam",
+        "state": "Noord-Holland",
+        "country": "Nederland",
+        "postcode": "1060 NJ",
+        "countrycode": "NL",
+        "extent": [4.7774406, 52.3523823, 4.7777461, 52.3521042]
+      },
+      "geometry": { "type": "Point", "coordinates": [4.7775934, 52.3522432] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "N",
+        "osm_id": 26863041,
+        "osm_key": "natural",
+        "osm_value": "peak",
+        "type": "other",
+        "name": "Großglockner",
+        "city": "Heiligenblut",
+        "county": "Bezirk Spittal an der Drau",
+        "state": "Kärnten",
+        "country": "Österreich",
+        "postcode": "9844",
+        "countrycode": "AT"
+      },
+      "geometry": { "type": "Point", "coordinates": [12.6938826, 47.0745464] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "N",
+        "osm_id": 736902088,
+        "osm_key": "natural",
+        "osm_value": "peak",
+        "type": "other",
+        "name": "Großglockner",
+        "city": "Lichtenberg",
+        "county": "Landkreis Bautzen",
+        "state": "Sachsen",
+        "country": "Deutschland",
+        "postcode": "01896",
+        "countrycode": "DE"
+      },
+      "geometry": { "type": "Point", "coordinates": [13.9399408, 51.1787583] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 30273573,
+        "osm_key": "highway",
+        "osm_value": "residential",
+        "type": "street",
+        "name": "Großglocknerweg",
+        "district": "Limmersdorf",
+        "city": "Klagenfurt",
+        "state": "Kärnten",
+        "country": "Österreich",
+        "postcode": "9020",
+        "countrycode": "AT",
+        "extent": [14.3942233, 46.6366985, 14.3948323, 46.6321391]
+      },
+      "geometry": { "type": "Point", "coordinates": [14.3943117, 46.6344655] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 71846231,
+        "osm_key": "highway",
+        "osm_value": "living_street",
+        "type": "street",
+        "name": "Großglockner Weg",
+        "locality": "Schwanebeck West",
+        "district": "Schwanebeck",
+        "city": "Panketal",
+        "county": "Barnim",
+        "state": "Brandenburg",
+        "country": "Deutschland",
+        "postcode": "16341",
+        "countrycode": "DE",
+        "extent": [13.5286828, 52.6326642, 13.5295636, 52.6326371]
+      },
+      "geometry": { "type": "Point", "coordinates": [13.5291232, 52.6326507] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 341908909,
+        "osm_key": "landuse",
+        "osm_value": "winter_sports",
+        "type": "other",
+        "name": "Großglockner Heiligenblut",
+        "city": "Heiligenblut",
+        "county": "Bezirk Spittal an der Drau",
+        "state": "Kärnten",
+        "country": "Österreich",
+        "countrycode": "AT",
+        "extent": [12.8357143, 47.0769221, 12.9100601, 47.0367699]
+      },
+      "geometry": { "type": "Point", "coordinates": [12.8555977, 47.0579736] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 114236775,
+        "osm_key": "highway",
+        "osm_value": "tertiary",
+        "type": "street",
+        "name": "Großglockner Hochalpenstraße",
+        "city": "Heiligenblut",
+        "county": "Bezirk Spittal an der Drau",
+        "state": "Kärnten",
+        "country": "Österreich",
+        "postcode": "9844",
+        "countrycode": "AT",
+        "extent": [12.8194963, 47.0685068, 12.8197542, 47.0684058]
+      },
+      "geometry": { "type": "Point", "coordinates": [12.8196344, 47.0684789] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 25882268,
+        "osm_key": "highway",
+        "osm_value": "tertiary",
+        "type": "street",
+        "name": "Großglockner Hochalpenstraße",
+        "city": "Rauris",
+        "county": "Bezirk Zell am See",
+        "state": "Salzburg",
+        "country": "Österreich",
+        "postcode": "5661",
+        "countrycode": "AT",
+        "extent": [12.842528, 47.0839951, 12.8425858, 47.0811877]
+      },
+      "geometry": { "type": "Point", "coordinates": [12.8425569, 47.0825914] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 176328488,
+        "osm_key": "highway",
+        "osm_value": "tertiary",
+        "type": "street",
+        "name": "Großglocknerstraße",
+        "district": "Untertürkheim",
+        "city": "Stuttgart",
+        "state": "Baden-Württemberg",
+        "country": "Deutschland",
+        "postcode": "70327",
+        "countrycode": "DE",
+        "extent": [9.2521431, 48.778625, 9.2522332, 48.7785488]
+      },
+      "geometry": { "type": "Point", "coordinates": [9.2521787, 48.7785763] }
+    }
+  ]
+}

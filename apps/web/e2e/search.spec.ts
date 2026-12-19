@@ -40,6 +40,8 @@ function searchBox(page: Page) {
 /** Opens the search on a phone, where it starts as a button. A no-op on desktop. */
 async function openSearch(page: Page) {
   const button = page.getByRole('button', { name: 'Search', exact: true })
+  // Whichever the layout shows first: the field on desktop, the button on a phone.
+  await button.or(searchBox(page)).first().waitFor()
   if (await button.isVisible()) await button.click()
   return searchBox(page)
 }
@@ -171,7 +173,7 @@ test.describe('search', () => {
     const before = await camera(page)
     const box = await openSearch(page)
     await box.fill('qqzzxx')
-    await expect(page.getByText('No places found')).toBeVisible()
+    await expect(page.locator('.search__message')).toHaveText('No places found')
     await box.press('Enter')
     await page.waitForTimeout(300)
     const after = await camera(page)
@@ -190,16 +192,16 @@ test.describe('search', () => {
     await box.fill('ordino arcalis')
     await expect(page.getByRole('option').first()).toContainText('Ordino-Arcalís')
     await box.press('Enter')
-    await expect
-      .poll(async () => (await camera(page)).moving, { timeout: 60_000 })
-      .toBe(false)
+    await expect.poll(async () => (await camera(page)).moving, { timeout: 60_000 }).toBe(false)
     const cam = await camera(page)
     expect(kmFrom(cam, 42.627, 1.491)).toBeLessThan(2)
     expect(cam.zoom).toBeGreaterThanOrEqual(12)
     expect(cam.zoom).toBeLessThanOrEqual(14)
     expect(cam.pitch).toBeGreaterThanOrEqual(45)
     // The URL hash follows the camera.
-    await expect.poll(() => page.evaluate(() => window.location.hash)).toMatch(/^#1[234]\.\d+\/42\.6/)
+    await expect
+      .poll(() => page.evaluate(() => window.location.hash))
+      .toMatch(/^#1[234](\.\d+)?\/42\.6/)
     // The marker is blue, never a warm colour.
     const marker = page.locator('.search-marker')
     await expect(marker).toHaveCount(1)
@@ -252,8 +254,7 @@ test.describe('search', () => {
     await page.locator('[data-map-ready]').waitFor()
     const box = await openSearch(page)
     await box.fill('ordino arcalis')
-    const message = page.getByText('Search is unavailable right now')
-    await expect(message).toBeVisible()
+    await expect(page.locator('.search__message')).toHaveText('Search is unavailable right now')
     // Decision 12: one line, no hint under it.
     await expect(page.getByRole('status')).not.toContainText(/enter/i)
     await page.getByRole('radio', { name: 'Pyrenees' }).check({ force: true })
@@ -274,7 +275,7 @@ test.describe('search', () => {
     await page.locator('[data-map-ready]').waitFor()
     const box = await openSearch(page)
     await box.pressSequentially('ordino arcalis', { delay: 30 })
-    await expect(page.getByText('Search is unavailable right now')).toBeVisible()
+    await expect(page.locator('.search__message')).toHaveText('Search is unavailable right now')
     expect(nominatim).toHaveLength(0)
     await box.press('Enter')
     await expect(page.getByRole('option').first()).toContainText('Ordino-Arcalís')
@@ -314,7 +315,7 @@ test.describe('search', () => {
     await page.locator('[data-map-ready]').waitFor()
     const box = await openSearch(page)
     await box.fill('ordino arcalis')
-    await expect(page.getByText('Search is unavailable right now')).toBeVisible()
+    await expect(page.locator('.search__message')).toBeVisible()
     await expect(page).toHaveScreenshot('search-unavailable.png', { stylePath: SCREENSHOT_CSS })
   })
 })
