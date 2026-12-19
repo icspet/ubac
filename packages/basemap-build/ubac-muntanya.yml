@@ -1,0 +1,210 @@
+# Planetiler schema of the mountain layer, `ubac-muntanya` (spec 002, T004).
+#
+# There is no `sources:` block here: `pnpm basemap:muntanya` writes one `osm` source per Geofabrik
+# PBF of the region and puts it in front of this file, and a feature with no `source` reads from
+# all of them. The `min_zoom` values are the provisional bands of FR-004 and move together with
+# `packages/map-engine/src/labels/zoom-bands.ts` once T013 fixes them with Alex.
+#
+# Not here, on purpose: roads and forest tracks (the Protomaps extract has them), piste:type=skitour
+# (decision 3), and every colour or style (the client styles the layers).
+schema_name: Ubac muntanya
+schema_description: Mountain names, lifts and pistes from OpenStreetMap for the Ubac map
+attribution: <a href="https://www.openstreetmap.org/copyright" target="_blank">&copy; OpenStreetMap contributors</a>
+version: 1.0.0
+is_overlay: true
+
+tag_mappings:
+  ele_m:
+    input: ele
+    type: double
+  prominence_m:
+    input: prominence
+    type: double
+
+layers:
+  # Named peaks. Planetiler keeps the `limit` highest sort keys per grid cell at z9 to z12, so the
+  # highest or most prominent peak of each area wins when the view is wide. The sort key puts
+  # prominence first (quartered, at most 500 steps) and elevation second (halved, at most 4095
+  # steps): 21 bits plus sign, the width of a sort key (plus or minus 2^21).
+  - id: peak
+    features:
+      - geometry: point
+        include_when:
+          natural: peak
+        exclude_when:
+          name: ""
+        min_zoom:
+          default_value: 13
+          overrides:
+            9: '${ coalesce(feature.tags.prominence_m, 0.0) >= 300.0 || coalesce(feature.tags.ele_m, 0.0) >= 2800.0 }'
+            11: '${ coalesce(feature.tags.ele_m, 0.0) > 0.0 }'
+        point_label_grid:
+          pixel_size:
+            maxzoom: 12
+            value: 64
+          limit:
+            maxzoom: 12
+            value: 3
+        sort_key_descending: '${ int(min([coalesce(feature.tags.prominence_m, 0.0), 2000.0]) / 4.0) * 4096 + int(min([coalesce(feature.tags.ele_m, 0.0) / 2.0, 4095.0])) }'
+        attributes:
+          - key: name
+          - key: ele
+          - key: prominence
+
+  - id: pass
+    features:
+      - geometry: point
+        include_when:
+          natural: saddle
+          mountain_pass: "yes"
+        exclude_when:
+          name: ""
+        min_zoom: 13
+        attributes:
+          - key: name
+          - key: ele
+          - key: kind
+            value: pass
+
+  - id: range
+    features:
+      - geometry: centroid
+        include_when:
+          natural: mountain_range
+        exclude_when:
+          name: ""
+        min_zoom: 9
+        attributes:
+          - key: name
+
+  - id: valley
+    features:
+      - geometry: line
+        include_when:
+          natural: valley
+        exclude_when:
+          name: ""
+        min_zoom: 11
+        attributes:
+          - key: name
+    tile_post_process:
+      merge_line_strings:
+        min_length: 0
+        tolerance: 0.5
+        buffer: 4
+
+  # A glacier is a named point on the surface of its polygon, not an outline.
+  - id: glacier
+    features:
+      - geometry: polygon_point_on_surface
+        include_when:
+          natural: glacier
+        exclude_when:
+          name: ""
+        min_zoom: 11
+        attributes:
+          - key: name
+
+  # Alps, localities and the places the basemap leaves out. Towns and cities come with the
+  # Protomaps extract, so the app can drop this layer for them if the two overlap.
+  - id: place
+    features:
+      - geometry: point
+        include_when:
+          place:
+            - city
+            - town
+            - village
+            - hamlet
+            - neighbourhood
+            - locality
+            - isolated_dwelling
+        exclude_when:
+          name: ""
+        min_zoom:
+          default_value: 13
+          overrides:
+            5: '${ feature.tags.place == "city" }'
+            8: '${ feature.tags.place == "town" }'
+            10: '${ feature.tags.place == "village" }'
+            12: '${ feature.tags.place == "hamlet" }'
+        attributes:
+          - key: name
+          - key: place
+
+  - id: hut
+    features:
+      - geometry: point
+        include_when:
+          tourism:
+            - alpine_hut
+            - wilderness_hut
+        exclude_when:
+          name: ""
+        min_zoom:
+          default_value: 12
+          overrides:
+            11: '${ feature.tags.tourism == "alpine_hut" }'
+        attributes:
+          - key: name
+          - key: ele
+          - key: tourism
+
+  # Resorts are the point on the surface of the winter_sports polygon, with the name only.
+  - id: ski_area
+    features:
+      - geometry: polygon_point_on_surface
+        include_when:
+          landuse: winter_sports
+        exclude_when:
+          name: ""
+        min_zoom: 11
+        attributes:
+          - key: name
+
+  - id: lift
+    features:
+      - geometry: line
+        include_when:
+          aerialway:
+            - cable_car
+            - gondola
+            - mixed_lift
+            - chair_lift
+            - drag_lift
+            - t-bar
+            - j-bar
+            - platter
+            - rope_tow
+            - magic_carpet
+        min_zoom: 13
+        attributes:
+          - key: aerialway
+          - key: name
+    tile_post_process:
+      merge_line_strings:
+        min_length: 0
+        tolerance: 0.5
+        buffer: 4
+
+  # Downhill and nordic pistes, no difficulty (a red or black piste would read as slope data).
+  - id: piste
+    features:
+      - geometry: line
+        include_when:
+          piste:type:
+            - downhill
+            - nordic
+        min_zoom: 13
+        attributes:
+          - key: piste:type
+          - key: name
+            min_zoom: 14
+            coalesce:
+              - tag_value: name
+              - tag_value: piste:name
+    tile_post_process:
+      merge_line_strings:
+        min_length: 0
+        tolerance: 0.5
+        buffer: 4

@@ -1,0 +1,14 @@
+{
+  "name": "@ubac/basemap-build",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "vitest": "^5.1.2"
+  }
+}
