@@ -53,15 +53,15 @@ L'Alex escriu "ordino arcalis" al cercador de dalt. Mentre escriu, surt una llis
 
 ### User Story 3 - Saber cap a on miro (Priority: P2)
 
-Amb la vista girada, una bruixola rodona a dalt al centre mostra on és el nord amb les lletres N, E, S i O (en anglès, N, E, S, W). Un clic o Enter la torna al nord.
+Amb la vista girada, una bruixola rodona a dalt al centre mostra on és el nord amb una agulla que gira amb el mapa; les lletres N, E, S i O (en anglès, N, E, S, W) queden dretes i quietes (decisió 14). Un clic o Enter la torna al nord.
 
 **Why this priority**: l'Alex la demana, i en 3D és fàcil perdre el nord. És un control petit, sobre un control que ja existeix.
 
-**Independent Test**: girar el mapa 135°, comprovar que la N de la bruixola apunta al nord del mapa, i fer-hi clic.
+**Independent Test**: girar el mapa 135°, comprovar que la punta nord de l'agulla apunta al nord del mapa, i fer-hi clic.
 
 **Acceptance Scenarios**:
 
-1. **Given** el mapa girat a qualsevol rumb, **Then** la bruixola gira amb el mapa i la N apunta al nord, i també ho fa amb inclinació.
+1. **Given** el mapa girat a qualsevol rumb, **Then** l'agulla de la bruixola gira amb el mapa i la seva punta nord apunta al nord, també amb inclinació; les lletres no giren.
 2. **Given** el mapa girat, **When** faig clic a la bruixola o hi faig Enter o Espai amb el focus, **Then** el rumb torna a 0° en una animació curta (cap animació amb `prefers-reduced-motion`) i la inclinació no canvia.
 3. **Given** el mapa en 3D sobre neu o sobre roca fosca, **Then** la bruixola es veu, sobre la superfície de vidre de `DESIGN.md`, amb una mida màxima de 48 px.
 
@@ -80,7 +80,7 @@ Amb la vista girada, una bruixola rodona a dalt al centre mostra on és el nord 
 - Peticions de cerca que arriben desordenades en escriure de pressa: es mostra només la resposta de l'última consulta i es cancel·len les anteriors.
 - Sense xarxa: el cercador diu "Search is unavailable right now"; les etiquetes que ja s'han carregat es queden.
 - `prefers-reduced-motion`: cap vol, la càmera salta; la bruixola no s'anima en tornar al nord.
-- Pantalla de mòbil (390 px): el cercador no tapa la marca ni la bruixola, i la llista de resultats no passa del 60 % de l'alçada.
+- Pantalla de mòbil (390 px): tancat, el cercador és un botó de 48 px a la fila de dalt i no tapa la marca ni la bruixola, que queda centrada sota la fila (decisió 10). Obert, ocupa tota l'amplada i tapa la marca i l'interruptor del pendent fins que es tanca (decisió 11). La llista de resultats no passa del 60 % de l'alçada.
 - Desenvolupament sense dades: si la carpeta de dades no té els arxius de noms, `pnpm dev` funciona i el mapa no té etiquetes, sense errors de consola.
 
 ## Requirements _(mandatory)_
@@ -93,7 +93,7 @@ Definicions. **Zoom**: la zoom del mapa de MapLibre amb tessel·les de 512 px, c
 
 - **FR-001**: El mapa MUST mostrar etiquetes de dades obertes d'OpenStreetMap per a: cims (amb nom, i la cota en metres quan hi és), colls i ports, serralades, valls, glaceres, pobles i ciutats, llogarets, alps i paratges amb nom, refugis guardats i no guardats, estacions d'esquí, remuntadors, pistes d'esquí, carreteres i pistes forestals.
 - **FR-002**: L'etiqueta d'un cim MUST tenir un triangle petit al cim, el nom i, a sota, la cota en Atkinson Hyperlegible Mono amb la unitat ("3143 m"). El text MUST quedar dret de cara a la pantalla a qualsevol inclinació i rumb.
-- **FR-003**: Les etiquetes MUST seguir `DESIGN.md`: Atkinson Hyperlegible Next per als noms i Mono per a les xifres, mida mínima 13 px, sentence case (es respecta l'escriptura d'OSM; mai majúscules forçades ni lletres espaiades), text clar dels tokens `grafit` amb halo fosc dels tokens perquè es llegeixi sobre neu i sobre roca. Els noms de glacera van en cursiva. Cap color càlid (els reserven el pendent i les allaus) i cap color fora de `packages/design-tokens`.
+- **FR-003**: Les etiquetes MUST seguir `DESIGN.md`: Atkinson Hyperlegible Next per als noms i Mono per a les xifres, mida mínima 13 px, sentence case (es respecta l'escriptura d'OSM; mai majúscules forçades ni lletres espaiades), text clar dels tokens `grafit` amb halo fosc dels tokens perquè es llegeixi sobre neu i sobre roca; la cota fa servir el mateix to clar que el nom (`neu`), no un gris (decisió 13). El nom va sota el triangle del cim i la cota sota el nom (decisió 15). Els noms de glacera van en cursiva. Cap color càlid (els reserven el pendent i les allaus) i cap color fora de `packages/design-tokens`.
 - **FR-004**: Les etiquetes MUST aparèixer per franges de zoom, com a Google Maps, mai totes alhora. Franges provisionals, que es mesuren i s'ajusten amb l'Alex a l'app:
 
   | Franja | Què es mostra |
@@ -115,9 +115,9 @@ Definicions. **Zoom**: la zoom del mapa de MapLibre amb tessel·les de 512 px, c
 
 #### Bruixola
 
-- **FR-012**: El mapa MUST tenir una bruixola rodona d'un màxim de 48 px, a dalt al centre de la pantalla (decisió 5), a la superfície de vidre de `DESIGN.md`, amb la N marcada i les lletres E, S i W més petites. Gira amb el rumb del mapa i es veu sempre, també a rumb 0°.
-- **FR-013**: Un clic, Enter o Espai sobre la bruixola MUST tornar el rumb a 0° sense canviar la inclinació. Té nom accessible ("Reset bearing to north"), focus visible i zona tàctil de 48 px.
-- **FR-014**: La bruixola MUST substituir la `NavigationControl` actual (avui només mostra la bruixola, a dalt a la dreta), no afegir-ne una segona.
+- **FR-012**: El mapa MUST tenir una bruixola rodona d'un màxim de 48 px, a dalt al centre de la pantalla (decisió 5), a la superfície de vidre de `DESIGN.md`, amb les lletres N, E, S i W dretes i fixes (la N en negreta, la resta més fines) i una agulla al centre amb la punta nord en el token `accent`. Només l'agulla gira amb el rumb del mapa; les lletres no giren mai (decisió 14). Es veu sempre, també a rumb 0°. Al mòbil (390 px) va centrada just sota la fila de dalt (decisió 10).
+- **FR-013**: Un clic, Enter o Espai sobre la bruixola MUST tornar el rumb a 0° sense canviar la inclinació; l'agulla torna a apuntar amunt. Té nom accessible ("Reset bearing to north"), focus visible i zona tàctil de 48 px.
+- **FR-014**: La bruixola MUST substituir la `NavigationControl` actual (avui només mostra la bruixola, a dalt a la dreta), no afegir-ne una segona. La rotació s'aplica només a l'agulla, sense un render de React per fotograma.
 
 #### Cercador
 
@@ -145,7 +145,7 @@ Definicions. **Zoom**: la zoom del mapa de MapLibre amb tessel·les de 512 px, c
 - **SC-005** (fil principal, constitució V): amb noms i pendent actius, en una òrbita automàtica de 10 s (90° de rumb, z11,6, inclinació 62°, vista Pirineus), el temps de fotograma p95 és de 20 ms o menys a l'escriptori i de 40 ms o menys al mòbil emulat (CPU 4x), sense cap tasca llarga de més de 50 ms després dels 2 primers segons. Es mesura amb noms i sense noms, i la diferència es desa.
 - **SC-006** (cerca, temps): el p75 entre deixar d'escriure i veure els suggeriments és de 600 ms o menys amb xarxa 4G emulada. Cap consulta abans que l'usuari escrigui i cap consulta per a menys de 2 caràcters.
 - **SC-007** (llegibilitat en 3D): a inclinacions de 0°, 45° i 70°, el text de les etiquetes queda horitzontal a la pantalla; la relació de contrast entre el text i el seu halo és de 4,5:1 o més; les etiquetes d'objectes tapats per una carena no es dibuixen sobre la carena que els tapa (es comprova en 3 vistes fixes amb baseline visual).
-- **SC-008** (bruixola): a qualsevol rumb, la rotació de la bruixola és la del mapa amb un error de 1° o menys; el clic o Enter torna el rumb a 0° en 1 s o menys i la inclinació no canvia; zona tàctil de 48 px; contrast de 3:1 o més del dibuix sobre la superfície de vidre.
+- **SC-008** (bruixola): a qualsevol rumb, la rotació de l'agulla és la del mapa amb un error de 1° o menys i les lletres queden a 0°; el clic o Enter torna el rumb a 0° en 1 s o menys i la inclinació no canvia; zona tàctil de 48 px; contrast de 3:1 o més del dibuix sobre la superfície de vidre.
 - **SC-009** (accessibilitat): la cerca sencera es pot fer només amb el teclat, i una revisió amb axe del cercador obert no troba cap error.
 - **SC-010** (pes): el JS de l'app es manté per sota del pressupost (420 KB gzip) i aquesta feature hi afegeix 15 KB gzip o menys, sense dependències noves al client. Una pantalla de mòbil a z12 baixa 1 MB o menys de tessel·les de noms.
 - **SC-011** (cost i dades, constitució VI): les mides dels arxius de noms de cada regió i el cost mensual es desen a `plan.md` després de la primera construcció; el cost afegit és de 0 EUR mentre les dades càpiguen al nivell gratuït de R2 (10 GB amb el pendent) i el cercador faci servir el servei públic.
@@ -181,3 +181,14 @@ L'Alex ha aprovat la spec amb totes les propostes de les preguntes obertes.
 7. **Etiquetes**: sempre actives, sense interruptor de moment (FR-021).
 8. **Cercador**: el servei públic de Photon ara. A llarg termini, un índex de cerca propi i estàtic per a les regions construïdes, fet amb la capa `ubac-muntanya` (spec a part quan toqui).
 9. **Llindars de densitat**: es queda la proposta (20, 35, 60 i 80 etiquetes per pantalla a 1440 px a z5 a z8, z9 a z10, z11 a z12 i z13 o més; la meitat al mòbil), i s'ajusten amb l'Alex en una sessió amb l'app en marxa (SC-003).
+
+### Decisions sobre les maquetes de la T001 (2026-12-18)
+
+L'Alex ha validat les maquetes del PR #101 amb aquests canvis:
+
+10. **Bruixola al mòbil**: centrada just sota la fila de dalt, perquè a 390 px la fila no té lloc al centre (FR-012).
+11. **Cercador obert al mòbil**: ocupa tota l'amplada i tapa la marca i l'interruptor del pendent mentre és obert (casos límit).
+12. **Error del cercador**: només "Search is unavailable right now", sense segona línia (FR-017).
+13. **Cota dels cims**: el mateix to clar que el nom (`neu`), perquè es llegeixi sobre neu (FR-003).
+14. **Bruixola**: les lletres N, E, S i W queden dretes i quietes; només gira l'agulla, amb la punta nord en `accent` (FR-012 a FR-014, SC-008).
+15. **Etiqueta del cim**: el nom sota el triangle del cim i la cota sota el nom (FR-002, FR-003).
