@@ -3,6 +3,7 @@ import { PMTiles, Protocol } from 'pmtiles'
 import { decodeImage, encodePng } from './slope/browser-image'
 import { type ClassSource, createClassSource } from './slope/class-source'
 import { createDemSource, type DemArchive } from './slope/dem-source'
+import { recolourClassTile } from './slope/palette'
 import { createPointReader } from './slope/point'
 
 let registered = false
@@ -28,7 +29,8 @@ export function registerProtocols(options: ProtocolOptions = {}): void {
   // T033 deletes it.
   const source = createClassSource({ baseUrl: options.slopeBaseUrl })
   addProtocol('ubac-slope', async (params, abort) => ({
-    data: await source.load(params.url, abort.signal),
+    // The archives hold class indices only; the `risc` tokens give them their colours here.
+    data: recolourClassTile(await source.load(params.url, abort.signal)),
   }))
   classSource = source
   registered = true
