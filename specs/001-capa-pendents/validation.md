@@ -1115,3 +1115,79 @@ Tots junts, per classe (30+ / 35+ / 40+ / 45+): z12 1,17 / 1,23 / 1,30 / 1,37; z
 - Els arxius sencers inclouen planes i mar, on un píxel dret aïllat es fa gran; per això hi pinta més que als blocs de muntanya.
 - Les tessel·les sobreescalades del planeta (T025) entren al compte com les altres.
 - Que una vista inclinada demani nivells per sota de la zoom del mapa no s'ha comprovat aquí.
+
+# T019: cost final de la capa precalculada (SC-001, SC-006) i bundle abans i després de T033
+
+Executat el 2026-12-19. La part de `perf.spec.ts` (palet i descodificació, escriptori i mòbil) es
+repeteix amb `pnpm --filter @ubac/web e2e perf`. Les xifres per pantalla són d'un script puntual
+(no es guarda) que obre l'app amb l'arxiu real de `~/ubac-data/slope` servit per
+`vite preview` (`UBAC_SLOPE_DIR`) i llegeix `performance.getEntriesByType('resource')` de la
+pàgina. Les dades reals són les dues regions de T025 (Pirineus `6-32-23` i Alps `6-33-22`).
+
+## Resultat
+
+- **Petició i mida per tessel·la.** Una tessel·la de classe és una petició de rang. La
+  tessel·la z13 de l'Aneto de l'arxiu de prova fa 37.263 bytes. Cada arxiu regional costa a més la
+  capçalera i els directoris, una vegada per arxiu i sessió.
+- **Palet al fil principal (límit de 4 ms, constitució V).** `recolourClassTile` fa de mediana
+  0,1 ms per tessel·la a l'escriptori i 0,1 a 0,5 ms amb la CPU 4x més lenta (`ubac:slope-palette`,
+  rellegint les mateixes tessel·les 10 vegades). El pic més alt va ser de 0,8 ms a l'escriptori i
+  de 7,7 ms en una execució de mòbil emulat amb la CPU 4x, una sola tessel·la entre 22 en fred; la
+  mediana no passa de 0,5 ms. Compleix.
+- **Descodificació d'imatge** (`createImageBitmap` sobre els bytes de la tessel·la, com T014; la
+  pujada a GPU queda fora, perquè el Chromium sense capçalera d'aquí va amb SwiftShader i no diria
+  res d'un mòbil): mediana 2,0 a 2,3 ms a l'escriptori i 3,3 a 5,0 ms amb la CPU 4x. Els màxims
+  són soroll de l'execució (7 a 10 ms a l'escriptori; fins a 195 ms una vegada al mòbil emulat).
+  T014 donava 2 a 5 ms. El temps és el de l'espera, i el navegador descodifica fora del fil
+  principal.
+
+## Per pantalla (arxiu real, 1440x900 i Pixel 7 amb la CPU 4x, mapa tal com carrega després de la càrrega)
+
+| Vista | Pantalla | Peticions de pendent | Bytes de pendent | Tessel·les amb dades | Palet: mediana, màxim |
+| --- | --- | --- | --- | --- | --- |
+| Aneto z13 | escriptori | 14 | 496 KB | 12 | 0,1 ms, 0,4 ms |
+| Aneto z10 | escriptori | 14 | 738 KB | 12 | 0,1 ms, 0,4 ms |
+| Aneto z13, inclinació 60 | escriptori | 27 | 1.125 KB | 25 | 0,1 ms, 0,5 ms |
+| Mont Blanc z13 | escriptori | 24 | 785 KB | 21 | 0,1 ms, 0,4 ms |
+| Mont Blanc z10 | escriptori | 12 | 595 KB | 10 | 0,1 ms, 0,5 ms |
+| Mont Blanc z13, inclinació 60 | escriptori | 31 | 1.194 KB | 28 | 0,1 ms, 0,8 ms |
+| Aneto z13 | mòbil | 8 | 255 KB | 6 | 0,3 ms, 1,4 ms |
+| Aneto z10 | mòbil | 8 | 384 KB | 6 | 0,5 ms, 1,8 ms |
+| Aneto z13, inclinació 60 | mòbil | 15 | 621 KB | 13 | 0,3 ms, 2,0 ms |
+| Mont Blanc z13 | mòbil | 10 | 312 KB | 8 | 0,4 ms, 0,7 ms |
+| Mont Blanc z10 | mòbil | 4 | 146 KB | 2 | 2,8 ms, 2,8 ms |
+| Mont Blanc z13, inclinació 60 | mòbil | 16 | 584 KB | 13 | 0,6 ms, 0,9 ms |
+
+Les peticions de pendent són les tessel·les amb dades més 2 a 3 de capçalera i directori. SC-006
+demanava 0,3 a 0,4 MB per una pantalla de mòbil de 6 tessel·les: surten de 0,25 a 0,38 MB amb el
+mapa pla (la cel·la de Mont Blanc z10 mòbil només té 2 tessel·les amb dades en el moment de
+mesurar i és una mesura incompleta). Amb inclinació de 60 graus es carreguen el doble de
+tessel·les (0,6 MB al mòbil, 1,1 a 1,2 MB a l'escriptori). Contra l'opció A (T014: de 14 a 98
+peticions i de 2 a 15 MB per tessel·la, 12 a 23 MB per pantalla d'escriptori a z12), una pantalla
+costa de 14 a 31 peticions i 0,5 a 1,2 MB. Aquestes xifres inclouen només `/slope-data/`; el
+mapa base, el DEM del terreny i les tipografies hi són a part (41 a 81 peticions i 1,1 a 1,8 MB en
+total a l'escriptori, 22 a 52 i 0,7 a 1,2 MB al mòbil, també amb xarxa real).
+
+## Bundle abans i després de T033
+
+| | JS gzip (`pnpm perf:budget`) | JS cru (`index-*.js`) | CSS gzip |
+| --- | --- | --- | --- |
+| Abans (`main` amb T029 a T032) | 370,4 KB | 1.347.445 bytes | 12,6 KB |
+| Després (aquesta PR) | 370,6 KB | 1.348.190 bytes | 12,6 KB |
+
+**El bundle no baixa.** T029 va deixar de registrar el protocol de càlcul i el bundler ja
+n'havia tret el protocol, el pool i el worker (no hi havia cap xunk de worker de pendent). T033
+treu codi mort del repositori, no bytes de l'app. Els 0,2 KB que hi ha de més són `hasClassTile`
+(#108) i la mesura del palet. Cap pressupost canvia (420 KB de JS i 30 KB de CSS, gzip).
+
+## Límits
+
+- Mesures a un portàtil de Windows amb Chromium sense capçalera i SwiftShader; el mòbil és
+  emulació de CPU 4x i de la mida de pantalla, no un telèfon. La xarxa és la d'aquí (arxius
+  servits en local), de manera que no hi ha temps de baixada; hi ha peticions i bytes.
+- La pujada a GPU no s'ha mesurat (vegeu dalt).
+- Una execució per cel·la. Els pics del palet i de la descodificació varien d'una execució a una
+  altra.
+- Els scripts de validació antics `slope-icgc` i `ubac.ts` han passat de `browserDemDeps` a un
+  `archiveDeps` local, i `real-tile.validation.ts` ja no compara amb `slopeTilePng`; el
+  document T010 descriu l'execució d'abans.

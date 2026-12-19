@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { ClassTile, CoverageEvent } from './class-source'
+import type { CoverageEvent, SlopeCoverage } from './class-source'
 import type { TileId } from './core'
 import { coverageTiles, createCoverageChecker, viewSamplePoints } from './coverage'
 
@@ -18,18 +18,16 @@ const MISSING = centreOf(4110, 3022)
 /** A class source that holds the z13 tiles in `present`; `failing` tiles reject. */
 function fakeSource(present: string[], failing: string[] = []) {
   const listeners = new Set<(e: CoverageEvent) => void>()
-  const getClassTile = vi.fn(async (tile: TileId, signal?: AbortSignal): Promise<ClassTile> => {
+  const hasClassTile = vi.fn(async (tile: TileId, signal?: AbortSignal): Promise<SlopeCoverage> => {
     signal?.throwIfAborted()
     const key = `${tile.z}/${tile.x}/${tile.y}`
     if (failing.includes(key)) throw new Error('network')
-    const result: ClassTile = present.includes(key)
-      ? { coverage: 'data', data: new ArrayBuffer(8) }
-      : { coverage: 'no-data' }
-    for (const l of listeners) l({ tile, coverage: result.coverage })
+    const result: SlopeCoverage = present.includes(key) ? 'data' : 'no-data'
+    for (const l of listeners) l({ tile, coverage: result })
     return result
   })
   return {
-    getClassTile,
+    hasClassTile,
     onCoverage: (l: (e: CoverageEvent) => void) => {
       listeners.add(l)
       return () => listeners.delete(l)
@@ -115,7 +113,7 @@ describe('createCoverageChecker', () => {
     const check = createCoverageChecker(source)
     await check([ANETO])
     await check([ANETO])
-    expect(source.getClassTile).toHaveBeenCalledTimes(2)
+    expect(source.hasClassTile).toHaveBeenCalledTimes(2)
   })
 
   it('reads each tile once: coverage of an archive does not change while the page is open', async () => {
@@ -123,7 +121,7 @@ describe('createCoverageChecker', () => {
     const check = createCoverageChecker(source)
     await check([ANETO, MISSING])
     await check([MISSING, ANETO])
-    expect(source.getClassTile).toHaveBeenCalledTimes(2)
+    expect(source.hasClassTile).toHaveBeenCalledTimes(2)
   })
 
   it('reuses what the layer already read, without reading again', async () => {
@@ -134,7 +132,7 @@ describe('createCoverageChecker', () => {
     source.emit({ tile: { z: 12, x: 2055, y: 1511 }, coverage: 'data' })
     expect(await check([ANETO])).toBe('covered')
     expect(await check([MISSING])).toBe('outside')
-    expect(source.getClassTile).toHaveBeenCalledTimes(1)
+    expect(source.hasClassTile).toHaveBeenCalledTimes(1)
   })
 
   it('rejects when aborted, so a stale check never sets the message', async () => {
@@ -160,6 +158,6 @@ describe('createCoverageChecker', () => {
     const check = createCoverageChecker(source)
     source.emit({ tile: { z: 13, x: 4110, y: 3021 }, coverage: 'error' })
     expect(await check([ANETO])).toBe('outside')
-    expect(source.getClassTile).not.toHaveBeenCalled()
+    expect(source.hasClassTile).not.toHaveBeenCalled()
   })
 })

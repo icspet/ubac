@@ -1,4 +1,4 @@
-import { PMTiles } from 'pmtiles'
+import { EtagMismatch, findTile, PMTiles, zxyToTileId } from 'pmtiles'
 import type { TileId } from './core'
 import { isNotFound } from './not-found'
 import { SLOPE_PYRAMID_ZOOM } from './zooms'
@@ -39,6 +39,57 @@ export interface ClassArchive {
     y: number,
     signal?: AbortSignal,
   ) => Promise<{ data: ArrayBuffer } | undefined>
+  /** Whether the archive has the tile, read from its directories only: no tile bytes. */
+  hasZxy: (z: number, x: number, y: number, signal?: AbortSignal) => Promise<boolean>
+}
+
+/** Deepest directory chain PMTiles follows (root, then up to three levels of leaves). */
+const MAX_DIRECTORY_DEPTH = 3
+
+/**
+ * A `ClassArchive` over a PMTiles instance. `hasZxy` walks the same directories as `getZxy`
+ * (through the instance's cache, so they are fetched once) and stops at the entry, so the tile's
+ * bytes are never requested.
+ */
+export function pmtilesArchive(pmtiles: PMTiles): ClassArchive {
+  const lookup = async (z: number, x: number, y: number, signal?: AbortSignal) => {
+    const tileId = zxyToTileId(z, x, y)
+    const header = await pmtiles.getHeader()
+    signal?.throwIfAborted()
+    if (z < header.minZoom || z > header.maxZoom) return false
+    let offset = header.rootDirectoryOffset
+    let length = header.rootDirectoryLength
+    for (let depth = 0; depth <= MAX_DIRECTORY_DEPTH; depth++) {
+      const entries = await pmtiles.cache.getDirectory(
+        pmtiles.source,
+        offset,
+        length,
+        header,
+        signal,
+      )
+      signal?.throwIfAborted()
+      const entry = findTile(entries, tileId)
+      if (!entry) return false
+      if (entry.runLength > 0) return true
+      offset = header.leafDirectoryOffset + entry.offset
+      length = entry.length
+    }
+    throw new Error('Maximum directory depth exceeded')
+  }
+  return {
+    getHeader: () => pmtiles.getHeader(),
+    getZxy: (z, x, y, signal) => pmtiles.getZxy(z, x, y, signal),
+    hasZxy: async (z, x, y, signal) => {
+      try {
+        return await lookup(z, x, y, signal)
+      } catch (error) {
+        // The archive changed under the cache: PMTiles' own `getZxy` reloads and retries once.
+        if (!(error instanceof EtagMismatch)) throw error
+        await pmtiles.cache.invalidate(pmtiles.source)
+        return lookup(z, x, y, signal)
+      }
+    },
+  }
 }
 
 export interface ClassSourceOptions {
@@ -90,7 +141,7 @@ export function classArchiveUrl(baseUrl: string, { z, x, y }: TileId): string {
  */
 export function createClassSource(options: ClassSourceOptions = {}) {
   const baseUrl = options.baseUrl || DEFAULT_SLOPE_BASE_URL
-  const open = options.openArchive ?? ((url: string) => new PMTiles(url))
+  const open = options.openArchive ?? ((url: string) => pmtilesArchive(new PMTiles(url)))
   const archives = new Map<string, ClassArchive>()
   const absent = new Set<string>()
   const listeners = new Set<(event: CoverageEvent) => void>()
@@ -109,10 +160,19 @@ export function createClassSource(options: ClassSourceOptions = {}) {
     if (archives.get(url) === instance) archives.delete(url)
   }
 
-  async function read(tile: TileId, signal?: AbortSignal): Promise<ArrayBuffer | undefined> {
+  /**
+   * Runs `operation` on the archive that holds `tile`. A region with no archive (404 on its
+   * header) gives `missing` without calling it.
+   */
+  async function inArchive<T>(
+    tile: TileId,
+    signal: AbortSignal | undefined,
+    missing: T,
+    operation: (archive: ClassArchive) => Promise<T>,
+  ): Promise<T> {
     signal?.throwIfAborted()
     const url = classArchiveUrl(baseUrl, tile)
-    if (absent.has(url)) return undefined
+    if (absent.has(url)) return missing
     const instance = archive(url)
     try {
       try {
@@ -121,15 +181,23 @@ export function createClassSource(options: ClassSourceOptions = {}) {
         if (!isNotFound(error)) throw error
         absent.add(url)
         drop(url, instance)
-        return undefined
+        return missing
       }
-      return (await instance.getZxy(tile.z, tile.x, tile.y, signal))?.data
+      return await operation(instance)
     } catch (error) {
       signal?.throwIfAborted()
       drop(url, instance)
       throw error
     }
   }
+
+  const read = (tile: TileId, signal?: AbortSignal) =>
+    inArchive<ArrayBuffer | undefined>(tile, signal, undefined, async (a) => {
+      return (await a.getZxy(tile.z, tile.x, tile.y, signal))?.data
+    })
+
+  const exists = (tile: TileId, signal?: AbortSignal) =>
+    inArchive(tile, signal, false, (a) => a.hasZxy(tile.z, tile.x, tile.y, signal))
 
   const emit = (event: CoverageEvent) => {
     for (const listener of listeners) {
@@ -149,17 +217,32 @@ export function createClassSource(options: ClassSourceOptions = {}) {
     return result
   }
 
+  async function lookupTile(tile: TileId, signal: AbortSignal): Promise<SlopeCoverage> {
+    const coverage = (await exists(tile, signal)) ? 'data' : 'no-data'
+    emit({ tile, coverage })
+    return coverage
+  }
+
+  interface Inflight<T> {
+    promise: Promise<T>
+    abort: AbortController
+    waiters: number
+  }
   /** Reads in flight, by archive tile: the layer and a coverage check never fetch one twice. */
-  const inflight = new Map<
-    string,
-    { promise: Promise<ClassTile>; abort: AbortController; waiters: number }
-  >()
+  const inflight = new Map<string, Inflight<ClassTile>>()
+  /** Directory lookups in flight, by archive tile. */
+  const lookups = new Map<string, Inflight<SlopeCoverage>>()
 
   /**
    * Joins the read of `tile` that is in flight, or starts it. The read is aborted only when every
    * caller that joined has aborted, so one caller leaving does not fail the others.
    */
-  function shared(tile: TileId, signal?: AbortSignal): Promise<ClassTile> {
+  function shared<T>(
+    inflight: Map<string, Inflight<T>>,
+    start: (tile: TileId, signal: AbortSignal) => Promise<T>,
+    tile: TileId,
+    signal?: AbortSignal,
+  ): Promise<T> {
     signal?.throwIfAborted()
     const key = `${tile.z}/${tile.x}/${tile.y}`
     let entry = inflight.get(key)
@@ -168,7 +251,7 @@ export function createClassSource(options: ClassSourceOptions = {}) {
       const created = {
         abort,
         waiters: 0,
-        promise: fetchTile(tile, abort.signal).finally(() => {
+        promise: start(tile, abort.signal).finally(() => {
           if (inflight.get(key) === created) inflight.delete(key)
         }),
       }
@@ -179,7 +262,7 @@ export function createClassSource(options: ClassSourceOptions = {}) {
     }
     const joined = entry
     joined.waiters++
-    return new Promise<ClassTile>((resolve, reject) => {
+    return new Promise<T>((resolve, reject) => {
       const leave = () => {
         if (--joined.waiters === 0) {
           if (inflight.get(key) === joined) inflight.delete(key)
@@ -212,11 +295,25 @@ export function createClassSource(options: ClassSourceOptions = {}) {
    */
   async function getClassTile(requested: TileId, signal?: AbortSignal): Promise<ClassTile> {
     assertInPyramid(requested.z)
-    return shared(archiveTile(requested), signal)
+    return shared(inflight, fetchTile, archiveTile(requested), signal)
+  }
+
+  /**
+   * Whether the archives have the class tile that covers `requested`, read from the PMTiles
+   * directories only: no tile bytes are downloaded. Same coverage events, sharing and failure
+   * rules as `getClassTile`; a tile the layer is already reading is joined, not looked up.
+   */
+  async function hasClassTile(requested: TileId, signal?: AbortSignal): Promise<SlopeCoverage> {
+    assertInPyramid(requested.z)
+    const tile = archiveTile(requested)
+    const reading = inflight.get(`${tile.z}/${tile.x}/${tile.y}`)
+    if (reading) return (await shared(inflight, fetchTile, tile, signal)).coverage
+    return shared(lookups, lookupTile, tile, signal)
   }
 
   return {
     getClassTile,
+    hasClassTile,
     /**
      * Bytes for the `ubac-slope://z/x/y` protocol. `no-data` gives an empty buffer, which
      * MapLibre draws as a loaded, fully transparent tile, so no parent tile shows through.

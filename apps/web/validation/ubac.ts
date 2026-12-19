@@ -1,5 +1,6 @@
 import { chromium } from '@playwright/test'
-import { browserDemDeps, MAPTERHORN_PLANET } from '@ubac/map-engine'
+import { MAPTERHORN_PLANET } from '@ubac/map-engine'
+import { PMTiles } from 'pmtiles'
 import type { DemData } from '../../../packages/map-engine/src/slope/dem-source'
 import { createPointReader } from '../../../packages/map-engine/src/slope/point'
 
@@ -8,6 +9,15 @@ const regional = (z: number, x: number, y: number) =>
   `https://download.mapterhorn.com/6-${x >> (z - 6)}-${y >> (z - 6)}.pmtiles`
 
 type TileId = { z: number; x: number; y: number }
+
+/** Raw DEM tile bytes of one PMTiles archive, read over range requests as the app reads them. */
+export function archiveDeps(url: string) {
+  const archive = new PMTiles(url)
+  return {
+    getTile: async ({ z, x, y }: TileId, signal?: AbortSignal) =>
+      (await archive.getZxy(z, x, y, signal))?.data,
+  }
+}
 
 /** Raw tile bytes as the DEM source the point reader takes: every tile counts as its own data. */
 export function rawDem(getTile: (tile: TileId) => Promise<ArrayBuffer | undefined>) {
@@ -65,13 +75,13 @@ export async function openUbac(): Promise<Ubac> {
     }
   }
   const stats = new Map<number, { tiles: number; bytes: number }>()
-  const planet = browserDemDeps(MAPTERHORN_PLANET)
-  const archives = new Map<string, ReturnType<typeof browserDemDeps>>()
+  const planet = archiveDeps(MAPTERHORN_PLANET)
+  const archives = new Map<string, ReturnType<typeof archiveDeps>>()
   const getTile = async (tile: { z: number; x: number; y: number }) => {
     let deps = planet
     if (tile.z > 12) {
       const url = regional(tile.z, tile.x, tile.y)
-      deps = archives.get(url) ?? browserDemDeps(url)
+      deps = archives.get(url) ?? archiveDeps(url)
       archives.set(url, deps)
     }
     const data = await deps.getTile(tile)

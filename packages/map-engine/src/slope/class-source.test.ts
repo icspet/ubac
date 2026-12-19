@@ -8,6 +8,7 @@ import {
   createClassSource,
   DEFAULT_SLOPE_BASE_URL,
   parseClassUrl,
+  pmtilesArchive,
 } from './class-source'
 
 const ANETO = { z: 13, x: 4110, y: 3021 }
@@ -22,6 +23,10 @@ function fakeArchive(tiles: Record<string, ArrayBuffer> = {}) {
       signal?.throwIfAborted()
       const data = tiles[`${z}/${x}/${y}`]
       return data ? { data } : undefined
+    }),
+    hasZxy: vi.fn(async (z: number, x: number, y: number, signal?: AbortSignal) => {
+      signal?.throwIfAborted()
+      return `${z}/${x}/${y}` in tiles
     }),
   }
   return archive satisfies ClassArchive
@@ -252,6 +257,100 @@ describe('createClassSource', () => {
     await source.load('ubac-slope://13/4110/3021')
     expect(seen).toHaveLength(1)
   })
+
+  describe('hasClassTile', () => {
+    it('answers from the directory and never reads the tile', async () => {
+      const archive = fakeArchive({ '13/4110/3021': new ArrayBuffer(4) })
+      const { source, events } = sourceWith({ [ARCHIVE]: archive })
+      expect(await source.hasClassTile(ANETO)).toBe('data')
+      expect(await source.hasClassTile({ z: 13, x: 4111, y: 3021 })).toBe('no-data')
+      expect(archive.getZxy).not.toHaveBeenCalled()
+      expect(events.map((e) => e.coverage)).toEqual(['data', 'no-data'])
+    })
+
+    it('asks for the z13 parent above z13 and rejects below Zp', async () => {
+      const archive = fakeArchive({ '13/4110/3021': new ArrayBuffer(4) })
+      const { source } = sourceWith({ [ARCHIVE]: archive })
+      expect(await source.hasClassTile({ z: 15, x: 4110 * 4 + 3, y: 3021 * 4 + 1 })).toBe('data')
+      expect(archive.hasZxy).toHaveBeenCalledWith(13, 4110, 3021, expect.anything())
+      await expect(source.hasClassTile({ z: 5, x: 16, y: 11 })).rejects.toThrow(/below/)
+    })
+
+    it('says no-data for a region with no archive, without asking again', async () => {
+      const archive = fakeArchive()
+      archive.getHeader.mockRejectedValue(new Error('Bad response code: 404'))
+      const { source } = sourceWith({ [ARCHIVE]: archive })
+      expect(await source.hasClassTile(ANETO)).toBe('no-data')
+      expect(await source.hasClassTile(ANETO)).toBe('no-data')
+      expect(archive.getHeader).toHaveBeenCalledTimes(1)
+    })
+
+    it('rejects on a failed read and opens the archive afresh', async () => {
+      const archive = fakeArchive({ '13/4110/3021': new ArrayBuffer(4) })
+      archive.hasZxy.mockRejectedValueOnce(new Error('network'))
+      const { source, opened, events } = sourceWith({ [ARCHIVE]: archive })
+      await expect(source.hasClassTile(ANETO)).rejects.toThrow('network')
+      expect(events).toEqual([])
+      expect(await source.hasClassTile(ANETO)).toBe('data')
+      expect(opened).toEqual([ARCHIVE, ARCHIVE])
+    })
+
+    it('shares one lookup between callers, and joins a tile read already in flight', async () => {
+      let release: () => void = () => {}
+      const gate = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      const archive = fakeArchive({ '13/4110/3021': new ArrayBuffer(4) })
+      archive.hasZxy.mockImplementation(async () => {
+        await gate
+        return true
+      })
+      const { source } = sourceWith({ [ARCHIVE]: archive })
+      const a = source.hasClassTile(ANETO)
+      const b = source.hasClassTile({ z: 14, x: 8220, y: 6042 })
+      release()
+      expect(await Promise.all([a, b])).toEqual(['data', 'data'])
+      expect(archive.hasZxy).toHaveBeenCalledTimes(1)
+
+      const loaded = fakeArchive({ '13/4110/3021': new ArrayBuffer(4) })
+      let free: () => void = () => {}
+      const hold = new Promise<void>((resolve) => {
+        free = resolve
+      })
+      const original = loaded.getZxy.getMockImplementation()
+      loaded.getZxy.mockImplementation(async (...args) => {
+        await hold
+        return original?.(...args)
+      })
+      const joined = sourceWith({ [ARCHIVE]: loaded }).source
+      const layer = joined.load('ubac-slope://13/4110/3021')
+      const check = joined.hasClassTile(ANETO)
+      free()
+      await layer
+      expect(await check).toBe('data')
+      expect(loaded.hasZxy).not.toHaveBeenCalled()
+    })
+
+    it('does not fail the other caller when one aborts', async () => {
+      let release: () => void = () => {}
+      const gate = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      const archive = fakeArchive()
+      archive.hasZxy.mockImplementation(async () => {
+        await gate
+        return true
+      })
+      const { source } = sourceWith({ [ARCHIVE]: archive })
+      const controller = new AbortController()
+      const aborted = source.hasClassTile(ANETO, controller.signal)
+      const waiting = source.hasClassTile(ANETO)
+      controller.abort()
+      await expect(aborted).rejects.toThrow()
+      release()
+      expect(await waiting).toBe('data')
+    })
+  })
 })
 
 describe('createClassSource on the committed fixture archive', () => {
@@ -264,8 +363,7 @@ describe('createClassSource on the committed fixture archive', () => {
       data: file.buffer.slice(file.byteOffset + offset, file.byteOffset + offset + length),
     }),
   }
-  const fixture = () =>
-    sourceWith({ [ARCHIVE]: new PMTiles(fileSource) as unknown as ClassArchive })
+  const fixture = () => sourceWith({ [ARCHIVE]: pmtilesArchive(new PMTiles(fileSource)) })
 
   it('reads the Aneto tile as a PNG and the flat Tarbes tile as data', async () => {
     const { source, events } = fixture()
@@ -286,6 +384,25 @@ describe('createClassSource on the committed fixture archive', () => {
     expect((await source.getClassTile({ z: 13, x: 4112, y: 3021 })).coverage).toBe('no-data')
   })
 
+  it('looks a tile up in the directory without fetching any tile bytes', async () => {
+    const ranges: [number, number][] = []
+    const spy: Source = {
+      getKey: () => 'spy',
+      getBytes: async (offset, length, ...rest) => {
+        ranges.push([offset, length])
+        return fileSource.getBytes(offset, length, ...rest)
+      },
+    }
+    const archive = new PMTiles(spy)
+    const { source } = sourceWith({ [ARCHIVE]: pmtilesArchive(archive) })
+    expect(await source.hasClassTile(ANETO)).toBe('data')
+    expect(await source.hasClassTile({ z: 13, x: 4112, y: 3021 })).toBe('no-data')
+    expect(await source.hasClassTile({ z: 14, x: 8221, y: 6043 })).toBe('data')
+    const { tileDataOffset } = await archive.getHeader()
+    expect(ranges.length).toBeGreaterThan(0)
+    expect(ranges.filter(([offset]) => offset >= tileDataOffset)).toEqual([])
+  })
+
   it('reads a z14 tile over the Aneto as data', async () => {
     const { source } = fixture()
     expect((await source.getClassTile({ z: 14, x: 8221, y: 6043 })).coverage).toBe('data')
@@ -296,7 +413,7 @@ describe('createClassSource over HTTP with PMTiles', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   const httpSource = () =>
-    sourceWith({ [ARCHIVE]: new PMTiles(`http://localhost${ARCHIVE}`) as unknown as ClassArchive })
+    sourceWith({ [ARCHIVE]: pmtilesArchive(new PMTiles(`http://localhost${ARCHIVE}`)) })
 
   it('recognises the 404 PMTiles reports for a missing archive', async () => {
     vi.stubGlobal(

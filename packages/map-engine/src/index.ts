@@ -16,7 +16,6 @@ export {
   type PointReading,
   READOUT_ZOOM,
 } from './slope/point'
-export { browserDemDeps } from './slope/protocol'
 export { SLOPE_MIN_ZOOM, SLOPE_PYRAMID_ZOOM } from './slope/zooms'
 export { DEM_ATTRIBUTION, demSource, MAPTERHORN_PLANET } from './sources'
 export { baseStyle, HILLSHADE_SOURCE, type StyleOptions, TERRAIN_SOURCE } from './style'
