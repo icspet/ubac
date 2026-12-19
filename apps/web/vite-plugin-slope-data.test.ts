@@ -1,6 +1,43 @@
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { archivePath, parseRange } from './vite-plugin-slope-data'
+import { archivePath, basemapData, parseRange, slopeData } from './vite-plugin-slope-data'
+
+describe('archivePath with another prefix', () => {
+  const dir = resolve('basemap-dir')
+
+  it('maps a /basemap-data/ URL to a file in its folder', () => {
+    expect(archivePath(dir, '/basemap-data/basemap.pmtiles', '/basemap-data/')).toBe(
+      join(dir, 'basemap.pmtiles'),
+    )
+    expect(archivePath(dir, '/basemap-data/ubac-muntanya.pmtiles?v=2', '/basemap-data/')).toBe(
+      join(dir, 'ubac-muntanya.pmtiles'),
+    )
+  })
+
+  it('does not serve a URL of the other prefix', () => {
+    expect(archivePath(dir, '/slope-data/basemap.pmtiles', '/basemap-data/')).toBeNull()
+    expect(archivePath(dir, '/basemap-data/basemap.pmtiles')).toBeNull()
+  })
+
+  it('applies the same refusals as for the slope archives', () => {
+    for (const url of [
+      '/basemap-data/',
+      '/basemap-data/basemap-manifest.json',
+      '/basemap-data/work/basemap.pmtiles',
+      '/basemap-data/..%2fbasemap.pmtiles',
+      '/basemap-data/..%5cbasemap.pmtiles',
+      '/basemap-data/.hidden.pmtiles',
+    ]) {
+      expect(archivePath(dir, url, '/basemap-data/'), url).toBeNull()
+    }
+  })
+})
+
+describe('the two registered plugins', () => {
+  it('have different names, so Vite accepts both', () => {
+    expect(slopeData().name).not.toBe(basemapData().name)
+  })
+})
 
 describe('parseRange', () => {
   const size = 1000

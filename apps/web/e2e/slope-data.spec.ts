@@ -15,42 +15,49 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
 import { createServer, preview } from 'vite'
-import { slopeData } from '../vite-plugin-slope-data'
+import { basemapData, slopeData } from '../vite-plugin-slope-data'
 
-// The served folder: playwright.config.ts points UBAC_SLOPE_DIR here.
-const fixtureDir = fileURLToPath(new URL('./fixtures/slope', import.meta.url))
-const fixtureArchive = existsSync(fixtureDir)
-  ? readdirSync(fixtureDir).find((name) => name.endsWith('.pmtiles'))
-  : undefined
+// The served folders: playwright.config.ts points UBAC_SLOPE_DIR and UBAC_BASEMAP_DIR here.
+const TARGETS = [
+  { prefix: '/slope-data/', fixtures: './fixtures/slope', archive: 'slope-6-1-2.pmtiles' },
+  { prefix: '/basemap-data/', fixtures: './fixtures/basemap', archive: 'basemap.pmtiles' },
+] as const
 
-test.describe('slope data on the preview server', () => {
-  test('answers 404 for a missing archive', async ({ request }) => {
-    const response = await request.get('/slope-data/slope-6-0-0.pmtiles')
-    expect(response.status()).toBe(404)
-  })
+for (const { prefix, fixtures } of TARGETS) {
+  const fixtureDir = fileURLToPath(new URL(fixtures, import.meta.url))
+  const fixtureArchive = existsSync(fixtureDir)
+    ? readdirSync(fixtureDir).find((name) => name.endsWith('.pmtiles'))
+    : undefined
 
-  test('serves nothing outside the folder or that is not an archive', async ({ request }) => {
-    for (const path of [
-      '/slope-data/..%2fpackage.json',
-      '/slope-data/%2e%2e%2fvite.config.ts',
-      '/slope-data/..%5cpackage.json',
-      '/slope-data/manifest.json',
-    ]) {
-      const response = await request.get(path)
-      expect(response.status(), path).toBe(404)
-    }
-  })
-
-  test('answers a range request on the fixture archive with 206', async ({ request }) => {
-    test.skip(!fixtureArchive, 'the fixture archive (T027) is not in this checkout')
-    const response = await request.get(`/slope-data/${fixtureArchive}`, {
-      headers: { Range: 'bytes=0-6' },
+  test.describe(`${prefix} on the preview server`, () => {
+    test('answers 404 for a missing archive', async ({ request }) => {
+      const response = await request.get(`${prefix}missing-0-0.pmtiles`)
+      expect(response.status()).toBe(404)
     })
-    expect(response.status()).toBe(206)
-    // Every PMTiles v3 archive starts with this magic number.
-    expect((await response.body()).toString('latin1')).toBe('PMTiles')
+
+    test('serves nothing outside the folder or that is not an archive', async ({ request }) => {
+      for (const path of [
+        `${prefix}..%2fpackage.json`,
+        `${prefix}%2e%2e%2fvite.config.ts`,
+        `${prefix}..%5cpackage.json`,
+        `${prefix}manifest.json`,
+      ]) {
+        const response = await request.get(path)
+        expect(response.status(), path).toBe(404)
+      }
+    })
+
+    test('answers a range request on the fixture archive with 206', async ({ request }) => {
+      test.skip(!fixtureArchive, `no fixture archive in ${fixtures} in this checkout`)
+      const response = await request.get(`${prefix}${fixtureArchive}`, {
+        headers: { Range: 'bytes=0-6' },
+      })
+      expect(response.status()).toBe(206)
+      // Every PMTiles v3 archive starts with this magic number.
+      expect((await response.body()).toString('latin1')).toBe('PMTiles')
+    })
   })
-})
+}
 
 /** Whether this process still holds `path` open: the dev and preview servers below run in it. */
 function heldOpen(path: string, spare: string): boolean {
@@ -75,27 +82,33 @@ function heldOpen(path: string, spare: string): boolean {
 
 // A tiny archive generated here, so these checks do not depend on the fixture.
 for (const mode of ['dev', 'preview'] as const) {
-  test.describe(`slope data on the ${mode} server`, () => {
+  test.describe(`archive data on the ${mode} server`, () => {
     test.skip(({ isMobile }) => isMobile, 'server checks, no need to run them per device')
 
     const bytes = Uint8Array.from({ length: 1000 }, (_, i) => i % 251)
     let root: string
-    let dir: string
+    const dirs: Record<string, string> = {}
     let baseUrl: string
     let close: () => Promise<void>
 
     test.beforeAll(async () => {
-      // root/slope is served; root/outside.pmtiles must stay out of reach.
-      root = mkdtempSync(join(tmpdir(), 'ubac-slope-'))
-      dir = join(root, 'slope')
-      mkdirSync(dir)
-      writeFileSync(join(dir, 'slope-6-1-2.pmtiles'), bytes)
+      // root/slope and root/basemap are served; root/outside.pmtiles must stay out of reach.
+      root = mkdtempSync(join(tmpdir(), 'ubac-data-'))
+      for (const { prefix, archive } of TARGETS) {
+        const dir = join(root, prefix.replaceAll('/', ''))
+        mkdirSync(dir)
+        writeFileSync(join(dir, archive), bytes)
+        dirs[prefix] = dir
+      }
       writeFileSync(join(root, 'outside.pmtiles'), 'outside')
       const config = {
         configFile: false as const,
-        root: dir,
+        root,
         logLevel: 'silent' as const,
-        plugins: [slopeData({ dir })],
+        plugins: [
+          slopeData({ dir: dirs['/slope-data/'] }),
+          basemapData({ dir: dirs['/basemap-data/'] }),
+        ],
       }
       if (mode === 'dev') {
         const server = await createServer({ ...config, server: { port: 0, ws: false } })
@@ -114,83 +127,89 @@ for (const mode of ['dev', 'preview'] as const) {
       rmSync(root, { recursive: true, force: true })
     })
 
-    test('answers a range request with 206 and the right bytes', async ({ request }) => {
-      const response = await request.get(`${baseUrl}/slope-data/slope-6-1-2.pmtiles`, {
-        headers: { Range: 'bytes=10-19' },
+    for (const { prefix, archive } of TARGETS) {
+      test(`${prefix}: answers a range request with 206 and the right bytes`, async ({
+        request,
+      }) => {
+        const response = await request.get(`${baseUrl}${prefix}${archive}`, {
+          headers: { Range: 'bytes=10-19' },
+        })
+        expect(response.status()).toBe(206)
+        expect(response.headers()['content-range']).toBe('bytes 10-19/1000')
+        expect(response.headers()['content-length']).toBe('10')
+        expect(response.headers()['accept-ranges']).toBe('bytes')
+        expect(response.headers().etag).toMatch(/^"[^"]+"$/)
+        expect(response.headers()['last-modified']).toBeTruthy()
+        expect([...(await response.body())]).toEqual([...bytes.subarray(10, 20)])
       })
-      expect(response.status()).toBe(206)
-      expect(response.headers()['content-range']).toBe('bytes 10-19/1000')
-      expect(response.headers()['content-length']).toBe('10')
-      expect(response.headers()['accept-ranges']).toBe('bytes')
-      expect(response.headers().etag).toMatch(/^"[^"]+"$/)
-      expect(response.headers()['last-modified']).toBeTruthy()
-      expect([...(await response.body())]).toEqual([...bytes.subarray(10, 20)])
-    })
 
-    test('clamps a range past the end, as the pmtiles client sends', async ({ request }) => {
-      const response = await request.get(`${baseUrl}/slope-data/slope-6-1-2.pmtiles`, {
-        headers: { Range: 'bytes=0-16383' },
+      test(`${prefix}: clamps a range past the end, as the pmtiles client sends`, async ({
+        request,
+      }) => {
+        const response = await request.get(`${baseUrl}${prefix}${archive}`, {
+          headers: { Range: 'bytes=0-16383' },
+        })
+        expect(response.status()).toBe(206)
+        expect(response.headers()['content-range']).toBe('bytes 0-999/1000')
+        expect((await response.body()).length).toBe(1000)
       })
-      expect(response.status()).toBe(206)
-      expect(response.headers()['content-range']).toBe('bytes 0-999/1000')
-      expect((await response.body()).length).toBe(1000)
-    })
 
-    test('answers 416 for a range that starts past the end', async ({ request }) => {
-      const response = await request.get(`${baseUrl}/slope-data/slope-6-1-2.pmtiles`, {
-        headers: { Range: 'bytes=1000-' },
+      test(`${prefix}: answers 416 for a range that starts past the end`, async ({ request }) => {
+        const response = await request.get(`${baseUrl}${prefix}${archive}`, {
+          headers: { Range: 'bytes=1000-' },
+        })
+        expect(response.status()).toBe(416)
+        expect(response.headers()['content-range']).toBe('bytes */1000')
       })
-      expect(response.status()).toBe(416)
-      expect(response.headers()['content-range']).toBe('bytes */1000')
-    })
 
-    test('sends the whole archive without a range', async ({ request }) => {
-      const response = await request.get(`${baseUrl}/slope-data/slope-6-1-2.pmtiles`)
-      expect(response.status()).toBe(200)
-      expect(response.headers()['accept-ranges']).toBe('bytes')
-      expect((await response.body()).length).toBe(1000)
-    })
-
-    test('answers HEAD with the length and no body', async ({ request }) => {
-      const response = await request.head(`${baseUrl}/slope-data/slope-6-1-2.pmtiles`, {
-        headers: { Range: 'bytes=10-19' },
+      test(`${prefix}: sends the whole archive without a range`, async ({ request }) => {
+        const response = await request.get(`${baseUrl}${prefix}${archive}`)
+        expect(response.status()).toBe(200)
+        expect(response.headers()['accept-ranges']).toBe('bytes')
+        expect((await response.body()).length).toBe(1000)
       })
-      expect(response.status()).toBe(206)
-      expect(response.headers()['content-length']).toBe('10')
-      expect((await response.body()).length).toBe(0)
-    })
 
-    test('closes the archive when the client aborts mid-body', async () => {
-      // Large enough that the body is still streaming when the client goes away.
-      const archive = join(dir, 'slope-6-9-9.pmtiles')
-      writeFileSync(archive, Buffer.alloc(32 * 1024 * 1024))
-      await new Promise<void>((done, fail) => {
-        const req = get(`${baseUrl}/slope-data/slope-6-9-9.pmtiles`, (res) => {
-          res.once('data', () => {
-            req.destroy()
-            done()
+      test(`${prefix}: answers HEAD with the length and no body`, async ({ request }) => {
+        const response = await request.head(`${baseUrl}${prefix}${archive}`, {
+          headers: { Range: 'bytes=10-19' },
+        })
+        expect(response.status()).toBe(206)
+        expect(response.headers()['content-length']).toBe('10')
+        expect((await response.body()).length).toBe(0)
+      })
+
+      test(`${prefix}: closes the archive when the client aborts mid-body`, async () => {
+        // Large enough that the body is still streaming when the client goes away.
+        const archive = join(dirs[prefix] as string, 'big.pmtiles')
+        writeFileSync(archive, Buffer.alloc(32 * 1024 * 1024))
+        await new Promise<void>((done, fail) => {
+          const req = get(`${baseUrl}${prefix}big.pmtiles`, (res) => {
+            res.once('data', () => {
+              req.destroy()
+              done()
+            })
+          })
+          req.on('error', (error) => {
+            if (!req.destroyed) fail(error)
           })
         })
-        req.on('error', (error) => {
-          if (!req.destroyed) fail(error)
-        })
+        const spare = join(root, 'spare.pmtiles')
+        await expect.poll(() => heldOpen(archive, spare), { timeout: 5_000 }).toBe(false)
       })
-      const spare = join(root, 'spare.pmtiles')
-      await expect.poll(() => heldOpen(archive, spare), { timeout: 5_000 }).toBe(false)
-    })
 
-    test('answers 404 for a missing archive and for a file outside the folder', async ({
-      request,
-    }) => {
-      for (const path of [
-        '/slope-data/slope-6-0-0.pmtiles',
-        '/slope-data/..%2foutside.pmtiles',
-        '/slope-data/%2e%2e%2foutside.pmtiles',
-        '/slope-data/..%5coutside.pmtiles',
-      ]) {
-        const response = await request.get(`${baseUrl}${path}`)
-        expect(response.status(), path).toBe(404)
-      }
-    })
+      test(`${prefix}: answers 404 for a missing archive and for a file outside the folder`, async ({
+        request,
+      }) => {
+        for (const path of [
+          `${prefix}missing-0-0.pmtiles`,
+          `${prefix}..%2foutside.pmtiles`,
+          `${prefix}%2e%2e%2foutside.pmtiles`,
+          `${prefix}..%5coutside.pmtiles`,
+        ]) {
+          const response = await request.get(`${baseUrl}${path}`)
+          expect(response.status(), path).toBe(404)
+        }
+      })
+    }
   })
 }
