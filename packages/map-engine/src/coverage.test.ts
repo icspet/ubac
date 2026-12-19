@@ -12,8 +12,10 @@ import {
   sourcesAt,
   tilePosition,
 } from './coverage'
+import { encodeTile, square } from './fixtures/encode-tile'
 
-const fixture = (name: string) => new Uint8Array(readFileSync(new URL(`./fixtures/${name}`, import.meta.url)))
+const fixture = (name: string) =>
+  new Uint8Array(readFileSync(new URL(`./fixtures/${name}`, import.meta.url)))
 const ANETO_TILE = fixture('coverage-aneto-14-8221-6043.mvt')
 const CHAMONIX_TILE = fixture('coverage-chamonix-14-8504-5833.mvt')
 const attribution = JSON.parse(
@@ -30,61 +32,6 @@ function centreOf(x: number, y: number): [number, number] {
 const ANETO = centreOf(8221, 6043)
 const CHAMONIX = centreOf(8504, 5833)
 
-// Minimal MVT writer, only to build tiles with holes and overlaps that the real fixtures lack.
-const varint = (n: number): number[] => {
-  const out: number[] = []
-  let v = n
-  while (v > 127) {
-    out.push((v % 128) | 128)
-    v = Math.floor(v / 128)
-  }
-  out.push(v)
-  return out
-}
-const field = (num: number, wire: number, body: number[]) => [...varint(num * 8 + wire), ...body]
-const bytesOf = (num: number, body: number[]) => field(num, 2, [...varint(body.length), ...body])
-const zig = (n: number) => (n << 1) ^ (n >> 31)
-const text = (s: string) => [...new TextEncoder().encode(s)]
-
-/** One layer `coverage` with `source` polygons; each polygon is a list of rings of [x, y]. */
-function encodeTile(features: { source: string; rings: [number, number][][] }[], extent = 4096) {
-  const layer: number[] = [...bytesOf(1, text('coverage'))]
-  const values = [...new Set(features.map((f) => f.source))]
-  for (const f of features) {
-    const geometry: number[] = []
-    for (const ring of f.rings) {
-      let [cx, cy] = ring[0] as [number, number]
-      geometry.push(...varint((1 << 3) | 1), ...varint(zig(cx)), ...varint(zig(cy)))
-      geometry.push(...varint(((ring.length - 1) << 3) | 2))
-      for (const [x, y] of ring.slice(1)) {
-        geometry.push(...varint(zig(x - cx)), ...varint(zig(y - cy)))
-        cx = x
-        cy = y
-      }
-      geometry.push(...varint((1 << 3) | 7))
-    }
-    const tags = [...varint(0), ...varint(values.indexOf(f.source))]
-    layer.push(
-      ...bytesOf(2, [
-        ...bytesOf(2, tags),
-        ...field(3, 0, varint(3)),
-        ...bytesOf(4, geometry),
-      ]),
-    )
-  }
-  layer.push(...bytesOf(3, text('source')))
-  for (const v of values) layer.push(...bytesOf(4, bytesOf(1, text(v))))
-  layer.push(...field(5, 0, varint(extent)), ...field(15, 0, varint(2)))
-  return new Uint8Array(bytesOf(3, layer))
-}
-
-const square = (x0: number, y0: number, x1: number, y1: number): [number, number][] => [
-  [x0, y0],
-  [x1, y0],
-  [x1, y1],
-  [x0, y1],
-]
-
 describe('tilePosition', () => {
   it('finds the z14 tile and the position inside it', () => {
     const p = tilePosition(...ANETO, COVERAGE_ZOOM)
@@ -95,20 +42,21 @@ describe('tilePosition', () => {
 })
 
 describe('parseCoverageTile', () => {
-  it('reads the sources of a real gzipped Mapterhorn tile', async () => {
+  it('reads the sources of a real Mapterhorn tile', async () => {
     const tile = await parseCoverageTile(ANETO_TILE)
     expect(tile.features.map((f) => f.source).sort()).toEqual(['es2a', 'es5a', 'es5c', 'glo30'])
     expect(tile.extent).toBeGreaterThan(0)
   })
 
-  it('reads an uncompressed tile as well', async () => {
-    const plain = new Uint8Array(await new Response(new Blob([ANETO_TILE]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())
-    const tile = await parseCoverageTile(plain)
+  it('reads a gzipped tile as well', async () => {
+    const tile = await parseCoverageTile(new Uint8Array(gzipSync(ANETO_TILE)))
     expect(tile.features).toHaveLength(4)
   })
 
   it('rejects bytes that are not a tile, naming the cause', async () => {
-    await expect(parseCoverageTile(new Uint8Array([0x1f, 0x8b, 1, 2, 3]))).rejects.toThrow(/coverage tile/i)
+    await expect(parseCoverageTile(new Uint8Array([0x1f, 0x8b, 1, 2, 3]))).rejects.toThrow(
+      /coverage tile/i,
+    )
   })
 })
 
@@ -200,7 +148,9 @@ describe('createViewSourceReader', () => {
   })
 
   it('says unknown when a covering source has no attribution entry', async () => {
-    const { read } = reader({ loadAttribution: async () => attribution.filter((s) => s.source !== 'es2a') })
+    const { read } = reader({
+      loadAttribution: async () => attribution.filter((s) => s.source !== 'es2a'),
+    })
     expect(await read(...ANETO)).toMatchObject({ status: 'unknown' })
   })
 
