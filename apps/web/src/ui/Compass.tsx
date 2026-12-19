@@ -27,7 +27,10 @@ export function Compass({ map }: Props) {
     const draw = () => {
       const bearing = map.getBearing()
       needle.current?.style.setProperty('transform', `rotate(${compassRotation(bearing)}deg)`)
-      button.current?.setAttribute('aria-label', compassLabel(bearing))
+      const label = compassLabel(bearing)
+      // Screen readers may announce every write, so only write when the name changes.
+      if (button.current && button.current.getAttribute('aria-label') !== label)
+        button.current.setAttribute('aria-label', label)
     }
     draw()
     map.on('rotate', draw)
@@ -38,7 +41,7 @@ export function Compass({ map }: Props) {
 
   const reset = () => {
     if (!map) return
-    // resetNorth keeps the pitch. Without an animation when the user asks for less motion.
+    // resetNorth keeps the pitch, and it does not animate when the user asks for less motion.
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     map.resetNorth(reduce ? { duration: 0 } : { duration: 250 })
   }

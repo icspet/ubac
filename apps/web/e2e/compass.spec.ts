@@ -103,7 +103,7 @@ test.describe('compass', () => {
     // Time it inside the page, from the click to the end of the move, so test-runner latency
     // does not count against the 1 s.
     await page.evaluate(() => {
-      const w = window as unknown as { c021?: number }
+      const w = window as unknown as { resetMs?: number }
       let t0 = 0
       document.querySelector('.compass')?.addEventListener(
         'click',
@@ -113,12 +113,14 @@ test.describe('compass', () => {
         { capture: true },
       )
       window.__ubacMap?.on('moveend', () => {
-        w.c021 = performance.now() - t0
+        w.resetMs = performance.now() - t0
       })
     })
     await compass.click()
-    await page.waitForFunction(() => (window as unknown as { c021?: number }).c021 !== undefined)
-    const took = await page.evaluate(() => (window as unknown as { c021: number }).c021)
+    await page.waitForFunction(
+      () => (window as unknown as { resetMs?: number }).resetMs !== undefined,
+    )
+    const took = await page.evaluate(() => (window as unknown as { resetMs: number }).resetMs)
     expect(took).toBeLessThanOrEqual(1000)
     expect((await camera(page)).bearing).toBe(0)
     const after = await camera(page)
