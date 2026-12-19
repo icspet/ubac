@@ -257,6 +257,14 @@ describe('header', () => {
     expect(h.tileDataOffset + (h.tileDataLength ?? 0)).toBe(bytes.length)
   })
 
+  it('writes vector tiles with gzip tile compression when asked (the label archives)', () => {
+    const h = header(
+      writePmtiles([tile(10, 1, 2, [1, 2, 3])], { tileType: 'mvt', tileCompression: 'gzip' }),
+    )
+    expect(h.tileType).toBe(TileType.Mvt)
+    expect(h.tileCompression).toBe(Compression.Gzip)
+  })
+
   it('derives bounds and centre from the tiles when none are given', () => {
     // Zoom 1 tile (0,0) is the north-west quarter of the world.
     const h = header(writePmtiles([tile(1, 0, 0, [1])]))

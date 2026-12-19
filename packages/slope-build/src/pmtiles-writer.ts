@@ -26,6 +26,10 @@ export interface PmtilesOptions {
   bounds?: { west: number; south: number; east: number; north: number }
   /** Default: the middle of the bounds at the minimum zoom. */
   center?: { lon: number; lat: number; zoom: number }
+  /** What the tiles are. Default `png`, the class tiles. */
+  tileType?: 'png' | 'mvt'
+  /** How the given tile bytes are compressed. Default `none`. */
+  tileCompression?: 'none' | 'gzip'
   /** Key that groups tiles with equal bytes. Default: sha-256. Tests pass a weak one to force a collision. */
   hash?: (data: Uint8Array) => string
 }
@@ -43,6 +47,7 @@ const ROOT_LIMIT = 16_384 - HEADER_BYTES
 const MAX_ZOOM = 26
 const COMPRESSION_NONE = 1
 const COMPRESSION_GZIP = 2
+const TILE_TYPE_MVT = 1
 const TILE_TYPE_PNG = 2
 const FIRST_LEAF_SIZE = 4096
 const LAT_LIMIT = 85.0511287798066
@@ -144,6 +149,9 @@ function buildDirectories(entries: Entry[]): { root: Uint8Array; leaves: Uint8Ar
   }
 }
 
+/** Same bytes in, same bytes out: the gzip a tile is stored with, as the directories get it. */
+export const gzipTile = gzip
+
 export function writePmtiles(
   tiles: Iterable<PmtilesTile>,
   options: PmtilesOptions = {},
@@ -226,8 +234,8 @@ export function writePmtiles(
   for (const [i, v] of u64.entries()) head.setBigUint64(8 + i * 8, BigInt(v), true)
   head.setUint8(96, 1)
   head.setUint8(97, COMPRESSION_GZIP)
-  head.setUint8(98, COMPRESSION_NONE)
-  head.setUint8(99, TILE_TYPE_PNG)
+  head.setUint8(98, options.tileCompression === 'gzip' ? COMPRESSION_GZIP : COMPRESSION_NONE)
+  head.setUint8(99, options.tileType === 'mvt' ? TILE_TYPE_MVT : TILE_TYPE_PNG)
   head.setUint8(100, minZoom)
   head.setUint8(101, maxZoom)
   const e7 = (degrees: number) => Math.round(degrees * 1e7)

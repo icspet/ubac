@@ -9,7 +9,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { PBF_ROUTES, PLANETILER_VERSION, planetilerArgs, schemaText } from './muntanya'
@@ -54,27 +54,28 @@ async function main() {
     fileURLToPath(new URL('../ubac-muntanya.yml', import.meta.url)),
     'utf8',
   )
-  writeFileSync(schemaPath, schemaText(PBF_ROUTES[region], join(dir, 'sources'), schema))
+  writeFileSync(schemaPath, schemaText(PBF_ROUTES[region], 'sources', schema))
 
   const final = join(dir, `ubac-muntanya-${region}.pmtiles`)
   // Planetiler writes here; the rename at the end means a failed run leaves the old archive.
   const building = join(work, 'building.pmtiles')
+  // Paths are relative to the data folder (the child runs there): Planetiler reads "C:/..." as a URL.
   const args = [
     `-Xmx${values.heap}`,
     '-jar',
     jar,
     ...planetilerArgs({
-      schemaPath,
-      output: building,
+      schemaPath: relative(dir, schemaPath),
+      output: relative(dir, building),
       bbox: REGIONS[region].bbox,
-      tmpDir: join(work, 'tmp'),
+      tmpDir: relative(dir, join(work, 'tmp')),
       layerStats: values.layerstats,
     }),
   ]
   console.log(`java ${args.join(' ')}`)
   const started = Date.now()
   const code = await new Promise<number | null>((resolve, reject) => {
-    const child = spawn('java', args, { stdio: 'inherit' })
+    const child = spawn('java', args, { stdio: 'inherit', cwd: dir })
     child.on('error', (error) =>
       reject(new Error(`Cannot run java (Java 25 or later must be on the PATH): ${error.message}`)),
     )
