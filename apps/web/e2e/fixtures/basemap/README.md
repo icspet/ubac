@@ -4,6 +4,13 @@ Small cuts of the real label archives, so CI and the e2e never read the data fol
 FR-009). They are vector tiles (gzip), written by `pnpm basemap:fixture`. Each file is under
 500000 bytes; `packages/basemap-build/src/fixture-committed.test.ts` fails above that.
 
+## Attribution
+
+Contains data from OpenStreetMap, ODbL 1.0 (https://www.openstreetmap.org/copyright), © OpenStreetMap
+contributors. `basemap.pmtiles` is cut from the Protomaps basemap build (https://protomaps.com), whose
+tiles are OpenStreetMap data under the same licence. `ubac-muntanya.pmtiles` is built by Ubac from
+OpenStreetMap with Planetiler.
+
 ## What is inside
 
 The tile of each peak at z10 and z12 (Aneto, Pica d'Estats), the tile of Dufourspitze at z10
@@ -27,3 +34,6 @@ pnpm basemap:fixture
 
 `pnpm basemap:fixture` reads `UBAC_BASEMAP_DIR` (default `~/ubac-data/basemap`), makes no network
 request, and gives the same bytes from the same sources.
+
+Run it only when the schema or the source changes. Each run that changes the bytes adds about 1 MB to
+the git history for good.

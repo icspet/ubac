@@ -1,4 +1,20 @@
 import { describe, expect, it } from 'vitest'
+import { gzipTile, writePmtiles } from '../../slope-build/src/pmtiles-writer'
+
+describe('writing a fixture archive', () => {
+  it('gives the same bytes on two runs from the same tiles', () => {
+    const write = () =>
+      writePmtiles(
+        [
+          { z: 10, x: 513, y: 757, data: gzipTile(Uint8Array.from([1, 2, 3, 4])) },
+          { z: 12, x: 2054, y: 3029, data: gzipTile(Uint8Array.from([5, 6, 7])) },
+        ],
+        { tileType: 'mvt', tileCompression: 'gzip', metadata: { a: 1 } },
+      )
+    expect(Buffer.from(write()).equals(Buffer.from(write()))).toBe(true)
+  })
+})
+
 import {
   checkFixtureSize,
   FIXTURE_MAX_BYTES,

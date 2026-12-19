@@ -47,6 +47,11 @@ UBAC_BASEMAP_DIR=/una/altra/carpeta pnpm dev
 
 El client llegeix els arxius de `VITE_BASEMAP_BASE_URL` (per defecte `/basemap-data/`).
 
+Fonts i llicència: els arxius de noms contenen dades d'OpenStreetMap (ODbL 1.0, © OpenStreetMap
+contributors, https://www.openstreetmap.org/copyright). `basemap.pmtiles` ve del mapa base de Protomaps
+(https://protomaps.com) i `ubac-muntanya-<regió>.pmtiles` el construïm nosaltres amb Planetiler. Els arxius
+de prova comesos a `apps/web/e2e/fixtures/basemap/` en porten l'atribució al seu README.
+
 Per construir-los calen eines que no són al repositori: el CLI `pmtiles` de Protomaps (variable
 `PMTILES_BIN` si no és al PATH) per a l'extracte, i Java 25 o posterior amb `planetiler.jar` 0.11
 (variable `PLANETILER_JAR`, per defecte `<carpeta>/tools/planetiler.jar`) per a la capa de muntanya.

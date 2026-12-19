@@ -63,4 +63,12 @@ describe('committed label fixtures', () => {
     expect(readme).toMatch(/20261218/)
     expect(readme).toMatch(/Planetiler 0\.11/)
   })
+
+  it('credits OpenStreetMap (ODbL 1.0) and Protomaps in the README (constitution VI)', () => {
+    const readme = readFileSync(path('README.md'), 'utf8')
+    expect(readme).toContain('Contains data from OpenStreetMap, ODbL 1.0')
+    expect(readme).toContain('https://www.openstreetmap.org/copyright')
+    expect(readme).toMatch(/Protomaps/)
+    expect(readme).toMatch(/only when the schema or the source changes/)
+  })
 })
