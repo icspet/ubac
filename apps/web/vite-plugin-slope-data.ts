@@ -5,7 +5,6 @@ import { join, resolve } from 'node:path'
 import { pipeline } from 'node:stream'
 import type { Plugin } from 'vite'
 
-const PREFIX = '/slope-data/'
 // Archives sit directly in the folder; no slashes, no leading dot, nothing else gets served.
 const ARCHIVE_NAME = /^[A-Za-z0-9_-][A-Za-z0-9._-]*\.pmtiles$/
 
@@ -39,13 +38,13 @@ export function parseRange(
   return { start, end: Math.min(end, size - 1) }
 }
 
-/** The file a `/slope-data/<name>.pmtiles` URL points to inside `dir`, or null. */
-export function archivePath(dir: string, url: string): string | null {
+/** The file a `<prefix><name>.pmtiles` URL points to inside `dir`, or null. */
+export function archivePath(dir: string, url: string, prefix = '/slope-data/'): string | null {
   const path = url.split('?', 1)[0] ?? ''
-  if (!path.startsWith(PREFIX)) return null
+  if (!path.startsWith(prefix)) return null
   let name: string
   try {
-    name = decodeURIComponent(path.slice(PREFIX.length))
+    name = decodeURIComponent(path.slice(prefix.length))
   } catch {
     return null
   }
@@ -57,10 +56,10 @@ function send(res: ServerResponse, status: number, headers: Record<string, strin
   res.end()
 }
 
-async function serve(dir: string, req: IncomingMessage, res: ServerResponse) {
+async function serve(dir: string, prefix: string, req: IncomingMessage, res: ServerResponse) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { Allow: 'GET, HEAD' })
 
-  const file = archivePath(dir, req.url ?? '')
+  const file = archivePath(dir, req.url ?? '', prefix)
   // One handle for stat and stream, so a rebuild between the two cannot mix two archives.
   let handle: FileHandle
   try {
@@ -108,23 +107,34 @@ async function serve(dir: string, req: IncomingMessage, res: ServerResponse) {
   }
 }
 
+export interface ArchiveDataOptions {
+  /** Plugin name, unique in a Vite config. */
+  name: string
+  /** URL prefix with both slashes, for example `/slope-data/`. */
+  prefix: string
+  /** Folder to serve. Unset means the environment variable, then `defaultDir`. */
+  dir?: string
+  /** Environment variable that names the folder. */
+  envVar: string
+  defaultDir: string
+}
+
 /**
- * Serves the slope archives in `dir` at `/slope-data/` with range requests, in `vite` and
- * `vite preview`. `dir` defaults to `UBAC_SLOPE_DIR`, then `~/ubac-data/slope` (as the build).
+ * Serves the `*.pmtiles` files of a folder at `prefix` with range requests, in `vite` and
+ * `vite preview`. Used twice: the slope archives and the label archives.
  */
-export function slopeData(options: { dir?: string } = {}): Plugin {
-  const dir = resolve(
-    options.dir ?? (process.env.UBAC_SLOPE_DIR || join(homedir(), 'ubac-data', 'slope')),
-  )
+export function archiveData(options: ArchiveDataOptions): Plugin {
+  const { prefix } = options
+  const dir = resolve(options.dir ?? (process.env[options.envVar] || options.defaultDir))
   const handler = (req: IncomingMessage, res: ServerResponse, next: () => void) => {
-    if (!req.url?.startsWith(PREFIX)) return next()
-    serve(dir, req, res).catch(() => {
+    if (!req.url?.startsWith(prefix)) return next()
+    serve(dir, prefix, req, res).catch(() => {
       if (res.headersSent) res.destroy()
       else send(res, 500)
     })
   }
   return {
-    name: 'ubac-slope-data',
+    name: options.name,
     // Added directly, not returned, so it runs before Vite's own static and SPA fallback.
     configureServer(server) {
       server.middlewares.use(handler)
@@ -133,4 +143,29 @@ export function slopeData(options: { dir?: string } = {}): Plugin {
       server.middlewares.use(handler)
     },
   }
+}
+
+/** The slope archives at `/slope-data/`, from `UBAC_SLOPE_DIR` (default `~/ubac-data/slope`). */
+export function slopeData(options: { dir?: string } = {}): Plugin {
+  return archiveData({
+    name: 'ubac-slope-data',
+    prefix: '/slope-data/',
+    envVar: 'UBAC_SLOPE_DIR',
+    defaultDir: join(homedir(), 'ubac-data', 'slope'),
+    ...options,
+  })
+}
+
+/**
+ * The label archives (`basemap.pmtiles`, `ubac-muntanya-<region>.pmtiles`) at `/basemap-data/`,
+ * from `UBAC_BASEMAP_DIR` (default `~/ubac-data/basemap`, where `pnpm basemap:*` writes them).
+ */
+export function basemapData(options: { dir?: string } = {}): Plugin {
+  return archiveData({
+    name: 'ubac-basemap-data',
+    prefix: '/basemap-data/',
+    envVar: 'UBAC_BASEMAP_DIR',
+    defaultDir: join(homedir(), 'ubac-data', 'basemap'),
+    ...options,
+  })
 }

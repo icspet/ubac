@@ -5,13 +5,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { parseArgs } from 'node:util'
-import {
-  buildUrl,
-  extractArgs,
-  extractManifest,
-  PROTOMAPS_BUILD,
-  regionPolygon,
-} from './extract'
+import { buildUrl, extractArgs, extractManifest, PROTOMAPS_BUILD, regionPolygon } from './extract'
 import { isRegion, REGIONS, type RegionName } from './regions'
 
 const USAGE = `Usage: pnpm basemap:extract [--region pyrenees,alps] [--build ${PROTOMAPS_BUILD}]

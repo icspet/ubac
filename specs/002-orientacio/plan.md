@@ -15,7 +15,7 @@ Tres peces independents, cada una amb les seves tasques:
 ## Technical Context
 
 **Language/Version**: TypeScript 5.9 (strict), React 19; construcció de dades amb eines fora de línia (Planetiler, CLI `pmtiles`), sense codi nou al client per a elles
-**Primary Dependencies**: maplibre-gl 6 i pmtiles 4 (ja hi són). Cap dependència nova al client. Eines noves només al portàtil de construcció: Planetiler 0.11 (Java 21 o la imatge Docker `ghcr.io/onthegomap/planetiler`) i el CLI `pmtiles` de Protomaps (un binari de Go)
+**Primary Dependencies**: maplibre-gl 6 i pmtiles 4 (ja hi són). Cap dependència nova al client. Eines noves només al portàtil de construcció: Planetiler 0.11 (Java 25 o posterior) i el CLI `pmtiles` de Protomaps (un binari de Go)
 **Storage**: `basemap.pmtiles` i `ubac-muntanya.pmtiles` a `UBAC_BASEMAP_DIR` (local) i R2 (desplegament); glifs PBF a `apps/web/public/glyphs/`
 **Testing**: Vitest per a les funcions pures (estil, franges, ordre d'etiquetes, format de la cota, regla de càmera per tipus, normalització de resultats, rumb de la bruixola); Playwright per a l'e2e amb un arxiu de prova comès i respostes de cerca gravades; baselines visuals; mesura de rendiment a `perf.spec.ts`
 **Target Platform**: navegadors moderns d'escriptori i mòbil (WebGL2)
@@ -91,6 +91,10 @@ Cada zoom de més dobla la mida (z15 són el 41 % dels Pirineus i el 47 % dels A
 
 Una pantalla de mòbil a z12 llegeix unes 6 tessel·les: amb 47 KB de mitjana a z12 als Alps, uns 0,3 MB del mapa base més la capa pròpia, dins SC-010.
 
+**Mides reals (T004 i T005, 2026-12-19, `validation.md`).** Extracte de la construcció 20261218 a z0 a z14 amb `pmtiles extract --region`: les dues regions juntes fan 2.084.583.715 bytes (2,08 GB); els Pirineus sols, 154 MB (a z13, 88 MB; a z12, 49 MB), i els Alps, uns 1,93 GB per diferència. És menys que el mostreig (210 MB i 2,7 GB). La capa pròpia `ubac-muntanya` fa 6,65 MB als Pirineus i 35,7 MB als Alps, 42 MB en total, en lloc de les desenes de MB per regió que s'havien estimat. Entre els dos arxius de noms, unes 2,13 GB per a les dues regions.
+
+**Canvis respecte del que es va proposar:** Planetiler 0.11 demana Java 25 o posterior (no 21), els esquemes YAML llegeixen un sol PBF (els Pirineus es construeixen de `europe`, no de `spain` més `france` més `andorra`) i el manifest de l'extracte porta un `sha256` (el de Node) en lloc d'un `b3sum`, que Node no calcula.
+
 ### 5. Cost (constitució VI)
 
 - Dades: pendent (uns 2 GB, spec 001) més mapa base a z14 (uns 2,9 GB) més capa pròpia (desenes de MB): uns 5 GB, dins els 10 GB gratuïts de R2 (xifres del proveïdor, es confirmen a T034). Si es passa, 0,015 USD per GB i mes: uns cèntims. Les lectures de R2 (una petició de rang per tessel·la) tenen 10 milions al mes gratuïts.
@@ -142,9 +146,9 @@ apps/web/e2e/labels.spec.ts, search.spec.ts, compass.spec.ts
 packages/basemap-build/                       # node CLI around the two offline tools (T004, T005)
 ├── ubac-muntanya.yml      # Planetiler schema (build tool input)
 ├── src/regions.ts         # region polygons, shared boxes with packages/slope-build
-├── src/muntanya.ts        # pnpm basemap:muntanya, runs Planetiler (Java 21 or Docker)
+├── src/muntanya.ts        # pnpm basemap:muntanya, runs Planetiler (Java 25)
 ├── src/extract.ts         # pnpm basemap:extract, runs pmtiles extract on a pinned daily build
-├── src/manifest.ts        # sources (build date, PBF date, b3sum), tool versions, sizes
+├── src/manifest.ts        # sources (build date, PBF date, sha256), tool versions, sizes
 └── src/*.test.ts          # arguments, polygons, manifest; no network
 apps/web/vite-plugin-slope-data.ts            # T028 plugin, parametrised: prefix and env variable
 ```
@@ -169,7 +173,7 @@ Les tasques, les dependències i les que es poden fer en paral·lel són a [task
 
 | Peça nova | Per què | Alternativa més simple descartada |
 | --- | --- | --- |
-| Planetiler (Java 21 o Docker), només al portàtil | Cal la capa de muntanya amb les nostres franges (Recerca 2) | El mapa base de Protomaps tal com és: cims a z13, refugis a z15, sense telecadires ni pistes |
+| Planetiler (Java 25), només al portàtil | Cal la capa de muntanya amb les nostres franges (Recerca 2) | El mapa base de Protomaps tal com és: cims a z13, refugis a z15, sense telecadires ni pistes |
 | CLI `pmtiles` (binari de Go), només al portàtil | Retallar el mapa base per regió | Baixar el planeta sencer (140 GB) |
 | Glifs PBF comesos (uns 0,5 MB) | MapLibre no dibuixa text sense glifs | Glifs d'un tercer: trencaria la tipografia de marca i seria una crida externa |
 | Crida a Photon | El cercador de FR-015 | Índex propi: només les regions; queda com a opció posterior |

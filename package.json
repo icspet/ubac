@@ -19,6 +19,7 @@
     "slope:build": "node --import ./scripts/register-ts.mjs packages/slope-build/src/cli.ts",
     "basemap:muntanya": "node --import ./scripts/register-ts.mjs packages/basemap-build/src/muntanya-cli.ts",
     "basemap:extract": "node --import ./scripts/register-ts.mjs packages/basemap-build/src/extract-cli.ts",
+    "basemap:fixture": "node --import ./scripts/register-ts.mjs packages/basemap-build/src/fixture-cli.ts",
     "slope:fixture": "node --import ./scripts/register-ts.mjs packages/slope-build/src/fixture-cli.ts",
     "validate:slope": "pnpm --filter @ubac/web validate:slope",
     "validate:hires": "pnpm --filter @ubac/web validate:hires",

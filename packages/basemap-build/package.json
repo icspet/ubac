@@ -7,6 +7,9 @@
     "typecheck": "tsc -p .",
     "test": "vitest run"
   },
+  "dependencies": {
+    "pmtiles": "^4.5.0"
+  },
   "devDependencies": {
     "@types/node": "^22.20.8",
     "vitest": "^5.1.2"

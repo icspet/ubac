@@ -106,8 +106,8 @@ for (const mode of ['dev', 'preview'] as const) {
         root,
         logLevel: 'silent' as const,
         plugins: [
-          slopeData({ dir: dirs['/slope-data/'] }),
-          basemapData({ dir: dirs['/basemap-data/'] }),
+          slopeData({ dir: dirs['/slope-data/'] as string }),
+          basemapData({ dir: dirs['/basemap-data/'] as string }),
         ],
       }
       if (mode === 'dev') {

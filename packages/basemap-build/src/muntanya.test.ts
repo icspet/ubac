@@ -1,13 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { REGIONS as SLOPE_REGIONS } from '../../slope-build/src/regions'
-import {
-  PBF_ROUTES,
-  PLANETILER_VERSION,
-  planetilerArgs,
-  schemaText,
-  sourcesYaml,
-} from './muntanya'
+import { PBF_ROUTES, PLANETILER_VERSION, planetilerArgs, schemaText, sourcesYaml } from './muntanya'
 import { REGIONS } from './regions'
 
 describe('regions', () => {

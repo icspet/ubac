@@ -26,7 +26,8 @@ describe('tileOf', () => {
 
 describe('wantedTiles', () => {
   const tiles = wantedTiles(['aneto', 'picaDEstats', 'dufourspitze'])
-  const has = (z: number, x: number, y: number) => tiles.some((t) => t.z === z && t.x === x && t.y === y)
+  const has = (z: number, x: number, y: number) =>
+    tiles.some((t) => t.z === z && t.x === x && t.y === y)
 
   it('starts with the tile of each peak at z10 and z12, which are the ones the tests read', () => {
     for (const name of ['aneto', 'picaDEstats'] as const) {
@@ -54,7 +55,8 @@ describe('wantedTiles', () => {
 
   it('puts the tiles around a peak after the peak tiles, nearest first', () => {
     const centre = tileOf(PEAKS.aneto.lat, PEAKS.aneto.lon, 12)
-    const at = (x: number, y: number) => tiles.findIndex((t) => t.z === 12 && t.x === x && t.y === y)
+    const at = (x: number, y: number) =>
+      tiles.findIndex((t) => t.z === 12 && t.x === x && t.y === y)
     expect(at(centre.x, centre.y)).toBeGreaterThan(-1)
     expect(at(centre.x, centre.y)).toBeLessThan(at(centre.x + 1, centre.y))
     expect(at(centre.x + 1, centre.y)).toBeLessThan(at(centre.x + 2, centre.y))
