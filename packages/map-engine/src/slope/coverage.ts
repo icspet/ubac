@@ -83,10 +83,11 @@ export function coverageTiles(points: readonly (readonly [number, number])[]): T
 /**
  * Checks whether the class archives cover a set of points (the view centre, corners,
  * edge midpoints and top edge). Each z13 tile is read once per page, since an archive does not change while the page
- * is open, and tiles the layer has already read are not read again. A failed read is not kept:
+ * is open, and tiles the layer has already read are not read again. Only the PMTiles directories are read,
+ * never the tile itself. A failed read is not kept:
  * it reads as `outside` this time and is asked again next time.
  */
-export function createCoverageChecker(source: Pick<ClassSource, 'getClassTile' | 'onCoverage'>) {
+export function createCoverageChecker(source: Pick<ClassSource, 'hasClassTile' | 'onCoverage'>) {
   const known = new Map<string, SlopeCoverage>()
   // Tiles the layer failed to read. MapLibre does not retry them, so they stay blank: they read as
   // `outside` until the layer loads them.
@@ -107,7 +108,12 @@ export function createCoverageChecker(source: Pick<ClassSource, 'getClassTile' |
     const cached = known.get(key(tile))
     if (cached) return cached
     try {
-      return (await source.getClassTile(tile, signal)).coverage
+      const found = await source.hasClassTile(tile, signal)
+      // The layer may have failed this tile while the lookup was in flight: it is blank, whatever
+      // the directory says.
+      if (failed.has(key(tile))) return 'cannot-tell'
+      known.set(key(tile), found)
+      return found
     } catch {
       signal?.throwIfAborted()
       return 'cannot-tell'

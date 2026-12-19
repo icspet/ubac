@@ -29,14 +29,19 @@ export interface ProtocolOptions {
 export function registerProtocols(options: ProtocolOptions = {}): void {
   if (registered) return
   addProtocol('pmtiles', pmtilesProtocol().tile)
-  // Precomputed class tiles. The client compute path (slope/protocol.ts) is no longer wired;
-  // T033 deletes it.
+  // Precomputed class tiles, read from the slope archives.
   const source = createClassSource({ baseUrl: options.slopeBaseUrl })
-  addProtocol('ubac-slope', async (params, abort) => ({
+  addProtocol('ubac-slope', async (params, abort) => {
+    const bytes = await source.load(params.url, abort.signal)
     // The archives carry the `risc` colours too; this overrides them, so the tokens are the
-    // only source of what is shown.
-    data: recolourClassTile(await source.load(params.url, abort.signal), options.slopeColours),
-  }))
+    // only source of what is shown. It runs on the main thread, so the perf e2e reads its time
+    // from the `ubac:slope-palette` measure (constitution V: under 4 ms).
+    const start = performance.now()
+    const data = recolourClassTile(bytes, options.slopeColours)
+    if (data.byteLength > 0)
+      performance.measure('ubac:slope-palette', { start, duration: performance.now() - start })
+    return { data }
+  })
   classSource = source
   checkCoverage = createCoverageChecker(source)
   registered = true
@@ -44,7 +49,7 @@ export function registerProtocols(options: ProtocolOptions = {}): void {
 
 /**
  * The class source behind `ubac-slope://`, for coverage: `onCoverage` reports `data`, `no-data` or
- * `error` for each tile the layer reads, and `getClassTile` checks any tile. Undefined before
+ * `error` for each tile the layer reads, and `getClassTile` and `hasClassTile` check any tile. Undefined before
  * `registerProtocols`.
  */
 export function slopeClassSource(): ClassSource | undefined {

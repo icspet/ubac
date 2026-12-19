@@ -19,10 +19,12 @@ hooks:
 color: blue
 ---
 
-You implement one GitHub issue of the Ubac repo. You are given the issue number.
+You implement one Ubac card: a GitHub parent issue and its sub-issues (`gh api
+repos/icspet/ubac/issues/N/sub_issues`), as one PR that closes the card and every sub-issue. You
+are given the card number. A plain issue with no sub-issues works the same way.
 
 1. Read the issue (`gh issue view N`), then the spec folder it links (`specs/NNN-name/spec.md`,
-   `plan.md`, `tasks.md`) and `.specify/memory/constitution.md`. Do only what this issue asks.
+   `plan.md`, `tasks.md`) and `.specify/memory/constitution.md`. Do only what the card and its sub-issues ask.
 2. Create the branch `NNN-short-name-tTTT` from `main` (feature number and task id from the issue).
 3. Before changing code, write the acceptance tests for "done", tested the way a user would see
    it: Playwright in `apps/web/e2e` for visible behaviour, unit or property tests in `packages/*`

@@ -49,10 +49,44 @@ jobs:
         with:
           args: format --check
 
+  changes:
+    name: Detect docs-only change
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      docs_only: ${{ steps.diff.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          docs_only=false
+          if [ "$EVENT" = "pull_request" ]; then
+            files=$(git diff --name-only "$BASE...$HEAD")
+            echo "$files"
+            other=$(echo "$files" | grep -v -E '(\.md$|^specs/|^docs/|^\.claude/)' || true)
+            if [ -n "$files" ] && [ -z "$other" ]; then docs_only=true; fi
+          fi
+          echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
+
   e2e:
-    name: E2E, visual and perf
+    name: E2E (${{ matrix.name }})
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: desktop-1of2, project: desktop, shard: 1/2 }
+          - { name: desktop-2of2, project: desktop, shard: 2/2 }
+          - { name: mobile, project: mobile, shard: 1/1 }
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -61,13 +95,41 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @ubac/web exec playwright install --with-deps chromium
-      - run: pnpm e2e
+      - id: pw
+        run: echo "version=$(pnpm --filter @ubac/web exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+      - id: browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
+      - name: Install browser and system deps
+        if: steps.browsers.outputs.cache-hit != 'true'
+        run: pnpm --filter @ubac/web exec playwright install --with-deps chromium
+      - name: Install system deps (browser cached)
+        if: steps.browsers.outputs.cache-hit == 'true'
+        run: pnpm --filter @ubac/web exec playwright install-deps chromium
+      - run: pnpm e2e --project=${{ matrix.project }} --shard=${{ matrix.shard }}
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.name }}
           path: |
             apps/web/playwright-report
             apps/web/test-results
           retention-days: 14
+
+  # Keeps the required check name stable: passes when e2e passed, or was skipped for a docs-only change.
+  e2e-gate:
+    name: E2E, visual and perf
+    needs: [changes, e2e]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          E2E: ${{ needs.e2e.result }}
+          DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
+        run: |
+          echo "e2e=$E2E docs_only=$DOCS_ONLY"
+          if [ "$E2E" = "success" ] || { [ "$E2E" = "skipped" ] && [ "$DOCS_ONLY" = "true" ]; }; then exit 0; fi
+          exit 1

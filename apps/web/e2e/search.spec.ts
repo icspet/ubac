@@ -115,10 +115,14 @@ test.describe('search', () => {
   test('serves a repeated query from the session cache', async ({ page }) => {
     const seen = await mockPhoton(page)
     await page.goto('/')
+    // A camera still moving would change the rounded view, and with it the cache key.
+    await page.locator('[data-map-ready]').waitFor()
     const box = await openSearch(page)
     await box.fill('ordino')
-    await expect(page.getByRole('option').first()).toBeVisible()
+    await expect.poll(() => seen.length).toBe(1)
     await box.fill('ordino arcalis')
+    // Both texts share a fixture, so wait for the second request, not for the rows.
+    await expect.poll(() => seen.length).toBe(2)
     await expect(page.getByRole('option').first()).toContainText('Ordino-Arcalís')
     const before = seen.length
     await box.fill('ordino')

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { ClassTile, CoverageEvent } from './class-source'
+import type { CoverageEvent, SlopeCoverage } from './class-source'
+import { createClassSource } from './class-source'
 import type { TileId } from './core'
 import { coverageTiles, createCoverageChecker, viewSamplePoints } from './coverage'
 
@@ -18,18 +19,16 @@ const MISSING = centreOf(4110, 3022)
 /** A class source that holds the z13 tiles in `present`; `failing` tiles reject. */
 function fakeSource(present: string[], failing: string[] = []) {
   const listeners = new Set<(e: CoverageEvent) => void>()
-  const getClassTile = vi.fn(async (tile: TileId, signal?: AbortSignal): Promise<ClassTile> => {
+  const hasClassTile = vi.fn(async (tile: TileId, signal?: AbortSignal): Promise<SlopeCoverage> => {
     signal?.throwIfAborted()
     const key = `${tile.z}/${tile.x}/${tile.y}`
     if (failing.includes(key)) throw new Error('network')
-    const result: ClassTile = present.includes(key)
-      ? { coverage: 'data', data: new ArrayBuffer(8) }
-      : { coverage: 'no-data' }
-    for (const l of listeners) l({ tile, coverage: result.coverage })
+    const result: SlopeCoverage = present.includes(key) ? 'data' : 'no-data'
+    for (const l of listeners) l({ tile, coverage: result })
     return result
   })
   return {
-    getClassTile,
+    hasClassTile,
     onCoverage: (l: (e: CoverageEvent) => void) => {
       listeners.add(l)
       return () => listeners.delete(l)
@@ -115,7 +114,7 @@ describe('createCoverageChecker', () => {
     const check = createCoverageChecker(source)
     await check([ANETO])
     await check([ANETO])
-    expect(source.getClassTile).toHaveBeenCalledTimes(2)
+    expect(source.hasClassTile).toHaveBeenCalledTimes(2)
   })
 
   it('reads each tile once: coverage of an archive does not change while the page is open', async () => {
@@ -123,7 +122,7 @@ describe('createCoverageChecker', () => {
     const check = createCoverageChecker(source)
     await check([ANETO, MISSING])
     await check([MISSING, ANETO])
-    expect(source.getClassTile).toHaveBeenCalledTimes(2)
+    expect(source.hasClassTile).toHaveBeenCalledTimes(2)
   })
 
   it('reuses what the layer already read, without reading again', async () => {
@@ -134,7 +133,7 @@ describe('createCoverageChecker', () => {
     source.emit({ tile: { z: 12, x: 2055, y: 1511 }, coverage: 'data' })
     expect(await check([ANETO])).toBe('covered')
     expect(await check([MISSING])).toBe('outside')
-    expect(source.getClassTile).toHaveBeenCalledTimes(1)
+    expect(source.hasClassTile).toHaveBeenCalledTimes(1)
   })
 
   it('rejects when aborted, so a stale check never sets the message', async () => {
@@ -160,6 +159,46 @@ describe('createCoverageChecker', () => {
     const check = createCoverageChecker(source)
     source.emit({ tile: { z: 13, x: 4110, y: 3021 }, coverage: 'error' })
     expect(await check([ANETO])).toBe('outside')
-    expect(source.getClassTile).not.toHaveBeenCalled()
+    expect(source.hasClassTile).not.toHaveBeenCalled()
+  })
+})
+
+describe('a directory lookup racing a failed layer read', () => {
+  it('does not clear the failure: the view stays outside while the tile is blank', async () => {
+    const gate = () => {
+      let open: () => void = () => {}
+      const promise = new Promise<void>((resolve) => {
+        open = resolve
+      })
+      return { promise, resolve: open }
+    }
+    const lookupGate = gate()
+    const readGate = gate()
+    const archive = {
+      getHeader: vi.fn(async () => ({})),
+      getZxy: vi.fn(async () => {
+        await readGate.promise
+        throw new Error('network')
+      }),
+      hasZxy: vi.fn(async () => {
+        await lookupGate.promise
+        return true
+      }),
+    }
+    const source = createClassSource({ baseUrl: '/slope-data/', openArchive: () => archive })
+    const check = createCoverageChecker(source)
+    // 1. The coverage lookup starts.
+    const checking = check([ANETO])
+    await vi.waitFor(() => expect(archive.hasZxy).toHaveBeenCalled())
+    // 2. The layer starts its own read of the same tile: `getClassTile` does not see lookups.
+    const loading = source.load('ubac-slope://13/4110/3021').catch(() => 'failed')
+    await vi.waitFor(() => expect(archive.getZxy).toHaveBeenCalled())
+    // 3. The layer read fails and the tile is blank for good.
+    readGate.resolve()
+    expect(await loading).toBe('failed')
+    // 4. The lookup resolves with data.
+    lookupGate.resolve()
+    expect(await checking).toBe('outside')
+    expect(await check([ANETO])).toBe('outside')
   })
 })

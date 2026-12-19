@@ -84,9 +84,8 @@ describe('manifest file', () => {
 
   it('keeps the old manifest when the write fails', () => {
     writeManifest(dir, { version: 1, regions: { a: entry() } })
-    // A directory where the temp file goes makes the write fail.
-    mkdirSync(join(dir, 'manifest.json.tmp'))
-    expect(() => writeManifest(dir, { version: 1, regions: {} })).toThrow()
+    // A write into a folder that is not there fails, whatever the temp file is called.
+    expect(() => writeManifest(join(dir, 'missing'), { version: 1, regions: {} })).toThrow()
     expect(Object.keys(readManifest(dir).regions)).toEqual(['a'])
   })
 })

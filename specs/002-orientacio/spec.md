@@ -115,7 +115,7 @@ Definicions. **Zoom**: la zoom del mapa de MapLibre amb tessel·les de 512 px, c
 
 #### Bruixola
 
-- **FR-012**: El mapa MUST tenir una bruixola rodona d'un màxim de 48 px, a dalt al centre de la pantalla (decisió 5), a la superfície de vidre de `DESIGN.md`, amb les lletres N, E, S i W dretes i fixes (la N en negreta, la resta més fines) i una agulla al centre amb la punta nord en el token `accent`. Només l'agulla gira amb el rumb del mapa; les lletres no giren mai (decisió 14). Es veu sempre, també a rumb 0°. Al mòbil (390 px) va centrada just sota la fila de dalt (decisió 10).
+- **FR-012**: El mapa MUST tenir una bruixola rodona d'un màxim de 48 px, a dalt al centre de la pantalla (decisió 5), a la superfície de vidre de `DESIGN.md`, amb les lletres N, E, S i W dretes i fixes, de 13 px (el mínim de `DESIGN.md`), a prop de la vora del dial (la N en negreta, la resta més fines), i una agulla al centre, de 8 px de llarg per banda perquè no toqui les lletres, amb la punta nord en el token `accent`. Només l'agulla gira amb el rumb del mapa; les lletres no giren mai (decisió 14). Es veu sempre, també a rumb 0°. Al mòbil (390 px) va centrada just sota la fila de dalt (decisió 10).
 - **FR-013**: Un clic, Enter o Espai sobre la bruixola MUST tornar el rumb a 0° sense canviar la inclinació; l'agulla torna a apuntar amunt. Té nom accessible ("Reset bearing to north"), focus visible i zona tàctil de 48 px.
 - **FR-014**: La bruixola MUST substituir la `NavigationControl` actual (avui només mostra la bruixola, a dalt a la dreta), no afegir-ne una segona. La rotació s'aplica només a l'agulla, sense un render de React per fotograma.
 
@@ -192,3 +192,4 @@ L'Alex ha validat les maquetes del PR #101 amb aquests canvis:
 13. **Cota dels cims**: el mateix to clar que el nom (`neu`), perquè es llegeixi sobre neu (FR-003).
 14. **Bruixola**: les lletres N, E, S i W queden dretes i quietes; només gira l'agulla, amb la punta nord en `accent` (FR-012 a FR-014, SC-008).
 15. **Etiqueta del cim**: el nom sota el triangle del cim i la cota sota el nom (FR-002, FR-003).
+16. **Lletres de la bruixola**: les lletres N, E, S i W fan 13 px, el mínim de `DESIGN.md` (Alex, 2026-12-19). La N va en negreta i la resta més fines; queden dretes dins el dial de 48 px, a prop de la vora, i l'agulla s'ha escurçat a 8 px per banda perquè no les toqui (FR-012).
