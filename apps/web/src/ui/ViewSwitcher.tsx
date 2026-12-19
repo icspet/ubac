@@ -1,6 +1,6 @@
 import type { ViewName } from '@ubac/map-engine'
 import { useLayoutEffect, useRef } from 'react'
-import { advance, retarget, type Spring, squash } from './spring'
+import { advance, clampSpan, retarget, type Spring, squash } from './spring'
 
 const options: { id: ViewName; label: string }[] = [
   { id: 'europe', label: 'Europe' },
@@ -27,13 +27,17 @@ function createHighlight(group: HTMLElement, highlight: HTMLElement) {
   let frame = 0
   let last = 0
   let view = ''
+  /** Left edge of the first item and right edge of the last: the highlight stays between them. */
+  let bounds = { min: 0, max: 0 }
 
   const draw = (p: Spring, w: Spring) => {
     const k = squash(p.v)
+    const squashed = k.x * w.x
+    const span = clampSpan(p.x + w.x / 2 - squashed / 2, squashed, bounds.min, bounds.max)
     // The element is `elementWidth` wide and scales about its centre, so shift that centre to
-    // the middle of the springing width.
-    const shift = p.x + w.x / 2 - elementWidth / 2
-    const sx = (k.x * w.x) / elementWidth
+    // the middle of the span.
+    const shift = span.left + span.width / 2 - elementWidth / 2
+    const sx = span.width / elementWidth
     highlight.style.transform = `translateX(${shift.toFixed(2)}px) scale(${sx.toFixed(4)}, ${k.y.toFixed(4)})`
   }
 
@@ -75,6 +79,15 @@ function createHighlight(group: HTMLElement, highlight: HTMLElement) {
     const x = r.left - g.left - group.clientLeft
     const top = r.top - g.top - group.clientTop
     const { width, height } = r
+    const items = group.querySelectorAll('label')
+    const first = items[0]?.getBoundingClientRect()
+    const lastItem = items[items.length - 1]?.getBoundingClientRect()
+    if (first && lastItem) {
+      bounds = {
+        min: first.left - g.left - group.clientLeft,
+        max: lastItem.right - g.left - group.clientLeft,
+      }
+    }
     highlight.style.height = `${height}px`
     highlight.style.top = `${top}px`
     if (!pos || !size || !animate || reduce.matches) {

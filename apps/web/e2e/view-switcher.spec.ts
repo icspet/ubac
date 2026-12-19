@@ -4,11 +4,15 @@ interface Box {
   cx: number
   w: number
   scaleX: number
+  left: number
+  right: number
 }
 
 interface Run {
   target: Box
   samples: Box[]
+  /** Left edge of the first item and right edge of the last. */
+  bounds: { min: number; max: number }
 }
 
 /**
@@ -27,9 +31,14 @@ function pickAndSample(page: Page, label: string): Promise<Run> {
     const box = (el: HTMLElement) => {
       const r = el.getBoundingClientRect()
       const m = new DOMMatrix(getComputedStyle(el).transform)
-      return { cx: r.left + r.width / 2, w: r.width, scaleX: m.a }
+      return { cx: r.left + r.width / 2, w: r.width, scaleX: m.a, left: r.left, right: r.right }
     }
-    const samples: { cx: number; w: number; scaleX: number }[] = []
+    const items = document.querySelectorAll<HTMLElement>('.segmented__item')
+    const bounds = {
+      min: (items[0] as HTMLElement).getBoundingClientRect().left,
+      max: (items[items.length - 1] as HTMLElement).getBoundingClientRect().right,
+    }
+    const samples: ReturnType<typeof box>[] = []
     input.click()
     const target = box(item)
     await new Promise<void>((resolve) => {
@@ -43,7 +52,7 @@ function pickAndSample(page: Page, label: string): Promise<Run> {
       }
       requestAnimationFrame(tick)
     })
-    return { target, samples }
+    return { target, samples, bounds }
   }, label)
 }
 
@@ -60,7 +69,9 @@ test.describe('view switcher', () => {
     await expect(page.getByRole('radio', { name: 'Europe' })).toBeChecked()
   })
 
-  test('the highlight springs to the chosen view, squashing on the way', async ({ page }) => {
+  test('the highlight springs to the chosen view, squashing on the way, inside the switcher', async ({
+    page,
+  }) => {
     const run = await pickAndSample(page, 'Chamonix')
     await expect(page.getByRole('radio', { name: 'Chamonix' })).toBeChecked()
 
@@ -69,8 +80,11 @@ test.describe('view switcher', () => {
     expect(samples[0]?.cx ?? 0).toBeLessThan(target.cx - 10)
     // Speed squashes it wider than the label it is heading for.
     expect(Math.max(...samples.map((s) => s.scaleX))).toBeGreaterThan(1.05)
-    // It lands with a small overshoot past the target, then settles on it.
-    expect(Math.max(...samples.map((s) => s.cx))).toBeGreaterThan(target.cx + 2)
+    // It never leaves the switcher, even squashed at full speed on the longest move.
+    for (const s of samples) {
+      expect(s.left).toBeGreaterThanOrEqual(run.bounds.min - 0.5)
+      expect(s.right).toBeLessThanOrEqual(run.bounds.max + 0.5)
+    }
     expectLanded(run)
   })
 

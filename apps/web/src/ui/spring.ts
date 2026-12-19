@@ -1,9 +1,10 @@
 /**
  * A damped spring for the view switcher highlight, in pixels and seconds with unit mass.
- * Stiffness and damping come from the Segmented control study on designbookmark.com, so the
- * highlight lands with one small overshoot (damping ratio about 0.58).
+ * Stiffness comes from the Segmented control study on designbookmark.com. Its damping ratio of
+ * 0.58 overshot by a tenth of the move, which on the long Europe to Chamonix move threw the
+ * highlight past the end of the switcher; at about 0.81 it overshoots by roughly 1 %.
  */
-export const VIEW_SWITCH_SPRING = { stiffness: 300, damping: 20 } as const
+export const VIEW_SWITCH_SPRING = { stiffness: 300, damping: 28 } as const
 
 export interface Spring {
   x: number
@@ -39,6 +40,21 @@ export function advance(s: Spring, dt: number): Spring {
 /** Points the spring somewhere new without losing where it is or how fast it moves. */
 export function retarget(s: Spring, target: number): Spring {
   return { ...s, target }
+}
+
+/**
+ * Keeps a span (left edge and width, in px) between `min` and `max`, so the highlight never
+ * leaves the switcher while it overshoots or squashes. A span wider than the room fills it.
+ */
+export function clampSpan(
+  left: number,
+  width: number,
+  min: number,
+  max: number,
+): { left: number; width: number } {
+  const w = Math.min(width, max - min)
+  const l = Math.min(Math.max(left, min), max - w)
+  return { left: l, width: w }
 }
 
 /** Speed in px/s squashes the highlight: up to 22 % wider and half that shorter. */
