@@ -1,8 +1,8 @@
 import { existsSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { SLOPE_SOURCE } from './layers/slope-layer'
 import { fontsUsed } from './labels/fonts'
 import { BASEMAP_SOURCE, MUNTANYA_SOURCE } from './labels/sources'
+import { SLOPE_SOURCE } from './layers/slope-layer'
 import { baseStyle, GLYPHS_URL, HILLSHADE_SOURCE, TERRAIN_SOURCE } from './style'
 
 /** The folder `apps/web/public/glyphs`, which the app serves at `/glyphs/`. */

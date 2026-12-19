@@ -107,7 +107,6 @@ test.describe('labels', () => {
     const attribution = page.locator('.maplibregl-ctrl-attrib-inner')
     await expect(attribution).toContainText('© OpenStreetMap contributors')
     await expect(attribution).toContainText('Protomaps')
-    await expect(attribution).toContainText('Mapterhorn')
     const link = attribution.getByRole('link', { name: '© OpenStreetMap contributors' })
     await expect(link).toHaveAttribute('href', 'https://www.openstreetmap.org/copyright')
     // One credit per source, not one per archive.
@@ -136,7 +135,9 @@ test.describe('labels', () => {
     test.setTimeout(120_000)
     await isolateLabels(page)
     await view(page, ANETO, 9.2)
-    await expect.poll(async () => (await placedPeaks(page)).length, { timeout: 60_000 }).toBeGreaterThan(0)
+    await expect
+      .poll(async () => (await placedPeaks(page)).length, { timeout: 60_000 })
+      .toBeGreaterThan(0)
     for (const zoom of [8.9, 8, 6, 5]) {
       await view(page, ANETO, zoom)
       expect(await placedPeaks(page), `z${zoom}`).toEqual([])

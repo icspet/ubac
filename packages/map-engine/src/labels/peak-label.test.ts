@@ -81,14 +81,15 @@ describe('peakSortKey', () => {
 
 /** Evaluates a style expression the way MapLibre does for one feature. */
 function evaluate(property: string, spec: unknown, value: unknown, properties: object) {
-  const compiled = expression.createPropertyExpression(value, spec as never)
+  const compiled = expression.createPropertyExpression(value, property, spec as never)
   if (compiled.result === 'error') {
     throw new Error(`${property}: ${compiled.value.map((e) => e.message).join('; ')}`)
   }
-  return compiled.value.evaluate(
-    { zoom: 10 },
-    { type: 1, properties, geometry: { type: 'Point', coordinates: [0, 0] } } as never,
-  )
+  return compiled.value.evaluate({ zoom: 10 }, {
+    type: 1,
+    properties,
+    geometry: { type: 'Point', coordinates: [0, 0] },
+  } as never)
 }
 
 describe('peakTextField', () => {

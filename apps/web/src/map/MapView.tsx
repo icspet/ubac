@@ -1,5 +1,7 @@
 import {
+  addPeakIcon,
   baseStyle,
+  isLabelSourceError,
   MAP_MIN_ZOOM,
   type Risc,
   registerProtocols,
@@ -50,7 +52,7 @@ export function MapView({ view, slope, onMap }: Props) {
     window.addEventListener('hashchange', onHashChange)
     const instance = new MapLibreMap({
       container: container.current,
-      style: baseStyle(),
+      style: baseStyle({ labels: { baseUrl: import.meta.env.VITE_BASEMAP_BASE_URL } }),
       ...views.europe,
       minZoom: MAP_MIN_ZOOM,
       maxPitch: 80,
@@ -59,11 +61,20 @@ export function MapView({ view, slope, onMap }: Props) {
       hash: true,
     })
     setViewCredit(instance)
+    // A label archive that is missing or fails leaves the map without names there (FR-011). Having
+    // a listener stops MapLibre from logging the error; any other error is logged as before.
+    instance.on('error', (event) => {
+      if (!isLabelSourceError(event)) console.error(event.error)
+    })
+    const icons = new AbortController()
     // Marks the moment the style is parsed and sources are declared. Tests and perf
     // measurements wait for this; tiles keep streaming in afterwards.
     instance.once('style.load', () => {
       styleReady.current = true
       setSlopeVisible(instance, slopeRef.current)
+      addPeakIcon(instance, icons.signal).catch((error) => {
+        if (!icons.signal.aborted) console.error('Cannot add the peak icon:', error)
+      })
       container.current?.setAttribute('data-map-ready', '')
       performance.mark('ubac:style-ready')
     })
@@ -72,6 +83,7 @@ export function MapView({ view, slope, onMap }: Props) {
     onMapRef.current?.(instance)
     return () => {
       window.removeEventListener('hashchange', onHashChange)
+      icons.abort()
       styleReady.current = false
       onMapRef.current?.(null)
       removeKeepingHash(instance)

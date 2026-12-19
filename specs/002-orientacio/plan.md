@@ -120,7 +120,7 @@ Una pantalla de mòbil a z12 llegeix unes 6 tessel·les: amb 47 KB de mitjana a 
 
 ### 8. Glifs
 
-MapLibre necessita glifs PBF per dibuixar text a les capes `symbol`. Es generen una vegada amb `maplibre/font-maker` a partir dels fitxers de les fonts (Next Regular, Bold i Italic, i Mono Medium), rangs 0 a 255 i 256 a 511 (llatí i llatí ampliat A, que cobreixen el català, el francès, l'alemany, l'italià i l'eslovè), i es comet el resultat a `apps/web/public/glyphs/` (estimat uns 0,5 MB en total, fora del bundle de JS, es baixen només els rangs que calen). La cota fa servir Mono amb una secció de `format` a `text-field`.
+MapLibre necessita glifs PBF per dibuixar text a les capes `symbol`. Es generen una vegada amb `maplibre/font-maker` a partir dels fitxers de les fonts (Next Regular, Bold i Italic, i Mono Medium), rangs 0 a 255, 256 a 511 (llatí i llatí ampliat A, que cobreixen el català, el francès, l'alemany, l'italià i l'eslovè) i 8192 a 8447 (puntuació general: l'apòstrof tipogràfic i la ratlla mitjana dels noms d'OSM; sense el rang, MapLibre dona un 404 per cada nom que en porta), i es comet el resultat a `apps/web/public/glyphs/` (estimat uns 0,5 MB en total, fora del bundle de JS, es baixen només els rangs que calen). La cota fa servir Mono amb una secció de `format` a `text-field`.
 
 ## Project Structure
 

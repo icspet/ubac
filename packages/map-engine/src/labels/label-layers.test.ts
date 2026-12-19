@@ -119,9 +119,12 @@ describe('label layers: structure', () => {
     const tracks = byId('basemap-tracks')
     expect(get(tracks, 'paint', 'line-dasharray')).toBeDefined()
     for (const layer of layers.filter((l) => l.type === 'line')) {
-      const width = get(layer, 'paint', 'line-width')
-      const numbers = JSON.stringify(width).match(/\d+(\.\d+)?/g)?.map(Number) ?? []
-      expect(Math.max(...numbers.filter((n) => n < 20)), layer.id).toBeLessThanOrEqual(2.5)
+      // ['interpolate', ['linear'], ['zoom'], zoom, width, zoom, width, ...]: the widths are the
+      // values after each zoom stop.
+      const stops = (get(layer, 'paint', 'line-width') as unknown[]).slice(3)
+      const widths = stops.filter((_, i) => i % 2 === 1) as number[]
+      expect(widths.length, layer.id).toBeGreaterThan(0)
+      expect(Math.max(...widths), layer.id).toBeLessThanOrEqual(2.5)
     }
   })
 })
@@ -162,7 +165,7 @@ describe('peak layer (T009)', () => {
   })
 
   it('only needs a name', () => {
-    expect(JSON.stringify(peak.filter)).toContain('name')
+    expect(JSON.stringify((peak as { filter?: unknown }).filter)).toContain('name')
   })
 })
 
@@ -190,7 +193,9 @@ describe('label sources', () => {
   })
 
   it('defaults to /basemap-data/ when the base URL is unset or empty', () => {
-    expect(basemapSource(undefined)).toMatchObject({ url: 'pmtiles:///basemap-data/basemap.pmtiles' })
+    expect(basemapSource(undefined)).toMatchObject({
+      url: 'pmtiles:///basemap-data/basemap.pmtiles',
+    })
     expect(basemapSource('')).toMatchObject({ url: 'pmtiles:///basemap-data/basemap.pmtiles' })
   })
 

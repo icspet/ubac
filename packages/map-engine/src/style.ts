@@ -1,15 +1,27 @@
 import { grafit } from '@ubac/design-tokens'
 import type { StyleSpecification } from 'maplibre-gl'
+import { labelLayers } from './labels/label-layers'
+import { labelSources } from './labels/sources'
 import { SLOPE_SOURCE, slopeLayer, slopeSource } from './layers/slope-layer'
 import { type DemSourceOptions, demSource } from './sources'
 
 export const TERRAIN_SOURCE = 'ubac-dem'
 export const HILLSHADE_SOURCE = 'ubac-dem-hillshade'
 
+/**
+ * Where MapLibre reads the glyph ranges of the label fonts: `apps/web/public/glyphs/`, served at
+ * `/glyphs/` (see the README next to the files). Each font stack is a folder.
+ */
+export const GLYPHS_URL = '/glyphs/{fontstack}/{range}.pbf'
+
 export interface StyleOptions {
   dem?: DemSourceOptions
   /** Vertical exaggeration of the 3D terrain. 1 = true scale. */
   exaggeration?: number
+  labels?: {
+    /** Folder URL of the label archives. Unset or empty: `/basemap-data/`. */
+    baseUrl?: string | undefined
+  }
 }
 
 /**
@@ -21,10 +33,12 @@ export function baseStyle(options: StyleOptions = {}): StyleSpecification {
   return {
     version: 8,
     projection: { type: 'mercator' },
+    glyphs: GLYPHS_URL,
     sources: {
       [TERRAIN_SOURCE]: demSource(options.dem),
       [HILLSHADE_SOURCE]: demSource(options.dem),
       [SLOPE_SOURCE]: slopeSource(),
+      ...labelSources(options.labels?.baseUrl),
     },
     terrain: { source: TERRAIN_SOURCE, exaggeration: options.exaggeration ?? 1.3 },
     sky: {
@@ -50,6 +64,8 @@ export function baseStyle(options: StyleOptions = {}): StyleSpecification {
         },
       },
       slopeLayer(),
+      // Lines, names and peaks sit above the slope, so the slope reads below them.
+      ...labelLayers(),
     ],
   }
 }
