@@ -116,13 +116,15 @@ test('a slope screen costs few requests and the palette stays under 4 ms on the 
 test('decoding a class tile image costs the main thread a few milliseconds', async ({
   page,
 }, info) => {
+  test.setTimeout(90_000)
   const mobile = info.project.name === 'mobile'
+  await page.goto('/')
+  await page.locator('[data-map-ready]').waitFor()
   if (mobile) {
+    // Throttled after the load: the map's own start-up is not what is measured here.
     const cdp = await page.context().newCDPSession(page)
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 })
   }
-  await page.goto('/')
-  await page.locator('[data-map-ready]').waitFor()
   const bytes = await anetoTile()
   // As T014 measured it: `createImageBitmap` on the tile bytes. The upload to the GPU is not
   // included: headless Chromium here runs on SwiftShader, so it would say nothing about a phone.

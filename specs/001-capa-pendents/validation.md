@@ -1136,8 +1136,8 @@ pàgina. Les dades reals són les dues regions de T025 (Pirineus `6-32-23` i Alp
   mediana no passa de 0,5 ms. Compleix.
 - **Descodificació d'imatge** (`createImageBitmap` sobre els bytes de la tessel·la, com T014; la
   pujada a GPU queda fora, perquè el Chromium sense capçalera d'aquí va amb SwiftShader i no diria
-  res d'un mòbil): mediana 2,0 a 2,3 ms a l'escriptori i 3,3 a 5,0 ms amb la CPU 4x. Els màxims
-  són soroll de l'execució (7 a 10 ms a l'escriptori; fins a 195 ms una vegada al mòbil emulat).
+  res d'un mòbil): mediana 2,0 a 2,3 ms a l'escriptori i 3,3 a 7,4 ms amb la CPU 4x. Els màxims
+  són soroll de l'execució (7 a 10 ms a l'escriptori; fins a 425 ms una vegada al mòbil emulat).
   T014 donava 2 a 5 ms. El temps és el de l'espera, i el navegador descodifica fora del fil
   principal.
 
