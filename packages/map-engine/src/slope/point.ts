@@ -136,14 +136,19 @@ export function readPixel(
   }
 }
 
+const CLASS_THRESHOLDS = [30, 35, 40, 45]
+
 /**
- * Degrees as the card shows them, one decimal, cut down rather than rounded: 29.96 shows as
- * 29.9, because 30.0 would name a class the map does not paint there.
+ * Degrees as the card shows them: rounded to one decimal, but never across a class threshold.
+ * A value under 30 that would round to 30.0 shows 29.9, because 30.0 would name a class the
+ * map does not paint there. 31.96 still shows 32.0, and values at or above a threshold round
+ * normally.
  */
 export function formatSlope(degrees: number): string {
-  let tenths = Math.floor(degrees * 10)
-  // degrees * 10 can round up to the next integer just under a threshold.
-  if (tenths / 10 > degrees) tenths -= 1
+  let tenths = Math.round(degrees * 10)
+  for (const threshold of CLASS_THRESHOLDS) {
+    if (degrees < threshold && tenths >= threshold * 10) tenths = threshold * 10 - 1
+  }
   return (tenths / 10).toFixed(1)
 }
 

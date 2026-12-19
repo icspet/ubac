@@ -203,13 +203,21 @@ describe('formatSlope', () => {
   const below = (v: number) => v - v * Number.EPSILON
   it.each([
     [0, '0.0'],
-    [29.96, '29.9'],
-    [30, '30.0'],
-    [34.99, '34.9'],
-    [44.999999, '44.9'],
+    [12.34, '12.3'],
+    [12.35, '12.4'],
+    [61.27, '61.3'],
     [45, '45.0'],
-    [61.27, '61.2'],
-  ])('shows %f as %s', (degrees, shown) => {
+    [29.96, '29.9'],
+    [44.96, '44.9'],
+    [31.96, '32.0'],
+    ...[30, 35, 40, 45].flatMap((t) => [
+      [t - 0.06, (t - 0.06).toFixed(1)],
+      [t - 0.04, (t - 0.1).toFixed(1)],
+      [t, t.toFixed(1)],
+      [t + 0.04, t.toFixed(1)],
+      [t + 0.06, (t + 0.1).toFixed(1)],
+    ]),
+  ] as [number, string][])('shows %f as %s', (degrees, shown) => {
     expect(formatSlope(degrees)).toBe(shown)
   })
 
