@@ -1,4 +1,6 @@
 import type { ViewName } from '@ubac/map-engine'
+import { useLayoutEffect, useRef } from 'react'
+import { advance, retarget, type Spring, squash } from './spring'
 
 const options: { id: ViewName; label: string }[] = [
   { id: 'europe', label: 'Europe' },
@@ -11,10 +13,128 @@ interface Props {
   onChange: (view: ViewName) => void
 }
 
+/**
+ * Moves the highlight under the checked item. Per frame it writes only `transform`, straight to
+ * the DOM, so React does not render while it moves. Position and width are two springs with the
+ * same stiffness; the element keeps one width during a move and the width spring scales it.
+ */
+function createHighlight(group: HTMLElement, highlight: HTMLElement) {
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)')
+  let pos: Spring | null = null
+  let size: Spring | null = null
+  /** The width the element really has; the transform scales it to the springing width. */
+  let elementWidth = 0
+  let frame = 0
+  let last = 0
+  let view = ''
+
+  const draw = (p: Spring, w: Spring) => {
+    const k = squash(p.v)
+    // The element is `elementWidth` wide and scales about its centre, so shift that centre to
+    // the middle of the springing width.
+    const shift = p.x + w.x / 2 - elementWidth / 2
+    const sx = (k.x * w.x) / elementWidth
+    highlight.style.transform = `translateX(${shift.toFixed(2)}px) scale(${sx.toFixed(4)}, ${k.y.toFixed(4)})`
+  }
+
+  const settled = (p: Spring, w: Spring) =>
+    p.v === 0 && p.x === p.target && w.v === 0 && w.x === w.target
+
+  const tick = (now: number) => {
+    if (!pos || !size) return
+    const dt = Math.max(0, now - last) / 1000
+    last = now
+    pos = advance(pos, dt)
+    size = advance(size, dt)
+    if (settled(pos, size)) {
+      // On its label: give the element the final width so the transform is a plain move again.
+      elementWidth = size.x
+      highlight.style.width = `${elementWidth}px`
+      frame = 0
+      reduce.removeEventListener('change', onReduceChange)
+    } else {
+      frame = requestAnimationFrame(tick)
+    }
+    draw(pos, size)
+  }
+
+  const stop = () => {
+    cancelAnimationFrame(frame)
+    frame = 0
+    reduce.removeEventListener('change', onReduceChange)
+  }
+
+  /** Puts the highlight on the item for `next`: springing there, or straight there. */
+  const place = (next: string, animate: boolean) => {
+    view = next
+    const item = group.querySelector(`input[value="${next}"]`)?.closest('label')
+    if (!item) return
+    // Read every layout value first, then write.
+    const g = group.getBoundingClientRect()
+    const r = item.getBoundingClientRect()
+    const x = r.left - g.left - group.clientLeft
+    const top = r.top - g.top - group.clientTop
+    const { width, height } = r
+    highlight.style.height = `${height}px`
+    highlight.style.top = `${top}px`
+    if (!pos || !size || !animate || reduce.matches) {
+      stop()
+      elementWidth = width
+      highlight.style.width = `${width}px`
+      pos = { x, v: 0, target: x }
+      size = { x: width, v: 0, target: width }
+      draw(pos, size)
+      return
+    }
+    // Retargeting keeps position and speed, so a new pick mid-flight turns without a jump.
+    pos = retarget(pos, x)
+    size = retarget(size, width)
+    if (!frame) {
+      last = performance.now()
+      reduce.addEventListener('change', onReduceChange)
+      frame = requestAnimationFrame(tick)
+    }
+  }
+
+  function onReduceChange() {
+    place(view, false)
+  }
+
+  /** Re-measures after a layout change, keeping any move under way. */
+  const refresh = () => place(view, frame !== 0)
+
+  return { place, refresh, stop }
+}
+
 export function ViewSwitcher({ value, onChange }: Props) {
+  const groupRef = useRef<HTMLFieldSetElement>(null)
+  const highlightRef = useRef<HTMLSpanElement>(null)
+  const engine = useRef<ReturnType<typeof createHighlight> | null>(null)
+
+  useLayoutEffect(() => {
+    const group = groupRef.current
+    const highlight = highlightRef.current
+    if (!group || !highlight) return
+    const e = createHighlight(group, highlight)
+    engine.current = e
+    // Fonts loading or the viewport changing moves the items: follow them.
+    const resize = new ResizeObserver(e.refresh)
+    resize.observe(group)
+    return () => {
+      resize.disconnect()
+      e.stop()
+      engine.current = null
+    }
+  }, [])
+
+  useLayoutEffect(() => {
+    engine.current?.place(value, true)
+  }, [value])
+
   return (
-    <fieldset className="segmented">
+    <fieldset ref={groupRef} className="segmented">
       <legend className="visually-hidden">Area</legend>
+      <span ref={highlightRef} className="segmented__highlight" aria-hidden="true" />
       {options.map((option) => (
         <label key={option.id} className="segmented__item">
           <input
