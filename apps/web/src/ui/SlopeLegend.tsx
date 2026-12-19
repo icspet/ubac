@@ -67,9 +67,6 @@ export function SlopeLegend({ map }: Props) {
       {coverage === 'covered' && coarse && (
         <p className="legend__note">Short steep faces can read flatter where the data is coarse.</p>
       )}
-      <p className="legend__note">
-        Slope is measured over stretches of about <span className="legend__figure">7 m</span>.
-      </p>
       <p className="legend__note">Slope is not avalanche danger.</p>
       <p className="legend__note">Elevation data: Mapterhorn.</p>
     </section>

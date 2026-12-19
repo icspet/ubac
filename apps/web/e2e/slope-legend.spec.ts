@@ -50,11 +50,12 @@ test.describe('legend source and notes', () => {
     expect(realErrors(problems)).toEqual([])
   })
 
-  test('keeps the three fixed lines, and says slope is not avalanche danger', async ({ page }) => {
+  test('keeps the two fixed lines, and says slope is not avalanche danger', async ({ page }) => {
     await mockMapterhorn(page)
     await open(page, ANETO_VIEW, 16)
     await expect(legend(page)).toContainText('Slope is not avalanche danger.')
-    await expect(legend(page)).toContainText('Slope is measured over stretches of about 7 m.')
+    // Alex dropped the 7 m line on 2026-12-19 (FR-012).
+    await expect(legend(page)).not.toContainText('stretches')
     await expect(legend(page)).toContainText('Elevation data: Mapterhorn.')
   })
 
