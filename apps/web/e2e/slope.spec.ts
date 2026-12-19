@@ -202,6 +202,8 @@ test.describe('coverage message', () => {
   }
 
   test.beforeEach(async ({ page }) => {
+    // As the other slope tests: a cold page load plus terrain can take most of the default 30 s.
+    test.setTimeout(90_000)
     await page.goto('/')
     await page.locator('[data-map-ready]').waitFor()
     await page.getByRole('button', { name: 'Slope' }).click()
