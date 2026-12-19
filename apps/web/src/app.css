@@ -285,9 +285,15 @@ body {
 }
 
 .legend__status {
-  margin: 0 0 10px;
-  color: var(--ubac-grafit-50);
+  margin: 0;
+  /* --ubac-neu, not a light-dark() token: see issue #105. */
+  color: var(--ubac-neu);
   font: 500 15px / 1.3 var(--ubac-font-sans);
+}
+
+/* Empty while there is nothing to say: no gap in the legend. */
+.legend__status:not(:empty) {
+  margin-bottom: 10px;
 }
 
 .legend__list {

@@ -9,6 +9,51 @@ const MAX_LATITUDE = 85.0511
  */
 export type ViewCoverage = 'covered' | 'outside'
 
+/** Pixels kept between the top sample row and the horizon, as MapLibre's `getBounds` does. */
+const HORIZON_MARGIN = 3
+/** Same limits as MapLibre's mercator horizon, so the sky stays above the top row. */
+const HORIZON_SOFT = 0.85
+const MAX_HORIZON_ANGLE = 89.25
+
+const rad = (deg: number) => (deg * Math.PI) / 180
+
+/**
+ * Screen points `[x, y]` to check for slope coverage: the centre, the four corners, the edge
+ * midpoints and two more along the top (far) edge, eleven in all. When the sky shows (a high
+ * pitch), the top row is the one just under the horizon, like MapLibre's `getBounds`: above it
+ * `unproject` returns points behind the camera, which would pass for ground with no slope data.
+ * `fovDeg` is the vertical field of view.
+ */
+export function viewSamplePoints(
+  width: number,
+  height: number,
+  pitchDeg: number,
+  fovDeg: number,
+): [number, number][] {
+  const toCentre = height / 2 / Math.tan(rad(fovDeg) / 2)
+  const horizon =
+    toCentre *
+    Math.min(
+      Math.tan(rad(90 - pitchDeg)) * HORIZON_SOFT,
+      Math.tan(rad(MAX_HORIZON_ANGLE - pitchDeg)),
+    )
+  const top = Math.max(0, height / 2 - horizon) + HORIZON_MARGIN
+  const middle = (top + height) / 2
+  return [
+    [width / 2, height / 2],
+    [0, top],
+    [width / 4, top],
+    [width / 2, top],
+    [(3 * width) / 4, top],
+    [width, top],
+    [0, middle],
+    [width, middle],
+    [0, height],
+    [width / 2, height],
+    [width, height],
+  ]
+}
+
 const key = ({ z, x, y }: TileId) => `${z}/${x}/${y}`
 
 /**
@@ -36,18 +81,29 @@ export function coverageTiles(points: readonly (readonly [number, number])[]): T
 }
 
 /**
- * Checks whether the class archives cover a set of points (the view centre and its four
- * corners). Each z13 tile is read once per page, since an archive does not change while the page
+ * Checks whether the class archives cover a set of points (the view centre, corners,
+ * edge midpoints and top edge). Each z13 tile is read once per page, since an archive does not change while the page
  * is open, and tiles the layer has already read are not read again. A failed read is not kept:
  * it reads as `outside` this time and is asked again next time.
  */
 export function createCoverageChecker(source: Pick<ClassSource, 'getClassTile' | 'onCoverage'>) {
   const known = new Map<string, SlopeCoverage>()
+  // Tiles the layer failed to read. MapLibre does not retry them, so they stay blank: they read as
+  // `outside` until the layer loads them.
+  const failed = new Set<string>()
   source.onCoverage(({ tile, coverage }) => {
-    if (tile.z === SLOPE_BASE_ZOOM) known.set(key(tile), coverage)
+    if (tile.z !== SLOPE_BASE_ZOOM) return
+    if (coverage === 'error') {
+      failed.add(key(tile))
+      known.delete(key(tile))
+    } else {
+      failed.delete(key(tile))
+      known.set(key(tile), coverage)
+    }
   })
 
   const coverageOf = async (tile: TileId, signal?: AbortSignal) => {
+    if (failed.has(key(tile))) return 'cannot-tell'
     const cached = known.get(key(tile))
     if (cached) return cached
     try {

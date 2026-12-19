@@ -193,10 +193,16 @@ test.describe('coverage message', () => {
   const legend = (page: Page) => page.getByRole('region', { name: 'Slope legend' })
 
   /** Opens the app with the layer on, then jumps to a view and waits for its coverage check. */
-  async function viewAt(page: Page, center: [number, number], zoom: number, coverage: string) {
+  async function viewAt(
+    page: Page,
+    center: [number, number],
+    zoom: number,
+    coverage: string,
+    pitch = 0,
+  ) {
     await page.evaluate(
-      ([c, z]) => window.__ubacMap?.jumpTo({ center: c, zoom: z, pitch: 0, bearing: 0 }),
-      [center, zoom] as const,
+      ([c, z, p]) => window.__ubacMap?.jumpTo({ center: c, zoom: z, pitch: p, bearing: 0 }),
+      [center, zoom, pitch] as const,
     )
     await expect(legend(page)).toHaveAttribute('data-coverage', coverage, { timeout: 30_000 })
   }
@@ -235,6 +241,19 @@ test.describe('coverage message', () => {
     // One move back inside clears it: the check above could not pass by accident.
     await viewAt(page, ANETO_TILE, 15, 'covered')
     await expect(message(page)).toHaveCount(0)
+  })
+
+  test('shows at pitch 80 looking out from the edge of the fixture, with the sky showing', async ({
+    page,
+  }) => {
+    // The fixture holds the Aneto tile alone: every neighbour is missing. At z16 the centre, the
+    // four corners and the ground behind the camera are all inside it, a quarter tile from its
+    // north edge; the far ground, up to the horizon, is not. A top corner above the horizon
+    // unprojects to a point behind the camera, which is inside the tile and, sampled as it was,
+    // hid the message over blank ground.
+    await viewAt(page, tileCentre(4110, 3020.75), 16, 'outside', 80)
+    expect(await page.evaluate(() => window.__ubacMap?.getPitch())).toBe(80)
+    await expect(message(page)).toBeVisible()
   })
 
   test('does not show on the all-flat Tarbes tile: no slope is not no data', async ({ page }) => {

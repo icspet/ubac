@@ -17,7 +17,7 @@ export function realErrors(messages: string[] | undefined): string[] {
  * (T029): expected, not an app error. Only that log is matched: the 404 must come from
  * `/slope-data/`, so a 404 on any other URL still fails the tests. Users see the same line in
  * devtools, once per region without an archive per page load (the source never asks again).
- * T031 kept the request rather than add a list of built regions: see its PR (#63).
+ * T031 kept the request rather than add a list of built regions: see PR #104.
  */
 export function isMissingSlopeArchive(msg: ConsoleMessage): boolean {
   return msg.location().url.includes('/slope-data/') && msg.text().includes('status of 404')

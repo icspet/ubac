@@ -38,8 +38,8 @@ export function registerProtocols(options: ProtocolOptions = {}): void {
 }
 
 /**
- * The class source behind `ubac-slope://`, for coverage: `onCoverage` reports `data` or `no-data`
- * for each tile the layer reads, and `getClassTile` checks any tile. Undefined before
+ * The class source behind `ubac-slope://`, for coverage: `onCoverage` reports `data`, `no-data` or
+ * `error` for each tile the layer reads, and `getClassTile` checks any tile. Undefined before
  * `registerProtocols`.
  */
 export function slopeClassSource(): ClassSource | undefined {
@@ -47,8 +47,7 @@ export function slopeClassSource(): ClassSource | undefined {
 }
 
 /**
- * Whether the slope archives cover every `[lng, lat]` point given (the view centre and its four
- * corners): `outside` when one has no tile or its read failed. Rejects when `signal` aborts, and
+ * Whether the slope archives cover every `[lng, lat]` point given (the sampled view points): `outside` when one has no tile or its read failed. Rejects when `signal` aborts, and
  * before `registerProtocols`.
  */
 export function slopeViewCoverage(
@@ -59,6 +58,7 @@ export function slopeViewCoverage(
   return checkCoverage(points, signal)
 }
 
+/**
  * One PMTiles instance per archive URL for the page: the terrain and hillshade sources read the
  * planet through `pmtiles://`, and the readout reads it through the same instance, so the header
  * and directories are fetched once. `dem-source` opens an archive again only after a failed

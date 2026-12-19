@@ -24,11 +24,10 @@ export function SlopeLegend({ map }: Props) {
     >
       <h2 className="legend__title">Slope</h2>
       {/* Says the blank ground is unknown, so it is never read as under 30° (constitution I). */}
-      {coverage === 'outside' && (
-        <p className="legend__status" role="status">
-          No slope data here yet
-        </p>
-      )}
+      {/* Always mounted, so screen readers announce the text when it is set or cleared. */}
+      <p className="legend__status" role="status">
+        {coverage === 'outside' ? 'No slope data here yet' : ''}
+      </p>
       <ul className="legend__list">
         {classes.map((c) => (
           <li key={c.id} className="legend__row">

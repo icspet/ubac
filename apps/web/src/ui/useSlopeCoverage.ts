@@ -1,4 +1,9 @@
-import { SLOPE_MIN_ZOOM, slopeViewCoverage, type ViewCoverage } from '@ubac/map-engine'
+import {
+  SLOPE_MIN_ZOOM,
+  slopeViewCoverage,
+  type ViewCoverage,
+  viewSamplePoints,
+} from '@ubac/map-engine'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { useEffect, useState } from 'react'
 
@@ -9,7 +14,8 @@ export type LegendCoverage = ViewCoverage | 'pending' | 'zoomed-out'
 const SETTLE_MS = 200
 
 /**
- * Whether the slope archives cover the view centre and its four corners. Checked after each move
+ * Whether the slope archives cover the view: its centre, corners, edge midpoints and top edge,
+ * with the top row kept under the horizon when the sky shows. Checked after each move
  * and again when the map goes idle: the terrain loads after the move ends, and a mountain under
  * the centre pushes the corners onto lower ground farther away, with no new `moveend`.
  */
@@ -33,13 +39,11 @@ export function useSlopeCoverage(map: MapLibreMap | null): LegendCoverage {
         return
       }
       const { clientWidth: w, clientHeight: h } = map.getContainer()
-      const corners = [
-        [0, 0],
-        [w, 0],
-        [0, h],
-        [w, h],
-      ].map(([x, y]) => map.unproject([x ?? 0, y ?? 0]))
-      const points = [map.getCenter(), ...corners].map((p) => [p.lng, p.lat] as const)
+      const samples = viewSamplePoints(w, h, map.getPitch(), map.getVerticalFieldOfView())
+      const points = samples.map((xy) => {
+        const p = map.unproject(xy)
+        return [p.lng, p.lat] as const
+      })
       const current = new AbortController()
       abort = current
       slopeViewCoverage(points, current.signal).then(
