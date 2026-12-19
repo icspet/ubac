@@ -274,6 +274,16 @@ test.describe('coverage message', () => {
 
   test('message matches the visual baseline', async ({ page }) => {
     await viewAt(page, CHAMONIX, 12, 'outside')
+    // The canvas is hidden in the shot, but a map still streaming Chamonix's basemap keeps a CI
+    // runner on software WebGL so busy that two matching shots do not fit in the timeout.
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          const map = window.__ubacMap
+          if (!map || map.loaded()) resolve()
+          else map.once('idle', () => resolve())
+        }),
+    )
     await expect(legend(page)).toHaveScreenshot('coverage-message.png', {
       stylePath: fileURLToPath(new URL('./screenshot.css', import.meta.url)),
     })
