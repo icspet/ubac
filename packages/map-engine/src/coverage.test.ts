@@ -7,6 +7,7 @@ import {
   createViewSourceReader,
   creditHtml,
   isCoarse,
+  parseAttribution,
   parseCoverageTile,
   type SourceInfo,
   sourcesAt,
@@ -164,6 +165,43 @@ describe('createViewSourceReader', () => {
     const ctl = new AbortController()
     ctl.abort()
     await expect(read(...ANETO, ctl.signal)).rejects.toThrow()
+  })
+})
+
+describe('attribution entries from a third party', () => {
+  const es2a = attribution.find((s) => s.source === 'es2a') as SourceInfo
+  const glo30 = attribution.find((s) => s.source === 'glo30') as SourceInfo
+  const withEntry = (bad: Record<string, unknown>) =>
+    reader({
+      loadAttribution: async () => [
+        { ...es2a, ...bad },
+        glo30,
+        ...attribution.filter((s) => s.source !== 'es2a' && s.source !== 'glo30'),
+      ],
+    }).read
+
+  it.each([
+    ['no resolution', { resolution: undefined }],
+    ['a string resolution', { resolution: '2' }],
+    ['a zero resolution', { resolution: 0 }],
+    ['a non-string name', { name: 42 }],
+    ['a non-string producer', { producer: null }],
+    ['a non-string licence', { license: {} }],
+  ])('gives unknown for a source with %s', async (_label, bad) => {
+    expect(await withEntry(bad)(...ANETO)).toMatchObject({ status: 'unknown' })
+  })
+
+  it('still reads a valid entry next to the bad ones', async () => {
+    const { read } = reader({
+      loadAttribution: async () => [{ source: 'x', resolution: 'bad' }, null, 7, ...attribution],
+    })
+    expect(await read(...ANETO)).toMatchObject({ status: 'known', source: 'es2a' })
+  })
+
+  it('keeps a website only when it is a string', () => {
+    const [one] = parseAttribution([{ ...es2a, website: 5 }])
+    expect(one).toBeDefined()
+    expect(one && 'website' in one).toBe(false)
   })
 })
 

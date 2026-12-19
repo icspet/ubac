@@ -219,6 +219,40 @@ export function sourcesAt(tile: CoverageTile, fx: number, fy: number): string[] 
   return [...found]
 }
 
+/**
+ * The usable entries of `attribution.json`. It comes from a third party, so an entry is kept only
+ * with string `source`, `name`, `producer` and `license` and a finite `resolution` above 0. The
+ * others are dropped, which reads as "not in attribution.json": unknown, and the coarse-data
+ * warning stays (constitution I).
+ */
+export function parseAttribution(list: unknown): SourceInfo[] {
+  if (!Array.isArray(list)) throw new Error('attribution.json is not a list')
+  const out: SourceInfo[] = []
+  for (const e of list as Record<string, unknown>[]) {
+    if (e === null || typeof e !== 'object') continue
+    const { source, name, producer, license, website, resolution } = e
+    if (
+      typeof source !== 'string' ||
+      typeof name !== 'string' ||
+      typeof producer !== 'string' ||
+      typeof license !== 'string' ||
+      typeof resolution !== 'number' ||
+      !Number.isFinite(resolution) ||
+      resolution <= 0
+    )
+      continue
+    out.push({
+      source,
+      name,
+      producer,
+      license,
+      resolution,
+      ...(typeof website === 'string' ? { website } : {}),
+    })
+  }
+  return out
+}
+
 export interface ViewSourceDeps {
   /** Raw bytes of a coverage tile, or `undefined` when the archive has none there. */
   getTile: (
@@ -228,7 +262,7 @@ export interface ViewSourceDeps {
     signal?: AbortSignal,
   ) => Promise<Uint8Array | undefined>
   /** The parsed `attribution.json`. Called once per session, again after a failure. */
-  loadAttribution: (signal?: AbortSignal) => Promise<SourceInfo[]>
+  loadAttribution: (signal?: AbortSignal) => Promise<unknown>
 }
 
 /**
@@ -240,7 +274,9 @@ export function createViewSourceReader(deps: ViewSourceDeps) {
 
   const catalogue = (signal?: AbortSignal) => {
     if (!attribution) {
-      const pending = deps.loadAttribution().then((list) => new Map(list.map((s) => [s.source, s])))
+      const pending = deps
+        .loadAttribution()
+        .then((list) => new Map(parseAttribution(list).map((s) => [s.source, s])))
       attribution = pending
       // A failed download is dropped so the next read asks again, unless a newer one replaced it.
       pending.catch(() => {
@@ -349,7 +385,7 @@ export function createMapterhornViewSource(
       if (!response.ok) throw new Error(`Cannot load ${ATTRIBUTION_URL}: HTTP ${response.status}`)
       const list: unknown = await response.json()
       if (!Array.isArray(list)) throw new Error(`${ATTRIBUTION_URL} is not a list`)
-      return list as SourceInfo[]
+      return list
     },
   })
 }
