@@ -33,6 +33,30 @@ UBAC_SLOPE_DIR=/una/altra/carpeta pnpm dev
 El client llegeix els arxius de `VITE_SLOPE_BASE_URL` (per defecte `/slope-data/`). Quan les dades
 siguin a R2 només caldrà canviar aquesta URL.
 
+### Dades de noms
+
+Els arxius de noms (`basemap.pmtiles` de `pnpm basemap:extract` i `ubac-muntanya-<regió>.pmtiles` de
+`pnpm basemap:muntanya --region pyrenees|alps`) tampoc són al repositori. `pnpm dev` i `pnpm preview`
+serveixen la carpeta `UBAC_BASEMAP_DIR` a `/basemap-data/`, igual que el pendent: peticions de rang,
+només fitxers `.pmtiles`, 404 si no hi són. Per defecte és `~/ubac-data/basemap`, on escriuen les
+dues ordres. Les proves e2e fan servir `apps/web/e2e/fixtures/basemap`.
+
+```sh
+UBAC_BASEMAP_DIR=/una/altra/carpeta pnpm dev
+```
+
+El client llegeix els arxius de `VITE_BASEMAP_BASE_URL` (per defecte `/basemap-data/`).
+
+Fonts i llicència: els arxius de noms contenen dades d'OpenStreetMap (ODbL 1.0, © OpenStreetMap
+contributors, https://www.openstreetmap.org/copyright). `basemap.pmtiles` ve del mapa base de Protomaps
+(https://protomaps.com) i `ubac-muntanya-<regió>.pmtiles` el construïm nosaltres amb Planetiler. Els arxius
+de prova comesos a `apps/web/e2e/fixtures/basemap/` en porten l'atribució al seu README.
+
+Per construir-los calen eines que no són al repositori: el CLI `pmtiles` de Protomaps (variable
+`PMTILES_BIN` si no és al PATH) per a l'extracte, i Java 25 o posterior amb `planetiler.jar` 0.11
+(variable `PLANETILER_JAR`, per defecte `<carpeta>/tools/planetiler.jar`) per a la capa de muntanya.
+La capa dels Pirineus llegeix l'extracte d'Europa de Geofabrik (uns 36 GB) i triga uns 12 minuts.
+
 ## Ordres
 
 | Ordre                            | Què fa                                               |

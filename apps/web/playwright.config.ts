@@ -41,11 +41,12 @@ export default defineConfig({
   ],
   webServer: {
     command: `pnpm build && pnpm exec vite preview --port ${port} --strictPort`,
-    // Serve the committed fixture archive at /slope-data/, never the real data folder.
+    // Serve the committed fixture archives at /slope-data/ and /basemap-data/, never the real folders.
     env: {
       // Compiles in the slope colour override that slope-colour.spec.ts uses; production builds lack it.
       VITE_TEST_HOOKS: '1',
       UBAC_SLOPE_DIR: fileURLToPath(new URL('./e2e/fixtures/slope', import.meta.url)),
+      UBAC_BASEMAP_DIR: fileURLToPath(new URL('./e2e/fixtures/basemap', import.meta.url)),
     },
     url: `http://localhost:${port}`,
     reuseExistingServer: !ci,
