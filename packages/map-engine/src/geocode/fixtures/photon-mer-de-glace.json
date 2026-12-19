@@ -1,0 +1,206 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 188343637,
+        "osm_key": "natural",
+        "osm_value": "glacier",
+        "type": "other",
+        "name": "Mer de Glace",
+        "city": "Chamonix-Mont-Blanc",
+        "county": "Haute-Savoie",
+        "state": "Auvergne-Rhône-Alpes",
+        "country": "France",
+        "postcode": "74400",
+        "countrycode": "FR",
+        "extent": [6.9215107, 45.9281586, 6.9479941, 45.899189]
+      },
+      "geometry": { "type": "Point", "coordinates": [6.9386736, 45.9136531] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "N",
+        "osm_id": 10989788932,
+        "osm_key": "aerialway",
+        "osm_value": "station",
+        "type": "house",
+        "name": "Mer de Glace",
+        "street": "Grand Balcon Nord",
+        "city": "Chamonix-Mont-Blanc",
+        "county": "Haute-Savoie",
+        "state": "Auvergne-Rhône-Alpes",
+        "country": "France",
+        "postcode": "74400",
+        "countrycode": "FR"
+      },
+      "geometry": { "type": "Point", "coordinates": [6.9216343, 45.9269267] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "N",
+        "osm_id": 10989788931,
+        "osm_key": "aerialway",
+        "osm_value": "station",
+        "type": "house",
+        "name": "Mer de Glace",
+        "street": "Grand Balcon Nord",
+        "city": "Chamonix-Mont-Blanc",
+        "county": "Haute-Savoie",
+        "state": "Auvergne-Rhône-Alpes",
+        "country": "France",
+        "postcode": "74400",
+        "countrycode": "FR"
+      },
+      "geometry": { "type": "Point", "coordinates": [6.9179368, 45.9310443] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 25275551,
+        "osm_key": "tourism",
+        "osm_value": "camp_site",
+        "type": "house",
+        "name": "Mer de Glace",
+        "street": "Chemin du Cluz",
+        "district": "Les Gaudenays",
+        "city": "Chamonix-Mont-Blanc",
+        "county": "Haute-Savoie",
+        "state": "Auvergne-Rhône-Alpes",
+        "country": "France",
+        "postcode": "74400",
+        "countrycode": "FR",
+        "extent": [6.8906978, 45.9393211, 6.894309, 45.937383]
+      },
+      "geometry": { "type": "Point", "coordinates": [6.8926436, 45.9379284] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 247431163,
+        "osm_key": "building",
+        "osm_value": "yes",
+        "type": "house",
+        "name": "Mer de Glace Grimpeur",
+        "street": "Route de la Télécabine",
+        "district": "Haute Nendaz",
+        "city": "Nendaz",
+        "county": "Conthey",
+        "state": "Valais/Wallis",
+        "country": "Schweiz/Suisse/Svizzera/Svizra",
+        "postcode": "1997",
+        "countrycode": "CH",
+        "extent": [7.2903049, 46.1806216, 7.2907235, 46.1803445]
+      },
+      "geometry": { "type": "Point", "coordinates": [7.2905142, 46.1804831] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 247431161,
+        "osm_key": "building",
+        "osm_value": "yes",
+        "type": "house",
+        "name": "Mer de Glace Montagnard",
+        "street": "Route de la Télécabine",
+        "district": "Haute Nendaz",
+        "city": "Nendaz",
+        "county": "Conthey",
+        "state": "Valais/Wallis",
+        "country": "Schweiz/Suisse/Svizzera/Svizra",
+        "postcode": "1997",
+        "countrycode": "CH",
+        "extent": [7.2898657, 46.1805601, 7.2901603, 46.180409]
+      },
+      "geometry": { "type": "Point", "coordinates": [7.290013, 46.180475] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 247431159,
+        "osm_key": "building",
+        "osm_value": "yes",
+        "type": "house",
+        "name": "Mer de Glace Cordée",
+        "street": "Route de la Télécabine",
+        "district": "Haute Nendaz",
+        "city": "Nendaz",
+        "county": "Conthey",
+        "state": "Valais/Wallis",
+        "country": "Schweiz/Suisse/Svizzera/Svizra",
+        "postcode": "1997",
+        "countrycode": "CH",
+        "extent": [7.2894173, 46.1805659, 7.289731, 46.1803736]
+      },
+      "geometry": { "type": "Point", "coordinates": [7.289574, 46.1804668] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 247431156,
+        "osm_key": "building",
+        "osm_value": "yes",
+        "type": "house",
+        "name": "Mer de Glace Haute Cîmes",
+        "street": "Route de la Télécabine",
+        "district": "Haute Nendaz",
+        "city": "Nendaz",
+        "county": "Conthey",
+        "state": "Valais/Wallis",
+        "country": "Schweiz/Suisse/Svizzera/Svizra",
+        "postcode": "1997",
+        "countrycode": "CH",
+        "extent": [7.2892048, 46.1803484, 7.2900483, 46.1801074]
+      },
+      "geometry": { "type": "Point", "coordinates": [7.2897403, 46.1802183] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "R",
+        "osm_id": 2538976,
+        "osm_key": "water",
+        "osm_value": "lake",
+        "type": "other",
+        "name": "Lacs de la Mer de Glace",
+        "city": "Chamonix-Mont-Blanc",
+        "county": "Haute-Savoie",
+        "state": "Auvergne-Rhône-Alpes",
+        "country": "France",
+        "postcode": "74400",
+        "countrycode": "FR",
+        "extent": [6.9195942, 45.9421223, 6.9214188, 45.940114]
+      },
+      "geometry": { "type": "Point", "coordinates": [6.9200316, 45.941665] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 306148083,
+        "osm_key": "highway",
+        "osm_value": "service",
+        "type": "street",
+        "name": "Place de la Mer de Glace",
+        "district": "Les Plans",
+        "city": "Chamonix-Mont-Blanc",
+        "county": "Haute-Savoie",
+        "state": "Auvergne-Rhône-Alpes",
+        "country": "France",
+        "postcode": "74400",
+        "countrycode": "FR",
+        "extent": [6.875596, 45.9231574, 6.876093, 45.9229848]
+      },
+      "geometry": { "type": "Point", "coordinates": [6.8758644, 45.9229886] }
+    }
+  ]
+}

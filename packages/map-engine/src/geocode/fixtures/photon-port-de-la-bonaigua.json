@@ -1,0 +1,158 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "N",
+        "osm_id": 7820396838,
+        "osm_key": "mountain_pass",
+        "osm_value": "yes",
+        "type": "other",
+        "name": "Port de la Bonaigua",
+        "city": "Alt Àneu",
+        "county": "Pallars Sobirà",
+        "state": "Catalunya",
+        "country": "España",
+        "postcode": "25598",
+        "countrycode": "ES"
+      },
+      "geometry": { "type": "Point", "coordinates": [0.9824531, 42.6635129] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "N",
+        "osm_id": 2089386834,
+        "osm_key": "place",
+        "osm_value": "locality",
+        "type": "locality",
+        "name": "Port de la Bonaigua",
+        "city": "Alt Àneu",
+        "county": "Pallars Sobirà",
+        "state": "Catalunya",
+        "country": "España",
+        "postcode": "25598",
+        "countrycode": "ES"
+      },
+      "geometry": { "type": "Point", "coordinates": [0.9803732, 42.6635887] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "N",
+        "osm_id": 12054687424,
+        "osm_key": "highway",
+        "osm_value": "bus_stop",
+        "type": "house",
+        "name": "Port de la Bonaigua",
+        "street": "Carretera del Port de la Bonaigua",
+        "city": "Alt Àneu",
+        "county": "Pallars Sobirà",
+        "state": "Catalunya",
+        "country": "España",
+        "postcode": "25598",
+        "countrycode": "ES"
+      },
+      "geometry": { "type": "Point", "coordinates": [0.9782177, 42.6648974] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 375120382,
+        "osm_key": "highway",
+        "osm_value": "primary",
+        "type": "street",
+        "name": "Carretera del Port de la Bonaigua",
+        "district": "València d'Àneu",
+        "city": "Alt Àneu",
+        "county": "Pallars Sobirà",
+        "state": "Catalunya",
+        "country": "España",
+        "postcode": "25587",
+        "countrycode": "ES",
+        "extent": [1.1101205, 42.6302714, 1.1105599, 42.6293915]
+      },
+      "geometry": { "type": "Point", "coordinates": [1.1103402, 42.6298315] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 1087752663,
+        "osm_key": "highway",
+        "osm_value": "primary",
+        "type": "street",
+        "name": "C-28 Carretera del Port de la Bonaigua",
+        "city": "la Guingueta d'Àneu",
+        "county": "Pallars Sobirà",
+        "state": "Catalunya",
+        "country": "España",
+        "postcode": "25597",
+        "countrycode": "ES",
+        "extent": [1.1248736, 42.6084013, 1.1252944, 42.6080364]
+      },
+      "geometry": { "type": "Point", "coordinates": [1.125084, 42.6082189] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 1213306272,
+        "osm_key": "highway",
+        "osm_value": "primary",
+        "type": "street",
+        "name": "Carretera del Port de la Bonaigua",
+        "district": "Baqueira",
+        "city": "Naut Aran",
+        "county": "Val d'Aran",
+        "state": "Catalunya",
+        "country": "España",
+        "postcode": "25598",
+        "countrycode": "ES",
+        "extent": [0.9360061, 42.6968453, 0.9372861, 42.6958786]
+      },
+      "geometry": { "type": "Point", "coordinates": [0.9366209, 42.6963319] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 576009081,
+        "osm_key": "highway",
+        "osm_value": "primary",
+        "type": "street",
+        "name": "C-28 Carretera del Port de la Bonaigua",
+        "district": "Tredòs",
+        "city": "Salardú",
+        "county": "Val d'Aran",
+        "state": "Catalunya",
+        "country": "España",
+        "postcode": "25598",
+        "countrycode": "ES",
+        "extent": [0.9157178, 42.7033163, 0.9159093, 42.7032804]
+      },
+      "geometry": { "type": "Point", "coordinates": [0.9158102, 42.7032805] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 167590869,
+        "osm_key": "highway",
+        "osm_value": "residential",
+        "type": "street",
+        "name": "Carrer del Port de la Bonaigua",
+        "city": "Rubí",
+        "county": "Vallès Occidental",
+        "state": "Catalunya",
+        "country": "España",
+        "postcode": "08191",
+        "countrycode": "ES",
+        "extent": [2.0007895, 41.5298798, 2.0023711, 41.5288239]
+      },
+      "geometry": { "type": "Point", "coordinates": [2.0014099, 41.5290567] }
+    }
+  ]
+}

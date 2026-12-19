@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { clampHashZoom, compassLabel, compassRotation, MAP_MIN_ZOOM, views } from './camera'
+import {
+  cameraForResult,
+  clampHashZoom,
+  compassLabel,
+  compassRotation,
+  MAP_MIN_ZOOM,
+  views,
+} from './camera'
+import type { SearchResult } from './geocode/types'
 
 describe('camera', () => {
   it('stops zooming out at z5, where the Pyrenees or the Alps still fit', () => {
@@ -36,6 +44,82 @@ describe('clampHashZoom', () => {
     expect(clampHashZoom('#2/0')).toBeNull()
     // A named hash (`hash: 'map'`) is not the format this app uses.
     expect(clampHashZoom('#map=2/0/0')).toBeNull()
+  })
+})
+
+describe('cameraForResult', () => {
+  const size = { width: 1440, height: 900 }
+  const base = { id: 'x', name: 'X', country: 'Andorra', point: [1.5, 42.6] as [number, number] }
+  const at = (type: SearchResult['type'], extent?: SearchResult['extent']) =>
+    cameraForResult({ ...base, type, extent }, size, false)
+
+  it.each([
+    ['Peak', 13, 60],
+    ['Village', 13, 50],
+    ['Town', 12, 45],
+    ['Hut', 14, 55],
+    ['Pass', 13.5, 55],
+  ] as const)('%s lands at z%s and %s degrees of pitch', (type, zoom, pitch) => {
+    const cam = at(type)
+    expect(cam.zoom).toBe(zoom)
+    expect(cam.pitch).toBe(pitch)
+    expect(cam.center).toEqual([1.5, 42.6])
+  })
+
+  it('ignores an extent for a peak, a hut, a pass, a village and a town', () => {
+    const extent: [number, number, number, number] = [1, 42, 2, 43]
+    for (const type of ['Peak', 'Hut', 'Pass', 'Village', 'Town'] as const) {
+      expect(at(type, extent).zoom).toBe(at(type).zoom)
+    }
+  })
+
+  it('uses z12 for a glacier, a valley or a place without an extent', () => {
+    for (const type of ['Glacier', 'Valley', 'Place'] as const) {
+      expect(at(type).zoom).toBe(12)
+    }
+  })
+
+  it('fits the box of a ski area up to z14 and 55 degrees', () => {
+    const cam = at('Ski area', [1.4741019, 42.6164067, 1.5053804, 42.6383686])
+    expect(cam.zoom).toBe(14)
+    expect(cam.pitch).toBe(55)
+    expect(cam.center[0]).toBeCloseTo(1.4897, 3)
+    expect(cam.center[1]).toBeCloseTo(42.6274, 3)
+  })
+
+  it('fits a box too big for the cap at a lower zoom, and never below the minimum zoom', () => {
+    const wide = at('Ski area', [1.2, 42.4, 1.9, 42.9])
+    expect(wide.zoom).toBeLessThan(14)
+    expect(wide.zoom).toBeGreaterThanOrEqual(MAP_MIN_ZOOM)
+    expect(at('Valley', [-20, 35, 40, 70]).zoom).toBe(MAP_MIN_ZOOM)
+  })
+
+  it('fits a narrow phone screen at a lower zoom than a wide one', () => {
+    const extent: [number, number, number, number] = [1.45, 42.6, 1.53, 42.66]
+    const phone = cameraForResult(
+      { ...base, type: 'Ski area', extent },
+      { width: 390, height: 844 },
+      false,
+    )
+    expect(phone.zoom).toBeLessThan(at('Ski area', extent).zoom)
+  })
+
+  it('lands Ordino-Arcalís within 2 km of 42.627 N 1.491 E, at z12 to z14', () => {
+    const cam = at('Ski area', [1.4741019, 42.6164067, 1.5053804, 42.6383686])
+    const dLat = (cam.center[1] - 42.627) * 111.2
+    const dLng = (cam.center[0] - 1.491) * 111.2 * Math.cos((42.627 * Math.PI) / 180)
+    expect(Math.hypot(dLat, dLng)).toBeLessThan(2)
+    expect(cam.zoom).toBeGreaterThanOrEqual(12)
+    expect(cam.zoom).toBeLessThanOrEqual(14)
+  })
+
+  it('flies for 2.4 s, or jumps under reduced motion', () => {
+    expect(cameraForResult({ ...base, type: 'Peak' }, size, false).duration).toBe(2400)
+    expect(cameraForResult({ ...base, type: 'Peak' }, size, true).duration).toBe(0)
+  })
+
+  it('does not set a bearing, so the map keeps its own', () => {
+    expect(at('Peak')).not.toHaveProperty('bearing')
   })
 })
 

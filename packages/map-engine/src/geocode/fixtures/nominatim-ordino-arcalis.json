@@ -1,0 +1,25 @@
+[
+  {
+    "place_id": 83472272,
+    "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+    "osm_type": "way",
+    "osm_id": 987242424,
+    "lat": "42.6271621",
+    "lon": "1.4912606",
+    "category": "landuse",
+    "type": "winter_sports",
+    "place_rank": 24,
+    "importance": 0.3367302927095036,
+    "addresstype": "winter_sports",
+    "name": "Ordino-Arcalís",
+    "display_name": "Ordino-Arcalís, Ordino, Andorra",
+    "address": {
+      "winter_sports": "Ordino-Arcalís",
+      "municipality": "Ordino",
+      "ISO3166-2-lvl7": "AD-05",
+      "country": "Andorra",
+      "country_code": "ad"
+    },
+    "boundingbox": ["42.6164067", "42.6383686", "1.4741019", "1.5053804"]
+  }
+]

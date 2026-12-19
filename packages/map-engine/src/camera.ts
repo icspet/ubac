@@ -1,3 +1,5 @@
+import type { Extent, ResultType, SearchResult } from './geocode/types'
+
 /**
  * The map cannot zoom out past z5: the globe stays out of view, but all of the Pyrenees or the
  * Alps still fit.
@@ -32,6 +34,69 @@ export const views = {
 } as const
 
 export type ViewName = keyof typeof views
+
+const TILE_SIZE = 512
+const FLIGHT_MS = 2400
+
+export interface CameraTarget {
+  center: [number, number]
+  zoom: number
+  pitch: number
+  /** 2400 for a flight, 0 for a jump. The bearing is left out so the map keeps its own. */
+  duration: number
+}
+
+const mercatorY = (lat: number) => {
+  const s = Math.sin((Math.max(-85, Math.min(85, lat)) * Math.PI) / 180)
+  return 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)
+}
+
+/** The zoom at which an extent fills the screen, less `padding` pixels on each side. */
+function fitZoom(extent: Extent, size: { width: number; height: number }, padding: number): number {
+  const [west, south, east, north] = extent
+  const dx = Math.max(1e-9, (east - west) / 360)
+  const dy = Math.max(1e-9, mercatorY(south) - mercatorY(north))
+  const w = Math.max(1, size.width - 2 * padding)
+  const h = Math.max(1, size.height - 2 * padding)
+  return Math.log2(Math.min(w / (TILE_SIZE * dx), h / (TILE_SIZE * dy)))
+}
+
+/** What the camera does for each type (FR-016). `fit` types use the extent when there is one. */
+const RULES: Record<ResultType, { zoom: number; pitch: number; fit?: { max: number } }> = {
+  Peak: { zoom: 13, pitch: 60 },
+  'Ski area': { zoom: 13, pitch: 55, fit: { max: 14 } },
+  Village: { zoom: 13, pitch: 50 },
+  Town: { zoom: 12, pitch: 45 },
+  Hut: { zoom: 14, pitch: 55 },
+  Pass: { zoom: 13.5, pitch: 55 },
+  Glacier: { zoom: 12, pitch: 55, fit: { max: 14 } },
+  Valley: { zoom: 12, pitch: 55, fit: { max: 14 } },
+  Place: { zoom: 12, pitch: 50, fit: { max: 14 } },
+}
+
+/**
+ * Where to put the camera for a search result: zoom and pitch by type, the extent fitted (with a
+ * cap) for areas, a 2.4 s flight or, under reduced motion, a jump.
+ */
+export function cameraForResult(
+  result: SearchResult,
+  size: { width: number; height: number },
+  reducedMotion: boolean,
+): CameraTarget {
+  const rule = RULES[result.type]
+  const duration = reducedMotion ? 0 : FLIGHT_MS
+  const { extent } = result
+  if (rule.fit && extent) {
+    const zoom = fitZoom(extent, size, 48)
+    return {
+      center: [(extent[0] + extent[2]) / 2, (extent[1] + extent[3]) / 2],
+      zoom: Math.min(rule.fit.max, Math.max(MAP_MIN_ZOOM, zoom)),
+      pitch: rule.pitch,
+      duration,
+    }
+  }
+  return { center: result.point, zoom: rule.zoom, pitch: rule.pitch, duration }
+}
 
 /** Degrees to rotate the compass needle for a map bearing, so its tip keeps pointing at north. */
 export function compassRotation(bearing: number): number {

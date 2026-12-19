@@ -1,4 +1,6 @@
 export {
+  type CameraTarget,
+  cameraForResult,
   clampHashZoom,
   compassLabel,
   compassRotation,
@@ -6,6 +8,7 @@ export {
   type ViewName,
   views,
 } from './camera'
+export * from './geocode'
 export { SLOPE_LAYER, SLOPE_SOURCE, setSlopeVisible } from './layers/slope-layer'
 export {
   browserPointReader,

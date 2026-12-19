@@ -7,6 +7,7 @@ import { Compass } from './ui/Compass'
 import { LayerToggle } from './ui/LayerToggle'
 import { loadSlopeVisible, saveSlopeVisible } from './ui/layerState'
 import { PointReadout } from './ui/PointReadout'
+import { SearchBox } from './ui/SearchBox'
 import { SlopeLegend } from './ui/SlopeLegend'
 import { ViewSwitcher } from './ui/ViewSwitcher'
 
@@ -24,6 +25,7 @@ export function App() {
       <header className="chrome chrome--top">
         <Brand />
         <LayerToggle pressed={slope} onChange={setSlope} />
+        <SearchBox map={map} />
       </header>
       <Compass map={map} />
       {slope && <SlopeLegend map={map} />}
