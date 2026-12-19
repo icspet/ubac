@@ -74,6 +74,72 @@ test.describe('view switcher', () => {
     expectLanded(run)
   })
 
+  test('the highlight keeps its own width while it moves, then grows with a spring', async ({
+    page,
+  }) => {
+    const r = await page.evaluate(async () => {
+      const highlight = document.querySelector<HTMLElement>('.segmented__highlight') as HTMLElement
+      const labels = [...document.querySelectorAll<HTMLLabelElement>('.segmented__item')]
+      const europe = labels[0] as HTMLLabelElement
+      const chamonix = labels[2] as HTMLLabelElement
+      const input = chamonix.querySelector('input') as HTMLInputElement
+      const fixed = highlight.offsetWidth
+      input.click()
+      const widths: number[] = []
+      const elementWidths: number[] = []
+      for (let i = 0; i < 4; i++) {
+        await new Promise((res) => requestAnimationFrame(res))
+        widths.push(highlight.getBoundingClientRect().width)
+        elementWidths.push(highlight.offsetWidth)
+      }
+      return { fixed, widths, elementWidths, from: europe.offsetWidth, to: chamonix.offsetWidth }
+    })
+    expect(r.to).not.toBe(r.from)
+    // The element is not resized when the click lands.
+    for (const w of r.elementWidths) expect(w).toBe(r.fixed)
+    // The first drawn frame is still near the old label width, far from the new one.
+    const gap = Math.abs(r.to - r.from)
+    expect(Math.abs((r.widths[0] ?? 0) - r.from)).toBeLessThan(gap / 2)
+  })
+
+  test('picking another view mid-flight turns without a jump and keeps the speed', async ({
+    page,
+  }) => {
+    const r = await page.evaluate(async () => {
+      const highlight = document.querySelector<HTMLElement>('.segmented__highlight') as HTMLElement
+      const radio = (name: string) =>
+        [...document.querySelectorAll<HTMLInputElement>('.segmented input')].find(
+          (el) => el.closest('label')?.textContent === name,
+        ) as HTMLInputElement
+      const frame = () => new Promise<number>((res) => requestAnimationFrame(res))
+      const centre = () => {
+        const b = highlight.getBoundingClientRect()
+        return b.left + b.width / 2
+      }
+      radio('Chamonix').click()
+      const before: { x: number; t: number }[] = []
+      for (let i = 0; i < 2; i++) before.push({ x: centre(), t: await frame() })
+      before.push({ x: centre(), t: performance.now() })
+      radio('Europe').click()
+      const after: number[] = [centre()]
+      for (let i = 0; i < 12; i++) {
+        await frame()
+        after.push(centre())
+      }
+      return { before, after }
+    })
+    const [a, b] = r.before.slice(-2) as { x: number; t: number }[]
+    const v = (b.x - a.x) / Math.max(1e-3, (b.t - a.t) / 1000)
+    expect(v).toBeGreaterThan(0)
+    const deltas = r.after.slice(1).map((x, i) => x - (r.after[i] as number))
+    // No jump: the next frame moves no more than the speed it had, plus a pixel.
+    expect(Math.abs(deltas[0] ?? 0)).toBeLessThanOrEqual(Math.abs(v) / 30 + 1)
+    // Speed kept: it carries on towards Chamonix for at least one frame before it turns.
+    const turn = deltas.findIndex((d) => d < 0)
+    expect(turn).toBeGreaterThanOrEqual(1)
+    expect(deltas[0]).toBeGreaterThan(0)
+  })
+
   test('under reduced motion the highlight moves straight to the view', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     const run = await pickAndSample(page, 'Chamonix')
