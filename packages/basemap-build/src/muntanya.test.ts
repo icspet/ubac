@@ -1,14 +1,14 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { REGIONS as SLOPE_REGIONS } from '../../slope-build/src/regions.ts'
+import { REGIONS as SLOPE_REGIONS } from '../../slope-build/src/regions'
 import {
   PBF_ROUTES,
   PLANETILER_VERSION,
   planetilerArgs,
   schemaText,
   sourcesYaml,
-} from './muntanya.ts'
-import { REGIONS } from './regions.ts'
+} from './muntanya'
+import { REGIONS } from './regions'
 
 describe('regions', () => {
   it('uses the same boxes as the slope build', () => {
@@ -16,8 +16,12 @@ describe('regions', () => {
     expect(REGIONS.alps.bbox).toEqual(SLOPE_REGIONS.alps.bbox)
   })
 
+  it('reads one extract per region, as Planetiler\x27s YAML schemas take one OSM file', () => {
+    for (const route of Object.values(PBF_ROUTES)) expect(route).toHaveLength(1)
+  })
+
   it('names a PBF route for every region', () => {
-    expect(PBF_ROUTES.pyrenees).toEqual(['spain', 'france', 'andorra'])
+    expect(PBF_ROUTES.pyrenees).toEqual(['europe'])
     expect(PBF_ROUTES.alps).toEqual(['alps'])
   })
 })

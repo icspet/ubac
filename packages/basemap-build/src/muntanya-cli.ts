@@ -1,16 +1,19 @@
 import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
-import {
-  PBF_ROUTES,
-  PLANETILER_VERSION,
-  planetilerArgs,
-  schemaText,
-} from './muntanya.ts'
-import { isRegion, REGIONS } from './regions.ts'
+import { PBF_ROUTES, PLANETILER_VERSION, planetilerArgs, schemaText } from './muntanya'
+import { isRegion, REGIONS } from './regions'
 
 const USAGE = `Usage: pnpm basemap:muntanya --region pyrenees|alps [--layerstats] [--heap 8g]
 

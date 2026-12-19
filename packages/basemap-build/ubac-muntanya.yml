@@ -36,8 +36,8 @@ layers:
         min_zoom:
           default_value: 13
           overrides:
-            9: '${ coalesce(feature.tags.prominence_m, 0.0) >= 300.0 || coalesce(feature.tags.ele_m, 0.0) >= 2800.0 }'
-            11: '${ coalesce(feature.tags.ele_m, 0.0) > 0.0 }'
+            9: "${ coalesce(feature.tags.prominence_m, 0.0) >= 300.0 || coalesce(feature.tags.ele_m, 0.0) >= 2800.0 }"
+            11: "${ coalesce(feature.tags.ele_m, 0.0) > 0.0 }"
         point_label_grid:
           pixel_size:
             maxzoom: 12
@@ -45,7 +45,7 @@ layers:
           limit:
             maxzoom: 12
             value: 3
-        sort_key_descending: '${ int(min([coalesce(feature.tags.prominence_m, 0.0), 2000.0]) / 4.0) * 4096 + int(min([coalesce(feature.tags.ele_m, 0.0) / 2.0, 4095.0])) }'
+        sort_key_descending: "${ int(min([coalesce(feature.tags.prominence_m, 0.0), 2000.0]) / 4.0) * 4096 + int(min([coalesce(feature.tags.ele_m, 0.0) / 2.0, 4095.0])) }"
         attributes:
           - key: name
           - key: ele

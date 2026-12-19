@@ -1,14 +1,16 @@
-import type { Bbox, RegionName } from './regions.ts'
+import type { Bbox, RegionName } from './regions'
 
 /** Planetiler release the schema was written against. 0.11 needs Java 25 or later. */
 export const PLANETILER_VERSION = '0.11.0'
 
 /**
- * Geofabrik extracts to read for each region. The Pyrenees have no extract of their own, so the
- * three countries are read and `--bounds` keeps the region. T004 measured this route.
+ * The Geofabrik extract to read for each region. Planetiler's YAML schemas take one OSM file, so
+ * a region is one extract. The Pyrenees have no extract of their own, and `spain` plus `france`
+ * plus `andorra` would need three sources (T004 tried: "Currently only one OSM input file is
+ * supported"), so the whole of Europe is read and `--bounds` keeps the region.
  */
 export const PBF_ROUTES: Record<RegionName, readonly string[]> = {
-  pyrenees: ['spain', 'france', 'andorra'],
+  pyrenees: ['europe'],
   alps: ['alps'],
 }
 

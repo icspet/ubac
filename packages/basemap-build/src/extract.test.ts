@@ -6,8 +6,8 @@ import {
   extractManifest,
   PROTOMAPS_BUILD,
   regionPolygon,
-} from './extract.ts'
-import { REGIONS } from './regions.ts'
+} from './extract'
+import { REGIONS } from './regions'
 
 describe('regionPolygon', () => {
   it('is a MultiPolygon with one closed ring per region, in the order given', () => {
@@ -35,9 +35,10 @@ describe('regionPolygon', () => {
   it('winds the rings counter-clockwise, as RFC 7946 asks', () => {
     for (const [ring] of regionPolygon(['pyrenees', 'alps']).coordinates) {
       let area = 0
-      for (let i = 0; i < (ring?.length ?? 0) - 1; i++) {
-        const [x1, y1] = ring?.[i] as [number, number]
-        const [x2, y2] = ring?.[i + 1] as [number, number]
+      const pts = ring as [number, number][]
+      for (let i = 0; i < pts.length - 1; i++) {
+        const [x1, y1] = pts[i] as [number, number]
+        const [x2, y2] = pts[i + 1] as [number, number]
         area += x1 * y2 - x2 * y1
       }
       expect(area).toBeGreaterThan(0)
