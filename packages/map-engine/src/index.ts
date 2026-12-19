@@ -1,4 +1,11 @@
-export { clampHashZoom, MAP_MIN_ZOOM, type ViewName, views } from './camera'
+export {
+  clampHashZoom,
+  compassLabel,
+  compassRotation,
+  MAP_MIN_ZOOM,
+  type ViewName,
+  views,
+} from './camera'
 export { SLOPE_LAYER, SLOPE_SOURCE, setSlopeVisible } from './layers/slope-layer'
 export {
   browserPointReader,

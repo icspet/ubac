@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clampHashZoom, MAP_MIN_ZOOM, views } from './camera'
+import { clampHashZoom, compassLabel, compassRotation, MAP_MIN_ZOOM, views } from './camera'
 
 describe('camera', () => {
   it('stops zooming out at z5, where the Pyrenees or the Alps still fit', () => {
@@ -36,5 +36,32 @@ describe('clampHashZoom', () => {
     expect(clampHashZoom('#2/0')).toBeNull()
     // A named hash (`hash: 'map'`) is not the format this app uses.
     expect(clampHashZoom('#map=2/0/0')).toBeNull()
+  })
+})
+
+describe('compassRotation', () => {
+  it('turns the needle against the map bearing so it keeps pointing at north', () => {
+    expect(compassRotation(0)).toBe(0)
+    expect(compassRotation(135)).toBe(-135)
+    expect(compassRotation(-18)).toBe(18)
+  })
+
+  it('never returns negative zero', () => {
+    expect(Object.is(compassRotation(0), 0)).toBe(true)
+    expect(Object.is(compassRotation(-0), 0)).toBe(true)
+  })
+})
+
+describe('compassLabel', () => {
+  it('names the action and the bearing in whole degrees', () => {
+    expect(compassLabel(135)).toBe('Reset bearing to north, bearing 135°')
+    expect(compassLabel(0)).toBe('Reset bearing to north, bearing 0°')
+    expect(compassLabel(134.6)).toBe('Reset bearing to north, bearing 135°')
+  })
+
+  it('reads a negative bearing as a compass bearing from 0 to 359', () => {
+    expect(compassLabel(-18)).toBe('Reset bearing to north, bearing 342°')
+    expect(compassLabel(-180)).toBe('Reset bearing to north, bearing 180°')
+    expect(compassLabel(359.6)).toBe('Reset bearing to north, bearing 0°')
   })
 })
