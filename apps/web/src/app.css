@@ -740,4 +740,9 @@ body {
   .compass {
     top: calc(max(16px, env(safe-area-inset-top)) + var(--ubac-touch) + 8px);
   }
+
+  /* The open search covers the top of the phone screen; the compass would show through its gaps. */
+  .chrome--top:has(.search[data-expanded="true"]) ~ .compass {
+    visibility: hidden;
+  }
 }
