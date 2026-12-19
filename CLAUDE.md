@@ -15,8 +15,10 @@ design system.
 
 ## Working rules
 
-- One issue, one branch (`NNN-short-name`), one PR that says `Closes #N`, so each PR stays
-  reviewable in ten minutes.
+- Work is grouped in cards: one parent issue per outcome Alex can see (for example "Search box"),
+  with the Spec Kit tasks as GitHub sub-issues. One card, one branch (`NNN-short-name`), one PR that
+  says `Closes #card` and `Closes #sub` for each sub-issue, reviewable in about thirty minutes.
+  Ask Alex the card's product questions up front, before building.
 - Map logic goes in `packages/map-engine` as pure functions, because that is where it gets unit
   tests; React components stay thin.
 - Colours and fonts come from `packages/design-tokens`; the brand palette reserves warm colours for
@@ -35,6 +37,9 @@ design system.
   agent). Review with `/review-pr` (the `reviewer` agent, which follows `REVIEW.md`). The main session merges once the
   review's improvements are applied and CI is green; it stops and asks Alex first when the review
   finds something serious or a product decision is open.
+- Review by risk. An Opus review covers safety copy (constitution I), slope or avalanche data
+  correctness and security. A `reviewer` on Sonnet covers other code. Docs-only and test-only PRs
+  merge on green CI without a reviewer. Subagents run on Sonnet; the main session orchestrates.
 - Superpowers plugin: use its TDD, debugging, verification and receiving-code-review skills, but
   plans and brainstorms go in `specs/`, not in superpowers docs.
 - When design plugins disagree, the order is: constitution, then `docs/brand/GUIA.md` and
