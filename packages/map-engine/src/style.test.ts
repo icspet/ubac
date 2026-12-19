@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { fontsUsed } from './labels/fonts'
-import { BASEMAP_SOURCE, MUNTANYA_SOURCE } from './labels/sources'
+import { BASEMAP_SOURCE, MUNTANYA_SOURCES } from './labels/sources'
 import { SLOPE_SOURCE } from './layers/slope-layer'
 import { baseStyle, GLYPHS_URL, HILLSHADE_SOURCE, TERRAIN_SOURCE } from './style'
 
@@ -18,7 +18,7 @@ describe('baseStyle', () => {
       HILLSHADE_SOURCE,
       SLOPE_SOURCE,
       BASEMAP_SOURCE,
-      MUNTANYA_SOURCE,
+      ...Object.values(MUNTANYA_SOURCES),
     ])
   })
 
@@ -37,8 +37,8 @@ describe('baseStyle', () => {
   it('draws the labels above the slope layer', () => {
     const ids = baseStyle().layers.map((l) => l.id)
     expect(ids.indexOf('slope')).toBeGreaterThan(ids.indexOf('hillshade'))
-    expect(ids.indexOf('peak-label')).toBeGreaterThan(ids.indexOf('slope'))
-    expect(ids.at(-1)).toBe('peak-label')
+    expect(ids.indexOf('peak-label-pyrenees')).toBeGreaterThan(ids.indexOf('slope'))
+    expect(ids.at(-1)).toBe('peak-label-alps')
   })
 
   it('reads the label archives from the base URL it is given', () => {

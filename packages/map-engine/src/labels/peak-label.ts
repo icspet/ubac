@@ -33,8 +33,10 @@ const SORT_ELEVATION_STEP = 2
 const SORT_ELEVATION_MAX = 4095
 
 /**
- * Where a peak ranks when labels collide: prominence first (in steps of 4 m, up to 2000 m), then
- * elevation (steps of 2 m, up to 8190 m). The same rank `ubac-muntanya.yml` gives a peak, so the
+ * Where a peak ranks when labels collide: elevation first (in steps of 2 m, up to 8190 m), then
+ * prominence only as a tie-breaker (steps of 4 m, up to 2000 m): only 3 to 4 % of OSM peaks carry it, so
+ * ranking by it first would let a minor tagged peak beat a higher untagged one (Alex, 2026-12-20; revisit if
+ * prominence is ever computed from the DEM). The same rank `ubac-muntanya.yml` gives a peak, so the
  * client and the build agree. MapLibre places the lower key first, so the key is negative: the
  * best peak has the lowest. It fits in 22 bits, the range of a sort key.
  */
@@ -45,7 +47,7 @@ export function peakSortKey(peak: {
   const finite = (n: number | undefined) => (n !== undefined && Number.isFinite(n) ? n : 0)
   const prominence = Math.min(Math.max(finite(peak.prominence), 0), SORT_PROMINENCE_MAX)
   const ele = Math.min(Math.max(finite(peak.ele), 0) / SORT_ELEVATION_STEP, SORT_ELEVATION_MAX)
-  return 0 - (Math.floor(prominence / SORT_PROMINENCE_STEP) * 4096 + Math.floor(ele))
+  return 0 - (Math.floor(ele) * 512 + Math.floor(prominence / SORT_PROMINENCE_STEP))
 }
 
 /** A tag read as a number, 0 when it is missing or not a number. */
@@ -66,7 +68,7 @@ export function peakSortKeyExpression(): ExpressionSpecification {
   return [
     '-',
     0,
-    ['+', ['*', ['floor', ['/', prominence, SORT_PROMINENCE_STEP]], 4096], ['floor', ele]],
+    ['+', ['*', ['floor', ele], 512], ['floor', ['/', prominence, SORT_PROMINENCE_STEP]]],
   ]
 }
 

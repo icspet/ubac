@@ -59,9 +59,14 @@ describe('peakSortKey', () => {
   const key = (prominence: number | undefined, ele: number | undefined) =>
     peakSortKey({ prominence, ele })
 
-  it('puts the more prominent peak first, then the higher one (a lower key places first)', () => {
-    expect(key(800, 2000)).toBeLessThan(key(300, 3400))
+  it('puts the higher peak first, whatever the prominence (a lower key places first)', () => {
     expect(key(undefined, 3400)).toBeLessThan(key(undefined, 3100))
+    expect(key(undefined, 3400)).toBeLessThan(key(800, 2000))
+    expect(key(300, 3400)).toBeLessThan(key(2000, 3000))
+  })
+
+  it('uses prominence only to break a tie in elevation', () => {
+    expect(key(800, 2000)).toBeLessThan(key(300, 2000))
   })
 
   it('puts a peak with prominence before one without it at the same elevation', () => {

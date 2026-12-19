@@ -7,7 +7,10 @@ import { isMissingLabelArchive, realErrors } from './known-errors'
 const ANETO: [number, number] = [0.6564, 42.6314]
 const PICA_D_ESTATS: [number, number] = [1.3977, 42.6667]
 const DUFOURSPITZE: [number, number] = [7.8667, 45.937]
-const PEAK_LAYER = 'peak-label'
+// One peak layer and one source per region. The fixtures hold a Pyrenees archive only (it also has
+// the Dufourspitze tile), so the Alps archive answers 404: the missing-region case of FR-011.
+const PEAK_LAYERS = ['peak-label-pyrenees', 'peak-label-alps']
+const PEAK_SOURCES = ['ubac-muntanya-pyrenees', 'ubac-muntanya-alps']
 
 interface PlacedPeak {
   name: string
@@ -61,26 +64,28 @@ async function view(page: Page, center: [number, number], zoom: number, pitch = 
 
 /** The peaks MapLibre placed on screen (the collision pass has run), with the name and the raw `ele`. */
 function placedPeaks(page: Page): Promise<PlacedPeak[]> {
-  return page.evaluate((layer) => {
+  return page.evaluate((layers) => {
     const map = window.__ubacMap
-    const features = map?.queryRenderedFeatures(undefined, { layers: [layer] }) ?? []
+    const features = map?.queryRenderedFeatures(undefined, { layers }) ?? []
     return features.map((f) => ({
       name: String(f.properties?.name ?? ''),
       ele: f.properties?.ele === undefined ? undefined : String(f.properties.ele),
     }))
-  }, PEAK_LAYER)
+  }, PEAK_LAYERS)
 }
 
 /** The peaks in the fixture tiles in view, whether placed or not: where the expected values come from. */
 function peaksInTiles(page: Page): Promise<PlacedPeak[]> {
-  return page.evaluate(() => {
+  return page.evaluate((sources) => {
     const map = window.__ubacMap
-    const features = map?.querySourceFeatures('ubac-muntanya', { sourceLayer: 'peak' }) ?? []
+    const features = sources.flatMap(
+      (source) => map?.querySourceFeatures(source, { sourceLayer: 'peak' }) ?? [],
+    )
     return features.map((f) => ({
       name: String(f.properties?.name ?? ''),
       ele: f.properties?.ele === undefined ? undefined : String(f.properties.ele),
     }))
-  })
+  }, PEAK_SOURCES)
 }
 
 async function expectPeak(page: Page, namePart: string) {
@@ -176,7 +181,7 @@ test.describe('labels', () => {
           bearing: map?.getBearing(),
           mapPitch: map?.getPitch(),
         }
-      }, PEAK_LAYER)
+      }, PEAK_LAYERS[0] as string)
       expect(alignment).toMatchObject({
         pitch: 'viewport',
         rotation: 'viewport',
@@ -187,6 +192,24 @@ test.describe('labels', () => {
       expect(alignment.mapPitch).toBeCloseTo(pitch, 0)
     })
   }
+
+  test("keeps the other region's peaks, with no console errors, when one archive is missing (FR-011)", async ({
+    page,
+  }) => {
+    test.setTimeout(120_000)
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    page.on('console', (msg) => {
+      if (msg.type() === 'error' && !isMissingLabelArchive(msg)) errors.push(msg.text())
+    })
+    // The fixtures have no Alps archive: it answers 404 while the Pyrenees one is read.
+    const alps = page.waitForResponse((r) => r.url().includes('ubac-muntanya-alps'))
+    await isolateLabels(page)
+    await view(page, ANETO, 10)
+    expect((await alps).status()).toBe(404)
+    await expectPeak(page, 'Aneto')
+    expect(realErrors(errors)).toEqual([])
+  })
 
   test('keeps the map working, with no console errors, when the archives are missing (FR-011)', async ({
     page,

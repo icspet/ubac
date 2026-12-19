@@ -1,13 +1,21 @@
 import type { VectorSourceSpecification } from 'maplibre-gl'
 
 export const BASEMAP_SOURCE = 'ubac-basemap'
-export const MUNTANYA_SOURCE = 'ubac-muntanya'
+
+/** Regions with a `ubac-muntanya-<region>.pmtiles` archive (`pnpm basemap:muntanya --region`). */
+export const MUNTANYA_REGIONS = ['pyrenees', 'alps'] as const
+export type MuntanyaRegion = (typeof MUNTANYA_REGIONS)[number]
+
+/** One source per region, so a missing archive only takes its own region's names away (FR-011). */
+export const MUNTANYA_SOURCES: Record<MuntanyaRegion, string> = {
+  pyrenees: 'ubac-muntanya-pyrenees',
+  alps: 'ubac-muntanya-alps',
+}
 
 /** Where the dev and preview servers serve the label archives (`vite-plugin-slope-data.ts`). */
 export const DEFAULT_BASEMAP_BASE_URL = '/basemap-data/'
 
 const BASEMAP_ARCHIVE = 'basemap.pmtiles'
-const MUNTANYA_ARCHIVE = 'ubac-muntanya.pmtiles'
 
 const OSM_CREDIT =
   '<a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap contributors</a>'
@@ -36,11 +44,14 @@ export function basemapSource(baseUrl?: string): VectorSourceSpecification {
   }
 }
 
-/** Peaks, passes, huts and the other mountain names (`pnpm basemap:muntanya`). */
-export function muntanyaSource(baseUrl?: string): VectorSourceSpecification {
+/** Peaks, passes, huts and the other mountain names of one region (`pnpm basemap:muntanya`). */
+export function muntanyaSource(
+  region: MuntanyaRegion,
+  baseUrl?: string,
+): VectorSourceSpecification {
   return {
     type: 'vector',
-    url: archiveUrl(baseUrl, MUNTANYA_ARCHIVE),
+    url: archiveUrl(baseUrl, `ubac-muntanya-${region}.pmtiles`),
     attribution: MUNTANYA_ATTRIBUTION,
   }
 }
@@ -48,6 +59,8 @@ export function muntanyaSource(baseUrl?: string): VectorSourceSpecification {
 export function labelSources(baseUrl?: string): Record<string, VectorSourceSpecification> {
   return {
     [BASEMAP_SOURCE]: basemapSource(baseUrl),
-    [MUNTANYA_SOURCE]: muntanyaSource(baseUrl),
+    ...Object.fromEntries(
+      MUNTANYA_REGIONS.map((region) => [MUNTANYA_SOURCES[region], muntanyaSource(region, baseUrl)]),
+    ),
   }
 }

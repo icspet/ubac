@@ -9,10 +9,14 @@ import type {
 import { NAME_FONT, NAME_FONT_BOLD } from './fonts'
 import { PEAK_ICON } from './peak-icon'
 import { PEAK_NAME_SIZE, peakSortKeyExpression, peakTextField } from './peak-label'
-import { BASEMAP_SOURCE, MUNTANYA_SOURCE } from './sources'
+import { BASEMAP_SOURCE, MUNTANYA_REGIONS, MUNTANYA_SOURCES, type MuntanyaRegion } from './sources'
 import { BASEMAP_MIN_ZOOM, PEAK_MIN_ZOOM, PLACE_MIN_ZOOM } from './zoom-bands'
 
-export const PEAK_LAYER = 'peak-label'
+/** The peak layer of each region: same style, its own archive. */
+export const PEAK_LAYERS: Record<MuntanyaRegion, string> = {
+  pyrenees: 'peak-label-pyrenees',
+  alps: 'peak-label-alps',
+}
 
 /** The basemap place layers, by kind of place: each starts at the zoom of its band. */
 export const PLACE_LAYERS = {
@@ -28,7 +32,7 @@ export const PLACE_LAYERS = {
 export function isLabelSourceError(event: object): boolean {
   // MapLibre adds `sourceId` to the error of a source, but its `ErrorEvent` type does not say so.
   const { sourceId } = event as { sourceId?: unknown }
-  return sourceId === BASEMAP_SOURCE || sourceId === MUNTANYA_SOURCE
+  return sourceId === BASEMAP_SOURCE || Object.values(MUNTANYA_SOURCES).includes(sourceId as string)
 }
 
 /** `#rrggbb` token as `rgba(r, g, b, alpha)`: the colour stays the token's, with an opacity. */
@@ -108,11 +112,11 @@ function placeLayer(kind: keyof typeof PLACE_LAYERS, size: number): SymbolLayerS
   }
 }
 
-function peakLayer(): SymbolLayerSpecification {
+function peakLayer(region: MuntanyaRegion): SymbolLayerSpecification {
   return {
-    id: PEAK_LAYER,
+    id: PEAK_LAYERS[region],
     type: 'symbol',
-    source: MUNTANYA_SOURCE,
+    source: MUNTANYA_SOURCES[region],
     'source-layer': 'peak',
     minzoom: PEAK_MIN_ZOOM.top,
     filter: ['has', 'name'],
@@ -184,6 +188,6 @@ export function labelLayers(): LayerSpecification[] {
     placeLayer('city', 17),
     placeLayer('town', 16),
     placeLayer('village', 15),
-    peakLayer(),
+    ...MUNTANYA_REGIONS.map(peakLayer),
   ]
 }

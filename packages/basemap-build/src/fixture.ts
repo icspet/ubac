@@ -4,7 +4,7 @@ export const FIXTURE_MAX_BYTES = 500_000
 /** Names of the committed archives in `apps/web/e2e/fixtures/basemap/`. */
 export const FIXTURE_FILES = {
   basemap: 'basemap.pmtiles',
-  muntanya: 'ubac-muntanya.pmtiles',
+  muntanya: 'ubac-muntanya-pyrenees.pmtiles',
 } as const
 
 /** Peaks the e2e looks at (SC-004). Positions are the summits, rounded to 4 decimals. */

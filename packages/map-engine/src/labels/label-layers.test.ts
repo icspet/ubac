@@ -2,14 +2,15 @@ import { blau, grafit, risc } from '@ubac/design-tokens'
 import type { LayerSpecification } from 'maplibre-gl'
 import { describe, expect, it } from 'vitest'
 import { fontsUsed, LABEL_FONTS } from './fonts'
-import { isLabelSourceError, labelLayers, PEAK_LAYER, PLACE_LAYERS } from './label-layers'
+import { isLabelSourceError, labelLayers, PEAK_LAYERS, PLACE_LAYERS } from './label-layers'
 import {
   BASEMAP_ATTRIBUTION,
   BASEMAP_SOURCE,
   basemapSource,
   labelSources,
   MUNTANYA_ATTRIBUTION,
-  MUNTANYA_SOURCE,
+  MUNTANYA_REGIONS,
+  MUNTANYA_SOURCES,
   muntanyaSource,
 } from './sources'
 import { PEAK_MIN_ZOOM, PLACE_MIN_ZOOM } from './zoom-bands'
@@ -76,14 +77,14 @@ describe('label layers: colours (SC-012)', () => {
   })
 
   it('keeps the text and its halo at 4.5:1 or more (SC-007)', () => {
-    const peak = byId(PEAK_LAYER)
+    const peak = byId(PEAK_LAYERS.pyrenees)
     const text = rgb(get(peak, 'paint', 'text-color') as string)
     const halo = rgb(get(peak, 'paint', 'text-halo-color') as string)
     expect(contrast(text, halo)).toBeGreaterThanOrEqual(4.5)
   })
 
   it('writes the peak name and elevation in the same light tone (decision 13)', () => {
-    expect(rgb(get(byId(PEAK_LAYER), 'paint', 'text-color') as string)).toBe(
+    expect(rgb(get(byId(PEAK_LAYERS.pyrenees), 'paint', 'text-color') as string)).toBe(
       grafit[50].slice(1).toLowerCase(),
     )
   })
@@ -92,7 +93,9 @@ describe('label layers: colours (SC-012)', () => {
 describe('label layers: structure', () => {
   it('uses only the label sources', () => {
     for (const layer of layers) {
-      expect([BASEMAP_SOURCE, MUNTANYA_SOURCE]).toContain((layer as { source: string }).source)
+      expect([BASEMAP_SOURCE, ...Object.values(MUNTANYA_SOURCES)]).toContain(
+        (layer as { source: string }).source,
+      )
     }
   })
 
@@ -106,7 +109,7 @@ describe('label layers: structure', () => {
     const firstSymbol = order.indexOf('symbol')
     expect(order.slice(0, firstSymbol).every((t) => t === 'line' || t === 'fill')).toBe(true)
     expect(order.slice(firstSymbol).every((t) => t === 'symbol')).toBe(true)
-    expect(layers.at(-1)?.id).toBe(PEAK_LAYER)
+    expect(layers.slice(-2).map((l) => l.id)).toEqual(Object.values(PEAK_LAYERS))
   })
 
   it('shows towns and villages from the zooms of the bands', () => {
@@ -129,11 +132,11 @@ describe('label layers: structure', () => {
   })
 })
 
-describe('peak layer (T009)', () => {
-  const peak = byId(PEAK_LAYER)
+describe.each(MUNTANYA_REGIONS)('peak layer of %s (T009)', (region) => {
+  const peak = byId(PEAK_LAYERS[region])
 
-  it('reads the peak layer of ubac-muntanya, from z9 and not before', () => {
-    expect((peak as { source: string }).source).toBe(MUNTANYA_SOURCE)
+  it('reads the peak layer of its own archive, from z9 and not before', () => {
+    expect((peak as { source: string }).source).toBe(MUNTANYA_SOURCES[region])
     expect((peak as { 'source-layer': string })['source-layer']).toBe('peak')
     expect(peak.minzoom).toBe(PEAK_MIN_ZOOM.top)
   })
@@ -177,7 +180,7 @@ describe('fonts', () => {
   })
 
   it('writes the elevation in the mono font', () => {
-    expect(fontsUsed([byId(PEAK_LAYER)])).toContain('Atkinson Hyperlegible Mono Medium')
+    expect(fontsUsed([byId(PEAK_LAYERS.pyrenees)])).toContain('Atkinson Hyperlegible Mono Medium')
   })
 })
 
@@ -187,8 +190,8 @@ describe('label sources', () => {
       type: 'vector',
       url: 'pmtiles:///basemap-data/basemap.pmtiles',
     })
-    expect(muntanyaSource('https://cdn.example/labels')).toMatchObject({
-      url: 'pmtiles://https://cdn.example/labels/ubac-muntanya.pmtiles',
+    expect(muntanyaSource('alps', 'https://cdn.example/labels')).toMatchObject({
+      url: 'pmtiles://https://cdn.example/labels/ubac-muntanya-alps.pmtiles',
     })
   })
 
@@ -203,20 +206,25 @@ describe('label sources', () => {
     expect(BASEMAP_ATTRIBUTION).toContain('https://www.openstreetmap.org/copyright')
     expect(BASEMAP_ATTRIBUTION).toContain('© OpenStreetMap contributors')
     expect(BASEMAP_ATTRIBUTION).toContain('Protomaps')
-    expect(muntanyaSource().attribution).toBe(MUNTANYA_ATTRIBUTION)
+    expect(muntanyaSource('pyrenees').attribution).toBe(MUNTANYA_ATTRIBUTION)
     // MapLibre drops an attribution that is part of another, so OpenStreetMap shows once.
     expect(BASEMAP_ATTRIBUTION).toContain(MUNTANYA_ATTRIBUTION)
   })
 
   it('holds both sources', () => {
-    expect(Object.keys(labelSources())).toEqual([BASEMAP_SOURCE, MUNTANYA_SOURCE])
+    expect(Object.keys(labelSources())).toEqual([
+      BASEMAP_SOURCE,
+      ...Object.values(MUNTANYA_SOURCES),
+    ])
   })
 })
 
 describe('isLabelSourceError (FR-011)', () => {
   it('matches the errors of the two label sources only', () => {
     expect(isLabelSourceError({ sourceId: BASEMAP_SOURCE })).toBe(true)
-    expect(isLabelSourceError({ sourceId: MUNTANYA_SOURCE })).toBe(true)
+    for (const id of Object.values(MUNTANYA_SOURCES)) {
+      expect(isLabelSourceError({ sourceId: id })).toBe(true)
+    }
     expect(isLabelSourceError({ sourceId: 'ubac-slope' })).toBe(false)
     expect(isLabelSourceError({})).toBe(false)
   })

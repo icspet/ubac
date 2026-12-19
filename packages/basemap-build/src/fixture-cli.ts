@@ -19,7 +19,7 @@ import {
 const USAGE = `Usage: pnpm basemap:fixture
 
 Cuts the committed fixtures out of the real archives in UBAC_BASEMAP_DIR (default:
-~/ubac-data/basemap): basemap.pmtiles from basemap.pmtiles, and ubac-muntanya.pmtiles from
+~/ubac-data/basemap): basemap.pmtiles from basemap.pmtiles, and ubac-muntanya-pyrenees.pmtiles from
 ubac-muntanya-pyrenees.pmtiles and ubac-muntanya-alps.pmtiles. Writes both and a README into
 apps/web/e2e/fixtures/basemap/. Reads no network. Each file stays under ${FIXTURE_MAX_BYTES} bytes.`
 
@@ -167,15 +167,15 @@ ${FIXTURE_MAX_BYTES} bytes; \`packages/basemap-build/src/fixture-committed.test.
 
 Contains data from OpenStreetMap, ODbL 1.0 (https://www.openstreetmap.org/copyright), © OpenStreetMap
 contributors. \`basemap.pmtiles\` is cut from the Protomaps basemap build (https://protomaps.com), whose
-tiles are OpenStreetMap data under the same licence. \`ubac-muntanya.pmtiles\` is built by Ubac from
+tiles are OpenStreetMap data under the same licence. \`ubac-muntanya-pyrenees.pmtiles\` is built by Ubac from
 OpenStreetMap with Planetiler.
 
 ## What is inside
 
 The tile of each peak at z10 and z12 (Aneto, Pica d'Estats), the tile of Dufourspitze at z10
 (SC-004), every parent of those down to z0, and then the tiles around them, nearest first, until the
-size limit. A tile that is not in the real archive is not in the fixture. \`ubac-muntanya.pmtiles\`
-takes Aneto and Pica d'Estats from the Pyrenees build and Dufourspitze from the Alps build.
+size limit. A tile that is not in the real archive is not in the fixture. \`ubac-muntanya-pyrenees.pmtiles\`
+takes Aneto and Pica d'Estats from the Pyrenees build and Dufourspitze from the Alps build: the e2e reads this one file as the Pyrenees source; it also holds the Dufourspitze tile, so one file serves all of SC-004. There is no Alps file in the fixtures on purpose: its 404 is the missing-region case (FR-011).
 
 | File | Bytes | Tiles | Source |
 | --- | --- | --- | --- |
