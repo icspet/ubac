@@ -100,6 +100,19 @@ test.describe('slope toggle and legend', () => {
     expect(await slopeVisibility(page)).toBe('none')
   })
 
+  // Issue #130: the grey shading is a hillshade, so with no data layer the legend says so.
+  test('says the shading is relief while the layer is off, then gives way to the slope legend', async ({
+    page,
+  }) => {
+    await page.goto('/')
+    await page.locator('[data-map-ready]').waitFor()
+    const note = page.getByRole('region', { name: 'Relief legend' })
+    await expect(note).toHaveText('Shading shows relief, not snow or aspect.')
+    await page.getByRole('button', { name: 'Slope' }).click()
+    await expect(page.getByRole('region', { name: 'Slope legend' })).toBeVisible()
+    await expect(note).toHaveCount(0)
+  })
+
   test('toggle works from the keyboard', async ({ page }) => {
     await page.goto('/')
     const toggle = page.getByRole('button', { name: 'Slope' })

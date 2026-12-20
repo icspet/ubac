@@ -7,6 +7,7 @@ import { Compass } from './ui/Compass'
 import { LayerToggle } from './ui/LayerToggle'
 import { loadSlopeVisible, saveSlopeVisible } from './ui/layerState'
 import { PointReadout } from './ui/PointReadout'
+import { ReliefLegend } from './ui/ReliefLegend'
 import { SearchBox } from './ui/SearchBox'
 import { SlopeLegend } from './ui/SlopeLegend'
 import { ViewSwitcher } from './ui/ViewSwitcher'
@@ -28,7 +29,7 @@ export function App() {
         <SearchBox map={map} />
       </header>
       <Compass map={map} />
-      {slope && <SlopeLegend map={map} />}
+      {slope ? <SlopeLegend map={map} /> : <ReliefLegend />}
       <footer className="chrome chrome--bottom">
         <ViewSwitcher value={view} onChange={setView} />
       </footer>
