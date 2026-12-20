@@ -351,7 +351,7 @@ test.describe('labels: visual baselines', () => {
   }
 
   for (const [name, center, zoom, cls] of [
-    ['mountain-names-z12-flat', [0.66, 42.64], 12, 'glacier'],
+    ['mountain-names-z12-flat', [0.66, 42.64], 12, 'valley'],
     ['resort-lines-z14-flat', RESORT, 14.2, 'piste-name'],
   ] as const) {
     test(`${name} matches the visual baseline`, async ({ page }) => {
