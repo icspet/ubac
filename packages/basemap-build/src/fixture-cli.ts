@@ -110,7 +110,10 @@ async function main() {
   try {
     for (const kind of ['basemap', 'muntanya'] as const) {
       const from = sources[kind]
-      const wanted = wantedTiles(peaks, { parents: kind === 'basemap' ? 'last' : 'first' })
+      const wanted = wantedTiles(peaks, {
+        parents: kind === 'basemap' ? 'last' : 'first',
+        resort: kind === 'muntanya',
+      })
       const tiles = await readTiles(from, wanted)
       const metadata = (await from[0]?.archive.getMetadata()) as Record<string, unknown>
       const header = await from[0]?.archive.getHeader()
@@ -174,7 +177,7 @@ OpenStreetMap with Planetiler.
 
 The tile of each peak at z10 and z12 (Aneto, Pica d'Estats), the tile of Dufourspitze at z10
 (SC-004), every parent of those down to z0, and then the tiles around them, nearest first, until the
-size limit. A tile that is not in the real archive is not in the fixture. \`ubac-muntanya-pyrenees.pmtiles\`
+size limit. The mountain archive also holds the tile of a Cerler chairlift at z13 and z14 and the ring around it, where the passes, lifts and pistes begin. A tile that is not in the real archive is not in the fixture. \`ubac-muntanya-pyrenees.pmtiles\`
 takes Aneto and Pica d'Estats from the Pyrenees build and Dufourspitze from the Alps build: the e2e reads this one file as the Pyrenees source; it also holds the Dufourspitze tile, so one file serves all of SC-004. There is no Alps file in the fixtures on purpose: its 404 is the missing-region case (FR-011).
 
 | File | Bytes | Tiles | Source |

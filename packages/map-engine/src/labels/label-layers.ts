@@ -6,11 +6,24 @@ import type {
   LineLayerSpecification,
   SymbolLayerSpecification,
 } from 'maplibre-gl'
-import { NAME_FONT, NAME_FONT_BOLD } from './fonts'
+import { NAME_FONT, NAME_FONT_BOLD, NAME_FONT_ITALIC } from './fonts'
+import { lineLayers, lineNameLayers } from './line-layers'
 import { PEAK_ICON } from './peak-icon'
 import { PEAK_NAME_SIZE, peakSortKeyExpression, peakTextField } from './peak-label'
-import { BASEMAP_SOURCE, MUNTANYA_REGIONS, MUNTANYA_SOURCES, type MuntanyaRegion } from './sources'
-import { BASEMAP_MIN_ZOOM, PEAK_MIN_ZOOM, PLACE_MIN_ZOOM } from './zoom-bands'
+import {
+  BASEMAP_SOURCE,
+  MUNTANYA_REGIONS,
+  MUNTANYA_SOURCES,
+  type MuntanyaRegion,
+  mountainLayerId,
+} from './sources'
+import {
+  BASEMAP_MIN_ZOOM,
+  MOUNTAIN_MIN_ZOOM,
+  type MountainClass,
+  PEAK_MIN_ZOOM,
+  PLACE_MIN_ZOOM,
+} from './zoom-bands'
 
 /** The peak layer of each region: same style, its own archive. */
 export const PEAK_LAYERS: Record<MuntanyaRegion, string> = {
@@ -147,10 +160,114 @@ function peakLayer(region: MuntanyaRegion): SymbolLayerSpecification {
   }
 }
 
+/** Elevation first, the highest winning, for huts and passes: MapLibre places the lower key first. */
+const ELEVATION_RANK: ExpressionSpecification = [
+  '-',
+  0,
+  ['min', ['max', ['to-number', ['get', 'ele'], 0], 0], 9000],
+]
+
+const SECONDARY_COLOR = grafit[200]
+
+interface PointClass {
+  cls: Exclude<MountainClass, 'valley' | 'lift' | 'lift-name' | 'piste' | 'piste-name'>
+  sourceLayer: string
+  filter: ExpressionSpecification
+  font: string
+  size: number
+  color?: string
+  rank?: ExpressionSpecification
+}
+
+const tagIs = (tag: string, value: string): ExpressionSpecification => [
+  'all',
+  ['has', 'name'],
+  ['==', ['get', tag], value],
+]
+
 /**
- * The label layers, bottom to top: water, roads and tracks of the basemap as thin neutral lines,
- * the names of towns and villages, then the peaks. Every colour is a brand token, none is a
- * `risc` colour (SC-012). The style puts them above the slope layer.
+ * The other mountain names, bottom to top (a higher layer wins a collision). Each says the name
+ * and nothing else: not the type, not whether it is open, never a word of advice (FR-008). Only
+ * the glaciers are in italic.
+ */
+const POINT_CLASSES: readonly PointClass[] = [
+  { cls: 'range', sourceLayer: 'range', filter: ['has', 'name'], font: NAME_FONT_BOLD, size: 15 },
+  {
+    cls: 'glacier',
+    sourceLayer: 'glacier',
+    filter: ['has', 'name'],
+    font: NAME_FONT_ITALIC,
+    size: 14,
+  },
+  { cls: 'ski-area', sourceLayer: 'ski_area', filter: ['has', 'name'], font: NAME_FONT, size: 14 },
+  {
+    cls: 'locality',
+    sourceLayer: 'place',
+    filter: tagIs('place', 'locality'),
+    font: NAME_FONT,
+    size: 13,
+    color: SECONDARY_COLOR,
+  },
+  {
+    cls: 'hamlet',
+    sourceLayer: 'place',
+    filter: tagIs('place', 'hamlet'),
+    font: NAME_FONT,
+    size: 14,
+  },
+  {
+    cls: 'pass',
+    sourceLayer: 'pass',
+    filter: ['has', 'name'],
+    font: NAME_FONT,
+    size: 13,
+    rank: ELEVATION_RANK,
+  },
+  {
+    cls: 'wilderness-hut',
+    sourceLayer: 'hut',
+    filter: tagIs('tourism', 'wilderness_hut'),
+    font: NAME_FONT,
+    size: 13,
+    rank: ELEVATION_RANK,
+  },
+  {
+    cls: 'alpine-hut',
+    sourceLayer: 'hut',
+    filter: tagIs('tourism', 'alpine_hut'),
+    font: NAME_FONT,
+    size: 13,
+    rank: ELEVATION_RANK,
+  },
+]
+
+function pointLayer(point: PointClass, region: MuntanyaRegion): SymbolLayerSpecification {
+  return {
+    id: mountainLayerId(point.cls, region),
+    type: 'symbol',
+    source: MUNTANYA_SOURCES[region],
+    'source-layer': point.sourceLayer,
+    minzoom: MOUNTAIN_MIN_ZOOM[point.cls],
+    filter: point.filter,
+    layout: {
+      'text-field': ['get', 'name'],
+      'text-font': [point.font],
+      'text-size': point.size,
+      'text-max-width': 8,
+      'text-padding': 4,
+      'text-pitch-alignment': 'viewport',
+      'text-rotation-alignment': 'viewport',
+      ...(point.rank ? { 'symbol-sort-key': point.rank } : {}),
+    },
+    paint: { ...textPaint, 'text-color': point.color ?? TEXT_COLOR },
+  }
+}
+
+/**
+ * The label layers, bottom to top: water, roads, tracks, lifts and pistes as thin neutral lines,
+ * the names along lines (valleys, lifts, pistes), the other mountain names, the names of towns
+ * and villages, then the peaks. Every colour is a brand token, none is a `risc` colour (SC-012).
+ * The style puts them above the slope layer.
  */
 export function labelLayers(): LayerSpecification[] {
   const water: FillLayerSpecification = {
@@ -188,6 +305,11 @@ export function labelLayers(): LayerSpecification[] {
       BASEMAP_MIN_ZOOM.track,
       ['all', kindIn('path'), ['==', ['get', 'kind_detail'], 'track']],
       { 'line-dasharray': [3, 2], 'line-opacity': 0.5 },
+    ),
+    ...MUNTANYA_REGIONS.flatMap(lineLayers),
+    ...MUNTANYA_REGIONS.flatMap(lineNameLayers),
+    ...POINT_CLASSES.flatMap((point) =>
+      MUNTANYA_REGIONS.map((region) => pointLayer(point, region)),
     ),
     placeLayer('city', 17),
     placeLayer('town', 16),

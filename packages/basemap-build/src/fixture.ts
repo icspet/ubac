@@ -14,6 +14,12 @@ export const PEAKS = {
   dufourspitze: { name: 'Dufourspitze', lat: 45.9369, lon: 7.8669 },
 } as const
 
+/**
+ * A chairlift of the Cerler ski area: the fixture holds the tiles of this point at z13 and z14,
+ * where the passes, lifts and pistes of the mountain archive begin (T010, T011).
+ */
+export const RESORT = { name: 'Cerler', lat: 42.5742, lon: 0.5451 } as const
+
 export type PeakName = keyof typeof PEAKS
 
 export interface TileId {
@@ -62,11 +68,12 @@ function ringOffsets(ring: number): Array<[number, number]> {
  * of each peak at z10, z12 and z11, then the rings of neighbours around them, nearest first. A
  * greedy pass (`selectTiles`) keeps as many as the size limit allows. With `parents: 'last'` the
  * parents come after the rings: the basemap's low zooms are heavy (125 KB at z2) and the peak
- * tiles must not lose their place to them.
+ * tiles must not lose their place to them. With `resort`, the tiles of the ski resort at z13 and
+ * z14 and the ring around them come before the rings of the peaks.
  */
 export function wantedTiles(
   peaks: readonly PeakName[],
-  options: { parents?: 'first' | 'last' } = {},
+  options: { parents?: 'first' | 'last'; resort?: boolean } = {},
 ): TileId[] {
   const out: TileId[] = []
   const seen = new Set<string>()
@@ -84,6 +91,13 @@ export function wantedTiles(
   }
   if (options.parents !== 'last') addParents()
   for (const z of [10, 12, 11]) for (const name of peaks) add(at(name, z))
+  if (options.resort) {
+    for (const z of [13, 14]) add(tileOf(RESORT.lat, RESORT.lon, z))
+    for (const z of [13, 14]) {
+      const c = tileOf(RESORT.lat, RESORT.lon, z)
+      for (const [dx, dy] of ringOffsets(1)) add({ z, x: c.x + dx, y: c.y + dy })
+    }
+  }
   const maxRing = Math.max(...RINGS.map(([, r]) => r))
   for (let ring = 1; ring <= maxRing; ring++) {
     for (const [z, rings] of RINGS) {
