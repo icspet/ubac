@@ -221,10 +221,16 @@ test.describe('labels', () => {
       if (msg.type() === 'error' && !isMissingLabelArchive(msg)) errors.push(msg.text())
     })
     await page.route('**/basemap-data/**', (route) => route.fulfill({ status: 404 }))
+    const basemap = page.waitForResponse((r) => r.url().endsWith('/basemap.pmtiles'))
+    const pyrenees = page.waitForResponse((r) => r.url().includes('ubac-muntanya-pyrenees'))
     await isolateLabels(page)
     await view(page, ANETO, 11)
-    // Give the failed requests time to come back before reading the log.
-    await page.waitForTimeout(1500)
+    expect((await basemap).status()).toBe(404)
+    expect((await pyrenees).status()).toBe(404)
+    // The error reaches the page a few frames after the response: let two frames pass.
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+    )
     expect(await placedPeaks(page)).toEqual([])
     expect(realErrors(errors)).toEqual([])
     await expect(page.locator('canvas.maplibregl-canvas')).toBeVisible()

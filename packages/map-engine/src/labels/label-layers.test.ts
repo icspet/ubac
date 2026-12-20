@@ -2,7 +2,7 @@ import { blau, grafit, risc } from '@ubac/design-tokens'
 import type { LayerSpecification } from 'maplibre-gl'
 import { describe, expect, it } from 'vitest'
 import { fontsUsed, LABEL_FONTS } from './fonts'
-import { isLabelSourceError, labelLayers, PEAK_LAYERS, PLACE_LAYERS } from './label-layers'
+import { isMissingLabelArchive, labelLayers, PEAK_LAYERS, PLACE_LAYERS } from './label-layers'
 import {
   BASEMAP_ATTRIBUTION,
   BASEMAP_SOURCE,
@@ -148,9 +148,8 @@ describe.each(MUNTANYA_REGIONS)('peak layer of %s (T009)', (region) => {
     expect(get(peak, 'layout', 'icon-rotation-alignment')).toBe('viewport')
   })
 
-  it('puts the name under the triangle first, with other anchors as a fallback', () => {
-    const anchors = get(peak, 'layout', 'text-variable-anchor') as string[]
-    expect(anchors[0]).toBe('top')
+  it('always puts the name under the triangle: a label that does not fit is dropped (decision 15)', () => {
+    expect(get(peak, 'layout', 'text-variable-anchor')).toEqual(['top'])
     expect(get(peak, 'layout', 'icon-image')).toBe('ubac-peak')
   })
 
@@ -219,13 +218,31 @@ describe('label sources', () => {
   })
 })
 
-describe('isLabelSourceError (FR-011)', () => {
-  it('matches the errors of the two label sources only', () => {
-    expect(isLabelSourceError({ sourceId: BASEMAP_SOURCE })).toBe(true)
+describe('isMissingLabelArchive (FR-011)', () => {
+  const missing = new Error('Bad response code: 404')
+
+  it('matches the 404 of a label source, and nothing else', () => {
+    expect(isMissingLabelArchive({ sourceId: BASEMAP_SOURCE, error: missing })).toBe(true)
     for (const id of Object.values(MUNTANYA_SOURCES)) {
-      expect(isLabelSourceError({ sourceId: id })).toBe(true)
+      expect(isMissingLabelArchive({ sourceId: id, error: missing })).toBe(true)
     }
-    expect(isLabelSourceError({ sourceId: 'ubac-slope' })).toBe(false)
-    expect(isLabelSourceError({})).toBe(false)
+  })
+
+  it('lets a server error, a network failure and a corrupt archive through', () => {
+    for (const message of [
+      'Bad response code: 503',
+      'Bad response code: 500',
+      'Failed to fetch',
+      'Wrong magic number for PMTiles archive',
+    ]) {
+      const error = new Error(message)
+      expect(isMissingLabelArchive({ sourceId: BASEMAP_SOURCE, error }), message).toBe(false)
+    }
+  })
+
+  it('ignores the 404 of other sources and events with no error', () => {
+    expect(isMissingLabelArchive({ sourceId: 'ubac-slope', error: missing })).toBe(false)
+    expect(isMissingLabelArchive({ error: missing })).toBe(false)
+    expect(isMissingLabelArchive({ sourceId: BASEMAP_SOURCE })).toBe(false)
   })
 })

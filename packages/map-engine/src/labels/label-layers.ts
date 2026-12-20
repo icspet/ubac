@@ -26,13 +26,17 @@ export const PLACE_LAYERS = {
 } as const
 
 /**
- * Whether a MapLibre `error` event comes from a label archive. A missing archive leaves the map
- * without names there and is not an app error (FR-011): the caller handles it quietly.
+ * Whether a MapLibre `error` event is the 404 of a missing label archive: the one failure the app
+ * takes in silence, because the map carries on without names there (FR-011). Any other error of
+ * a label source (a 5xx, a network failure, a corrupt archive) is not this and must be reported.
+ * pmtiles reports a bad status as `Bad response code: <status>`.
  */
-export function isLabelSourceError(event: object): boolean {
+export function isMissingLabelArchive(event: object): boolean {
   // MapLibre adds `sourceId` to the error of a source, but its `ErrorEvent` type does not say so.
-  const { sourceId } = event as { sourceId?: unknown }
-  return sourceId === BASEMAP_SOURCE || Object.values(MUNTANYA_SOURCES).includes(sourceId as string)
+  const { sourceId, error } = event as { sourceId?: unknown; error?: unknown }
+  const label =
+    sourceId === BASEMAP_SOURCE || Object.values(MUNTANYA_SOURCES).includes(sourceId as string)
+  return label && error instanceof Error && error.message.includes('Bad response code: 404')
 }
 
 /** `#rrggbb` token as `rgba(r, g, b, alpha)`: the colour stays the token's, with an opacity. */
@@ -130,7 +134,7 @@ function peakLayer(region: MuntanyaRegion): SymbolLayerSpecification {
       'text-size': PEAK_NAME_SIZE,
       'text-line-height': 1.15,
       'text-max-width': 9,
-      'text-variable-anchor': ['top', 'bottom', 'right', 'left'],
+      'text-variable-anchor': ['top'],
       'text-radial-offset': 0.65,
       'text-justify': 'auto',
       'text-padding': ['interpolate', ['linear'], ['zoom'], 9, 6, 12, 3],

@@ -17,7 +17,7 @@ export {
 } from './coverage'
 export { setViewCredit } from './credit'
 export * from './geocode'
-export { isLabelSourceError, PEAK_LAYERS } from './labels/label-layers'
+export { isMissingLabelArchive, PEAK_LAYERS } from './labels/label-layers'
 export { addPeakIcon } from './labels/peak-icon'
 export { SLOPE_LAYER, SLOPE_SOURCE, setSlopeVisible } from './layers/slope-layer'
 export {

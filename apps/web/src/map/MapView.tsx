@@ -1,7 +1,7 @@
 import {
   addPeakIcon,
   baseStyle,
-  isLabelSourceError,
+  isMissingLabelArchive,
   MAP_MIN_ZOOM,
   type Risc,
   registerProtocols,
@@ -61,10 +61,10 @@ export function MapView({ view, slope, onMap }: Props) {
       hash: true,
     })
     setViewCredit(instance)
-    // A label archive that is missing or fails leaves the map without names there (FR-011). Having
-    // a listener stops MapLibre from logging the error; any other error is logged as before.
+    // A missing label archive (a 404) leaves the map without names there (FR-011) and is not an
+    // error. Having a listener stops MapLibre from logging, so every other error is logged here.
     instance.on('error', (event) => {
-      if (!isLabelSourceError(event)) console.error(event.error)
+      if (!isMissingLabelArchive(event)) console.error(event.error)
     })
     const icons = new AbortController()
     // Marks the moment the style is parsed and sources are declared. Tests and perf
