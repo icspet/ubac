@@ -171,6 +171,11 @@ test.describe('compass', () => {
 
   test('matches the visual baseline', async ({ page }) => {
     await jumpTo(page, 135, 40)
+    // MapLibre lists a source's credit once it has loaded tiles: wait for the elevation credit, so a
+    // slow DEM source cannot leave it out of the picture.
+    await expect(page.locator('.maplibregl-ctrl-attrib-inner')).toContainText('© Mapterhorn', {
+      timeout: 30_000,
+    })
     await expect(page).toHaveScreenshot('compass.png', {
       stylePath: fileURLToPath(new URL('./screenshot.css', import.meta.url)),
     })
