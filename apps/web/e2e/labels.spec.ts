@@ -31,13 +31,13 @@ declare global {
 }
 
 /** Shows only the label layers on a flat map, so no elevation data is read and the pixels are the labels. */
-async function isolateLabels(page: Page) {
+async function isolateLabels(page: Page, keepTerrain = false) {
   await page.goto('/')
   await page.locator('[data-map-ready]').waitFor()
-  await page.evaluate(() => {
+  await page.evaluate((keep) => {
     const map = window.__ubacMap
     if (!map) throw new Error('map is not exposed')
-    map.setTerrain(null)
+    if (!keep) map.setTerrain(null)
     for (const layer of map.getStyle().layers) {
       const label =
         layer.id.startsWith('basemap-') ||
@@ -47,7 +47,7 @@ async function isolateLabels(page: Page) {
         map.setLayoutProperty(layer.id, 'visibility', label ? 'visible' : 'none')
       }
     }
-  })
+  }, keepTerrain)
 }
 
 /** Moves the camera, then waits for the frame that asks for the tiles of the new view. */
@@ -413,6 +413,8 @@ const REAL = Boolean(process.env.UBAC_E2E_REAL)
 
 /** One fixed view per band of `maxLabels`: below z9, z9 to z10, z11 to z12, z13 and above. */
 const BAND_ZOOMS = [6.5, 9.5, 11.6, 13.5]
+/** Just under the next band: the densest view each limit has to hold at. */
+const BAND_EDGE_ZOOMS = [8.9, 10.9, 12.9]
 
 const DENSITY_VIEWS: Array<{ name: string; centre: [number, number]; real: boolean }> = [
   { name: 'pyrenees-cerler', centre: RESORT, real: false },
@@ -504,11 +506,15 @@ test.describe('labels: density per band (SC-003)', () => {
       await page.setViewportSize(
         screen === 'mobile' ? { width: 390, height: 844 } : { width: 1440, height: 900 },
       )
-      await isolateLabels(page)
-      // Flat at every band, plus the pitch of the Pyrenees view on the real archives.
+      // Flat at every band, with no relief; on the real archives also the pitch of the Pyrenees
+      // view over the relief, which shows far more ground and so more names.
       const shots = BAND_ZOOMS.map((zoom) => ({ zoom, pitch: 0 }))
-      if (REAL) shots.splice(3, 0, { zoom: 11.6, pitch: 62 })
+      // A band gets denser as it zooms in: its top edge is the worst case against its limit.
+      if (REAL) shots.push(...BAND_EDGE_ZOOMS.map((zoom) => ({ zoom, pitch: 0 })))
+      if (REAL) shots.push({ zoom: 11.6, pitch: 62 })
       for (const { zoom, pitch } of shots) {
+        if (pitch === 0 && zoom === BAND_ZOOMS[0]) await isolateLabels(page)
+        if (pitch > 0) await isolateLabels(page, true)
         await view(page, centre, zoom, pitch)
         const labels = await settledLabels(page)
         const max = maxLabels(zoom, screen)
