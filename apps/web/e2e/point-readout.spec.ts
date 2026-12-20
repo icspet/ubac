@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url'
 import { expect, type Locator, type Page, test } from '@playwright/test'
 import { slopeClass } from '@ubac/map-engine/slope'
 import { committedFixtureClasses } from '../../../packages/slope-build/src/fixture'
-import { realErrors } from './known-errors'
+import { isMissingLabelArchive, realErrors } from './known-errors'
 
 // Aneto, Pyrenees (3,404 m), and open Pacific, where the Mapterhorn archive has no tile.
 const ANETO: View = { center: [0.6563, 42.6314], zoom: 12, pitch: 60 }
@@ -79,7 +79,7 @@ test.describe('point readout', () => {
     const problems: string[] = []
     page.on('pageerror', (error) => problems.push(error.message))
     page.on('console', (msg) => {
-      if (msg.type() === 'error') problems.push(msg.text())
+      if (msg.type() === 'error' && !isMissingLabelArchive(msg)) problems.push(msg.text())
     })
     await openAt(page, ANETO)
     const at = await mapCentre(page)

@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import { expect, type Page, test } from '@playwright/test'
-import { isMissingSlopeArchive, realErrors } from './known-errors'
+import { isMissingArchive, realErrors } from './known-errors'
 import { ANETO_COARSE, ANETO_VIEW, mockMapterhorn } from './mapterhorn-mock'
 
 // T016 and T017: the legend says which elevation data the view stands on, how fine it is, and
@@ -14,7 +14,7 @@ function watch(page: Page) {
   const problems: string[] = []
   page.on('pageerror', (error) => problems.push(error.message))
   page.on('console', (msg) => {
-    if (msg.type() !== 'error' || isMissingSlopeArchive(msg)) return
+    if (msg.type() !== 'error' || isMissingArchive(msg)) return
     // The mocked 503 of the failure tests is logged by the browser itself; it is the point of them.
     if (msg.text().includes('status of 503')) return
     problems.push(msg.text())

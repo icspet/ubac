@@ -23,9 +23,10 @@ tag_mappings:
 
 layers:
   # Named peaks. Planetiler keeps the `limit` highest sort keys per grid cell at z9 to z12, so the
-  # highest or most prominent peak of each area wins when the view is wide. The sort key puts
-  # prominence first (quartered, at most 500 steps) and elevation second (halved, at most 4095
-  # steps): 21 bits plus sign, the width of a sort key (plus or minus 2^21).
+  # highest peak of each area wins when the view is wide. The sort key puts elevation first
+  # (halved, at most 4095 steps) and prominence second, as a tie-breaker (quartered, at most 500
+  # steps): 21 bits plus sign, the width of a sort key (plus or minus 2^21). Prominence is on 3 to
+  # 4 % of OSM peaks, so it cannot rank first (Alex, 2026-12-20). Mirrors `peakSortKey`.
   - id: peak
     features:
       - geometry: point
@@ -45,7 +46,7 @@ layers:
           limit:
             maxzoom: 12
             value: 3
-        sort_key_descending: "${ int(min([coalesce(feature.tags.prominence_m, 0.0), 2000.0]) / 4.0) * 4096 + int(min([coalesce(feature.tags.ele_m, 0.0) / 2.0, 4095.0])) }"
+        sort_key_descending: "${ int(min([coalesce(feature.tags.ele_m, 0.0) / 2.0, 4095.0])) * 512 + int(min([coalesce(feature.tags.prominence_m, 0.0), 2000.0]) / 4.0) }"
         attributes:
           - key: name
           - key: ele

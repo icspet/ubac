@@ -8,20 +8,20 @@ FR-009). They are vector tiles (gzip), written by `pnpm basemap:fixture`. Each f
 
 Contains data from OpenStreetMap, ODbL 1.0 (https://www.openstreetmap.org/copyright), © OpenStreetMap
 contributors. `basemap.pmtiles` is cut from the Protomaps basemap build (https://protomaps.com), whose
-tiles are OpenStreetMap data under the same licence. `ubac-muntanya.pmtiles` is built by Ubac from
+tiles are OpenStreetMap data under the same licence. `ubac-muntanya-pyrenees.pmtiles` is built by Ubac from
 OpenStreetMap with Planetiler.
 
 ## What is inside
 
 The tile of each peak at z10 and z12 (Aneto, Pica d'Estats), the tile of Dufourspitze at z10
 (SC-004), every parent of those down to z0, and then the tiles around them, nearest first, until the
-size limit. A tile that is not in the real archive is not in the fixture. `ubac-muntanya.pmtiles`
-takes Aneto and Pica d'Estats from the Pyrenees build and Dufourspitze from the Alps build.
+size limit. A tile that is not in the real archive is not in the fixture. `ubac-muntanya-pyrenees.pmtiles`
+takes Aneto and Pica d'Estats from the Pyrenees build and Dufourspitze from the Alps build: the e2e reads this one file as the Pyrenees source; it also holds the Dufourspitze tile, so one file serves all of SC-004. There is no Alps file in the fixtures on purpose: its 404 is the missing-region case (FR-011).
 
 | File | Bytes | Tiles | Source |
 | --- | --- | --- | --- |
 | `basemap.pmtiles` | 494952 | 11 | Protomaps daily build 20261218 (2026-12-18), extract of basemap.pmtiles, sha256 0cae9b06bbfb3a6eb8abf06adca9991c8955a37cfe648420eae6b211c1bf6a8a |
-| `ubac-muntanya.pmtiles` | 474836 | 350 | Planetiler 0.11.0, OSM data of 2026-12-18T21:21:19Z |
+| `ubac-muntanya-pyrenees.pmtiles` | 474836 | 350 | Planetiler 0.11.0, OSM data of 2026-12-18T21:21:19Z |
 
 ## How to make them again
 

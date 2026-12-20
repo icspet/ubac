@@ -25,7 +25,7 @@ Un esquiador obre Ubac als Pirineus, inclina la vista i veu els noms dels cims a
 
 1. **Given** el mapa a z10 sobre el Pirineu central, **When** el miro sense inclinació, **Then** veig "Aneto" amb "3404 m" i "Pica d'Estats" amb "3143 m" (les cotes, les d'OSM a la data de la construcció), amb el nom en Atkinson Hyperlegible Next i la cota en Atkinson Hyperlegible Mono.
 2. **Given** el mapa a z11 o més amb inclinació de fins a 80°, **When** giro la càmera, **Then** les etiquetes es mantenen dretes, de cara a la pantalla, i no se solapen.
-3. **Given** qualsevol zoom, **When** moc el mapa, **Then** cada classe d'etiqueta només apareix a la seva franja de zoom (taula de FR-004) i, dins una franja, guanyen els cims més alts o més prominents quan no hi caben tots.
+3. **Given** qualsevol zoom, **When** moc el mapa, **Then** cada classe d'etiqueta només apareix a la seva franja de zoom (taula de FR-004) i, dins una franja, guanyen els cims més alts quan no hi caben tots.
 4. **Given** la capa de pendent activa, **Then** cap etiqueta ni línia d'aquesta feature fa servir colors càlids (groc, taronja, vermell, porpra) i el pendent es continua llegint per sota.
 5. **Given** un refugi, una pista o un remuntador al mapa, **Then** el text només en diu el nom i el tipus; mai diu ni suggereix que un lloc, una pista o un itinerari sigui segur o recomanat.
 6. **Given** el mapa amb noms, **Then** l'atribució diu "© OpenStreetMap contributors" amb l'enllaç a la llicència, a més de la de Mapterhorn.
@@ -99,11 +99,11 @@ Definicions. **Zoom**: la zoom del mapa de MapLibre amb tessel·les de 512 px, c
   | Franja | Què es mostra |
   | --- | --- |
   | z5 a z8 | Països, regions i ciutats grans. Cap cim. |
-  | z9 a z10 | El de sobre, més serralades i els cims més alts o prominents de la vista. |
+  | z9 a z10 | El de sobre, més serralades i els cims més alts de la vista. |
   | z11 a z12 | El de sobre, més la majoria de cims amb nom i cota, pobles, glaceres, valls, refugis i estacions d'esquí. |
   | z13 i més | El de sobre, més cims menors, colls i ports, alps i paratges, llogarets, remuntadors, pistes d'esquí i pistes forestals. |
 
-- **FR-005**: Dins cada franja, quan no hi caben totes les etiquetes, MUST guanyar per aquest ordre: classe (poble i cim abans que paratge), prominència quan OSM la té, cota. Les etiquetes no es poden solapar entre elles ni amb els controls de la interfície.
+- **FR-005**: Dins cada franja, quan no hi caben totes les etiquetes, MUST guanyar per aquest ordre: classe (poble i cim abans que paratge), cota, i prominència només per desempatar quan OSM la té (decisió 17). Les etiquetes no es poden solapar entre elles ni amb els controls de la interfície.
 - **FR-006**: El nombre d'etiquetes visibles per pantalla MUST quedar per sota d'un màxim per franja (SC-003), amb llindars que l'Alex fixa a l'app.
 - **FR-007**: Les línies de carreteres, pistes forestals, remuntadors i pistes d'esquí MUST ser primes i neutres (tokens `grafit`), per sota de les etiquetes i sense tapar el pendent. Les pistes d'esquí MUST NOT dur els colors de dificultat habituals (verd, blau, vermell, negre), perquè el vermell és un color de dada de pendent.
 - **FR-008**: Cap text d'aquesta feature MUST dir o suggerir que un lloc, un refugi, una pista o un itinerari sigui segur o recomanat ("safe", "safe route", "recommended", "easy way") (constitució I). Els remuntadors i les pistes no diuen si estan oberts: OSM no ho sap.
@@ -193,3 +193,5 @@ L'Alex ha validat les maquetes del PR #101 amb aquests canvis:
 14. **Bruixola**: les lletres N, E, S i W queden dretes i quietes; només gira l'agulla, amb la punta nord en `accent` (FR-012 a FR-014, SC-008).
 15. **Etiqueta del cim**: el nom sota el triangle del cim i la cota sota el nom (FR-002, FR-003).
 16. **Lletres de la bruixola**: les lletres N, E, S i W fan 13 px, el mínim de `DESIGN.md` (Alex, 2026-12-19). La N va en negreta i la resta més fines; queden dretes dins el dial de 48 px, a prop de la vora, i l'agulla s'ha escurçat a 8 px per banda perquè no les toqui (FR-012).
+17. **Ordre dels cims**: primer la cota i la prominència només per desempatar (Alex, 2026-12-20). Només un 3 a 4 % dels cims d'OSM tenen `prominence`; amb la prominència primer, un cim menor amb l'etiqueta passava per davant d'un de més alt sense. Es pot revisar si algun dia es calcula la prominència a partir del DEM.
+18. **Un arxiu `ubac-muntanya` per regió**: el client llegeix `ubac-muntanya-pyrenees.pmtiles` i `ubac-muntanya-alps.pmtiles` com a fonts separades, perquè `pnpm dev` mostri els cims de la carpeta real sense fusionar arxius (Alex, 2026-12-20).
