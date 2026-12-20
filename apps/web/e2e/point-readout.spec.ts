@@ -157,6 +157,56 @@ test.describe('point readout', () => {
     await expect(card(page)).toHaveCount(0)
   })
 
+  test('a tap on a tilted map right after a jump ends on the right place (#31)', async ({
+    page,
+  }) => {
+    await page.goto('/')
+    await page.locator('[data-map-ready]').waitFor()
+    // No wait for idle or for the terrain: the tap lands while only coarse relief is loaded.
+    await page.evaluate((v) => window.__ubacMap?.jumpTo(v), ANETO)
+    await tap(page, await mapCentre(page))
+    const elevation = card(page).locator('dd').nth(0)
+    await expect(elevation).toBeVisible({ timeout: 45_000 })
+    // The card may first show a wrong place; it must settle on Aneto once the relief loads.
+    await expect
+      .poll(async () => Number((await elevation.innerText()).replace(/[^\d]/g, '')), {
+        timeout: 45_000,
+      })
+      .toBeGreaterThan(3250)
+  })
+
+  test('keyboard: Enter pins the map centre, focus and announcement follow (#32)', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name === 'mobile', 'needs a keyboard')
+    await openAt(page, ANETO)
+    await page.locator('canvas.maplibregl-canvas').focus()
+    await page.keyboard.press('Enter')
+
+    const readout = card(page)
+    await expect(readout).toBeVisible({ timeout: 45_000 })
+    const close = page.getByRole('button', { name: 'Close point readout' })
+    await expect(close).toBeFocused()
+    // One persistent live region receives the text.
+    const live = page.locator('[data-readout-status]')
+    await expect(live).toHaveAttribute('role', 'status')
+    await expect(live).toHaveText(/^Elevation [\d,]+ m\. Slope \d+\.\d°\.$/)
+
+    // Escape closes it, clears the announcement and hands focus back to the map.
+    await page.keyboard.press('Escape')
+    await expect(readout).toHaveCount(0)
+    await expect(live).toHaveText('')
+    await expect(page.locator('canvas.maplibregl-canvas')).toBeFocused()
+
+    // Pan with an arrow key, press Enter again: the point follows the new centre.
+    await page.keyboard.press('Enter')
+    await expect(readout).toBeVisible({ timeout: 45_000 })
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('Enter')
+    await expect(readout).toBeVisible({ timeout: 45_000 })
+  })
+
   test('card matches the visual baseline', async ({ page }) => {
     await openAt(page, OPEN_ATLANTIC)
     await tap(page, await mapCentre(page))

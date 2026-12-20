@@ -139,7 +139,9 @@ test.describe('search', () => {
     const box = await openSearch(page)
     await box.fill('ordino arcalis')
     await expect(page.getByRole('option').first()).toBeVisible()
-    await expect(page.getByRole('status')).toContainText(/\d+ results?/)
+    await expect(page.locator('[role=status]:not([data-readout-status])')).toContainText(
+      /\d+ results?/,
+    )
     await box.press('ArrowDown')
     const second = page.getByRole('option').nth(1)
     await expect(second).toHaveAttribute('aria-selected', 'true')
@@ -264,7 +266,9 @@ test.describe('search', () => {
     await box.fill('ordino arcalis')
     await expect(page.locator('.search__message')).toHaveText('Search is unavailable right now')
     // Decision 12: one line, no hint under it.
-    await expect(page.getByRole('status')).not.toContainText(/enter/i)
+    await expect(page.locator('[role=status]:not([data-readout-status])')).not.toContainText(
+      /enter/i,
+    )
     await page.getByRole('radio', { name: 'Pyrenees' }).check({ force: true })
     await expect(page.getByRole('radio', { name: 'Pyrenees' })).toBeChecked()
   })
