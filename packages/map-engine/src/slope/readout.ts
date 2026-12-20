@@ -1,4 +1,4 @@
-import { formatSlope, type PointReading } from './point.ts'
+import { formatSlope, type PointReading } from './point'
 
 /** A shift smaller than this is terrain rounding, not a different place. */
 const MOVED_METRES = 5
