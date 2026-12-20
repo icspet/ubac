@@ -253,6 +253,38 @@ describe.each(MUNTANYA_REGIONS)('other mountain labels of %s (T010)', (region) =
   })
 })
 
+describe('regions', () => {
+  /** A layer without the two things that name its region: the id and the source. */
+  const sameButRegion = (layer: LayerSpecification) => {
+    const { id: _id, source: _source, ...rest } = layer as LayerSpecification & { source: string }
+    return rest
+  }
+
+  it('styles the Alps layers exactly as the Pyrenees ones, apart from id and source', () => {
+    const pyrenees = layers.filter(
+      (l) => l.id.startsWith('mountain-') && l.id.endsWith('-pyrenees'),
+    )
+    expect(pyrenees.length).toBeGreaterThan(10)
+    for (const layer of pyrenees) {
+      const alps = byId(layer.id.replace(/-pyrenees$/, '-alps'))
+      expect(sameButRegion(alps), layer.id).toEqual(sameButRegion(layer))
+      expect((alps as { source: string }).source).toBe(MUNTANYA_SOURCES.alps)
+    }
+  })
+
+  it('does the same for the peak layers', () => {
+    expect(sameButRegion(byId(PEAK_LAYERS.alps))).toEqual(sameButRegion(byId(PEAK_LAYERS.pyrenees)))
+  })
+
+  it('has a layer in every region for every mountain class', () => {
+    const ids = layers.map((l) => l.id).filter((id) => id.startsWith('mountain-'))
+    for (const id of ids.filter((i) => i.endsWith('-pyrenees'))) {
+      expect(ids).toContain(id.replace(/-pyrenees$/, '-alps'))
+    }
+    expect(ids.length % MUNTANYA_REGIONS.length).toBe(0)
+  })
+})
+
 describe('fonts', () => {
   it('uses only the fonts the glyph folder is built for', () => {
     const used = fontsUsed(layers)
