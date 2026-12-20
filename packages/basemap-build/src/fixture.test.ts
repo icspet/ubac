@@ -4,6 +4,7 @@ import {
   checkFixtureSize,
   FIXTURE_MAX_BYTES,
   PEAKS,
+  RESORT,
   selectTiles,
   tileBboxOf,
   tileOf,
@@ -111,3 +112,32 @@ describe('checkFixtureSize', () => {
     )
   })
 })
+
+describe('wantedTiles with the ski resort', () => {
+  const peaks = ['aneto', 'picaDEstats', 'dufourspitze'] as const
+  const keys = (tiles: Array<{ z: number; x: number; y: number }>) =>
+    tiles.map((t) => `${t.z}/${t.x}/${t.y}`)
+
+  it('asks for the resort tiles at z13 and z14, where lifts, pistes and passes begin (T010, T011)', () => {
+    const wanted = keys(wantedTiles(peaks, { resort: true }))
+    for (const z of [13, 14]) {
+      const t = tileOf(RESORT.lat, RESORT.lon, z)
+      expect(wanted, `z${z}`).toContain(`${z}/${t.x}/${t.y}`)
+    }
+  })
+
+  it('asks for none of them by default, so the basemap fixture does not carry them', () => {
+    expect(keys(wantedTiles(peaks)).some((k) => k.startsWith('13/') || k.startsWith('14/'))).toBe(
+      false,
+    )
+  })
+
+  it('ranks the resort tiles before the rings of neighbours', () => {
+    const wanted = keys(wantedTiles(peaks, { resort: true }))
+    const t = tileOf(RESORT.lat, RESORT.lon, 14)
+    const aneto = tileOf(PEAKS.aneto.lat, PEAKS.aneto.lon, 10)
+    const neighbour = `10/${aneto.x + 1}/${aneto.y}`
+    expect(wanted.indexOf(`14/${t.x}/${t.y}`)).toBeLessThan(wanted.indexOf(neighbour))
+  })
+})
+

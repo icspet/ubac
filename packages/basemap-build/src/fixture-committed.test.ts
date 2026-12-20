@@ -2,7 +2,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { PMTiles } from 'pmtiles'
 import { describe, expect, it } from 'vitest'
-import { FIXTURE_FILES, FIXTURE_MAX_BYTES, PEAKS, tileOf } from './fixture'
+import { FIXTURE_FILES, FIXTURE_MAX_BYTES, PEAKS, RESORT, tileOf } from './fixture'
 
 const dir = new URL('../../../apps/web/e2e/fixtures/basemap/', import.meta.url)
 const path = (name: string) => fileURLToPath(new URL(name, dir))
@@ -43,6 +43,14 @@ describe('committed label fixtures', () => {
     for (const name of Object.values(FIXTURE_FILES)) {
       const { x, y } = tileOf(PEAKS.dufourspitze.lat, PEAKS.dufourspitze.lon, 10)
       expect(await open(name).getZxy(10, x, y), name).toBeDefined()
+    }
+  })
+
+  it('has the ski resort tiles at z13 and z14 in the mountain archive (T010, T011)', async () => {
+    const archive = open(FIXTURE_FILES.muntanya)
+    for (const z of [13, 14]) {
+      const { x, y } = tileOf(RESORT.lat, RESORT.lon, z)
+      expect(await archive.getZxy(z, x, y), `${z}/${x}/${y}`).toBeDefined()
     }
   })
 

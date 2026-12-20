@@ -1,7 +1,7 @@
 import { blau, grafit, risc } from '@ubac/design-tokens'
 import type { LayerSpecification } from 'maplibre-gl'
 import { describe, expect, it } from 'vitest'
-import { fontsUsed, LABEL_FONTS } from './fonts'
+import { fontsUsed, LABEL_FONTS, NAME_FONT_ITALIC } from './fonts'
 import { isMissingLabelArchive, labelLayers, PEAK_LAYERS, PLACE_LAYERS } from './label-layers'
 import {
   BASEMAP_ATTRIBUTION,
@@ -11,9 +11,10 @@ import {
   MUNTANYA_ATTRIBUTION,
   MUNTANYA_REGIONS,
   MUNTANYA_SOURCES,
+  mountainLayerId,
   muntanyaSource,
 } from './sources'
-import { PEAK_MIN_ZOOM, PLACE_MIN_ZOOM } from './zoom-bands'
+import { MOUNTAIN_MIN_ZOOM, PEAK_MIN_ZOOM, PLACE_MIN_ZOOM } from './zoom-bands'
 
 const layers = labelLayers()
 const byId = (id: string) => {
@@ -168,6 +169,85 @@ describe.each(MUNTANYA_REGIONS)('peak layer of %s (T009)', (region) => {
 
   it('only needs a name', () => {
     expect(JSON.stringify((peak as { filter?: unknown }).filter)).toContain('name')
+  })
+})
+
+const POINT_CLASSES = [
+  ['range', 'range'],
+  ['glacier', 'glacier'],
+  ['ski-area', 'ski_area'],
+  ['alpine-hut', 'hut'],
+  ['wilderness-hut', 'hut'],
+  ['hamlet', 'place'],
+  ['locality', 'place'],
+  ['pass', 'pass'],
+] as const
+
+describe.each(MUNTANYA_REGIONS)('other mountain labels of %s (T010)', (region) => {
+  const layer = (cls: (typeof POINT_CLASSES)[number][0]) => byId(mountainLayerId(cls, region))
+  const filterOf = (cls: (typeof POINT_CLASSES)[number][0]) =>
+    JSON.stringify((layer(cls) as { filter?: unknown }).filter)
+
+  it.each(POINT_CLASSES)('reads %s from the %s layer of the archive of the region', (cls, sourceLayer) => {
+    const l = layer(cls)
+    expect((l as { source: string }).source).toBe(MUNTANYA_SOURCES[region])
+    expect((l as { 'source-layer': string })['source-layer']).toBe(sourceLayer)
+    expect(l.minzoom).toBe(MOUNTAIN_MIN_ZOOM[cls])
+  })
+
+  it('starts each class at the zoom of its band (FR-004)', () => {
+    expect(Object.fromEntries(POINT_CLASSES.map(([cls]) => [cls, layer(cls).minzoom]))).toEqual({
+      range: 9,
+      glacier: 11,
+      'ski-area': 11,
+      'alpine-hut': 11,
+      'wilderness-hut': 12,
+      hamlet: PLACE_MIN_ZOOM.hamlet,
+      locality: PLACE_MIN_ZOOM.locality,
+      pass: 13,
+    })
+  })
+
+  it('writes glacier names in Next Italic and nothing else in italic', () => {
+    expect(get(layer('glacier'), 'layout', 'text-font')).toEqual([NAME_FONT_ITALIC])
+    for (const [cls] of POINT_CLASSES.filter(([c]) => c !== 'glacier')) {
+      expect(get(layer(cls), 'layout', 'text-font'), cls).not.toEqual([NAME_FONT_ITALIC])
+    }
+  })
+
+  it('tells the two kinds of hut and the two kinds of place apart by their tag', () => {
+    expect(filterOf('alpine-hut')).toContain('alpine_hut')
+    expect(filterOf('wilderness-hut')).toContain('wilderness_hut')
+    expect(filterOf('hamlet')).toContain('hamlet')
+    expect(filterOf('locality')).toContain('locality')
+  })
+
+  it('writes the name only: no type word, no state, no advice (FR-008)', () => {
+    for (const [cls] of POINT_CLASSES) {
+      expect(get(layer(cls), 'layout', 'text-field'), cls).toEqual(['get', 'name'])
+    }
+  })
+
+  it('drops the name that does not fit and never writes smaller than 13 px', () => {
+    for (const [cls] of POINT_CLASSES) {
+      expect(get(layer(cls), 'layout', 'text-allow-overlap'), cls).not.toBe(true)
+      expect(get(layer(cls), 'layout', 'symbol-sort-key'), cls).toBeDefined()
+      const size = JSON.stringify(get(layer(cls), 'layout', 'text-size'))
+      const sizes = (size.match(/\d+(\.\d+)?/g) ?? []).map(Number)
+      expect(Math.min(...sizes), cls).toBeGreaterThanOrEqual(13)
+    }
+  })
+
+  it('ranks huts and passes by elevation first, the highest winning', () => {
+    for (const cls of ['alpine-hut', 'wilderness-hut', 'pass'] as const) {
+      expect(JSON.stringify(get(layer(cls), 'layout', 'symbol-sort-key')), cls).toContain('ele')
+    }
+  })
+
+  it('keeps the peaks on top, so a peak wins a collision with these names', () => {
+    const ids = layers.map((l) => l.id)
+    const peak = ids.indexOf(PEAK_LAYERS[region])
+    for (const [cls] of POINT_CLASSES) expect(ids.indexOf(layer(cls).id)).toBeLessThan(peak)
   })
 })
 
