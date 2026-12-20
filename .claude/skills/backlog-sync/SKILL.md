@@ -25,5 +25,9 @@ Create one GitHub issue per unchecked task in a feature's `tasks.md`.
    outcome, the product questions to ask up front and `Blocked by:` lines), with the task issues
    attached as sub-issues (`gh api -X POST repos/icspet/ubac/issues/CARD/sub_issues -F
    sub_issue_id=<issue id>`). Aim for two to six tasks per card.
-7. Report the created cards and issue numbers in a short table. Do not create a project board or milestones
-   unless Alex asks.
+7. Add every new issue, cards included, to the private project "Ubac backlog" (`icspet`, number 2):
+   `gh project item-add 2 --owner icspet --url <issue url>`. The web workflow also adds `backlog`
+   issues, and adding twice does no harm. If the token lacks the `project` scope, tell Alex to run
+   `gh auth refresh -s project`.
+8. Report the created cards and issue numbers in a short table. Do not create another project board
+   or milestones unless Alex asks.
