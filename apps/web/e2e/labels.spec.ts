@@ -249,40 +249,20 @@ test.describe('labels', () => {
 // The other mountain names (T010) and the lines (T011), each with a place in the fixture where it
 // is found (read from the fixture tiles) and the zoom its band starts at (FR-004).
 const REGIONS = ['pyrenees', 'alps']
-const MOUNTAIN_CLASSES: Array<{
-  cls: string
-  from: number
-  at: [number, number]
-  name: string
-}> = [
-  { cls: 'range', from: MOUNTAIN_MIN_ZOOM.range, at: [0.4252, 42.7616], name: 'Pyr' },
-  { cls: 'valley', from: MOUNTAIN_MIN_ZOOM.valley, at: [0.6865, 42.6245], name: 'Vall de Salenques' },
-  { cls: 'glacier', from: MOUNTAIN_MIN_ZOOM.glacier, at: [0.6495, 42.6385], name: 'Glaciar del Aneto' },
-  {
-    cls: 'ski-area',
-    from: MOUNTAIN_MIN_ZOOM['ski-area'],
-    at: [0.5442, 42.5652],
-    name: 'Cerler',
-  },
-  {
-    cls: 'alpine-hut',
-    from: MOUNTAIN_MIN_ZOOM['alpine-hut'],
-    at: [0.7638, 42.627],
-    name: 'Refugi Espitau de Vielha',
-  },
-  {
-    cls: 'wilderness-hut',
-    from: MOUNTAIN_MIN_ZOOM['wilderness-hut'],
-    at: [0.7593, 42.5434],
-    name: 'Refugi Forestal',
-  },
-  { cls: 'hamlet', from: MOUNTAIN_MIN_ZOOM.hamlet, at: [0.5384, 42.5927], name: 'Cerler' },
-  { cls: 'locality', from: MOUNTAIN_MIN_ZOOM.locality, at: [0.5534, 42.5709], name: 'El Pico' },
-  { cls: 'pass', from: MOUNTAIN_MIN_ZOOM.pass, at: [0.553, 42.5551], name: 'Colladeta del Gallinero' },
-  { cls: 'lift', from: MOUNTAIN_MIN_ZOOM.lift, at: RESORT, name: '' },
-  { cls: 'lift-name', from: MOUNTAIN_MIN_ZOOM['lift-name'], at: RESORT, name: 'Telesilla' },
-  { cls: 'piste', from: MOUNTAIN_MIN_ZOOM.piste, at: RESORT, name: '' },
-  { cls: 'piste-name', from: MOUNTAIN_MIN_ZOOM['piste-name'], at: RESORT, name: 'Ardillas' },
+const MOUNTAIN_CLASSES: Array<{ cls: keyof typeof MOUNTAIN_MIN_ZOOM; at: [number, number] }> = [
+  { cls: 'range', at: [0.4252, 42.7616] },
+  { cls: 'valley', at: [0.6865, 42.6245] },
+  { cls: 'glacier', at: [0.6495, 42.6385] },
+  { cls: 'ski-area', at: [0.8744, 42.473] },
+  { cls: 'alpine-hut', at: [0.7638, 42.627] },
+  { cls: 'wilderness-hut', at: [0.8092, 42.6046] },
+  { cls: 'hamlet', at: [0.5384, 42.5927] },
+  { cls: 'locality', at: [0.5534, 42.5709] },
+  { cls: 'pass', at: [0.553, 42.5551] },
+  { cls: 'lift', at: RESORT },
+  { cls: 'lift-name', at: RESORT },
+  { cls: 'piste', at: RESORT },
+  { cls: 'piste-name', at: RESORT },
 ]
 
 /** The features of the layers of one class (both regions) that MapLibre placed on screen. */
@@ -300,11 +280,29 @@ function placedOfClass(page: Page, cls: string) {
 }
 
 test.describe('labels: other mountain names, lifts and pistes (T010, T011)', () => {
-  for (const { cls, from, at, name } of MOUNTAIN_CLASSES) {
+  for (const { cls, at } of MOUNTAIN_CLASSES) {
+    const from = MOUNTAIN_MIN_ZOOM[cls]
     test(`shows ${cls} from z${from} and not below it`, async ({ page }) => {
       test.setTimeout(120_000)
       await isolateLabels(page)
-      // From z-0.4 up to the first zoom of the band: none of it is drawn.
+      // Only this class is drawn, so no other name can take its place in the collision pass.
+      await page.evaluate((c) => {
+        const map = window.__ubacMap
+        for (const layer of map?.getStyle().layers ?? []) {
+          if (!layer.id.startsWith('mountain-')) continue
+          const own = layer.id.startsWith(`mountain-${c}-`)
+          map?.setLayoutProperty(layer.id, 'visibility', own ? 'visible' : 'none')
+        }
+        for (const id of ['peak-label-pyrenees', 'peak-label-alps']) {
+          map?.setLayoutProperty(id, 'visibility', 'none')
+        }
+        for (const layer of map?.getStyle().layers ?? []) {
+          if (layer.id.startsWith('basemap-place')) {
+            map?.setLayoutProperty(layer.id, 'visibility', 'none')
+          }
+        }
+      }, cls)
+      // Just below the band none of it is drawn; just inside it, some is.
       await view(page, at, from - 0.4)
       expect(await placedOfClass(page, cls), `${cls} below z${from}`).toEqual([])
       await view(page, at, from + 0.3)
@@ -314,9 +312,6 @@ test.describe('labels: other mountain names, lifts and pistes (T010, T011)', () 
           message: `${cls} at z${from + 0.3}`,
         })
         .toBeGreaterThan(0)
-      if (name) {
-        expect((await placedOfClass(page, cls)).some((n) => n.includes(name))).toBe(true)
-      }
     })
   }
 

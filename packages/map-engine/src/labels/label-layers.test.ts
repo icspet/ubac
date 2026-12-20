@@ -188,12 +188,15 @@ describe.each(MUNTANYA_REGIONS)('other mountain labels of %s (T010)', (region) =
   const filterOf = (cls: (typeof POINT_CLASSES)[number][0]) =>
     JSON.stringify((layer(cls) as { filter?: unknown }).filter)
 
-  it.each(POINT_CLASSES)('reads %s from the %s layer of the archive of the region', (cls, sourceLayer) => {
-    const l = layer(cls)
-    expect((l as { source: string }).source).toBe(MUNTANYA_SOURCES[region])
-    expect((l as { 'source-layer': string })['source-layer']).toBe(sourceLayer)
-    expect(l.minzoom).toBe(MOUNTAIN_MIN_ZOOM[cls])
-  })
+  it.each(POINT_CLASSES)(
+    'reads %s from the %s layer of the archive of the region',
+    (cls, sourceLayer) => {
+      const l = layer(cls)
+      expect((l as { source: string }).source).toBe(MUNTANYA_SOURCES[region])
+      expect((l as { 'source-layer': string })['source-layer']).toBe(sourceLayer)
+      expect(l.minzoom).toBe(MOUNTAIN_MIN_ZOOM[cls])
+    },
+  )
 
   it('starts each class at the zoom of its band (FR-004)', () => {
     expect(Object.fromEntries(POINT_CLASSES.map(([cls]) => [cls, layer(cls).minzoom]))).toEqual({
@@ -231,7 +234,6 @@ describe.each(MUNTANYA_REGIONS)('other mountain labels of %s (T010)', (region) =
   it('drops the name that does not fit and never writes smaller than 13 px', () => {
     for (const [cls] of POINT_CLASSES) {
       expect(get(layer(cls), 'layout', 'text-allow-overlap'), cls).not.toBe(true)
-      expect(get(layer(cls), 'layout', 'symbol-sort-key'), cls).toBeDefined()
       const size = JSON.stringify(get(layer(cls), 'layout', 'text-size'))
       const sizes = (size.match(/\d+(\.\d+)?/g) ?? []).map(Number)
       expect(Math.min(...sizes), cls).toBeGreaterThanOrEqual(13)

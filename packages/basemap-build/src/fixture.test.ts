@@ -140,4 +140,3 @@ describe('wantedTiles with the ski resort', () => {
     expect(wanted.indexOf(`14/${t.x}/${t.y}`)).toBeLessThan(wanted.indexOf(neighbour))
   })
 })
-

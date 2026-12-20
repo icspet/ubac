@@ -30,18 +30,41 @@ export const BASEMAP_MIN_ZOOM = {
   track: 12,
 } as const
 
+/**
+ * First zoom of the other mountain names, the lifts and the pistes (FR-004, FR-007, FR-022). A
+ * name drawn along a line (valley, lift, piste) is its own class, so it can start later than the
+ * line. Each key is the class part of the layer id, `mountain-<class>-<region>`.
+ */
+export const MOUNTAIN_MIN_ZOOM = {
+  range: 9,
+  valley: 11,
+  glacier: 11,
+  'ski-area': 11,
+  'alpine-hut': 11,
+  'wilderness-hut': 12,
+  hamlet: PLACE_MIN_ZOOM.hamlet,
+  locality: PLACE_MIN_ZOOM.locality,
+  pass: 13,
+  lift: 13,
+  'lift-name': 13,
+  piste: 13,
+  'piste-name': 14,
+} as const
+
+export type MountainClass = keyof typeof MOUNTAIN_MIN_ZOOM
+
 /** The `min_zoom` values each layer of `ubac-muntanya.yml` uses, sorted. */
 export const MUNTANYA_MIN_ZOOMS: Readonly<Record<string, readonly number[]>> = {
   peak: [PEAK_MIN_ZOOM.top, PEAK_MIN_ZOOM.most, PEAK_MIN_ZOOM.minor],
-  pass: [13],
-  range: [9],
-  valley: [11],
-  glacier: [11],
+  pass: [MOUNTAIN_MIN_ZOOM.pass],
+  range: [MOUNTAIN_MIN_ZOOM.range],
+  valley: [MOUNTAIN_MIN_ZOOM.valley],
+  glacier: [MOUNTAIN_MIN_ZOOM.glacier],
   place: [...new Set(Object.values(PLACE_MIN_ZOOM))].sort((a, b) => a - b),
-  hut: [11, 12],
-  ski_area: [11],
-  lift: [13],
-  piste: [13, 14],
+  hut: [MOUNTAIN_MIN_ZOOM['alpine-hut'], MOUNTAIN_MIN_ZOOM['wilderness-hut']],
+  ski_area: [MOUNTAIN_MIN_ZOOM['ski-area']],
+  lift: [MOUNTAIN_MIN_ZOOM.lift],
+  piste: [MOUNTAIN_MIN_ZOOM.piste, MOUNTAIN_MIN_ZOOM['piste-name']],
 }
 
 export type Screen = 'desktop' | 'mobile'

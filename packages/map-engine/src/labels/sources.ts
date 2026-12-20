@@ -12,6 +12,14 @@ export const MUNTANYA_SOURCES: Record<MuntanyaRegion, string> = {
   alps: 'ubac-muntanya-alps',
 }
 
+/**
+ * The id of the style layer for one class of the other mountain names, lifts and pistes in one
+ * region: `mountain-glacier-alps`. The class is a key of `MOUNTAIN_MIN_ZOOM`.
+ */
+export function mountainLayerId(cls: string, region: MuntanyaRegion): string {
+  return `mountain-${cls}-${region}`
+}
+
 /** Where the dev and preview servers serve the label archives (`vite-plugin-slope-data.ts`). */
 export const DEFAULT_BASEMAP_BASE_URL = '/basemap-data/'
 
