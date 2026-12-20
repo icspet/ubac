@@ -43,7 +43,8 @@
   --ubac-route-width: 4.5px;
   --ubac-route-casing: 8px;
   --ubac-touch: 48px;
-  color-scheme: light dark;
+  /* The app has only a dark theme: resolve light-dark() as dark whatever the system says (#105). */
+  color-scheme: dark;
   --ubac-bg: light-dark(var(--ubac-grafit-50), var(--ubac-grafit-950));
   --ubac-surface: light-dark(#ffffff, var(--ubac-grafit-900));
   --ubac-fg: light-dark(var(--ubac-grafit-950), var(--ubac-grafit-50));
