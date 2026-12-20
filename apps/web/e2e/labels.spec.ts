@@ -410,6 +410,8 @@ test.describe('labels: visual baselines', () => {
 // archives (`UBAC_E2E_REAL=1` and a server that serves `~/ubac-data`), the counts are reported and
 // the thresholds are not asserted: they are what the tuning session decides (T013).
 const REAL = Boolean(process.env.UBAC_E2E_REAL)
+// The slow measurements (ridge views, orbit) run on demand, not in CI: they cost minutes under SwiftShader.
+const MEASURE = REAL || Boolean(process.env.UBAC_E2E_MEASURE)
 
 /** One fixed view per band of `maxLabels`: below z9, z9 to z10, z11 to z12, z13 and above. */
 const BAND_ZOOMS = [6.5, 9.5, 11.6, 13.5]
@@ -570,6 +572,7 @@ const DRAWN_PIXELS = 40
 test.describe('labels: behind a ridge at pitch 70 (SC-007)', () => {
   for (const { name, centre, bearing } of RIDGE_VIEWS) {
     test(`does not draw labels over the ridge that hides them: ${name}`, async ({ page }, info) => {
+      test.skip(!MEASURE, 'Slow measurement: set UBAC_E2E_MEASURE=1 (see validation.md).')
       test.setTimeout(240_000)
       await page.goto('/')
       await page.locator('[data-map-ready]').waitFor()

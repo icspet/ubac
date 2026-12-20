@@ -298,6 +298,10 @@ async function orbit(page: Page, labels: boolean): Promise<OrbitResult> {
 test('a 10 s orbit with the labels and the slope keeps drawing (SC-005)', async ({
   page,
 }, info) => {
+  test.skip(
+    !process.env.UBAC_E2E_MEASURE && !process.env.UBAC_E2E_REAL,
+    'Slow measurement: set UBAC_E2E_MEASURE=1 (see validation.md).',
+  )
   test.setTimeout(420_000)
   const mobile = info.project.name === 'mobile'
   await page.setViewportSize(mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 })

@@ -170,6 +170,8 @@ pnpm build && pnpm --filter @ubac/web exec vite preview --port 5190 --strictPort
 UBAC_E2E_REAL=1 UBAC_E2E_PORT=5190 pnpm --filter @ubac/web e2e labels.spec.ts perf.spec.ts
 ```
 
+Les proves lentes (les tres vistes de carena de l'SC-007 i l'òrbita de 10 s de l'SC-005) no corren a CI: sota SwiftShader afegien més de 12 minuts als torns i el límit és de 15. Es llancen a demanda amb `UBAC_E2E_MEASURE=1 pnpm e2e labels.spec.ts perf.spec.ts` (amb les fixtures) o amb `UBAC_E2E_REAL=1` (arxius reals; implica l'anterior).
+
 Amb `UBAC_E2E_REAL` les proves informen dels comptes i no comproven els llindars; a CI (fixtures) sí que els
 comproven. Cada línia surt al registre com a `LABELS ...` o `ORBIT ...`.
 
