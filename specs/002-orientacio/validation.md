@@ -394,3 +394,12 @@ límit de 35. L'Alex tria que a z10, en vista plana, només surtin els pobles am
 | Chamonix z10,5 | **43** (25 cims, 15 pobles, 3 viles) | 35 |
 | Chamonix z10,9 | 26 | 35 |
 | z10,95 sobre 41,998 N 0,744 E amb pitch 70 | 52 (27 pobles) | 70 |
+
+## T022: comprovació final (2026-12-21)
+
+- `pnpm check`: passa.
+- `pnpm build` i `pnpm perf:budget`: JS 348,7 KB gzip (pressupost 420), CSS 13,2 KB gzip (pressupost 30).
+- SC-010 (15 KB gzip o menys afegits): abans de l'spec 002 (`c213306`, MapLibre 6.22) el JS feia 368,8 KB i el CSS
+  12,5 KB. Ara el JS fa 20,1 KB menys i el CSS 0,7 KB més. La comparació inclou el pas a MapLibre 6.23, així que no
+  aïlla el pes de l'spec 002, però el total queda per sota del de partida.
+- e2e: al CI de la PR #147 (les captures de referència de Linux només surten d'allà).

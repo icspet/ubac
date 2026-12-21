@@ -55,7 +55,7 @@ Format: `[ID] [P?] [Story] Description`. `[P]` = can run in parallel with the ot
 
 ## Phase 6: Polish
 
-- [ ] T022 Docs: `DESIGN.md` components (compass, search box, map labels and their type sizes), `README.md` data setup (`UBAC_BASEMAP_DIR`, `pnpm basemap:extract`, `pnpm basemap:muntanya`, Java 25), and a check that `pnpm check`, e2e and the bundle budget pass with all of the feature in (SC-010: 15 KB gzip or less added) (`DESIGN.md`, `README.md`)
+- [x] T022 Docs: `DESIGN.md` components (compass, search box, map labels and their type sizes), `README.md` data setup (`UBAC_BASEMAP_DIR`, `pnpm basemap:extract`, `pnpm basemap:muntanya`, Java 25), and a check that `pnpm check`, e2e and the bundle budget pass with all of the feature in (SC-010: 15 KB gzip or less added) (`DESIGN.md`, `README.md`)
 
 ## Dependencies
 

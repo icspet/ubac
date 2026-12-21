@@ -55,7 +55,12 @@ de prova comesos a `apps/web/e2e/fixtures/basemap/` en porten l'atribució al se
 Per construir-los calen eines que no són al repositori: el CLI `pmtiles` de Protomaps (variable
 `PMTILES_BIN` si no és al PATH) per a l'extracte, i Java 25 o posterior amb `planetiler.jar` 0.11
 (variable `PLANETILER_JAR`, per defecte `<carpeta>/tools/planetiler.jar`) per a la capa de muntanya.
-La capa dels Pirineus llegeix l'extracte d'Europa de Geofabrik (uns 36 GB) i triga uns 12 minuts.
+La capa dels Pirineus llegeix l'extracte d'Europa de Geofabrik (uns 36 GB) i triga uns 12 minuts; la dels
+Alps, un minut.
+
+`pnpm basemap:extract` només deixa a `basemap.pmtiles` les capes que l'estil dibuixa (`places`, `roads`,
+`water`): uns 760 MB per a les dues regions. Amb `--restrip` fa aquest pas sobre l'arxiu que ja hi ha, sense
+tornar-lo a baixar, i deixa l'original a `<carpeta>/work/extract/unstripped.pmtiles`.
 
 ## Ordres
 
