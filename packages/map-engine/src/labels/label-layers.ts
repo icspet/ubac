@@ -183,7 +183,9 @@ function peakLayer(region: MuntanyaRegion): SymbolLayerSpecification {
       // Not `text-variable-anchor`: even with one anchor, MapLibre then moves every name on the CPU
       // on every frame, 12 % of the drawing time near Aneto (#179).
       'text-anchor': 'top',
-      'text-radial-offset': 0.85,
+      // Shrinks with the zoom as `text-padding` does, so the gap under the triangle stays the one
+      // the variable anchor drew.
+      'text-radial-offset': ['interpolate', ['linear'], ['zoom'], 9, 1.025, 12, 0.825],
       'text-padding': ['interpolate', ['linear'], ['zoom'], 9, 6, 12, 3],
       // Always upright to the screen, whatever the pitch and bearing (FR-002).
       'text-pitch-alignment': 'viewport',
