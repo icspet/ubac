@@ -70,6 +70,7 @@ tornar-lo a baixar, i deixa l'original a `<carpeta>/work/extract/unstripped.pmti
 | `pnpm check`                     | Lint, tipus i proves unitàries                       |
 | `pnpm e2e`                       | Proves Playwright: e2e, captures visuals i rendiment |
 | `pnpm build && pnpm perf:budget` | Build i pressupost de mida del bundle                |
+| `pnpm perf`                      | Mesura fotogrames i càrrega amb la GPU d'aquest PC (`--phone`: des d'un mòbil) |
 
 ## Estructura
 
