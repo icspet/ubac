@@ -1,0 +1,130 @@
+# Feature Specification: Obrir un GPX i veure'l en 3D
+
+**Feature Branch**: `004-obrir-gpx`
+**Created**: 2026-12-21
+**Status**: Esborrany, pendent de les respostes de l'Alex (vegeu Preguntes per a l'Alex)
+**Input**: Targeta #161, que surt de la idea de l'Alex: «molaria compartir una baixada amb els teus amics, que vegin el recorregut que has fet en un video o algo aixi».
+
+## Context
+
+Qui grava una sortida amb el rellotge o amb el mòbil la pot exportar en GPX. Ubac encara no el sap obrir. Aquesta feature fa que l'usuari triï un fitxer i vegi la línia sobre el relleu, amb la distància, el desnivell i el perfil.
+
+És la base del vídeo (#162), l'enllaç del pla (#163) i el pòster (#164). Aquí no es comparteix res: el fitxer es llegeix al navegador i no surt del dispositiu.
+
+**Numeració**: `docs/product/fatmap.md` anomena «spec 004» la imatge aèria, que encara no té spec. Si s'aprova aquesta, la imatge aèria agafa el número lliure següent.
+
+## User Scenarios & Testing _(mandatory)_
+
+### User Story 1 - Veure la meva baixada sobre el terreny (Priority: P1)
+
+Un esquiador arrossega el GPX del dissabte sobre el mapa. La càmera vola fins a la línia i la veu enganxada al relleu, amb l'inici i el final marcats.
+
+**Why this priority**: és el resultat de la targeta; la resta en depèn.
+
+**Independent Test**: obrir un GPX de prova i comprovar que la línia es dibuixa, que la càmera l'enquadra i que no surt cap petició amb dades del fitxer.
+
+**Acceptance Scenarios**:
+
+1. **Given** el mapa obert, **When** trio un GPX amb el botó o l'arrossego, **Then** la línia es veu sobre el relleu i la càmera l'enquadra sencera (hi salta amb `prefers-reduced-motion`).
+2. **Given** una línia oberta, **When** giro i inclino el mapa, **Then** la línia segueix el terreny i les classes de pendent es llegeixen al seu voltant.
+3. **Given** una línia oberta, **When** la trec, **Then** desapareix i no en queda cap còpia al navegador.
+4. **Given** un fitxer que no és un GPX, que és buit o que és massa gran, **Then** un missatge diu què passa, i el mapa i la línia que hi hagués es queden com estaven.
+5. **Given** qualsevol fitxer, **Then** ni les coordenades, ni les hores, ni el nom del fitxer surten del dispositiu.
+
+---
+
+### User Story 2 - Llegir el recorregut (Priority: P2)
+
+Amb la línia oberta, l'esquiador veu la distància, el desnivell de pujada i de baixada, i el perfil. Passa el dit pel perfil i un punt es mou per la línia.
+
+**Why this priority**: és el que dona sentit a la línia un cop s'ha vist, i el vídeo i el pòster reaprofiten aquests números.
+
+**Independent Test**: obrir un GPX sintètic de distància i desnivell coneguts i comparar els números.
+
+**Acceptance Scenarios**:
+
+1. **Given** una línia oberta, **Then** veig la distància, la pujada, la baixada i les altituds màxima i mínima, amb la font de l'altitud.
+2. **Given** el perfil, **When** hi passo el dit, el ratolí o les fletxes, **Then** un punt marca el lloc a la línia i es llegeix l'altitud.
+3. **Given** un GPX sense altituds, **Then** el perfil surt del relleu i la interfície ho diu.
+
+---
+
+### User Story 3 - Amagar d'on surto (Priority: P3)
+
+L'esquiador no vol que es vegi on aparca. Retalla els primers 300 m de la línia abans de fer-ne una captura.
+
+**Why this priority**: la targeta ho demana, però només és imprescindible quan es pugui compartir (#162 a #164).
+
+**Independent Test**: retallar l'inici i el final i comprovar que la línia, els números i el perfil fan servir només el tram que queda.
+
+**Acceptance Scenarios**:
+
+1. **Given** una línia oberta, **When** en retallo l'inici o el final, **Then** el tram retallat desapareix del mapa, dels números i del perfil.
+2. **Given** una línia retallada, **When** desfaig el retall, **Then** torna a ser sencera. El fitxer original no canvia mai.
+
+---
+
+### Edge Cases
+
+- **Diversos trams o pistes al mateix fitxer**: es dibuixen tots, i els salts entre trams no s'uneixen amb una recta ni sumen distància.
+- **Rutes (`rte`) sense pistes (`trk`)**: es dibuixen igual. Un fitxer que només té punts (`wpt`) diu que no té cap línia.
+- **Pujada en remuntador**: compta com a pujada. No s'endevina què és remuntador i què no.
+- **Soroll del GPS**: aturat, el GPS suma metres i desnivell que no existeixen. El desnivell es calcula amb un llindar, i el pla diu quin.
+- **Error d'uns metres al costat d'una cresta**: la línia pot sortir a l'altre vessant. Es dibuixa el que diu el fitxer, sense corregir-lo.
+- **Dades personals del fitxer** (pulsacions, dispositiu, nom de l'autor): no es llegeixen ni es mostren.
+- **Fora dels Pirineus i els Alps**: la línia es veu sobre el relleu general, i la capa de pendent diu que no té dades.
+- **XML maliciós**: el fitxer no pot carregar res de fora ni posar HTML a la pàgina. El nom de la pista es mostra com a text.
+- **Mòbil**: el botó obre el selector de fitxers del sistema. Arrossegar és només una drecera d'escriptori.
+
+## Requirements _(mandatory)_
+
+### Functional Requirements
+
+- **FR-001**: L'usuari MUST poder obrir un fitxer GPX 1.0 o 1.1 amb un botó, i a l'escriptori també arrossegant-lo.
+- **FR-002**: El fitxer MUST llegir-se al navegador. Cap dada del fitxer MUST enviar-se enlloc. Les tessel·les del mapa que es demanen en enquadrar la línia revelen la zona que es mira, igual que en moure el mapa a mà.
+- **FR-003**: La línia MUST seguir el relleu i distingir-se sobre neu, sobre roca i sobre les quatre classes de pendent. El color surt dels tokens i no és càlid ni verd.
+- **FR-004**: La línia MUST NOT acolorir-se per velocitat, pendent ni risc, i la interfície MUST NOT comparar línies ni donar punts, rècords o rànquings.
+- **FR-005**: La interfície MUST mostrar distància, pujada, baixada i altituds màxima i mínima, i dir si l'altitud és del fitxer o del relleu.
+- **FR-006**: El perfil MUST poder-se recórrer amb el dit, el ratolí i el teclat.
+- **FR-007**: L'usuari MUST poder retallar l'inici i el final. Tot el que en surti més endavant (vídeo, enllaç, pòster, exportació) fa servir només la línia retallada.
+- **FR-008**: Cap text MUST dir o suggerir que una línia és segura, recomanada o fàcil, ni que ho és perquè algú ja hi ha passat (constitució I). Amb una línia oberta es veu la nota «A recorded track says where someone went, not that it can be skied today.»
+- **FR-009**: Els errors MUST dir què ha passat: no és un GPX, no té cap línia o és massa gran.
+- **FR-010**: Llegir el fitxer i calcular els números MUST ser funcions pures amb tests a `packages/`.
+
+### Key Entities
+
+- **Línia**: trams, cadascun una llista de punts amb posició i, si hi són, altitud i hora.
+- **Retall**: distància que s'amaga al principi i al final. No modifica la línia.
+- **Resum**: distància, pujada, baixada, altitud màxima i mínima, i la font de l'altitud.
+
+## Success Criteria _(mandatory)_
+
+### Measurable Outcomes
+
+- **SC-001** (temps): un GPX de 10.000 punts es veu dibuixat en 1 s o menys a l'escriptori i 2 s o menys en un iPhone 13, sense comptar el vol ni les tessel·les.
+- **SC-002** (privacitat): un test e2e obre un GPX amb un nom i unes coordenades reconeixibles i comprova que no surten a cap petició.
+- **SC-003** (números): en un GPX sintètic, la distància té un error de l'1 % o menys. En tres sortides reals, el desnivell queda a un 5 % o menys del que diu el rellotge o l'app que les va gravar.
+- **SC-004** (fluïdesa): amb una línia de 10.000 punts, l'òrbita de prova no perd més d'un 10 % de fotogrames.
+- **SC-005** (robustesa): cap dels fitxers dolents de prova (buit, tallat, no XML, amb HTML al nom, amb entitats externes, de 50 MB) trenca el mapa ni deixa la pestanya bloquejada.
+- **SC-006** (pes): la feature afegeix 15 KB gzip o menys al JS, sense dependències noves, i no es carrega fins que s'obre un fitxer.
+- **SC-007** (accessibilitat): obrir, llegir, retallar i treure una línia es pot fer amb teclat, i axe no hi troba cap error.
+
+## Fora d'abast
+
+- Vídeo (#162), enllaç i targeta (#163), pòster (#164) i exportar (#134).
+- Dibuixar o editar una ruta (#175).
+- FIT, TCX i KML.
+- Connectar amb Strava, Garmin o altres comptes.
+- Diverses línies alhora, si es confirma la pregunta 2.
+
+## Preguntes per a l'Alex
+
+Cada pregunta porta una proposta. Amb «d'acord amb totes» n'hi ha prou.
+
+1. **La línia es guarda en tancar la pestanya?** a) No, s'ha de tornar a obrir. b) Sí, al mateix dispositiu. Proposta: a) ara, perquè no quedi cap rastre que l'usuari no esperi.
+2. **Una línia o diverses alhora?** Proposta: una. Obrir-ne una altra la substitueix. Diverses té sentit amb «Amb el grup» (#166).
+3. **Quina altitud mana quan el fitxer en porta?** a) La del fitxer. b) La del relleu. Proposta: a), i b) només quan no n'hi ha. Els rellotges amb baròmetre mesuren bé el desnivell, i així els números s'assemblen als que l'usuari ja coneix.
+4. **Mostrem el pendent màxim de la línia?** La targeta exclou els rànquings, i un sol número gran convida a comparar. Proposta: no. El pendent es llegeix a la capa i en tocar un punt.
+5. **Mostrem la velocitat i el temps?** Proposta: no de moment. Es decideix amb el vídeo.
+6. **Retallar entra ara o amb el vídeo?** Proposta: ara, a mà. Quan es pugui compartir, el retall vindrà posat per defecte.
+7. **Ens pots passar dos o tres GPX teus?** Fan falta per a SC-003. Es queden al teu ordinador: el repositori és públic i els tests fan servir fitxers inventats.
