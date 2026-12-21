@@ -79,12 +79,13 @@ export function SlopeLegend({ map }: Props) {
             Steepest class in each pixel when zoomed out, so steep ground can look larger.
           </p>
         )}
-        {/* Also when only part of the view has data: that part is painted (FR-012). */}
-        {(coverage === 'covered' || coverage === 'outside') && (
-          <p className="legend__note">Short steep faces can read flatter than they are.</p>
-        )}
         <p className="legend__note">Elevation data: Mapterhorn.</p>
       </div>
+      {/* Outside the folded part: a painted map is never shown without it (FR-012). Also when
+          only part of the view has data, because that part is painted. */}
+      {(coverage === 'covered' || coverage === 'outside') && (
+        <p className="legend__note">Short steep faces can read flatter than they are.</p>
+      )}
       <p className="legend__note">Slope is not avalanche danger.</p>
       <a className="legend__link" href={BULLETINS_URL} target="_blank" rel="noopener">
         Avalanche bulletins

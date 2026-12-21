@@ -107,7 +107,7 @@ test.describe('legend source and notes', () => {
     await expect(link).toHaveAttribute('href', 'https://www.avalanches.org/')
   })
 
-  test('collapses on a phone to the classes, the warning and the link', async ({
+  test('collapses on a phone to the classes, the warnings and the link', async ({
     page,
     isMobile,
   }) => {
@@ -118,7 +118,8 @@ test.describe('legend source and notes', () => {
       await expect(legend(page).getByText(label, { exact: true })).toBeVisible()
     }
     await expect(legend(page).getByText('Slope is not avalanche danger.')).toBeVisible()
-    await expect(legend(page).getByText(SHORT_FACES)).toBeHidden()
+    await expect(legend(page).getByText(SHORT_FACES)).toBeVisible()
+    await expect(legend(page).getByText('Elevation data: Mapterhorn.')).toBeHidden()
     const button = legend(page).getByRole('button', { name: 'Details' })
     await expect(button).toHaveAttribute('aria-expanded', 'false')
     const box = await button.boundingBox()

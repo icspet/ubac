@@ -38,7 +38,7 @@ describe('baseStyle', () => {
     const layer = baseStyle().layers.find((l) => l.id === 'hillshade')
     expect(layer?.paint).toMatchObject({
       'hillshade-method': 'standard',
-      'hillshade-exaggeration': ['interpolate', ['linear'], ['zoom'], 5, 0.9, 9, 0.5],
+      'hillshade-exaggeration': ['interpolate', ['linear'], ['zoom'], 5, 0.9, 9, 0.38],
     })
   })
 

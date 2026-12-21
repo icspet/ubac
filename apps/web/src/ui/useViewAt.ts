@@ -7,34 +7,30 @@ const cameraOf = (map: MapLibreMap): CameraState => {
   return { lng, lat, zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() }
 }
 
-const EUROPE: CameraState = {
-  lng: views.europe.center[0],
-  lat: views.europe.center[1],
-  zoom: views.europe.zoom,
-  pitch: views.europe.pitch,
-  bearing: views.europe.bearing,
+const cameraOfView = (name: ViewName): CameraState => {
+  const { center, zoom, pitch, bearing } = views[name]
+  return { lng: center[0], lat: center[1], zoom, pitch, bearing }
 }
 
 /**
  * The view the camera is at, or null once it is somewhere else, and the action that flies to one.
- * The place to compare with is where the camera came to rest, not the numbers in `views`: the
- * terrain can change the zoom and centre a flight ends with.
+ * A flight marks its view only if it arrives: a press on the map can stop it half way.
  */
 export function useViewAt(map: MapLibreMap | null): [ViewName | null, (view: ViewName) => void] {
   // The map opens on Europe unless a deep link says otherwise, checked once it exists.
   const [at, setAt] = useState<ViewName | null>('europe')
   const rest = useRef<CameraState | null>(null)
-  /** A flight to a view is under way. */
-  const flying = useRef(false)
+  /** The view a flight is heading for. */
+  const flying = useRef<ViewName | null>(null)
 
   useEffect(() => {
     if (!map) return
     const leave = () => {
-      flying.current = false
+      flying.current = null
       rest.current = null
       setAt(null)
     }
-    if (sameCamera(EUROPE, cameraOf(map))) rest.current = cameraOf(map)
+    if (sameCamera(cameraOfView('europe'), cameraOf(map))) rest.current = cameraOf(map)
     else leave()
 
     // Any other move during a flight (a drag, a search pick, a deep link) takes over from it.
@@ -49,7 +45,8 @@ export function useViewAt(map: MapLibreMap | null): [ViewName | null, (view: Vie
         if (map.isMoving()) return
         if (flying.current) {
           if (!('ubacView' in event)) return
-          flying.current = false
+          if (!sameCamera(cameraOfView(flying.current), cameraOf(map))) return leave()
+          flying.current = null
           rest.current = cameraOf(map)
         } else if (!rest.current || !sameCamera(rest.current, cameraOf(map))) leave()
       })
@@ -69,7 +66,7 @@ export function useViewAt(map: MapLibreMap | null): [ViewName | null, (view: Vie
       if (!map) return
       // Stop first, so the end of an earlier flight is not taken for the end of this one.
       map.stop()
-      flying.current = true
+      flying.current = view
       rest.current = null
       map.flyTo({ ...views[view], duration: 2400, essential: true }, { ubacView: view })
     },

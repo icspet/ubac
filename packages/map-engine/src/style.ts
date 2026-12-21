@@ -62,7 +62,7 @@ export function baseStyle(options: StyleOptions = {}): StyleSpecification {
           'hillshade-shadow-color': grafit[950],
           'hillshade-accent-color': grafit[800],
           // Stronger from far away, where the ranges would otherwise fade into the background.
-          'hillshade-exaggeration': ['interpolate', ['linear'], ['zoom'], 5, 0.9, 9, 0.5],
+          'hillshade-exaggeration': ['interpolate', ['linear'], ['zoom'], 5, 0.9, 9, 0.38],
         },
       },
       slopeLayer(),

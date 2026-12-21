@@ -774,7 +774,10 @@ body {
 
 /* Desktop: a long credit wraps upward instead of running under the view switcher. */
 @media (min-width: 721px) {
-  .maplibregl-ctrl-attrib {
+  /* Two classes, to outweigh MapLibre's `content-box` on the compact control: its padding has to
+     count inside the limit, or the box runs under the switcher. */
+  .maplibregl-ctrl-attrib.maplibregl-compact {
+    box-sizing: border-box;
     max-width: calc(50vw - 180px);
   }
 }
@@ -790,9 +793,13 @@ body {
   .legend--slope {
     right: max(16px, env(safe-area-inset-right));
     width: auto;
-    max-height: calc(100dvh - 260px);
-    overflow-y: auto;
     padding-block: 4px 6px;
+  }
+
+  /* Only the folded part scrolls: the classes, the warnings and the link are never cut. */
+  .legend--slope .legend__more {
+    max-height: max(56px, calc(100dvh - 380px));
+    overflow-y: auto;
   }
 
   .legend--slope .legend__head {
@@ -847,5 +854,19 @@ body {
 
   .legend__link {
     min-height: var(--ubac-touch);
+  }
+}
+
+/* A phone held sideways is too low to stack the legend on the switcher: they sit side by side,
+   the legend narrow enough to stay clear of the compass. */
+@media (max-width: 720px) and (max-height: 500px) {
+  .legend--slope {
+    right: auto;
+    bottom: max(24px, env(safe-area-inset-bottom));
+    width: calc(50vw - 48px);
+  }
+
+  .legend--slope ~ .chrome--bottom {
+    justify-content: flex-end;
   }
 }

@@ -95,6 +95,59 @@ test.describe('readable map', () => {
     await expectClear()
   })
 
+  for (const [width, height] of [
+    [390, 844],
+    [667, 375],
+  ] as const) {
+    test(`the collapsed legend fits, clear of the controls, at ${width}x${height}`, async ({
+      page,
+      isMobile,
+    }) => {
+      test.skip(!isMobile, 'phone layout')
+      await page.setViewportSize({ width, height })
+      await openTerrain(page, true)
+      const legend = page.locator('#slope-legend')
+      // Whole, not scrolled out of the legend or the screen.
+      for (const text of [
+        '30–35°',
+        '35–40°',
+        '40–45°',
+        '45° and over',
+        'Short steep faces can read flatter than they are.',
+        'Slope is not avalanche danger.',
+        'Avalanche bulletins',
+      ]) {
+        await expect(legend.getByText(text, { exact: true })).toBeInViewport({ ratio: 1 })
+      }
+      const box = await legend.boundingBox()
+      if (!box) throw new Error('the legend is not on screen')
+      for (const selector of [
+        '.segmented',
+        '.maplibregl-ctrl-attrib',
+        '.compass',
+        '.brand',
+        '.layer-toggle',
+        '.search__open',
+      ]) {
+        const other = await page.locator(selector).boundingBox()
+        if (!other) throw new Error(`${selector} is not on screen`)
+        expect(overlap(box, other), `the legend covers ${selector}`).toBe(false)
+      }
+    })
+  }
+
+  test('the attribution never covers the view switcher on a desktop', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'desktop layout')
+    await openTerrain(page, true)
+    const attribution = await page.locator('.maplibregl-ctrl-attrib').boundingBox()
+    const switcher = await page.locator('.segmented').boundingBox()
+    if (!attribution || !switcher) throw new Error('control without a box')
+    expect(overlap(attribution, switcher), JSON.stringify([attribution, switcher])).toBe(false)
+  })
+
   test('the description is in English and the phone search button has a surface', async ({
     page,
     isMobile,
