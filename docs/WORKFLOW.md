@@ -15,7 +15,7 @@ idea ──/speckit-specify──▶ spec.md ──/speckit-plan──▶ plan.m
                                                                                   ▼
                       agent creador (Sonnet, worktree) ──▶ PR ──▶ CI ──▶ agent revisor (Sonnet)
                                                                                   │
-                                                                        tu llegeixes i fas merge
+                                                                        la sessió principal fusiona
 ```
 
 ## Una sessió típica (30–60 min)
@@ -23,7 +23,7 @@ idea ──/speckit-specify──▶ spec.md ──/speckit-plan──▶ plan.m
 1. Obre Claude Code al repo: `claude`.
 2. `/next-task` (o `/next-task 12` per triar una issue). Agafa la següent tasca desbloquejada, la implementa en una branca a part, obre la PR, espera la CI i la fa revisar.
 3. Llegeix el resum i la revisió a GitHub. Prova-ho en local si toca la UI: `gh pr checkout N && pnpm dev`.
-4. Fes el merge tu. Cap agent no pot fer merge (està denegat a `.claude/settings.json`).
+4. La sessió principal fusiona quan la revisió està aplicada i la CI és verda. Si la revisió troba una cosa seriosa o queda una decisió de producte oberta, para i t'ho pregunta. Els subagents no fusionen mai.
 
 ## Una funció nova
 
