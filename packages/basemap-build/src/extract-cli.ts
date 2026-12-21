@@ -19,13 +19,14 @@ import { isRegion, REGIONS, type RegionName } from './regions'
 import { BASEMAP_LAYERS } from './strip'
 import { stripArchive } from './strip-archive'
 
-const USAGE = `Usage: pnpm basemap:extract [--region pyrenees,alps] [--build ${PROTOMAPS_BUILD}] [--restrip]
+const USAGE = `Usage: pnpm basemap:extract [--region pyrenees,alps] [--build ${PROTOMAPS_BUILD}]
+       pnpm basemap:extract --restrip
 
 Cuts the Protomaps daily build to the boxes of the regions (default: all of them), up to z14,
 keeps only the layers the style draws (${BASEMAP_LAYERS.join(', ')}), and writes basemap.pmtiles
 and basemap-manifest.json in UBAC_BASEMAP_DIR (default: ~/ubac-data/basemap). --restrip skips
-the download and strips the basemap.pmtiles already there. Needs the pmtiles CLI (https://github.com/protomaps/go-pmtiles) on the
-PATH, or in PMTILES_BIN. The app never reads build.protomaps.com; it reads the archive.`
+the download and strips the basemap.pmtiles already there. Needs the pmtiles CLI
+(https://github.com/protomaps/go-pmtiles) on the PATH, or in PMTILES_BIN. The app never reads build.protomaps.com; it reads the archive.`
 
 async function sha256(path: string): Promise<string> {
   const hash = createHash('sha256')
@@ -96,6 +97,8 @@ async function main() {
     if (existsSync(final)) {
       rmSync(building, { force: true })
       renameSync(final, building)
+    } else if (!existsSync(building)) {
+      throw new Error(`--restrip needs ${final} or ${building}; neither exists`)
     }
   } else {
     await download(bin, values.build, building, regionPath)
