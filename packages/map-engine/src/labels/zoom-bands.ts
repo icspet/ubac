@@ -86,7 +86,8 @@ export type Screen = 'desktop' | 'mobile'
 /** Labels on a 1440 x 900 screen, by zoom: from `from` up to the next band (SC-003). */
 const DESKTOP_LIMITS = [
   { from: 13, max: 80 },
-  { from: 11, max: 60 },
+  // 60 before T013: peaks and glaciers drew 61 to 74 here, and those are what the map is for.
+  { from: 11, max: 75 },
   { from: 9, max: 35 },
 ] as const
 

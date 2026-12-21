@@ -551,10 +551,11 @@ interface Alone {
 }
 
 /**
- * Off while SC-007 does not hold: the views report the labels drawn over a ridge (validation.md)
- * but do not fail on them. The change that hides those labels turns this on.
+ * SC-007 holds for peaks: no peak is drawn over the ridge that hides it. Far place names in the
+ * plain may be (Alex, T013, 2026-12-21: he wants to see names far away), so the views report them
+ * and fail only on a peak.
  */
-const SC007_ENFORCED = false
+const SC007_ENFORCED = true
 
 interface RidgeResult {
   /** Point labels in view that the line of sight from the camera crosses terrain for. */
@@ -763,7 +764,10 @@ test.describe('labels: behind a ridge at pitch 70 (SC-007)', () => {
         body: await page.screenshot(),
         contentType: 'image/png',
       })
-      if (SC007_ENFORCED && !REAL) expect(drawnOver, 'labels drawn over the ridge').toEqual([])
+      if (SC007_ENFORCED) {
+        const peaks = drawnOver.filter((l) => l.layer.startsWith('peak-'))
+        expect(peaks, 'peaks drawn over the ridge').toEqual([])
+      }
     })
   }
 })

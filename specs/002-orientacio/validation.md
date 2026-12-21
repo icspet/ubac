@@ -330,3 +330,52 @@ encaixa amb la reconstrucció de T014; no s'ha fet aquí.
 - El rumb i el pitch de la mesura de 0,99 MB de #90.
 - Etiquetes darrere d'una carena als Alps (les tres vistes són als Pirineus; no hi ha cap raó per esperar-ho
   diferent, però no s'ha comprovat).
+
+## T013: sessió d'ajust amb l'Alex (2026-12-21)
+
+L'Alex ha mirat l'app amb els arxius reals dels Pirineus i els Alps, a 1440 x 900 i a 390 x 844, i ha fixat:
+
+- Ciutats: a z5 i z6 només les grans (`min_zoom` de Protomaps 5 o menys); la resta, a partir de z7. Als Alps, a
+  z6,5, passen de 45 a 8.
+- Cims: la franja de dalt comença a z10, no a z9. A z9 queden serralades i viles.
+- Pobles a partir de z10 i llogarets a partir de z13.
+- Vista inclinada: els noms de lloc (ciutats, viles, pobles, llogarets, paratges) s'amaguen quan
+  `distance-from-camera` passa de 3. Els cims no. Cal MapLibre 6.23: la 6.22 no coneix l'expressió i l'estil
+  descartava les capes.
+- SC-003: z11 a z12 passa de 60 a 75; la vista inclinada (45° o més) té un límit propi, 70 per sota de z11 i 140
+  a z11 o més. A la vora de dalt d'una franja s'accepta passar-se'n per 1 a 3.
+- SC-007: només els cims no es poden dibuixar sobre la carena que els tapa. L'Alex vol veure noms lluny, i alguns
+  pobles llunyans hi surten.
+
+Les franges són a `zoom-bands.ts` i a `ubac-muntanya.yml`. Els arxius de dades encara són els de T012: l'estil
+amaga el que ara surt més tard, i T014 els reconstrueix.
+
+### Mesura després de l'ajust
+
+`UBAC_E2E_REAL=1 UBAC_E2E_PORT=5190 pnpm exec playwright test labels.spec.ts -g "density|ridge"` contra
+`vite preview` amb `~/ubac-data`. 12 proves, 5,9 minuts.
+
+Escriptori, 1440 x 900 (en negreta, el que passa del límit nou):
+
+| Zoom | Límit | Cerler | Pirineus | Chamonix |
+| --- | --- | --- | --- | --- |
+| 6,5 | 20 | 4 | 5 | 8 |
+| 8,9 | 20 | 12 | 16 | **23** |
+| 9,5 | 35 | 10 | 9 | 11 |
+| 10,9 | 35 | 35 | **36** | 33 |
+| 11,6 | 75 | 61 | 66 | 74 |
+| 12,9 | 75 | 21 | 25 | 34 |
+| 13,5 | 80 | 69 | 18 | 37 |
+| 11,6 amb pitch 62 | 140 | 116 | 138 | 84 |
+
+Mòbil, 390 x 844: cap vista passa del límit. El màxim és 24 de 37 a z11,6 i 46 de 70 amb pitch 62 (Pirineus).
+
+SC-007, etiquetes col·locades darrere d'una carena i dibuixades per sobre:
+
+| Vista | Escriptori | Mòbil |
+| --- | --- | --- |
+| Aneto des del sud | 6 pobles | 4 pobles |
+| Aneto des del nord-est | 3 pobles | 0 |
+| Pica d'Estats des de l'est | 5 pobles i la serralada "Pyrénées" | la serralada "Pyrénées" |
+
+Cap cim. Amb `SC007_ENFORCED` la prova ara falla si un cim surt per sobre d'una carena.
