@@ -119,18 +119,23 @@ describe('label layers: structure', () => {
     }
   })
 
+  const filterText = (id: string) => {
+    const layer = byId(id)
+    return JSON.stringify('filter' in layer ? layer.filter : undefined)
+  }
+
   it('hides far place names in a pitched view, never peaks (T013)', () => {
     for (const id of Object.values(PLACE_LAYERS)) {
-      expect(JSON.stringify(byId(id).filter)).toContain('distance-from-camera')
+      expect(filterText(id)).toContain('distance-from-camera')
     }
     for (const id of Object.values(PEAK_LAYERS)) {
-      expect(JSON.stringify(byId(id).filter)).not.toContain('distance-from-camera')
+      expect(filterText(id)).not.toContain('distance-from-camera')
     }
   })
 
   it('keeps big cities alone below z7 and big villages alone below z11 in a flat view', () => {
-    expect(JSON.stringify(byId(PLACE_LAYERS.city).filter)).toContain('"min_zoom"')
-    const village = JSON.stringify(byId(PLACE_LAYERS.village).filter)
+    expect(filterText(PLACE_LAYERS.city)).toContain('"min_zoom"')
+    const village = filterText(PLACE_LAYERS.village)
     expect(village).toContain('"population_rank"')
     expect(village).toContain('["pitch"]')
   })
