@@ -1,9 +1,10 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
+import { perfPage } from './perf/plugin.ts'
 import { basemapData, slopeData } from './vite-plugin-slope-data.ts'
 
 export default defineConfig({
-  plugins: [react(), slopeData(), basemapData()],
+  plugins: [react(), slopeData(), basemapData(), process.env.UBAC_PERF === '1' && perfPage()],
   build: { target: 'es2023', sourcemap: true },
   server: { port: 5173 },
 })
