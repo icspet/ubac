@@ -2,8 +2,8 @@
 #
 # There is no `sources:` block here: `pnpm basemap:muntanya` writes one `osm` source per Geofabrik
 # PBF of the region and puts it in front of this file, and a feature with no `source` reads from
-# all of them. The `min_zoom` values are the provisional bands of FR-004 and move together with
-# `packages/map-engine/src/labels/zoom-bands.ts` once T013 fixes them with Alex.
+# all of them. The `min_zoom` values are the bands of FR-004 that Alex fixed in T013 and move together
+# with `packages/map-engine/src/labels/zoom-bands.ts`.
 #
 # Not here, on purpose: roads and forest tracks (the Protomaps extract has them), piste:type=skitour
 # (decision 3), and every colour or style (the client styles the layers).
@@ -22,7 +22,7 @@ tag_mappings:
     type: double
 
 layers:
-  # Named peaks. Planetiler keeps the `limit` highest sort keys per grid cell at z9 to z12, so the
+  # Named peaks. Planetiler keeps the `limit` highest sort keys per grid cell at z10 to z12, so the
   # highest peak of each area wins when the view is wide. The sort key puts elevation first
   # (halved, at most 4095 steps) and prominence second, as a tie-breaker (quartered, at most 500
   # steps): 21 bits plus sign, the width of a sort key (plus or minus 2^21). Prominence is on 3 to
@@ -37,7 +37,7 @@ layers:
         min_zoom:
           default_value: 13
           overrides:
-            9: "${ coalesce(feature.tags.prominence_m, 0.0) >= 300.0 || coalesce(feature.tags.ele_m, 0.0) >= 2800.0 }"
+            10: "${ coalesce(feature.tags.prominence_m, 0.0) >= 300.0 || coalesce(feature.tags.ele_m, 0.0) >= 2800.0 }"
             11: "${ coalesce(feature.tags.ele_m, 0.0) > 0.0 }"
         point_label_grid:
           pixel_size:
@@ -128,7 +128,7 @@ layers:
             5: '${ feature.tags.place == "city" }'
             8: '${ feature.tags.place == "town" }'
             10: '${ feature.tags.place == "village" }'
-            12: '${ feature.tags.place == "hamlet" }'
+            13: '${ feature.tags.place == "hamlet" }'
         attributes:
           - key: name
           - key: place

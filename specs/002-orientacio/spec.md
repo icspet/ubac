@@ -94,14 +94,18 @@ Definicions. **Zoom**: la zoom del mapa de MapLibre amb tessel·les de 512 px, c
 - **FR-001**: El mapa MUST mostrar etiquetes de dades obertes d'OpenStreetMap per a: cims (amb nom, i la cota en metres quan hi és), colls i ports, serralades, valls, glaceres, pobles i ciutats, llogarets, alps i paratges amb nom, refugis guardats i no guardats, estacions d'esquí, remuntadors, pistes d'esquí, carreteres i pistes forestals.
 - **FR-002**: L'etiqueta d'un cim MUST tenir un triangle petit al cim, el nom i, a sota, la cota en Atkinson Hyperlegible Mono amb la unitat ("3143 m"). El text MUST quedar dret de cara a la pantalla a qualsevol inclinació i rumb.
 - **FR-003**: Les etiquetes MUST seguir `DESIGN.md`: Atkinson Hyperlegible Next per als noms i Mono per a les xifres, mida mínima 13 px, sentence case (es respecta l'escriptura d'OSM; mai majúscules forçades ni lletres espaiades), text clar dels tokens `grafit` amb halo fosc dels tokens perquè es llegeixi sobre neu i sobre roca; la cota fa servir el mateix to clar que el nom (`neu`), no un gris (decisió 13). El nom va sota el triangle del cim i la cota sota el nom (decisió 15). Els noms de glacera van en cursiva. Cap color càlid (els reserven el pendent i les allaus) i cap color fora de `packages/design-tokens`.
-- **FR-004**: Les etiquetes MUST aparèixer per franges de zoom, com a Google Maps, mai totes alhora. Franges provisionals, que es mesuren i s'ajusten amb l'Alex a l'app:
+- **FR-004**: Les etiquetes MUST aparèixer per franges de zoom, com a Google Maps, mai totes alhora. Franges fixades amb l'Alex a l'app (T013, 2026-12-21):
 
   | Franja | Què es mostra |
   | --- | --- |
-  | z5 a z8 | Països, regions i ciutats grans. Cap cim. |
-  | z9 a z10 | El de sobre, més serralades i els cims més alts de la vista. |
-  | z11 a z12 | El de sobre, més la majoria de cims amb nom i cota, pobles, glaceres, valls, refugis i estacions d'esquí. |
+  | z5 a z6 | Les ciutats grans (les que Protomaps ja mostra a z5). Cap cim. |
+  | z7 a z8 | El de sobre, més la resta de ciutats i les viles (z8). Cap cim. |
+  | z9 | El de sobre, més serralades. Cap cim. |
+  | z10 | El de sobre, més els cims més alts o prominents de la vista i els pobles. |
+  | z11 a z12 | El de sobre, més la majoria de cims amb nom i cota, glaceres, valls, refugis i estacions d'esquí. |
   | z13 i més | El de sobre, més cims menors, colls i ports, alps i paratges, llogarets, remuntadors, pistes d'esquí i pistes forestals. |
+
+  En una vista inclinada, els noms de lloc (ciutats, viles, pobles, llogarets i paratges) s'amaguen quan són a més de 3 vegades la distància entre la càmera i el centre del mapa. Els cims no.
 
 - **FR-005**: Dins cada franja, quan no hi caben totes les etiquetes, MUST guanyar per aquest ordre: classe (poble i cim abans que paratge), cota, i prominència només per desempatar quan OSM la té (decisió 17). Les etiquetes no es poden solapar entre elles ni amb els controls de la interfície.
 - **FR-006**: El nombre d'etiquetes visibles per pantalla MUST quedar per sota d'un màxim per franja (SC-003), amb llindars que l'Alex fixa a l'app.
@@ -140,7 +144,7 @@ Definicions. **Zoom**: la zoom del mapa de MapLibre amb tessel·les de 512 px, c
 
 - **SC-001** (cerca, cas de l'Alex): escriure "ordino arcalis" dona "Ordino-Arcalís" (estació d'esquí, Andorra) com a primer resultat, i triar-lo deixa el centre de la càmera a menys de 2 km de 42,627 N 1,491 E, a una zoom entre 12 i 14 i amb una inclinació de 45° o més. Comprovat amb el servei real el 2026-12-18 (primer resultat, `landuse=winter_sports`, amb caixa).
 - **SC-002** (cerca, cobertura): en una llista de 12 consultes de prova (per exemple "ordino arcalis", "pica d'estats", "aneto", "refugi de colomers", "port de la bonaigua", "baqueira", "chamonix", "zermatt", "dufourspitze", "vall de nuria", "grossglockner", "mer de glace"), el lloc buscat és entre els 3 primers en 11 o més. Es mesura a mà contra el servei real i es desa el resultat; l'e2e fa servir respostes gravades.
-- **SC-003** (densitat): en una pantalla d'escriptori de 1440 x 900, el nombre d'etiquetes visibles no passa de 20 a z5 a z8, 35 a z9 a z10, 60 a z11 a z12 i 80 a z13 o més; en una de mòbil de 390 x 844, la meitat. Cap etiqueta se solapa amb una altra ni amb els controls. Els llindars són provisionals i l'Alex els fixa a l'app.
+- **SC-003** (densitat): en una pantalla d'escriptori de 1440 x 900, el nombre d'etiquetes visibles no passa de 20 a z5 a z8, 35 a z9 a z10, 60 a z11 a z12 i 80 a z13 o més; en una vista inclinada (45° o més), de 70 per sota de z11 i 140 a z11 o més; en una de mòbil de 390 x 844, la meitat. Cap etiqueta se solapa amb una altra ni amb els controls. Llindars fixats amb l'Alex a l'app (T013, 2026-12-21).
 - **SC-004** (cims a zoom regional): a z10 sobre el Pirineu central es veuen "Aneto" amb la seva cota i "Pica d'Estats" amb la seva cota; a z10 sobre el Monte Rosa es veu "Dufourspitze" amb "4634 m"; a la vista Pirineus (z11,6, inclinació 62°) es veuen 10 cims o més amb nom i cota en metres. Cap cim a z8 o menys.
 - **SC-005** (fil principal, constitució V): amb noms i pendent actius, en una òrbita automàtica de 10 s (90° de rumb, z11,6, inclinació 62°, vista Pirineus), el temps de fotograma p95 és de 20 ms o menys a l'escriptori i de 40 ms o menys al mòbil emulat (CPU 4x), sense cap tasca llarga de més de 50 ms després dels 2 primers segons. Es mesura amb noms i sense noms, i la diferència es desa.
 - **SC-006** (cerca, temps): el p75 entre deixar d'escriure i veure els suggeriments és de 600 ms o menys amb xarxa 4G emulada. Cap consulta abans que l'usuari escrigui i cap consulta per a menys de 2 caràcters.
@@ -180,7 +184,7 @@ L'Alex ha aprovat la spec amb totes les propostes de les preguntes obertes.
 6. **Noms amb dues llengües**: es mostren tal com són a `name` d'OSM ("Pica d'Estats / Pique d'Estats").
 7. **Etiquetes**: sempre actives, sense interruptor de moment (FR-021).
 8. **Cercador**: el servei públic de Photon ara. A llarg termini, un índex de cerca propi i estàtic per a les regions construïdes, fet amb la capa `ubac-muntanya` (spec a part quan toqui).
-9. **Llindars de densitat**: es queda la proposta (20, 35, 60 i 80 etiquetes per pantalla a 1440 px a z5 a z8, z9 a z10, z11 a z12 i z13 o més; la meitat al mòbil), i s'ajusten amb l'Alex en una sessió amb l'app en marxa (SC-003).
+9. **Llindars de densitat**: es queda la proposta (20, 35, 60 i 80 etiquetes per pantalla a 1440 px a z5 a z8, z9 a z10, z11 a z12 i z13 o més; la meitat al mòbil). A la sessió d'ajust (T013, 2026-12-21) l'Alex hi afegeix un límit per a la vista inclinada, perquè vol veure noms més lluny: 70 per sota de z11 i 140 a z11 o més (SC-003).
 
 ### Decisions sobre les maquetes de la T001 (2026-12-18)
 

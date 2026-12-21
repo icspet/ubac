@@ -519,7 +519,7 @@ test.describe('labels: density per band (SC-003)', () => {
         if (pitch > 0) await isolateLabels(page, true)
         await view(page, centre, zoom, pitch)
         const labels = await settledLabels(page)
-        const max = maxLabels(zoom, screen)
+        const max = maxLabels(zoom, screen, pitch)
         report(
           info,
           `${screen} ${name} z${zoom} pitch ${pitch}: ${labels.length} of ${max} (${byClass(labels)})`,
