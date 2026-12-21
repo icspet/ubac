@@ -1,4 +1,5 @@
 import type { AddProtocolAction } from 'maplibre-gl'
+import type { PMTiles } from 'pmtiles'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MAPTERHORN_PLANET } from './sources'
 
@@ -6,6 +7,7 @@ type Read = { url: string; signal: AbortSignal }
 
 const handlers = new Map<string, AddProtocolAction>()
 const reads: Read[] = []
+const archives: PMTiles[] = []
 
 vi.mock('maplibre-gl', () => ({
   addProtocol: (name: string, action: AddProtocolAction) => handlers.set(name, action),
@@ -24,7 +26,9 @@ vi.mock('pmtiles', async (original) => {
       tile = answer
       tilev4 = answer
       get() {}
-      add() {}
+      add(archive: PMTiles) {
+        archives.push(archive)
+      }
     },
   }
 })
@@ -44,6 +48,7 @@ describe('the pmtiles protocol', () => {
     vi.resetModules()
     handlers.clear()
     reads.length = 0
+    archives.length = 0
   })
 
   it('reads an elevation tile once for the terrain and the hillshade', async () => {
@@ -64,6 +69,23 @@ describe('the pmtiles protocol', () => {
     abort.abort()
     await expect(pending).rejects.toThrow(/abort/i)
     expect(reads[0]?.signal.aborted).toBe(true)
+  })
+
+  it('gives the map the index that openRelief has started to read', async () => {
+    const fetched = vi.fn(async () => new Response(new Uint8Array(32 * 1024), { status: 206 }))
+    vi.stubGlobal('fetch', fetched)
+    try {
+      const { openRelief } = await import('./protocols')
+      openRelief()
+      await handler()
+      const planet = archives.find(({ source }) => source.getKey() === MAPTERHORN_PLANET)
+      await planet?.source.getBytes(0, 16384)
+      const directory = await planet?.source.getBytes(6790, 11684)
+      expect(directory?.data.byteLength).toBe(11684)
+      expect(fetched).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('leaves other archives alone', async () => {

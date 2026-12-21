@@ -1,5 +1,6 @@
 import { type AddProtocolAction, addProtocol } from 'maplibre-gl'
-import { PMTiles, Protocol } from 'pmtiles'
+import { FetchSource, PMTiles, Protocol } from 'pmtiles'
+import { readHeadOnce } from './archive-head'
 import { createMapterhornViewSource, type ViewSource } from './coverage'
 import { shareTiles } from './shared-tiles'
 import { decodeImage, encodePng } from './slope/browser-image'
@@ -19,10 +20,27 @@ const DEM_TILES = `pmtiles://${MAPTERHORN_PLANET}/`
 /** Elevation tiles kept for the other source: about a hundred, at 165 KB each. */
 const DEM_KEPT_BYTES = 16 * 1024 * 1024
 
+/** The planet keeps its header, its metadata and the directory of z0 to z6 in its first 19 KB. */
+const DEM_HEAD_BYTES = 32 * 1024
+const planet = readHeadOnce(new FetchSource(MAPTERHORN_PLANET), DEM_HEAD_BYTES)
+
 /** The page's `pmtiles://` protocol, made on first use so the readout can share its archives. */
 const pmtilesProtocol = () => {
-  pmtiles ??= new Protocol({ metadata: true })
+  if (!pmtiles) {
+    pmtiles = new Protocol({ metadata: true })
+    pmtiles.add(new PMTiles(planet))
+  }
   return pmtiles
+}
+
+/**
+ * Starts to read the index of the elevation archive, so that it is there when the map asks for its
+ * first tiles. Call it as soon as the script runs: making the map takes a phone about a second.
+ */
+export function openRelief(): void {
+  // The map reports the error. It reads the head again if this fails before it asks; if it was
+  // already waiting, PMTiles keeps the failure until the page reloads, as with its own read.
+  planet.getBytes(0, DEM_HEAD_BYTES).catch(() => {})
 }
 
 export interface ProtocolOptions {
@@ -115,7 +133,7 @@ function sharedArchive(url: string): DemArchive {
   const protocol = pmtilesProtocol()
   let archive = protocol.get(url)
   if (!archive || handedOut.has(archive)) {
-    archive = new PMTiles(url)
+    archive = new PMTiles(url === MAPTERHORN_PLANET ? planet : url)
     protocol.add(archive)
   }
   handedOut.add(archive)
