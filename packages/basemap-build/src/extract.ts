@@ -1,4 +1,5 @@
 import { type Bbox, REGIONS, type RegionName } from './regions'
+import { BASEMAP_LAYERS } from './strip'
 
 /**
  * The Protomaps daily build the extract reads, pinned so two runs give the same archive. Builds
@@ -87,6 +88,7 @@ export function extractManifest(input: ManifestInput) {
       url: buildUrl(input.build),
     },
     regions: [...input.regions],
+    layers: [...BASEMAP_LAYERS],
     maxzoom: EXTRACT_MAXZOOM,
     tools: input.tools,
   }

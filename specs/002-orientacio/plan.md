@@ -93,11 +93,21 @@ Una pantalla de mòbil a z12 llegeix unes 6 tessel·les: amb 47 KB de mitjana a 
 
 **Mides reals (T004 i T005, 2026-12-19, `validation.md`).** Extracte de la construcció 20261218 a z0 a z14 amb `pmtiles extract --region`: les dues regions juntes fan 2.084.583.715 bytes (2,08 GB); els Pirineus sols, 154 MB (a z13, 88 MB; a z12, 49 MB), i els Alps, uns 1,93 GB per diferència. És menys que el mostreig (210 MB i 2,7 GB). La capa pròpia `ubac-muntanya` fa 6,65 MB als Pirineus i 35,7 MB als Alps, 42 MB en total, en lloc de les desenes de MB per regió que s'havien estimat. Entre els dos arxius de noms, unes 2,13 GB per a les dues regions.
 
+**Construcció final (T014, 2026-12-21).** Amb les franges de la T013 i Planetiler 0.11 sobre Temurin 25:
+
+| Arxiu | Mida | Tessel·les | Temps |
+| --- | --- | --- | --- |
+| `basemap.pmtiles` (Pirineus i Alps, z0 a z14) | 756.472.996 bytes (756 MB) | 186.883 | 111 s per treure capes |
+| `ubac-muntanya-pyrenees.pmtiles` | 6.551.658 bytes (6,55 MB) | 16.818 | 698 s (llegeix `europe.osm.pbf`, 35,8 GB) |
+| `ubac-muntanya-alps.pmtiles` | 34.538.628 bytes (34,5 MB) | 83.462 | 60 s (llegeix `alps.osm.pbf`) |
+
+El mapa base ara només porta `places`, `roads` i `water`, les capes que l'estil dibuixa (`BASEMAP_LAYERS`, amb un test que ho compara amb l'estil). `pnpm basemap:extract` les treu després de `pmtiles extract`, copiant cada capa byte a byte; `--restrip` ho fa sobre l'arxiu ja baixat. Passa de 2,08 GB a 756 MB, un 36 %: les altres capes eren el 90 % dels bytes d'una pantalla a z12 sobre la plana (T012), però al conjunt de l'arxiu pesen menys perquè carreteres i aigua són grosses a z14. Les tres juntes fan uns 0,80 GB.
+
 **Canvis respecte del que es va proposar:** Planetiler 0.11 demana Java 25 o posterior (no 21), els esquemes YAML llegeixen un sol PBF (els Pirineus es construeixen de `europe`, no de `spain` més `france` més `andorra`) i el manifest de l'extracte porta un `sha256` (el de Node) en lloc d'un `b3sum`, que Node no calcula.
 
 ### 5. Cost (constitució VI)
 
-- Dades: pendent (uns 2 GB, spec 001) més mapa base a z14 (uns 2,9 GB) més capa pròpia (desenes de MB): uns 5 GB, dins els 10 GB gratuïts de R2 (xifres del proveïdor, es confirmen a T034). Si es passa, 0,015 USD per GB i mes: uns cèntims. Les lectures de R2 (una petició de rang per tessel·la) tenen 10 milions al mes gratuïts.
+- Dades: pendent (uns 2 GB, spec 001) més mapa base a z14 (uns 2,9 GB) més capa pròpia (desenes de MB): uns 5 GB, dins els 10 GB gratuïts de R2 (xifres del proveïdor, es confirmen a T034). Si es passa, 0,015 USD per GB i mes: uns cèntims. Després de la T014, els noms fan 0,80 GB (mapa base 756 MB, muntanya 41 MB): amb el pendent, uns 2,8 GB, 0 EUR al mes. Les lectures de R2 (una petició de rang per tessel·la) tenen 10 milions al mes gratuïts.
 - Cercador públic de Photon: 0 EUR.
 - Total afegit: 0 EUR al mes. Nota: la documentació de Protomaps demana no enllaçar `build.protomaps.com` des de l'app i copiar l'arxiu al propi emmagatzematge; ho fem.
 
