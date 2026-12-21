@@ -211,13 +211,24 @@ test.describe('view switcher', () => {
     const zoom = () => page.evaluate(() => window.__ubacMap?.getZoom() ?? 0)
     // A press on the map, as a finger would, stops the flight where it is. It is sent from inside
     // the page, on the first move past zoom 5.5: on a slow runner the flight can end before a
-    // click from here arrives.
+    // click from here arrives. One frame there can also outlast the whole flight, so until the
+    // press the page's clock counts at most 50 ms of any pause.
     await page.evaluate(() => {
       const map = window.__ubacMap
       if (!map) throw new Error('map is not exposed')
+      const real = performance.now.bind(performance)
+      let last = real()
+      let shown = last
+      performance.now = () => {
+        const now = real()
+        shown += Math.min(now - last, 50)
+        last = now
+        return shown
+      }
       const press = () => {
         if (map.getZoom() <= 5.5) return
         map.off('move', press)
+        performance.now = real
         const at = { bubbles: true, cancelable: true, clientX: 200, clientY: 300, button: 0 }
         map.getCanvas().dispatchEvent(new MouseEvent('mousedown', { ...at, buttons: 1 }))
         map.getCanvas().dispatchEvent(new MouseEvent('mouseup', at))
