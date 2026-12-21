@@ -6,9 +6,12 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import '@ubac/design-tokens/tokens.css'
 import './app.css'
 
+import { openRelief } from '@ubac/map-engine'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
+
+openRelief()
 
 const root = document.getElementById('root')
 if (!root) throw new Error('Missing #root')
