@@ -513,8 +513,7 @@ body {
 }
 
 .search__clear,
-.search__back,
-.search__open {
+.search__back {
   border: 0;
   background: transparent;
 }
@@ -746,5 +745,107 @@ body {
   /* The open search covers the top of the phone screen; the compass would show through its gaps. */
   .chrome--top:has(.search[data-expanded="true"]) ~ .compass {
     visibility: hidden;
+  }
+}
+
+/* Slope legend: the toggle shows on a phone only, where the legend starts collapsed. */
+.legend__toggle {
+  display: none;
+}
+
+.legend__more {
+  margin-bottom: 2px;
+}
+
+.legend__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  color: var(--ubac-neu);
+  font: 500 15px / 1.3 var(--ubac-font-sans);
+  text-underline-offset: 3px;
+}
+
+.legend__link:focus-visible,
+.legend__toggle:focus-visible {
+  outline: 2px solid var(--ubac-blau-400);
+  outline-offset: 2px;
+}
+
+/* Desktop: a long credit wraps upward instead of running under the view switcher. */
+@media (min-width: 721px) {
+  .maplibregl-ctrl-attrib {
+    max-width: calc(50vw - 180px);
+  }
+}
+
+@media (max-width: 720px) {
+  /* Under the compass, away from the legend and the switcher: open, it grows over the map only. */
+  .maplibregl-ctrl-bottom-right {
+    top: calc(max(16px, env(safe-area-inset-top)) + 2 * var(--ubac-touch) + 16px);
+    bottom: auto;
+    right: env(safe-area-inset-right);
+  }
+
+  .legend--slope {
+    right: max(16px, env(safe-area-inset-right));
+    width: auto;
+    max-height: calc(100dvh - 260px);
+    overflow-y: auto;
+    padding-block: 4px 6px;
+  }
+
+  .legend--slope .legend__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .legend--slope .legend__title {
+    margin: 0;
+  }
+
+  .legend--slope .legend__toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    min-width: var(--ubac-touch);
+    min-height: var(--ubac-touch);
+    margin-right: -8px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: var(--ubac-radius-chip);
+    corner-shape: var(--ubac-corner);
+    background: transparent;
+    color: var(--ubac-grafit-200);
+    font: 700 15px / 1 var(--ubac-font-sans);
+    cursor: pointer;
+  }
+
+  .legend--slope .legend__toggle::after {
+    content: "";
+    width: 7px;
+    height: 7px;
+    margin-left: 8px;
+    border: solid currentColor;
+    border-width: 2px 2px 0 0;
+    rotate: -45deg;
+  }
+
+  .legend--slope .legend__toggle[aria-expanded="true"]::after {
+    rotate: 135deg;
+  }
+
+  .legend--slope .legend__list {
+    grid-template-columns: 1fr 1fr;
+    margin-bottom: 8px;
+  }
+
+  .legend--slope[data-open="false"] .legend__more {
+    display: none;
+  }
+
+  .legend__link {
+    min-height: var(--ubac-touch);
   }
 }

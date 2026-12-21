@@ -1,8 +1,8 @@
 // Writes the DEM fixture of the e2e tests: a few Mapterhorn tiles around the Aneto, byte for byte.
-// Run from packages/slope-build: node src/dem-fixture.ts
+// Run from the repo root: node --import ./scripts/register-ts.mjs packages/slope-build/src/dem-fixture.ts
 import { writeFile } from 'node:fs/promises'
 import { PMTiles } from 'pmtiles'
-import { writePmtiles } from './pmtiles-writer.ts'
+import { writePmtiles } from './pmtiles-writer'
 
 const SOURCE = 'https://download.mapterhorn.com/planet.pmtiles'
 const OUT = new URL('../../../apps/web/e2e/fixtures/dem/aneto-z10.pmtiles', import.meta.url)

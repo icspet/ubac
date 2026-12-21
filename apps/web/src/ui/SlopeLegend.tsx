@@ -1,5 +1,5 @@
-import { isCoarse } from '@ubac/map-engine'
 import type { Map as MapLibreMap } from 'maplibre-gl'
+import { useState } from 'react'
 import { useSlopeCoverage } from './useSlopeCoverage'
 import { useViewSource } from './useViewSource'
 
@@ -10,6 +10,9 @@ const classes = [
   { id: 45, label: '45° and over' },
 ] as const
 
+/** The European Avalanche Warning Services: its map leads to each service's bulletin. */
+const BULLETINS_URL = 'https://www.avalanches.org/'
+
 interface Props {
   map: MapLibreMap | null
 }
@@ -18,19 +21,30 @@ export function SlopeLegend({ map }: Props) {
   const coverage = useSlopeCoverage(map)
   const { source, reduced } = useViewSource(map)
   const zoomedOut = coverage === 'zoomed-out'
-  // Where the source is unknown the data may be coarse, so the warning stays (constitution I).
-  const coarse =
-    source?.status === 'unknown' || (source?.status === 'known' && isCoarse(source.resolution))
+  // Phone only: the stylesheet hides the button and keeps everything open on wider screens.
+  const [open, setOpen] = useState(false)
 
   return (
     <section
       id="slope-legend"
-      className="legend surface"
+      className="legend legend--slope surface"
       aria-label="Slope legend"
       data-coverage={coverage}
       data-source={source?.status ?? 'pending'}
+      data-open={open}
     >
-      <h2 className="legend__title">Slope</h2>
+      <div className="legend__head">
+        <h2 className="legend__title">Slope</h2>
+        <button
+          type="button"
+          className="legend__toggle"
+          aria-expanded={open}
+          aria-controls="slope-legend-more"
+          onClick={() => setOpen(!open)}
+        >
+          Details
+        </button>
+      </div>
       {/* Says the blank ground is unknown, so it is never read as under 30° (constitution I). */}
       {/* Always mounted, so screen readers announce the text when it is set or cleared. */}
       <p className="legend__status" role="status">
@@ -48,27 +62,33 @@ export function SlopeLegend({ map }: Props) {
           </li>
         ))}
       </ul>
-      <p className="legend__note">
-        Below <span className="legend__figure">30°</span> is not painted.
-      </p>
-      {coverage === 'covered' && source?.status === 'known' && (
+      <div id="slope-legend-more" className="legend__more">
         <p className="legend__note">
-          Slope from {source.name}, <span className="legend__figure">{source.resolution} m</span>
+          Below <span className="legend__figure">30°</span> is not painted.
         </p>
-      )}
-      {coverage === 'covered' && source?.status === 'unknown' && (
-        <p className="legend__note">Source unknown</p>
-      )}
-      {!zoomedOut && reduced && (
-        <p className="legend__note">
-          Steepest class in each pixel when zoomed out, so steep ground can look larger.
-        </p>
-      )}
-      {coverage === 'covered' && coarse && (
-        <p className="legend__note">Short steep faces can read flatter where the data is coarse.</p>
-      )}
+        {coverage === 'covered' && source?.status === 'known' && (
+          <p className="legend__note">
+            Slope from {source.name}, <span className="legend__figure">{source.resolution} m</span>
+          </p>
+        )}
+        {coverage === 'covered' && source?.status === 'unknown' && (
+          <p className="legend__note">Source unknown</p>
+        )}
+        {!zoomedOut && reduced && (
+          <p className="legend__note">
+            Steepest class in each pixel when zoomed out, so steep ground can look larger.
+          </p>
+        )}
+        {/* Also when only part of the view has data: that part is painted (FR-012). */}
+        {(coverage === 'covered' || coverage === 'outside') && (
+          <p className="legend__note">Short steep faces can read flatter than they are.</p>
+        )}
+        <p className="legend__note">Elevation data: Mapterhorn.</p>
+      </div>
       <p className="legend__note">Slope is not avalanche danger.</p>
-      <p className="legend__note">Elevation data: Mapterhorn.</p>
+      <a className="legend__link" href={BULLETINS_URL} target="_blank" rel="noopener">
+        Avalanche bulletins
+      </a>
     </section>
   )
 }

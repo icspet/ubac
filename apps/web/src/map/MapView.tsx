@@ -7,7 +7,6 @@ import {
   registerProtocols,
   setSlopeVisible,
   setViewCredit,
-  type ViewName,
   views,
 } from '@ubac/map-engine'
 import { Map as MapLibreMap } from 'maplibre-gl'
@@ -16,7 +15,6 @@ import { clampLocationHash, removeKeepingHash } from './hash'
 import { configureWorker } from './worker'
 
 interface Props {
-  view: ViewName
   slope: boolean
   onMap?: (map: MapLibreMap | null) => void
 }
@@ -29,7 +27,7 @@ declare global {
   }
 }
 
-export function MapView({ view, slope, onMap }: Props) {
+export function MapView({ slope, onMap }: Props) {
   const container = useRef<HTMLElement>(null)
   const map = useRef<MapLibreMap | null>(null)
   const slopeRef = useRef(slope)
@@ -90,15 +88,6 @@ export function MapView({ view, slope, onMap }: Props) {
       map.current = null
     }
   }, [])
-
-  // Fly only when the user picks another view. On mount the map already starts at the
-  // default view, or at the `#zoom/lat/lng` deep link, which a fly would override.
-  const shownView = useRef(view)
-  useEffect(() => {
-    if (view === shownView.current) return
-    shownView.current = view
-    map.current?.flyTo({ ...views[view], duration: 2400, essential: true })
-  }, [view])
 
   useEffect(() => {
     const instance = map.current

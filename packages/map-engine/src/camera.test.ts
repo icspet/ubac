@@ -5,8 +5,8 @@ import {
   compassLabel,
   compassRotation,
   MAP_MIN_ZOOM,
-  views,
   sameCamera,
+  views,
 } from './camera'
 import type { SearchResult } from './geocode/types'
 

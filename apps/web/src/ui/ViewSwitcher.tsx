@@ -9,7 +9,8 @@ const options: { id: ViewName; label: string }[] = [
 ]
 
 interface Props {
-  value: ViewName
+  /** Null while the camera is at none of the views. */
+  value: ViewName | null
   onChange: (view: ViewName) => void
 }
 
@@ -71,6 +72,14 @@ function createHighlight(group: HTMLElement, highlight: HTMLElement) {
   /** Puts the highlight on the item for `next`: springing there, or straight there. */
   const place = (next: string, animate: boolean) => {
     view = next
+    highlight.style.visibility = next ? '' : 'hidden'
+    if (!next) {
+      // The next view starts on its label, with no spring from where the last one was.
+      stop()
+      pos = null
+      size = null
+      return
+    }
     const item = group.querySelector(`input[value="${next}"]`)?.closest('label')
     if (!item) return
     // Read every layout value first, then write.
@@ -141,7 +150,7 @@ export function ViewSwitcher({ value, onChange }: Props) {
   }, [])
 
   useLayoutEffect(() => {
-    engine.current?.place(value, true)
+    engine.current?.place(value ?? '', true)
   }, [value])
 
   return (

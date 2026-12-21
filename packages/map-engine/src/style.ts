@@ -56,11 +56,13 @@ export function baseStyle(options: StyleOptions = {}): StyleSpecification {
         type: 'hillshade',
         source: HILLSHADE_SOURCE,
         paint: {
-          'hillshade-method': 'multidirectional',
+          // Not `multidirectional`: it painted most shadowed terrain black from z9 up (#153).
+          'hillshade-method': 'standard',
           'hillshade-highlight-color': grafit[100],
           'hillshade-shadow-color': grafit[950],
           'hillshade-accent-color': grafit[800],
-          'hillshade-exaggeration': 0.7,
+          // Stronger from far away, where the ranges would otherwise fade into the background.
+          'hillshade-exaggeration': ['interpolate', ['linear'], ['zoom'], 5, 0.9, 9, 0.5],
         },
       },
       slopeLayer(),

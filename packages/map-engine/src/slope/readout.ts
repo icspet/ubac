@@ -16,10 +16,13 @@ export function pointMoved(a: LngLat, b: LngLat): boolean {
   return Math.hypot(dx, dy) > MOVED_METRES
 }
 
-const elevation = new Intl.NumberFormat('en', { maximumFractionDigits: 0 })
+/** "3230 m": whole metres with no thousands separator, as the peak labels write it (FR-002). */
+export function formatReadingElevation(metres: number): string {
+  return `${Math.round(metres)} m`
+}
 
 /** The sentence a screen reader hears when a point is pinned. */
 export function readoutAnnouncement(reading: PointReading | undefined): string {
   if (!reading) return 'No data for this point.'
-  return `Elevation ${elevation.format(reading.elevation)} m. Slope ${formatSlope(reading.slope)}°.`
+  return `Elevation ${formatReadingElevation(reading.elevation)}. Slope ${formatSlope(reading.slope)}°.`
 }

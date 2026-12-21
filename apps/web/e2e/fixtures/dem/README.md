@@ -6,4 +6,5 @@
 
 Elevation data: Mapterhorn, https://mapterhorn.com/attribution.
 
-To write it again: `node src/dem-fixture.ts` from `packages/slope-build`.
+To write it again, from the repo root:
+`node --import ./scripts/register-ts.mjs packages/slope-build/src/dem-fixture.ts`.

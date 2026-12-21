@@ -17,4 +17,19 @@ export function setViewCredit(map: MapLibreMap, credit?: string): void {
   })
   map.addControl(control)
   controls.set(map, control)
+  if (map.getContainer().clientWidth <= NARROW_MAP_PX) startCollapsed(map)
+}
+
+/** The app's phone layout (app.css). The full text there covered the controls under it. */
+const NARROW_MAP_PX = 720
+
+/**
+ * MapLibre opens a compact control expanded and closes it on the first drag. On a phone it starts
+ * closed, one tap away: with the compact class already set, MapLibre does not open it again.
+ */
+function startCollapsed(map: MapLibreMap) {
+  const element = map.getContainer().querySelector('.maplibregl-ctrl-attrib')
+  element?.classList.add('maplibregl-compact')
+  element?.classList.remove('maplibregl-compact-show')
+  element?.removeAttribute('open')
 }
