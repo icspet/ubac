@@ -36,6 +36,13 @@ async function open(page: Page, [lng, lat]: [number, number], zoom: number) {
   await expect(legend(page)).toBeVisible()
 }
 
+/**
+ * For the legend shots. The legend does not read the DEM, and while the live terrain streams in
+ * under it the Linux runner cannot shoot it twice within 15 s (2026-12-21).
+ */
+const withoutTerrain = (page: Page) =>
+  page.route('https://download.mapterhorn.com/planet.pmtiles', (route) => route.abort())
+
 test.describe('legend source and notes', () => {
   test.beforeEach(() => {
     test.setTimeout(90_000)
@@ -223,6 +230,7 @@ test.describe('legend source and notes', () => {
   })
 
   test('source line matches the visual baseline', async ({ page }) => {
+    await withoutTerrain(page)
     await mockMapterhorn(page)
     await open(page, ANETO_VIEW, 16)
     await expect(legend(page)).toContainText('Slope from')
@@ -232,6 +240,7 @@ test.describe('legend source and notes', () => {
   })
 
   test('unknown source matches the visual baseline', async ({ page }) => {
+    await withoutTerrain(page)
     await mockMapterhorn(page, { coverage: 'fail' })
     await open(page, ANETO_VIEW, 16)
     await expect(legend(page)).toContainText('Source unknown')
