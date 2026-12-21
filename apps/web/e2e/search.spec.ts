@@ -102,7 +102,15 @@ test.describe('search', () => {
     })
     await page.goto('/')
     const box = await openSearch(page)
-    await box.pressSequentially('ordino', { delay: 40 })
+    // Typed inside the page, one key right after another: sent from here, two keys can arrive further apart
+    // than the 250 ms of the debounce on a slow runner.
+    await box.evaluate((input: HTMLInputElement) => {
+      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+      for (let end = 1; end <= 'ordino'.length; end++) {
+        set?.call(input, 'ordino'.slice(0, end))
+        input.dispatchEvent(new InputEvent('input', { bubbles: true }))
+      }
+    })
     await expect(page.getByRole('option').first()).toBeVisible()
     expect(seen).toHaveLength(1)
     const url = seen[0] as URL
