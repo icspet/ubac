@@ -171,7 +171,9 @@ describe.each(MUNTANYA_REGIONS)('peak layer of %s (T009)', (region) => {
   })
 
   it('always puts the name under the triangle: a label that does not fit is dropped (decision 15)', () => {
-    expect(get(peak, 'layout', 'text-variable-anchor')).toEqual(['top'])
+    expect(get(peak, 'layout', 'text-anchor')).toBe('top')
+    // It costs time on every frame, even with a single anchor.
+    expect(get(peak, 'layout', 'text-variable-anchor')).toBeUndefined()
     expect(get(peak, 'layout', 'icon-image')).toBe('ubac-peak')
   })
 
