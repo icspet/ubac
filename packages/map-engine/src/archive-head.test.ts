@@ -64,6 +64,28 @@ describe('readHeadOnce', () => {
     expect((await head.getBytes(0, 4)).etag).toBe('b')
   })
 
+  it('keeps the new head when an older read finds the change late', async () => {
+    const { reads, state, source } = file()
+    let late = () => {}
+    const slow: Source = {
+      ...source,
+      async getBytes(offset, length, signal, etag) {
+        if (offset === 60) await new Promise<void>((resolve) => (late = resolve))
+        return source.getBytes(offset, length, signal, etag)
+      },
+    }
+    const head = readHeadOnce(slow, 32)
+    await head.getBytes(0, 4)
+    const old = head.getBytes(60, 4, undefined, 'a')
+    state.etag = 'b'
+    await expect(head.getBytes(50, 4, undefined, 'a')).rejects.toThrow(EtagMismatch)
+    await head.getBytes(0, 4)
+    late()
+    await expect(old).rejects.toThrow(EtagMismatch)
+    await head.getBytes(0, 4)
+    expect(reads.filter(([offset]) => offset === 0)).toHaveLength(2)
+  })
+
   it('refuses a read that expects another version of the file', async () => {
     const { source } = file()
     const head = readHeadOnce(source, 32)

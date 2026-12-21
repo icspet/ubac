@@ -23,11 +23,13 @@ export function readHeadOnce(source: Source, bytes: number): Source {
     getKey: () => source.getKey(),
     async getBytes(offset, length, signal, etag) {
       if (offset + length > bytes) {
+        const seen = head
         try {
           return await source.getBytes(offset, length, signal, etag)
         } catch (error) {
-          // The file has changed. PMTiles reads the header again, and it must be the new one.
-          if (error instanceof EtagMismatch) head = undefined
+          // The file has changed. PMTiles reads the header again, and it must be the new one. A
+          // read that finds out late leaves alone the head that another one has already replaced.
+          if (error instanceof EtagMismatch && head === seen) head = undefined
           throw error
         }
       }

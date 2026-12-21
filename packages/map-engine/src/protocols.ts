@@ -38,7 +38,8 @@ const pmtilesProtocol = () => {
  * first tiles. Call it as soon as the script runs: making the map takes a phone about a second.
  */
 export function openRelief(): void {
-  // A failure is not kept. The map reads it again and reports its own error.
+  // The map reports the error. It reads the head again if this fails before it asks; if it was
+  // already waiting, PMTiles keeps the failure until the page reloads, as with its own read.
   planet.getBytes(0, DEM_HEAD_BYTES).catch(() => {})
 }
 
@@ -132,7 +133,7 @@ function sharedArchive(url: string): DemArchive {
   const protocol = pmtilesProtocol()
   let archive = protocol.get(url)
   if (!archive || handedOut.has(archive)) {
-    archive = new PMTiles(url)
+    archive = new PMTiles(url === MAPTERHORN_PLANET ? planet : url)
     protocol.add(archive)
   }
   handedOut.add(archive)
