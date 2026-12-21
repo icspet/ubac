@@ -1,17 +1,23 @@
-import { addProtocol } from 'maplibre-gl'
+import { type AddProtocolAction, addProtocol } from 'maplibre-gl'
 import { PMTiles, Protocol } from 'pmtiles'
 import { createMapterhornViewSource, type ViewSource } from './coverage'
+import { shareTiles } from './shared-tiles'
 import { decodeImage, encodePng } from './slope/browser-image'
 import { type ClassSource, createClassSource } from './slope/class-source'
 import { type CoverageChecker, createCoverageChecker, type ViewCoverage } from './slope/coverage'
 import { createDemSource, type DemArchive } from './slope/dem-source'
 import { type Risc, recolourClassTile } from './slope/palette'
 import { createPointReader } from './slope/point'
+import { MAPTERHORN_PLANET } from './sources'
 
 let registered = false
 let classSource: ClassSource | undefined
 let checkCoverage: CoverageChecker | undefined
 let pmtiles: Protocol | undefined
+
+const DEM_TILES = `pmtiles://${MAPTERHORN_PLANET}/`
+/** Elevation tiles kept for the other source: about a hundred, at 165 KB each. */
+const DEM_KEPT_BYTES = 16 * 1024 * 1024
 
 /** The page's `pmtiles://` protocol, made on first use so the readout can share its archives. */
 const pmtilesProtocol = () => {
@@ -29,7 +35,23 @@ export interface ProtocolOptions {
 /** Registers the `pmtiles://` and `ubac-slope://` protocols once per page. */
 export function registerProtocols(options: ProtocolOptions = {}): void {
   if (registered) return
-  addProtocol('pmtiles', pmtilesProtocol().tile)
+  const { tile: anyTile, tilev4: readTile } = pmtilesProtocol()
+  const demTile = shareTiles(async (url, signal) => {
+    const abort = new AbortController()
+    signal.addEventListener('abort', () => abort.abort(signal.reason), { once: true })
+    const tile = await readTile({ url, type: 'arrayBuffer' }, abort)
+    return {
+      data: tile.data as Uint8Array | null,
+      cacheControl: tile.cacheControl ?? null,
+      expires: tile.expires ?? null,
+    }
+  }, DEM_KEPT_BYTES)
+  addProtocol('pmtiles', (params, abort) =>
+    params.type !== 'json' && params.url.startsWith(DEM_TILES)
+      ? // MapLibre's type leaves out the null that PMTiles answers for a tile that does not exist.
+        (demTile(params.url, abort.signal) as ReturnType<AddProtocolAction>)
+      : anyTile(params, abort),
+  )
   // Precomputed class tiles, read from the slope archives.
   const source = createClassSource({ baseUrl: options.slopeBaseUrl })
   addProtocol('ubac-slope', async (params, abort) => {
