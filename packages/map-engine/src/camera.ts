@@ -112,3 +112,29 @@ function compassDegrees(bearing: number): number {
 export function compassLabel(bearing: number): string {
   return `Reset bearing to north, bearing ${compassDegrees(bearing)}°`
 }
+
+export interface CameraState {
+  lng: number
+  lat: number
+  zoom: number
+  pitch: number
+  bearing: number
+}
+
+/** Smaller differences than these are rounding, not a move by the user. */
+const SAME_PIXELS = 4
+const SAME_ZOOM = 0.02
+const SAME_DEGREES = 0.5
+
+/** Whether two cameras show the same view, give or take a few pixels. */
+export function sameCamera(a: CameraState, b: CameraState): boolean {
+  const reach = (360 / (TILE_SIZE * 2 ** a.zoom)) * SAME_PIXELS
+  const turn = Math.abs(((((b.bearing - a.bearing) % 360) + 540) % 360) - 180)
+  return (
+    Math.abs(a.lng - b.lng) <= reach &&
+    Math.abs(a.lat - b.lat) <= reach &&
+    Math.abs(a.zoom - b.zoom) <= SAME_ZOOM &&
+    Math.abs(a.pitch - b.pitch) <= SAME_DEGREES &&
+    turn <= SAME_DEGREES
+  )
+}

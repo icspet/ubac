@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import type { Page } from '@playwright/test'
+import type { Page, Route } from '@playwright/test'
 import { encodeTile, square } from '../../../packages/map-engine/src/fixtures/encode-tile'
 import { writePmtiles } from '../../../packages/slope-build/src/pmtiles-writer'
 
@@ -45,6 +45,31 @@ export interface MapterhornMock {
   requests: { attribution: number; coverage: number }
 }
 
+/** Answers a range request on `archive`, as the CDN does for a PMTiles file. */
+async function serveRanges(route: Route, archive: Uint8Array) {
+  const range = /^bytes=(\d+)-(\d+)$/.exec(route.request().headers().range ?? '')
+  if (!range) return route.fulfill({ status: 200, headers: CORS, body: Buffer.from(archive) })
+  const start = Number(range[1])
+  const end = Math.min(Number(range[2]), archive.length - 1)
+  await route.fulfill({
+    status: 206,
+    headers: {
+      ...CORS,
+      'content-range': `bytes ${start}-${end}/${archive.length}`,
+      'content-type': 'application/octet-stream',
+    },
+    body: Buffer.from(archive.subarray(start, end + 1)),
+  })
+}
+
+/** Serves the committed DEM fixture (fixtures/dem) in place of Mapterhorn's planet archive. */
+export async function mockDem(page: Page) {
+  const archive = readFileSync(new URL('./fixtures/dem/aneto-z10.pmtiles', import.meta.url))
+  await page.route('https://download.mapterhorn.com/planet.pmtiles', (route) =>
+    serveRanges(route, archive),
+  )
+}
+
 export async function mockMapterhorn(
   page: Page,
   options: {
@@ -75,19 +100,7 @@ export async function mockMapterhorn(
   await page.route('https://download.mapterhorn.com/coverage.pmtiles', async (route) => {
     seen.coverage++
     if (coverage === 'fail') return route.fulfill({ status: 503, headers: CORS, body: 'down' })
-    const range = /^bytes=(\d+)-(\d+)$/.exec(route.request().headers().range ?? '')
-    if (!range) return route.fulfill({ status: 200, headers: CORS, body: Buffer.from(archive) })
-    const start = Number(range[1])
-    const end = Math.min(Number(range[2]), archive.length - 1)
-    await route.fulfill({
-      status: 206,
-      headers: {
-        ...CORS,
-        'content-range': `bytes ${start}-${end}/${archive.length}`,
-        'content-type': 'application/octet-stream',
-      },
-      body: Buffer.from(archive.subarray(start, end + 1)),
-    })
+    await serveRanges(route, archive)
   })
   return { requests: seen }
 }

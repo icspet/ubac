@@ -1,5 +1,6 @@
 import {
   browserPointReader,
+  formatReadingElevation,
   formatSlope,
   type PointReading,
   pointMoved,
@@ -32,8 +33,6 @@ const EDGE = 8
 // Always the z13 DEM, whatever the map zoom, so the degrees fall in the class painted there.
 const readPoint = browserPointReader()
 const canHover = () => window.matchMedia('(hover: hover) and (pointer: fine)').matches
-
-const elevationFormat = new Intl.NumberFormat('en', { maximumFractionDigits: 0 })
 
 export function PointReadout({ map }: Props) {
   const [target, setTarget] = useState<Target | null>(null)
@@ -210,7 +209,7 @@ export function PointReadout({ map }: Props) {
               <dl className="readout__figures">
                 <div>
                   <dt>Elevation</dt>
-                  <dd>{elevationFormat.format(reading.elevation)} m</dd>
+                  <dd>{formatReadingElevation(reading.elevation)}</dd>
                 </div>
                 <div>
                   <dt>Slope</dt>

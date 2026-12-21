@@ -2,11 +2,9 @@ import { readFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import { describe, expect, it, vi } from 'vitest'
 import {
-  COARSE_RESOLUTION_M,
   COVERAGE_ZOOM,
   createViewSourceReader,
   creditHtml,
-  isCoarse,
   parseAttribution,
   parseCoverageTile,
   type SourceInfo,
@@ -202,17 +200,6 @@ describe('attribution entries from a third party', () => {
     const [one] = parseAttribution([{ ...es2a, website: 5 }])
     expect(one).toBeDefined()
     expect(one && 'website' in one).toBe(false)
-  })
-})
-
-describe('isCoarse', () => {
-  it('flags data coarser than the 7 m cells the slope is computed on', () => {
-    expect(COARSE_RESOLUTION_M).toBe(7)
-    expect(isCoarse(30)).toBe(true)
-    expect(isCoarse(10)).toBe(true)
-    expect(isCoarse(5)).toBe(false)
-    expect(isCoarse(2)).toBe(false)
-    expect(isCoarse(7)).toBe(false)
   })
 })
 

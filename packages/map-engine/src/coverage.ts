@@ -16,14 +16,6 @@ export const ATTRIBUTION_URL = 'https://download.mapterhorn.com/attribution.json
 /** The finest zoom of the coverage archive. Polygons are exact enough there for one point. */
 export const COVERAGE_ZOOM = 14
 
-/**
- * Data coarser than this, in metres, cannot show a short steep face on the 7 m cells the slope
- * is computed on (z13 at 42 N), so the legend warns that such faces can read flatter.
- */
-export const COARSE_RESOLUTION_M = 7
-
-export const isCoarse = (resolutionM: number) => resolutionM > COARSE_RESOLUTION_M
-
 export interface SourceInfo {
   source: string
   name: string
@@ -222,8 +214,7 @@ export function sourcesAt(tile: CoverageTile, fx: number, fy: number): string[] 
 /**
  * The usable entries of `attribution.json`. It comes from a third party, so an entry is kept only
  * with string `source`, `name`, `producer` and `license` and a finite `resolution` above 0. The
- * others are dropped, which reads as "not in attribution.json": unknown, and the coarse-data
- * warning stays (constitution I).
+ * others are dropped, which reads as "not in attribution.json": unknown (constitution I).
  */
 export function parseAttribution(list: unknown): SourceInfo[] {
   if (!Array.isArray(list)) throw new Error('attribution.json is not a list')

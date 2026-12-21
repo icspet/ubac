@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { pointMoved, readoutAnnouncement } from './readout'
+import { formatReadingElevation, pointMoved, readoutAnnouncement } from './readout'
 
 describe('pointMoved', () => {
   it('is false for the same point and for a shift under the threshold', () => {
@@ -21,10 +21,21 @@ describe('pointMoved', () => {
   })
 })
 
+describe('formatReadingElevation', () => {
+  it('writes whole metres as the peak labels do, with no thousands separator', () => {
+    expect(formatReadingElevation(3230.4)).toBe('3230 m')
+  })
+
+  it('keeps sea level and ground below it', () => {
+    expect(formatReadingElevation(-0.2)).toBe('0 m')
+    expect(formatReadingElevation(-12.6)).toBe('-13 m')
+  })
+})
+
 describe('readoutAnnouncement', () => {
   it('reads elevation and slope with units', () => {
     expect(readoutAnnouncement({ elevation: 3404.2, slope: 32.94 })).toBe(
-      'Elevation 3,404 m. Slope 32.9°.',
+      'Elevation 3404 m. Slope 32.9°.',
     )
   })
 

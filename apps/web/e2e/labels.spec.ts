@@ -116,10 +116,13 @@ async function expectPeak(page: Page, namePart: string) {
 test.describe('labels', () => {
   test('credits OpenStreetMap with its copyright link, and Protomaps (FR-010)', async ({
     page,
+    isMobile,
   }) => {
     await isolateLabels(page)
     await view(page, ANETO, 10)
     const attribution = page.locator('.maplibregl-ctrl-attrib-inner')
+    // On a phone the credits start behind the "i" button (#153).
+    if (isMobile) await page.locator('.maplibregl-ctrl-attrib-button').tap()
     await expect(attribution).toContainText('© OpenStreetMap contributors')
     await expect(attribution).toContainText('Protomaps')
     const link = attribution.getByRole('link', { name: '© OpenStreetMap contributors' })

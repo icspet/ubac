@@ -184,6 +184,48 @@ test.describe('view switcher', () => {
     await expect.poll(() => centre('.segmented__highlight')).toBe(label)
   })
 
+  test('stops highlighting the view once the user moves away, and marks it again on a new pick', async ({
+    page,
+  }) => {
+    await page.locator('[data-map-ready]').waitFor()
+    const europe = page.getByRole('radio', { name: 'Europe' })
+    await page.locator('canvas.maplibregl-canvas').press('ArrowRight')
+    await expect(page.locator('.segmented input:checked')).toHaveCount(0)
+    await expect(page.locator('.segmented__highlight')).toBeHidden()
+    // Nothing checked: the group is still reached and used from the keyboard.
+    await europe.focus()
+    await page.keyboard.press('Space')
+    await expect(europe).toBeChecked()
+    await expect(page.locator('.segmented__highlight')).toBeVisible()
+  })
+
+  test('marks no view when a flight is stopped half way, and flies when it is picked again', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000)
+    // Flat ground: the flight is what is tested, and it draws far faster without the live terrain.
+    await page.route('https://download.mapterhorn.com/planet.pmtiles', (route) => route.abort())
+    await page.goto('/')
+    await page.locator('[data-map-ready]').waitFor()
+    const pyrenees = page.getByRole('radio', { name: 'Pyrenees' })
+    const zoom = () => page.evaluate(() => window.__ubacMap?.getZoom() ?? 0)
+    await pyrenees.check({ force: true })
+    await expect.poll(zoom).toBeGreaterThan(5.5)
+    // A press on the map, as a finger would, stops the flight where it is.
+    await page.mouse.click(200, 300)
+    expect(await zoom()).toBeLessThan(11)
+    await expect(page.locator('.segmented input:checked')).toHaveCount(0)
+    await pyrenees.check({ force: true })
+    await expect.poll(zoom, { timeout: 60_000 }).toBeCloseTo(11.6, 1)
+    await expect(pyrenees).toBeChecked()
+  })
+
+  test('marks no view on a deep link somewhere else', async ({ page }) => {
+    await page.goto('/#10/42.6/1.5')
+    await page.locator('[data-map-ready]').waitFor()
+    await expect(page.locator('.segmented input:checked')).toHaveCount(0)
+  })
+
   test('screen readers still get one radio group named Area', async ({ page }) => {
     await expect(page.getByRole('group', { name: 'Area' })).toMatchAriaSnapshot(`
       - group "Area":

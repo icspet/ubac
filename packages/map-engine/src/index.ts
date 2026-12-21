@@ -1,17 +1,17 @@
 export {
+  type CameraState,
   type CameraTarget,
   cameraForResult,
   clampHashZoom,
   compassLabel,
   compassRotation,
   MAP_MIN_ZOOM,
+  sameCamera,
   type ViewName,
   views,
 } from './camera'
 export {
-  COARSE_RESOLUTION_M,
   creditHtml,
-  isCoarse,
   type SourceInfo,
   type ViewSource,
 } from './coverage'
@@ -42,7 +42,11 @@ export {
   type PointReading,
   READOUT_ZOOM,
 } from './slope/point'
-export { pointMoved, readoutAnnouncement } from './slope/readout'
+export {
+  formatReadingElevation,
+  pointMoved,
+  readoutAnnouncement,
+} from './slope/readout'
 export { SLOPE_MIN_ZOOM, SLOPE_PYRAMID_ZOOM } from './slope/zooms'
 export { DEM_ATTRIBUTION, demSource, MAPTERHORN_PLANET } from './sources'
 export { baseStyle, HILLSHADE_SOURCE, type StyleOptions, TERRAIN_SOURCE } from './style'
