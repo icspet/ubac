@@ -4,6 +4,7 @@
   "include": [
     "src",
     "e2e",
+    "perf/*.ts",
     "validation",
     "vitest.validation.config.ts",
     "vite.config.ts",

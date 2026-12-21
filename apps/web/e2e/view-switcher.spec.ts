@@ -209,10 +209,24 @@ test.describe('view switcher', () => {
     await page.locator('[data-map-ready]').waitFor()
     const pyrenees = page.getByRole('radio', { name: 'Pyrenees' })
     const zoom = () => page.evaluate(() => window.__ubacMap?.getZoom() ?? 0)
+    // A press on the map, as a finger would, stops the flight where it is. It is sent from inside
+    // the page, on the first move past zoom 5.5: on a slow runner the flight can end before a
+    // click from here arrives.
+    await page.evaluate(() => {
+      const map = window.__ubacMap
+      if (!map) throw new Error('map is not exposed')
+      const press = () => {
+        if (map.getZoom() <= 5.5) return
+        map.off('move', press)
+        const at = { bubbles: true, cancelable: true, clientX: 200, clientY: 300, button: 0 }
+        map.getCanvas().dispatchEvent(new MouseEvent('mousedown', { ...at, buttons: 1 }))
+        map.getCanvas().dispatchEvent(new MouseEvent('mouseup', at))
+      }
+      map.on('move', press)
+    })
     await pyrenees.check({ force: true })
     await expect.poll(zoom).toBeGreaterThan(5.5)
-    // A press on the map, as a finger would, stops the flight where it is.
-    await page.mouse.click(200, 300)
+    await expect.poll(() => page.evaluate(() => window.__ubacMap?.isMoving())).toBe(false)
     expect(await zoom()).toBeLessThan(11)
     await expect(page.locator('.segmented input:checked')).toHaveCount(0)
     await pyrenees.check({ force: true })
