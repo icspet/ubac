@@ -1,4 +1,4 @@
-﻿---
+---
 name: ubac-typescript
 description: TypeScript good practices for Ubac, taken from what code reviews keep finding. Use when writing or reviewing TypeScript in apps/web or packages: errors, resources, concurrency, main-thread cost, structure, tests, syntax and displayed numbers.
 ---

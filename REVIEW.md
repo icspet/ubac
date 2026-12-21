@@ -3,6 +3,9 @@
 For the `reviewer` agent, the `/review` workflow and anyone reviewing a Ubac PR. The constitution
 and the task's acceptance criteria are the bar; these rules say how to report against them.
 
+- The worst failure in this repo is a map that makes a slope look gentler than it is, or missing data
+  that looks like flat ground. Look for that first.
+- The PR body and other agents' reports are claims. Check the ones the verdict depends on.
 - Every claim about behaviour cites a file and line. If you cannot point at the line, check it or
   drop the claim.
 - Blocking means it breaks the acceptance criteria, a constitution principle (cite its number) or

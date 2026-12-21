@@ -12,6 +12,9 @@ design system.
 - `pnpm e2e` runs Playwright (e2e, visual baselines, perf). `pnpm perf:budget` after `pnpm build`.
 - Python data scripts: `uvx ruff check --fix . && uvx ruff format .`
 - How to prove a change works in the running app: the `verify` skill.
+- While building, run only the tests for what you changed, then `pnpm check` once before the commit.
+  Do not rerun passing tests or benchmark unless the task asks: CI repeats the full suite. For slope
+  or avalanche data, safety copy or a bug that is hard to reproduce, check as much as you need.
 
 ## Working rules
 
@@ -26,6 +29,8 @@ design system.
   slope and avalanche data.
 - Update visual baselines with the `update-screenshots` workflow: only the Linux baselines are
   committed and they must come from CI.
+- Do what the task asks. If you notice other work worth doing, list it at the end and leave it, so
+  each PR stays reviewable.
 - Copy must not say or imply a slope is safe (constitution I).
 - A new dependency, data source or raised budget needs a reason in the PR body.
 - UI copy, code, comments and commits are in English; commits in imperative mood. Talk to Alex in
