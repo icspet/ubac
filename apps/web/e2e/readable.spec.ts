@@ -98,6 +98,9 @@ test.describe('readable map', () => {
   for (const [width, height] of [
     [390, 844],
     [667, 375],
+    // iPhone 13 held sideways, without and with the browser's bars.
+    [844, 390],
+    [844, 340],
   ] as const) {
     test(`the collapsed legend fits, clear of the controls, at ${width}x${height}`, async ({
       page,
@@ -127,7 +130,7 @@ test.describe('readable map', () => {
         '.compass',
         '.brand',
         '.layer-toggle',
-        '.search__open',
+        width > 720 ? '.search__field' : '.search__open',
       ]) {
         const other = await page.locator(selector).boundingBox()
         if (!other) throw new Error(`${selector} is not on screen`)
