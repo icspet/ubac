@@ -10,9 +10,9 @@ import { ICGC_DTM_URL, icgcFileVersion, openIcgc } from './icgc'
 import { POINTS } from './points'
 
 /**
- * T018: SC-002 on the precomputed class tiles (z13, built by `pnpm slope:build`). For each point
- * the class of the z13 pixel under it is compared with the Horn slope on the ICGC 5 m model at
- * the same point, with the 3 degree tolerance of SC-002 applied to the class (see
+ * T018 and card #128: SC-002 on the precomputed class tiles (z13, built by `pnpm slope:build`). For each point
+ * the class of the z13 pixel under it is compared with the Horn slope on the ICGC 5 m model
+ * computed with the same 21 m window (the z13 pixel grid), with the 3 degree tolerance of SC-002 applied to the class (see
  * `class-tile-tolerance.ts`). The five control points of T010 plus at least 40 points drawn at
  * random around eight massifs, none picked by looking at a class (`class-points.ts`).
  *
@@ -82,6 +82,20 @@ test('class tiles against the ICGC 5 m model', async () => {
 
     const rows: string[] = []
     const failures: string[] = []
+    // Every point whose tile class is below the reference class, margin or not (constitution I).
+    const below: string[] = []
+    // The comparison used until card #128 (15 m window on 5 m cells), kept to show the difference.
+    const below15: string[] = []
+    const failures15: string[] = []
+    // The reference change moves two things, window and position. Count each combination.
+    const split = [
+      ['15 m at the point', 'slope5m'],
+      ['21 m at the point', 'slopeZ13AtPoint'],
+      ['15 m at the pixel centre', 'slope5mAtPixel'],
+      ['21 m at the pixel centre', 'slopeZ13'],
+    ] as const
+    const counts = split.map(() => ({ outside: 0, below: 0 }))
+    const montsent: string[] = []
     const stats = { exact: 0, within: 0, lower: 0, higher: 0 }
     const worst = { control: 0, random: 0 }
     for (const p of all) {
@@ -94,29 +108,45 @@ test('class tiles against the ICGC 5 m model', async () => {
       const py = Math.min(height - 1, Math.floor(fy * height))
       const tileClass = indices[py * width + px] as number
       const { icgc } = p
-      const refClass = classOf(icgc.slope5m)
-      const gap = distanceToClass(icgc.slope5m, tileClass)
+      const refClass = classOf(icgc.slopeZ13)
+      const gap = distanceToClass(icgc.slopeZ13, tileClass)
       const ok = gap < TOLERANCE_DEGREES
       if (gap === 0) stats.exact++
       if (ok) stats.within++
       else failures.push(`${p.name} ${p.lat}, ${p.lon}`)
-      if (tileClass < refClass) stats.lower++
+      const label = `${p.name} ${p.lat}, ${p.lon}`
+      split.forEach(([, field], i) => {
+        const c = counts[i] as (typeof counts)[number]
+        if (distanceToClass(icgc[field], tileClass) >= TOLERANCE_DEGREES) c.outside++
+        if (tileClass < classOf(icgc[field])) c.below++
+      })
+      if (p.lat === 42.67568)
+        montsent.push(...split.map(([name, field]) => `${name} ${icgc[field].toFixed(1)}`))
+      const gap15 = distanceToClass(icgc.slope5m, tileClass)
+      if (gap15 >= TOLERANCE_DEGREES) failures15.push(label)
+      if (tileClass < classOf(icgc.slope5m)) below15.push(label)
+      if (tileClass < refClass) {
+        stats.lower++
+        below.push(
+          `${label} (21 m ${icgc.slopeZ13.toFixed(1)}, class ${CLASS_NAMES[refClass]}; tile ${CLASS_NAMES[tileClass]})`,
+        )
+      }
       if (tileClass > refClass) stats.higher++
       worst[p.group as 'control' | 'random'] = Math.max(worst[p.group as 'control' | 'random'], gap)
       rows.push(
-        `| ${p.group} | ${p.name} | ${p.lat.toFixed(5)}, ${p.lon.toFixed(5)} | ${icgc.slope5m.toFixed(1)} | ` +
-          `${CLASS_NAMES[refClass]} | ${CLASS_NAMES[tileClass]} | ${gap.toFixed(1)} | ${ok ? 'yes' : '**no**'} |`,
+        `| ${p.group} | ${p.name} | ${p.lat.toFixed(5)}, ${p.lon.toFixed(5)} | ${icgc.slope5m.toFixed(1)} | ${icgc.slopeZ13.toFixed(1)} | ` +
+          `${CLASS_NAMES[refClass]} | ${CLASS_NAMES[tileClass]} | ${gap.toFixed(1)} | ${ok ? 'yes' : '**no**'} | ${gap15.toFixed(1)} |`,
       )
     }
 
     const total = all.length
     const lines = [
       '',
-      `Class tiles: ${SLOPE_DIR}, z${ZOOM}. ICGC: ${ICGC_DTM_URL} (last modified ${await icgcFileVersion()}), Horn on 5 m cells.`,
+      `Class tiles: ${SLOPE_DIR}, z${ZOOM}. ICGC: ${ICGC_DTM_URL} (last modified ${await icgcFileVersion()}), reference = Horn on the ICGC surface sampled on the z13 pixel grid (21 m window), 3 degree margin.`,
       `Random points: seed ${SEED}, ${POINTS_PER_MASSIF} per massif in a ${RADIUS_M} m disc around ${MASSIFS.length} massifs.`,
       '',
-      '| Group | Point | Lat, lon | ICGC 5 m (deg) | Class ICGC | Class tile | Degrees outside tile class | Within 3 deg |',
-      '| --- | --- | --- | --- | --- | --- | --- | --- |',
+      '| Group | Point | Lat, lon | ICGC 15 m window (deg) | ICGC 21 m window (deg) | Class ICGC | Class tile | Degrees outside tile class | Within 3 deg | Outside with the old 15 m window |',
+      '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
       ...rows,
       '',
       `Points: ${total} (${POINTS.length} control, ${extra.length} random; ${skipped} candidates skipped for lack of an ICGC cell).`,
@@ -124,6 +154,11 @@ test('class tiles against the ICGC 5 m model', async () => {
       `Tile class below the ICGC class: ${stats.lower}. Above: ${stats.higher}.`,
       `Largest distance to the tile class: control ${worst.control.toFixed(1)} deg, random ${worst.random.toFixed(1)} deg.`,
       failures.length ? `Failing points: ${failures.join('; ')}.` : 'Failing points: none.',
+      `Tile class below the 21 m window class: ${below.join('; ') || 'none'}.`,
+      `Old 15 m window comparison: failing ${failures15.length} (${failures15.join('; ') || 'none'}); tile class below ${below15.length} (${below15.join('; ') || 'none'}).`,
+      '| ICGC reference | Outside 3 deg | Tile below ICGC |',
+      ...split.map(([name], i) => `| ${name} | ${counts[i]?.outside} | ${counts[i]?.below} |`),
+      `Montsent de Pallars: ${montsent.join(', ')}.`,
       failures.length === 0 ? 'SC-002: PASS' : 'SC-002: FAIL',
       '',
     ]
