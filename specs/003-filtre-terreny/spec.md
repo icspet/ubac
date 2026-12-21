@@ -11,7 +11,9 @@ Avui Ubac pinta el pendent en quatre classes a partir de 30°. No diu cap a on m
 
 FATMAP tenia el filtre i dues coses en què podem ser millors: es perdia en obrir una altra capa, i pintava el resultat de verd, que es llegeix com un permís.
 
-**Què implica per a les dades.** Els arxius de pendent desen quatre classes a partir de 30° (spec 001, decisions 9 i 10), sense graus ni orientació. Per filtrar cal construir una vegada més els Pirineus i els Alps, amb l'orientació i el pendent més fi. L'altitud surt del relleu que el mapa ja baixa. La mida dels arxius nous no està mesurada: és la primera tasca del pla.
+**Què implica per a les dades.** Els arxius de pendent desen quatre classes a partir de 30° (spec 001, decisions 9 i 10), sense graus ni orientació. Per filtrar cal construir una vegada més els Pirineus i els Alps, amb l'orientació i el pendent més fi. L'altitud surt del relleu que el mapa ja baixa.
+
+**La mida és el risc principal.** A T014 (spec 001) es va mesurar un sol bloc, a l'Aneto: desar els graus en passos de 0,5° fa la tessel·la unes quatre vegades més gran que les quatre classes (152 KB contra 37), i això sense l'orientació. Els arxius d'avui fan de 10,7 a 343 MB i dos ja passen del límit de 200 MB (#158). Amb passos fins, la majoria passarien del límit. La primera tasca del pla és mesurar passos més gruixuts, i si cal partir els arxius en trossos més petits.
 
 ## User Scenarios & Testing _(mandatory)_
 
@@ -120,7 +122,7 @@ Un snowboarder mira la sortida d'una vall, activa les zones planes i veu els tra
 - **SC-002** (orientació): contra una referència independent amb la mateixa finestra, l'error d'orientació és de 10° o menys en el 95 % dels punts amb 20° de pendent o més.
 - **SC-003** (temps): canviar el filtre amb la vista ja carregada es veu en 200 ms o menys a l'escriptori i 500 ms o menys en un iPhone 13.
 - **SC-004** (fil principal): cap tasca del filtre passa de 4 ms al fil principal (constitució V), i l'òrbita de prova no perd més d'un 10 % de fotogrames amb el filtre actiu.
-- **SC-005** (dades): cap arxiu de regió passa de 200 MB, el límit que l'Alex ha posat als de pendent.
+- **SC-005** (dades): cap arxiu passa de 200 MB, el límit que l'Alex ha posat als de pendent. Depèn de la pregunta 2.
 - **SC-006** (accessibilitat): tot el filtre es pot fer amb teclat i amb lector de pantalla, i axe no hi troba cap error.
 - **SC-007** (text): cap cadena nova conté les paraules prohibides de la constitució I; ho comprova un test.
 
@@ -136,7 +138,7 @@ Un snowboarder mira la sortida d'una vall, activa les zones planes i veu els tra
 Cada pregunta porta una proposta. Amb «d'acord amb totes» n'hi ha prou.
 
 1. **Com es marca el terreny que compleix el filtre?** a) Un vel de color fred al damunt. b) Enfosquir tota la resta. Proposta: a). Amb b) es perden de vista les pales dretes del voltant, que és just el que cal mirar. El to i la trama es trien amb una maqueta.
-2. **El pendent es tria lliure o per classes?** a) Lliure, de grau en grau. b) Només els límits 30, 35, 40 i 45°. Proposta: a) amb passos d'1° i marques als quatre límits, si la mida dels arxius ho permet. Si no, passos de 2,5°.
+2. **El pendent es tria lliure o per límits fixos?** a) De grau en grau. b) Límits fixos: 5, 20, 25, 30, 35, 40, 45 i 50°. Proposta: b). Cobreix les classes que ja pintem i les zones planes, i els arxius haurien de créixer molt menys que amb a), tot i que la mida no està mesurada.
 3. **Zones planes: a partir de quants graus?** Proposta: menys de 5°, com a punt de partida. No tinc cap mesura que ho avali. Es fixa a l'app amb dos o tres llocs on sàpigues que et quedes parat.
 4. **Fins on es pot allunyar el mapa amb el filtre?** De lluny, un píxel barreja moltes orientacions. Proposta: el filtre es veu des de z12 i, més lluny, el mapa diu «Zoom in to see the filter». Es pot baixar si una mesura mostra que no enganya.
 5. **El filtre entra abans o després del detall de prop (#139 i #170)?** Tots dos poden demanar reconstruir les dades. Proposta: decidir primer el detall i construir una sola vegada.
