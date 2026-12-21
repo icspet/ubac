@@ -114,6 +114,7 @@ describe('extractManifest', () => {
         url: 'https://build.protomaps.com/20261218.pmtiles',
       },
       regions: ['pyrenees'],
+      layers: ['places', 'roads', 'water'],
       maxzoom: 14,
       tools: { pmtiles: '1.31.2', node: 'v24.14.0' },
     })

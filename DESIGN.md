@@ -58,6 +58,19 @@ View switcher highlight: spring 300/20, settles in about 0.8 s (#100).
 
 - Brand chip (top left), view switcher (segmented control, bottom centre), MapLibre controls
   restyled to the glass surface. See `apps/web/src/app.css`.
+- Compass: a round 48 px glass button, top centre. The N, E, S and W letters stay still and only
+  the needle turns with the bearing. A tap turns the map back to north in 250 ms and keeps the
+  pitch; with reduced motion it jumps. `apps/web/src/ui/Compass.tsx`.
+- Search box: a 360 px glass field on the right of the top row, body type (17 px), `blau-400`
+  border on focus, a `/` key hint in 13 px mono. On a phone it is a 48 px button that opens the
+  field full width. Results are a WAI-ARIA combobox list; the picked place gets a 22 px marker
+  until the next pan. `apps/web/src/ui/SearchBox.tsx`.
+- Map labels (spec 002): text `grafit-50` on a `grafit-950` halo at 85 % (1.5 px), never a warm
+  colour. Sizes: cities 17 bold, towns 16 bold, villages 15 bold, ranges 15 bold, peak names 14
+  with the elevation under them in 13 mono and a small triangle on the summit, glaciers 14 italic,
+  resorts and hamlets 14, passes, huts, valleys, lifts and pistes 13, localities 13 in
+  `grafit-200`. Names and elevations always face the screen. Which classes show at which zoom,
+  and how many labels a screen holds, is in `packages/map-engine/src/labels/zoom-bands.ts`.
 
 ## Mockups
 

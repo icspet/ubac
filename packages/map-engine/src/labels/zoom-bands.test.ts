@@ -45,8 +45,8 @@ describe('zoom bands', () => {
     expect(schema).toEqual(MUNTANYA_MIN_ZOOMS)
   })
 
-  it('keeps peaks out of z8 and below (FR-004, SC-004)', () => {
-    expect(Math.min(...Object.values(PEAK_MIN_ZOOM))).toBe(9)
+  it('keeps peaks out of z9 and below (FR-004, SC-004)', () => {
+    expect(Math.min(...Object.values(PEAK_MIN_ZOOM))).toBe(10)
   })
 
   it('orders places from the biggest to the smallest', () => {
@@ -63,8 +63,8 @@ describe('maxLabels (SC-003)', () => {
     [8, 20],
     [9, 35],
     [10, 35],
-    [11, 60],
-    [12, 60],
+    [11, 75],
+    [12, 75],
     [13, 80],
     [16, 80],
   ])('allows at most what the band says at z%i on a desktop screen', (zoom, limit) => {
@@ -73,12 +73,19 @@ describe('maxLabels (SC-003)', () => {
 
   it('halves the limit on a phone', () => {
     expect(maxLabels(10, 'mobile')).toBe(17)
-    expect(maxLabels(12, 'mobile')).toBe(30)
+    expect(maxLabels(12, 'mobile')).toBe(37)
+  })
+
+  it('allows more in a pitched view, from 45 degrees (Alex, T013)', () => {
+    expect(maxLabels(11.6, 'desktop', 62)).toBe(140)
+    expect(maxLabels(11.6, 'mobile', 62)).toBe(70)
+    expect(maxLabels(10.9, 'desktop', 70)).toBe(70)
+    expect(maxLabels(11.6, 'desktop', 44)).toBe(75)
   })
 
   it('reads a fractional zoom as its band', () => {
     expect(maxLabels(4.9, 'desktop')).toBe(20)
     expect(maxLabels(10.9, 'desktop')).toBe(35)
-    expect(maxLabels(12.99, 'desktop')).toBe(60)
+    expect(maxLabels(12.99, 'desktop')).toBe(75)
   })
 })

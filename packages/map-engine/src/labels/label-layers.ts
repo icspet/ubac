@@ -19,9 +19,13 @@ import {
 } from './sources'
 import {
   BASEMAP_MIN_ZOOM,
+  MAJOR_CITY,
+  MAJOR_VILLAGE,
   MOUNTAIN_MIN_ZOOM,
   type MountainClass,
   PEAK_MIN_ZOOM,
+  PITCHED_FROM,
+  PLACE_MAX_CAMERA_DISTANCE,
   PLACE_MIN_ZOOM,
 } from './zoom-bands'
 
@@ -106,6 +110,28 @@ function roadLayer(
   }
 }
 
+/** Hides a place name far towards the horizon of a pitched map; peaks keep theirs (SC-007). */
+const NEAR_CAMERA: ExpressionSpecification = [
+  '<=',
+  ['distance-from-camera'],
+  PLACE_MAX_CAMERA_DISTANCE,
+]
+
+/** Below `MAJOR_CITY.untilZoom`, only the cities Protomaps already shows at its low zooms. */
+const MAJOR_CITY_ONLY: ExpressionSpecification = [
+  'any',
+  ['>=', ['zoom'], MAJOR_CITY.untilZoom],
+  ['<=', ['coalesce', ['get', 'min_zoom'], 99], MAJOR_CITY.maxMinZoom],
+]
+
+/** Below `MAJOR_VILLAGE.untilZoom`, only the villages with the most people, in a flat view. */
+const MAJOR_VILLAGE_ONLY: ExpressionSpecification = [
+  'any',
+  ['>=', ['zoom'], MAJOR_VILLAGE.untilZoom],
+  ['>=', ['pitch'], PITCHED_FROM],
+  ['>=', ['coalesce', ['get', 'population_rank'], 0], MAJOR_VILLAGE.minRank],
+]
+
 function placeLayer(kind: keyof typeof PLACE_LAYERS, size: number): SymbolLayerSpecification {
   return {
     id: PLACE_LAYERS[kind],
@@ -113,7 +139,14 @@ function placeLayer(kind: keyof typeof PLACE_LAYERS, size: number): SymbolLayerS
     source: BASEMAP_SOURCE,
     'source-layer': 'places',
     minzoom: PLACE_MIN_ZOOM[kind],
-    filter: ['all', ['==', ['get', 'kind'], 'locality'], ['==', ['get', 'kind_detail'], kind]],
+    filter: [
+      'all',
+      ['==', ['get', 'kind'], 'locality'],
+      ['==', ['get', 'kind_detail'], kind],
+      NEAR_CAMERA,
+      ...(kind === 'city' ? [MAJOR_CITY_ONLY] : []),
+      ...(kind === 'village' ? [MAJOR_VILLAGE_ONLY] : []),
+    ],
     layout: {
       'text-field': ['get', 'name'],
       'text-font': [NAME_FONT_BOLD],
@@ -248,7 +281,7 @@ function pointLayer(point: PointClass, region: MuntanyaRegion): SymbolLayerSpeci
     source: MUNTANYA_SOURCES[region],
     'source-layer': point.sourceLayer,
     minzoom: MOUNTAIN_MIN_ZOOM[point.cls],
-    filter: point.filter,
+    filter: point.sourceLayer === 'place' ? ['all', point.filter, NEAR_CAMERA] : point.filter,
     layout: {
       'text-field': ['get', 'name'],
       'text-font': [point.font],

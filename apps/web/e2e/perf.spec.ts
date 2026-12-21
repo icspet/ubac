@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { expect, test } from '@playwright/test'
+import { type CDPSession, expect, type Page, test } from '@playwright/test'
 import { PMTiles, type Source } from 'pmtiles'
 
 // Time from navigation until MapLibre has loaded the style. Tiles are excluded on purpose:
@@ -160,4 +160,181 @@ test('decoding a class tile image costs the main thread a few milliseconds', asy
   // Decode runs off the main thread in a browser; the wait itself must stay far under a frame.
   // Measured: median 2.5 ms on desktop and 5.8 ms at CPU 4x; 25 ms leaves room for a slow CI core.
   expect(median(times)).toBeLessThan(25)
+})
+
+// T012 (SC-005): a scripted 10 s orbit of the Pyrenees view, with the slope layer on, recording the
+// frame times and the long tasks, with and without the label layers. Headless Chromium here draws
+// with SwiftShader, so the absolute frame times say little about a phone; what the test keeps is
+// the difference the labels make, and that the orbit finishes.
+const ORBIT_MS = 10_000
+// Long tasks that start in the first two seconds belong to the start of the orbit (tiles arriving).
+const ORBIT_SETTLE_MS = 2000
+const ORBIT_CENTRE: [number, number] = [1.0, 42.65]
+const ORBIT_START_BEARING = -18
+const ORBIT_DEGREES = 90
+
+interface OrbitResult {
+  frames: number
+  median: number
+  p95: number
+  max: number
+  longTasks: number
+  longestTask: number
+  /** CPU time of one `map._render` call (placement and draw calls), in ms. */
+  renderMedian: number
+  renderP95: number
+  /** Share of the orbit the main thread spent running tasks, from the Chrome task counter. */
+  busy: number
+}
+
+/** The main thread's task time so far, in seconds. */
+async function taskSeconds(cdp: CDPSession): Promise<number> {
+  const { metrics } = await cdp.send('Performance.getMetrics')
+  const task = metrics.find((m) => m.name === 'TaskDuration')
+  if (!task) throw new Error('Chrome reports no TaskDuration')
+  return task.value
+}
+
+/** Loads the page, puts the camera on the Pyrenees view with the slope on, and runs the orbit. */
+async function orbit(page: Page, labels: boolean): Promise<OrbitResult> {
+  await page.goto('/')
+  await page.locator('[data-map-ready]').waitFor()
+  await page.evaluate(
+    async ([centre, bearing, withLabels, degrees]) => {
+      const map = window.__ubacMap
+      if (!map) throw new Error('map is not exposed')
+      map.setLayoutProperty('slope', 'visibility', 'visible')
+      for (const layer of map.getStyle().layers) {
+        if (/^(basemap|peak|mountain)-/.test(layer.id)) {
+          map.setLayoutProperty(layer.id, 'visibility', withLabels ? 'visible' : 'none')
+        }
+      }
+      const loaded = () =>
+        new Promise<void>((resolve) => {
+          const check = () => {
+            if (map.loaded() && !map.isMoving()) resolve()
+            else map.once('idle', check)
+          }
+          check()
+        })
+      // Visit the bearings of the orbit once, so every tile is in the cache and the orbit measures
+      // drawing and placing, not the network.
+      for (const step of [0, 0.25, 0.5, 0.75, 1, 0]) {
+        map.jumpTo({ center: centre, zoom: 11.6, pitch: 62, bearing: bearing + degrees * step })
+        await loaded()
+      }
+    },
+    [ORBIT_CENTRE, ORBIT_START_BEARING, labels, ORBIT_DEGREES] as const,
+  )
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Performance.enable')
+  const busyBefore = await taskSeconds(cdp)
+  const result = await page.evaluate(
+    ([centre, bearing, degrees, duration, settle]) =>
+      new Promise<Omit<OrbitResult, 'busy'>>((resolve) => {
+        const map = window.__ubacMap
+        if (!map) throw new Error('map is not exposed')
+        // `_render` is private: it is where MapLibre places the symbols and issues the draw calls,
+        // which is the label cost a frame time on a software renderer hides.
+        const internals = map as unknown as { _render: (t: number) => unknown }
+        const original = internals._render.bind(map)
+        const renders: number[] = []
+        internals._render = (t: number) => {
+          const from = performance.now()
+          const out = original(t)
+          renders.push(performance.now() - from)
+          return out
+        }
+        const tasks: number[] = []
+        let start = performance.now()
+        let last = start
+        const observer = new PerformanceObserver((list) => {
+          for (const entry of list.getEntries()) {
+            if (entry.startTime - start >= settle) tasks.push(entry.duration)
+          }
+        })
+        observer.observe({ type: 'longtask', buffered: false })
+        const frames: number[] = []
+        const tick = (now: number) => {
+          const elapsed = now - start
+          frames.push(now - last)
+          last = now
+          if (elapsed >= duration) {
+            observer.disconnect()
+            internals._render = original
+            const sorted = [...frames.slice(1)].sort((a, b) => a - b)
+            const drawn = [...renders].sort((a, b) => a - b)
+            resolve({
+              renderMedian: drawn[drawn.length >> 1] ?? 0,
+              renderP95: drawn[Math.min(drawn.length - 1, Math.floor(drawn.length * 0.95))] ?? 0,
+              frames: sorted.length,
+              median: sorted[sorted.length >> 1] ?? 0,
+              p95: sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))] ?? 0,
+              max: sorted[sorted.length - 1] ?? 0,
+              longTasks: tasks.length,
+              longestTask: Math.max(0, ...tasks),
+            })
+            return
+          }
+          map.jumpTo({
+            center: centre,
+            zoom: 11.6,
+            pitch: 62,
+            bearing: bearing + (degrees * elapsed) / duration,
+          })
+          requestAnimationFrame(tick)
+        }
+        start = performance.now()
+        last = start
+        requestAnimationFrame(tick)
+      }),
+    [ORBIT_CENTRE, ORBIT_START_BEARING, ORBIT_DEGREES, ORBIT_MS, ORBIT_SETTLE_MS] as const,
+  )
+  const busy = (await taskSeconds(cdp)) - busyBefore
+  await cdp.detach()
+  return { ...result, busy: (busy * 1000) / ORBIT_MS }
+}
+
+test('a 10 s orbit with the labels and the slope keeps drawing (SC-005)', async ({
+  page,
+}, info) => {
+  test.skip(
+    !process.env.UBAC_E2E_MEASURE && !process.env.UBAC_E2E_REAL,
+    'Slow measurement: set UBAC_E2E_MEASURE=1 (see validation.md).',
+  )
+  test.setTimeout(420_000)
+  const mobile = info.project.name === 'mobile'
+  await page.setViewportSize(mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 })
+  if (mobile) {
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 })
+  }
+  // The first orbit pays for shader compiles and cold caches, whichever variant it is: it is run
+  // and dropped. The two variants then alternate, so that what is left over from the one before
+  // does not fall on the same variant twice.
+  await orbit(page, true)
+  const without = [await orbit(page, false)]
+  const withLabels = [await orbit(page, true)]
+  without.push(await orbit(page, false))
+  withLabels.push(await orbit(page, true))
+  const mean = (runs: OrbitResult[], pick: (r: OrbitResult) => number) =>
+    runs.reduce((sum, r) => sum + pick(r), 0) / runs.length
+  const line = (name: string, runs: OrbitResult[]) =>
+    `${name} (mean of ${runs.length} orbits): ${mean(runs, (r) => r.frames).toFixed(0)} frames, ` +
+    `median ${mean(runs, (r) => r.median).toFixed(1)} ms, p95 ${mean(runs, (r) => r.p95).toFixed(1)} ms, ` +
+    `${runs.reduce((sum, r) => sum + r.longTasks, 0)} long tasks after 2 s, ` +
+    `longest ${Math.max(...runs.map((r) => r.longestTask)).toFixed(0)} ms, ` +
+    `render median ${mean(runs, (r) => r.renderMedian).toFixed(1)} ms, ` +
+    `render p95 ${mean(runs, (r) => r.renderP95).toFixed(1)} ms, ` +
+    `main thread busy ${(mean(runs, (r) => r.busy) * 100).toFixed(0)} %`
+  const report =
+    `${info.project.name}${mobile ? ' (CPU 4x)' : ''} orbit: ${line('without labels', without)}; ` +
+    `${line('with labels', withLabels)}; difference: ` +
+    `frame p95 ${(mean(withLabels, (r) => r.p95) - mean(without, (r) => r.p95)).toFixed(1)} ms, ` +
+    `render median ${(mean(withLabels, (r) => r.renderMedian) - mean(without, (r) => r.renderMedian)).toFixed(1)} ms, ` +
+    `render p95 ${(mean(withLabels, (r) => r.renderP95) - mean(without, (r) => r.renderP95)).toFixed(1)} ms`
+  info.annotations.push({ type: 'perf', description: report })
+  console.info(`ORBIT ${report}`)
+  // Software rendering is slow: the orbit only has to keep drawing, in both variants.
+  for (const run of [...without, ...withLabels]) expect(run.frames).toBeGreaterThan(3)
 })
