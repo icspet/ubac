@@ -1334,3 +1334,76 @@ capa és una ajuda de lectura: no diu que cap pendent sigui segur ni que sigui p
   (vegeu T010).
 - Només Catalunya (l'ICGC no cobreix la resta dels Pirineus ni els Alps).
 - 53 punts no donen un interval de confiança per a una taxa de fallada: 5 de 53 és el que s'ha mesurat.
+
+---
+
+# Targeta #128: els 5 punts que fallen de T018, z14 i vores suaus
+
+Executat el 2026-12-21 amb `pnpm --filter @ubac/web exec vitest run --config vitest.validation.config.ts misses --silent=false` (els 5 punts) i `... z14.validation --silent=false` (z13 contra z14 sobre els 53 punts i la mida de z14). Scripts: `apps/web/validation/misses.validation.ts` i `z14.validation.ts`. Cal xarxa i els arxius construïts a `UBAC_SLOPE_DIR`.
+
+## Veredicte
+
+**SC-002 no passa, i #9 es queda obert.** Els cinc fallen per la mida de la finestra de càlcul sobre terreny trencat, no per una dada, una alineació, una vora o un codi vells. z14 no ho arregla: amb z14 també fallen 5 de 53 punts (un de nou, Pedraforca 42.23878, 1.70103, i Montsent passa), i costaria uns 400 MB més als Pirineus, per sobre del límit de 200 MB per regió. No s'ha construït cap arxiu z14. Les vores suaus es descarten: MapLibre 6.23 no pot dibuixar-les sense codi propi i suavitzar fa més petita una cara dreta (vegeu sota).
+
+## Les cinc hipòtesis, punt per punt
+
+| Hipòtesi | Resultat |
+| --- | --- |
+| Font de Mapterhorn sota el punt | Els cinc són a `es2a`: MDT02 del CNIG, 2 m, segona cobertura 2015-2021 (`access_year` 2025). Hi ha també `es5a`, `es5c` (5 m) i `glo30` (30 m), però la més fina guanya. No és un problema de font gruixuda: la dada de Mapterhorn és més fina que la de l'ICGC (5 m). |
+| Alineació de la graella z13 contra l'ICGC | Cap desplaçament. Sobre una finestra de 31x31 píxels z13 al voltant del punt, el desplaçament de la superfície ICGC que minimitza l'error d'altitud és (0, 0) en quatre punts (RMS 0,5 a 1,1 m) i 3,5 m en un eix a Pedraforca (RMS 9,0 m amb i sense el desplaçament). |
+| Vores de tessel·la | Cap. Distància a la vora de la tessel·la: 175, 107, 45, 25 i 13 píxels; el més proper (Besiberri Sud, 13 px) hi té veïnes llegides, i la seva classe és la que dóna el codi actual. |
+| Construcció vella | Cap. Es recalcula la classe de cada píxel amb el codi actual i les mateixes dades de Mapterhorn: coincideix amb la de l'arxiu en els cinc (classes 2, 4, 4, 0 i 4). El hash de codi del manifest és antic però el codi que compta no ha canviat. |
+
+## Què passa de debò
+
+Es calcula el pendent de la superfície ICGC sobre la graella z13 (píxels de 7 m, finestra de Horn de 21 m) en comptes de la seva de 5 m (finestra de 15 m). Amb la mateixa dada de l'ICGC:
+
+| Punt | ICGC 5 m (referència) | ICGC a la graella z13 | Mapterhorn z13 | ICGC a la graella z14 | Mapterhorn z14 |
+| --- | --- | --- | --- | --- | --- |
+| Comaloforno | 27,0 | 37,4 | 35,7 | 33,3 | 33,2 |
+| Pedraforca | 38,0 | 59,2 | 64,9 | 57,4 | 63,8 |
+| Besiberri Sud | 39,2 | 46,8 | 48,2 | 46,1 | 51,5 |
+| Montsent de Pallars | 35,0 | 26,5 | 28,3 | 31,5 | 34,4 |
+| Tuc de Colomers | 41,3 | 43,9 | 45,2 | 42,1 | 45,3 |
+
+Una mateixa superfície dona 27 o 37 graus segons la finestra, perquè els cinc punts són al costat d'un canvi de pendent (cinglera, canal, cresta): el valor depèn de quina cel·la quedi a cada banda de la finestra. Mapterhorn z13 s'acosta a l'ICGC remostrejat a z13 (diferències d'1,4 a 5,7 graus) i no a l'ICGC de 5 m (de 1,4 a 26,9). Pedraforca és, a més, un cas de dades: l'altitud difereix 7 m i l'RMS és de 9 m, i fins i tot l'ICGC remostrejat dona 59 graus contra 38 a 5 m. La causa és la mida de la finestra i, a Pedraforca, també el vol; no és un error d'Ubac que es pugui arreglar sense canviar l'escala de 5 m que l'Alex va triar a T011.
+
+## z13 contra z14 (53 punts de T018, tots amb font de 2 m)
+
+Error absolut mitjà en graus contra l'ICGC de 5 m, i punts que la classe de la tessel·la posa per sota de la de l'ICGC:
+
+| Franja ICGC | Punts | Error z13 | Error z14 | Per sota z13 | Per sota z14 |
+| --- | --- | --- | --- | --- | --- |
+| <30 | 28 | 1,9 | 1,5 | 0 | 0 |
+| 30-35 | 9 | 2,2 | 0,8 | 2 | 0 |
+| 35-40 | 9 | 5,0 | 5,8 | 2 | 0 |
+| 40-45 | 4 | 2,4 | 3,5 | 1 | 2 |
+| >=45 | 3 | 2,7 | 1,6 | 1 | 1 |
+
+Punts fora de 3 graus: 5 a z13 i 5 a z14 (z14 arregla Montsent, deixa Comaloforno a 3,0 que no és "menys de 3", i fa fallar Pedraforca 42.23878, 1.70103 amb 3,8). z14 millora les franges baixes, empitjora la 40-45 i la 35-40 en error mitjà, i deixa dos punts per sota de la classe a la franja 40-45, la direcció que importa (constitució I). Són pocs punts per franja (3 a 28), així que és un senyal i no una taxa.
+
+## Mida de z14 (regla de l'Alex: només on la font és de 2 m o més fina)
+
+Mostra de 22 tessel·les z13 amb font de 2 m o més fina, les dels punts de T018: les 4 filles z14 pesen 3,88 vegades la tessel·la z13 (de 3,4 a 4,3; 773 KB contra 3,0 MB). Aplicat als bytes z13 amb font fina de cada arxiu construït (3.404 de 4.096 tessel·les a `6-31-23` i 6.856 de 8.192 a `6-32-23`, el 97 % dels bytes):
+
+| Arxiu | Mida ara | z14 afegiria | Total | Dins de 200 MB |
+| --- | --- | --- | --- | --- |
+| `slope-6-31-23` | 50 MB | uns 130 MB (13.616 tessel·les) | uns 180 MB | sí |
+| `slope-6-32-23` | 107 MB | uns 272 MB (27.424 tessel·les) | uns 380 MB | no |
+| Pirineus (els dos) | 160 MB | uns 400 MB | uns 560 MB | no |
+
+La mostra és de zones amb punts de control (cares dretes) i per tant puja la ràtio; les tessel·les planes pesen poc i es desen una vegada, de manera que és un límit superior. Fins i tot amb la meitat de la ràtio, `6-32-23` seria uns 240 MB. A més, una tessel·la z14 absent a MapLibre no cau a la mare z13: caldria escriure també les filles z14 on la font és gruixuda (sobremostrejades) o un camí de lectura propi al client. CPU: uns 0,8 s per tessel·la z13 de filles (inclou la lectura de la xarxa); unes 27.400 filles a `6-32-23`: més de 90 minuts, i uns 4,3 GB de baixada més. Els Alps (`6-33-22` ja pesa 343 MB) no s'han mesurat: només els Pirineus decideixen.
+
+**No s'ha construït l'arxiu z14.** Per la regla de l'Alex (parar i preguntar si un arxiu passa de 200 MB), queda per a la seva decisió.
+
+## Vores suaus (FR-002, FR-012)
+
+Es manté la classe a les tessel·les; la spec no canvia. Les dues condicions de l'Alex fallen:
+
+1. **MapLibre no ho dibuixa sense codi propi.** MapLibre 6.23 només té `raster-resampling` (linear o nearest) i brillantor, contrast, matís i saturació: no hi ha `raster-color` ni una paleta aplicada després de la interpolació. Posar el llindar sobre graus interpolats demana una capa WebGL personalitzada o repintar cada tessel·la a un canvas amb la CPU.
+2. **Suavitzar fa més petita una cara dreta.** Prova a `packages/map-engine/src/slope/smooth-edge.test.ts`: un píxel sol de 47 graus entre 20 graus conserva menys del 10 % de la seva àrea per sobre de 45 després d'interpolar de manera bilineal, i una cresta d'un píxel d'amplada, menys del 20 %. Amb la classe, les dues cares es pinten senceres. El llindar no es pot rebaixar per compensar-ho sense saber els veïns, i dilatar el màxim als veïns infla la cara en l'altra direcció.
+
+## Què cal decidir
+
+- z14 passa de 200 MB als Pirineus (uns 560 MB) i no arregla SC-002. Opcions: quedar-se a z13; z14 només a `6-31-23` (uns 180 MB), que deixa una regió a z13 i l'altra a z14; o apujar el límit i construir z14 (cal, a més, la solució per a la zona gruixuda). No s'ha apujat cap pressupost.
+- SC-002 literal ("tots els punts") no passa amb z13 ni z14: els cinc fallen per la finestra de càlcul. Si es vol un criteri per proporció o per finestra, s'ha d'escriure a la spec abans de mirar-ho una altra vegada. #9 es queda obert.
