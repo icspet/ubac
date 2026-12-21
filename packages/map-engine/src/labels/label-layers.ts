@@ -184,7 +184,7 @@ function peakLayer(region: MuntanyaRegion): SymbolLayerSpecification {
       // on every frame, 12 % of the drawing time near Aneto (#179).
       'text-anchor': 'top',
       // Shrinks with the zoom as `text-padding` does, so the gap under the triangle stays the one
-      // the variable anchor drew.
+      // the variable anchor drew: about 0.61 + padding / text size. Change the three together.
       'text-radial-offset': ['interpolate', ['linear'], ['zoom'], 9, 1.025, 12, 0.825],
       'text-padding': ['interpolate', ['linear'], ['zoom'], 9, 6, 12, 3],
       // Always upright to the screen, whatever the pitch and bearing (FR-002).
