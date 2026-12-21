@@ -1,0 +1,20 @@
+import { mkdirSync } from 'node:fs'
+import { chromium } from '@playwright/test'
+const [out, ...jobs] = process.argv.slice(2)
+mkdirSync(out, { recursive: true })
+const b = await chromium.launch({ channel: 'chromium', args: ['--enable-gpu'] })
+const ctx = await b.newContext({ viewport: { width: 1200, height: 750 }, deviceScaleFactor: 1.5 })
+await Promise.all(jobs.map(async (job) => {
+  const page = await ctx.newPage()
+  page.on('console', (m) => m.type() === 'error' && console.log(job, m.text().slice(0, 200)))
+  page.on('pageerror', (e) => console.log(job, e.message))
+  await page.goto(`http://localhost:5175/proto/detail.html?bare&${job}`)
+  const t0 = Date.now()
+  await page.waitForFunction(() => window.map?.loaded() && window.stats.tiles > 0, undefined, { timeout: 70000 }).catch(() => console.log(job, 'NOT LOADED'))
+  await page.waitForTimeout(600)
+  await page.waitForFunction(() => window.map?.loaded(), undefined, { timeout: 20000 }).catch(() => {})
+  const s = await page.evaluate(() => { const p = [...window.stats.paint].sort((a, b) => a - b); return { MB: +(window.stats.bytes / 1e6).toFixed(1), tiles: window.stats.tiles, dem: window.stats.dem, paint: Math.round(p[p.length >> 1] ?? 0) } })
+  await page.screenshot({ path: `${out}/${job.replace(/[^a-z0-9]+/gi, '-')}.jpg`, type: 'jpeg', quality: 82 })
+  console.log(job, JSON.stringify(s), `${Date.now() - t0} ms`)
+}))
+await b.close()
