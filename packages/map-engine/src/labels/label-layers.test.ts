@@ -119,6 +119,22 @@ describe('label layers: structure', () => {
     }
   })
 
+  it('hides far place names in a pitched view, never peaks (T013)', () => {
+    for (const id of Object.values(PLACE_LAYERS)) {
+      expect(JSON.stringify(byId(id).filter)).toContain('distance-from-camera')
+    }
+    for (const id of Object.values(PEAK_LAYERS)) {
+      expect(JSON.stringify(byId(id).filter)).not.toContain('distance-from-camera')
+    }
+  })
+
+  it('keeps big cities alone below z7 and big villages alone below z11 in a flat view', () => {
+    expect(JSON.stringify(byId(PLACE_LAYERS.city).filter)).toContain('"min_zoom"')
+    const village = JSON.stringify(byId(PLACE_LAYERS.village).filter)
+    expect(village).toContain('"population_rank"')
+    expect(village).toContain('["pitch"]')
+  })
+
   it('draws lines thin and tracks dashed (FR-007)', () => {
     const tracks = byId('basemap-tracks')
     expect(get(tracks, 'paint', 'line-dasharray')).toBeDefined()

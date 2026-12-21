@@ -379,3 +379,18 @@ SC-007, etiquetes col·locades darrere d'una carena i dibuixades per sobre:
 | Pica d'Estats des de l'est | 5 pobles i la serralada "Pyrénées" | la serralada "Pyrénées" |
 
 Cap cim. Amb `SC007_ENFORCED` la prova ara falla si un cim surt per sobre d'una carena.
+
+### Pobles a z10 (T014, 2026-12-21)
+
+Amb els arxius de la T014 i tots els pobles a z10, els Pirineus feien 60 etiquetes a z10,5 (36 pobles) per a un
+límit de 35. L'Alex tria que a z10, en vista plana, només surtin els pobles amb `population_rank` 4 de Protomaps
+(51 de 910 a la zona central dels Pirineus); en vista inclinada, tots. Després, a 1440 x 900:
+
+| Vista | Etiquetes | Límit |
+| --- | --- | --- |
+| Pirineus z10,5 | 36 (20 cims, 12 pobles, 4 viles) | 35 |
+| Pirineus z10,9 | 31 | 35 |
+| Cerler z10,5 | 29 | 35 |
+| Chamonix z10,5 | **43** (25 cims, 15 pobles, 3 viles) | 35 |
+| Chamonix z10,9 | 26 | 35 |
+| z10,95 sobre 41,998 N 0,744 E amb pitch 70 | 52 (27 pobles) | 70 |

@@ -21,6 +21,14 @@ export const PLACE_MIN_ZOOM = {
 export const MAJOR_CITY = { untilZoom: 7, maxMinZoom: 5 } as const
 
 /**
+ * Below `untilZoom`, a village shows only when its Protomaps `population_rank` (1 to 4 in the
+ * Pyrenees, higher is bigger) is `minRank` or more. With every village at z10 the Pyrenees showed
+ * 60 labels at z10.5 for a limit of 35 (Alex, T014, 2026-12-21). A pitched view (from
+ * `PITCHED_FROM`) keeps every village, as Alex wants names far away there.
+ */
+export const MAJOR_VILLAGE = { untilZoom: 11, minRank: 4 } as const
+
+/**
  * The farthest a place name shows from the camera, as MapLibre's `distance-from-camera` (1 at the
  * centre of the map, more towards the horizon of a pitched map). Past it, village names in the
  * plain filled a pitched view and were drawn over the ridges in front of them (SC-007). Peaks

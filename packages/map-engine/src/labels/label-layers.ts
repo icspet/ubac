@@ -20,9 +20,11 @@ import {
 import {
   BASEMAP_MIN_ZOOM,
   MAJOR_CITY,
+  MAJOR_VILLAGE,
   MOUNTAIN_MIN_ZOOM,
   type MountainClass,
   PEAK_MIN_ZOOM,
+  PITCHED_FROM,
   PLACE_MAX_CAMERA_DISTANCE,
   PLACE_MIN_ZOOM,
 } from './zoom-bands'
@@ -122,6 +124,14 @@ const MAJOR_CITY_ONLY: ExpressionSpecification = [
   ['<=', ['coalesce', ['get', 'min_zoom'], 99], MAJOR_CITY.maxMinZoom],
 ]
 
+/** Below `MAJOR_VILLAGE.untilZoom`, only the villages with the most people, in a flat view. */
+const MAJOR_VILLAGE_ONLY: ExpressionSpecification = [
+  'any',
+  ['>=', ['zoom'], MAJOR_VILLAGE.untilZoom],
+  ['>=', ['pitch'], PITCHED_FROM],
+  ['>=', ['coalesce', ['get', 'population_rank'], 0], MAJOR_VILLAGE.minRank],
+]
+
 function placeLayer(kind: keyof typeof PLACE_LAYERS, size: number): SymbolLayerSpecification {
   return {
     id: PLACE_LAYERS[kind],
@@ -135,6 +145,7 @@ function placeLayer(kind: keyof typeof PLACE_LAYERS, size: number): SymbolLayerS
       ['==', ['get', 'kind_detail'], kind],
       NEAR_CAMERA,
       ...(kind === 'city' ? [MAJOR_CITY_ONLY] : []),
+      ...(kind === 'village' ? [MAJOR_VILLAGE_ONLY] : []),
     ],
     layout: {
       'text-field': ['get', 'name'],

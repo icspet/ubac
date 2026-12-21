@@ -101,8 +101,8 @@ Definicions. **Zoom**: la zoom del mapa de MapLibre amb tessel·les de 512 px, c
   | z5 a z6 | Les ciutats grans (les que Protomaps ja mostra a z5). Cap cim. |
   | z7 a z8 | El de sobre, més la resta de ciutats i les viles (z8). Cap cim. |
   | z9 | El de sobre, més serralades. Cap cim. |
-  | z10 | El de sobre, més els cims més alts o prominents de la vista i els pobles. |
-  | z11 a z12 | El de sobre, més la majoria de cims amb nom i cota, glaceres, valls, refugis i estacions d'esquí. |
+  | z10 | El de sobre, més els cims més alts o prominents de la vista i els pobles més grans (`population_rank` 4 de Protomaps); en una vista inclinada, tots els pobles. |
+  | z11 a z12 | El de sobre, més la resta de pobles i la majoria de cims amb nom i cota, glaceres, valls, refugis i estacions d'esquí. |
   | z13 i més | El de sobre, més cims menors, colls i ports, alps i paratges, llogarets, remuntadors, pistes d'esquí i pistes forestals. |
 
   En una vista inclinada, els noms de lloc (ciutats, viles, pobles, llogarets i paratges) s'amaguen quan són a més de 3 vegades la distància entre la càmera i el centre del mapa. Els cims no.
