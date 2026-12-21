@@ -26,7 +26,8 @@ Cuts the Protomaps daily build to the boxes of the regions (default: all of them
 keeps only the layers the style draws (${BASEMAP_LAYERS.join(', ')}), and writes basemap.pmtiles
 and basemap-manifest.json in UBAC_BASEMAP_DIR (default: ~/ubac-data/basemap). --restrip skips
 the download and strips the basemap.pmtiles already there. Needs the pmtiles CLI
-(https://github.com/protomaps/go-pmtiles) on the PATH, or in PMTILES_BIN. The app never reads build.protomaps.com; it reads the archive.`
+(https://github.com/protomaps/go-pmtiles) on the PATH, or in PMTILES_BIN. The app never reads
+build.protomaps.com; it reads the archive.`
 
 async function sha256(path: string): Promise<string> {
   const hash = createHash('sha256')
@@ -113,9 +114,10 @@ async function main() {
   rmSync(final, { force: true })
   renameSync(join(work, 'stripped.pmtiles'), final)
   if (!values.restrip) rmSync(building, { force: true })
+  const seconds = Math.round((Date.now() - started) / 1000)
   console.log(
     `Kept ${BASEMAP_LAYERS.join(', ')}: ${stripped.tilesOut} of ${stripped.tilesIn} tiles, ` +
-      `${stripped.bytesIn} to ${stripped.bytesOut} bytes in ${Math.round((Date.now() - started) / 1000)} s`,
+      `${stripped.bytesIn} to ${stripped.bytesOut} bytes in ${seconds} s`,
   )
   const pmtilesVersion = values.restrip
     ? null
