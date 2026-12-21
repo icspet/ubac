@@ -146,14 +146,14 @@ test.describe('labels', () => {
     expect(await expectPeak(page, 'Dufourspitze')).toBe('4634 m')
   })
 
-  test('shows no peak at z8 or below, and some from z9 (SC-004)', async ({ page }) => {
+  test('shows no peak at z9 or below, and some from z10 (SC-004, T013)', async ({ page }) => {
     test.setTimeout(120_000)
     await isolateLabels(page)
-    await view(page, ANETO, 9.2)
+    await view(page, ANETO, 10.2)
     await expect
       .poll(async () => (await placedPeaks(page)).length, { timeout: 60_000 })
       .toBeGreaterThan(0)
-    for (const zoom of [8.9, 8, 6, 5]) {
+    for (const zoom of [9.9, 9, 8, 6, 5]) {
       await view(page, ANETO, zoom)
       expect(await placedPeaks(page), `z${zoom}`).toEqual([])
     }
