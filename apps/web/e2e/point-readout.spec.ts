@@ -89,7 +89,7 @@ test.describe('point readout', () => {
     await expect(readout).toBeVisible({ timeout: 45_000 })
     const elevation = readout.locator('dd').nth(0)
     const slope = readout.locator('dd').nth(1)
-    await expect(elevation).toHaveText(/^[\d,]+ m$/)
+    await expect(elevation).toHaveText(/^\d+ m$/)
     await expect(slope).toHaveText(/^\d+\.\d°$/)
     const metres = Number((await elevation.innerText()).replace(/[^\d]/g, ''))
     expect(metres).toBeGreaterThan(3250)
@@ -190,7 +190,7 @@ test.describe('point readout', () => {
     // One persistent live region receives the text.
     const live = page.locator('[data-readout-status]')
     await expect(live).toHaveAttribute('role', 'status')
-    await expect(live).toHaveText(/^Elevation [\d,]+ m\. Slope \d+\.\d°\.$/)
+    await expect(live).toHaveText(/^Elevation \d+ m\. Slope \d+\.\d°\.$/)
 
     // Escape closes it, clears the announcement and hands focus back to the map.
     await page.keyboard.press('Escape')

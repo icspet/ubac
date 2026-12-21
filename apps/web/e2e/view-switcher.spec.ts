@@ -184,6 +184,27 @@ test.describe('view switcher', () => {
     await expect.poll(() => centre('.segmented__highlight')).toBe(label)
   })
 
+  test('stops highlighting the view once the user moves away, and marks it again on a new pick', async ({
+    page,
+  }) => {
+    await page.locator('[data-map-ready]').waitFor()
+    const europe = page.getByRole('radio', { name: 'Europe' })
+    await page.locator('canvas.maplibregl-canvas').press('ArrowRight')
+    await expect(page.locator('.segmented input:checked')).toHaveCount(0)
+    await expect(page.locator('.segmented__highlight')).toBeHidden()
+    // Nothing checked: the group is still reached and used from the keyboard.
+    await europe.focus()
+    await page.keyboard.press('Space')
+    await expect(europe).toBeChecked()
+    await expect(page.locator('.segmented__highlight')).toBeVisible()
+  })
+
+  test('marks no view on a deep link somewhere else', async ({ page }) => {
+    await page.goto('/#10/42.6/1.5')
+    await page.locator('[data-map-ready]').waitFor()
+    await expect(page.locator('.segmented input:checked')).toHaveCount(0)
+  })
+
   test('screen readers still get one radio group named Area', async ({ page }) => {
     await expect(page.getByRole('group', { name: 'Area' })).toMatchAriaSnapshot(`
       - group "Area":

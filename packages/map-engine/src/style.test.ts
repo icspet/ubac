@@ -34,6 +34,14 @@ describe('baseStyle', () => {
     expect(src.url).toBe('pmtiles://https://example.test/dem.pmtiles')
   })
 
+  it('shades with the standard method, so shadowed slopes do not turn black (#153)', () => {
+    const layer = baseStyle().layers.find((l) => l.id === 'hillshade')
+    expect(layer?.paint).toMatchObject({
+      'hillshade-method': 'standard',
+      'hillshade-exaggeration': 0.35,
+    })
+  })
+
   it('draws the labels above the slope layer', () => {
     const ids = baseStyle().layers.map((l) => l.id)
     expect(ids.indexOf('slope')).toBeGreaterThan(ids.indexOf('hillshade'))

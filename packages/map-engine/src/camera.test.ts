@@ -6,6 +6,7 @@ import {
   compassRotation,
   MAP_MIN_ZOOM,
   views,
+  sameCamera,
 } from './camera'
 import type { SearchResult } from './geocode/types'
 
@@ -147,5 +148,20 @@ describe('compassLabel', () => {
     expect(compassLabel(-18)).toBe('Reset bearing to north, bearing 342°')
     expect(compassLabel(-180)).toBe('Reset bearing to north, bearing 180°')
     expect(compassLabel(359.6)).toBe('Reset bearing to north, bearing 0°')
+  })
+})
+
+describe('sameCamera', () => {
+  const camera = { lng: 1.55, lat: 42.62, zoom: 11.6, pitch: 62, bearing: -18 }
+
+  it('takes rounding as the same place', () => {
+    expect(sameCamera(camera, { ...camera, lng: 1.550001, zoom: 11.601, bearing: 342 })).toBe(true)
+  })
+
+  it('sees a pan, a zoom, a tilt and a turn', () => {
+    expect(sameCamera(camera, { ...camera, lng: 1.56 })).toBe(false)
+    expect(sameCamera(camera, { ...camera, zoom: 11 })).toBe(false)
+    expect(sameCamera(camera, { ...camera, pitch: 40 })).toBe(false)
+    expect(sameCamera(camera, { ...camera, bearing: 0 })).toBe(false)
   })
 })

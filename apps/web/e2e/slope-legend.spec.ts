@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import { expect, type Page, test } from '@playwright/test'
 import { isMissingArchive, realErrors } from './known-errors'
-import { ANETO_COARSE, ANETO_VIEW, mockMapterhorn } from './mapterhorn-mock'
+import { ANETO_COARSE, ANETO_COVERAGE, ANETO_VIEW, mockMapterhorn } from './mapterhorn-mock'
 
 // T016 and T017: the legend says which elevation data the view stands on, how fine it is, and
 // what the colours do and do not mean. The Mapterhorn coverage tiles and attribution.json are
@@ -9,6 +9,12 @@ import { ANETO_COARSE, ANETO_VIEW, mockMapterhorn } from './mapterhorn-mock'
 
 const legend = (page: Page) => page.getByRole('region', { name: 'Slope legend' })
 const attribution = (page: Page) => page.locator('.maplibregl-ctrl-attrib')
+
+/** Opens the legend where it starts collapsed (a phone). */
+async function expand(page: Page) {
+  const button = legend(page).getByRole('button', { name: 'Details' })
+  if (await button.isVisible()) await button.click()
+}
 
 function watch(page: Page) {
   const problems: string[] = []
@@ -69,22 +75,59 @@ test.describe('legend source and notes', () => {
     await expect(legend(page)).not.toContainText(steepest)
   })
 
-  test('warns about coarse data where only the 30 m model exists', async ({ page }) => {
-    await mockMapterhorn(page, { tiles: [ANETO_COARSE] })
-    await open(page, ANETO_VIEW, 16)
-    await expect(legend(page)).toContainText('Slope from COPERNICUS GLO-30, 30 m')
-    await expect(legend(page)).toContainText(
-      'Short steep faces can read flatter where the data is coarse.',
-    )
-  })
+  const SHORT_FACES = 'Short steep faces can read flatter than they are.'
 
-  test('does not warn about coarse data where the source is finer than the 7 m cells', async ({
-    page,
-  }) => {
+  // FR-012, changed 2026-12-21: card #128 measured the flattening on 2 m sources too.
+  for (const [name, tiles] of [
+    ['a 2 m source', [ANETO_COVERAGE]],
+    ['the 30 m model', [ANETO_COARSE]],
+  ] as const) {
+    test(`says short steep faces can read flatter, with ${name}`, async ({ page }) => {
+      await mockMapterhorn(page, { tiles: [...tiles] })
+      await open(page, ANETO_VIEW, 16)
+      await expand(page)
+      await expect(legend(page)).toContainText('Slope from')
+      await expect(legend(page)).toContainText(SHORT_FACES)
+    })
+  }
+
+  test('links the avalanche bulletins of the European warning services', async ({ page }) => {
     await mockMapterhorn(page)
     await open(page, ANETO_VIEW, 16)
-    await expect(legend(page)).toContainText('Slope from')
-    await expect(legend(page)).not.toContainText('can read flatter')
+    // Not opened: on a phone the link is reachable with the legend collapsed.
+    const link = legend(page).getByRole('link', { name: 'Avalanche bulletins' })
+    await expect(link).toBeVisible()
+    await expect(link).toHaveAttribute('href', 'https://www.avalanches.org/')
+  })
+
+  test('collapses on a phone to the classes, the warning and the link', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'the desktop legend is always open')
+    await mockMapterhorn(page)
+    await open(page, ANETO_VIEW, 16)
+    for (const label of ['30–35°', '35–40°', '40–45°', '45° and over']) {
+      await expect(legend(page).getByText(label, { exact: true })).toBeVisible()
+    }
+    await expect(legend(page).getByText('Slope is not avalanche danger.')).toBeVisible()
+    await expect(legend(page).getByText(SHORT_FACES)).toBeHidden()
+    const button = legend(page).getByRole('button', { name: 'Details' })
+    await expect(button).toHaveAttribute('aria-expanded', 'false')
+    const box = await button.boundingBox()
+    expect(box?.height).toBeGreaterThanOrEqual(48)
+    expect(box?.width).toBeGreaterThanOrEqual(48)
+    await button.click()
+    await expect(button).toHaveAttribute('aria-expanded', 'true')
+    await expect(legend(page).getByText(SHORT_FACES)).toBeVisible()
+    await expect(legend(page)).toContainText('Elevation data: Mapterhorn.')
+  })
+
+  test('keeps the coverage status on screen while collapsed', async ({ page }) => {
+    await mockMapterhorn(page)
+    await open(page, ANETO_VIEW, 8)
+    await expect(legend(page).getByRole('status')).toHaveText('Zoom in to see slope')
+    await expect(legend(page).getByRole('status')).toBeVisible()
   })
 
   test('says Source unknown, with the coarse warning, when attribution.json fails, and the layer still shows', async ({
