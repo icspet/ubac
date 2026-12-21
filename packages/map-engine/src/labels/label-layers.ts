@@ -180,9 +180,10 @@ function peakLayer(region: MuntanyaRegion): SymbolLayerSpecification {
       'text-size': PEAK_NAME_SIZE,
       'text-line-height': 1.15,
       'text-max-width': 9,
-      'text-variable-anchor': ['top'],
-      'text-radial-offset': 0.65,
-      'text-justify': 'auto',
+      // Not `text-variable-anchor`: even with one anchor, MapLibre then moves every name on the CPU
+      // on every frame, 12 % of the drawing time near Aneto (#179).
+      'text-anchor': 'top',
+      'text-radial-offset': 0.85,
       'text-padding': ['interpolate', ['linear'], ['zoom'], 9, 6, 12, 3],
       // Always upright to the screen, whatever the pitch and bearing (FR-002).
       'text-pitch-alignment': 'viewport',
