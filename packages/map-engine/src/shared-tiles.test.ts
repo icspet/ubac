@@ -91,6 +91,23 @@ describe('shareTiles', () => {
     await expect(Promise.all([again, joined])).resolves.toHaveLength(2)
   })
 
+  it('does not keep the tile of a read that was given up', async () => {
+    const { calls, load } = manual()
+    const get = shareTiles(load, 1000)
+    const only = new AbortController()
+    const left = get('a', only.signal)
+    only.abort()
+    await expect(left).rejects.toThrow(/abort/i)
+    const again = get('a', signal())
+    calls[1]?.resolve(tile(10, 2))
+    await again
+    // The first read did not notice the abort and answers late, with an older tile.
+    calls[0]?.resolve(tile(10, 1))
+    await new Promise((resolve) => setTimeout(resolve))
+    expect((await get('a', signal())).data).toEqual(new Uint8Array(10).fill(2))
+    expect(calls).toHaveLength(2)
+  })
+
   it('rejects at once a request that is already aborted, with no read', async () => {
     const load = vi.fn(async () => tile(10))
     await expect(shareTiles(load, 1000)('a', AbortSignal.abort())).rejects.toThrow(/abort/i)
