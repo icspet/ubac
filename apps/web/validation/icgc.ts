@@ -1,4 +1,5 @@
 import { fromUrl } from 'geotiff'
+import { metersPerPixel, tileCentreLatitude } from '../../../packages/map-engine/src/slope'
 
 /**
  * ICGC "Model d'elevacions del terreny de Catalunya, LiDAR 5 m, 2021-2023": GeoTIFF in
@@ -53,6 +54,12 @@ export interface IcgcReading {
   slope5m: number
   /** Horn slope over cells 3 apart (45 m window, 15 m spacing), close to Ubac's pixel size. */
   slope15m: number
+  /**
+   * Horn slope of the ICGC surface on the z13 pixel grid under the point: the 3x3 pixel centres
+   * around the pixel that holds it, sampled bilinearly from the 5 m cells, with the ground size of a
+   * z13 pixel. The same window as the class tiles (card #128).
+   */
+  slopeZ13: number
 }
 
 /** ETRS89 / UTM 31N (EPSG:25831), the grid of the ICGC files. */
@@ -66,7 +73,7 @@ export async function openIcgc() {
     const { e, n } = toUtm31(lat, lon)
     const col = Math.floor((e - (x0 ?? 0)) / ICGC_CELL_M)
     const row = Math.floor(((y0 ?? 0) - n) / ICGC_CELL_M)
-    const reach = 4
+    const reach = 6
     const size = 2 * reach + 1
     const [band] = (await tiff.readRasters({
       window: [col - reach, row - reach, col + reach + 1, row + reach + 1],
@@ -80,7 +87,41 @@ export async function openIcgc() {
     if (all.some((value) => !Number.isFinite(value) || value <= -9000)) {
       throw new Error(`ICGC has no data at ${lat}, ${lon}`)
     }
+    const bilinear = (la: number, lo: number) => {
+      const u = toUtm31(la, lo)
+      const cc = (u.e - (x0 ?? 0)) / ICGC_CELL_M - col + reach - 0.5
+      const rr = ((y0 ?? 0) - u.n) / ICGC_CELL_M - row + reach - 0.5
+      const c0 = Math.floor(cc)
+      const r0 = Math.floor(rr)
+      const tc = cc - c0
+      const tr = rr - r0
+      const v = (dx: number, dy: number) => band[(r0 + dy) * size + c0 + dx] ?? Number.NaN
+      return (
+        v(0, 0) * (1 - tc) * (1 - tr) +
+        v(1, 0) * tc * (1 - tr) +
+        v(0, 1) * (1 - tc) * tr +
+        v(1, 1) * tc * tr
+      )
+    }
+    const n13 = 2 ** 13
+    const fx = ((lon + 180) / 360) * n13
+    const fy = ((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * n13
+    const cx = Math.floor(fx) + (Math.floor((fx % 1) * 512) + 0.5) / 512
+    const cy = Math.floor(fy) + (Math.floor((fy % 1) * 512) + 0.5) / 512
+    const z13grid = [-1, 0, 1].flatMap((dy) =>
+      [-1, 0, 1].map((dx) => {
+        const la =
+          (Math.atan(Math.sinh(Math.PI * (1 - (2 * (cy + dy / 512)) / n13))) * 180) / Math.PI
+        const lo = ((cx + dx / 512) / n13) * 360 - 180
+        return bilinear(la, lo)
+      }),
+    )
+    if (z13grid.some((value) => !Number.isFinite(value) || value <= -9000)) {
+      throw new Error(`ICGC has no data at ${lat}, ${lon}`)
+    }
+    const cell = metersPerPixel(tileCentreLatitude(13, Math.floor(fy)), 13)
     return {
+      slopeZ13: hornSlope(z13grid, cell),
       elevation: at(0, 0),
       slope5m: hornSlope(grid(1), ICGC_CELL_M),
       slope15m: hornSlope(grid(3), 3 * ICGC_CELL_M),

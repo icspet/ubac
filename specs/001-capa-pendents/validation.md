@@ -1343,7 +1343,7 @@ Executat el 2026-12-21 amb `pnpm --filter @ubac/web exec vitest run --config vit
 
 ## Veredicte
 
-**SC-002 no passa, i #9 es queda obert.** Els cinc fallen per la mida de la finestra de càlcul sobre terreny trencat, no per una dada, una alineació, una vora o un codi vells. z14 no ho arregla: amb z14 també fallen 5 de 53 punts (un de nou, Pedraforca 42.23878, 1.70103, i Montsent passa), i costaria uns 400 MB més als Pirineus, per sobre del límit de 200 MB per regió. No s'ha construït cap arxiu z14. Les vores suaus es descarten: MapLibre 6.23 no pot dibuixar-les sense codi propi i suavitzar fa més petita una cara dreta (vegeu sota).
+**SC-002 passa amb el criteri decidit per l'Alex el 2026-12-21: 53 de 53 punts, i T010 (#9) es tanca.** La referència es calcula amb la mateixa finestra de 21 m que Ubac. Amb la finestra de 15 m que es feia servir fins ara, fallen els mateixos 5 punts de T018: la diferència ve de l'escala de la finestra sobre terreny trencat, no d'una dada, una alineació, una vora o un codi vells. **Ens quedem a z13** (z14 no arreglava els 5 punts i passava de 200 MB). Les vores suaus es descarten.
 
 ## Les cinc hipòtesis, punt per punt
 
@@ -1370,7 +1370,7 @@ Una mateixa superfície dona 27 o 37 graus segons la finestra, perquè els cinc 
 
 ## z13 contra z14 (53 punts de T018, tots amb font de 2 m)
 
-Error absolut mitjà en graus contra l'ICGC de 5 m, i punts que la classe de la tessel·la posa per sota de la de l'ICGC:
+Referència de la finestra de 15 m, la que hi havia quan es va decidir. Error absolut mitjà en graus contra l'ICGC de 5 m, i punts que la classe de la tessel·la posa per sota de la de l'ICGC:
 
 | Franja ICGC | Punts | Error z13 | Error z14 | Per sota z13 | Per sota z14 |
 | --- | --- | --- | --- | --- | --- |
@@ -1394,7 +1394,7 @@ Mostra de 22 tessel·les z13 amb font de 2 m o més fina, les dels punts de T018
 
 La mostra és de zones amb punts de control (cares dretes) i per tant puja la ràtio; les tessel·les planes pesen poc i es desen una vegada, de manera que és un límit superior. Fins i tot amb la meitat de la ràtio, `6-32-23` seria uns 240 MB. A més, una tessel·la z14 absent a MapLibre no cau a la mare z13: caldria escriure també les filles z14 on la font és gruixuda (sobremostrejades) o un camí de lectura propi al client. CPU: uns 0,8 s per tessel·la z13 de filles (inclou la lectura de la xarxa); unes 27.400 filles a `6-32-23`: més de 90 minuts, i uns 4,3 GB de baixada més. Els Alps (`6-33-22` ja pesa 343 MB) no s'han mesurat: només els Pirineus decideixen.
 
-**No s'ha construït l'arxiu z14.** Per la regla de l'Alex (parar i preguntar si un arxiu passa de 200 MB), queda per a la seva decisió.
+**Decisió de l'Alex, 2026-12-21: ens quedem a z13 i no es construeix cap arxiu z14.**
 
 ## Vores suaus (FR-002, FR-012)
 
@@ -1403,7 +1403,93 @@ Es manté la classe a les tessel·les; la spec no canvia. Les dues condicions de
 1. **MapLibre no ho dibuixa sense codi propi.** MapLibre 6.23 només té `raster-resampling` (linear o nearest) i brillantor, contrast, matís i saturació: no hi ha `raster-color` ni una paleta aplicada després de la interpolació. Posar el llindar sobre graus interpolats demana una capa WebGL personalitzada o repintar cada tessel·la a un canvas amb la CPU.
 2. **Suavitzar fa més petita una cara dreta.** Prova a `packages/map-engine/src/slope/smooth-edge.test.ts`: un píxel sol de 47 graus entre 20 graus conserva menys del 10 % de la seva àrea per sobre de 45 després d'interpolar de manera bilineal, i una cresta d'un píxel d'amplada, menys del 20 %. Amb la classe, les dues cares es pinten senceres. El llindar no es pot rebaixar per compensar-ho sense saber els veïns, i dilatar el màxim als veïns infla la cara en l'altra direcció.
 
-## Què cal decidir
+## SC-002 amb la finestra de 21 m
 
-- z14 passa de 200 MB als Pirineus (uns 560 MB) i no arregla SC-002. Opcions: quedar-se a z13; z14 només a `6-31-23` (uns 180 MB), que deixa una regió a z13 i l'altra a z14; o apujar el límit i construir z14 (cal, a més, la solució per a la zona gruixuda). No s'ha apujat cap pressupost.
-- SC-002 literal ("tots els punts") no passa amb z13 ni z14: els cinc fallen per la finestra de càlcul. Si es vol un criteri per proporció o per finestra, s'ha d'escriure a la spec abans de mirar-ho una altra vegada. #9 es queda obert.
+Executat el 2026-12-21 amb `pnpm validate:slope`. Referència: la superfície ICGC LiDAR 5 m remostrejada de manera bilineal als 3x3 centres de píxel z13 al voltant del píxel del punt, pendent de Horn amb la mida de píxel z13. Marge: 3 graus fora de l'interval de la classe de la tessel·la. Mateixos punts, tessel·les i marge que a T018.
+
+| | Finestra de 21 m (criteri) | Finestra de 15 m (anterior) |
+| --- | --- | --- |
+| Punts dins de 3 graus | 53 de 53 | 48 de 53 |
+| Classe exacta | 50 de 53 | 41 de 53 |
+| Classe de la tessel·la per sota de l'ICGC | 0 | 6 |
+| Classe de la tessel·la per sobre | 3 | 6 |
+| Distància més gran a la classe | 1,7 graus | 8,0 graus |
+
+### Per sota de l'ICGC (constitució I)
+
+Amb la finestra de 21 m, cap punt. Amb la de 15 m, sis, dins del marge o no:
+
+| Punt | ICGC 15 m | ICGC 21 m | Tessel·la | Graus fora (15 m) |
+| --- | --- | --- | --- | --- |
+| Besiberri Sud 42.59990, 0.85135 | 31.6 | 27.8 | <30 | 1.6 |
+| Pla de Beret 42.68394, 0.93794 | 41.2 | 39.6 | 35-40 | 1.2 |
+| Tuc de Colomers 42.66110, 1.01055 | 35.8 | 34.8 | 30-35 | 0.8 |
+| Montsent de Pallars 42.67568, 1.25532 | 35.0 | 26.5 | <30 | 5.0 |
+| Comaloforno 42.54995, 0.82519 | 45.4 | 43.6 | 40-45 | 0.4 |
+| Comaloforno 42.56489, 0.82772 | 35.6 | 34.1 | 30-35 | 0.6 |
+
+El cas que més pesa és Montsent de Pallars (42.67568, 1.25532): a 15 m l'ICGC llegeix 35,0 graus i la tessel·la diu menys de 30. A la finestra de 21 m la mateixa superfície ICGC llegeix 26,5. Una cara curta i dreta més petita que la finestra es pot pintar per sota del que és; SC-002 ara mesura Ubac contra la seva escala i no diu res per sota de 21 m.
+
+Pedraforca 42.24123, 1.69883 passa (ICGC 59,2 i tessel·la 45 o més) perquè l'última classe és oberta, no perquè les fonts coincideixin: les superfícies difereixen (RMS 9 m) i Mapterhorn hi llegeix 64,9 graus.
+
+### Tots els punts
+
+| Group | Point | Lat, lon | ICGC 15 m window (deg) | ICGC 21 m window (deg) | Class ICGC | Class tile | Degrees outside tile class | Within 3 deg | Outside with the old 15 m window |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| control | Pla de Beret ski area (Val d’Aran) | 42.70406, 0.93361 | 17.9 | 19.5 | <30 | <30 | 0.0 | yes | 0.0 |
+| control | Besiberri Sud massif (Vall de Boi) | 42.60418, 0.84707 | 32.5 | 32.2 | 30-35 | 30-35 | 0.0 | yes | 0.0 |
+| control | Puigmal (Ripolles) | 42.38453, 2.11863 | 37.9 | 36.6 | 35-40 | 35-40 | 0.0 | yes | 0.0 |
+| control | Pedraforca (Bergueda) | 42.24084, 1.70193 | 43.3 | 43.3 | 40-45 | >=45 | 1.7 | yes | 1.7 |
+| control | Pica d’Estats (Pallars Sobira) | 42.66680, 1.39902 | 49.9 | 50.2 | >=45 | >=45 | 0.0 | yes | 0.0 |
+| random | Pica d’Estats | 42.67329, 1.38143 | 18.6 | 18.3 | <30 | <30 | 0.0 | yes | 0.0 |
+| random | Pica d’Estats | 42.64637, 1.38744 | 18.2 | 22.1 | <30 | <30 | 0.0 | yes | 0.0 |
+| random | Pica d’Estats | 42.65660, 1.39400 | 28.4 | 26.1 | <30 | <30 | 0.0 | yes | 0.0 |
+| random | Pica d’Estats | 42.65342, 1.41065 | 33.0 | 32.5 | 30-35 | 30-35 | 0.0 | yes | 0.0 |
+| random | Pica d’Estats | 42.67048, 1.39166 | 31.1 | 32.9 | 30-35 | 30-35 | 0.0 | yes | 0.0 |
+| random | Pica d’Estats | 42.68120, 1.38312 | 25.4 | 26.6 | <30 | <30 | 0.0 | yes | 0.0 |
+| random | Besiberri Sud | 42.58865, 0.84168 | 33.6 | 33.6 | 30-35 | 30-35 | 0.0 | yes | 0.0 |
+| random | Besiberri Sud | 42.59990, 0.85135 | 31.6 | 27.8 | <30 | <30 | 0.0 | yes | 1.6 |
+| random | Besiberri Sud | 42.62392, 0.85127 | 27.8 | 22.7 | <30 | <30 | 0.0 | yes | 0.0 |
+| random | Besiberri Sud | 42.60529, 0.82979 | 21.0 | 18.1 | <30 | <30 | 0.0 | yes | 0.0 |
+| random | Besiberri Sud | 42.61691, 0.84447 | 39.2 | 46.8 | >=45 | >=45 | 0.0 | yes | 5.8 |
+| random | Besiberri Sud | 42.59203, 0.82901 | 66.6 | 64.4 | >=45 | >=45 | 0.0 | yes | 0.0 |
+| random | Puigmal | 42.37236, 2.14160 | 35.2 | 36.5 | 35-40 | 35-40 | 0.0 | yes | 0.0 |
+| random | Puigmal | 42.36331, 2.11815 | 26.1 | 25.2 | <30 | <30 | 0.0 | yes | 0.0 |
+| random | Puigmal | 42.39441, 2.12827 | 12.8 | 10.9 | <30 | <30 | 0.0 | yes | 0.0 |
+| random | Puigmal | 42.38572, 2.13346 | 27.1 | 27.1 | <30 | <30 | 0.0 | yes | 0.0 |
+| random | Puigmal | 42.38890, 2.14440 | 31.2 | 30.2 | 30-35 | 30-35 | 0.0 | yes | 0.0 |
+| random | Puigmal | 42.38446, 2.09132 | 10.7 | 17.7 | <30 | <30 | 0.0 | yes | 0.0 |
+| random | Pedraforca | 42.23668, 1.72858 | 26.1 | 25.6 | <30 | <30 | 0.0 | yes | 0.0 |
+| random | Pedraforca | 42.22156, 1.68683 | 33.1 | 32.8 | 30-35 | 30-35 | 0.0 | yes | 0.0 |
+| random | Pedraforca | 42.23878, 1.70103 | 43.8 | 39.2 | 35-40 | 40-45 | 0.8 | yes | 0.0 |
+| random | Pedraforca | 42.22129, 1.69673 | 18.3 | 19.0 | <30 | <30 | 0.0 | yes | 0.0 |
+| random | Pedraforca | 42.24123, 1.69883 | 38.0 | 59.2 | >=45 | >=45 | 0.0 | yes | 7.0 |
+| random | Pedraforca | 42.25160, 1.70124 | 33.3 | 33.5 | 30-35 | 30-35 | 0.0 | yes | 0.0 |
+| random | Pla de Beret | 42.69426, 0.92474 | 25.7 | 27.6 | <30 | <30 | 0.0 | yes | 0.0 |
+| random | Pla de Beret | 42.70925, 0.95219 | 7.8 | 10.8 | <30 | <30 | 0.0 | yes | 0.0 |
+| random | Pla de Beret | 42.68394, 0.93794 | 41.2 | 39.6 | 35-40 | 35-40 | 0.0 | yes | 1.2 |
+| random | Pla de Beret | 42.72191, 0.91860 | 15.2 | 14.9 | <30 | <30 | 0.0 | yes | 0.0 |
+| random | Pla de Beret | 42.71158, 0.96171 | 9.3 | 8.8 | <30 | <30 | 0.0 | yes | 0.0 |
+| random | Pla de Beret | 42.71406, 0.91882 | 37.6 | 38.3 | 35-40 | 35-40 | 0.0 | yes | 0.0 |
+| random | Tuc de Colomers | 42.66928, 0.98319 | 6.4 | 7.7 | <30 | <30 | 0.0 | yes | 0.0 |
+| random | Tuc de Colomers | 42.66110, 1.01055 | 35.8 | 34.8 | 30-35 | 30-35 | 0.0 | yes | 0.8 |
+| random | Tuc de Colomers | 42.65693, 0.96289 | 41.3 | 43.9 | 40-45 | >=45 | 1.1 | yes | 3.7 |
+| random | Tuc de Colomers | 42.65491, 0.97230 | 21.5 | 21.6 | <30 | <30 | 0.0 | yes | 0.0 |
+| random | Tuc de Colomers | 42.66050, 0.97949 | 18.8 | 20.8 | <30 | <30 | 0.0 | yes | 0.0 |
+| random | Tuc de Colomers | 42.65503, 0.96771 | 23.1 | 22.6 | <30 | <30 | 0.0 | yes | 0.0 |
+| random | Montsent de Pallars | 42.66910, 1.22093 | 18.4 | 18.7 | <30 | <30 | 0.0 | yes | 0.0 |
+| random | Montsent de Pallars | 42.67568, 1.25532 | 35.0 | 26.5 | <30 | <30 | 0.0 | yes | 5.0 |
+| random | Montsent de Pallars | 42.68560, 1.24567 | 13.6 | 15.7 | <30 | <30 | 0.0 | yes | 0.0 |
+| random | Montsent de Pallars | 42.66544, 1.24639 | 39.1 | 40.5 | 40-45 | 40-45 | 0.0 | yes | 0.9 |
+| random | Montsent de Pallars | 42.65957, 1.22748 | 36.6 | 37.0 | 35-40 | 35-40 | 0.0 | yes | 0.0 |
+| random | Montsent de Pallars | 42.69029, 1.21726 | 27.8 | 27.7 | <30 | <30 | 0.0 | yes | 0.0 |
+| random | Comaloforno | 42.54995, 0.82519 | 45.4 | 43.6 | 40-45 | 40-45 | 0.0 | yes | 0.4 |
+| random | Comaloforno | 42.58708, 0.81479 | 27.0 | 37.4 | 35-40 | 35-40 | 0.0 | yes | 8.0 |
+| random | Comaloforno | 42.58165, 0.80847 | 14.1 | 17.3 | <30 | <30 | 0.0 | yes | 0.0 |
+| random | Comaloforno | 42.56489, 0.82772 | 35.6 | 34.1 | 30-35 | 30-35 | 0.0 | yes | 0.6 |
+| random | Comaloforno | 42.57507, 0.81804 | 0.3 | 0.3 | <30 | <30 | 0.0 | yes | 0.0 |
+| random | Comaloforno | 42.58347, 0.82554 | 21.2 | 22.1 | <30 | <30 | 0.0 | yes | 0.0 |
+
+## Límit de 200 MB per arxiu (SC-010)
+
+Incompliment conegut amb les dades construïdes avui, sense z14: `slope-6-33-22.pmtiles` fa 343 MB i `slope-6-34-22.pmtiles` 278 MB (MB de 1.000.000 bytes). No s'arregla en aquesta targeta; queda com a seguiment per a l'Alex. Els altres cinc arxius són per sota del límit (el més gran, `6-33-23`, 119 MB).
