@@ -1343,7 +1343,7 @@ Executat el 2026-12-21 amb `pnpm --filter @ubac/web exec vitest run --config vit
 
 ## Veredicte
 
-**SC-002 passa amb el criteri decidit per l'Alex el 2026-12-21: 53 de 53 punts, i T010 (#9) es tanca.** La referència es calcula amb la mateixa finestra de 21 m que Ubac. Amb la finestra de 15 m que es feia servir fins ara, fallen els mateixos 5 punts de T018: la diferència ve de l'escala de la finestra sobre terreny trencat, no d'una dada, una alineació, una vora o un codi vells. **Ens quedem a z13** (z14 no arreglava els 5 punts i passava de 200 MB). Les vores suaus es descarten.
+**SC-002 passa amb el criteri decidit per l'Alex el 2026-12-21: 53 de 53 punts, i T010 (#9) es tanca.** La referència es calcula amb la mateixa finestra de 21 m que Ubac. Amb la referència que es feia servir fins ara (15 m, al punt), fallen els mateixos 5 punts de T018. La diferència ve de dues coses sobre terreny trencat, la finestra (15 contra 21 m) i el lloc on es llegeix (el punt contra el centre del píxel z13, que pesa més), no d'una dada, una alineació, una vora o un codi vells. **Ens quedem a z13** (z14 no arreglava els 5 punts i passava de 200 MB). Les vores suaus es descarten.
 
 ## Les cinc hipòtesis, punt per punt
 
@@ -1356,7 +1356,18 @@ Executat el 2026-12-21 amb `pnpm --filter @ubac/web exec vitest run --config vit
 
 ## Què passa de debò
 
-Es calcula el pendent de la superfície ICGC sobre la graella z13 (píxels de 7 m, finestra de Horn de 21 m) en comptes de la seva de 5 m (finestra de 15 m). Amb la mateixa dada de l'ICGC:
+La referència anterior llegia l'ICGC a la cel·la de 5 m del punt, amb una finestra de 15 m. La tessel·la diu el pendent al centre del píxel z13 (7 m) que conté el punt, amb una finestra de 21 m. Amb els mateixos 53 punts, separant les dues coses (`pnpm validate:slope` imprimeix la taula):
+
+| Referència ICGC | Fora de 3 graus | Tessel·la per sota |
+| --- | --- | --- |
+| 15 m, al punt (anterior) | 5 | 6 |
+| 21 m, al punt | 2 | 5 |
+| 15 m, al centre del píxel | 0 | 1 |
+| 21 m, al centre del píxel (SC-002) | 0 | 0 |
+
+Totes dues pesen, i la posició dins del píxel més que la finestra. A Montsent de Pallars l'ICGC llegeix 35,0 graus amb 15 m al punt, 33,3 amb 21 m al punt, 29,8 amb 15 m al centre del píxel i 26,5 amb 21 m al centre del píxel.
+
+Els cinc punts que fallaven, amb la mateixa dada de l'ICGC:
 
 | Punt | ICGC 5 m (referència) | ICGC a la graella z13 | Mapterhorn z13 | ICGC a la graella z14 | Mapterhorn z14 |
 | --- | --- | --- | --- | --- | --- |
@@ -1366,7 +1377,7 @@ Es calcula el pendent de la superfície ICGC sobre la graella z13 (píxels de 7 
 | Montsent de Pallars | 35,0 | 26,5 | 28,3 | 31,5 | 34,4 |
 | Tuc de Colomers | 41,3 | 43,9 | 45,2 | 42,1 | 45,3 |
 
-Una mateixa superfície dona 27 o 37 graus segons la finestra, perquè els cinc punts són al costat d'un canvi de pendent (cinglera, canal, cresta): el valor depèn de quina cel·la quedi a cada banda de la finestra. Mapterhorn z13 s'acosta a l'ICGC remostrejat a z13 (diferències d'1,4 a 5,7 graus) i no a l'ICGC de 5 m (de 1,4 a 26,9). Pedraforca és, a més, un cas de dades: l'altitud difereix 7 m i l'RMS és de 9 m, i fins i tot l'ICGC remostrejat dona 59 graus contra 38 a 5 m. La causa és la mida de la finestra i, a Pedraforca, també el vol; no és un error d'Ubac que es pugui arreglar sense canviar l'escala de 5 m que l'Alex va triar a T011.
+Una mateixa superfície dona 27 o 37 graus segons on i amb quina finestra es llegeix, perquè els cinc punts són al costat d'un canvi de pendent (cinglera, canal, cresta). Mapterhorn z13 s'acosta a l'ICGC remostrejat a z13 (diferències d'1,3 a 5,7 graus) i no a l'ICGC de 5 m (de 3,9 a 26,9). Pedraforca és, a més, un cas de dades: l'altitud difereix 7 m i l'RMS és de 9 m, i fins i tot l'ICGC remostrejat dona 59 graus contra 38 a 5 m. La causa és la finestra i la posició dins del píxel i, a Pedraforca, també el vol; no és un error del càlcul d'Ubac.
 
 ## z13 contra z14 (53 punts de T018, tots amb font de 2 m)
 
@@ -1388,11 +1399,11 @@ Mostra de 22 tessel·les z13 amb font de 2 m o més fina, les dels punts de T018
 
 | Arxiu | Mida ara | z14 afegiria | Total | Dins de 200 MB |
 | --- | --- | --- | --- | --- |
-| `slope-6-31-23` | 50 MB | uns 130 MB (13.616 tessel·les) | uns 180 MB | sí |
-| `slope-6-32-23` | 107 MB | uns 272 MB (27.424 tessel·les) | uns 380 MB | no |
-| Pirineus (els dos) | 160 MB | uns 400 MB | uns 560 MB | no |
+| `slope-6-31-23` | 52,7 MB | uns 130 MB (13.616 tessel·les) | uns 180 MB | sí |
+| `slope-6-32-23` | 112,1 MB | uns 272 MB (27.424 tessel·les) | uns 380 MB | no |
+| Pirineus (els dos) | 164,8 MB | uns 400 MB | uns 570 MB | no |
 
-La mostra és de zones amb punts de control (cares dretes) i per tant puja la ràtio; les tessel·les planes pesen poc i es desen una vegada, de manera que és un límit superior. Fins i tot amb la meitat de la ràtio, `6-32-23` seria uns 240 MB. A més, una tessel·la z14 absent a MapLibre no cau a la mare z13: caldria escriure també les filles z14 on la font és gruixuda (sobremostrejades) o un camí de lectura propi al client. CPU: uns 0,8 s per tessel·la z13 de filles (inclou la lectura de la xarxa); unes 27.400 filles a `6-32-23`: més de 90 minuts, i uns 4,3 GB de baixada més. Els Alps (`6-33-22` ja pesa 343 MB) no s'han mesurat: només els Pirineus decideixen.
+La mostra és de zones amb punts de control (cares dretes) i per tant puja la ràtio; les tessel·les planes pesen poc i es desen una vegada, de manera que és un límit superior. Fins i tot amb la meitat de la ràtio, `6-32-23` seria uns 250 MB. A més, una tessel·la z14 absent a MapLibre no cau a la mare z13: caldria escriure també les filles z14 on la font és gruixuda (sobremostrejades) o un camí de lectura propi al client. CPU: uns 0,8 s per tessel·la z13 de filles (inclou la lectura de la xarxa); unes 27.400 filles a `6-32-23`: més de 90 minuts, i uns 4,3 GB de baixada més. Els Alps (`6-33-22` ja pesa 343 MB) no s'han mesurat: només els Pirineus decideixen.
 
 **Decisió de l'Alex, 2026-12-21: ens quedem a z13 i no es construeix cap arxiu z14.**
 
@@ -1401,7 +1412,7 @@ La mostra és de zones amb punts de control (cares dretes) i per tant puja la r�
 Es manté la classe a les tessel·les; la spec no canvia. Les dues condicions de l'Alex fallen:
 
 1. **MapLibre no ho dibuixa sense codi propi.** MapLibre 6.23 només té `raster-resampling` (linear o nearest) i brillantor, contrast, matís i saturació: no hi ha `raster-color` ni una paleta aplicada després de la interpolació. Posar el llindar sobre graus interpolats demana una capa WebGL personalitzada o repintar cada tessel·la a un canvas amb la CPU.
-2. **Suavitzar fa més petita una cara dreta.** Prova a `packages/map-engine/src/slope/smooth-edge.test.ts`: un píxel sol de 47 graus entre 20 graus conserva menys del 10 % de la seva àrea per sobre de 45 després d'interpolar de manera bilineal, i una cresta d'un píxel d'amplada, menys del 20 %. Amb la classe, les dues cares es pinten senceres. El llindar no es pot rebaixar per compensar-ho sense saber els veïns, i dilatar el màxim als veïns infla la cara en l'altra direcció.
+2. **Suavitzar fa més petita una cara dreta.** Model: valors al centre de cada píxel, interpolació bilineal i llindar de 45 graus sobre el resultat. Un píxel sol de 47 graus entre 20 graus conserva l'1 % de la seva àrea per sobre de 45, i una cresta de 47 graus d'un píxel d'amplada, el 15 %. Amb la classe, les dues cares es pinten senceres. El llindar no es pot rebaixar per compensar-ho sense saber els veïns, i dilatar el màxim als veïns infla la cara en l'altra direcció.
 
 ## SC-002 amb la finestra de 21 m
 
@@ -1428,7 +1439,7 @@ Amb la finestra de 21 m, cap punt. Amb la de 15 m, sis, dins del marge o no:
 | Comaloforno 42.54995, 0.82519 | 45.4 | 43.6 | 40-45 | 0.4 |
 | Comaloforno 42.56489, 0.82772 | 35.6 | 34.1 | 30-35 | 0.6 |
 
-El cas que més pesa és Montsent de Pallars (42.67568, 1.25532): a 15 m l'ICGC llegeix 35,0 graus i la tessel·la diu menys de 30. A la finestra de 21 m la mateixa superfície ICGC llegeix 26,5. Una cara curta i dreta més petita que la finestra es pot pintar per sota del que és; SC-002 ara mesura Ubac contra la seva escala i no diu res per sota de 21 m.
+El cas que més pesa és Montsent de Pallars (42.67568, 1.25532): a 15 m l'ICGC llegeix 35,0 graus i la tessel·la diu menys de 30. Al centre del píxel z13 la mateixa superfície llegeix 29,8 graus amb 15 m i 26,5 amb 21 m. Una cara curta i dreta més petita que el píxel o la finestra es pot pintar per sota del que és; SC-002 ara mesura Ubac contra la seva escala i no diu res per sota de 21 m.
 
 Pedraforca 42.24123, 1.69883 passa (ICGC 59,2 i tessel·la 45 o més) perquè l'última classe és oberta, no perquè les fonts coincideixin: les superfícies difereixen (RMS 9 m) i Mapterhorn hi llegeix 64,9 graus.
 

@@ -1,6 +1,5 @@
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { fromUrl } from 'geotiff'
 import { PMTiles } from 'pmtiles'
 import { expect, test } from 'vitest'
 import {
@@ -25,7 +24,7 @@ import { classIndex } from '../../../packages/slope-build/src/class-tile'
 import { fileSource } from '../../../packages/slope-build/src/fixture'
 import { decodeImage } from '../../../packages/slope-build/src/image'
 import { readClassPng } from '../../../packages/slope-build/src/png'
-import { ICGC_CELL_M, ICGC_DTM_URL, toUtm31 } from './icgc'
+import { openIcgc, pixelGridSlope, toUtm31 } from './icgc'
 
 /**
  * Card #128: why do 5 of the 48 random points of T018 fall more than 3 degrees outside the class
@@ -99,9 +98,7 @@ async function slopeAtPixel(z: number, x: number, y: number, px: number, py: num
 }
 
 test('why the five misses miss', async () => {
-  const tiff = await fromUrl(ICGC_DTM_URL)
-  const image = await tiff.getImage()
-  const [x0, y0] = image.getOrigin()
+  const readIcgc = await openIcgc()
   const rawAttribution = (await (await fetch(ATTRIBUTION_URL)).json()) as Record<string, unknown>[]
   const attribution = parseAttribution(rawAttribution)
   const coverage = new PMTiles(COVERAGE_URL)
@@ -144,49 +141,13 @@ test('why the five misses miss', async () => {
     const p14y = Math.floor((f14.fy - y14) * 512)
     const z14 = await slopeAtPixel(14, x14, y14, p14x, p14y, name)
 
-    const { e, n } = toUtm31(p.lat, p.lon)
-    const col = Math.floor((e - (x0 ?? 0)) / ICGC_CELL_M)
-    const row = Math.floor(((y0 ?? 0) - n) / ICGC_CELL_M)
-    const reach = 60
-    const size = 2 * reach + 1
-    const [band] = (await tiff.readRasters({
-      window: [col - reach, row - reach, col + reach + 1, row + reach + 1],
-      samples: [0],
-    })) as unknown as [ArrayLike<number>]
-    const cellAt = (c: number, r: number) => band?.[r * size + c] as number
+    const { sample } = await readIcgc.window(p.lat, p.lon, 60)
     const icgcAt = (lat: number, lon: number) => {
       const u = toUtm31(lat, lon)
-      const cc = (u.e - (x0 ?? 0)) / ICGC_CELL_M - col + reach - 0.5
-      const rr = ((y0 ?? 0) - u.n) / ICGC_CELL_M - row + reach - 0.5
-      const c0 = Math.floor(cc)
-      const r0 = Math.floor(rr)
-      if (c0 < 0 || r0 < 0 || c0 + 1 >= size || r0 + 1 >= size) return Number.NaN
-      const tc = cc - c0
-      const tr = rr - r0
-      return (
-        cellAt(c0, r0) * (1 - tc) * (1 - tr) +
-        cellAt(c0 + 1, r0) * tc * (1 - tr) +
-        cellAt(c0, r0 + 1) * (1 - tc) * tr +
-        cellAt(c0 + 1, r0 + 1) * tc * tr
-      )
+      return sample(u.e, u.n)
     }
-
-    const icgcSlope = (zoom: number, f: { fx: number; fy: number }, cell: number) => {
-      const cx = Math.floor(f.fx) + (Math.floor((f.fx % 1) * 512) + 0.5) / 512
-      const cy = Math.floor(f.fy) + (Math.floor((f.fy % 1) * 512) + 0.5) / 512
-      const g: number[] = []
-      for (const dy of [-1, 0, 1])
-        for (const dx of [-1, 0, 1]) {
-          const [la, lo] = latLon(cx + dx / 512, cy + dy / 512, zoom)
-          g.push(icgcAt(la, lo))
-        }
-      const v = (i: number) => g[i] as number
-      const dzdx = (v(2) + 2 * v(5) + v(8) - (v(0) + 2 * v(3) + v(6))) / (8 * cell)
-      const dzdy = (v(6) + 2 * v(7) + v(8) - (v(0) + 2 * v(1) + v(2))) / (8 * cell)
-      return (Math.atan(Math.hypot(dzdx, dzdy)) * 180) / Math.PI
-    }
-    const icgc13 = icgcSlope(13, fraction(p.lat, p.lon, 13), z13.cell)
-    const icgc14 = z14 ? icgcSlope(14, f14, z14.cell) : Number.NaN
+    const icgc13 = pixelGridSlope(sample, p.lat, p.lon, 13)
+    const icgc14 = z14 ? pixelGridSlope(sample, p.lat, p.lon, 14) : Number.NaN
 
     const rms = (sx: number, sy: number) => {
       let sum = 0

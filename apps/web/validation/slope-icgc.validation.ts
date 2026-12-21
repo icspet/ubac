@@ -87,6 +87,15 @@ test('class tiles against the ICGC 5 m model', async () => {
     // The comparison used until card #128 (15 m window on 5 m cells), kept to show the difference.
     const below15: string[] = []
     const failures15: string[] = []
+    // The reference change moves two things, window and position. Count each combination.
+    const split = [
+      ['15 m at the point', 'slope5m'],
+      ['21 m at the point', 'slopeZ13AtPoint'],
+      ['15 m at the pixel centre', 'slope5mAtPixel'],
+      ['21 m at the pixel centre', 'slopeZ13'],
+    ] as const
+    const counts = split.map(() => ({ outside: 0, below: 0 }))
+    const montsent: string[] = []
     const stats = { exact: 0, within: 0, lower: 0, higher: 0 }
     const worst = { control: 0, random: 0 }
     for (const p of all) {
@@ -106,6 +115,13 @@ test('class tiles against the ICGC 5 m model', async () => {
       if (ok) stats.within++
       else failures.push(`${p.name} ${p.lat}, ${p.lon}`)
       const label = `${p.name} ${p.lat}, ${p.lon}`
+      split.forEach(([, field], i) => {
+        const c = counts[i] as (typeof counts)[number]
+        if (distanceToClass(icgc[field], tileClass) >= TOLERANCE_DEGREES) c.outside++
+        if (tileClass < classOf(icgc[field])) c.below++
+      })
+      if (p.lat === 42.67568)
+        montsent.push(...split.map(([name, field]) => `${name} ${icgc[field].toFixed(1)}`))
       const gap15 = distanceToClass(icgc.slope5m, tileClass)
       if (gap15 >= TOLERANCE_DEGREES) failures15.push(label)
       if (tileClass < classOf(icgc.slope5m)) below15.push(label)
@@ -140,6 +156,9 @@ test('class tiles against the ICGC 5 m model', async () => {
       failures.length ? `Failing points: ${failures.join('; ')}.` : 'Failing points: none.',
       `Tile class below the 21 m window class: ${below.join('; ') || 'none'}.`,
       `Old 15 m window comparison: failing ${failures15.length} (${failures15.join('; ') || 'none'}); tile class below ${below15.length} (${below15.join('; ') || 'none'}).`,
+      '| ICGC reference | Outside 3 deg | Tile below ICGC |',
+      ...split.map(([name], i) => `| ${name} | ${counts[i]?.outside} | ${counts[i]?.below} |`),
+      `Montsent de Pallars: ${montsent.join(', ')}.`,
       failures.length === 0 ? 'SC-002: PASS' : 'SC-002: FAIL',
       '',
     ]
