@@ -56,7 +56,11 @@ describe('curveLines', () => {
     expect(curveLines([two])).toEqual([two])
     const repeated = [ZIGZAG[0], ZIGZAG[0], ZIGZAG[1], ZIGZAG[1], ZIGZAG[2]] as TrackPosition[]
     expect(curveLines([repeated])).toEqual(curveLines([ZIGZAG.slice(0, 3)]))
-    expect(curveLines([[m(0, 0), m(0, 0)]]).flat(2).every(Number.isFinite)).toBe(true)
+    expect(
+      curveLines([[m(0, 0), m(0, 0)]])
+        .flat(2)
+        .every(Number.isFinite),
+    ).toBe(true)
   })
 
   it('does not overshoot or loop at sharp turns and uneven spacing', () => {

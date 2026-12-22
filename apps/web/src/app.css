@@ -1369,10 +1369,14 @@ body {
   outline-offset: 2px;
 }
 
+/* Distance and elevation, then the two slopes, so that neither is read as the other. */
 .profile__readout {
-  display: flex;
-  gap: 16px;
-  min-height: 21px;
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+  grid-auto-rows: 21px;
+  align-content: start;
+  column-gap: 16px;
+  min-height: 42px;
   margin: 0;
   font: 500 15px / 1.4 var(--ubac-font-mono);
   font-variant-numeric: tabular-nums;
@@ -1411,24 +1415,31 @@ body {
   stroke-width: 1px;
 }
 
+.chart path[data-slope] {
+  fill: none;
+  stroke-width: 3px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .chart path[data-slope="0"] {
-  fill: var(--ubac-grafit-500);
+  stroke: var(--ubac-grafit-300);
 }
 
 .chart path[data-slope="30"] {
-  fill: var(--ubac-risc-30);
+  stroke: var(--ubac-risc-30);
 }
 
 .chart path[data-slope="35"] {
-  fill: var(--ubac-risc-35);
+  stroke: var(--ubac-risc-35);
 }
 
 .chart path[data-slope="40"] {
-  fill: var(--ubac-risc-40);
+  stroke: var(--ubac-risc-40);
 }
 
 .chart path[data-slope="45"] {
-  fill: var(--ubac-risc-45);
+  stroke: var(--ubac-risc-45);
 }
 
 .chart__threshold {
@@ -2106,7 +2117,8 @@ body {
 
 /* A chart of the line before: kept for its height, not to be read. */
 /* The same grid as `.profile`, which the charts were direct children of. */
-.profile__charts {
+.profile__charts,
+.profile__notes {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   justify-items: start;
@@ -2114,7 +2126,8 @@ body {
   width: 100%;
 }
 
-.profile__charts[data-stale="true"] {
+.profile__charts[data-stale="true"],
+.profile__notes[data-stale="true"] {
   opacity: 0.35;
 }
 

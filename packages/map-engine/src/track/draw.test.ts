@@ -1,14 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { curveLines } from './curve'
-import {
-  addPoint,
-  clear,
-  correctPoint,
-  drawnLines,
-  EMPTY_DRAWING,
-  movePoint,
-  undo,
-} from './draw'
+import { addPoint, clear, correctPoint, drawnLines, EMPTY_DRAWING, movePoint, undo } from './draw'
 import type { TrackPosition } from './track-layer'
 
 const A: TrackPosition = [0.65, 42.63]

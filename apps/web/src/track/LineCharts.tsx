@@ -8,10 +8,11 @@ import { formatDistance, formatKm } from './format'
 /** Chart units; the drawing is stretched to the panel's width. */
 const WIDTH = 1000
 const HEIGHT = 100
-/** The slope chart has a fixed scale, so two lines look alike; steeper than this is drawn full. */
+/** The slope chart has a fixed scale, so two lines look alike; steeper than this is drawn at it. */
 const TOP_DEGREES = 60
 const CLASSES = [0, 30, 35, 40, 45] as const
 const PAGE = 10
+const INSET = 3
 
 const n = (value: number) => Math.round(value * 10) / 10
 
@@ -20,7 +21,6 @@ function paths({ columns, summary }: LineProfile) {
   const box = (c: ProfileColumn, height: number, floor = HEIGHT) =>
     `M${n(x(c.from))} ${n(floor)}v${-n(height)}h${n(x(c.to - c.from) + 0.5)}v${n(height)}z`
 
-  const slopes: Record<(typeof CLASSES)[number], string> = { 0: '', 30: '', 35: '', 40: '', 45: '' }
   let noSlope = ''
   let noElevation = ''
   let line = ''
@@ -29,14 +29,8 @@ function paths({ columns, summary }: LineProfile) {
   const span = Math.max(1, Math.max(...known) - low)
   let pen: number | null = null
   for (const c of columns) {
-    if (c.slope === null) noSlope += box(c, HEIGHT)
-    else {
-      // At least a hair tall, so flat ground never looks like a gap.
-      const height = Math.max(2, (Math.min(c.slope, TOP_DEGREES) / TOP_DEGREES) * HEIGHT)
-      slopes[slopeClass(c.slope) ?? 0] += box(c, height)
-      // What is not known could be steeper: hatched above what is.
-      if (c.incomplete && height < HEIGHT) noSlope += box(c, HEIGHT - height, HEIGHT - height)
-    }
+    // What is not known could be steeper: hatched, behind the line where there is one.
+    if (c.slope === null || c.gradient === null || c.incomplete) noSlope += box(c, HEIGHT)
     if (c.elevation === null) {
       noElevation += box(c, HEIGHT)
       pen = null
@@ -47,7 +41,35 @@ function paths({ columns, summary }: LineProfile) {
     line += pen === c.segment ? `L${at}` : `M${at}h0.1`
     pen = c.segment
   }
-  return { slopes, noSlope, noElevation, line }
+  return { slopes: slopePaths(columns, x), noSlope, noElevation, line }
+}
+
+/**
+ * The line's own gradient as a line, in one path for each terrain slope class: each column draws
+ * from halfway to the one before to halfway to the one after. Nothing is drawn across a gap.
+ */
+function slopePaths(columns: ProfileColumn[], x: (metres: number) => number) {
+  const points = columns.map((c) => {
+    if (c.slope === null || c.gradient === null) return null
+    const up = Math.min(Math.abs(c.gradient), TOP_DEGREES) / TOP_DEGREES
+    // Clear of both edges, so that flat ground still shows its whole stroke.
+    const y = HEIGHT - INSET - up * (HEIGHT - 2 * INSET)
+    return { x: x((c.from + c.to) / 2), y, slope: c.slope, segment: c.segment }
+  })
+  const slopes: Record<(typeof CLASSES)[number], string> = { 0: '', 30: '', 35: '', 40: '', 45: '' }
+  points.forEach((here, i) => {
+    if (!here) return
+    const half = (other: (typeof points)[number] | undefined) =>
+      other?.segment === here.segment
+        ? `${n((here.x + other.x) / 2)} ${n((here.y + other.y) / 2)}`
+        : null
+    const at = `${n(here.x)} ${n(here.y)}`
+    const before = half(points[i - 1])
+    const after = half(points[i + 1])
+    const path = before ? `M${before}L${at}` : `M${at}`
+    slopes[slopeClass(here.slope) ?? 0] += after ? `${path}L${after}` : `${path}h0.1`
+  })
+  return slopes
 }
 
 function reading(column: ProfileColumn) {
@@ -55,17 +77,32 @@ function reading(column: ProfileColumn) {
   const elevation = column.elevation === null ? null : formatReadingElevation(column.elevation)
   const slope = column.slope === null ? null : `${formatSlope(column.slope)}°`
   const part = column.incomplete ? ', no data for part' : ''
+  const gradient = gradientText(column.gradient)
   const spoken = [
     distance,
     elevation === null ? null : `elevation ${elevation}`,
     slope === null ? 'no terrain data' : `terrain slope ${slope}${part}`,
+    `line gradient ${gradient ?? 'unknown'}`,
   ]
   // Short, so that the readout never widens the panel: what is missing could be steeper.
   const atLeast = column.incomplete ? '≥ ' : ''
   return {
     spoken: spoken.filter(Boolean).join(', '),
-    shown: [distance, elevation ?? '', slope === null ? 'No terrain data' : `${atLeast}${slope}`],
+    shown: [
+      distance,
+      elevation ?? '',
+      `Line ${gradient ?? 'unknown'}`,
+      slope === null ? 'No terrain data' : `Terrain ${atLeast}${slope}`,
+    ],
   }
+}
+
+/** "12.3° down", along the way the line goes. */
+function gradientText(degrees: number | null): string | null {
+  if (degrees === null) return null
+  const size = formatSlope(Math.abs(degrees))
+  if (size === '0.0') return `${size}°`
+  return `${size}° ${degrees < 0 ? 'down' : 'up'}`
 }
 
 function Gap({ id, d }: { id: string; d: string }) {
@@ -85,7 +122,7 @@ interface Props {
 }
 
 /**
- * Elevation and terrain slope along a line, followed by pointer, finger or arrow keys with a mark
+ * Elevation and slope along a line, followed by pointer, finger or arrow keys with a mark
  * on the map. Moving writes to the page directly: no React render (constitution V).
  */
 export const LineCharts = memo(function LineCharts({ profile, map }: Props) {
@@ -190,6 +227,7 @@ export const LineCharts = memo(function LineCharts({ profile, map }: Props) {
         <span />
         <span />
         <span />
+        <span />
       </p>
       <p className="profile__caption">Elevation</p>
       <div className="chart__plot chart__plot--elevation">
@@ -198,18 +236,21 @@ export const LineCharts = memo(function LineCharts({ profile, map }: Props) {
           <path className="chart__line" d={drawn.line} vectorEffect="non-scaling-stroke" />
         </svg>
       </div>
-      <p className="profile__caption">Terrain slope. Not the line's gradient.</p>
+      <p className="profile__caption">
+        Slope along the line. Height: line gradient. Colour: terrain slope.
+      </p>
       <div className="chart__plot chart__plot--slope">
         <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="none" aria-hidden="true">
           <Gap id="profile-gap-slope" d={drawn.noSlope} />
-          {CLASSES.map((c) => (
-            <path key={c} data-slope={c} d={drawn.slopes[c]} />
-          ))}
           <path
             className="chart__threshold"
             d={`M0 ${HEIGHT / 2}H${WIDTH}`}
             vectorEffect="non-scaling-stroke"
           />
+          {/* The steeper classes over the gentler, so that none of them hides one. */}
+          {CLASSES.map((c) => (
+            <path key={c} data-slope={c} d={drawn.slopes[c]} vectorEffect="non-scaling-stroke" />
+          ))}
         </svg>
         <span className="chart__degrees">30°</span>
       </div>

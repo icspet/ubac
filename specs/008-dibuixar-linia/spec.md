@@ -32,9 +32,9 @@ Sota la línia hi ha l'altitud i el pendent al llarg del recorregut.
 
 **Acceptance Scenarios**:
 
-1. **Given** una línia de dos punts o més, **Then** veig la distància, la pujada, la baixada i dos gràfics: altitud i pendent del terreny.
-2. **Given** el gràfic, **When** hi passo el ratolí, el dit o les fletxes, **Then** un punt marca el lloc al mapa i llegeixo l'altitud i els graus.
-3. **Given** un tram de 30° o més, **Then** el gràfic el pinta amb el color de la seva classe, igual que el mapa.
+1. **Given** una línia de dos punts o més, **Then** veig la distància, la pujada, la baixada i dos gràfics: altitud i pendent. El de pendent és una sola línia: l'alçada és la inclinació de la línia dibuixada i el color, la classe de pendent del terreny en aquell punt.
+2. **Given** el gràfic, **When** hi passo el ratolí, el dit o les fletxes, **Then** un punt marca el lloc al mapa i llegeixo l'altitud, el pendent del terreny i la inclinació de la línia, cadascun amb el seu nom.
+3. **Given** un terreny de 30° o més, **Then** la línia del gràfic hi té el color de la seva classe, igual que el mapa, encara que la línia el travessi en pla.
 4. **Given** un GPX obert, **Then** veig els mateixos números i gràfics.
 
 ### User Story 3 - Amagar d'on surto (Priority: P2)
@@ -45,13 +45,16 @@ Amb un GPX obert, retallo l'inici i el final (spec 004, història 3).
 
 - **Tram sense dades de relleu**: el gràfic hi té un forat i ho diu. No s'uneix amb una recta.
 - **Un sol punt**: no hi ha gràfics, i es diu que en cal un altre.
-- **Línia de desenes de quilòmetres**: es llegeixen menys punts per metre, i el pendent de cada tram del gràfic és el més alt dels que s'hi llegeixen.
-- **GPX i línia dibuixada alhora**: n'hi ha una. Començar a dibuixar amb un GPX obert pregunta abans de treure'l.
+- **Línia de desenes de quilòmetres**: es llegeixen menys punts per metre, i cada columna del gràfic és el punt amb el pendent de terreny més alt dels que s'hi llegeixen; la inclinació de la línia és la d'aquell mateix punt.
+- **GPX i línia dibuixada alhora**: n'hi ha una. Començar a dibuixar amb un GPX obert pregunta abans de treure'l, i obrir un GPX amb una línia dibuixada també.
 
 ## Requirements _(mandatory)_
 
 - **FR-001**: Dibuixar MUST funcionar amb ratolí i amb dit, amb zones de 48 px. Amb teclat, MUST poder-se afegir el centre del mapa.
-- **FR-002**: El pendent del gràfic MUST ser el del terreny, amb els mateixos graus que la fitxa del punt. No és la inclinació de la línia, i el text ho MUST dir.
+- **FR-002**: El color del gràfic de pendent MUST ser la classe del pendent del terreny, amb els mateixos graus que la fitxa del punt. L'alçada MUST ser la inclinació de la línia (llegida en 10 m a cada costat, sense signe; la lectura diu si puja o baixa). El text i la lectura MUST anomenar tots dos valors de manera que no es puguin confondre, i el del terreny MUST poder-se llegir sense color. On falta una dada hi ha un forat, mai un pendent baix.
+- **FR-008**: Els punts s'uneixen amb una corba suau (Catmull-Rom centrípeta, a la meitat del camí entre la recta i la corba sencera: `CURVE_AMOUNT`) que passa per tots els punts i no s'allunya de la recta més d'un 15 % del tram. La corba és la línia: la distància, el desnivell i el pendent es llegeixen sobre la corba.
+- **FR-009**: Obrir un GPX amb una línia dibuixada de dos punts o més MUST preguntar abans de treure-la.
+- **FR-010**: Un punt tocat mentre es carrega el relleu MUST tornar al lloc tocat quan arriba.
 - **FR-003**: Els números i els gràfics MUST ser els mateixos per a una línia dibuixada i per a un GPX.
 - **FR-004**: Quan el gràfic resumeix diversos punts en un, MUST quedar-se amb el pendent més alt.
 - **FR-005**: Cap text MUST dir ni suggerir que una línia és segura, recomanada o fàcil, i no hi ha puntuacions (constitució I). Sempre es veu «Terrain above and beside the line can avalanche too.»

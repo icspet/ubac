@@ -89,6 +89,9 @@ L'esquiador no vol que es vegi on aparca. Retalla els primers 300 m de la línia
 - **FR-009**: Els errors MUST dir què ha passat: no és un GPX, no té cap línia o és massa gran.
 - **FR-010**: Llegir el fitxer i calcular els números MUST ser funcions pures amb tests a `packages/`.
 
+- **FR-011**: La línia es dibuixa com una corba suau que passa per tots els punts del fitxer i no s'allunya més de 3 m de les rectes entre ells (`GPX_MAX_DEVIATION`), ni més d'un 15 % de cada tram. Només canvia el dibuix: la distància, el desnivell, el pendent i el gràfic surten dels punts del fitxer. Els trams separats no s'uneixen.
+- **FR-012**: El retall MUST deixar sempre almenys 50 m de línia, i el panell MUST NOT canviar de mida mentre s'arrossega el control.
+
 ### Key Entities
 
 - **Línia**: trams, cadascun una llista de punts amb posició i, si hi són, altitud i hora.

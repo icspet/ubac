@@ -8,7 +8,7 @@ import type { TrackLines, TrackPosition } from './track-layer'
 
 /** How far from the straight line towards the full curve: 0 is straight, 1 the whole curve. */
 export const CURVE_AMOUNT = 0.5
-/** Metres a recorded track may be drawn away from its own straight lines (spec 004, FR-012). */
+/** Metres a recorded track may be drawn away from its own straight lines (spec 004, FR-011). */
 export const GPX_MAX_DEVIATION = 3
 /** No stretch leaves its chord by more than this part of its length, however sharp the turn. */
 const MAX_PART = 0.15
@@ -64,8 +64,7 @@ function stretch(
   const offsets = Array.from({ length: MAX_PIECES + 1 }, (_, k) => offset(k / MAX_PIECES))
   const length = metresBetween(a, b)
   const chordLength = Math.hypot(...chord)
-  const widest =
-    (Math.max(...offsets.map((o) => Math.hypot(...o))) / (chordLength || 1)) * length
+  const widest = (Math.max(...offsets.map((o) => Math.hypot(...o))) / (chordLength || 1)) * length
   if (!(widest > 0)) return [b]
   const share = Math.min(amount, Math.min(maxMetres, MAX_PART * length) / widest)
   if (share * widest < STRAIGHT_METRES) return [b]

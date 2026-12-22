@@ -1,7 +1,24 @@
 import type { Trim } from '@ubac/map-engine/profile'
+import { clampTrim, TRIM_STEP } from '@ubac/map-engine/track'
+import type { PointerEvent } from 'react'
 import { formatDistance } from './format'
 
-const STEP = 10
+/**
+ * The panel keeps its size while a control is dragged: what is said about the line changes with
+ * the trim, and the control would move from under the finger.
+ */
+function holdSize(event: PointerEvent<HTMLElement>) {
+  const panel = event.currentTarget.closest<HTMLElement>('.track-panel')
+  if (!panel) return
+  panel.style.height = `${panel.getBoundingClientRect().height}px`
+  const release = () => {
+    panel.style.height = ''
+    window.removeEventListener('pointerup', release)
+    window.removeEventListener('pointercancel', release)
+  }
+  window.addEventListener('pointerup', release)
+  window.addEventListener('pointercancel', release)
+}
 
 interface Props {
   /** Metres of the whole line. */
@@ -12,13 +29,13 @@ interface Props {
 
 /** Hides metres at the start and the end. The file's line is not changed. */
 export function TrimControls({ length, trim, onChange }: Props) {
-  const max = Math.ceil(length / STEP) * STEP
+  const max = Math.ceil(length / TRIM_STEP) * TRIM_STEP
   const controls = [
     ['start', 'Trim start'],
     ['end', 'Trim end'],
   ] as const
   return (
-    <fieldset className="trim">
+    <fieldset className="trim" onPointerDown={holdSize}>
       <legend className="visually-hidden">Trim the line</legend>
       {controls.map(([key, name]) => (
         <label key={key} className="trim__control">
@@ -30,9 +47,11 @@ export function TrimControls({ length, trim, onChange }: Props) {
             aria-valuetext={formatDistance(trim[key])}
             min={0}
             max={max}
-            step={STEP}
+            step={TRIM_STEP}
             value={trim[key]}
-            onChange={(event) => onChange({ ...trim, [key]: Number(event.target.value) })}
+            onChange={(event) =>
+              onChange(clampTrim({ ...trim, [key]: Number(event.target.value) }, key, length))
+            }
           />
         </label>
       ))}

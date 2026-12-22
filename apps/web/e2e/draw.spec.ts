@@ -422,18 +422,25 @@ test.describe('draw a line', () => {
     await tap(page, isMobile, spot)
     await expect(handles(page)).toHaveCount(1)
     release()
-    const off = () =>
-      page.evaluate(
-        async ([point, spot]) => {
+    // The point as it is now: the correction writes it anew.
+    const off = async () => {
+      const [placed] = await points(page)
+      return page.evaluate(
+        ([point, spot]) => {
           const map = window.__ubacMap
           if (!map || !point) return Infinity
-          await new Promise((resolve) => setTimeout(resolve, 200))
           const at = map.project(point as [number, number])
           const box = map.getContainer().getBoundingClientRect()
           return Math.hypot(at.x + box.x - spot.x, at.y + box.y - spot.y)
         },
-        [(await points(page))[0], spot] as const,
+        [placed, spot] as const,
       )
+    }
+    // Before the relief is there, the tap reads where it was made.
+    expect(await off()).toBeLessThan(4)
+    const [flat] = await points(page)
+    release()
+    await expect.poll(async () => (await points(page))[0]).not.toEqual(flat)
     await terrainLoaded(page)
     await expect.poll(off).toBeLessThan(4)
   })
@@ -681,7 +688,7 @@ test.describe('draw a line', () => {
     await showCharts(page)
     await expect.poll(() => metres(page)).toBeGreaterThan(isMobile ? 3000 : 5000)
     const whole = await figure(page, 'Distance').innerText()
-    const third = (await points(page))[2]
+    const third = (await points(page))[2] as [number, number] | undefined
     if (!third) throw new Error('no third point')
     await button(page, 'Undo').click()
     await expect(figure(page, 'Distance')).not.toHaveText(whole)
