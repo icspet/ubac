@@ -214,8 +214,7 @@ export function createClassSource(options: ClassSourceOptions = {}) {
   }
 
   async function lookupTile(tile: TileId, signal: AbortSignal): Promise<SlopeCoverage> {
-    // No coverage event: a lookup resolving late must not clear the `error` of a layer read that
-    // failed meanwhile. The caller decides what to remember.
+    // No coverage event: those are for what the layer reads. The caller decides what to remember.
     return (await exists(tile, signal)) ? 'data' : 'no-data'
   }
 

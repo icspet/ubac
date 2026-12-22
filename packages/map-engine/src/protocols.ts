@@ -147,8 +147,8 @@ export function prefetchColours(
 }
 
 /**
- * The class source behind `ubac-slope://`, for coverage: `onCoverage` reports `data`, `no-data` or
- * `error` for each tile the layer reads, and `getClassTile` and `hasClassTile` check any tile. Undefined before
+ * The class source behind `ubac-slope://`, for coverage: `onCoverage` reports `data` or `no-data`
+ * for each tile the layer reads, and `getClassTile` and `hasClassTile` check any tile. Undefined before
  * `registerProtocols`.
  */
 export function slopeClassSource(): ClassSource | undefined {

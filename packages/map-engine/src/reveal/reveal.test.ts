@@ -5,9 +5,15 @@ function fakeMap() {
   const paint = new Map<string, unknown>()
   const listeners = new Map<string, Set<(event: object) => void>>()
   const state = { loaded: false, moving: false, layers: new Set(['slope']) }
-  const refreshed: string[] = []
+  /** The keys of the tiles asked for again. */
+  const retried: string[] = []
+  const tiles = new Map<string, object>()
+  const manager = {
+    getTileByID: (key: string) => tiles.get(key),
+    _reloadTile: (key: string) => void retried.push(key),
+  }
   const map: RevealMap = {
-    style: {},
+    style: { tileManagers: { src: manager } },
     getLayer: (id) => (state.layers.has(id) ? {} : undefined),
     getPaintProperty: (layer, name) => paint.get(`${layer} ${name}`),
     setPaintProperty: (layer, name, value) => void paint.set(`${layer} ${name}`, value),
@@ -15,7 +21,6 @@ function fakeMap() {
     isSourceLoaded: () => state.loaded,
     isMoving: () => state.moving,
     triggerRepaint: () => {},
-    refreshTiles: (source) => void refreshed.push(source),
     on: (type, fn) => {
       listeners.set(type, (listeners.get(type) ?? new Set()).add(fn))
     },
@@ -28,7 +33,13 @@ function fakeMap() {
     map,
     state,
     fire,
-    refreshed,
+    retried,
+    /** A tile of `src` in the view that has failed. */
+    failedTile: (key: string) => {
+      const tile = { state: 'errored', tileID: { key } }
+      tiles.set(key, tile)
+      return tile
+    },
     opacity: (layer = 'slope') => paint.get(`${layer} raster-opacity`),
     listeners: () => [...listeners.values()].reduce((n, set) => n + set.size, 0),
   }
@@ -219,9 +230,9 @@ describe('reveal', () => {
 
   it('says a failed tile is missing until it is there or has left the view', () => {
     for (const end of [{ state: 'loaded' }, { aborted: true }]) {
-      const { reveal, state, fire, seen, refreshed } = start()
+      const { reveal, state, fire, seen, retried, failedTile } = start()
       reveal.hold()
-      const tile = { state: 'errored' }
+      const tile = failedTile('a')
       state.loaded = true
       fire('error', { sourceId: 'src', tile })
       fire('render')
@@ -230,10 +241,10 @@ describe('reveal', () => {
       fire('moveend')
       fire('render')
       expect(seen.at(-1)).toBe('incomplete')
-      expect(refreshed).toEqual([])
+      expect(retried).toEqual([])
       fire('movestart', pan)
       fire('moveend', pan)
-      expect(refreshed).toEqual(['src'])
+      expect(retried).toEqual(['a'])
       Object.assign(tile, end)
       fire('sourcedata')
       expect(seen.at(-1)).toBe('shown')
@@ -244,15 +255,30 @@ describe('reveal', () => {
   it('knows of a tile that failed before the view was picked, and asks for it again', () => {
     const fake = fakeMap()
     watchFailedTiles(fake.map)
-    fake.fire('error', { sourceId: 'src', tile: { state: 'errored' } })
+    fake.fire('error', { sourceId: 'src', tile: fake.failedTile('a') })
     const seen: ColourState[] = []
     const onChange = (state: ColourState) => seen.push(state)
     const reveal = createReveal(fake.map, { ...options, limitMs: 2000, onChange })
     reveal.hold()
-    expect(fake.refreshed).toEqual(['src'])
+    expect(fake.retried).toEqual(['a'])
     fake.state.loaded = true
     fake.fire('render')
     expect(seen.at(-1)).toBe('incomplete')
+  })
+
+  it('keeps the warning, and throws nothing, where MapLibre has no way to ask again', () => {
+    for (const style of [{}, { tileManagers: {} }, { tileManagers: { src: {} } }]) {
+      const fake = fakeMap()
+      fake.map.style = style
+      const seen: ColourState[] = []
+      const onChange = (state: ColourState) => seen.push(state)
+      const reveal = createReveal(fake.map, { ...options, limitMs: 2000, onChange })
+      fake.state.loaded = true
+      fake.fire('error', { sourceId: 'src', tile: fake.failedTile('a') })
+      expect(() => reveal.retry()).not.toThrow()
+      expect(seen.at(-1)).toBe('incomplete')
+      reveal.destroy()
+    }
   })
 
   it('takes no notice of an error from another source', () => {

@@ -31,45 +31,73 @@ export interface RevealMap {
   getSource: (id: string) => unknown
   isSourceLoaded: (id: string) => boolean
   isMoving: () => boolean
-  /** Reads the tiles of a source again, the failed ones too. */
-  refreshTiles: (source: string) => unknown
   triggerRepaint: () => void
   on: (type: string, listener: (event: object) => void) => unknown
   off: (type: string, listener: (event: object) => void) => unknown
 }
 
-/** The part of a MapLibre tile read here. It sets `aborted` on a failed tile that leaves the view. */
+/** The part of a MapLibre tile used here. It sets `aborted` on a failed tile that leaves the view. */
 interface FailedTile {
   state: string
   aborted?: boolean
+  tileID?: { key: string }
+  /** Set by an elevation source once it has the bytes. */
+  actor?: unknown
 }
 
-const watched = new WeakMap<object, (source: string) => boolean>()
+/** MapLibre's tile manager of a source: not public API, so every part may be missing. */
+interface TileManager {
+  getTileByID?: (key: string) => unknown
+  _reloadTile?: (key: string, state: 'loading') => unknown
+}
 
 /**
- * Keeps the tiles that failed, by source, and says whether a source still has one. MapLibre never
- * asks for such a tile again: it stays blank until it leaves the view or the source is refreshed.
+ * Asks for one failed tile again, leaving the others as they are: `map.refreshTiles` empties the
+ * tile cache and reads every tile in view again, and a painted one that fails then goes blank.
+ * MapLibre has no public call for one tile (with ids, `refreshTiles` draws a failed tile that has
+ * no texture). Without the internal one the tile stays failed, and said so.
+ */
+function retryTile(style: unknown, source: string, tile: FailedTile) {
+  const key = tile.tileID?.key
+  const manager = (style as { tileManagers?: Record<string, TileManager> } | undefined)
+    ?.tileManagers?.[source]
+  if (tile.state !== 'errored' || !key || manager?.getTileByID?.(key) !== tile) return
+  if (typeof manager._reloadTile !== 'function') return
+  // An elevation tile that has one already would stay `loading` for good once it is read.
+  delete tile.actor
+  Promise.resolve(manager._reloadTile(key, 'loading')).catch((error) => {
+    console.warn(`Cannot ask again for tile ${key} of ${source}:`, error)
+  })
+}
+
+const watched = new WeakMap<object, (source: string) => FailedTile[]>()
+
+/**
+ * Keeps the tiles that failed, by source, and lists those of a source that are still blank. MapLibre
+ * never asks for such a tile again: it stays so until it leaves the view or is asked for here.
  * Call it when the map is made, because a tile can fail before the view that colours it is picked.
  */
-export function watchFailedTiles(map: Pick<RevealMap, 'on'>): (source: string) => boolean {
+export function watchFailedTiles(map: Pick<RevealMap, 'on'>): (source: string) => FailedTile[] {
   const known = watched.get(map)
   if (known) return known
   const failed = new Map<string, Set<FailedTile>>()
-  // A read given up because the map moved fires no error.
-  map.on('error', (event) => {
-    const { sourceId, tile } = event as { sourceId?: string; tile?: FailedTile }
-    if (!sourceId || !tile) return
-    failed.set(sourceId, (failed.get(sourceId) ?? new Set()).add(tile))
-  })
-  const has = (source: string) => {
+  const list = (source: string) => {
     const tiles = failed.get(source)
     for (const tile of tiles ?? []) {
       if (tile.state === 'loaded' || tile.aborted) tiles?.delete(tile)
     }
-    return Boolean(tiles?.size)
+    return [...(tiles ?? [])]
   }
-  watched.set(map, has)
-  return has
+  // A read given up because the map moved fires no error.
+  map.on('error', (event) => {
+    const { sourceId, tile } = event as { sourceId?: string; tile?: FailedTile }
+    if (!sourceId || !tile) return
+    // Also for the sources no view asks about, so that they do not pile up.
+    list(sourceId)
+    failed.set(sourceId, (failed.get(sourceId) ?? new Set()).add(tile))
+  })
+  watched.set(map, list)
+  return list
 }
 
 export interface Colours {
@@ -145,7 +173,7 @@ export function createReveal(map: RevealMap, options: RevealOptions) {
 
   const report = () => {
     // A failed tile stays said while it is asked for again, so the words do not flicker.
-    const missing = failed || failedTiles(source)
+    const missing = failed || failedTiles(source).length > 0
     const now = held || coming ? 'loading' : missing ? 'incomplete' : there() ? 'shown' : 'loading'
     if (now !== state) {
       state = now
@@ -189,7 +217,7 @@ export function createReveal(map: RevealMap, options: RevealOptions) {
   }
 
   const retry = () => {
-    if (map.getSource(source) && failedTiles(source)) map.refreshTiles(source)
+    for (const tile of failedTiles(source)) retryTile(map.style, source, tile)
   }
 
   const listeners: [string, (event: object) => void][] = [

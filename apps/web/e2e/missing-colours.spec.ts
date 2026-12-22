@@ -64,7 +64,9 @@ const watchLoaded = (page: Page, source: string) =>
     const map = window.__ubacMap
     if (!map) throw new Error('map is not exposed')
     const tiles = map.style.tileManagers[source]
-    const loaded = (tiles?.getIds() ?? []).filter((id) => tiles?.getTileByID(id)?.state === 'loaded')
+    const loaded = (tiles?.getIds() ?? []).filter(
+      (id) => tiles?.getTileByID(id)?.state === 'loaded',
+    )
     window.__reread = []
     map.on('sourcedata', (event) => {
       const key = event.sourceId === source ? event.tile?.tileID.key : undefined
@@ -211,6 +213,7 @@ for (const { view, source, url, hash } of PARTLY) {
     line.down = false
     await page.evaluate(() => window.dispatchEvent(new Event('online')))
     await expect(warning(page)).toHaveText('', { timeout: 60_000 })
-    expect(await touched(page, source, loaded)).toEqual([])
+    // Not `touched`: a coarse tile that stood in for the failed ones leaves once they are there.
+    expect(await page.evaluate(() => window.__reread)).toEqual([])
   })
 }
