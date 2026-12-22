@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { CoverageEvent, SlopeCoverage } from './class-source'
-import { createClassSource } from './class-source'
 import type { TileId } from './core'
 import { coverageTiles, createCoverageChecker, viewSamplePoints } from './coverage'
 
@@ -103,10 +102,16 @@ describe('createCoverageChecker', () => {
     expect(await check([ANETO, MALADETA, MISSING])).toBe('outside')
   })
 
-  it('reads a failed read as "cannot tell", so it is outside', async () => {
+  it('is unknown when a read failed: that is not the same as having no data', async () => {
     const source = fakeSource(['13/4110/3021'], ['13/4109/3021'])
     const check = createCoverageChecker(source)
-    expect(await check([ANETO, MALADETA])).toBe('outside')
+    expect(await check([ANETO, MALADETA])).toBe('unknown')
+  })
+
+  it('is outside when a tile is known to be missing, whatever else failed', async () => {
+    const source = fakeSource(['13/4110/3021'], ['13/4109/3021'])
+    const check = createCoverageChecker(source)
+    expect(await check([MALADETA, MISSING])).toBe('outside')
   })
 
   it('asks again after a failed read, which may have been a passing network error', async () => {
@@ -142,63 +147,5 @@ describe('createCoverageChecker', () => {
     const abort = new AbortController()
     abort.abort()
     await expect(check([ANETO], abort.signal)).rejects.toThrow()
-  })
-
-  it('stays outside when the layer failed to read a tile the check can read, until the layer loads it', async () => {
-    const source = fakeSource(['13/4110/3021'])
-    const check = createCoverageChecker(source)
-    expect(await check([ANETO])).toBe('covered')
-    source.emit({ tile: { z: 13, x: 4110, y: 3021 }, coverage: 'error' })
-    expect(await check([ANETO])).toBe('outside')
-    source.emit({ tile: { z: 13, x: 4110, y: 3021 }, coverage: 'data' })
-    expect(await check([ANETO])).toBe('covered')
-  })
-
-  it('does not read a tile again while the failure of the layer stands', async () => {
-    const source = fakeSource(['13/4110/3021'])
-    const check = createCoverageChecker(source)
-    source.emit({ tile: { z: 13, x: 4110, y: 3021 }, coverage: 'error' })
-    expect(await check([ANETO])).toBe('outside')
-    expect(source.hasClassTile).not.toHaveBeenCalled()
-  })
-})
-
-describe('a directory lookup racing a failed layer read', () => {
-  it('does not clear the failure: the view stays outside while the tile is blank', async () => {
-    const gate = () => {
-      let open: () => void = () => {}
-      const promise = new Promise<void>((resolve) => {
-        open = resolve
-      })
-      return { promise, resolve: open }
-    }
-    const lookupGate = gate()
-    const readGate = gate()
-    const archive = {
-      getHeader: vi.fn(async () => ({})),
-      getZxy: vi.fn(async () => {
-        await readGate.promise
-        throw new Error('network')
-      }),
-      hasZxy: vi.fn(async () => {
-        await lookupGate.promise
-        return true
-      }),
-    }
-    const source = createClassSource({ baseUrl: '/slope-data/', openArchive: () => archive })
-    const check = createCoverageChecker(source)
-    // 1. The coverage lookup starts.
-    const checking = check([ANETO])
-    await vi.waitFor(() => expect(archive.hasZxy).toHaveBeenCalled())
-    // 2. The layer starts its own read of the same tile: `getClassTile` does not see lookups.
-    const loading = source.load('ubac-slope://13/4110/3021').catch(() => 'failed')
-    await vi.waitFor(() => expect(archive.getZxy).toHaveBeenCalled())
-    // 3. The layer read fails and the tile is blank for good.
-    readGate.resolve()
-    expect(await loading).toBe('failed')
-    // 4. The lookup resolves with data.
-    lookupGate.resolve()
-    expect(await checking).toBe('outside')
-    expect(await check([ANETO])).toBe('outside')
   })
 })

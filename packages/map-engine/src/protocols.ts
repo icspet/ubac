@@ -147,8 +147,8 @@ export function prefetchColours(
 }
 
 /**
- * The class source behind `ubac-slope://`, for coverage: `onCoverage` reports `data`, `no-data` or
- * `error` for each tile the layer reads, and `getClassTile` and `hasClassTile` check any tile. Undefined before
+ * The class source behind `ubac-slope://`, for coverage: `onCoverage` reports `data` or `no-data`
+ * for each tile the layer reads, and `getClassTile` and `hasClassTile` check any tile. Undefined before
  * `registerProtocols`.
  */
 export function slopeClassSource(): ClassSource | undefined {
@@ -156,7 +156,7 @@ export function slopeClassSource(): ClassSource | undefined {
 }
 
 /**
- * Whether the slope archives cover every `[lng, lat]` point given (the sampled view points): `outside` when one has no tile or its read failed. Rejects when `signal` aborts, and
+ * Whether the slope archives cover every `[lng, lat]` point given (the sampled view points): `outside` when one has no tile, `unknown` when its index could not be read. Rejects when `signal` aborts, and
  * before `registerProtocols`.
  */
 export function slopeViewCoverage(

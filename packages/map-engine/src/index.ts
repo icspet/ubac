@@ -43,6 +43,7 @@ export {
   REVEAL_FADE_MS,
   REVEAL_LIMIT_MS,
   type RevealMap,
+  watchFailedTiles,
 } from './reveal/reveal'
 export {
   type ClassTile,

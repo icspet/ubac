@@ -133,7 +133,7 @@ describe('createClassSource', () => {
       archive.getHeader.mockRejectedValueOnce(failure)
       const { source, opened, events } = sourceWith({ [ARCHIVE]: archive })
       await expect(source.load('ubac-slope://13/4110/3021')).rejects.toBe(failure)
-      expect(events).toEqual([{ tile: ANETO, coverage: 'error' }])
+      expect(events).toEqual([])
       // PMTiles keeps a failed header read for good, so the retry needs a new instance.
       expect((await source.load('ubac-slope://13/4110/3021')).byteLength).toBe(4)
       expect(opened).toEqual([ARCHIVE, ARCHIVE])
@@ -145,15 +145,6 @@ describe('createClassSource', () => {
     archive.getZxy.mockRejectedValueOnce(new Error('Bad response code: 404'))
     const { source, events } = sourceWith({ [ARCHIVE]: archive })
     await expect(source.load('ubac-slope://13/4110/3021')).rejects.toThrow('404')
-    // The layer's failed read is reported as `error`: MapLibre will not retry the tile.
-    expect(events).toEqual([{ tile: ANETO, coverage: 'error' }])
-  })
-
-  it('does not report `error` for a failed coverage read, which the checker handles itself', async () => {
-    const archive = fakeArchive()
-    archive.getZxy.mockRejectedValueOnce(new Error('network'))
-    const { source, events } = sourceWith({ [ARCHIVE]: archive })
-    await expect(source.getClassTile(ANETO)).rejects.toThrow('network')
     expect(events).toEqual([])
   })
 
@@ -432,6 +423,6 @@ describe('createClassSource over HTTP with PMTiles', () => {
     )
     const { source, events } = httpSource()
     await expect(source.load('ubac-slope://13/4110/3021')).rejects.toThrow('500')
-    expect(events).toEqual([{ tile: ANETO, coverage: 'error' }])
+    expect(events).toEqual([])
   })
 })

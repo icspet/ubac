@@ -5,6 +5,7 @@ import {
   isMissingLabelArchive,
   MAP_MIN_ZOOM,
   type MapViewId,
+  type RevealMap,
   type Risc,
   registerProtocols,
   type SharpMap,
@@ -12,6 +13,7 @@ import {
   setViewCredit,
   sharpRelief,
   views,
+  watchFailedTiles,
 } from '@ubac/map-engine'
 import { Map as MapLibreMap } from 'maplibre-gl'
 import { useEffect, useRef } from 'react'
@@ -71,6 +73,7 @@ export function MapView({ view, onMap }: Props) {
       hash: true,
     })
     setViewCredit(instance)
+    watchFailedTiles(instance as unknown as RevealMap)
     // A missing label archive (a 404) leaves the map without names there (FR-011) and is not an
     // error. Having a listener stops MapLibre from logging, so every other error is logged here.
     instance.on('error', (event) => {
