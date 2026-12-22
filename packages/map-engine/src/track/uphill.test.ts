@@ -37,6 +37,21 @@ describe('uphillBearing', () => {
     expect(bearing).toBeCloseTo(180, 0)
   })
 
+  it('takes no notice of elevations no ground has', () => {
+    const huge = [1.7e299, 2.7e299, 2.6e298].map((ele, i) => ({
+      lng: 0.65 + i * 0.001,
+      lat: 42.6 + i * 0.001 * (i % 2),
+      ele,
+    }))
+    expect(uphillBearing([huge])).toBeNull()
+    const north = Array.from({ length: 600 }, (_, i) => ({
+      lng: 0.65,
+      lat: 42.6 + i * 0.00003,
+      ele: i < 20 ? -9999 : 3000 - i * 2,
+    }))
+    expect(uphillBearing([north])).toBeCloseTo(180, 0)
+  })
+
   it('says nothing without elevations, on flat ground or in one place', () => {
     expect(uphillBearing(face(0, 0))).toBeNull()
     expect(

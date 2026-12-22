@@ -8,7 +8,8 @@ interface HashedMap {
 }
 
 const INPUTS = ['pointerdown', 'wheel', 'keydown'] as const
-const held = new WeakSet<object>()
+/** For each map held, takes away what waits to turn the writing back on. */
+const waiting = new WeakMap<object, () => void>()
 
 /**
  * Stops the map writing its view to the link, for a move the app makes to somewhere the link
@@ -22,17 +23,24 @@ export function holdHash(
   const target = map as HashedMap
   const hash = target._hash
   if (!hash) return () => {}
+  // An earlier hold must not end this one.
+  waiting.get(target)?.()
   target.off('moveend', hash._updateHash)
-  held.add(target)
-  const resume = () => {
+  const cancel = () => {
+    target.off('moveend', arm)
     for (const type of INPUTS) win.removeEventListener(type, resume, true)
-    if (!held.delete(target)) return
+  }
+  const resume = () => {
+    cancel()
+    waiting.delete(target)
     target.on('moveend', hash._updateHash)
   }
   const arm = () => {
     for (const type of INPUTS) win.addEventListener(type, resume, true)
   }
+  waiting.set(target, cancel)
   return () => {
+    if (waiting.get(target) !== cancel) return
     if (target.isMoving()) target.once('moveend', arm)
     else arm()
   }

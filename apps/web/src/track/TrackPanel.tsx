@@ -80,19 +80,22 @@ export function TrackPanel({ map, track, onRemove, onFail }: Props) {
       // The link must not take the place of the line; it follows the view again once the user
       // moves the map.
       const release = holdHash(map)
-      if (duration === 0) map.jumpTo(target)
-      else map.flyTo({ ...target, duration, essential: true })
-      release()
+      try {
+        if (duration === 0) map.jumpTo(target)
+        else map.flyTo({ ...target, duration, essential: true })
+      } finally {
+        release()
+      }
     }
     const draw = () => {
-      showTrack(map, track.lines, abort.signal).then(
-        () => {
+      showTrack(map, track.lines, abort.signal)
+        .then(() => {
           if (!abort.signal.aborted) frame()
-        },
-        () => {
+        })
+        // Drawing or framing. Not logged: the error may quote the file's places.
+        .catch(() => {
           if (!abort.signal.aborted) failed.current()
-        },
-      )
+        })
     }
     // Not isStyleLoaded(): it is false while tiles stream in. The slope layer is there once the
     // style is parsed.

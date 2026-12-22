@@ -1,0 +1,85 @@
+import { describe, expect, it } from 'vitest'
+import { holdHash } from './holdHash'
+
+/** A map with MapLibre's events and its private hash handler, and a window that takes a key. */
+function setup() {
+  const listeners = new Set<() => void>()
+  const once = new Set<() => void>()
+  let writes = 0
+  let moving = false
+  const update = () => {
+    writes++
+  }
+  listeners.add(update)
+  const map = {
+    _hash: { _updateHash: update },
+    on: (_: string, f: () => void) => listeners.add(f),
+    off: (_: string, f: () => void) => {
+      listeners.delete(f)
+      once.delete(f)
+    },
+    once: (_: string, f: () => void) => once.add(f),
+    isMoving: () => moving,
+  }
+  const moveEnd = () => {
+    moving = false
+    const fired = [...listeners, ...once]
+    once.clear()
+    for (const f of fired) f()
+  }
+  const inputs = new Set<() => void>()
+  const win = {
+    addEventListener: (type: string, f: () => void) => type === 'keydown' && inputs.add(f),
+    removeEventListener: (type: string, f: () => void) => type === 'keydown' && inputs.delete(f),
+  } as unknown as Window
+  /** What the panel does to frame a line: hold, start the flight, release. */
+  const fly = () => {
+    const release = holdHash(map, win)
+    // A new flight ends the one under way first.
+    if (moving) moveEnd()
+    moving = true
+    release()
+  }
+  return {
+    fly,
+    moveEnd,
+    key: () => {
+      for (const f of [...inputs]) f()
+    },
+    writes: () => writes,
+  }
+}
+
+describe('holdHash', () => {
+  it('writes nothing for the flight, and writes again after the user does something', () => {
+    const t = setup()
+    t.fly()
+    t.moveEnd()
+    expect(t.writes()).toBe(0)
+    t.key()
+    t.moveEnd()
+    expect(t.writes()).toBe(1)
+  })
+
+  it('stays held through a second flight with a key press, after the first one ended', () => {
+    const t = setup()
+    t.fly()
+    t.moveEnd()
+    t.fly()
+    t.key()
+    t.moveEnd()
+    expect(t.writes()).toBe(0)
+  })
+
+  it('stays held when the second file arrives during the first flight', () => {
+    const t = setup()
+    t.fly()
+    t.fly()
+    t.key()
+    t.moveEnd()
+    expect(t.writes()).toBe(0)
+    t.key()
+    t.moveEnd()
+    expect(t.writes()).toBe(1)
+  })
+})

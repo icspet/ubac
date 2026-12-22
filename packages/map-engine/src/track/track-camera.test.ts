@@ -45,6 +45,18 @@ describe('cameraForTrack', () => {
     expect(face.zoom).toBeLessThan(flat.zoom - 0.3)
   })
 
+  it('gives a place on the map for huge elevations', () => {
+    const huge: TrackLines = [
+      [
+        [0.65, 42.6, 1.7e299],
+        [0.66, 42.61, 2.7e299],
+        [0.67, 42.6, 2.6e298],
+      ],
+    ]
+    const camera = cameraForTrack(huge, desktop, inset, north, false)
+    for (const n of [...camera.center, camera.zoom]) expect(Number.isFinite(n)).toBe(true)
+  })
+
   it('ignores elevations no ground has', () => {
     const wild: TrackLines = [
       [
