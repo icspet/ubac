@@ -13,6 +13,8 @@ const TOP_DEGREES = 60
 const CLASSES = [0, 30, 35, 40, 45] as const
 const PAGE = 10
 const INSET = 3
+/** The strip with the terrain slope where the line's gradient is unknown, at the very top. */
+const BAND = 12
 
 const n = (value: number) => Math.round(value * 10) / 10
 
@@ -22,6 +24,7 @@ function paths({ columns, summary }: LineProfile) {
     `M${n(x(c.from))} ${n(floor)}v${-n(height)}h${n(x(c.to - c.from) + 0.5)}v${n(height)}z`
 
   let noSlope = ''
+  const bands: Record<(typeof CLASSES)[number], string> = { 0: '', 30: '', 35: '', 40: '', 45: '' }
   let noElevation = ''
   let line = ''
   const known = columns.flatMap((c) => (c.elevation === null ? [] : [c.elevation]))
@@ -31,6 +34,9 @@ function paths({ columns, summary }: LineProfile) {
   for (const c of columns) {
     // What is not known could be steeper: hatched, behind the line where there is one.
     if (c.slope === null || c.gradient === null || c.incomplete) noSlope += box(c, HEIGHT)
+    // The ground is known there, and may be steep: its class stays, as a strip and not a height.
+    if (c.slope !== null && c.gradient === null)
+      bands[slopeClass(c.slope) ?? 0] += box(c, BAND, BAND)
     if (c.elevation === null) {
       noElevation += box(c, HEIGHT)
       pen = null
@@ -41,7 +47,7 @@ function paths({ columns, summary }: LineProfile) {
     line += pen === c.segment ? `L${at}` : `M${at}h0.1`
     pen = c.segment
   }
-  return { slopes: slopePaths(columns, x), noSlope, noElevation, line }
+  return { slopes: slopePaths(columns, x), bands, noSlope, noElevation, line }
 }
 
 /**
@@ -119,13 +125,15 @@ function Gap({ id, d }: { id: string; d: string }) {
 interface Props {
   profile: LineProfile
   map: MapLibreMap | null
+  /** The profile is of the line before: its place on the map may be off the line shown. */
+  stale: boolean
 }
 
 /**
  * Elevation and slope along a line, followed by pointer, finger or arrow keys with a mark
  * on the map. Moving writes to the page directly: no React render (constitution V).
  */
-export const LineCharts = memo(function LineCharts({ profile, map }: Props) {
+export const LineCharts = memo(function LineCharts({ profile, map, stale }: Props) {
   const root = useRef<HTMLDivElement>(null)
   const cursor = useRef<HTMLDivElement>(null)
   const readout = useRef<HTMLParagraphElement>(null)
@@ -150,6 +158,11 @@ export const LineCharts = memo(function LineCharts({ profile, map }: Props) {
       root.current?.removeAttribute('aria-valuetext')
     }
   }, [columns, map])
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: hides what `stale` made wrong
+  useEffect(() => {
+    if (stale) hide()
+  }, [stale])
 
   const show = (i: number) => {
     const at = Math.min(columns.length - 1, Math.max(0, i))
@@ -247,6 +260,9 @@ export const LineCharts = memo(function LineCharts({ profile, map }: Props) {
             d={`M0 ${HEIGHT / 2}H${WIDTH}`}
             vectorEffect="non-scaling-stroke"
           />
+          {CLASSES.map((c) => (
+            <path key={c} data-band={c} d={drawn.bands[c]} />
+          ))}
           {/* The steeper classes over the gentler, so that none of them hides one. */}
           {CLASSES.map((c) => (
             <path key={c} data-slope={c} d={drawn.slopes[c]} vectorEffect="non-scaling-stroke" />

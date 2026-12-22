@@ -253,6 +253,47 @@ test.describe('line profile', () => {
     await expect(panel(page).locator('path[data-slope="45"]')).toHaveAttribute('d', /M/)
   })
 
+  // The file stops giving elevations: the terrain under the rest is still known, and steep.
+  test('keeps the terrain slope where the line gradient is unknown', async ({ page }) => {
+    await mockSlopedDem(page)
+    const points = [20, 180, 280, 380, 490].map((row, i) => {
+      const [lng, lat] = at(row)
+      const ele = i < 2 ? `<ele>${2800 - i * 100}</ele>` : ''
+      return `<trkpt lat="${lat}" lon="${lng}">${ele}</trkpt>`
+    })
+    const line = gpx()
+    line.buffer = Buffer.from(`<gpx><trk><trkseg>${points.join('')}</trkseg></trk></gpx>`)
+    await open(page, line)
+    await expect(panel(page).locator('path[data-band="45"]')).toHaveAttribute('d', /M/)
+    await expect(panel(page).locator('path[data-band="45"]')).toHaveCSS('fill', 'rgb(155, 63, 181)')
+    await expect(panel(page)).toContainText(
+      'No line gradient for part of the line: the strip at the top there is the terrain slope.',
+    )
+    await chart(page).focus()
+    await page.keyboard.press('End')
+    await expect(chart(page)).toHaveAttribute(
+      'aria-valuetext',
+      /terrain slope \d+\.\d°, line gradient unknown/,
+    )
+  })
+
+  test('says where each slope comes from, between the charts and the trim', async ({ page }) => {
+    await mockSlopedDem(page)
+    await open(page, gpx({ elevations: true }))
+    const source = panel(page).getByText('Line gradient from the file’s elevations.')
+    await expect(source).toContainText('Terrain slope estimated from Mapterhorn elevation data.')
+    const top = async (locator: ReturnType<typeof chart>) => {
+      const box = await locator.boundingBox()
+      if (!box) throw new Error('not on screen')
+      return box.y
+    }
+    const trim = await top(panel(page).getByRole('slider', { name: 'Trim start' }))
+    for (const text of [source, panel(page).getByText('Slope is not avalanche danger.')]) {
+      expect(await top(text)).toBeGreaterThan(await top(chart(page)))
+      expect(await top(text)).toBeLessThan(trim)
+    }
+  })
+
   test('always keeps a piece of the line, and the size of the panel while trimming', async ({
     page,
   }) => {

@@ -191,6 +191,15 @@ describe('the gradient of the line', () => {
     expect(profile.columns.every((c) => c.gradient === null || c.gradient < -40)).toBe(true)
   })
 
+  it('is unknown on a line too short for the terrain elevations to tell', async () => {
+    // Inside one DEM pixel both ends read the same elevation, however steep the ground is.
+    const pixel = async () => ({ elevation: 3000, slope: 47 })
+    const line: TrackLines = [[north(0), north(6)]]
+    const profile = await buildProfile(line, { start: 0, end: 0 }, pixel, signal)
+    expect(profile.columns.length).toBeGreaterThan(0)
+    for (const c of profile.columns) expect([c.slope, c.gradient]).toEqual([47, null])
+  })
+
   it('leaves out an elevation no ground has', async () => {
     const profile = await build([
       [

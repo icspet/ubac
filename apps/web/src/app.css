@@ -1422,6 +1422,26 @@ body {
   stroke-linejoin: round;
 }
 
+.chart path[data-band="0"] {
+  fill: var(--ubac-grafit-300);
+}
+
+.chart path[data-band="30"] {
+  fill: var(--ubac-risc-30);
+}
+
+.chart path[data-band="35"] {
+  fill: var(--ubac-risc-35);
+}
+
+.chart path[data-band="40"] {
+  fill: var(--ubac-risc-40);
+}
+
+.chart path[data-band="45"] {
+  fill: var(--ubac-risc-45);
+}
+
 .chart path[data-slope="0"] {
   stroke: var(--ubac-grafit-300);
 }
@@ -1469,7 +1489,8 @@ body {
 /* As wide as the chart, so a percentage moves its left edge along the line. */
 .chart__cursor {
   position: absolute;
-  top: 24px;
+  /* Under the two rows of the reading. */
+  top: 44px;
   bottom: 18px;
   left: 0;
   width: 100%;
@@ -2090,6 +2111,15 @@ body {
 @media (max-width: 720px) and (min-height: 501px) {
   .track-panel--drawing {
     top: calc(max(16px, env(safe-area-inset-top)) + var(--ubac-touch) + 8px);
+  }
+
+  /* Both charts whole over the buttons, without scrolling. */
+  .track-panel--drawing .chart__plot--elevation {
+    height: 44px;
+  }
+
+  .track-panel--drawing .chart__plot--slope {
+    height: 60px;
   }
 
   .app:has(.track-panel--drawing) .compass,

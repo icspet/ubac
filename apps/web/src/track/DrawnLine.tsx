@@ -46,6 +46,8 @@ export function DrawnLine({ map, drawing, onDone, onRemove, onCount }: Props) {
   const [moving, setMoving] = useState(false)
   // Points tapped before the terrain under them was all there, with the pixel of each tap.
   const tapped = useRef<{ point: TrackPosition; x: number; y: number }[]>([])
+  // A correction would rebuild the handles, and end a drag under way: it waits for the next rest.
+  const dragging = useRef(false)
   // The line is the user's work: a map that cannot draw it is said, and the points stay.
   const [undrawn, setUndrawn] = useState(false)
   const onFail = useCallback(() => setUndrawn(true), [])
@@ -72,6 +74,7 @@ export function DrawnLine({ map, drawing, onDone, onRemove, onCount }: Props) {
       tapped.current = []
     }
     const correct = () => {
+      if (dragging.current) return
       for (const { point, x, y } of tapped.current) {
         const to = map.unproject([x, y])
         if (!pointMoved({ lng: point[0], lat: point[1] }, to)) continue
@@ -99,7 +102,8 @@ export function DrawnLine({ map, drawing, onDone, onRemove, onCount }: Props) {
       const on = event.originalEvent.target as Element | null
       if (on?.closest?.(`.${HANDLE}`)) return
       const point: TrackPosition = [event.lngLat.lng, event.lngLat.lat]
-      tapped.current.push({ point, x: event.point.x, y: event.point.y })
+      // While the camera moves, the pixel is on its way to another place.
+      if (!map.isMoving()) tapped.current.push({ point, x: event.point.x, y: event.point.y })
       add(point)
     }
     // Two quick taps are two points, not a zoom.
@@ -131,6 +135,7 @@ export function DrawnLine({ map, drawing, onDone, onRemove, onCount }: Props) {
     const settle = () => {
       window.clearTimeout(rest)
       behind = false
+      dragging.current = false
       setMoving(false)
     }
     const release = () => end()
@@ -159,7 +164,9 @@ export function DrawnLine({ map, drawing, onDone, onRemove, onCount }: Props) {
       marker.on('drag', () => {
         if (cut) return
         end = drop
-        tapped.current = []
+        dragging.current = true
+        // This point is where the user puts it now; the others still wait for the relief.
+        tapped.current = tapped.current.filter((tap) => tap.point !== point)
         const next = line.points.with(index, moved())
         // Not logged: the error may quote the places of the line.
         showTrack(map, drawnLines(next), abort.signal).catch(() => {

@@ -51,7 +51,22 @@ export function LineProfileView(props: Props) {
     <>
       {/* The old chart stays in its place, dimmed and out of reach, so the panel keeps its height. */}
       <div className="profile__charts" data-stale={stale} inert={stale}>
-        <LineCharts map={map} profile={profile} />
+        <LineCharts map={map} profile={profile} stale={stale} />
+      </div>
+      {/* What never changes with the trim stays with the charts (constitution I). */}
+      <div className="profile__notes" data-stale={stale} inert={stale}>
+        <p className="profile__text">
+          Terrain slope estimated from Mapterhorn elevation data.{' '}
+          {profile.elevationSource === 'file'
+            ? 'Line gradient from the file’s elevations.'
+            : 'Line gradient from the same data.'}
+        </p>
+        <p className="profile__text">
+          Slope is not avalanche danger. Short steep faces can read flatter than they are.
+        </p>
+        <a className="legend__link" href={BULLETINS_URL} target="_blank" rel="noopener">
+          Avalanche bulletins
+        </a>
       </div>
       {children}
       <div className="profile__notes" data-stale={stale} inert={stale}>
@@ -64,6 +79,12 @@ export function LineProfileView(props: Props) {
                 No terrain data for part of the line: the chart is hatched there.
               </p>
             )
+          )}
+          {profile.columns.some((c) => c.slope !== null && c.gradient === null) && (
+            <p className="profile__status">
+              No line gradient for part of the line: the strip at the top there is the terrain
+              slope.
+            </p>
           )}
           {profile.elevationSource === 'file' && profile.missingElevation && (
             <p className="profile__status">
@@ -85,13 +106,6 @@ export function LineProfileView(props: Props) {
           )}
         </div>
         {failed && retry}
-        <p className="profile__text">Slope estimated from Mapterhorn elevation data.</p>
-        <p className="profile__text">
-          Slope is not avalanche danger. Short steep faces can read flatter than they are.
-        </p>
-        <a className="legend__link" href={BULLETINS_URL} target="_blank" rel="noopener">
-          Avalanche bulletins
-        </a>
       </div>
     </>
   )

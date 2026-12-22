@@ -19,6 +19,8 @@ export const CHART_COLUMNS = 240
 
 /** The line's gradient is read this far to each side: about the ground the terrain slope covers. */
 const GRADIENT_REACH = 15
+/** Terrain elevations closer together than this may be of the same DEM pixel, and tell nothing. */
+const MIN_TERRAIN_RUN = 10
 
 /** A slope this steep is shown even when another point of its column has no data. */
 const PAINTED_FROM = 30
@@ -132,6 +134,7 @@ function gradientAt(
   samples: Sample[],
   i: number,
   elevationOf: (i: number) => number | undefined,
+  minRun: number,
 ): number | null {
   const here = samples[i] as Sample
   const near = (k: number) =>
@@ -144,6 +147,7 @@ function gradientAt(
   // With steps longer than the reach, the samples next to it.
   if (from === i && samples[i - 1]?.segment === here.segment) from = i - 1
   if (to === i && samples[i + 1]?.segment === here.segment) to = i + 1
+  if ((samples[to] as Sample).distance - (samples[from] as Sample).distance < minRun) return null
   // The straight line that fits them best: an elevation is that of one DEM pixel, about 7 m, so the
   // two ends alone would jump from one sample to the next. A hole is not read across.
   let [count, sumD, sumE, sumDD, sumDE] = [0, 0, 0, 0, 0]
@@ -167,6 +171,7 @@ function columns(
   readings: (PointReading | undefined)[],
   length: number,
   elevationOf: (i: number) => number | undefined,
+  minRun: number,
 ): ProfileColumn[] {
   const count = Math.min(CHART_COLUMNS, samples.length)
   if (count === 0 || length <= 0) return []
@@ -209,7 +214,7 @@ function columns(
       segment,
       elevation: elevationOf(i) ?? null,
       slope: gap ? null : slope,
-      gradient: gradientAt(samples, i, elevationOf),
+      gradient: gradientAt(samples, i, elevationOf, minRun),
       incomplete: missing >= 0,
     })
     first = after
@@ -253,7 +258,13 @@ export async function buildProfile(
     summary: { distance: length, ...climb(runs) },
     elevationSource,
     step,
-    columns: columns(samples, readings, length, elevationOf),
+    columns: columns(
+      samples,
+      readings,
+      length,
+      elevationOf,
+      elevationSource === 'terrain' ? MIN_TERRAIN_RUN : 0,
+    ),
     missingTerrain: readings.includes(undefined),
     missingElevation: samples.some((_, i) => elevationOf(i) === undefined),
   }

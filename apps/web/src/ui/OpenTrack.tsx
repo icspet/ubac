@@ -133,9 +133,10 @@ export function OpenTrack({ onOpen, failure, onFailure, drawn, hasDrawnLine }: P
             className="track-message__card track-message__card--ask surface"
             role="alertdialog"
             aria-label="Replace the drawn line"
+            aria-describedby="replace-drawn"
             onKeyDown={(event) => event.key === 'Escape' && answer(false)}
           >
-            <p>Opening a GPX removes the drawn line.</p>
+            <p id="replace-drawn">Opening a GPX removes the drawn line.</p>
             <button type="button" className="track-message__dismiss" onClick={() => answer(true)}>
               Remove and open
             </button>

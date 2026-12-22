@@ -49,10 +49,22 @@ function stretch(
   const p1: Vector = [0, 0]
   const p2 = flat(b)
   const chord: Vector = [p2[0], p2[1]]
+  const length = metresBetween(a, b)
+  // Too short to leave its chord by what would be seen.
+  if (MAX_PART * length < STRAIGHT_METRES) return [b]
   const knot = Math.sqrt(Math.hypot(...chord))
   // With no point beyond an end, the curve leaves it straight along the chord.
   const m1 = before ? tangent(flat(before), p1, p2, knot) : chord
   const m2 = after ? tangent(p1, p2, flat(after), knot) : chord
+
+  const chordLength = Math.hypot(...chord)
+  // The curve is never further than 4/27 of what its tangents differ from the chord, so most of a
+  // recorded track is told straight without working out any of its points.
+  const bound =
+    (4 / 27) *
+    (Math.hypot(m1[0] - chord[0], m1[1] - chord[1]) +
+      Math.hypot(m2[0] - chord[0], m2[1] - chord[1]))
+  if (!(amount * (bound / (chordLength || 1)) * length >= STRAIGHT_METRES)) return [b]
 
   /** How far the full curve is from the point of the chord at `u`. */
   const offset = (u: number): Vector => {
@@ -62,8 +74,6 @@ function stretch(
     return [at(0), at(1)]
   }
   const offsets = Array.from({ length: MAX_PIECES + 1 }, (_, k) => offset(k / MAX_PIECES))
-  const length = metresBetween(a, b)
-  const chordLength = Math.hypot(...chord)
   const widest = (Math.max(...offsets.map((o) => Math.hypot(...o))) / (chordLength || 1)) * length
   if (!(widest > 0)) return [b]
   const share = Math.min(amount, Math.min(maxMetres, MAX_PART * length) / widest)
