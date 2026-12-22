@@ -18,6 +18,10 @@ import { pickView, viewList, viewPicker } from './map-views'
 const screenshotCss = fileURLToPath(new URL('./screenshot.css', import.meta.url))
 const FORBIDDEN = /\bsafe|segur|sense risc|risk.free|recommended|\beasy\b|good conditions/i
 
+const GPX =
+  '<gpx version="1.1" creator="test"><trk><trkseg><trkpt lat="42.51" lon="0.82"/>' +
+  '<trkpt lat="42.54" lon="0.86"/></trkseg></trk></gpx>'
+
 async function open(page: Page, hash = HASH) {
   await page.goto(`/${hash}`)
   await page.locator('[data-map-ready]').waitFor()
@@ -50,10 +54,7 @@ test.describe('avalanche view', () => {
       page.locator('input[type=file]').setInputFiles({
         name: 'line.gpx',
         mimeType: 'application/gpx+xml',
-        buffer: Buffer.from(
-          '<gpx version="1.1" creator="test"><trk><trkseg><trkpt lat="42.51" lon="0.82"/>' +
-            '<trkpt lat="42.54" lon="0.86"/></trkseg></trk></gpx>',
-        ),
+        buffer: Buffer.from(GPX),
       })
     await openAvalanche(page)
     await addLine()
@@ -269,45 +270,69 @@ test.describe('avalanche view', () => {
     expect(violations).toEqual([])
   })
 
-  for (const [width, height] of [
-    [390, 844],
-    [667, 375],
-    [1440, 900],
-  ] as const) {
-    test(`legend and card cover no control at ${width}x${height}`, async ({ page, isMobile }) => {
-      test.skip(isMobile !== width < 700, 'one project per width')
+  for (const { width, height, line } of [
+    // The sizes views.spec.ts checks the other legends at, and a desktop.
+    { width: 750, height: 342, line: false },
+    { width: 721, height: 342, line: false },
+    { width: 667, height: 375, line: false },
+    { width: 568, height: 320, line: false },
+    { width: 390, height: 844, line: true },
+    { width: 1440, height: 900, line: true },
+  ]) {
+    test(`no control covers another at ${width}x${height}`, async ({ page, isMobile }) => {
+      test.skip(isMobile !== width < 1000, 'one project per size')
       await page.setViewportSize({ width, height })
       await mockBulletin(page)
       await openAvalanche(page)
-      const controls = [
-        '.brand',
-        '.view-picker__button',
-        '.open-track',
-        width < 720 ? '.search__open' : '.search__field',
-        '.compass',
-        '.chrome--bottom .segmented',
-        '.maplibregl-ctrl-attrib',
-      ]
-      const covers = async (selector: string) => {
-        const mine = await page.locator(selector).boundingBox()
-        if (!mine) throw new Error(`${selector} is not on screen`)
-        for (const other of controls) {
-          const box = await page.locator(other).first().boundingBox()
-          if (!box) throw new Error(`${other} is not on screen`)
-          const overlap =
-            mine.x < box.x + box.width &&
-            box.x < mine.x + mine.width &&
-            mine.y < box.y + box.height &&
-            box.y < mine.y + mine.height
-          expect(overlap, `${selector} covers ${other}`).toBe(false)
-        }
-        expect(mine.y).toBeGreaterThanOrEqual(0)
-        expect(mine.y + mine.height).toBeLessThanOrEqual(height)
+      if (line) {
+        await page.locator('input[type=file]').setInputFiles({
+          name: 'line.gpx',
+          mimeType: 'application/gpx+xml',
+          buffer: Buffer.from(GPX),
+        })
+        await expect(page.locator('.track-panel')).toBeVisible()
       }
-      await covers('.legend')
+      const clear = async (panel: string) => {
+        const controls = [
+          panel,
+          '.brand',
+          '.view-picker__button',
+          '.open-track',
+          width > 720 ? '.search__field' : '.search__open',
+          '.compass',
+          '.chrome--bottom .segmented',
+          '.maplibregl-ctrl-attrib',
+          ...(line ? ['.track-panel'] : []),
+        ]
+        const boxes = await Promise.all(
+          controls.map(async (selector) => {
+            const found = await page.locator(selector).boundingBox()
+            if (!found) throw new Error(`${selector} is not on screen`)
+            return { selector, ...found }
+          }),
+        )
+        for (const [i, a] of boxes.entries()) {
+          expect(a.y, a.selector).toBeGreaterThanOrEqual(0)
+          expect(a.y + a.height, a.selector).toBeLessThanOrEqual(height)
+          for (const b of boxes.slice(i + 1)) {
+            const covered =
+              a.x < b.x + b.width &&
+              b.x < a.x + a.width &&
+              a.y < b.y + b.height &&
+              b.y < a.y + a.height
+            expect(covered, JSON.stringify([a, b])).toBe(false)
+          }
+        }
+      }
+      await clear('.legend')
+      // The two sentences and the link are on screen without scrolling the legend.
+      for (const note of ['Highest danger of the day', 'Danger 1 is not zero danger.']) {
+        await expect(legend(page).getByText(note)).toBeInViewport({ ratio: 1 })
+      }
+      await expect(legend(page).getByRole('link')).toBeInViewport({ ratio: 1 })
       await tapRegion(page, 'ES-CT-RF')
       await expect(card(page)).toContainText('Valid until')
-      await covers('.region-card')
+      await clear('.region-card')
     })
   }
 

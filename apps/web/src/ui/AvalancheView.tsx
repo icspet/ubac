@@ -1,6 +1,6 @@
 import { type DangerLevel, formatDay } from '@ubac/map-engine'
 import type { Map as MapLibreMap } from 'maplibre-gl'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import { AvalancheScale } from './AvalancheScale'
 import { BULLETINS_URL, NOTES } from './avalancheCopy'
 import { RegionCard } from './RegionCard'
@@ -95,9 +95,10 @@ export function AvalancheView({ map }: { map: MapLibreMap | null }) {
         </p>
         <AvalancheScale />
         {NOTES.map((note) => (
-          <p key={note} className="legend__note">
-            {note}
-          </p>
+          // The space keeps the two apart where they run as one paragraph.
+          <Fragment key={note}>
+            <p className="legend__note">{note}</p>{' '}
+          </Fragment>
         ))}
         <a className="legend__link" href={BULLETINS_URL} target="_blank" rel="noopener">
           Official bulletins

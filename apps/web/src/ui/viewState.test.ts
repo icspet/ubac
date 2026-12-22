@@ -43,7 +43,7 @@ describe('saved map view', () => {
   })
 
   it('is Relief for an unknown value', () => {
-    expect(loadMapView(memoryStore({ 'ubac:view': 'avalanche' }))).toBe('relief')
+    expect(loadMapView(memoryStore({ 'ubac:view': 'snow' }))).toBe('relief')
   })
 
   it('falls back to Relief and does not throw when storage is blocked', () => {

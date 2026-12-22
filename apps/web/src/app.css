@@ -1497,22 +1497,57 @@ body {
 @media (max-height: 500px) {
   .legend--avalanche {
     right: auto;
-    bottom: max(24px, env(safe-area-inset-bottom));
+    bottom: max(16px, env(safe-area-inset-bottom));
     width: calc(50vw - 48px);
-    padding-top: 8px;
+    /* Under the top row; with a message to show on a very low screen, it scrolls. */
+    max-height: calc(100dvh - max(16px, env(safe-area-inset-top)) - var(--ubac-touch) - 20px);
+    overflow-y: auto;
+    padding: 4px 10px 0;
+    /* The notes run inline, so their line height is the box's. */
+    font-size: 13px;
+    line-height: 1.4;
+  }
+
+  .legend--avalanche .day-pick span {
+    padding: 0 6px;
   }
 
   .legend--avalanche .legend__head {
-    margin-bottom: 4px;
+    margin-bottom: 0;
+  }
+
+  .legend--avalanche .legend__title {
+    font-size: 13px;
+  }
+
+  .legend--avalanche .legend__day {
+    margin-top: 0;
+    white-space: nowrap;
   }
 
   .legend--avalanche .legend__scale {
-    gap: 2px 8px;
-    margin-bottom: 4px;
+    gap: 0 6px;
+    margin-bottom: 2px;
   }
 
-  .legend--avalanche ~ .chrome--bottom {
-    justify-content: flex-end;
+  .legend--avalanche .danger {
+    gap: 4px;
+    font-size: 13px;
+  }
+
+  .legend--avalanche .danger__swatch {
+    width: 12px;
+    height: 12px;
+  }
+
+  /* One paragraph: apart, the two notes take a line more. */
+  .legend--avalanche .legend__note {
+    display: inline;
+  }
+
+  .legend--avalanche .legend__link {
+    display: flex;
+    width: fit-content;
   }
 
   .region-card {
