@@ -482,3 +482,142 @@ describe('overscaledElevation', () => {
     }
   })
 })
+
+describe('finest tile for the relief (spec 005, FR-001 and FR-002)', () => {
+  const missing = new Error('Bad response code: 404')
+  const down = new Error('Bad response code: 503')
+  /** A z15 tile and the ancestors it can stand on. */
+  const tile = { z: 15, x: 16443, y: 12085 }
+  const at = (z: number) => `${z}/${tile.x >> (15 - z)}/${tile.y >> (15 - z)}`
+  const regionUrl = regionalArchiveUrl(32, 23)
+  const get = (regional: DemArchive, planet: DemArchive = fakeArchive({ [at(12)]: 12 })) =>
+    setup({ [PLANET]: planet, [regionUrl]: regional }).source.getReliefData(tile)
+
+  it('gives the bytes of the tile itself, with nothing to resample', async () => {
+    expect(await get(fakeArchive({ [at(15)]: 15, [at(14)]: 14 }))).toEqual({
+      data: bytes(15),
+      dataZoom: 15,
+    })
+  })
+
+  it.each([
+    [14, 2, { x0: 256, y0: 256, scale: 2 }],
+    [13, 4, { x0: 384, y0: 128, scale: 4 }],
+  ])('climbs to z%i when the finer levels are missing', async (z, _scale, window) => {
+    const got = await get(fakeArchive({ [at(z)]: z }))
+    expect(got).toMatchObject({ data: bytes(z), dataZoom: z, window })
+    expect(got?.failure).toBeUndefined()
+  })
+
+  it('climbs to the planet z12 when the region has no tile', async () => {
+    const got = await get(fakeArchive({}))
+    expect(got).toMatchObject({ data: bytes(12), dataZoom: 12, window: { scale: 8 } })
+    expect(got?.failure).toBeUndefined()
+  })
+
+  it('takes a missing archive as no fine data and asks for it once', async () => {
+    const regional = fakeArchive({}, { headerError: missing })
+    const { source } = setup({ [PLANET]: fakeArchive({ [at(12)]: 12 }), [regionUrl]: regional })
+    for (let n = 0; n < 2; n++) {
+      const got = await source.getReliefData(tile)
+      expect(got).toMatchObject({ dataZoom: 12 })
+      expect(got?.failure).toBeUndefined()
+    }
+    expect(regional.headerCalls).toBe(1)
+  })
+
+  it('keeps coarser relief after a 503, reports it and asks again', async () => {
+    const regional = fakeArchive({}, { headerError: down })
+    const { source } = setup({ [PLANET]: fakeArchive({ [at(12)]: 12 }), [regionUrl]: regional })
+    const got = await source.getReliefData(tile)
+    expect(got).toMatchObject({ data: bytes(12), dataZoom: 12, failure: down })
+    const calls = regional.headerCalls
+    expect(calls).toBe(1)
+    await source.getReliefData(tile)
+    expect(regional.headerCalls).toBeGreaterThan(calls)
+  })
+
+  it('uses the z14 parent when only the z15 read fails', async () => {
+    const regional = fakeArchive({ [at(14)]: 14 })
+    const read = regional.getZxy
+    regional.getZxy = async (z, x, y) => {
+      if (z === 15) throw down
+      return read(z, x, y)
+    }
+    expect(await get(regional)).toMatchObject({ data: bytes(14), dataZoom: 14, failure: down })
+  })
+
+  it('rejects, not flat, when the finer read fails and the planet has nothing', async () => {
+    await expect(get(fakeArchive({}, { readError: down }), fakeArchive({}))).rejects.toBe(down)
+  })
+
+  it('rejects when the planet read fails too', async () => {
+    const planet = fakeArchive({}, { readError: down })
+    await expect(get(fakeArchive({}), planet)).rejects.toThrow('503')
+  })
+
+  it('answers undefined only when nothing exists at all', async () => {
+    expect(await get(fakeArchive({}), fakeArchive({}))).toBeUndefined()
+  })
+
+  it('stops at an abort without climbing', async () => {
+    const planet = fakeArchive({ [at(12)]: 12 })
+    const abort = new AbortController()
+    const regional = fakeArchive({})
+    regional.getZxy = async () => {
+      abort.abort()
+      throw new DOMException('aborted', 'AbortError')
+    }
+    const { source } = setup({ [PLANET]: planet, [regionUrl]: regional })
+    await expect(source.getReliefData(tile, abort.signal)).rejects.toThrow(/abort/i)
+    expect(planet.calls).toBe(0)
+  })
+
+  it('reads the planet as it is up to z12', async () => {
+    const { source } = setup({ [PLANET]: fakeArchive({ '12/5/10': 3 }) })
+    expect(await source.getReliefData({ z: 12, x: 5, y: 10 })).toEqual({
+      data: bytes(3),
+      dataZoom: 12,
+    })
+  })
+
+  it('stands on the deepest level the planet archive has, as its header says', async () => {
+    const planet = fakeArchive({ '10/513/377': 10 })
+    planet.getHeader = async () => ({ maxZoom: 10 })
+    const { source } = setup({ [PLANET]: planet, [regionUrl]: fakeArchive({}) })
+    for (const t of [
+      { z: 12, x: 2055, y: 1509 },
+      { z: 15, x: 16443, y: 12075 },
+    ]) {
+      expect(await source.getReliefData(t)).toMatchObject({
+        data: bytes(10),
+        dataZoom: 10,
+        window: overscaleWindow(t, 10),
+      })
+    }
+  })
+
+  it.each([14, 13, 12])('windows every corner of a z%i parent', (z) => {
+    const scale = 2 ** (15 - z)
+    for (const dx of [0, scale - 1]) {
+      for (const dy of [0, scale - 1]) {
+        const child = { z: 15, x: 100 * scale + dx, y: 50 * scale + dy }
+        expect(overscaleWindow(child, z)).toEqual({
+          parent: { z, x: 100, y: 50 },
+          scale,
+          x0: (dx * 512) / scale,
+          y0: (dy * 512) / scale,
+          size: 512 / scale,
+        })
+      }
+    }
+  })
+
+  it('carries a ramp on past the parent edge, so two parents meet without a step', () => {
+    const win = { scale: 8, x0: 0, y0: 448 }
+    const out = overscaleTerrarium(rampImage(), win, 'extend')
+    const elevation = decodeTerrariumTile(out)
+    // Pixel (0, 511) sits at parent (-0.4375, 511.4375): outside the parent on both axes.
+    expect(elevation[511 * SIZE]).toBeCloseTo(1000 - 0.4375 + 2 * 511.4375, 2)
+  })
+})

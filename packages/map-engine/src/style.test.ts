@@ -27,11 +27,11 @@ describe('baseStyle', () => {
     expect(src.attribution).toContain('Mapterhorn')
   })
 
-  it('accepts a custom DEM archive', () => {
-    const src = baseStyle({ dem: { url: 'https://example.test/dem.pmtiles' } }).sources[
-      TERRAIN_SOURCE
-    ] as { url?: string }
-    expect(src.url).toBe('pmtiles://https://example.test/dem.pmtiles')
+  it('reads the relief up to z15 for terrain and hillshade', () => {
+    const { sources } = baseStyle()
+    for (const id of [TERRAIN_SOURCE, HILLSHADE_SOURCE]) {
+      expect(sources[id]).toMatchObject({ tiles: ['ubac-relief://{z}/{x}/{y}'], maxzoom: 15 })
+    }
   })
 
   it('shades with the standard method, so shadowed slopes do not turn black (#153)', () => {

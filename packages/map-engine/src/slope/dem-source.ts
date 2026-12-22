@@ -1,5 +1,5 @@
 import { PMTiles } from 'pmtiles'
-import { MAPTERHORN_PLANET } from '../sources'
+import { MAPTERHORN_BASE, MAPTERHORN_PLANET } from '../sources'
 import type { DecodedImage, TileId } from './core'
 import { isNotFound } from './not-found'
 import { decodeTerrariumTile } from './terrarium'
@@ -9,7 +9,6 @@ const TILE_SIZE = 512
 export const PLANET_MAX_ZOOM = 12
 /** Zoom of the tile that names a regional archive (`6-X-Y.pmtiles`). */
 const REGION_ZOOM = 6
-const REGIONAL_BASE = 'https://download.mapterhorn.com'
 
 /** Where the pixels of a DEM tile really come from. */
 export type DemTileSource = 'planet' | 'regional' | 'planet-overscaled'
@@ -42,8 +41,8 @@ export interface DemSourceDeps {
   openArchive?: (url: string) => DemArchive
 }
 
-export function regionalArchiveUrl(x: number, y: number): string {
-  return `${REGIONAL_BASE}/${REGION_ZOOM}-${x}-${y}.pmtiles`
+export function regionalArchiveUrl(x: number, y: number, base = MAPTERHORN_BASE): string {
+  return `${base}${REGION_ZOOM}-${x}-${y}.pmtiles`
 }
 
 /** The regional archive tile (z6) that holds a tile of zoom 6 or more. */
@@ -65,17 +64,18 @@ export interface OverscaleWindow {
 }
 
 /**
- * The planet tile that stands in for a finer tile, and the square of it that the finer tile
- * covers: `size` pixels from (`x0`, `y0`), to be upsampled by `scale` to the tile size.
+ * The coarser tile (the planet's z12 unless `parentZoom` says otherwise) that stands in for a finer
+ * tile, and the square of it that the finer tile covers: `size` pixels from (`x0`, `y0`), to be
+ * upsampled by `scale` to the tile size.
  */
-export function overscaleWindow(tile: TileId): OverscaleWindow {
-  const shift = tile.z - PLANET_MAX_ZOOM
+export function overscaleWindow(tile: TileId, parentZoom = PLANET_MAX_ZOOM): OverscaleWindow {
+  const shift = tile.z - parentZoom
   if (shift < 1) throw new Error(`Zoom ${tile.z} needs no overscale`)
   const scale = 2 ** shift
   const size = TILE_SIZE / scale
   return {
     parent: {
-      z: PLANET_MAX_ZOOM,
+      z: parentZoom,
       x: Math.floor(tile.x / scale),
       y: Math.floor(tile.y / scale),
     },
@@ -122,21 +122,32 @@ export function overscaledElevation(
  * Upsamples a square window of a Terrarium tile to the full tile size. Elevations (not the
  * colour channels) are interpolated bilinearly between pixel centres, so a ramp stays a ramp.
  * Samples at the window edge read the parent's pixels just outside it, clamped to the parent.
- * Known limit: at the edge of the parent the clamp repeats its last pixel, so between two
- * neighbouring parents the gradient is flat over one or two output columns (a seam that
- * only appears in fallback tiles, every second tile).
+ * `clamp` (the default, what the slope build and the readout do) repeats the last pixel past the
+ * parent's edge, so two neighbouring parents meet with a flat strip. `extend` carries the last
+ * gradient on instead: the relief uses it, because at z15 the flat strip would show as a step.
  */
 export function overscaleTerrarium(
   parent: DecodedImage,
   win: Pick<OverscaleWindow, 'scale' | 'x0' | 'y0'>,
+  edge: 'clamp' | 'extend' = 'clamp',
 ): Uint8ClampedArray {
   const { width, height } = parent
   const elevation = decodeTerrariumTile(parent.data)
   const out = new Uint8ClampedArray(TILE_SIZE * TILE_SIZE * 4)
-  const at = (px: number, py: number) =>
+  const inside = (px: number, py: number) =>
     elevation[
       Math.min(height - 1, Math.max(0, py)) * width + Math.min(width - 1, Math.max(0, px))
     ] ?? 0
+  /** One pixel past an edge: the last gradient carried on. */
+  const past = (p: number, size: number, read: (p: number) => number) => {
+    if (p < 0) return 2 * read(0) - read(1)
+    if (p >= size) return 2 * read(size - 1) - read(size - 2)
+    return read(p)
+  }
+  const at =
+    edge === 'clamp'
+      ? inside
+      : (px: number, py: number) => past(py, height, (y) => past(px, width, (x) => inside(x, y)))
   for (let j = 0; j < TILE_SIZE; j++) {
     for (let i = 0; i < TILE_SIZE; i++) {
       encodeTerrarium(overscaledElevation(at, win, i, j), out, (j * TILE_SIZE + i) * 4)
@@ -152,6 +163,20 @@ export function overscaleTerrarium(
 export type DemData =
   | { source: 'planet' | 'regional'; dataZoom: number; data: ArrayBuffer }
   | { source: 'planet-overscaled'; dataZoom: number; parent: ArrayBuffer; window: OverscaleWindow }
+
+/** Finest zoom the relief reads (spec 005, FR-001). */
+export const RELIEF_MAX_ZOOM = 15
+
+/** What the relief draws for a tile: its own bytes, or a coarser tile and the window of it. */
+export interface ReliefData {
+  data: ArrayBuffer
+  /** Zoom of the tile the bytes are. */
+  dataZoom: number
+  /** Set when `data` is a coarser tile: the part to resample. */
+  window?: OverscaleWindow
+  /** Set when a finer read failed, so this is coarser than it should be and must not be kept. */
+  failure?: unknown
+}
 
 /**
  * DEM tiles for the slope layer. Up to z12 they come from `planet.pmtiles`. From z13 they come
@@ -195,27 +220,51 @@ export function createDemSource(deps: DemSourceDeps) {
     }
   }
 
-  async function regionalTile(
-    tile: TileId,
-    signal?: AbortSignal,
-  ): Promise<ArrayBuffer | undefined> {
+  /** Deepest zoom of the planet archive: z12 for Mapterhorn's, maybe less for a cut of it. */
+  async function planetMaxZoom(signal?: AbortSignal): Promise<number> {
+    const instance = archive(planetUrl)
+    try {
+      const header = (await instance.getHeader()) as { maxZoom?: number }
+      return Math.min(header.maxZoom ?? PLANET_MAX_ZOOM, PLANET_MAX_ZOOM)
+    } catch (error) {
+      signal?.throwIfAborted()
+      drop(planetUrl, instance)
+      throw error
+    }
+  }
+
+  /** The regional archive over a tile with its header read, or undefined when there is none. */
+  async function openRegional(tile: TileId, signal?: AbortSignal) {
     const region = regionOf(tile)
     const url = regionalUrl(region.x, region.y)
     if (absent.has(url)) return undefined
     const instance = archive(url)
     try {
-      try {
-        await instance.getHeader()
-      } catch (error) {
-        if (!isNotFound(error)) throw error
+      await instance.getHeader()
+      return { url, instance }
+    } catch (error) {
+      if (isNotFound(error)) {
         absent.add(url)
         drop(url, instance)
         return undefined
       }
-      return (await instance.getZxy(tile.z, tile.x, tile.y, signal))?.data
-    } catch (error) {
       signal?.throwIfAborted()
       drop(url, instance)
+      throw error
+    }
+  }
+
+  async function regionalTile(
+    tile: TileId,
+    signal?: AbortSignal,
+  ): Promise<ArrayBuffer | undefined> {
+    const region = await openRegional(tile, signal)
+    if (!region) return undefined
+    try {
+      return (await region.instance.getZxy(tile.z, tile.x, tile.y, signal))?.data
+    } catch (error) {
+      signal?.throwIfAborted()
+      drop(region.url, region.instance)
       throw error
     }
   }
@@ -244,7 +293,53 @@ export function createDemSource(deps: DemSourceDeps) {
     return { data, dataZoom: dem.dataZoom, source: dem.source }
   }
 
+  /**
+   * The finest elevation there is for a tile: up to z12 the planet's tile; above, the regional
+   * tile, or the finest parent that exists. A 404 or an absent tile means there is no fine data
+   * there. A failed read is not that: the climb goes on to coarser data and reports it in
+   * `failure`, and with nothing coarser to show it rejects, so it never turns into flat ground.
+   * Undefined when nothing has the place at all. Rejects when the planet read fails.
+   */
+  async function getReliefData(
+    tile: TileId,
+    signal?: AbortSignal,
+  ): Promise<ReliefData | undefined> {
+    let failure: unknown
+    let regional = false
+    if (tile.z > PLANET_MAX_ZOOM) {
+      try {
+        // Every level is in the same archive: when it cannot be opened, none is asked for.
+        regional = (await openRegional(tile, signal)) !== undefined
+      } catch (error) {
+        signal?.throwIfAborted()
+        failure = error
+      }
+    }
+    for (let z = tile.z; regional && z > PLANET_MAX_ZOOM; z--) {
+      const window = z === tile.z ? undefined : overscaleWindow(tile, z)
+      try {
+        const data = await regionalTile(window?.parent ?? tile, signal)
+        if (data) {
+          return { data, dataZoom: z, ...(window && { window }), ...(failure ? { failure } : {}) }
+        }
+      } catch (error) {
+        signal?.throwIfAborted()
+        failure ??= error
+      }
+    }
+    const top = await planetMaxZoom(signal)
+    const window = tile.z > top ? overscaleWindow(tile, top) : undefined
+    const data = await planetTile(window?.parent ?? tile, signal)
+    if (!data) {
+      if (failure) throw failure
+      return undefined
+    }
+    const dataZoom = window ? top : tile.z
+    return { data, dataZoom, ...(window && { window }), ...(failure ? { failure } : {}) }
+  }
+
   return {
+    getReliefData,
     getDemTile,
     /**
      * The same tiles as `getDemTile`, without decoding or re-encoding: an overscaled tile comes

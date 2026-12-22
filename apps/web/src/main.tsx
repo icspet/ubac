@@ -11,7 +11,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
 
-openRelief()
+openRelief(import.meta.env.VITE_DEM_BASE_URL)
 
 const root = document.getElementById('root')
 if (!root) throw new Error('Missing #root')

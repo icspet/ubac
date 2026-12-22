@@ -119,3 +119,17 @@ describe('shareTiles', () => {
     await expect(get('a', signal())).resolves.toEqual({ data: null })
   })
 })
+
+describe('a tile the loader says not to keep', () => {
+  it('is read again by the next request', async () => {
+    let reads = 0
+    const load = shareTiles(async () => {
+      reads++
+      return { data: new Uint8Array([1]), keep: false }
+    }, 1024)
+    const signal = new AbortController().signal
+    await load('a', signal)
+    await load('a', signal)
+    expect(reads).toBe(2)
+  })
+})
