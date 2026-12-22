@@ -1,7 +1,7 @@
 import type { Page, Route } from '@playwright/test'
-import { encodePng } from '../../../packages/slope-build/src/png'
-import { writePmtiles } from '../../../packages/slope-build/src/pmtiles-writer'
 import { terrarium } from '../../../packages/map-engine/src/slope/plane-fixture'
+import { writePmtiles } from '../../../packages/slope-build/src/pmtiles-writer'
+import { encodePng } from '../../../packages/slope-build/src/png'
 
 /**
  * An invented relief at z13, the zoom the chart and the point card read: one tile by the Aneto whose

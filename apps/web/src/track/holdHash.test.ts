@@ -7,6 +7,7 @@ function setup() {
   const once = new Set<() => void>()
   let writes = 0
   let moving = false
+  let zoom = 10
   const update = () => {
     writes++
   }
@@ -20,9 +21,12 @@ function setup() {
     },
     once: (_: string, f: () => void) => once.add(f),
     isMoving: () => moving,
+    getZoom: () => zoom,
   }
-  const moveEnd = () => {
+  /** `same`: a resize, which ends a move without going anywhere. */
+  const moveEnd = (same = false) => {
     moving = false
+    if (!same) zoom += 1
     const fired = [...listeners, ...once]
     once.clear()
     for (const f of fired) f()
@@ -57,6 +61,17 @@ describe('holdHash', () => {
     t.moveEnd()
     expect(t.writes()).toBe(0)
     t.key()
+    t.moveEnd()
+    expect(t.writes()).toBe(1)
+  })
+
+  it('writes nothing when the screen turns after a button press', () => {
+    const t = setup()
+    t.fly()
+    t.moveEnd()
+    t.key()
+    t.moveEnd(true)
+    expect(t.writes()).toBe(0)
     t.moveEnd()
     expect(t.writes()).toBe(1)
   })

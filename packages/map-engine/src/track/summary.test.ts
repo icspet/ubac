@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { climb, interpolateElevations } from './summary'
 import { lineLength } from './line'
+import { climb, interpolateElevations } from './summary'
 import type { TrackLines } from './track-layer'
 
 /** A degree of latitude on the sphere the distances use. */
@@ -55,7 +55,12 @@ describe('climb', () => {
   })
 
   it('adds nothing across segments or across a missing elevation', () => {
-    expect(climb([[1000, 1000], [2000, 2000]]).ascent).toBe(0)
+    expect(
+      climb([
+        [1000, 1000],
+        [2000, 2000],
+      ]).ascent,
+    ).toBe(0)
     expect(climb([[1000, undefined, 2000]]).ascent).toBe(0)
   })
 

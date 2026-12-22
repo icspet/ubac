@@ -1,0 +1,218 @@
+import { formatReadingElevation, formatSlope } from '@ubac/map-engine'
+import type { LineProfile, ProfileColumn } from '@ubac/map-engine/profile'
+import { slopeClass } from '@ubac/map-engine/slope-class'
+import { type Map as MapLibreMap, Marker } from 'maplibre-gl'
+import { type KeyboardEvent, memo, type PointerEvent, useEffect, useMemo, useRef } from 'react'
+import { formatDistance, formatKm } from './format'
+
+/** Chart units; the drawing is stretched to the panel's width. */
+const WIDTH = 1000
+const HEIGHT = 100
+/** The slope chart has a fixed scale, so two lines look alike; steeper than this is drawn full. */
+const TOP_DEGREES = 60
+const CLASSES = [0, 30, 35, 40, 45] as const
+const PAGE = 10
+
+const n = (value: number) => Math.round(value * 10) / 10
+
+function paths({ columns, summary }: LineProfile) {
+  const x = (metres: number) => (metres / summary.distance) * WIDTH
+  const box = (c: ProfileColumn, height: number) =>
+    `M${n(x(c.from))} ${HEIGHT}v${-n(height)}h${n(x(c.to - c.from) + 0.5)}v${n(height)}z`
+
+  const slopes: Record<(typeof CLASSES)[number], string> = { 0: '', 30: '', 35: '', 40: '', 45: '' }
+  let noSlope = ''
+  let noElevation = ''
+  let line = ''
+  const known = columns.flatMap((c) => (c.elevation === null ? [] : [c.elevation]))
+  const low = Math.min(...known)
+  const span = Math.max(1, Math.max(...known) - low)
+  let pen: number | null = null
+  for (const c of columns) {
+    if (c.slope === null) noSlope += box(c, HEIGHT)
+    else {
+      // At least a hair tall, so flat ground never looks like a gap.
+      const height = Math.max(2, (Math.min(c.slope, TOP_DEGREES) / TOP_DEGREES) * HEIGHT)
+      slopes[slopeClass(c.slope) ?? 0] += box(c, height)
+    }
+    if (c.elevation === null) {
+      noElevation += box(c, HEIGHT)
+      pen = null
+      continue
+    }
+    const at = `${n(x((c.from + c.to) / 2))} ${n(HEIGHT - 6 - ((c.elevation - low) / span) * (HEIGHT - 12))}`
+    // Never joined across a gap or from one segment to the next.
+    line += pen === c.segment ? `L${at}` : `M${at}h0.1`
+    pen = c.segment
+  }
+  return { slopes, noSlope, noElevation, line }
+}
+
+function reading(column: ProfileColumn) {
+  const distance = formatKm(column.distance)
+  const elevation = column.elevation === null ? null : formatReadingElevation(column.elevation)
+  const slope = column.slope === null ? null : `${formatSlope(column.slope)}°`
+  const spoken = [
+    distance,
+    elevation === null ? null : `elevation ${elevation}`,
+    slope === null ? 'no terrain data' : `terrain slope ${slope}`,
+  ]
+  return {
+    spoken: spoken.filter(Boolean).join(', '),
+    shown: [distance, elevation ?? '', slope ?? 'No terrain data'],
+  }
+}
+
+function Gap({ id, d }: { id: string; d: string }) {
+  return (
+    <>
+      <pattern id={id} width="24" height="10" patternUnits="userSpaceOnUse">
+        <path className="chart__hatch" d="M0 10L24 0" vectorEffect="non-scaling-stroke" />
+      </pattern>
+      <path data-gap d={d} fill={`url(#${id})`} />
+    </>
+  )
+}
+
+interface Props {
+  profile: LineProfile
+  map: MapLibreMap | null
+}
+
+/**
+ * Elevation and terrain slope along a line, followed by pointer, finger or arrow keys with a mark
+ * on the map. Moving writes to the page directly: no React render (constitution V).
+ */
+export const LineCharts = memo(function LineCharts({ profile, map }: Props) {
+  const root = useRef<HTMLDivElement>(null)
+  const cursor = useRef<HTMLDivElement>(null)
+  const readout = useRef<HTMLParagraphElement>(null)
+  const marker = useRef<Marker | null>(null)
+  const index = useRef(0)
+  const { columns, summary } = profile
+  const drawn = useMemo(() => paths(profile), [profile])
+
+  const hide = () => {
+    marker.current?.remove()
+    marker.current = null
+    cursor.current?.setAttribute('hidden', '')
+  }
+  // A new trim or another line: the old place is not on it.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `columns` is what makes it stale
+  useEffect(() => {
+    index.current = 0
+    return () => {
+      hide()
+      for (const span of readout.current?.children ?? []) span.textContent = ''
+      root.current?.setAttribute('aria-valuenow', '0')
+      root.current?.removeAttribute('aria-valuetext')
+    }
+  }, [columns, map])
+
+  const show = (i: number) => {
+    const at = Math.min(columns.length - 1, Math.max(0, i))
+    const column = columns[at]
+    if (!column) return
+    index.current = at
+    const { spoken, shown } = reading(column)
+    root.current?.setAttribute('aria-valuenow', String(at))
+    root.current?.setAttribute('aria-valuetext', spoken)
+    const spans = readout.current?.children
+    shown.forEach((text, k) => {
+      const span = spans?.[k]
+      if (span) span.textContent = text
+    })
+    if (cursor.current) {
+      cursor.current.removeAttribute('hidden')
+      cursor.current.style.transform = `translateX(${(column.distance / summary.distance) * 100}%)`
+    }
+    if (!map) return
+    if (!marker.current) {
+      const element = document.createElement('div')
+      element.className = 'track-mark'
+      marker.current = new Marker({ element }).setLngLat([column.lng, column.lat]).addTo(map)
+    } else marker.current.setLngLat([column.lng, column.lat])
+    const { dataset } = marker.current.getElement()
+    dataset.lng = String(column.lng)
+    dataset.lat = String(column.lat)
+  }
+
+  const follow = (event: PointerEvent<HTMLDivElement>) => {
+    const box = event.currentTarget.getBoundingClientRect()
+    const metres = ((event.clientX - box.left) / box.width) * summary.distance
+    const after = columns.findIndex((c) => c.to > metres)
+    show(after < 0 ? columns.length - 1 : after)
+  }
+
+  const onKeyDown = (event: KeyboardEvent) => {
+    const to: Record<string, number> = {
+      ArrowLeft: index.current - 1,
+      ArrowDown: index.current - 1,
+      ArrowRight: index.current + 1,
+      ArrowUp: index.current + 1,
+      PageDown: index.current - PAGE,
+      PageUp: index.current + PAGE,
+      Home: 0,
+      End: columns.length - 1,
+    }
+    const next = to[event.key]
+    if (next === undefined) return
+    event.preventDefault()
+    show(next)
+  }
+
+  return (
+    <div
+      ref={root}
+      className="chart"
+      role="slider"
+      tabIndex={0}
+      aria-label="Line profile"
+      aria-valuemin={0}
+      aria-valuemax={columns.length - 1}
+      aria-valuenow={0}
+      onKeyDown={onKeyDown}
+      onPointerDown={(event) => {
+        // A finger that leaves the chart while down goes on reading it.
+        event.currentTarget.setPointerCapture(event.pointerId)
+        follow(event)
+      }}
+      onPointerMove={(event) => {
+        if (event.pointerType === 'mouse' || event.buttons !== 0) follow(event)
+      }}
+    >
+      <p ref={readout} className="profile__readout">
+        <span />
+        <span />
+        <span />
+      </p>
+      <p className="profile__caption">Elevation</p>
+      <div className="chart__plot chart__plot--elevation">
+        <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="none" aria-hidden="true">
+          <Gap id="profile-gap-elevation" d={drawn.noElevation} />
+          <path className="chart__line" d={drawn.line} vectorEffect="non-scaling-stroke" />
+        </svg>
+      </div>
+      <p className="profile__caption">Terrain slope. Not the line's gradient.</p>
+      <div className="chart__plot chart__plot--slope">
+        <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="none" aria-hidden="true">
+          <Gap id="profile-gap-slope" d={drawn.noSlope} />
+          {CLASSES.map((c) => (
+            <path key={c} data-slope={c} d={drawn.slopes[c]} />
+          ))}
+          <path
+            className="chart__threshold"
+            d={`M0 ${HEIGHT / 2}H${WIDTH}`}
+            vectorEffect="non-scaling-stroke"
+          />
+        </svg>
+        <span className="chart__degrees">30°</span>
+      </div>
+      <p className="chart__axis">
+        <span>0</span>
+        <span>{formatDistance(summary.distance)}</span>
+      </p>
+      <div className="chart__cursor" ref={cursor} hidden aria-hidden="true" />
+    </div>
+  )
+})

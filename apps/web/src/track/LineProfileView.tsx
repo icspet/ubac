@@ -1,0 +1,85 @@
+import type { LineProfile } from '@ubac/map-engine/profile'
+import { SAMPLE_STEP } from '@ubac/map-engine/profile'
+import type { Map as MapLibreMap } from 'maplibre-gl'
+import { LineCharts } from './LineCharts'
+
+/** The European Avalanche Warning Services, as in the slope legend. An e2e test compares them. */
+const BULLETINS_URL = 'https://www.avalanches.org/'
+
+interface Props {
+  map: MapLibreMap | null
+  profile: LineProfile | null
+  failed: boolean
+  coarse: boolean
+  broken: boolean
+  onRetry: () => void
+}
+
+/** The charts of a line, and everything that has to be said about them. */
+export function LineProfileView({ map, profile, failed, coarse, broken, onRetry }: Props) {
+  const retry = (
+    <button type="button" className="profile__button" onClick={onRetry}>
+      Try again
+    </button>
+  )
+  if (broken) {
+    return (
+      <>
+        <p className="profile__status" role="status">
+          The charts could not be made.
+        </p>
+        {retry}
+      </>
+    )
+  }
+  if (!profile) return null
+  if (profile.columns.length === 0) {
+    return (
+      <p className="profile__status" role="status">
+        {profile.summary.distance > 0 || profile.fullLength === 0
+          ? 'A chart needs two points apart.'
+          : 'The whole line is trimmed.'}
+      </p>
+    )
+  }
+  return (
+    <>
+      <LineCharts map={map} profile={profile} />
+      <div role="status">
+        {failed ? (
+          <p className="profile__status">Some terrain data could not be loaded.</p>
+        ) : (
+          profile.missingTerrain && (
+            <p className="profile__status">
+              No terrain data for part of the line: the chart leaves a gap there.
+            </p>
+          )
+        )}
+        {profile.elevationSource === 'file' && profile.missingElevation && (
+          <p className="profile__status">No elevation for part of the line.</p>
+        )}
+        {profile.elevationSource === 'terrain' && profile.missingElevation && (
+          <p className="profile__status">Ascent and descent leave out the part with no data.</p>
+        )}
+        {coarse && (
+          <p className="profile__status">
+            Coarser elevation data for part of the line: slopes can read flatter there.
+          </p>
+        )}
+        {profile.step > SAMPLE_STEP && (
+          <p className="profile__status">
+            Long line: the terrain is read every {Math.ceil(profile.step)} m.
+          </p>
+        )}
+      </div>
+      {failed && retry}
+      <p className="profile__text">Slope estimated from Mapterhorn elevation data.</p>
+      <p className="profile__text">
+        Slope is not avalanche danger. Short steep faces can read flatter than they are.
+      </p>
+      <a className="legend__link" href={BULLETINS_URL} target="_blank" rel="noopener">
+        Avalanche bulletins
+      </a>
+    </>
+  )
+}

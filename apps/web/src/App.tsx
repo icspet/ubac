@@ -1,6 +1,6 @@
 import type { MapViewId } from '@ubac/map-engine'
 import type { Map as MapLibreMap } from 'maplibre-gl'
-import { type ComponentType, useCallback, useEffect, useState } from 'react'
+import { type ComponentType, useCallback, useEffect, useRef, useState } from 'react'
 import { MapView } from './map/MapView'
 import type { OpenedTrack, ReadFailure } from './track/trackCode'
 import { Brand } from './ui/Brand'
@@ -29,12 +29,16 @@ export function App() {
   const [view, pickView] = useViewAt(map)
 
   // The open line lives here and nowhere else: not in storage, not in the link.
-  const [opened, setOpened] = useState<{ track: OpenedTrack; code: TrackCode } | null>(null)
-  const [failure, setFailure] = useState<ReadFailure | null>(null)
-  const openTrack = useCallback(
-    (track: OpenedTrack, code: TrackCode) => setOpened({ track, code }),
-    [],
+  const [opened, setOpened] = useState<{ track: OpenedTrack; code: TrackCode; key: number } | null>(
+    null,
   )
+  const [failure, setFailure] = useState<ReadFailure | null>(null)
+  // Each file gets a panel of its own, so no trim or chart place outlives its line.
+  const files = useRef(0)
+  const openTrack = useCallback((track: OpenedTrack, code: TrackCode) => {
+    files.current += 1
+    setOpened({ track, code, key: files.current })
+  }, [])
 
   useEffect(() => saveMapView(mapView), [mapView])
 
@@ -60,6 +64,7 @@ export function App() {
       <Legend map={map} />
       {opened && (
         <opened.code.TrackPanel
+          key={opened.key}
           map={map}
           track={opened.track}
           onRemove={removeLine}

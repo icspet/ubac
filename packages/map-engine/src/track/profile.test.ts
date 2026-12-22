@@ -29,9 +29,9 @@ describe('sampleLines', () => {
     expect(samples[0]?.distance).toBe(0)
     expect(samples.at(-1)?.distance).toBeCloseTo(length, 6)
     for (let i = 1; i < samples.length; i++) {
-      expect(
-        (samples[i]?.distance ?? 0) - (samples[i - 1]?.distance ?? 0),
-      ).toBeLessThanOrEqual(SAMPLE_STEP + 1e-6)
+      expect((samples[i]?.distance ?? 0) - (samples[i - 1]?.distance ?? 0)).toBeLessThanOrEqual(
+        SAMPLE_STEP + 1e-6,
+      )
     }
   })
 
