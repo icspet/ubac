@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { addPoint, clear, drawnLines, EMPTY_DRAWING, movePoint, undo } from './draw'
+import { curveLines } from './curve'
+import {
+  addPoint,
+  clear,
+  correctPoint,
+  drawnLines,
+  EMPTY_DRAWING,
+  movePoint,
+  undo,
+} from './draw'
 import type { TrackPosition } from './track-layer'
 
 const A: TrackPosition = [0.65, 42.63]
@@ -48,5 +57,22 @@ describe('drawing a line', () => {
     expect(drawnLines([])).toEqual([])
     expect(drawnLines([A])).toEqual([])
     expect(drawnLines([A, B])).toEqual([[A, B]])
+  })
+
+  it('is the curve through its points: what is drawn is what is measured', () => {
+    expect(drawnLines([A, B, A, C])).toEqual(curveLines([[A, B, A, C]]))
+  })
+
+  it('corrects where a tap landed, in every step, without a step of its own', () => {
+    const drawing = addPoint(two(), C)
+    const corrected = correctPoint(drawing, drawing.points[1] as TrackPosition, [0.661, 42.621])
+    expect(corrected.points).toEqual([A, [0.661, 42.621], C])
+    expect(undo(corrected).points).toEqual([A, [0.661, 42.621]])
+    expect(corrected.past).toHaveLength(drawing.past.length)
+  })
+
+  it('leaves a point that was moved since the tap', () => {
+    const drawing = movePoint(two(), 1, C)
+    expect(correctPoint(drawing, B, [1, 1]).points).toEqual([A, C])
   })
 })

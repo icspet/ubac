@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { lineLength } from './line'
 import type { TrackLines } from './track-layer'
-import { trimLines } from './trim'
+import { clampTrim, MIN_TRIMMED, trimLines } from './trim'
 
 const LINES: TrackLines = [
   [
@@ -42,5 +42,27 @@ describe('trimLines', () => {
     trimLines(LINES, 300, 300)
     expect(LINES).toEqual(copy)
     expect(trimLines(LINES, 0, 0)).toEqual(copy)
+  })
+})
+
+describe('clampTrim', () => {
+  it('always leaves a piece, taking from the control being moved', () => {
+    expect(clampTrim({ start: 5000, end: 0 }, 'start', 1000)).toEqual({
+      start: 1000 - MIN_TRIMMED,
+      end: 0,
+    })
+    expect(clampTrim({ start: 600, end: 700 }, 'end', 1000)).toEqual({ start: 600, end: 350 })
+    expect(clampTrim({ start: 100, end: 100 }, 'end', 1000)).toEqual({ start: 100, end: 100 })
+  })
+
+  it('trims nothing from a line shorter than that piece', () => {
+    expect(clampTrim({ start: 30, end: 0 }, 'start', MIN_TRIMMED - 10)).toEqual({
+      start: 0,
+      end: 0,
+    })
+  })
+
+  it('keeps to the steps of the control', () => {
+    expect(clampTrim({ start: 2000, end: 0 }, 'start', 1234).start % 10).toBe(0)
   })
 })

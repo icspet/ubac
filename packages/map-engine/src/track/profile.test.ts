@@ -148,3 +148,43 @@ describe('buildProfile', () => {
     expect(reads).toBeLessThan(10)
   })
 })
+
+describe('the gradient of the line', () => {
+  it('is read along the line, signed, apart from the terrain slope', async () => {
+    // The invented ground falls 1 m each metre going north (45°), and reads 20° of terrain slope.
+    const down = await build([[north(0), north(1000)]])
+    expect(down.columns[10]?.gradient).toBeCloseTo(-45, 1)
+    expect(down.columns[10]?.slope).toBe(20)
+    const up = await build([[north(1000), north(0)]])
+    expect(up.columns[10]?.gradient).toBeCloseTo(45, 1)
+  })
+
+  it('comes from the file when the file has elevations', async () => {
+    const profile = await build([
+      [
+        [...north(0), 100],
+        [...north(1000), 100],
+      ],
+    ])
+    expect(profile.columns[10]?.gradient).toBeCloseTo(0, 6)
+  })
+
+  it('is unknown without data, never flat', async () => {
+    const profile = await build([[north(0), north(2000)]])
+    for (const c of profile.columns.filter((c) => c.from >= 1200 && c.to <= 1500)) {
+      expect(c.gradient).toBeNull()
+    }
+    // Nor read across the hole from its edges.
+    expect(profile.columns.every((c) => c.gradient === null || c.gradient < -40)).toBe(true)
+  })
+
+  it('leaves out an elevation no ground has', async () => {
+    const profile = await build([
+      [
+        [...north(0), -9999],
+        [...north(5), 100],
+      ],
+    ])
+    expect(profile.columns.every((c) => c.gradient === null)).toBe(true)
+  })
+})
