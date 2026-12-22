@@ -9,7 +9,7 @@ import {
   trimLines,
 } from '@ubac/map-engine/track'
 import type { Map as MapLibreMap } from 'maplibre-gl'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { holdHash } from './holdHash'
 import { LineFigures } from './LineFigures'
 import { LineProfileView } from './LineProfileView'
@@ -22,6 +22,8 @@ interface Props {
   track: OpenedTrack
   onRemove: () => void
   onFail: () => void
+  /** Set for a line drawn by hand: no file to frame, trim or quote. */
+  drawn?: { points: number; tools: ReactNode; undrawn: boolean }
 }
 
 /** Room between the line and the controls, for the relief and the marks at its ends. */
@@ -61,7 +63,10 @@ function measureInset(panel: DOMRect, width: number, height: number): Inset {
   }
 }
 
-export function TrackPanel({ map, track, onRemove, onFail }: Props) {
+export function TrackPanel({ map, track, onRemove, onFail, drawn }: Props) {
+  const isDrawn = drawn !== undefined
+  // A file's line never changes while its panel is up; a drawn one does, and is never framed.
+  const file = useRef(track)
   const panel = useRef<HTMLElement>(null)
   const failed = useRef(onFail)
   failed.current = onFail
@@ -92,7 +97,7 @@ export function TrackPanel({ map, track, onRemove, onFail }: Props) {
     }
   }, [])
 
-  // The line is on the map while this panel is on the page.
+  // The line is on the map while this panel is on the page. A file's line is framed once drawn.
   useEffect(() => {
     if (!map) return
     const abort = new AbortController()
@@ -103,10 +108,10 @@ export function TrackPanel({ map, track, onRemove, onFail }: Props) {
       const size = { width: container.clientWidth, height: container.clientHeight }
       const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
       const { duration, ...target } = cameraForTrack(
-        track.lines,
+        file.current.lines,
         size,
         measureInset(element.getBoundingClientRect(), size.width, size.height),
-        { bearing: map.getBearing(), uphill: track.uphill },
+        { bearing: map.getBearing(), uphill: file.current.uphill },
         reduced,
       )
       // The link must not take the place of the line; it follows the view again once the user
@@ -119,7 +124,7 @@ export function TrackPanel({ map, track, onRemove, onFail }: Props) {
         release()
       }
     }
-    reframe.current = frame
+    if (!isDrawn) reframe.current = frame
     const draw = () => {
       showTrack(map, latest.current, abort.signal)
         .then(() => {
@@ -132,25 +137,35 @@ export function TrackPanel({ map, track, onRemove, onFail }: Props) {
     }
     // Not isStyleLoaded(): it is false while tiles stream in. The slope layer is there once the
     // style is parsed.
-    if (map.getLayer(SLOPE_LAYER)) draw()
-    else map.once('style.load', draw)
+    if (!isDrawn) {
+      if (map.getLayer(SLOPE_LAYER)) draw()
+      else map.once('style.load', draw)
+    }
     return () => {
       abort.abort()
       map.off('style.load', draw)
       removeTrack(map)
       reframe.current = () => {}
     }
-  }, [map, track])
+  }, [map, isDrawn])
 
-  // The trim redraws the line where the camera is. Until the line is first drawn, `draw` has it.
+  // The trim and each point drawn redraw the line where the camera is. Until a file's line is
+  // first drawn, `draw` has it.
   useEffect(() => {
-    if (!map?.getSource(TRACK_SOURCE)) return
+    if (!map || (!isDrawn && !map.getSource(TRACK_SOURCE))) return
     const abort = new AbortController()
-    showTrack(map, lines, abort.signal).catch(() => {
-      if (!abort.signal.aborted) failed.current()
-    })
-    return () => abort.abort()
-  }, [map, lines])
+    const show = () => {
+      showTrack(map, lines, abort.signal).catch(() => {
+        if (!abort.signal.aborted) failed.current()
+      })
+    }
+    if (map.getLayer(SLOPE_LAYER)) show()
+    else map.once('style.load', show)
+    return () => {
+      abort.abort()
+      map.off('style.load', show)
+    }
+  }, [map, lines, isDrawn])
 
   const toggle = () => setOpen((was) => !was)
   // The panel changed height: the line is framed in what is left, and the charts come into view.
@@ -162,13 +177,18 @@ export function TrackPanel({ map, track, onRemove, onFail }: Props) {
     if (open) charts.current?.scrollIntoView({ block: 'nearest' })
   }, [open])
 
+  const measured = !drawn || drawn.points > 1
   return (
-    <section ref={panel} className="track-panel surface" aria-label="Open track">
+    <section
+      ref={panel}
+      className={`track-panel surface${drawn?.tools ? ' track-panel--drawing' : ''}`}
+      aria-label={drawn ? 'Drawn line' : 'Open track'}
+    >
       <div className="track-panel__body">
         <div className="track-panel__head">
           {/* Text from the file: React writes it as text, never as HTML. */}
           <h2 className="track-panel__name" dir="auto">
-            {track.name ?? 'Unnamed line'}
+            {drawn ? 'Drawn line' : (track.name ?? 'Unnamed line')}
           </h2>
           <button
             type="button"
@@ -187,22 +207,38 @@ export function TrackPanel({ map, track, onRemove, onFail }: Props) {
             </svg>
           </button>
         </div>
-        <LineFigures profile={profile.profile} />
-        <button type="button" className="profile__toggle" aria-expanded={open} onClick={toggle}>
-          Charts and trim
-        </button>
-        {open && (
+        {drawn && (
+          <p className="profile__status" role="status">
+            {drawn.points === 0 && 'Tap the map to add points.'}
+            {drawn.points === 1 && 'Add another point to measure the line.'}
+            {drawn.undrawn && ' The line could not be drawn on the map.'}
+          </p>
+        )}
+        {measured && (
+          <>
+            <LineFigures profile={profile.profile} stale={profile.stale} />
+            <button type="button" className="profile__toggle" aria-expanded={open} onClick={toggle}>
+              {drawn ? 'Charts' : 'Charts and trim'}
+            </button>
+          </>
+        )}
+        {measured && open && (
           <div ref={charts} className="profile">
             <LineProfileView map={map} {...profile} onRetry={profile.retry} />
-            {profile.profile && (
+            {!drawn && profile.profile && (
               <TrimControls length={profile.profile.fullLength} trim={trim} onChange={setTrim} />
             )}
           </div>
         )}
       </div>
+      {drawn?.tools}
       {/* Always shown while a line is open, outside what scrolls (constitution I). */}
       <p className="track-panel__note">
-        <span>A recorded track says where someone went, not that it can be skied today.</span>{' '}
+        <span>
+          {drawn
+            ? 'A sketch, not checked on the ground.'
+            : 'A recorded track says where someone went, not that it can be skied today.'}
+        </span>{' '}
         <span>Terrain above and beside the line can avalanche too.</span>
       </p>
     </section>

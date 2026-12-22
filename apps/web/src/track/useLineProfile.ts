@@ -8,8 +8,16 @@ export type ProfileReply =
   | { id: number; ok: true; profile: LineProfile; failed: boolean; coarse: boolean }
   | { id: number; ok: false }
 
+/** What a profile was asked for. */
+interface Asked {
+  lines: TrackLines
+  trim: Trim
+}
+
 interface State {
   profile: LineProfile | null
+  /** The line and trim the profile answers. */
+  of: Asked | null
   /** Some terrain data could not be fetched or decoded. */
   failed: boolean
   coarse: boolean
@@ -17,12 +25,13 @@ interface State {
   broken: boolean
 }
 
-const EMPTY: State = { profile: null, failed: false, coarse: false, broken: false }
+const EMPTY: State = { profile: null, of: null, failed: false, coarse: false, broken: false }
 
 /** The figures and chart columns of a line, computed in a worker of its own. */
 export function useLineProfile(lines: TrackLines, trim: Trim) {
   const worker = useRef<Worker | null>(null)
   const latest = useRef(0)
+  const asked = useRef<Asked | null>(null)
   const [state, setState] = useState<State>(EMPTY)
   const [attempt, setAttempt] = useState(0)
 
@@ -33,7 +42,13 @@ export function useLineProfile(lines: TrackLines, trim: Trim) {
       if (data.id !== latest.current) return
       setState(
         data.ok
-          ? { profile: data.profile, failed: data.failed, coarse: data.coarse, broken: false }
+          ? {
+              profile: data.profile,
+              of: asked.current,
+              failed: data.failed,
+              coarse: data.coarse,
+              broken: false,
+            }
           : { ...EMPTY, broken: true },
       )
     }
@@ -41,22 +56,31 @@ export function useLineProfile(lines: TrackLines, trim: Trim) {
       event.preventDefault()
       setState({ ...EMPTY, broken: true })
     }
-    next.postMessage({ lines } satisfies ProfileRequest)
     worker.current = next
     return () => {
       next.terminate()
       worker.current = null
       setState(EMPTY)
     }
+  }, [])
+
+  // One worker for the panel's life, so a line being drawn keeps the terrain already read.
+  useEffect(() => {
+    worker.current?.postMessage({ lines } satisfies ProfileRequest)
   }, [lines])
 
-  // `lines` and `attempt` are asked again for, not read.
+  // `attempt` is asked again for, not read.
   // biome-ignore lint/correctness/useExhaustiveDependencies: see above
   useEffect(() => {
     latest.current += 1
+    asked.current = { lines, trim }
     worker.current?.postMessage({ id: latest.current, trim } satisfies ProfileRequest)
   }, [lines, trim, attempt])
 
   const retry = useCallback(() => setAttempt((n) => n + 1), [])
-  return { ...state, retry }
+  // Figures of another line or trim, shown as these, could leave out the steepest part.
+  const { of } = state
+  const stale =
+    of !== null && (of.lines !== lines || of.trim.start !== trim.start || of.trim.end !== trim.end)
+  return { ...state, stale, retry }
 }

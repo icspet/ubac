@@ -6,6 +6,7 @@ import type { OpenedTrack, ReadFailure } from './track/trackCode'
 import { AvalancheView } from './ui/AvalancheView'
 import { Brand } from './ui/Brand'
 import { Compass } from './ui/Compass'
+import { DRAW_ID, DrawButton } from './ui/DrawButton'
 import { ElevationLegend } from './ui/ElevationLegend'
 import { MapViewPicker } from './ui/MapViewPicker'
 import { OPEN_TRACK_ID, OpenTrack, type TrackCode } from './ui/OpenTrack'
@@ -17,8 +18,13 @@ import { useViewAt } from './ui/useViewAt'
 import { ViewSwitcher } from './ui/ViewSwitcher'
 import { loadMapView, saveMapView } from './ui/viewState'
 
+type Line = { code: TrackCode; key: number } & (
+  | { kind: 'file'; track: OpenedTrack }
+  | { kind: 'drawn' }
+)
+
 /** What each map view shows in the legend's place. */
-const legends: Record<MapViewId, ComponentType<{ map: MapLibreMap | null }>> = {
+const legends: Record<MapViewId, ComponentType<{ map: MapLibreMap | null; drawing?: boolean }>> = {
   relief: ReliefLegend,
   slope: SlopeLegend,
   elevation: ElevationLegend,
@@ -30,52 +36,83 @@ export function App() {
   const [map, setMap] = useState<MapLibreMap | null>(null)
   const [view, pickView] = useViewAt(map)
 
-  // The open line lives here and nowhere else: not in storage, not in the link.
-  const [opened, setOpened] = useState<{ track: OpenedTrack; code: TrackCode; key: number } | null>(
-    null,
-  )
+  // The line lives here and nowhere else: not in storage, not in the link. One at a time.
+  const [line, setLine] = useState<Line | null>(null)
+  const [drawMode, setDrawMode] = useState(false)
+  const drawing = drawMode && line?.kind === 'drawn'
   const [failure, setFailure] = useState<ReadFailure | null>(null)
-  // Each file gets a panel of its own, so no trim or chart place outlives its line.
-  const files = useRef(0)
+  // Each line gets a panel of its own, so no trim or chart place outlives it.
+  const lines = useRef(0)
   const openTrack = useCallback((track: OpenedTrack, code: TrackCode) => {
-    files.current += 1
-    setOpened({ track, code, key: files.current })
+    lines.current += 1
+    setLine({ kind: 'file', track, code, key: lines.current })
+    setDrawMode(false)
   }, [])
+
+  const toggleDrawing = async () => {
+    if (line?.kind === 'drawn') return setDrawMode(!drawing)
+    const before = lines.current
+    const code = line?.code ?? (await import('./track/trackCode'))
+    // A file opened, or a second press, while the code was on its way.
+    if (lines.current !== before) return
+    lines.current += 1
+    setLine({ kind: 'drawn', code, key: lines.current })
+    setDrawMode(true)
+  }
 
   useEffect(() => saveMapView(mapView), [mapView])
 
   const Legend = legends[mapView]
 
-  const removeLine = () => {
-    setOpened(null)
+  const removeLine = useCallback((from: string) => {
+    setLine(null)
+    setDrawMode(false)
     setFailure(null)
-    document.getElementById(OPEN_TRACK_ID)?.focus()
-  }
+    document.getElementById(from)?.focus()
+  }, [])
+  const removeDrawn = useCallback(() => removeLine(DRAW_ID), [removeLine])
+  const stopDrawing = useCallback(() => {
+    setDrawMode(false)
+    document.getElementById(DRAW_ID)?.focus()
+  }, [])
+  // No panel without its line: taking it away takes the line's data with it.
+  const fail = useCallback(() => {
+    setLine(null)
+    setDrawMode(false)
+    setFailure('unreadable')
+  }, [])
 
   return (
     <main className="app" data-theme="dark">
       <MapView view={mapView} onMap={setMap} />
-      {/* A slope figure next to a danger level would read as one forecast (spec 007, FR-001). */}
-      {mapView !== 'avalanche' && <PointReadout map={map} />}
+      {/* A slope figure next to a danger level would read as one forecast (spec 007, FR-001).
+          While a line is drawn a tap adds a point, not a reading. */}
+      {mapView !== 'avalanche' && !drawing && <PointReadout map={map} />}
       <header className="chrome chrome--top">
         <Brand />
         <MapViewPicker value={mapView} onChange={setMapView} />
+        <DrawButton pressed={drawing} replaces={line?.kind === 'file'} onDraw={toggleDrawing} />
         <OpenTrack onOpen={openTrack} failure={failure} onFailure={setFailure} />
         <SearchBox map={map} />
       </header>
       <Compass map={map} />
-      <Legend map={map} />
-      {opened && (
-        <opened.code.TrackPanel
-          key={opened.key}
+      <Legend map={map} drawing={drawing} />
+      {line?.kind === 'file' && (
+        <line.code.TrackPanel
+          key={line.key}
           map={map}
-          track={opened.track}
-          onRemove={removeLine}
-          onFail={() => {
-            // No panel without its line: taking it away takes the line's data with it.
-            setOpened(null)
-            setFailure('unreadable')
-          }}
+          track={line.track}
+          onRemove={() => removeLine(OPEN_TRACK_ID)}
+          onFail={fail}
+        />
+      )}
+      {line?.kind === 'drawn' && (
+        <line.code.DrawnLine
+          key={line.key}
+          map={map}
+          drawing={drawing}
+          onDone={stopDrawing}
+          onRemove={removeDrawn}
         />
       )}
       <footer className="chrome chrome--bottom">

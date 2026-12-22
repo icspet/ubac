@@ -4,8 +4,15 @@ import { formatDistance } from './format'
 
 const NONE = '–'
 
-export function LineFigures({ profile }: { profile: LineProfile | null }) {
-  const summary = profile?.summary
+interface Props {
+  profile: LineProfile | null
+  /** The profile is of the line or trim before: none of its numbers is shown. */
+  stale: boolean
+}
+
+export function LineFigures({ profile, stale }: Props) {
+  const current = stale ? null : profile
+  const summary = current?.summary
   const metres = (value: number | null | undefined) =>
     value === null || value === undefined ? NONE : formatReadingElevation(value)
   const figures = [
@@ -17,7 +24,7 @@ export function LineFigures({ profile }: { profile: LineProfile | null }) {
   ]
   return (
     <>
-      <dl className="profile__figures">
+      <dl className="profile__figures" data-reading={current === null}>
         {figures.map(([name, value]) => (
           <div key={name} className="profile__figure">
             <dt>{name}</dt>
@@ -26,8 +33,8 @@ export function LineFigures({ profile }: { profile: LineProfile | null }) {
         ))}
       </dl>
       <p className="profile__text">
-        {profile
-          ? `Elevation from the ${profile.elevationSource === 'file' ? 'file' : 'terrain data'}`
+        {current
+          ? `Elevation from the ${current.elevationSource === 'file' ? 'file' : 'terrain data'}`
           : 'Reading terrain data'}
       </p>
     </>

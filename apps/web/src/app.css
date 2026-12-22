@@ -972,7 +972,8 @@ body {
 }
 
 /* Open GPX: a button in the top row, the panel of the open line, and what went wrong. */
-.open-track {
+.open-track,
+.draw-line {
   flex: none;
   height: var(--ubac-touch);
   min-width: var(--ubac-touch);
@@ -987,7 +988,8 @@ body {
 
 /* Below a wide screen the row has no room for the verb beside the compass. */
 @media (max-width: 960px) {
-  .open-track {
+  .open-track,
+  .draw-line {
     padding: 0 12px;
   }
 
@@ -1110,6 +1112,8 @@ body {
 }
 
 .open-track:focus-visible,
+.draw-line:focus-visible,
+.draw-tools__button:focus-visible,
 .track-panel__remove:focus-visible,
 .track-message__dismiss:focus-visible {
   outline: 2px solid var(--ubac-blau-400);
@@ -1228,10 +1232,39 @@ body {
   }
 }
 
-@media (max-width: 480px) {
+/* A phone's top row holds the brand, the view picker, Draw, GPX and the search. A narrow wide
+   layout has the compass in the middle of the row, which the same tight row stays clear of. */
+@media (max-width: 480px), (min-width: 721px) and (max-width: 1060px) {
+  .chrome--top {
+    gap: 6px;
+  }
+
   .brand,
+  .view-picker__button,
+  .open-track,
+  .draw-line {
+    padding: 0 8px;
+  }
+
   .view-picker__button {
-    padding: 0 12px;
+    gap: 8px;
+  }
+}
+
+/* "Avalanche", the longest view name, leaves no room for its swatch. */
+@media (max-width: 400px) {
+  .view-picker__button .view-picker__swatch {
+    display: none;
+  }
+}
+
+@media (max-width: 370px) {
+  .chrome--top {
+    gap: 4px;
+  }
+
+  .brand {
+    padding: 0 3px;
   }
 }
 
@@ -1903,4 +1936,184 @@ body {
   .region-card {
     animation: none;
   }
+}
+
+/* Drawing a line by hand: the button in the top row, the handles on the map and the tools. */
+.draw-line[aria-pressed="true"] {
+  border-color: var(--ubac-blau-400);
+  background: var(--ubac-grafit-700);
+}
+
+/* A 48 px target around a ring that leaves the line and its end marks to be seen. */
+.draw-point {
+  display: grid;
+  place-items: center;
+  width: var(--ubac-touch);
+  height: var(--ubac-touch);
+  cursor: grab;
+  touch-action: none;
+}
+
+.draw-point::after {
+  content: "";
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--ubac-neu);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 2px var(--ubac-grafit-950),
+    inset 0 0 0 2px var(--ubac-grafit-950);
+}
+
+.maplibregl-canvas--drawing {
+  cursor: crosshair;
+}
+
+.draw-crosshair {
+  display: none;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 24px;
+  height: 24px;
+  translate: -50% -50%;
+  background:
+    linear-gradient(var(--ubac-neu) 0 0) center / 100% 2px no-repeat,
+    linear-gradient(var(--ubac-neu) 0 0) center / 2px 100% no-repeat;
+  filter: drop-shadow(0 0 2px var(--ubac-grafit-950));
+  pointer-events: none;
+}
+
+.app:has(.draw-tools__centre:focus-visible) .draw-crosshair {
+  display: block;
+}
+
+.draw-tools {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 4px 12px 0 0;
+}
+
+.draw-tools__button {
+  flex: 1 0 auto;
+  min-width: var(--ubac-touch);
+  height: var(--ubac-touch);
+  padding: 0 8px;
+  border: 1px solid var(--ubac-grafit-600);
+  border-radius: var(--ubac-radius-chip);
+  corner-shape: var(--ubac-corner);
+  background: transparent;
+  color: var(--ubac-neu);
+  font: 700 15px / 1 var(--ubac-font-sans);
+  cursor: pointer;
+}
+
+.draw-tools__button:hover:enabled {
+  background: var(--ubac-grafit-700);
+}
+
+.draw-tools__button:disabled {
+  color: var(--ubac-grafit-400);
+  cursor: default;
+}
+
+.profile__status:empty {
+  margin: 0;
+}
+
+/* The question fits a narrow screen on two rows. */
+.track-message__card--ask {
+  flex-wrap: wrap;
+}
+
+.track-message__card--ask p {
+  flex: 1 0 100%;
+  padding-top: 12px;
+}
+
+/* While drawing on a phone the map needs the room: the panel drops its title (Done and Clear are
+   there) and shows its figures in one row. */
+@media (max-width: 720px), (max-height: 500px) {
+  .track-panel--drawing {
+    padding-top: 8px;
+  }
+
+  .track-panel--drawing .track-panel__head {
+    display: none;
+  }
+
+  .track-panel--drawing .profile__figures {
+    grid-template-columns: repeat(5, auto);
+    justify-content: space-between;
+    gap: 4px 6px;
+    margin-bottom: 0;
+  }
+
+  .track-panel--drawing .profile__figure dd {
+    font-size: 13px;
+  }
+
+  .track-panel--drawing .profile__figures + .profile__text {
+    display: none;
+  }
+
+  /* While the terrain is read the line that says so takes the row of the values, which are only
+     dashes then, so the panel keeps its height. */
+  .track-panel--drawing .profile__figures[data-reading="true"] dd {
+    visibility: hidden;
+  }
+
+  .track-panel--drawing .profile__figures[data-reading="true"] + .profile__text {
+    display: block;
+    height: 17px;
+    margin: -17px 0 0;
+    line-height: 17px;
+  }
+}
+
+/* Held upright, the compass gives up its row too, and the elevation legend, which says nothing
+   about safety, waits until the line is done. */
+@media (max-width: 720px) and (min-height: 501px) {
+  .track-panel--drawing {
+    top: calc(max(16px, env(safe-area-inset-top)) + var(--ubac-touch) + 8px);
+  }
+
+  .app:has(.track-panel--drawing) .compass,
+  .app:has(.track-panel--drawing) .legend--elevation {
+    display: none;
+  }
+
+  .app:has(.track-panel--drawing) .maplibregl-ctrl-bottom-right {
+    top: calc(
+      max(16px, env(safe-area-inset-top)) +
+      var(--ubac-touch) +
+      16px +
+      var(--track-panel-height, 0px)
+    );
+  }
+}
+
+/* Held sideways the panel is narrow: the tools keep to one row, or the figures are pushed out. */
+@media (max-height: 500px) {
+  .draw-tools__button {
+    padding: 0 4px;
+    font-size: 13px;
+  }
+}
+
+/* A chart of the line before: kept for its height, not to be read. */
+/* The same grid as `.profile`, which the charts were direct children of. */
+.profile__charts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 6px;
+  width: 100%;
+}
+
+.profile__charts[data-stale="true"] {
+  opacity: 0.35;
 }
