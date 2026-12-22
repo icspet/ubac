@@ -6,6 +6,8 @@ import { SLOPE_SOURCE, slopeLayer, slopeSource } from './layers/slope-layer'
 import { demSource } from './sources'
 
 export const TERRAIN_SOURCE = 'ubac-dem'
+/** Vertical exaggeration of the 3D terrain. 1 = true scale. */
+export const TERRAIN_EXAGGERATION = 1.3
 export const HILLSHADE_SOURCE = 'ubac-dem-hillshade'
 
 /**
@@ -39,7 +41,7 @@ export function baseStyle(options: StyleOptions = {}): StyleSpecification {
       [SLOPE_SOURCE]: slopeSource(),
       ...labelSources(options.labels?.baseUrl),
     },
-    terrain: { source: TERRAIN_SOURCE, exaggeration: options.exaggeration ?? 1.3 },
+    terrain: { source: TERRAIN_SOURCE, exaggeration: options.exaggeration ?? TERRAIN_EXAGGERATION },
     sky: {
       'sky-color': grafit[900],
       'horizon-color': grafit[800],
