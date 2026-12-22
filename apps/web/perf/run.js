@@ -194,7 +194,7 @@ async function run() {
   }
 
   // Rounds alternate the variants, so a phone that gets hot does not punish only the last ones.
-  const close = orbitAt(ANETO, 13.2, 60)
+  const close = orbitAt(ANETO, Number(params.get('zoom') ?? 13.2), 60)
   await orbit(map, close)
   for (let i = 1; i <= rounds; i++) {
     for (const [name, [on, off]] of Object.entries(variants(map))) {

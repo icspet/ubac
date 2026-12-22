@@ -1,8 +1,9 @@
 // Builds the app, serves the build with the measuring page, and measures.
 //   pnpm perf              this computer, with its real GPU, desktop and phone-sized windows
 //   pnpm perf --phone      serves on the local network and prints the address to open on a phone
-// Options: --skip-build, --seconds=6, --rounds=2, --window=desktop or phone-size, and
-// --only="all,no labels" for the close orbit with those variants alone (no flights).
+// Options: --skip-build, --seconds=6, --rounds=2, --window=desktop or phone-size,
+// --only="all,no labels" for the close orbit with those variants alone (no flights), and --zoom=15
+// for the zoom of that close orbit (13.2 by default).
 import { networkInterfaces } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { chromium } from '@playwright/test'
@@ -12,7 +13,7 @@ const args = process.argv.slice(2)
 const option = (name, fallback) =>
   args.find((a) => a.startsWith(`--${name}=`))?.split('=')[1] ?? fallback
 const phone = args.includes('--phone')
-const query = `seconds=${option('seconds', '6')}&rounds=${option('rounds', '2')}&only=${encodeURIComponent(option('only', ''))}`
+const query = `seconds=${option('seconds', '6')}&rounds=${option('rounds', '2')}&only=${encodeURIComponent(option('only', ''))}&zoom=${option('zoom', '13.2')}`
 const root = fileURLToPath(new URL('..', import.meta.url))
 
 process.env.UBAC_PERF = '1'
