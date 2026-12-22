@@ -59,6 +59,8 @@ async function build(id: number, trim: Trim) {
   running?.abort()
   const abort = new AbortController()
   running = abort
+  // The bytes kept may be what could not be decoded.
+  if (failed) kept.clear()
   // What failed stays said until it is read.
   failed = false
   broken.clear()

@@ -232,6 +232,34 @@ test.describe('line profile', () => {
     await expect.poll(() => metres(page, 'Distance')).toBe(whole)
   })
 
+  test('says a steep stretch may be steeper where part has no data, and keeps its width', async ({
+    page,
+  }) => {
+    await mockSlopedDem(page)
+    // East along the 48° band and out of the tile, where there is no data, in the middle of a column.
+    const points = [256, 681].map((column) => at(375, column))
+    const line = gpx()
+    line.buffer = Buffer.from(
+      `<gpx version="1.1" creator="test"><trk><trkseg>${points
+        .map(([lng, lat]) => `<trkpt lat="${lat}" lon="${lng}"/>`)
+        .join('')}</trkseg></trk></gpx>`,
+    )
+    await open(page, line)
+    await chart(page).focus()
+    await page.keyboard.press('Home')
+    for (let i = 0; i < 14; i++) await page.keyboard.press('PageUp')
+    const text = async () => (await chart(page).getAttribute('aria-valuetext')) ?? ''
+    for (let i = 0; i < 9 && !(await text()).includes('no data for part'); i++) {
+      await page.keyboard.press('ArrowRight')
+    }
+    expect(await text()).toMatch(/terrain slope 4\d\.\d°, no data for part/)
+    await expect(panel(page).locator('.profile__readout')).toContainText(/≥ 4\d\.\d°/)
+    const width = await panel(page)
+      .locator('.track-panel__body')
+      .evaluate((body) => [body.scrollWidth, body.clientWidth] as const)
+    expect(width[0]).toBeLessThanOrEqual(width[1])
+  })
+
   test('says when part of the terrain comes from coarser data', async ({ page }) => {
     await mockSlopedDem(page, { coarse: true })
     await open(page)

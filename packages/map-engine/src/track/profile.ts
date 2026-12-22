@@ -79,8 +79,6 @@ export interface LineSummary extends Climb {
 export type ElevationSource = 'file' | 'terrain'
 
 export interface LineProfile {
-  /** The line after the trim: what the map draws. */
-  lines: TrackLines
   /** Length of the whole line, the range of the trim. */
   fullLength: number
   summary: LineSummary
@@ -206,7 +204,6 @@ export async function buildProfile(
     })
   }
   return {
-    lines,
     fullLength: lineLength(original),
     summary: { distance: length, ...climb(runs) },
     elevationSource,

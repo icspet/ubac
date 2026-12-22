@@ -1312,6 +1312,7 @@ body {
 }
 
 .profile {
+  grid-template-columns: minmax(0, 1fr);
   display: grid;
   justify-items: start;
   gap: 6px;

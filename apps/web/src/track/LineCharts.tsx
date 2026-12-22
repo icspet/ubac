@@ -60,9 +60,11 @@ function reading(column: ProfileColumn) {
     elevation === null ? null : `elevation ${elevation}`,
     slope === null ? 'no terrain data' : `terrain slope ${slope}${part}`,
   ]
+  // Short, so that the readout never widens the panel: what is missing could be steeper.
+  const atLeast = column.incomplete ? '≥ ' : ''
   return {
     spoken: spoken.filter(Boolean).join(', '),
-    shown: [distance, elevation ?? '', slope === null ? 'No terrain data' : `${slope}${part}`],
+    shown: [distance, elevation ?? '', slope === null ? 'No terrain data' : `${atLeast}${slope}`],
   }
 }
 

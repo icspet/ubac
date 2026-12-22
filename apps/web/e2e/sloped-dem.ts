@@ -27,8 +27,11 @@ const latOf = (y: number) =>
   (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / 2 ** Z))) * 180) / Math.PI
 const CELL = (40075016.686 * Math.cos((latOf(Y + 0.5) * Math.PI) / 180)) / (2 ** Z * SIZE)
 
-/** A point down the middle of the tile; rows of 512 and over are south of it, with no data. */
-export const at = (row: number): [number, number] => [lngOf(X + 0.5), latOf(Y + row / SIZE)]
+/** A point of the tile, down its middle by default; from 512 on it is outside, with no data. */
+export const at = (row: number, column = SIZE / 2): [number, number] => [
+  lngOf(X + column / SIZE),
+  latOf(Y + row / SIZE),
+]
 
 async function tile(): Promise<Uint8Array> {
   const rgba = new Uint8ClampedArray(SIZE * SIZE * 4)
