@@ -3,11 +3,13 @@ import {
   BULLETIN_NONE,
   BULLETIN_OTHER,
   BULLETIN_SOURCE,
+  type BulletinMap,
   bulletinImages,
-  bulletinLayers,
   type DangerLevel,
+  hideBulletinLayers,
   REGIONS_URL,
   SLOPE_LAYER,
+  showBulletinLayers,
 } from '@ubac/map-engine'
 import type { Map as MapLibreMap, MapMouseEvent, PointLike } from 'maplibre-gl'
 import { useEffect, useRef, useState } from 'react'
@@ -28,15 +30,10 @@ const CREDIT =
   'Avalanche bulletins: <a href="https://avalanche.report/">avalanche.report</a> and each service. ' +
   'Regions: <a href="https://gitlab.com/eaws/eaws-regions">EAWS</a>'
 
-function remove(map: MapLibreMap) {
-  // The map may be gone already, when the whole app unmounts.
-  if (!map.style) return
-  for (const layer of map.getStyle()?.layers ?? []) {
-    if ('source' in layer && layer.source === BULLETIN_SOURCE) map.removeLayer(layer.id)
-  }
-}
-
-/** Adds the region layers while the view is on, and reports taps on them. */
+/**
+ * Shows the region layers while the view is on, and reports taps on them. They are added the first
+ * time and then stay, hidden: nothing is asked for while no layer of the source is visible.
+ */
 export function useBulletinMap(
   map: MapLibreMap | null,
   { day, levels, loading }: State,
@@ -49,7 +46,6 @@ export function useBulletinMap(
   useEffect(() => {
     if (!map) return
     const paint = () => {
-      remove(map)
       if (!map.getSource(BULLETIN_SOURCE)) {
         map.addSource(BULLETIN_SOURCE, {
           type: 'vector',
@@ -61,9 +57,7 @@ export function useBulletinMap(
         if (!map.hasImage(name)) map.addImage(name, image, { pixelRatio: 2 })
       }
       // Above the relief and the slope, below the lines and names.
-      const order = map.getLayersOrder()
-      const before = order[order.indexOf(SLOPE_LAYER) + 1]
-      for (const layer of bulletinLayers({ day, levels, loading })) map.addLayer(layer, before)
+      showBulletinLayers(map as unknown as BulletinMap, { day, levels, loading }, SLOPE_LAYER)
     }
     // Before the style is parsed it has no layers, and nothing can be added.
     const ready = map.getLayer(SLOPE_LAYER) !== undefined
@@ -76,9 +70,12 @@ export function useBulletinMap(
 
   useEffect(() => {
     if (!map) return
+    let failed = false
     const onError = (event: object) => {
       const { sourceId } = event as { sourceId?: unknown }
-      if (sourceId === BULLETIN_SOURCE) setShapesFailed(true)
+      if (sourceId !== BULLETIN_SOURCE) return
+      failed = true
+      setShapesFailed(true)
     }
     const lookUp = (point: PointLike) => {
       if (!map.getLayer(BULLETIN_FILL)) return
@@ -111,8 +108,15 @@ export function useBulletinMap(
       map.off('error', onError)
       map.off('click', onClick)
       canvas.removeEventListener('keydown', onKey)
-      remove(map)
-      if (map.style && map.getSource(BULLETIN_SOURCE)) map.removeSource(BULLETIN_SOURCE)
+      // The map may be gone already, when the whole app unmounts.
+      if (!map.style) return
+      hideBulletinLayers(map as unknown as BulletinMap)
+      if (!failed) return
+      // A failed source is taken away, so that coming back reads it again.
+      for (const layer of map.getStyle().layers) {
+        if ('source' in layer && layer.source === BULLETIN_SOURCE) map.removeLayer(layer.id)
+      }
+      map.removeSource(BULLETIN_SOURCE)
     }
   }, [map])
 

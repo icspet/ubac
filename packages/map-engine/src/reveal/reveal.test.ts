@@ -27,7 +27,6 @@ function fakeMap() {
     state,
     fire,
     opacity: (layer = 'slope') => paint.get(`${layer} raster-opacity`),
-    fade: () => paint.get('slope raster-opacity-transition'),
     listeners: () => [...listeners.values()].reduce((n, set) => n + set.size, 0),
   }
 }
@@ -38,20 +37,20 @@ describe('reveal', () => {
   beforeEach(() => void vi.useFakeTimers())
   afterEach(() => void vi.useRealTimers())
 
-  const start = (fadeMs = 300) => {
+  const start = (fade?: (change: () => void) => () => void) => {
     const fake = fakeMap()
     const seen: boolean[] = []
     const reveal = createReveal(fake.map, {
       ...options,
-      fadeMs,
+      ...(fade && { fade }),
       limitMs: 2000,
       onChange: (loading) => seen.push(loading),
     })
     return { ...fake, seen, reveal }
   }
 
-  it('holds the colours until the whole view is there, then fades them in at once', () => {
-    const { reveal, state, fire, opacity, fade, seen } = start()
+  it('holds the colours until the whole view is there, then shows them at once', () => {
+    const { reveal, state, fire, opacity, seen } = start()
     reveal.hold()
     expect(opacity()).toBe(0)
     expect(seen).toEqual([true])
@@ -60,7 +59,6 @@ describe('reveal', () => {
     state.loaded = true
     fire('render')
     expect(opacity()).toBeUndefined()
-    expect(fade()).toEqual({ duration: 300, delay: 0 })
     expect(seen).toEqual([true, false])
   })
 
@@ -108,7 +106,7 @@ describe('reveal', () => {
   it('tells where a flight goes, so its colours can be asked for on the way', () => {
     const fake = fakeMap()
     const onFlight = vi.fn()
-    createReveal(fake.map, { ...options, fadeMs: 0, limitMs: 1, onChange: () => {}, onFlight })
+    createReveal(fake.map, { ...options, limitMs: 1, onChange: () => {}, onFlight })
     fake.fire('movestart', { ubacFlight: { zoom: 11 } })
     expect(onFlight).toHaveBeenCalledWith({ zoom: 11 })
   })
@@ -118,6 +116,33 @@ describe('reveal', () => {
     fire('movestart', { originalEvent: {} })
     expect(opacity()).toBeUndefined()
     reveal.hold()
+    fire('movestart', { originalEvent: {} })
+    expect(opacity()).toBeUndefined()
+  })
+
+  it('brings them in under a fade, and drops the fade when the map moves', () => {
+    const stop = vi.fn()
+    let change = () => {}
+    const { reveal, state, fire, opacity } = start((c) => {
+      change = c
+      return stop
+    })
+    reveal.hold()
+    state.loaded = true
+    fire('render')
+    // The fade decides when the colours change, under its picture of the map.
+    expect(opacity()).toBe(0)
+    change()
+    expect(opacity()).toBeUndefined()
+    fire('movestart', { originalEvent: {} })
+    expect(stop).toHaveBeenCalled()
+  })
+
+  it('shows the colours at once when a hand stops a fade that has not begun', () => {
+    const { reveal, state, fire, opacity } = start(() => () => {})
+    reveal.hold()
+    state.loaded = true
+    fire('render')
     fire('movestart', { originalEvent: {} })
     expect(opacity()).toBeUndefined()
   })

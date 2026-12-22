@@ -29,16 +29,34 @@ async function start(page: Page, hash = ANETO) {
 /** 0 while the colours are held; undefined once they show. */
 const opacity = (page: Page) =>
   page.evaluate(() => window.__ubacMap?.getPaintProperty('slope', 'raster-opacity'))
-const fade = (page: Page) =>
+const loading = (page: Page) => page.locator('.legend__loading')
+
+/** Warm pixels of the map as it is drawn: the slope classes, over a grey terrain. */
+const painted = (page: Page) =>
   page.evaluate(
     () =>
-      (
-        window.__ubacMap?.getPaintProperty('slope', 'raster-opacity-transition') as
-          | { duration: number }
-          | undefined
-      )?.duration,
+      new Promise<number>((resolve) => {
+        const map = window.__ubacMap
+        if (!map) throw new Error('map is not exposed')
+        map.once('render', () => {
+          const canvas = document.createElement('canvas')
+          canvas.width = map.getCanvas().width
+          canvas.height = map.getCanvas().height
+          const context = canvas.getContext('2d')
+          if (!context) throw new Error('no 2d context')
+          context.drawImage(map.getCanvas(), 0, 0)
+          const { data } = context.getImageData(0, 0, canvas.width, canvas.height)
+          let warm = 0
+          for (let i = 0; i < data.length; i += 4) {
+            if ((data[i] ?? 0) - (data[i + 2] ?? 0) > 100) warm++
+          }
+          resolve(warm)
+        })
+        map.triggerRepaint()
+      }),
   )
-const loading = (page: Page) => page.locator('.legend__loading')
+/** The picture of the map that fades over the colours as they come in. */
+const veil = (page: Page) => page.locator('canvas.reveal-fade')
 
 test.describe.configure({ timeout: 90_000 })
 
@@ -57,24 +75,53 @@ test.describe('colours come all at once', () => {
     await expect(loading(page)).toHaveText('Loading colours')
     expect(await opacity(page)).toBe(0)
 
-    // Taking the words away must not move anything else in the legend.
-    const boxes = () =>
-      page.evaluate(() =>
-        [...document.querySelectorAll('.legend, .legend *:not(.legend__loading)')].map((el) => {
+    // Taking the words away must not move anything else in the legend. Only the title, which holds
+    // them, is narrower. Both measures in one go, so that nothing else changes in between.
+    const [withWords, without] = await loading(page).evaluate((words) => {
+      const boxes = () =>
+        [
+          ...document.querySelectorAll('.legend, .legend *:not(.legend__title, .legend__loading)'),
+        ].map((el) => {
           const { x, y, width, height } = el.getBoundingClientRect()
           return [el.className, x, y, width, height].join(' ')
-        }),
-      )
-    const withWords = await boxes()
-    await loading(page).evaluate((el) => {
-      el.textContent = ''
+        })
+      const before = boxes()
+      const text = words.textContent
+      words.textContent = ''
+      const after = boxes()
+      words.textContent = text
+      return [before, after]
     })
-    expect(await boxes()).toEqual(withWords)
+    expect(without).toEqual(withWords)
 
     open()
     await expect.poll(() => opacity(page), { timeout: 60_000 }).toBeUndefined()
     await expect(loading(page)).toHaveText('')
-    expect(await fade(page)).toBe(300)
+  })
+
+  test('are on the 3D terrain once they are in, after one fade', async ({ page }) => {
+    await start(page)
+    await pickView(page, 'Slope')
+    await expect(veil(page)).toHaveCount(1, { timeout: 60_000 })
+    await expect(veil(page)).toHaveCount(0)
+    await expect.poll(() => painted(page)).toBeGreaterThan(1000)
+  })
+
+  test('are on the terrain after a region flight', async ({ page }) => {
+    await start(page)
+    await pickView(page, 'Slope')
+    await expect.poll(() => painted(page), { timeout: 60_000 }).toBeGreaterThan(1000)
+    await page.evaluate(() => {
+      const target = { center: [0.6563, 42.6314] as [number, number], zoom: 14 }
+      window.__ubacMap?.flyTo(
+        { ...target, duration: 2000, essential: true },
+        { ubacFlight: { ...target, pitch: 0, bearing: 0 } },
+      )
+    })
+    expect(await opacity(page)).toBe(0)
+    await expect.poll(() => painted(page)).toBeLessThan(100)
+    await expect.poll(() => opacity(page), { timeout: 60_000 }).toBeUndefined()
+    await expect.poll(() => painted(page)).toBeGreaterThan(1000)
   })
 
   test('show what there is after a limit, and the legend goes on saying it', async ({ page }) => {
@@ -110,23 +157,29 @@ test.describe('colours come all at once', () => {
     await start(page)
     await pickView(page, 'Slope')
     await expect.poll(() => opacity(page), { timeout: 60_000 }).toBeUndefined()
-    expect(await fade(page)).toBe(0)
+    expect(await veil(page).count()).toBe(0)
   })
 })
 
-const hillshadeTiles = (page: Page) =>
+/** Which hillshade layers show: the plain one and, where the style has it, the finer one. */
+const shadings = (page: Page) =>
   page.evaluate(() => {
-    const size = (id: string) =>
-      (window.__ubacMap?.getSource(id) as unknown as { tileSize: number }).tileSize
-    return [size('ubac-dem-hillshade'), size('ubac-dem')]
+    const map = window.__ubacMap
+    const shown = (id: string) =>
+      map?.getLayer(id) ? map.getLayoutProperty(id, 'visibility') !== 'none' : null
+    return [shown('hillshade'), shown('hillshade-sharp')]
   })
 
 test.describe('sharper relief on a dense screen', () => {
   test.use({ deviceScaleFactor: 2 })
 
-  test('draws the shading one level finer, except on a phone', async ({ page, isMobile }) => {
+  test('takes over once the map is still, except on a phone', async ({ page, isMobile }) => {
     await start(page)
-    expect(await hillshadeTiles(page)).toEqual([isMobile ? 512 : 256, 512])
+    if (isMobile) return expect(await shadings(page)).toEqual([true, null])
+    await expect.poll(() => shadings(page), { timeout: 60_000 }).toEqual([false, true])
+    await page.locator('.segmented label', { hasText: 'Pyrenees' }).click()
+    await expect.poll(() => shadings(page)).toEqual([true, false])
+    await expect.poll(() => shadings(page), { timeout: 60_000 }).toEqual([false, true])
   })
 })
 
@@ -136,5 +189,5 @@ test('a screen with one pixel per CSS pixel keeps the shading as it was', async 
 }) => {
   test.skip(isMobile, 'the phone profile is a dense screen')
   await start(page)
-  expect(await hillshadeTiles(page)).toEqual([512, 512])
+  expect(await shadings(page)).toEqual([true, null])
 })

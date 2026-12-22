@@ -80,11 +80,15 @@ describe('sharp hillshade', () => {
   const tileSize = (style: ReturnType<typeof baseStyle>, source: string) =>
     (style.sources[source] as { tileSize: number }).tileSize
 
-  it('asks for one level finer in the hillshade alone, never in the 3D shape', () => {
+  it('adds a finer twin of the hillshade, hidden, and leaves the rest as it was', () => {
     const style = baseStyle({ sharpRelief: true })
-    expect(tileSize(style, HILLSHADE_SOURCE)).toBe(256)
+    expect(tileSize(style, 'ubac-dem-sharp')).toBe(256)
+    expect(tileSize(style, HILLSHADE_SOURCE)).toBe(512)
     expect(tileSize(style, TERRAIN_SOURCE)).toBe(512)
-    expect(tileSize(baseStyle(), HILLSHADE_SOURCE)).toBe(512)
+    const twin = style.layers.find((l) => l.id === 'hillshade-sharp')
+    expect(twin?.layout?.visibility).toBe('none')
+    expect(baseStyle().layers.some((l) => l.id === 'hillshade-sharp')).toBe(false)
+    expect(baseStyle().sources['ubac-dem-sharp']).toBeUndefined()
   })
 
   it('is for dense screens that are not phones', () => {

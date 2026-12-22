@@ -122,19 +122,21 @@ test.describe('avalanche view', () => {
 
   test('holds the colours until the ratings and the shapes are there', async ({ page }) => {
     await mockBulletin(page)
-    let open = () => {}
+    let release = () => {}
     const gate = new Promise<void>((resolve) => {
-      open = resolve
+      release = resolve
     })
     await page.route(`https://static.avalanche.report/**/${DAY}.ratings.json`, async (route) => {
       await gate
       await route.fallback()
     })
-    await openAvalanche(page)
+    // Not `openAvalanche`: it moves the map to look for regions, and there is nothing to see yet.
+    await open(page)
+    await pickView(page, 'Avalanche')
     const opacity = () =>
       page.evaluate(() => window.__ubacMap?.getPaintProperty('ubac-bulletin-line', 'line-opacity'))
     await expect(legend(page).locator('.legend__loading')).toHaveText('Loading')
-    open()
+    release()
     await expect.poll(opacity).toBe(0.8)
     await expect(legend(page).locator('.legend__loading')).toHaveText('')
   })

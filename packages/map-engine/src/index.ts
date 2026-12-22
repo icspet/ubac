@@ -20,17 +20,29 @@ export { setViewCredit } from './credit'
 export * from './geocode'
 export { isMissingLabelArchive, PEAK_LAYERS } from './labels/label-layers'
 export { addPeakIcon } from './labels/peak-icon'
-export { ELEVATION_BANDS } from './layers/elevation-layer'
+export { ELEVATION_BANDS, ELEVATION_LAYER } from './layers/elevation-layer'
 export { SLOPE_LAYER, SLOPE_SOURCE } from './layers/slope-layer'
 export {
   browserPointReader,
   openRelief,
   type ProtocolOptions,
+  prefetchColours,
   registerProtocols,
   slopeClassSource,
   slopeViewCoverage,
   viewSource,
 } from './protocols'
+export { followSharpRelief, SHARP_LAYER, type SharpMap } from './relief/sharp-relief'
+export { crossfade, type FadeMap } from './reveal/crossfade'
+export {
+  type Colours,
+  createReveal,
+  type Destination,
+  FLIGHT,
+  REVEAL_FADE_MS,
+  REVEAL_LIMIT_MS,
+  type RevealMap,
+} from './reveal/reveal'
 export {
   type ClassTile,
   type CoverageEvent,
@@ -52,5 +64,11 @@ export {
 } from './slope/readout'
 export { SLOPE_MIN_ZOOM, SLOPE_PYRAMID_ZOOM } from './slope/zooms'
 export { DEM_ATTRIBUTION, demSource, MAPTERHORN_PLANET } from './sources'
-export { baseStyle, HILLSHADE_SOURCE, type StyleOptions, TERRAIN_SOURCE } from './style'
+export {
+  baseStyle,
+  HILLSHADE_SOURCE,
+  type StyleOptions,
+  sharpRelief,
+  TERRAIN_SOURCE,
+} from './style'
 export { type MapViewId, mapViews, setMapView } from './views'

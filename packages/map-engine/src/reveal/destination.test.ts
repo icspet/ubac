@@ -34,7 +34,11 @@ describe('destinationTiles', () => {
   })
 
   it('takes the screen alone when the camera looks straight down', () => {
-    const tiles = destinationTiles({ center: [1.5, 42.6], zoom: 12, pitch: 0, bearing: 0 }, size, 12)
+    const tiles = destinationTiles(
+      { center: [1.5, 42.6], zoom: 12, pitch: 0, bearing: 0 },
+      size,
+      12,
+    )
     // 1280 x 750 pixels over tiles of 512: 4 x 3 at most.
     expect(tiles.length).toBeGreaterThanOrEqual(6)
     expect(tiles.length).toBeLessThanOrEqual(12)

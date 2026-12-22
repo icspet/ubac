@@ -1,13 +1,16 @@
 import {
   addPeakIcon,
   baseStyle,
+  followSharpRelief,
   isMissingLabelArchive,
   MAP_MIN_ZOOM,
   type MapViewId,
   type Risc,
   registerProtocols,
+  type SharpMap,
   setMapView,
   setViewCredit,
+  sharpRelief,
   views,
 } from '@ubac/map-engine'
 import { Map as MapLibreMap } from 'maplibre-gl'
@@ -49,9 +52,17 @@ export function MapView({ view, onMap }: Props) {
     clampLocationHash()
     const onHashChange = () => clampLocationHash()
     window.addEventListener('hashchange', onHashChange)
+    const sharp = sharpRelief({
+      pixelRatio: window.devicePixelRatio,
+      coarse: window.matchMedia('(pointer: coarse)').matches,
+      narrow: window.matchMedia('(max-width: 720px)').matches,
+    })
     const instance = new MapLibreMap({
       container: container.current,
-      style: baseStyle({ labels: { baseUrl: import.meta.env.VITE_BASEMAP_BASE_URL } }),
+      style: baseStyle({
+        labels: { baseUrl: import.meta.env.VITE_BASEMAP_BASE_URL },
+        sharpRelief: sharp,
+      }),
       ...views.europe,
       minZoom: MAP_MIN_ZOOM,
       maxPitch: 80,
@@ -65,6 +76,7 @@ export function MapView({ view, onMap }: Props) {
     instance.on('error', (event) => {
       if (!isMissingLabelArchive(event)) console.error(event.error)
     })
+    const stopSharp = sharp ? followSharpRelief(instance as unknown as SharpMap) : undefined
     const icons = new AbortController()
     // Marks the moment the style is parsed and sources are declared. Tests and perf
     // measurements wait for this; tiles keep streaming in afterwards.
@@ -82,6 +94,7 @@ export function MapView({ view, onMap }: Props) {
     onMapRef.current?.(instance)
     return () => {
       window.removeEventListener('hashchange', onHashChange)
+      stopSharp?.()
       icons.abort()
       styleReady.current = false
       onMapRef.current?.(null)

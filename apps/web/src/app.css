@@ -2117,3 +2117,22 @@ body {
 .profile__charts[data-stale="true"] {
   opacity: 0.35;
 }
+
+/* The colours of the view are on their way (spec 009). On the title line, so that it takes no
+   height and moves no control. A wait too short to read is not shown. */
+.legend__loading {
+  margin-left: 8px;
+  color: var(--ubac-grafit-300);
+  font: 400 13px / 1 var(--ubac-font-sans);
+  white-space: nowrap;
+}
+
+.legend__loading:not(:empty) {
+  animation: loading-in 0s 150ms backwards;
+}
+
+@keyframes loading-in {
+  from {
+    opacity: 0;
+  }
+}
