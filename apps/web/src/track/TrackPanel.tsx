@@ -23,7 +23,7 @@ interface Props {
   onRemove: () => void
   onFail: () => void
   /** Set for a line drawn by hand: no file to frame, trim or quote. */
-  drawn?: { points: number; tools: ReactNode }
+  drawn?: { points: number; tools: ReactNode; undrawn: boolean }
 }
 
 /** Room between the line and the controls, for the relief and the marks at its ends. */
@@ -211,11 +211,12 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn }: Props) {
           <p className="profile__status" role="status">
             {drawn.points === 0 && 'Tap the map to add points.'}
             {drawn.points === 1 && 'Add another point to measure the line.'}
+            {drawn.undrawn && ' The line could not be drawn on the map.'}
           </p>
         )}
         {measured && (
           <>
-            <LineFigures profile={profile.profile} />
+            <LineFigures profile={profile.profile} stale={profile.stale} />
             <button type="button" className="profile__toggle" aria-expanded={open} onClick={toggle}>
               {drawn ? 'Charts' : 'Charts and trim'}
             </button>

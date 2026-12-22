@@ -8,7 +8,12 @@ import {
   type TrackPosition,
   undo,
 } from '@ubac/map-engine/track'
-import { type Map as MapLibreMap, type MapMouseEvent, Marker } from 'maplibre-gl'
+import {
+  type Map as MapLibreMap,
+  type MapMouseEvent,
+  type MapTouchEvent,
+  Marker,
+} from 'maplibre-gl'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { TrackPanel } from './TrackPanel'
 
@@ -22,21 +27,29 @@ interface Props {
   drawing: boolean
   onDone: () => void
   onRemove: () => void
-  onFail: () => void
 }
 
 /**
  * A line drawn by hand. Its points live in this component's state and nowhere else (FR-006). The
  * map is never moved: the line grows where the user is looking.
  */
-export function DrawnLine({ map, drawing, onDone, onRemove, onFail }: Props) {
+export function DrawnLine({ map, drawing, onDone, onRemove }: Props) {
   const [line, setLine] = useState(EMPTY_DRAWING)
   // Where the points are while one is being dragged.
   const [preview, setPreview] = useState<TrackPosition[] | null>(null)
   const points = preview ?? line.points
+  // The line is the user's work: a map that cannot draw it is said, and the points stay.
+  const [undrawn, setUndrawn] = useState(false)
+  const onFail = useCallback(() => setUndrawn(true), [])
+  // Changed to put the handles back where the line has its points.
+  const [placed, setPlaced] = useState(0)
   const track = useMemo(() => ({ name: null, lines: drawnLines(points), uphill: null }), [points])
 
   const add = useCallback((at: TrackPosition) => setLine((now) => addPoint(now, at)), [])
+
+  // Each new line is drawn anew, and may work.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `line` is what makes it stale
+  useEffect(() => setUndrawn(false), [line])
 
   // One point is not a line: nothing of it stays once the mode is left.
   useEffect(() => {
@@ -66,11 +79,14 @@ export function DrawnLine({ map, drawing, onDone, onRemove, onFail }: Props) {
 
   // A handle on each point, by mouse or by finger. While one moves, the line is written to the
   // map at once and React hears of it only now and then.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `placed` asks for the handles anew
   useEffect(() => {
     if (!map || !drawing) return
     const abort = new AbortController()
     // Ends the drag under way, if there is one.
     let end = () => {}
+    // Set once a gesture is given up: what MapLibre still reports of it counts for nothing.
+    let cut = false
     const release = () => end()
     // MapLibre ends a drag only over the map: a button let go over a panel would leave the point
     // stuck to the mouse.
@@ -93,6 +109,7 @@ export function DrawnLine({ map, drawing, onDone, onRemove, onFail }: Props) {
         setLine((now) => movePoint(now, index, to))
       }
       marker.on('drag', () => {
+        if (cut) return
         end = drop
         const next = line.points.with(index, moved())
         // Not logged: the error may quote the places of the line.
@@ -106,13 +123,33 @@ export function DrawnLine({ map, drawing, onDone, onRemove, onFail }: Props) {
       marker.on('dragend', release)
       return marker
     })
+    // MapLibre moves a dragged marker to the middle of the fingers, and hears no `touchcancel`: a
+    // second finger or a cut gesture gives the drag up, and the point goes back.
+    const giveUp = () => {
+      cut = true
+      end = () => {}
+      for (const marker of markers) marker.remove()
+      showTrack(map, drawnLines(line.points), abort.signal).catch(() => {
+        if (!abort.signal.aborted) onFail()
+      })
+      setPreview(null)
+      setPlaced((n) => n + 1)
+    }
+    const onTouch = (event: MapTouchEvent) => {
+      if (event.originalEvent.touches.length > 1) giveUp()
+    }
+    // Added after the markers, so it runs after their own listeners and takes theirs away.
+    map.on('touchstart', onTouch)
+    map.on('touchcancel', giveUp)
     return () => {
       abort.abort()
       window.removeEventListener('mouseup', release)
+      map.off('touchstart', onTouch)
+      map.off('touchcancel', giveUp)
       for (const marker of markers) marker.remove()
       setPreview(null)
     }
-  }, [map, drawing, line, onFail])
+  }, [map, drawing, line, placed, onFail])
 
   const addCentre = () => {
     if (!map) return
@@ -156,7 +193,7 @@ export function DrawnLine({ map, drawing, onDone, onRemove, onFail }: Props) {
         track={track}
         onRemove={onRemove}
         onFail={onFail}
-        drawn={{ points: points.length, tools }}
+        drawn={{ points: points.length, tools, undrawn }}
       />
     </>
   )

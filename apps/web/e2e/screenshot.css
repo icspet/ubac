@@ -7,8 +7,10 @@ canvas.maplibregl-canvas {
  * And the attribution: MapLibre fills it as each source loads, so on a cold
  * network the page never holds still long enough for Playwright to write a new
  * baseline. The chrome is what this test compares; attribution is asserted as
- * text, not as pixels.
+ * text, not as pixels. The second selector matches MapLibre's rule for the open credit, which would
+ * otherwise show it in a picture taken before it folds.
  */
-.maplibregl-ctrl-attrib {
+.maplibregl-ctrl-attrib,
+.maplibregl-ctrl-attrib.maplibregl-compact-show {
   visibility: hidden;
 }

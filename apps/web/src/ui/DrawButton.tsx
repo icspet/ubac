@@ -21,6 +21,11 @@ export function DrawButton({ pressed, replaces, onDraw }: Props) {
     if (shown) keep.current?.focus()
   }, [shown])
 
+  // The GPX went while the question was up: it is not asked of the next one.
+  useEffect(() => {
+    if (!replaces) setAsking(false)
+  }, [replaces])
+
   const draw = () => {
     setAsking(false)
     setFailed(false)

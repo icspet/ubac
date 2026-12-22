@@ -113,7 +113,6 @@ export function App() {
           drawing={drawing}
           onDone={stopDrawing}
           onRemove={removeDrawn}
-          onFail={fail}
         />
       )}
       <footer className="chrome chrome--bottom">

@@ -2059,6 +2059,19 @@ body {
   .track-panel--drawing .profile__figures + .profile__text {
     display: none;
   }
+
+  /* While the terrain is read the line that says so takes the row of the values, which are only
+     dashes then, so the panel keeps its height. */
+  .track-panel--drawing .profile__figures[data-reading="true"] dd {
+    visibility: hidden;
+  }
+
+  .track-panel--drawing .profile__figures[data-reading="true"] + .profile__text {
+    display: block;
+    height: 17px;
+    margin: -17px 0 0;
+    line-height: 17px;
+  }
 }
 
 /* Held upright, the compass gives up its row too, and the elevation legend, which says nothing
@@ -2089,4 +2102,18 @@ body {
     padding: 0 4px;
     font-size: 13px;
   }
+}
+
+/* A chart of the line before: kept for its height, not to be read. */
+/* The same grid as `.profile`, which the charts were direct children of. */
+.profile__charts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 6px;
+  width: 100%;
+}
+
+.profile__charts[data-stale="true"] {
+  opacity: 0.35;
 }

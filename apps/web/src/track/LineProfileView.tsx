@@ -12,11 +12,14 @@ interface Props {
   failed: boolean
   coarse: boolean
   broken: boolean
+  /** The profile is of the line or trim before. */
+  stale: boolean
   onRetry: () => void
 }
 
 /** The charts of a line, and everything that has to be said about them. */
-export function LineProfileView({ map, profile, failed, coarse, broken, onRetry }: Props) {
+export function LineProfileView(props: Props) {
+  const { map, profile, failed, coarse, broken, stale, onRetry } = props
   const retry = (
     <button type="button" className="profile__button" onClick={onRetry}>
       Try again
@@ -32,7 +35,8 @@ export function LineProfileView({ map, profile, failed, coarse, broken, onRetry 
       </>
     )
   }
-  if (!profile) return null
+  // Nothing to say about a line that is not the one read: "two points apart" would be false.
+  if (!profile || (stale && profile.columns.length === 0)) return null
   if (profile.columns.length === 0) {
     return (
       <p className="profile__status" role="status">
@@ -43,7 +47,8 @@ export function LineProfileView({ map, profile, failed, coarse, broken, onRetry 
     )
   }
   return (
-    <>
+    // The old chart stays in its place, dimmed and out of reach, so the panel keeps its height.
+    <div className="profile__charts" data-stale={stale} inert={stale}>
       <LineCharts map={map} profile={profile} />
       <div role="status">
         {failed ? (
@@ -82,6 +87,6 @@ export function LineProfileView({ map, profile, failed, coarse, broken, onRetry 
       <a className="legend__link" href={BULLETINS_URL} target="_blank" rel="noopener">
         Avalanche bulletins
       </a>
-    </>
+    </div>
   )
 }

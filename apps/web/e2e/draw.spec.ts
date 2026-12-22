@@ -338,6 +338,21 @@ test.describe('draw a line', () => {
     await expect(ask).toHaveCount(0)
     await expect(gpx).toBeVisible()
     await expect(draw(page)).toBeFocused()
+    // A question left open when the GPX goes is not asked again for the next one.
+    await draw(page).click()
+    await gpx.getByRole('button', { name: 'Remove line' }).click()
+    await expect(ask).toHaveCount(0)
+    await page.locator('input[type=file]').setInputFiles({
+      name: 'line.gpx',
+      mimeType: 'application/gpx+xml',
+      buffer: Buffer.from(
+        `<gpx><trk><trkseg>${[a, b]
+          .map(([lng, lat]) => `<trkpt lat="${lat}" lon="${lng}"/>`)
+          .join('')}</trkseg></trk></gpx>`,
+      ),
+    })
+    await expect(gpx).toBeVisible()
+    await expect(ask).toHaveCount(0)
     await draw(page).click()
     await ask.getByRole('button', { name: 'Remove and draw' }).click()
     await expect(gpx).toHaveCount(0)
@@ -372,6 +387,172 @@ test.describe('draw a line', () => {
     await button(page, 'Done').click()
     await tapRegion(page, 'ES-CT-RF')
     await expect(card(page)).toBeVisible()
+  })
+
+  // The line on the map already reaches the new point: what is not yet read may be the steepest.
+  test('says it is reading while the figures are not of the line shown', async ({
+    page,
+    isMobile,
+  }) => {
+    // Holds back a request to the worker, as a slow read would hold back its answer.
+    await page.addInitScript(() => {
+      const post = Worker.prototype.postMessage
+      const held = window as { held?: (() => void)[] }
+      Worker.prototype.postMessage = function (this: Worker, ...args: unknown[]) {
+        const send = () => Reflect.apply(post, this, args)
+        if (held.held) held.held.push(send)
+        else send()
+      }
+    })
+    let open = () => {}
+    const tiles = new Promise<void>((resolve) => {
+      open = resolve
+    })
+    // Held from here on: the map has its own tiles by now, the worker has none. Its requests go
+    // through the context.
+    await start(page)
+    await page.context().route('https://download.mapterhorn.com/6-32-23.pmtiles', async (route) => {
+      await tiles
+      await route.fallback()
+    })
+    await addPoints(page, isMobile, 2)
+    const reading = panel(page).getByText('Reading terrain data')
+    await showCharts(page).catch(() => {})
+    await expect(reading).toBeVisible()
+    await expect(figure(page, 'Distance')).toHaveText('–')
+    await expect(panel(page)).not.toContainText('two points apart')
+    open()
+    await expect.poll(() => metres(page)).toBeGreaterThan(0)
+    await expect(reading).toHaveCount(0)
+
+    // One more point, with the charts folded on a phone and open elsewhere.
+    if (isMobile) await button(page, 'Charts').click()
+    const height = async () => (await middle(page.locator('.track-panel'))).height
+    const before = await height()
+    await page.evaluate((center) => {
+      ;(window as { held?: (() => void)[] }).held = []
+      window.__ubacMap?.jumpTo({ center })
+    }, at(620))
+    await button(page, 'Add centre').click()
+    await expect(handles(page)).toHaveCount(3)
+    await expect(reading).toBeVisible()
+    await expect(figure(page, 'Distance')).toHaveText('–')
+    if (!isMobile) await expect(page.locator('.profile__charts')).toHaveCSS('opacity', '0.35')
+    expect(await height()).toBeCloseTo(before, 0)
+    await page.evaluate(() => {
+      const held = window as { held?: (() => void)[] }
+      const sends = held.held ?? []
+      delete held.held
+      for (const send of sends) send()
+    })
+    await expect.poll(() => metres(page)).toBeGreaterThan(0)
+    await expect(reading).toHaveCount(0)
+  })
+
+  test('says it is reading while a trimmed GPX is not yet measured', async ({ page }) => {
+    // Holds back the request for a trim, as a slow read would hold back its answer.
+    await page.addInitScript(() => {
+      const post = Worker.prototype.postMessage
+      Worker.prototype.postMessage = function (this: Worker, ...args: unknown[]) {
+        const held = (window as { holdTrim?: boolean }).holdTrim
+        const message = args[0] as { trim?: unknown }
+        if (held && message.trim !== undefined) return
+        Reflect.apply(post, this, args)
+      }
+    })
+    await ready(page)
+    await page.locator('input[type=file]').setInputFiles({
+      name: 'line.gpx',
+      mimeType: 'application/gpx+xml',
+      buffer: Buffer.from(
+        `<gpx><trk><trkseg>${[at(200), at(420)]
+          .map(([lng, lat]) => `<trkpt lat="${lat}" lon="${lng}"/>`)
+          .join('')}</trkseg></trk></gpx>`,
+      ),
+    })
+    const gpx = page.getByRole('region', { name: 'Open track' })
+    const distance = gpx.locator('.profile__figure', { hasText: 'Distance' }).locator('dd')
+    await expect(distance).not.toHaveText('–')
+    const toggle = gpx.getByRole('button', { name: 'Charts and trim' })
+    if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click()
+    await page.evaluate(() => Object.assign(window, { holdTrim: true }))
+    await gpx.getByRole('slider', { name: 'Trim start' }).fill('300')
+    await expect(gpx.getByText('Reading terrain data')).toBeVisible()
+    await expect(distance).toHaveText('–')
+    await page.evaluate(() => Object.assign(window, { holdTrim: false }))
+    await gpx.getByRole('slider', { name: 'Trim start' }).fill('310')
+    await expect(distance).not.toHaveText('–')
+    await expect(gpx.getByText('Reading terrain data')).toHaveCount(0)
+  })
+
+  test('a second finger or a cut gesture leaves the dragged point where it was', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'fingers')
+    await start(page)
+    await addPoints(page, isMobile, 2)
+    await expect.poll(async () => (await onMap(page)).length).toBe(2)
+    const line = await onMap(page)
+    const handle = await middle(handles(page).nth(1))
+    const cdp = await page.context().newCDPSession(page)
+    const touch = (
+      type: 'touchStart' | 'touchMove' | 'touchEnd' | 'touchCancel',
+      ...points: [number, number][]
+    ) =>
+      cdp.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: points.map(([x, y], id) => ({ x, y, id })),
+      })
+    const { x, y } = handle
+
+    await touch('touchStart', [x, y])
+    await touch('touchMove', [x - 20, y + 10])
+    await touch('touchStart', [x - 20, y + 10], [x - 180, y + 60])
+    await touch('touchMove', [x - 40, y + 20], [x - 200, y + 80])
+    await touch('touchEnd')
+    await expect.poll(() => onMap(page)).toEqual(line)
+
+    await terrainLoaded(page)
+    const again = await middle(handles(page).nth(1))
+    await touch('touchStart', [again.x, again.y])
+    await touch('touchMove', [again.x - 30, again.y + 20])
+    await touch('touchCancel')
+    await expect.poll(() => onMap(page)).toEqual(line)
+    // The next gesture moves the map, not the point.
+    await touch('touchStart', [60, 470])
+    await touch('touchMove', [120, 480])
+    await touch('touchEnd')
+    await expect.poll(() => onMap(page)).toEqual(line)
+    await expect(handles(page)).toHaveCount(2)
+    await cdp.detach()
+  })
+
+  test('keeps a drawn line the map could not draw, and says so', async ({ page, isMobile }) => {
+    await ready(page)
+    await page.evaluate(() => {
+      const map = window.__ubacMap
+      if (!map) return
+      const add = map.addSource.bind(map)
+      map.addSource = (id, source) => {
+        if (id === 'ubac-track') throw new Error('no source')
+        return add(id, source)
+      }
+      Object.assign(window, {
+        mendMap: () => {
+          map.addSource = add
+        },
+      })
+    })
+    await draw(page).click()
+    await terrainLoaded(page)
+    await addPoints(page, isMobile, 2)
+    await expect(panel(page)).toContainText('The line could not be drawn on the map.')
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    await expect(handles(page)).toHaveCount(2)
+    await page.evaluate(() => (window as unknown as { mendMap: () => void }).mendMap())
+    await addPoints(page, isMobile, 3)
+    await expect(panel(page)).not.toContainText('could not be drawn')
   })
 
   // SC-001: the chart and the point card read the same degrees and elevation at the same place.
@@ -518,6 +699,8 @@ test.describe('draw a line', () => {
     // Narrow wide layouts, where the top row meets the compass.
     { width: 1024, height: 768 },
     { width: 800, height: 900 },
+    // A phone held sideways, with rules of its own while drawing.
+    { width: 844, height: 390 },
     { width: 390, height: 844 },
     { width: 390, height: 664 },
   ]) {
@@ -530,7 +713,8 @@ test.describe('draw a line', () => {
       await page.locator('canvas.maplibregl-canvas').press('ArrowRight')
       await button(page, 'Add centre').click()
       const phone = width < 721
-      const names = ['Add centre', 'Undo', 'Clear', 'Done', ...(phone ? [] : ['Remove line'])]
+      const untitled = phone || height <= 500
+      const names = ['Add centre', 'Undo', 'Clear', 'Done', ...(untitled ? [] : ['Remove line'])]
       for (const name of names) {
         const box = await middle(panel(page).getByRole('button', { name, exact: true }))
         expect(Math.min(box.width, box.height), name).toBeGreaterThanOrEqual(48)
@@ -580,6 +764,7 @@ test.describe('draw a line', () => {
         await expect(panel(page).getByText(AVALANCHE)).toBeInViewport({ ratio: 1 })
         await expect(panel(page).getByText(SKETCH)).toBeInViewport({ ratio: 1 })
         await expect(button(page, 'Done')).toBeInViewport({ ratio: 1 })
+        await expect(figure(page, 'Distance')).toBeInViewport({ ratio: 1 })
         // Map left to draw on, under the panel and over the legend.
         if (phone) {
           const above = await middle(page.locator('.track-panel'))
