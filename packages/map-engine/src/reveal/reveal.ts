@@ -18,6 +18,9 @@ export interface Destination {
   bearing: number
 }
 
+/** `incomplete`: a tile failed, so part of the colours may be missing. */
+export type ColourState = 'loading' | 'incomplete' | 'shown'
+
 /** The part of the MapLibre map used here, so tests can stand one in. */
 export interface RevealMap {
   /** Undefined once the map is gone. */
@@ -44,8 +47,8 @@ export interface RevealOptions extends Colours {
   limitMs: number
   /** Makes the change of the held colours coming in soft (see `crossfade`). Returns its stop. */
   fade?: (change: () => void) => () => void
-  /** True while part of the colours of the view is not on the map. */
-  onChange: (loading: boolean) => void
+  /** Whether all the colours of the view are on the map. */
+  onChange: (state: ColourState) => void
   onFlight?: (destination: Destination) => void
 }
 
@@ -57,7 +60,11 @@ export function createReveal(map: RevealMap, options: RevealOptions) {
   /** A frame has been drawn since the hold, so the map has asked for the tiles of this view. */
   let drawn = false
   let waiting = false
-  let loading = false
+  /** The colours are let go but the change under the fade is not made yet. */
+  let coming = false
+  /** A tile has failed since the camera last flew. */
+  let failed = false
+  let state: ColourState = 'shown'
   let timer: ReturnType<typeof setTimeout> | undefined
   let stopFade: (() => void) | undefined
 
@@ -77,6 +84,7 @@ export function createReveal(map: RevealMap, options: RevealOptions) {
   }
 
   const restore = () => {
+    coming = false
     for (const [layer, property] of layers) {
       if (before.has(layer) && map.getLayer(layer)) set(layer, property, before.get(layer))
     }
@@ -93,22 +101,28 @@ export function createReveal(map: RevealMap, options: RevealOptions) {
     timer = undefined
   }
 
-  const report = (there: boolean) => {
-    const now = held || !there
-    if (now !== loading) {
-      loading = now
+  // Before a frame the map has not asked for new tiles, and the old ones still look loaded.
+  const there = () =>
+    drawn && !waiting && Boolean(map.getSource(source)) && map.isSourceLoaded(source)
+
+  const report = () => {
+    const now = held || coming || !there() ? 'loading' : failed ? 'incomplete' : 'shown'
+    if (now !== state) {
+      state = now
       onChange(now)
     }
   }
 
-  const there = () => !waiting && Boolean(map.getSource(source)) && map.isSourceLoaded(source)
-
   const open = () => {
     held = false
     disarm()
-    if (fade) stopFade = fade(restore)
-    else restore()
-    report(there())
+    const show = () => {
+      restore()
+      report()
+    }
+    coming = true
+    if (fade) stopFade = fade(show)
+    else show()
   }
 
   const arm = () => {
@@ -118,19 +132,19 @@ export function createReveal(map: RevealMap, options: RevealOptions) {
 
   const check = () => {
     if (held) hide()
-    const all = there()
-    if (held && drawn && all && !map.isMoving()) open()
-    else report(all)
+    if (held && there() && !map.isMoving()) open()
+    else report()
   }
 
   const hold = () => {
     endFade()
     held = true
+    coming = false
     drawn = false
     hide()
     if (map.isMoving()) disarm()
     else arm()
-    report(false)
+    report()
     map.triggerRepaint()
   }
 
@@ -143,6 +157,15 @@ export function createReveal(map: RevealMap, options: RevealOptions) {
       },
     ],
     ['sourcedata', check],
+    [
+      'error',
+      (event) => {
+        // A failed tile counts as loaded, and no `sourcedata` or frame follows it.
+        if ((event as { sourceId?: unknown }).sourceId !== source) return
+        failed = true
+        check()
+      },
+    ],
     ['idle', check],
     [
       'movestart',
@@ -164,6 +187,7 @@ export function createReveal(map: RevealMap, options: RevealOptions) {
           }
           return
         }
+        failed = false
         onFlight?.(destination)
         hold()
       },
@@ -187,6 +211,11 @@ export function createReveal(map: RevealMap, options: RevealOptions) {
     wait(value: boolean) {
       if (value === waiting) return
       waiting = value
+      if (!value) {
+        // What was waited for changes the layers, which the map takes in at its next frame.
+        drawn = false
+        map.triggerRepaint()
+      }
       check()
     },
     destroy() {

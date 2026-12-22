@@ -235,6 +235,27 @@ test.describe('avalanche view', () => {
     await expect.poll(async () => (await drawnAt(page, 'AD-01')).colour).toBeNull()
   })
 
+  // Spec 009: the legend of one day must never stand over the colours of the other.
+  test('holds the colours again from today to tomorrow', async ({ page }) => {
+    await mockBulletin(page, {
+      files: { '2026-12-23.ratings.json': { maxDangerRatings: { 'ES-CT-RF': 4 } } },
+    })
+    await openAvalanche(page)
+    await expect(legend(page).locator('.legend__loading')).toHaveText('', { timeout: 60_000 })
+    await page.evaluate(() => {
+      const seen: unknown[] = []
+      Object.assign(window, { seen })
+      window.__ubacMap?.on('render', () => {
+        seen.push(window.__ubacMap?.getPaintProperty('ubac-bulletin-fill', 'fill-opacity'))
+      })
+    })
+    await legend(page).getByRole('radio', { name: 'Tomorrow' }).check()
+    await expect.poll(async () => (await drawnAt(page, 'ES-CT-RF')).colour).toBe(SCALE[4])
+    const seen = () => page.evaluate(() => (window as unknown as { seen: unknown[] }).seen)
+    expect(await seen()).toContain(0)
+    await expect.poll(async () => (await seen()).at(-1)).not.toBe(0)
+  })
+
   test('a tap says what the bulletin of the region says', async ({ page }) => {
     await mockBulletin(page)
     await openAvalanche(page)

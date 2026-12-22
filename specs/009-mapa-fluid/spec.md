@@ -11,9 +11,9 @@
 
 ## Requirements
 
-- **FR-001**: En triar una vista de color o una regió (o un lloc al cercador), els colors MUST amagar-se fins que la vista té totes les tessel·les, i llavors entrar amb una fosa de 300 ms. Elegir una regió MUST demanar ja les tessel·les de pendent o d'altitud del destí.
+- **FR-001**: En triar una vista de color, una regió, un lloc al cercador, un GPX o el dia del butlletí, els colors MUST amagar-se fins que la vista té totes les tessel·les, i llavors entrar amb una fosa de 300 ms. Elegir una regió MUST demanar ja les tessel·les de pendent o d'altitud del destí.
 - **FR-002**: L'espera MUST tenir un límit: 2 s amb el mapa quiet. Després es mostra el que hi ha i la resta apareix quan arriba.
-- **FR-003**: Mentre falten colors, la llegenda MUST dir-ho sense moure cap control (constitució I: un terreny sense pintar no es pot llegir com a planer). Un error es continua dient com fins ara.
+- **FR-003**: Mentre falten colors, la llegenda MUST dir-ho sense moure cap control (constitució I: un terreny sense pintar no es pot llegir com a planer). Un error es continua dient com fins ara. Si falla una tessel·la dels colors, la llegenda MUST dir «Colours incomplete» («Incomplete» a Avalanche), mai donar-los per carregats, fins al vol següent o fins que es torni a triar la vista.
 - **FR-004**: Moure el mapa amb la mà MUST NOT amagar res.
 - **FR-005**: Amb `prefers-reduced-motion` no hi ha fosa: els colors surten alhora i prou.
 - **FR-006**: Les capes del butlletí s'afegeixen el primer cop que es tria la vista i després només s'amaguen. Amagades, no responen a cap toc i no es demana res del butlletí (spec 007, FR-007).

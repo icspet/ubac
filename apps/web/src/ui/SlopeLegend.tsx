@@ -24,7 +24,7 @@ export function SlopeLegend({ map }: Props) {
   const coverage = useSlopeCoverage(map)
   const { source, reduced } = useViewSource(map)
   const zoomedOut = coverage === 'zoomed-out'
-  const loading = useReveal(map, COLOURS, { prefetch: 'slope' })
+  const colours = useReveal(map, COLOURS, { prefetch: 'slope' })
   // Phone only: the stylesheet hides the button and keeps everything open on wider screens.
   const [open, setOpen] = useState(false)
 
@@ -40,7 +40,7 @@ export function SlopeLegend({ map }: Props) {
       <div className="legend__head">
         <h2 className="legend__title">
           Slope
-          <LoadingColours show={loading} />
+          <LoadingColours state={colours} />
         </h2>
         <button
           type="button"

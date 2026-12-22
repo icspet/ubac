@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createReveal, type RevealMap } from './reveal'
+import { type ColourState, createReveal, type RevealMap } from './reveal'
 
 function fakeMap() {
   const paint = new Map<string, unknown>()
@@ -39,12 +39,12 @@ describe('reveal', () => {
 
   const start = (fade?: (change: () => void) => () => void) => {
     const fake = fakeMap()
-    const seen: boolean[] = []
+    const seen: ColourState[] = []
     const reveal = createReveal(fake.map, {
       ...options,
       ...(fade && { fade }),
       limitMs: 2000,
-      onChange: (loading) => seen.push(loading),
+      onChange: (state) => seen.push(state),
     })
     return { ...fake, seen, reveal }
   }
@@ -53,13 +53,13 @@ describe('reveal', () => {
     const { reveal, state, fire, opacity, seen } = start()
     reveal.hold()
     expect(opacity()).toBe(0)
-    expect(seen).toEqual([true])
+    expect(seen).toEqual(['loading'])
     fire('render')
     expect(opacity()).toBe(0)
     state.loaded = true
     fire('render')
     expect(opacity()).toBeUndefined()
-    expect(seen).toEqual([true, false])
+    expect(seen).toEqual(['loading', 'shown'])
   })
 
   it('does not open before a frame has asked for the tiles', () => {
@@ -80,10 +80,10 @@ describe('reveal', () => {
     expect(opacity()).toBe(0)
     vi.advanceTimersByTime(1)
     expect(opacity()).toBeUndefined()
-    expect(seen).toEqual([true])
+    expect(seen).toEqual(['loading'])
     state.loaded = true
     fire('render')
-    expect(seen).toEqual([true, false])
+    expect(seen).toEqual(['loading', 'shown'])
   })
 
   it('counts the limit from the end of a flight', () => {
@@ -147,15 +147,78 @@ describe('reveal', () => {
     expect(opacity()).toBeUndefined()
   })
 
-  it('waits for what else the view needs', () => {
+  it('waits for what else the view needs, and for the map to take it in', () => {
     const { reveal, state, fire, opacity } = start()
     reveal.wait(true)
     reveal.hold()
     state.loaded = true
     fire('render')
     expect(opacity()).toBe(0)
+    // MapLibre reads the tiles again only at the next frame: until then they still look loaded.
     reveal.wait(false)
+    expect(opacity()).toBe(0)
+    state.loaded = false
+    fire('render')
+    expect(opacity()).toBe(0)
+    state.loaded = true
+    fire('sourcedata')
     expect(opacity()).toBeUndefined()
+  })
+
+  it('goes on saying it loads after the limit until the map takes in what arrived', () => {
+    const { reveal, state, fire, seen } = start()
+    reveal.wait(true)
+    reveal.hold()
+    state.loaded = true
+    fire('render')
+    vi.advanceTimersByTime(2000)
+    reveal.wait(false)
+    expect(seen).toEqual(['loading'])
+    fire('render')
+    expect(seen).toEqual(['loading', 'shown'])
+  })
+
+  it('says it is done only once the change under the fade is made', () => {
+    let change = () => {}
+    const { reveal, state, fire, seen } = start((c) => {
+      change = c
+      return () => {}
+    })
+    reveal.hold()
+    state.loaded = true
+    fire('render')
+    fire('render')
+    expect(seen).toEqual(['loading'])
+    change()
+    expect(seen).toEqual(['loading', 'shown'])
+  })
+
+  it('says the colours are incomplete when a tile fails, never that they are shown', () => {
+    const { reveal, state, fire, seen } = start()
+    reveal.hold()
+    fire('render')
+    vi.advanceTimersByTime(2000)
+    // The last tile fails: no `sourcedata` and no frame follow.
+    state.loaded = true
+    fire('error', { sourceId: 'src' })
+    expect(seen).toEqual(['loading', 'incomplete'])
+    reveal.hold()
+    fire('render')
+    expect(seen).toEqual(['loading', 'incomplete', 'loading', 'incomplete'])
+    fire('movestart', { ubacFlight: {} })
+    state.moving = false
+    fire('moveend')
+    fire('render')
+    expect(seen.at(-1)).toBe('shown')
+  })
+
+  it('takes no notice of an error from another source', () => {
+    const { reveal, state, fire, seen } = start()
+    reveal.hold()
+    fire('error', { sourceId: 'other' })
+    state.loaded = true
+    fire('render')
+    expect(seen).toEqual(['loading', 'shown'])
   })
 
   it('holds a layer that is added later, and leaves it as it found it', () => {

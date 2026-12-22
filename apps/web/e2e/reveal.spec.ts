@@ -134,6 +134,13 @@ test.describe('colours come all at once', () => {
     await expect(loading(page)).toHaveText('Loading colours')
   })
 
+  test('that fail to load are said to be incomplete, not loaded', async ({ page }) => {
+    await page.route('**/slope-data/**', (route) => route.abort())
+    await start(page)
+    await pickView(page, 'Slope')
+    await expect(loading(page)).toHaveText('Colours incomplete', { timeout: 30_000 })
+  })
+
   test('are held during a region flight, and a hand on the map hides nothing', async ({ page }) => {
     await start(page, '')
     await pickView(page, 'Slope')

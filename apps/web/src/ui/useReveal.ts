@@ -1,4 +1,5 @@
 import {
+  type ColourState,
   type Colours,
   createReveal,
   crossfade,
@@ -13,16 +14,17 @@ import { useEffect, useRef, useState } from 'react'
 
 /**
  * Brings the colours of the view in all at once, when the view is picked and after a flight
- * (spec 009). True while part of them is not on the map, which the legend says: ground not yet
+ * (spec 009). Says whether all of them are on the map, which the legend passes on: ground not
  * painted must not be read as ground with nothing to paint.
  * `prefetch`: what to read while a flight is on its way. `waiting`: something else is missing.
+ * `painted`: names what the colours show, when that can change under the same view.
  */
 export function useReveal(
   map: MapLibreMap | null,
   colours: Colours,
-  { prefetch, waiting = false }: { prefetch?: 'slope' | 'elevation'; waiting?: boolean } = {},
-): boolean {
-  const [loading, setLoading] = useState(false)
+  { prefetch, waiting = false, painted }: Options = {},
+): ColourState {
+  const [state, setState] = useState<ColourState>('shown')
   const reveal = useRef<ReturnType<typeof createReveal>>(null)
   // Read when the reveal is made, which may be after `waiting` was set.
   const missing = useRef(waiting)
@@ -38,7 +40,7 @@ export function useReveal(
         fade: (change: () => void) => crossfade(map as unknown as FadeMap, change, REVEAL_FADE_MS),
       }),
       limitMs: REVEAL_LIMIT_MS,
-      onChange: setLoading,
+      onChange: setState,
       onFlight: (destination) => {
         ahead?.abort()
         ahead = new AbortController()
@@ -58,7 +60,21 @@ export function useReveal(
     }
   }, [map, colours, prefetch])
 
+  // Held again, so that the old colours are never seen under the words for the new ones.
+  const last = useRef(painted)
+  useEffect(() => {
+    if (last.current === painted) return
+    last.current = painted
+    reveal.current?.hold()
+  }, [painted])
+
   useEffect(() => reveal.current?.wait(waiting), [waiting])
 
-  return loading
+  return state
+}
+
+interface Options {
+  prefetch?: 'slope' | 'elevation'
+  waiting?: boolean
+  painted?: string
 }

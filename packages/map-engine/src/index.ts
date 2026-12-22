@@ -35,6 +35,7 @@ export {
 export { followSharpRelief, SHARP_LAYER, type SharpMap } from './relief/sharp-relief'
 export { crossfade, type FadeMap } from './reveal/crossfade'
 export {
+  type ColourState,
   type Colours,
   createReveal,
   type Destination,

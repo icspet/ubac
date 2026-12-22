@@ -13,13 +13,13 @@ const COLOURS: Colours = {
 }
 
 export function ElevationLegend({ map }: { map: MapLibreMap | null }) {
-  const loading = useReveal(map, COLOURS, { prefetch: 'elevation' })
+  const colours = useReveal(map, COLOURS, { prefetch: 'elevation' })
 
   return (
     <section className="legend legend--elevation surface" aria-label="Elevation legend">
       <h2 className="legend__title">
         Elevation
-        <LoadingColours show={loading} />
+        <LoadingColours state={colours} />
       </h2>
       <ul className="legend__list">
         {bands.map((band) => (

@@ -84,7 +84,9 @@ export function AvalancheView({ map, drawing = false }: Props) {
   )
   // After the layers are on the map, which the hook above sees to.
   const waiting = summary.status === 'loading'
-  const loading = useReveal(map, COLOURS, { waiting })
+  // The same ratings read again name the same colours.
+  const painted = `${day} ${summary.status} ${[...levels].join()}`
+  const colours = useReveal(map, COLOURS, { waiting, painted })
 
   useEffect(() => {
     if (drawing) setTapped(null)
@@ -117,7 +119,11 @@ export function AvalancheView({ map, drawing = false }: Props) {
             <span className="legend__day">
               {formatDay(day)}
               {/* Shapes that failed are not coming: the line below says so. */}
-              <LoadingColours show={(loading || waiting) && !shapesFailed} label="Loading" />
+              <LoadingColours
+                state={shapesFailed ? 'shown' : waiting ? 'loading' : colours}
+                loading="Loading"
+                incomplete="Incomplete"
+              />
             </span>
           </h2>
           {hasTomorrow && (
