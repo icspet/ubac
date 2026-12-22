@@ -10,6 +10,8 @@ const fixture = (name: string): unknown =>
     ),
   )
 
+const DAY = '2026-12-22'
+
 const summary = () => parseSummary(fixture('2026-12-22.ratings'))
 const level = (value: unknown, extra: Record<string, unknown> = {}) =>
   parseSummary({ maxDangerRatings: { 'ES-CT-RF': value, ...extra } }).get('ES-CT-RF')?.level
@@ -77,7 +79,7 @@ describe('day summary, recorded 22 December 2026', () => {
 
 describe('bulletin of one service', () => {
   const read = (service: string, region: string) =>
-    parseBulletin(fixture(`2026-12-22-${service}`), region)
+    parseBulletin(fixture(`2026-12-22-${service}`), region, DAY)
 
   it('reads danger by elevation, validity and source (Catalonia)', () => {
     const b = read('ES-CT', 'ES-CT-RF')
@@ -127,7 +129,7 @@ describe('bulletin of one service', () => {
   })
 
   const file = (bulletin: Record<string, unknown>) =>
-    parseBulletin({ bulletins: [{ regions: [{ regionID: 'AD-01' }], ...bulletin }] }, 'AD-01')
+    parseBulletin({ bulletins: [{ regions: [{ regionID: 'AD-01' }], ...bulletin }] }, 'AD-01', DAY)
   const rating = (extra: Record<string, unknown>) => file({ dangerRatings: [extra] })?.danger
 
   // One row that cannot be read drops them all: the rest alone could read lower than published.
@@ -172,12 +174,30 @@ describe('bulletin of one service', () => {
     expect(b?.source).toEqual({ name: 'X', url: undefined })
   })
 
-  it('does not merge two bulletins for one region', () => {
-    const b = { regions: [{ regionID: 'AD-01' }], dangerRatings: [{ mainValue: 'low' }] }
-    expect(parseBulletin({ bulletins: [b, b] }, 'AD-01')).toBeUndefined()
+  it('has no validity when the time has no zone', () => {
+    const b = file({ validTime: { endTime: '2026-12-22T17:00:00' } })
+    expect(b?.validTo).toBeUndefined()
+  })
+
+  it('takes the bulletin of the day from a file with two days (METEOMONT)', () => {
+    const of = (from: string, to: string, mainValue: string) => ({
+      regions: [{ regionID: 'IT-MeteoMont-09-1' }],
+      dangerRatings: [{ mainValue, validTimePeriod: 'all_day' }],
+      validTime: { startTime: `${from}T00:00:00+01:00`, endTime: `${to}T00:00:00+01:00` },
+    })
+    const first = of('2026-12-22', '2026-12-23', 'considerable')
+    const next = of('2026-12-23', '2026-12-24', 'low')
+    const level = (day: string, bulletins: unknown[]) =>
+      parseBulletin({ bulletins }, 'IT-MeteoMont-09-1', day)?.danger?.[0]?.level
+    expect(level(DAY, [first, next])).toBe(3)
+    expect(level(DAY, [next, first])).toBe(3)
+    expect(level('2026-12-23', [first, next])).toBe(1)
+    expect(level('2026-12-25', [first, next])).toBeUndefined()
+    // Two for the same day: neither is chosen.
+    expect(() => level(DAY, [first, { ...first }, next])).toThrow(/more than one/i)
   })
 
   it.each([null, [], {}, { bulletins: 1 }])('fails on a file like %j', (bad) => {
-    expect(() => parseBulletin(bad, 'AD-01')).toThrow(/bulletin/)
+    expect(() => parseBulletin(bad, 'AD-01', DAY)).toThrow(/bulletin/)
   })
 })

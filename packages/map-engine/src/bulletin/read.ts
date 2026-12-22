@@ -170,16 +170,26 @@ function problem(item: Json): Problem {
   return { name, aspects: aspectList(item.aspects), ...band(item) }
 }
 
+/** Some services leave out the time zone: read in the device's, the hour could be wrong. */
 const date = (value: unknown) => {
-  const parsed = typeof value === 'string' ? new Date(value) : undefined
+  const zoned = typeof value === 'string' && /T.*(Z|[+-]\d\d:?\d\d)$/.test(value)
+  const parsed = zoned ? new Date(value) : undefined
   return parsed && !Number.isNaN(parsed.getTime()) ? parsed : undefined
 }
 
 const webUrl = (value: unknown) =>
   typeof value === 'string' && /^https?:\/\//.test(value) ? value : undefined
 
-/** The bulletin that names `region`, or undefined when none does (or more than one). */
-export function parseBulletin(file: unknown, region: string): Bulletin | undefined {
+const validTime = (bulletin: Json) => {
+  const valid: Json = isObject(bulletin.validTime) ? bulletin.validTime : {}
+  return { validFrom: date(valid.startTime), validTo: date(valid.endTime) }
+}
+
+/**
+ * The bulletin that names `region`, or undefined when none does. A file can hold those of two days
+ * (METEOMONT): then it is the one valid at noon of `day`. Throws when that leaves more than one.
+ */
+export function parseBulletin(file: unknown, region: string, day: string): Bulletin | undefined {
   const bulletins = isObject(file) ? file.bulletins : undefined
   if (!Array.isArray(bulletins)) throw new Error(`Cannot read the bulletin of ${region}`)
   const mine = bulletins.filter(
@@ -188,11 +198,16 @@ export function parseBulletin(file: unknown, region: string): Bulletin | undefin
       Array.isArray(b.regions) &&
       b.regions.some((r) => isObject(r) && r.regionID === region),
   )
-  const [found] = mine
-  if (!found || mine.length > 1) return undefined
+  const noon = new Date(`${day}T11:00:00Z`)
+  const ofDay = mine.filter((b) => {
+    const { validFrom, validTo } = validTime(b)
+    return validFrom && validTo && validFrom <= noon && noon < validTo
+  })
+  const [found, second] = mine.length > 1 ? ofDay : mine
+  if (second) throw new Error(`More than one bulletin of ${region} on ${day}`)
+  if (!found) return undefined
   const source = isObject(found.source) ? found.source.provider : undefined
   const provider: Json = isObject(source) ? source : {}
-  const valid: Json = isObject(found.validTime) ? found.validTime : {}
   const danger = all(found.dangerRatings, dangerRow)
   const custom = isObject(found.customData) ? found.customData.MeteoFrance : undefined
   const prone = isObject(custom) ? custom.avalancheProneLocation : undefined
@@ -207,8 +222,7 @@ export function parseBulletin(file: unknown, region: string): Bulletin | undefin
       name: typeof provider.name === 'string' ? provider.name : undefined,
       url: webUrl(provider.website),
     },
-    validFrom: date(valid.startTime),
-    validTo: date(valid.endTime),
+    ...validTime(found),
     danger: danger && danger.length > 0 ? danger : null,
     problems: found.avalancheProblems === undefined ? [] : all(found.avalancheProblems, problem),
     aspects,

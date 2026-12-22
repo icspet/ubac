@@ -71,6 +71,7 @@ describe('bulletin layers', () => {
   it('marks nothing while the ratings load', () => {
     const state = { day: DAY, levels: new Map<string, DangerLevel>(), loading: true }
     expect(ids(drawn({ id: 'ES-CT-RF' }, state))).toEqual(['ubac-bulletin-line'])
+    expect(ids(drawn({ id: 'IT-MeteoMont-06-1' }, state))).toEqual([])
   })
 
   it('stays under an open line', () => {

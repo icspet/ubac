@@ -52,11 +52,13 @@ async function loadSummary(day: string, signal: AbortSignal): Promise<Summary> {
 export function useSummaries() {
   const [today, setToday] = useState(() => bulletinDay(new Date()))
   const [asked, setAsked] = useState(() => Date.now())
+  const [now, setNow] = useState(() => new Date())
   const [loaded, setLoaded] = useState<{ day: string; today: Summary; tomorrow: Summary }>()
 
   useEffect(() => {
     const check = () => {
       if (document.visibilityState !== 'visible') return
+      setNow(new Date())
       setToday(bulletinDay(new Date()))
       setAsked((at) => (Date.now() - at > STALE_MS ? Date.now() : at))
     }
@@ -81,6 +83,10 @@ export function useSummaries() {
 
   const current = loaded?.day === today ? loaded : undefined
   return {
+    /** The time of the last check, a minute old at most. */
+    now,
+    /** When these answers were asked for. What is older has to be asked for again. */
+    asked,
     today,
     tomorrow: nextDay(today),
     todaySummary: current?.today ?? ({ status: 'loading' } as Summary),
@@ -93,34 +99,36 @@ export type Detail =
   { status: 'loading' | 'missing' | 'error' } | { status: 'ready'; bulletin: Bulletin }
 
 /** One service's file is asked for once and shared between its regions. */
-const files = new Map<string, Promise<unknown>>()
+const files = new Map<string, { at: number; file: Promise<unknown> }>()
 
-function serviceFile(day: string, service: string): Promise<unknown> {
+function serviceFile(day: string, service: string, since: number): Promise<unknown> {
   const url = serviceFileUrl(day, service)
-  let file = files.get(url)
-  if (!file) {
-    file = getJson(url, new AbortController().signal)
-    files.set(url, file)
-    // A failed or missing file is asked for again next time.
-    const forget = () => {
-      if (files.get(url) === file) files.delete(url)
-    }
-    file.then((found) => found === undefined && forget(), forget)
+  const kept = files.get(url)
+  if (kept && kept.at >= since) return kept.file
+  const entry = { at: Date.now(), file: getJson(url, new AbortController().signal) }
+  files.set(url, entry)
+  // A failed or missing file is asked for again next time.
+  const forget = () => {
+    if (files.get(url) === entry) files.delete(url)
   }
-  return file
+  entry.file.then((found) => found === undefined && forget(), forget)
+  return entry.file
 }
 
-/** The bulletin of a region, or nothing to read when `service` is undefined. */
-export function useDetail(day: string, region: string, service: string | undefined) {
+/**
+ * The bulletin of a region, or nothing to read when `service` is undefined. It is asked for again
+ * when `since` changes, also with the card open.
+ */
+export function useDetail(day: string, region: string, service: string | undefined, since: number) {
   const [loaded, setLoaded] = useState<{ key: string; detail: Detail }>()
   const key = `${day} ${region}`
 
   useEffect(() => {
     if (!service) return
     let live = true
-    serviceFile(day, service)
+    serviceFile(day, service, since)
       .then((file): Detail => {
-        const bulletin = file === undefined ? undefined : parseBulletin(file, region)
+        const bulletin = file === undefined ? undefined : parseBulletin(file, region, day)
         return bulletin ? { status: 'ready', bulletin } : { status: 'missing' }
       })
       .catch((error): Detail => {
@@ -133,7 +141,7 @@ export function useDetail(day: string, region: string, service: string | undefin
     return () => {
       live = false
     }
-  }, [day, region, service, key])
+  }, [day, region, service, key, since])
 
   return loaded?.key === key ? loaded.detail : ({ status: 'loading' } as Detail)
 }

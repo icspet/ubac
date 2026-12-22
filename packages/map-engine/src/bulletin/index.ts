@@ -1,4 +1,4 @@
-export { bulletinDay, nextDay, serviceFileUrl, summaryUrl } from './day'
+export { bulletinDay, isLateInDay, nextDay, serviceFileUrl, summaryUrl } from './day'
 export { bandLabel, formatDay, formatValidity, PERIOD_LABELS } from './format'
 export {
   BULLETIN_FILL,

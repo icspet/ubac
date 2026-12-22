@@ -41,6 +41,7 @@ Toca la zona i llegeix el perill per altitud, els problemes, les orientacions i 
 - **Una zona amb perill diferent per altitud**: es pinta el més alt a tota la zona, i ho diu la llegenda.
 - **Fora de temporada**: cap zona té butlletí, i el mapa ho diu.
 - **Canvi de dia amb l'app oberta**: es torna a demanar.
+- **Tarda**: molts serveis tanquen el butlletí cap a les 16:00 o les 17:00. Des de les 16:00, amb el dia d'avui al mapa, la llegenda diu que en poden haver caducat i envia al de demà o als oficials.
 - **Rellotge en una altra zona horària**: el dia és el dels Alps i els Pirineus.
 - **Un valor desconegut o mal format**: compta com a «No bulletin».
 

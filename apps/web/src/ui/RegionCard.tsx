@@ -2,6 +2,7 @@ import {
   bandLabel,
   DANGER_WORDS,
   type DangerLevel,
+  formatDay,
   formatValidity,
   hasReadableFile,
   PERIOD_LABELS,
@@ -14,6 +15,8 @@ import { DangerMark } from './AvalancheScale'
 import { BULLETINS_URL, NOTES } from './avalancheCopy'
 import { type Detail, type Summary, useDetail } from './useBulletin'
 import type { Tapped } from './useBulletinMap'
+
+const NO_VALIDITY = 'Validity not shown here.'
 
 const VARIANTS: Record<string, string> = {
   high: 'Upper elevations',
@@ -44,20 +47,23 @@ function useRegionName(region: string) {
 interface Props {
   tapped: Tapped
   day: string
+  now: Date
+  /** When the summary was asked for: the bulletin must not be older. */
+  asked: number
   summary: Summary
   onClose: () => void
 }
 
-export function RegionCard({ tapped, day, summary, onClose }: Props) {
+export function RegionCard({ tapped, day, now, asked, summary, onClose }: Props) {
   const { region, others } = tapped
   const service = serviceOf(region)
   const info = service ? SERVICES[service] : undefined
   const readable = service !== undefined && hasReadableFile(service)
-  const detail = useDetail(day, region, readable ? service : undefined)
+  const detail = useDetail(day, region, readable ? service : undefined, asked)
   const name = useRegionName(region)
   const rating = summary.status === 'ready' ? summary.regions.get(region) : undefined
   const bulletin = readable && detail.status === 'ready' ? detail.bulletin : undefined
-  const expired = bulletin?.validTo !== undefined && bulletin.validTo < new Date()
+  const expired = bulletin?.validTo !== undefined && bulletin.validTo < now
   const close = useRef<HTMLButtonElement>(null)
 
   // Focus follows each region opened, so that the keyboard and a screen reader land in the card.
@@ -100,7 +106,7 @@ export function RegionCard({ tapped, day, summary, onClose }: Props) {
       {/* It scrolls, so the keyboard has to reach it. */}
       {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region needs focus */}
       <section className="region-card__body" aria-label="Bulletin details" tabIndex={0}>
-        <Headline summary={summary} level={rating?.level} />
+        <Headline summary={summary} level={rating?.level} day={day} />
         {/* Said where it matters most, without scrolling (FR-006). */}
         {rating?.level === 1 && <p className="region-card__alert">{NOTES[1]}</p>}
         {bulletin &&
@@ -125,8 +131,8 @@ export function RegionCard({ tapped, day, summary, onClose }: Props) {
           <>
             <Variants rating={rating} />
             <p className="region-card__text">
-              Only the level is shown here. Read the official bulletin for elevations, aspects and
-              problems.
+              Only the level is shown here. {NO_VALIDITY} Read the official bulletin for elevations,
+              aspects and problems.
             </p>
           </>
         )}
@@ -217,7 +223,15 @@ export function RegionCard({ tapped, day, summary, onClose }: Props) {
   )
 }
 
-function Headline({ summary, level }: { summary: Summary; level: DangerLevel | undefined }) {
+function Headline({
+  summary,
+  level,
+  day,
+}: {
+  summary: Summary
+  level: DangerLevel | undefined
+  day: string
+}) {
   if (summary.status === 'loading') return <p className="region-card__text">Loading</p>
   if (!level) {
     return (
@@ -235,7 +249,7 @@ function Headline({ summary, level }: { summary: Summary; level: DangerLevel | u
         <span className="danger__swatch" data-level={level} aria-hidden="true" />
         <span className="danger__number">{level}</span> {DANGER_WORDS[level]}
       </span>
-      <span className="region-card__when">Highest of the day</span>
+      <span className="region-card__when">Highest of {formatDay(day)}</span>
     </p>
   )
 }
@@ -267,7 +281,7 @@ function Unread({ detail, rating }: { detail: Detail; rating: RegionRating | und
         {detail.status === 'error'
           ? 'Cannot load this bulletin.'
           : 'No bulletin file for this region on this day.'}{' '}
-        Read the official bulletin.
+        {NO_VALIDITY} Read the official bulletin.
       </p>
       <Variants rating={rating} />
     </>

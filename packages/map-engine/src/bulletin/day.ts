@@ -10,6 +10,15 @@ const parisDate = new Intl.DateTimeFormat('en-CA', {
 /** The day in the Alps and the Pyrenees, whatever the clock of the device says: `YYYY-MM-DD`. */
 export const bulletinDay = (now: Date) => parisDate.format(now)
 
+const parisHour = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Europe/Paris',
+  hour: '2-digit',
+  hourCycle: 'h23',
+})
+
+/** Many services end the day's bulletin at 16:00 or 17:00. */
+export const isLateInDay = (now: Date) => Number(parisHour.format(now)) >= 16
+
 export function nextDay(day: string): string {
   const date = new Date(`${day}T12:00:00Z`)
   date.setUTCDate(date.getUTCDate() + 1)

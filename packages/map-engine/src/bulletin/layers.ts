@@ -86,6 +86,8 @@ export function bulletinLayers({ day, levels, loading }: BulletinLayerState): La
       type: 'fill',
       ...source,
       filter: ['all', inForce(day), isSecond],
+      // Without the ratings, a tap would open this service's card as if it were the painted one.
+      layout: hidden,
       paint: { 'fill-opacity': 0 },
     },
     {

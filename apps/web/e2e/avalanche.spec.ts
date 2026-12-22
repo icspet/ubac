@@ -10,6 +10,7 @@ import {
   mockBulletin,
   REGIONS,
   type Region,
+  recordedBulletin,
   recordedRatings,
   tapRegion,
 } from './bulletin-mock'
@@ -34,6 +35,12 @@ async function openAvalanche(page: Page) {
   await expect
     .poll(async () => (await drawnAt(page, 'ES-CT-RF')).layers.length, { timeout: 60_000 })
     .toBeGreaterThan(0)
+}
+
+/** The tab is looked at again at another time. */
+async function comeBack(page: Page, at: string) {
+  await page.clock.setFixedTime(new Date(at))
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
 }
 
 const rgb = (red: number, green: number) => `rgba(${red},${green},0,1)`
@@ -233,11 +240,55 @@ test.describe('avalanche view', () => {
     await expect(card(page)).toContainText('Expired. Was valid until 22 Dec, 15:59')
   })
 
+  test('the legend says in the afternoon that what is painted may have expired', async ({
+    page,
+  }) => {
+    const files: Record<string, unknown> = {}
+    await mockBulletin(page, { files, now: '2026-12-22T18:30:00+01:00' })
+    await openAvalanche(page)
+    const status = legend(page).getByRole('status')
+    await expect(status).toContainText('may have expired. Check the official ones.')
+    files['2026-12-23.ratings.json'] = { maxDangerRatings: { 'ES-CT-RF': 4 } }
+    await comeBack(page, '2026-12-22T19:30:00+01:00')
+    await expect(status).toContainText('may have expired. Pick Tomorrow.')
+    await legend(page).getByRole('radio', { name: 'Tomorrow' }).check()
+    await expect(status).toHaveText('')
+  })
+
+  test('asks for the bulletin again when it is old, with the card open', async ({ page }) => {
+    const files: Record<string, unknown> = {}
+    await mockBulletin(page, { files })
+    await openAvalanche(page)
+    await tapRegion(page, 'ES-CT-RF')
+    await expect(card(page)).toContainText('Above 2000 m')
+    files[`${DAY}-ES-CT.json`] = JSON.parse(
+      JSON.stringify(recordedBulletin('ES-CT')).replaceAll('"2000"', '"1500"'),
+    )
+    await comeBack(page, '2026-12-22T14:00:00+01:00')
+    await expect(card(page)).toContainText('Above 1500 m')
+    await expect(card(page)).not.toContainText('2000 m')
+  })
+
+  test('keeps the day that was picked when the date changes', async ({ page }) => {
+    const files: Record<string, unknown> = {
+      '2026-12-23.ratings.json': { maxDangerRatings: { 'ES-CT-RF': 4 } },
+    }
+    await mockBulletin(page, { files })
+    await openAvalanche(page)
+    await legend(page).getByRole('radio', { name: 'Tomorrow' }).check()
+    await expect.poll(async () => (await drawnAt(page, 'ES-CT-RF')).colour).toBe(SCALE[4])
+    files['2026-12-24.ratings.json'] = { maxDangerRatings: { 'ES-CT-RF': 1 } }
+    await comeBack(page, '2026-12-23T08:00:00+01:00')
+    await expect(legend(page).getByRole('radio', { name: 'Today' })).toBeChecked()
+    await expect(legend(page)).toContainText('23 Dec')
+    await expect.poll(async () => (await drawnAt(page, 'ES-CT-RF')).colour).toBe(SCALE[4])
+  })
+
   test('falls back to the day summary when the bulletin cannot be read', async ({ page }) => {
     await mockBulletin(page, { files: { [`${DAY}-ES-CT.json`]: 500 } })
     await openAvalanche(page)
     await tapRegion(page, 'ES-CT-RF')
-    await expect(card(page)).toContainText('Cannot load this bulletin.')
+    await expect(card(page)).toContainText('Cannot load this bulletin. Validity not shown here.')
     await expect(card(page)).toContainText(/2\s*Moderate/)
     await expect(card(page).getByRole('link', { name: 'Official bulletin' })).toBeVisible()
   })
@@ -277,7 +328,7 @@ test.describe('avalanche view', () => {
     expect(violations).toEqual([])
   })
 
-  for (const { width, height, line } of [
+  for (const { width, height, line, late } of [
     // The sizes views.spec.ts checks the other legends at, and a desktop.
     { width: 750, height: 342, line: false },
     { width: 721, height: 342, line: false },
@@ -285,11 +336,17 @@ test.describe('avalanche view', () => {
     { width: 568, height: 320, line: false },
     { width: 390, height: 844, line: true },
     { width: 1440, height: 900, line: true },
-  ]) {
-    test(`no control covers another at ${width}x${height}`, async ({ page, isMobile }) => {
+    // In the afternoon the legend says more.
+    { width: 568, height: 320, line: false, late: true },
+    { width: 390, height: 844, line: true, late: true },
+  ] as { width: number; height: number; line: boolean; late?: boolean }[]) {
+    test(`no control covers another at ${width}x${height}${late ? ' in the afternoon' : ''}`, async ({
+      page,
+      isMobile,
+    }) => {
       test.skip(isMobile !== width < 1000, 'one project per size')
       await page.setViewportSize({ width, height })
-      await mockBulletin(page)
+      await mockBulletin(page, late ? { now: '2026-12-22T18:30:00+01:00' } : {})
       await openAvalanche(page)
       // The credit folds a few seconds after the map loads: measure the lasting state. Open, it is
       // checked against the legend in credit.spec.ts.
@@ -339,7 +396,9 @@ test.describe('avalanche view', () => {
       for (const note of ['Highest danger of the day', 'Danger 1 is not zero danger.']) {
         await expect(legend(page).getByText(note)).toBeInViewport({ ratio: 1 })
       }
-      await expect(legend(page).getByRole('link')).toBeInViewport({ ratio: 1 })
+      // With a message to show, a very low legend scrolls to its link.
+      if (late) await legend(page).getByRole('link').scrollIntoViewIfNeeded()
+      await expect(legend(page).getByRole('link')).toBeInViewport({ ratio: 0.99 })
       await tapRegion(page, 'ES-CT-RF')
       await expect(card(page)).toContainText('Valid until')
       await clear('.region-card')

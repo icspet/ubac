@@ -33,5 +33,8 @@ Els butlletins porten permís de lectura des d'un navegador (CORS). Un dia sense
 - **Noms i pàgines dels serveis.** Copiats de la capa `outline` de les mateixes formes.
 - **Una fila il·legible** d'un butlletí amaga totes les files d'aquella llista, i la fitxa envia al butlletí oficial.
 
+- **Un fitxer amb dos dies** (METEOMONT, Ucraïna): es llegeix el butlletí vigent al migdia del dia triat.
+- **Hores sense zona** (Noruega, Suècia, Finlàndia, Escòcia i Livigno): la fitxa diu que no hi ha validesa, perquè llegir-les amb l'hora del dispositiu la podria dir malament.
+- **Fitxes**: es tornen a demanar cada mitja hora, com el resum.
 - **ES-CT-L-04** (Aran, franja nord pallaresa) el publica l'ICGC, no el Lauegi, tot i l'identificador.
 - **SC-004 no es compleix al primer ús.** Amb el processador frenat 4 vegades, triar la vista deixa tasques de 50 a 95 ms (l'altitud, de 50 a 57 ms). Queda per refinar.

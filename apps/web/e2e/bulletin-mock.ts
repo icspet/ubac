@@ -59,6 +59,9 @@ export const recordedRatings = () =>
     maxDangerRatings: Record<string, number>
   }
 
+export const recordedBulletin = (service: string): unknown =>
+  JSON.parse(file(`${DAY}-${service}.json`).toString())
+
 /** A point well inside each region, from the shapes. */
 export const REGIONS = {
   'ES-CT-RF': [0.824, 42.515],

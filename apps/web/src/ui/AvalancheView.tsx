@@ -1,4 +1,4 @@
-import { type DangerLevel, formatDay } from '@ubac/map-engine'
+import { type DangerLevel, formatDay, isLateInDay } from '@ubac/map-engine'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import { AvalancheScale } from './AvalancheScale'
@@ -16,8 +16,10 @@ function levelsOf(summary: Summary): ReadonlyMap<string, DangerLevel> {
   return levels
 }
 
-function message(summary: Summary, levels: number, shapesFailed: boolean) {
-  if (shapesFailed) return 'Cannot load the region shapes.'
+const EXPIRING = "Today's bulletins may have expired."
+
+/** `late`: today is on the map in the afternoon, when what is painted may no longer be valid. */
+function message(summary: Summary, levels: number, late: boolean, hasTomorrow: boolean) {
   switch (summary.status) {
     case 'loading':
       return 'Loading'
@@ -26,20 +28,24 @@ function message(summary: Summary, levels: number, shapesFailed: boolean) {
     case 'error':
       return 'Cannot load the bulletins.'
     default:
-      return levels === 0 ? 'No region has a bulletin on this day.' : ''
+      if (levels === 0) return 'No region has a bulletin on this day.'
+      if (!late) return ''
+      return hasTomorrow ? `${EXPIRING} Pick Tomorrow.` : `${EXPIRING} Check the official ones.`
   }
 }
 
 /** The legend and the card of the avalanche view. Nothing is asked for while it is not mounted. */
 export function AvalancheView({ map }: { map: MapLibreMap | null }) {
-  const { today, tomorrow, todaySummary, tomorrowSummary } = useSummaries()
-  const [pickedTomorrow, pickTomorrow] = useState(false)
+  const { now, asked, today, tomorrow, todaySummary, tomorrowSummary } = useSummaries()
+  // The day itself, not "tomorrow": after midnight the same day stays on the map.
+  const [picked, pick] = useState<string>()
   const hasTomorrow = tomorrowSummary.status === 'ready'
-  const isTomorrow = pickedTomorrow && hasTomorrow
+  const isTomorrow = picked === tomorrow && hasTomorrow
   const day = isTomorrow ? tomorrow : today
   const summary = isTomorrow ? tomorrowSummary : todaySummary
   const levels = useMemo(() => levelsOf(summary), [summary])
   const [tapped, setTapped] = useState<Tapped | null>(null)
+  const late = !isTomorrow && isLateInDay(now)
   const { shapesFailed } = useBulletinMap(
     map,
     { day, levels, loading: summary.status === 'loading' },
@@ -81,7 +87,7 @@ export function AvalancheView({ map }: { map: MapLibreMap | null }) {
                     type="radio"
                     name="bulletin-day"
                     checked={isTomorrow === next}
-                    onChange={() => pickTomorrow(next)}
+                    onChange={() => pick(next ? tomorrow : today)}
                   />
                   <span>{next ? 'Tomorrow' : 'Today'}</span>
                 </label>
@@ -91,7 +97,12 @@ export function AvalancheView({ map }: { map: MapLibreMap | null }) {
         </div>
         {/* Always mounted, so screen readers announce the text when it is set or cleared. */}
         <p className="legend__status" role="status">
-          {message(summary, levels.size, shapesFailed)}
+          {[
+            shapesFailed && 'Cannot load the region shapes.',
+            message(summary, levels.size, late, hasTomorrow),
+          ]
+            .filter(Boolean)
+            .join(' ')}
         </p>
         <AvalancheScale />
         {NOTES.map((note) => (
@@ -104,7 +115,16 @@ export function AvalancheView({ map }: { map: MapLibreMap | null }) {
           Official bulletins
         </a>
       </section>
-      {tapped && <RegionCard tapped={tapped} day={day} summary={summary} onClose={close} />}
+      {tapped && (
+        <RegionCard
+          tapped={tapped}
+          day={day}
+          now={now}
+          asked={asked}
+          summary={summary}
+          onClose={close}
+        />
+      )}
     </>
   )
 }
