@@ -334,6 +334,19 @@ test.describe('line profile', () => {
     await chart(page).focus()
     await page.keyboard.press('Home')
     for (let i = 0; i < 12; i++) await page.keyboard.press('PageUp')
+    // The shot is of the panel: a runner without a GPU still drawing terrain cannot take it in time.
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          const map = window.__ubacMap
+          if (!map) throw new Error('map is not exposed')
+          map.setTerrain(null)
+          for (const { id } of map.getStyle().layers)
+            map.setLayoutProperty(id, 'visibility', 'none')
+          map.once('idle', () => resolve())
+          map.triggerRepaint()
+        }),
+    )
     await expect(panel(page)).toHaveScreenshot('profile-panel.png', { stylePath: screenshotCss })
   })
 })
