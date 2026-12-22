@@ -11,6 +11,8 @@ export default defineConfig({
   // CI shards by test instead of by file, which left one job with four times the work of another.
   // Every test opens its own page, so none depends on another of its file.
   fullyParallel: ci,
+  // Without a GPU, two maps drawn at once starve each other past the time limits of the tests.
+  ...(ci ? { workers: 1 } : {}),
   // New baselines are written, not failed; the update-screenshots workflow commits them.
   updateSnapshots: 'missing',
   retries: ci ? 1 : 0,
