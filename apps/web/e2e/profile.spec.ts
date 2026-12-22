@@ -305,25 +305,29 @@ test.describe('line profile', () => {
           // A change of view writes the credit again.
           await expect(page.locator('.maplibregl-ctrl-attrib')).toBeVisible()
           await expect(page.locator('.maplibregl-ctrl-attrib-inner')).toBeHidden()
-          const boxes = await Promise.all(
-            controls.map(async (selector) => {
-              const found = await page.locator(selector).boundingBox()
-              if (!found) throw new Error(`${selector} is not on screen`)
-              return { selector, ...found }
-            }),
-          )
-          for (const [i, a] of boxes.entries()) {
-            for (const b of boxes.slice(i + 1)) {
-              const covered =
-                a.x < b.x + b.width &&
-                b.x < a.x + a.width &&
-                a.y < b.y + b.height &&
-                b.y < a.y + a.height
-              expect(covered, `${view}, open ${expanded}: ${JSON.stringify([a, b])}`).toBe(false)
+          // The credit follows the panel's height within the same frame: a box read in between is
+          // not what is painted.
+          await expect(async () => {
+            const boxes = await Promise.all(
+              controls.map(async (selector) => {
+                const found = await page.locator(selector).boundingBox()
+                if (!found) throw new Error(`${selector} is not on screen`)
+                return { selector, ...found }
+              }),
+            )
+            for (const [i, a] of boxes.entries()) {
+              for (const b of boxes.slice(i + 1)) {
+                const covered =
+                  a.x < b.x + b.width &&
+                  b.x < a.x + a.width &&
+                  a.y < b.y + b.height &&
+                  b.y < a.y + a.height
+                expect(covered, `${view}, open ${expanded}: ${JSON.stringify([a, b])}`).toBe(false)
+              }
             }
-          }
-          const mine = boxes.at(-1)
-          expect((mine?.y ?? 0) + (mine?.height ?? 0)).toBeLessThanOrEqual(height)
+            const mine = boxes.at(-1)
+            expect((mine?.y ?? 0) + (mine?.height ?? 0)).toBeLessThanOrEqual(height)
+          }).toPass({ timeout: 15_000 })
           await expect(panel(page).getByText(AVALANCHE)).toBeInViewport({ ratio: 1 })
           await expect(panel(page).getByText(NOTE)).toBeInViewport({ ratio: 1 })
         }
