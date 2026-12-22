@@ -8,3 +8,4 @@ export {
   type TrackLines,
   type TrackPosition,
 } from './track-layer'
+export { trimLines } from './trim'

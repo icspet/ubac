@@ -17,8 +17,8 @@ const n = (value: number) => Math.round(value * 10) / 10
 
 function paths({ columns, summary }: LineProfile) {
   const x = (metres: number) => (metres / summary.distance) * WIDTH
-  const box = (c: ProfileColumn, height: number) =>
-    `M${n(x(c.from))} ${HEIGHT}v${-n(height)}h${n(x(c.to - c.from) + 0.5)}v${n(height)}z`
+  const box = (c: ProfileColumn, height: number, floor = HEIGHT) =>
+    `M${n(x(c.from))} ${n(floor)}v${-n(height)}h${n(x(c.to - c.from) + 0.5)}v${n(height)}z`
 
   const slopes: Record<(typeof CLASSES)[number], string> = { 0: '', 30: '', 35: '', 40: '', 45: '' }
   let noSlope = ''
@@ -34,6 +34,8 @@ function paths({ columns, summary }: LineProfile) {
       // At least a hair tall, so flat ground never looks like a gap.
       const height = Math.max(2, (Math.min(c.slope, TOP_DEGREES) / TOP_DEGREES) * HEIGHT)
       slopes[slopeClass(c.slope) ?? 0] += box(c, height)
+      // What is not known could be steeper: hatched above what is.
+      if (c.incomplete && height < HEIGHT) noSlope += box(c, HEIGHT - height, HEIGHT - height)
     }
     if (c.elevation === null) {
       noElevation += box(c, HEIGHT)
@@ -52,14 +54,15 @@ function reading(column: ProfileColumn) {
   const distance = formatKm(column.distance)
   const elevation = column.elevation === null ? null : formatReadingElevation(column.elevation)
   const slope = column.slope === null ? null : `${formatSlope(column.slope)}°`
+  const part = column.incomplete ? ', no data for part' : ''
   const spoken = [
     distance,
     elevation === null ? null : `elevation ${elevation}`,
-    slope === null ? 'no terrain data' : `terrain slope ${slope}`,
+    slope === null ? 'no terrain data' : `terrain slope ${slope}${part}`,
   ]
   return {
     spoken: spoken.filter(Boolean).join(', '),
-    shown: [distance, elevation ?? '', slope ?? 'No terrain data'],
+    shown: [distance, elevation ?? '', slope === null ? 'No terrain data' : `${slope}${part}`],
   }
 }
 

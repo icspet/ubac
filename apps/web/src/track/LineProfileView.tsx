@@ -51,12 +51,14 @@ export function LineProfileView({ map, profile, failed, coarse, broken, onRetry 
         ) : (
           profile.missingTerrain && (
             <p className="profile__status">
-              No terrain data for part of the line: the chart leaves a gap there.
+              No terrain data for part of the line: the chart is hatched there.
             </p>
           )
         )}
         {profile.elevationSource === 'file' && profile.missingElevation && (
-          <p className="profile__status">No elevation for part of the line.</p>
+          <p className="profile__status">
+            No elevation for part of the line: ascent and descent leave it out.
+          </p>
         )}
         {profile.elevationSource === 'terrain' && profile.missingElevation && (
           <p className="profile__status">Ascent and descent leave out the part with no data.</p>

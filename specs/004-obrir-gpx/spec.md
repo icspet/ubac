@@ -79,7 +79,7 @@ L'esquiador no vol que es vegi on aparca. Retalla els primers 300 m de la línia
 ### Functional Requirements
 
 - **FR-001**: L'usuari MUST poder obrir un fitxer GPX 1.0 o 1.1 amb un botó, i a l'escriptori també arrossegant-lo.
-- **FR-002**: El fitxer MUST llegir-se al navegador. Cap dada del fitxer MUST enviar-se enlloc. Les tessel·les del mapa que es demanen en enquadrar la línia revelen la zona que es mira, igual que en moure el mapa a mà.
+- **FR-002**: El fitxer MUST llegir-se al navegador. Cap dada del fitxer MUST enviar-se enlloc. Les tessel·les del mapa que es demanen en enquadrar la línia revelen la zona que es mira, igual que en moure el mapa a mà. Per fer el gràfic del pendent es demanen a Mapterhorn totes les tessel·les z13 per on passa la línia, també quan el fitxer porta altituds: això revela el corredor de la línia, amb una precisió d'uns 3,5 km.
 - **FR-003**: La línia MUST seguir el relleu i distingir-se sobre neu, sobre roca i sobre les quatre classes de pendent. El color surt dels tokens i no és càlid ni verd.
 - **FR-004**: La línia MUST NOT acolorir-se per velocitat, pendent ni risc, i la interfície MUST NOT comparar línies ni donar punts, rècords o rànquings.
 - **FR-005**: La interfície MUST mostrar distància, pujada, baixada i altituds màxima i mínima, i dir si l'altitud és del fitxer o del relleu.

@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { PointReading } from '../slope/point'
-import { buildProfile, CHART_COLUMNS, SAMPLE_STEP, sampleLines } from './profile'
+import {
+  buildProfile,
+  CHART_COLUMNS,
+  type ProfileColumn,
+  SAMPLE_STEP,
+  sampleLines,
+} from './profile'
 import type { TrackLines } from './track-layer'
 
 const DEGREE = 111_195
@@ -78,6 +84,22 @@ describe('buildProfile', () => {
     for (const c of inGap) expect([c.slope, c.elevation]).toEqual([null, null])
     // The climb across the gap is not made up.
     expect(profile.summary.descent).toBeLessThan(1750)
+  })
+
+  it('says when a column drawn steep has a part without data', async () => {
+    // A 100 km line: each column stands for about 417 m, and one holds both the hole and the face.
+    const mixed = (slope: number) => async (_lng: number, lat: number) => {
+      const d = metresNorth(lat)
+      if (d >= 1000 && d < 1100) return undefined
+      return { elevation: 2000, slope: d >= 1100 && d < 1200 ? slope : 10 }
+    }
+    const line: TrackLines = [[north(0), north(100_000)]]
+    const at = (columns: ProfileColumn[]) => columns.find((c) => c.from <= 1050 && c.to > 1050)
+    const steep = await buildProfile(line, { start: 0, end: 0 }, mixed(31), signal)
+    expect(at(steep.columns)).toMatchObject({ slope: 31, incomplete: true })
+    expect(steep.columns.filter((c) => c.incomplete)).toHaveLength(1)
+    const gentle = await buildProfile(line, { start: 0, end: 0 }, mixed(29), signal)
+    expect(at(gentle.columns)).toMatchObject({ slope: null, incomplete: true })
   })
 
   it('gives the elevation of the file when it has one, and the slope of the terrain', async () => {

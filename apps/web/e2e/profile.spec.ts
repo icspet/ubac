@@ -232,6 +232,13 @@ test.describe('line profile', () => {
     await expect.poll(() => metres(page, 'Distance')).toBe(whole)
   })
 
+  test('says when part of the terrain comes from coarser data', async ({ page }) => {
+    await mockSlopedDem(page, { coarse: true })
+    await open(page)
+    await expect(panel(page)).toContainText('Coarser elevation data for part of the line')
+    await expect(panel(page)).not.toContainText('could not be loaded')
+  })
+
   test('says when terrain could not be read, and reads it again', async ({ page }) => {
     const dem = await mockSlopedDem(page, { down: true })
     await open(page)

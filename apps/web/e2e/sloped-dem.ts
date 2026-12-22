@@ -55,19 +55,35 @@ async function serveRanges(route: Route, archive: Uint8Array) {
   })
 }
 
-/** `down`: the regional archive answers 503 until `restore` is called. */
-export async function mockSlopedDem(page: Page, options: { down?: boolean } = {}) {
+/**
+ * `down`: the regional archive answers 503 until `restore` is called. `coarse`: there is no regional
+ * archive, and the planet one has the relief at z12.
+ */
+export async function mockSlopedDem(
+  page: Page,
+  options: { down?: boolean; coarse?: boolean } = {},
+) {
   const archive = writePmtiles([{ z: Z, x: X, y: Y, data: await tile() }], {
     metadata: { name: 'Sloped' },
   })
   let down = options.down ?? false
-  await page
-    .context()
-    .route('https://download.mapterhorn.com/6-32-23.pmtiles', (route) =>
-      down
-        ? route.fulfill({ status: 503, headers: { 'access-control-allow-origin': '*' } })
-        : serveRanges(route, archive),
-    )
+  if (options.coarse) {
+    const planet = writePmtiles([{ z: Z - 1, x: X >> 1, y: Y >> 1, data: await tile() }], {
+      metadata: { name: 'Coarse' },
+    })
+    const url = 'https://download.mapterhorn.com/planet.pmtiles'
+    // The profile worker's requests go through the context, the map's through the page.
+    await page.route(url, (route) => serveRanges(route, planet))
+    await page.context().route(url, (route) => serveRanges(route, planet))
+  }
+  await page.context().route('https://download.mapterhorn.com/6-32-23.pmtiles', (route) =>
+    down || options.coarse
+      ? route.fulfill({
+          status: options.coarse ? 404 : 503,
+          headers: { 'access-control-allow-origin': '*' },
+        })
+      : serveRanges(route, archive),
+  )
   return {
     restore: () => {
       down = false

@@ -6,9 +6,10 @@ import {
   removeTrack,
   showTrack,
   TRACK_SOURCE,
+  trimLines,
 } from '@ubac/map-engine/track'
 import type { Map as MapLibreMap } from 'maplibre-gl'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { holdHash } from './holdHash'
 import { LineFigures } from './LineFigures'
 import { LineProfileView } from './LineProfileView'
@@ -62,7 +63,8 @@ export function TrackPanel({ map, track, onRemove, onFail }: Props) {
   const [open, setOpen] = useState(() => window.matchMedia(ROOMY).matches)
   const [trim, setTrim] = useState(UNTRIMMED)
   const profile = useLineProfile(track.lines, trim)
-  const lines = profile.profile?.lines ?? track.lines
+  // Not the profile's own: what is trimmed leaves the map without waiting for the terrain.
+  const lines = useMemo(() => trimLines(track.lines, trim.start, trim.end), [track, trim])
   const latest = useRef(lines)
   latest.current = lines
   const reframe = useRef<() => void>(() => {})

@@ -5,7 +5,7 @@ import type { TrackLines, TrackPosition } from './track-layer'
 export const CLIMB_THRESHOLD = 5
 
 export interface Climb {
-  /** Metres gained and lost; null when no elevation is known. */
+  /** Metres gained and lost; null when no two elevations in a row are known. */
   ascent: number | null
   descent: number | null
   highest: number | null
@@ -21,6 +21,7 @@ export function climb(runs: (number | undefined)[][]): Climb {
   let descent = 0
   let highest = -Infinity
   let lowest = Infinity
+  let compared = false
   for (const run of runs) {
     let pivot: number | undefined
     // 1 going up, -1 going down, 0 until the first change that counts.
@@ -37,6 +38,7 @@ export function climb(runs: (number | undefined)[][]): Climb {
         pivot = e
         continue
       }
+      compared = true
       const change = e - pivot
       const onward = going !== 0 && change * going > 0
       if (!onward && Math.abs(change) < CLIMB_THRESHOLD) continue
@@ -48,7 +50,12 @@ export function climb(runs: (number | undefined)[][]): Climb {
   }
   return highest === -Infinity
     ? { ascent: null, descent: null, highest: null, lowest: null }
-    : { ascent, descent, highest, lowest }
+    : {
+        ascent: compared ? ascent : null,
+        descent: compared ? descent : null,
+        highest,
+        lowest,
+      }
 }
 
 /**

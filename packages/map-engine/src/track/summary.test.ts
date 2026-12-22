@@ -43,6 +43,15 @@ describe('climb', () => {
     })
   })
 
+  it('does not know the climb when no two elevations follow each other', () => {
+    expect(climb([[undefined, 1200, undefined], [900]])).toEqual({
+      ascent: null,
+      descent: null,
+      highest: 1200,
+      lowest: 900,
+    })
+  })
+
   it('counts nothing for noise under 5 m', () => {
     const noisy = Array.from({ length: 200 }, (_, i) => 2000 + (i % 2) * 4)
     expect(climb([noisy])).toMatchObject({ ascent: 0, descent: 0 })
@@ -61,7 +70,7 @@ describe('climb', () => {
         [2000, 2000],
       ]).ascent,
     ).toBe(0)
-    expect(climb([[1000, undefined, 2000]]).ascent).toBe(0)
+    expect(climb([[1000, undefined, 2000]]).ascent).toBeNull()
   })
 
   it('has no figures without elevations', () => {

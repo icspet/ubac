@@ -68,6 +68,8 @@ export interface ProfileColumn {
   /** Null is no data: never flat, never under 30°. */
   elevation: number | null
   slope: number | null
+  /** Part of the stretch has no data: it could be steeper than `slope` there. */
+  incomplete: boolean
 }
 
 export interface LineSummary extends Climb {
@@ -165,6 +167,7 @@ function columns(
       segment,
       elevation: elevationOf(i) ?? null,
       slope: gap ? null : slope,
+      incomplete: missing >= 0,
     })
     first = after
   }
