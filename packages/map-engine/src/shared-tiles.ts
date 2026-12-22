@@ -3,6 +3,8 @@ export interface TileResponse {
   data: Uint8Array | null
   cacheControl?: string | null
   expires?: string | null
+  /** False: the requests waiting get it, and the next one reads again. */
+  keep?: boolean
 }
 
 export type TileLoader = (url: string, signal: AbortSignal) => Promise<TileResponse>
@@ -60,7 +62,7 @@ export function shareTiles(load: TileLoader, maxBytes: number): TileLoader {
     const promise = load(url, abort.signal).then(
       (tile) => {
         // A read that nobody waits for any more has been replaced or given up: do not keep it.
-        if (pending.get(url) === entry) keep(url, tile)
+        if (pending.get(url) === entry && tile.keep !== false) keep(url, tile)
         forget()
         return tile
       },

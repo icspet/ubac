@@ -42,7 +42,8 @@ async function open(page: Page, [lng, lat]: [number, number], zoom: number) {
  * under it the Linux runner cannot shoot it twice within 15 s (2026-12-21).
  */
 const withoutTerrain = (page: Page) =>
-  page.route('https://download.mapterhorn.com/planet.pmtiles', (route) => route.abort())
+  // The planet and the regional archives the relief reads from z13; not `coverage.pmtiles`.
+  page.route(/download\.mapterhorn\.com\/(planet|6-\d+-\d+)\.pmtiles$/, (route) => route.abort())
 
 test.describe('legend source and notes', () => {
   test.beforeEach(() => {

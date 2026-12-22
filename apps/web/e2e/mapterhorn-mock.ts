@@ -29,14 +29,14 @@ export const ANETO_COARSE = {
   data: encodeTile([{ source: 'glo30', rings: [square(0, 0, 4096, 4096)] }]),
 }
 
-/** Centre of a z14 tile, as [lng, lat]. */
-export function tileCentre14(x: number, y: number): [number, number] {
-  const n = 2 ** 14
+/** Centre of a tile, as [lng, lat]. */
+export function tileCentre({ z, x, y }: { z: number; x: number; y: number }): [number, number] {
+  const n = 2 ** z
   const lng = ((x + 0.5) / n) * 360 - 180
   const lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * (y + 0.5)) / n))) * 180) / Math.PI
   return [lng, lat]
 }
-export const ANETO_VIEW = tileCentre14(ANETO_COVERAGE.x, ANETO_COVERAGE.y)
+export const ANETO_VIEW = tileCentre(ANETO_COVERAGE)
 
 const CORS = { 'access-control-allow-origin': '*', 'access-control-expose-headers': '*' }
 
@@ -46,7 +46,7 @@ export interface MapterhornMock {
 }
 
 /** Answers a range request on `archive`, as the CDN does for a PMTiles file. */
-async function serveRanges(route: Route, archive: Uint8Array) {
+export async function serveRanges(route: Route, archive: Uint8Array) {
   const range = /^bytes=(\d+)-(\d+)$/.exec(route.request().headers().range ?? '')
   if (!range) return route.fulfill({ status: 200, headers: CORS, body: Buffer.from(archive) })
   const start = Number(range[1])
