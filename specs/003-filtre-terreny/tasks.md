@@ -1,6 +1,6 @@
 # Tasks: Filtre del terreny
 
-**Input**: `specs/003-filtre-terreny/spec.md` and `plan.md`. Two cards, after #170.
+**Input**: `specs/003-filtre-terreny/spec.md` and `plan.md`. Two cards. They do not wait for #170.
 
 ## Phase 1: User Stories 1 and 2 - Filtre (P1, P2), card #156
 
@@ -18,5 +18,5 @@
 
 ## Dependencies
 
-- All of it waits for #170. T001, T002 and T003 can run in parallel.
+- T001, T002 and T003 can run in parallel. The tile worker (T002 of spec 005, #203) comes with this card.
 - T004 needs T001 and T003. T005 needs T002 and T004. T006 needs T005. T007 needs T006. T008 needs T004.
