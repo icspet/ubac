@@ -45,6 +45,47 @@ async function start(page: Page, hash = ANETO) {
   await page.locator('[data-map-ready]').waitFor()
 }
 
+/** While `down`, lets the index and one tile be read, and fails every other read. */
+async function cutAllButOne(page: Page, url: string) {
+  const line = { down: true, failed: 0, passed: 0 }
+  await page.route(url, (route) => {
+    const index = route.request().headers().range?.startsWith('bytes=0-')
+    if (!line.down || index) return route.fallback()
+    if (line.passed++ === 0) return route.fallback()
+    line.failed++
+    return route.abort()
+  })
+  return line
+}
+
+/** The tiles of a source in the view that are loaded, and counts each time one is read from here on. */
+const watchLoaded = (page: Page, source: string) =>
+  page.evaluate((source) => {
+    const map = window.__ubacMap
+    if (!map) throw new Error('map is not exposed')
+    const tiles = map.style.tileManagers[source]
+    const loaded = (tiles?.getIds() ?? []).filter((id) => tiles?.getTileByID(id)?.state === 'loaded')
+    window.__reread = []
+    map.on('sourcedata', (event) => {
+      const key = event.sourceId === source ? event.tile?.tileID.key : undefined
+      if (key && loaded.includes(key)) window.__reread?.push(key)
+    })
+    return loaded
+  }, source)
+
+/** Of those tiles, the ones no longer loaded or read again. */
+const touched = (page: Page, source: string, loaded: string[]) =>
+  page.evaluate(
+    ([source, loaded]) => {
+      const tiles = window.__ubacMap?.style.tileManagers[source]
+      return [
+        ...(window.__reread ?? []),
+        ...loaded.filter((id) => tiles?.getTileByID(id)?.state !== 'loaded'),
+      ]
+    },
+    [source, loaded] as const,
+  )
+
 async function drag(page: Page, dx: number) {
   const box = await page.locator('.maplibregl-canvas').boundingBox()
   if (!box) throw new Error('no canvas')
@@ -53,6 +94,12 @@ async function drag(page: Page, dx: number) {
   await page.mouse.down()
   await page.mouse.move(x + dx, y, { steps: 5 })
   await page.mouse.up()
+}
+
+declare global {
+  interface Window {
+    __reread?: string[]
+  }
 }
 
 test.describe.configure({ timeout: 90_000 })
@@ -126,3 +173,44 @@ test('Elevation says that tiles that failed in another view are missing, until t
   await drag(page, 40)
   await expect(warning(page)).toHaveText('', { timeout: 60_000 })
 })
+
+// Each view starts over the line between two tiles of its archive, so that one can load and one fail.
+const PARTLY = [
+  {
+    view: 'Slope',
+    source: 'ubac-slope',
+    url: '**/slope-data/**',
+    hash: '#12/42.6314/0.6152',
+  },
+  {
+    view: 'Elevation',
+    source: 'ubac-dem-hillshade',
+    url: 'https://download.mapterhorn.com/planet.pmtiles',
+    hash: '#12/42.6314/0.7031',
+  },
+] as const
+
+for (const { view, source, url, hash } of PARTLY) {
+  test(`${view} retries the failed tiles and leaves the loaded ones alone`, async ({ page }) => {
+    const line = await cutAllButOne(page, url)
+    await start(page, hash)
+    await pickView(page, view)
+    await expect(warning(page)).toHaveText('Colours incomplete', { timeout: 60_000 })
+    await page.waitForFunction(() => window.__ubacMap?.areTilesLoaded(), null, { timeout: 60_000 })
+    const loaded = await watchLoaded(page, source)
+    expect(loaded.length).toBeGreaterThan(0)
+
+    // Still down: the failed tiles are asked for again, and fail.
+    const before = line.failed
+    await page.evaluate(() => window.dispatchEvent(new Event('online')))
+    await expect.poll(() => line.failed, { timeout: 30_000 }).toBeGreaterThan(before)
+    await page.waitForFunction(() => window.__ubacMap?.areTilesLoaded(), null, { timeout: 60_000 })
+    expect(await touched(page, source, loaded)).toEqual([])
+    await expect(warning(page)).toHaveText('Colours incomplete')
+
+    line.down = false
+    await page.evaluate(() => window.dispatchEvent(new Event('online')))
+    await expect(warning(page)).toHaveText('', { timeout: 60_000 })
+    expect(await touched(page, source, loaded)).toEqual([])
+  })
+}
