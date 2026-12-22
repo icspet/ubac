@@ -427,6 +427,8 @@ test.describe('open a GPX', () => {
         compass: page.locator('.compass'),
         attribution: page.locator('.maplibregl-ctrl-attrib'),
       }
+      // The credit takes no room until the sources load.
+      await expect(others.attribution).toBeVisible({ timeout: 30_000 })
       const check = async (state: string) => {
         const mine = await box(panel(page))
         for (const [label, locator] of Object.entries(others)) {
