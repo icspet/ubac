@@ -1,1 +1,126 @@
-{"bulletins":[{"bulletinID":"f5b7b8ef-9307-41ff-b7cb-526f233f9957","regions":[{"regionID":"ES-AR-01"},{"regionID":"ES-AR-02"},{"regionID":"ES-AR-10"},{"regionID":"ES-AR-05"},{"regionID":"ES-AR-03"},{"regionID":"ES-AR-04"},{"regionID":"ES-AR-07"},{"regionID":"ES-AR-08"}],"validTime":{"startTime":"2026-12-21T16:00:00+00:00","endTime":"2026-12-22T16:00:00+00:00"},"source":{"provider":{"name":"Aludes Aragón, Gobierno Aragón","website":"https://aludes.aragon.es/"}},"dangerRatings":[{"mainValue":"considerable","validTimePeriod":"all_day","elevation":{"upperBound":"2200"}},{"mainValue":"high","validTimePeriod":"all_day","elevation":{"lowerBound":"2200"}}],"avalancheProblems":[{"problemType":"wind_slab","validTimePeriod":"all_day","aspects":["N","E","NW","SE","SW","NE","S","W"],"elevation":{"lowerBound":"2200"}},{"problemType":"new_snow","validTimePeriod":"all_day","aspects":["N","E","NW","SE","SW","NE","S","W"]}]},{"bulletinID":"1300a37f-5b8c-4874-9751-55f940b34e64","regions":[{"regionID":"ES-AR-12"},{"regionID":"ES-AR-13"},{"regionID":"ES-AR-11"},{"regionID":"ES-AR-06"},{"regionID":"ES-AR-17"},{"regionID":"ES-AR-14"},{"regionID":"ES-AR-15"},{"regionID":"ES-AR-09"},{"regionID":"ES-AR-18"}],"validTime":{"startTime":"2026-12-21T16:00:00+00:00","endTime":"2026-12-22T16:00:00+00:00"},"source":{"provider":{"name":"Aludes Aragón, Gobierno Aragón","website":"https://aludes.aragon.es/"}},"dangerRatings":[{"mainValue":"moderate","validTimePeriod":"all_day","elevation":{"upperBound":"2200"}},{"mainValue":"considerable","validTimePeriod":"all_day","elevation":{"lowerBound":"2200"}}],"avalancheProblems":[{"problemType":"wind_slab","validTimePeriod":"all_day","aspects":["N","E","NW","SE","SW","NE","S","W"],"elevation":{"lowerBound":"2200"}}]},{"bulletinID":"14f3d06b-bb88-4502-8c35-652aa2339cee","regions":[{"regionID":"ES-AR-20"},{"regionID":"ES-AR-16"},{"regionID":"ES-AR-19"}],"validTime":{"startTime":"2026-12-21T16:00:00+00:00","endTime":"2026-12-22T16:00:00+00:00"},"source":{"provider":{"name":"Aludes Aragón, Gobierno Aragón","website":"https://aludes.aragon.es/"}},"dangerRatings":[{"mainValue":"low","validTimePeriod":"all_day","elevation":{"upperBound":"2200"}},{"mainValue":"moderate","validTimePeriod":"all_day","elevation":{"lowerBound":"2200"}}],"avalancheProblems":[{"problemType":"wind_slab","validTimePeriod":"all_day","aspects":["E","SE","SW","NE","S"],"elevation":{"lowerBound":"2200"}}]}]}
+{
+  "bulletins": [
+    {
+      "bulletinID": "f5b7b8ef-9307-41ff-b7cb-526f233f9957",
+      "regions": [
+        { "regionID": "ES-AR-01" },
+        { "regionID": "ES-AR-02" },
+        { "regionID": "ES-AR-10" },
+        { "regionID": "ES-AR-05" },
+        { "regionID": "ES-AR-03" },
+        { "regionID": "ES-AR-04" },
+        { "regionID": "ES-AR-07" },
+        { "regionID": "ES-AR-08" }
+      ],
+      "validTime": {
+        "startTime": "2026-12-21T16:00:00+00:00",
+        "endTime": "2026-12-22T16:00:00+00:00"
+      },
+      "source": {
+        "provider": {
+          "name": "Aludes Aragón, Gobierno Aragón",
+          "website": "https://aludes.aragon.es/"
+        }
+      },
+      "dangerRatings": [
+        {
+          "mainValue": "considerable",
+          "validTimePeriod": "all_day",
+          "elevation": { "upperBound": "2200" }
+        },
+        { "mainValue": "high", "validTimePeriod": "all_day", "elevation": { "lowerBound": "2200" } }
+      ],
+      "avalancheProblems": [
+        {
+          "problemType": "wind_slab",
+          "validTimePeriod": "all_day",
+          "aspects": ["N", "E", "NW", "SE", "SW", "NE", "S", "W"],
+          "elevation": { "lowerBound": "2200" }
+        },
+        {
+          "problemType": "new_snow",
+          "validTimePeriod": "all_day",
+          "aspects": ["N", "E", "NW", "SE", "SW", "NE", "S", "W"]
+        }
+      ]
+    },
+    {
+      "bulletinID": "1300a37f-5b8c-4874-9751-55f940b34e64",
+      "regions": [
+        { "regionID": "ES-AR-12" },
+        { "regionID": "ES-AR-13" },
+        { "regionID": "ES-AR-11" },
+        { "regionID": "ES-AR-06" },
+        { "regionID": "ES-AR-17" },
+        { "regionID": "ES-AR-14" },
+        { "regionID": "ES-AR-15" },
+        { "regionID": "ES-AR-09" },
+        { "regionID": "ES-AR-18" }
+      ],
+      "validTime": {
+        "startTime": "2026-12-21T16:00:00+00:00",
+        "endTime": "2026-12-22T16:00:00+00:00"
+      },
+      "source": {
+        "provider": {
+          "name": "Aludes Aragón, Gobierno Aragón",
+          "website": "https://aludes.aragon.es/"
+        }
+      },
+      "dangerRatings": [
+        {
+          "mainValue": "moderate",
+          "validTimePeriod": "all_day",
+          "elevation": { "upperBound": "2200" }
+        },
+        {
+          "mainValue": "considerable",
+          "validTimePeriod": "all_day",
+          "elevation": { "lowerBound": "2200" }
+        }
+      ],
+      "avalancheProblems": [
+        {
+          "problemType": "wind_slab",
+          "validTimePeriod": "all_day",
+          "aspects": ["N", "E", "NW", "SE", "SW", "NE", "S", "W"],
+          "elevation": { "lowerBound": "2200" }
+        }
+      ]
+    },
+    {
+      "bulletinID": "14f3d06b-bb88-4502-8c35-652aa2339cee",
+      "regions": [
+        { "regionID": "ES-AR-20" },
+        { "regionID": "ES-AR-16" },
+        { "regionID": "ES-AR-19" }
+      ],
+      "validTime": {
+        "startTime": "2026-12-21T16:00:00+00:00",
+        "endTime": "2026-12-22T16:00:00+00:00"
+      },
+      "source": {
+        "provider": {
+          "name": "Aludes Aragón, Gobierno Aragón",
+          "website": "https://aludes.aragon.es/"
+        }
+      },
+      "dangerRatings": [
+        { "mainValue": "low", "validTimePeriod": "all_day", "elevation": { "upperBound": "2200" } },
+        {
+          "mainValue": "moderate",
+          "validTimePeriod": "all_day",
+          "elevation": { "lowerBound": "2200" }
+        }
+      ],
+      "avalancheProblems": [
+        {
+          "problemType": "wind_slab",
+          "validTimePeriod": "all_day",
+          "aspects": ["E", "SE", "SW", "NE", "S"],
+          "elevation": { "lowerBound": "2200" }
+        }
+      ]
+    }
+  ]
+}

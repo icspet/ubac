@@ -8,9 +8,9 @@ import {
   HASH,
   legend,
   mockBulletin,
-  recordedRatings,
   REGIONS,
   type Region,
+  recordedRatings,
   tapRegion,
 } from './bulletin-mock'
 import { pickView, viewList, viewPicker } from './map-views'
@@ -38,6 +38,36 @@ const SCALE = { 1: 'rgba(204,255,102,1)', 2: rgb(255, 255), 3: rgb(255, 153), 4:
 test.describe('avalanche view', () => {
   test.setTimeout(90_000)
 
+  test('keeps an open line above the regions, whichever came first', async ({ page }) => {
+    await mockBulletin(page)
+    const above = () =>
+      page.evaluate(() => {
+        const order = window.__ubacMap?.getLayersOrder() ?? []
+        const line = order.findIndex((id) => id.startsWith('ubac-track'))
+        return line > order.findLastIndex((id) => id.startsWith('ubac-bulletin'))
+      })
+    const addLine = () =>
+      page.locator('input[type=file]').setInputFiles({
+        name: 'line.gpx',
+        mimeType: 'application/gpx+xml',
+        buffer: Buffer.from(
+          '<gpx version="1.1" creator="test"><trk><trkseg><trkpt lat="42.51" lon="0.82"/>' +
+            '<trkpt lat="42.54" lon="0.86"/></trkseg></trk></gpx>',
+        ),
+      })
+    await openAvalanche(page)
+    await addLine()
+    await expect(page.locator('.track-panel')).toBeVisible()
+    await expect.poll(above).toBe(true)
+    // The line first, then the view.
+    await pickView(page, 'Relief')
+    await pickView(page, 'Avalanche')
+    await expect
+      .poll(async () => (await drawnAt(page, 'ES-CT-RF')).layers.length)
+      .toBeGreaterThan(0)
+    await expect.poll(above).toBe(true)
+  })
+
   test('asks for no bulletin until the view is picked, and stops showing it after', async ({
     page,
   }) => {
@@ -55,9 +85,9 @@ test.describe('avalanche view', () => {
     expect(asked.filter((n) => /-(ES|AD|FR|CH|IT|AT)/.test(n.slice(10)))).toEqual([])
     await pickView(page, 'Relief')
     await expect(legend(page)).toHaveCount(0)
-    expect(
-      await page.evaluate(() => Boolean(window.__ubacMap?.getSource('ubac-bulletin'))),
-    ).toBe(false)
+    expect(await page.evaluate(() => Boolean(window.__ubacMap?.getSource('ubac-bulletin')))).toBe(
+      false,
+    )
   })
 
   test('paints the highest danger of the day in each region', async ({ page }) => {
@@ -70,7 +100,7 @@ test.describe('avalanche view', () => {
       ['FR-66', 4],
     ] as [Region, 1 | 2 | 3 | 4][]) {
       await expect.poll(async () => (await drawnAt(page, region)).colour).toBe(SCALE[level])
-      expect((await drawnAt(page, region)).layers).not.toContain('bulletin-none')
+      expect((await drawnAt(page, region)).layers).not.toContain('ubac-bulletin-none')
     }
   })
 
@@ -109,7 +139,7 @@ test.describe('avalanche view', () => {
     for (const region of ['ES-CT-PP', 'ES-CT-RF'] as const) {
       const drawn = await drawnAt(page, region)
       expect(drawn.colour).toBeNull()
-      expect(drawn.layers).toContain('bulletin-none')
+      expect(drawn.layers).toContain('ubac-bulletin-none')
     }
     await tapRegion(page, 'ES-CT-RF')
     await expect(card(page)).toContainText('No bulletin')
@@ -151,7 +181,7 @@ test.describe('avalanche view', () => {
     await legend(page).getByRole('radio', { name: 'Tomorrow' }).check()
     await expect(legend(page)).toContainText('23 Dec')
     await expect.poll(async () => (await drawnAt(page, 'ES-CT-RF')).colour).toBe(SCALE[4])
-    expect((await drawnAt(page, 'AD-01')).colour).toBeNull()
+    await expect.poll(async () => (await drawnAt(page, 'AD-01')).colour).toBeNull()
   })
 
   test('a tap says what the bulletin of the region says', async ({ page }) => {
@@ -161,10 +191,11 @@ test.describe('avalanche view', () => {
     const box = card(page)
     await expect(box.getByRole('heading', { level: 2 })).toHaveText('Ribagorçana - Vall Fosca')
     await expect(box).toContainText(/2\s*Moderate/)
-    await expect(box).toContainText('Above 2.000 m')
-    await expect(box).toContainText('Below 2.000 m')
+    await expect(box).toContainText('Above 2000 m')
+    await expect(box).toContainText('Below 2000 m')
     await expect(box).toContainText('ICGC')
     await expect(box).toContainText('Valid until 22 Dec, 23:59')
+    await expect(box).toContainText('read from avalanche.report')
     await expect(box).not.toContainText('Expired')
     await expect(box.getByRole('link', { name: 'Official bulletin' })).toHaveAttribute(
       'href',
@@ -175,6 +206,9 @@ test.describe('avalanche view', () => {
 
     await tapRegion(page, 'AD-01')
     await expect(box).toContainText('No avalanche problems listed here.')
+    await tapRegion(page, 'ES-CT-PP')
+    await expect(box.getByText('Danger 1 is not zero danger.').first()).toBeInViewport()
+    await tapRegion(page, 'AD-01')
     await expect(box).toContainText('Elevation not given')
     await tapRegion(page, 'ES-CT-L-01')
     await expect(box).toContainText('Persistent weak layers')
@@ -207,6 +241,7 @@ test.describe('avalanche view', () => {
     await expect
       .poll(async () => (await drawnAt(page, 'ES-CT-RF')).colour, { timeout: 60_000 })
       .toBe(SCALE[2])
+    await page.evaluate(() => window.__ubacMap?.jumpTo({ center: [0.824, 42.515] }))
     await page.locator('.maplibregl-canvas').focus()
     await page.keyboard.press('Enter')
     await expect(card(page)).toContainText('Ribagorçana')
@@ -250,7 +285,7 @@ test.describe('avalanche view', () => {
         '.open-track',
         width < 720 ? '.search__open' : '.search__field',
         '.compass',
-        '.segmented[aria-label], .chrome--bottom .segmented',
+        '.chrome--bottom .segmented',
         '.maplibregl-ctrl-attrib',
       ]
       const covers = async (selector: string) => {
@@ -270,10 +305,6 @@ test.describe('avalanche view', () => {
         expect(mine.y + mine.height).toBeLessThanOrEqual(height)
       }
       await covers('.legend')
-      await page.evaluate(() => window.__ubacMap?.jumpTo({ center: [0.824, 42.515] }))
-      await expect
-        .poll(async () => (await drawnAt(page, 'ES-CT-RF')).colour)
-        .toBe(SCALE[2])
       await tapRegion(page, 'ES-CT-RF')
       await expect(card(page)).toContainText('Valid until')
       await covers('.region-card')

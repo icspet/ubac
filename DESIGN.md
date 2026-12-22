@@ -21,6 +21,7 @@ illustrations, "epic" outdoor-brand shouting.
 | Surfaces, dividers | grafit 700–800 | #3A3F4A / #292E37 |
 | Lines and controls only | `--ubac-accent` (blau 400 dark, 600 light) | #7C93FF / #4B5BD7 |
 | Slope and avalanche data only | `risc` 30 / 35 / 40 / 45 | #F2D33B / #F29A2E / #E5482F / #9B3FB5 |
+| Avalanche view only | `perill` 1 to 5, the official EAWS danger scale, always with number and word | #CCFF66 / #FFFF00 / #FF9900 / #FF0000 / #FF0000 chequered with black |
 
 - The brand uses no warm colours. Yellow, orange, red and purple mean data, never decoration or
   UI alerts.

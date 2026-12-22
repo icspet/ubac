@@ -3,21 +3,18 @@
  * the only layers that use the `perill` colours. A region without a level is hatched, never coloured.
  */
 import { grafit, perill } from '@ubac/design-tokens'
-import type {
-  ExpressionSpecification,
-  FilterSpecification,
-  LayerSpecification,
-} from 'maplibre-gl'
+import type { ExpressionSpecification, FilterSpecification, LayerSpecification } from 'maplibre-gl'
 import { ELEVATION_FONT, NAME_FONT } from '../labels/fonts'
 import type { DangerLevel } from './read'
 
 export const BULLETIN_SOURCE = 'ubac-bulletin'
 export const REGIONS_URL = 'https://static.avalanche.report/eaws-regions.pmtiles'
 
-/** The layers a tap looks a region up in: painted, hatched, and the ones under another service. */
-export const BULLETIN_FILL = 'bulletin-fill'
-export const BULLETIN_NONE = 'bulletin-none'
-export const BULLETIN_OTHER = 'bulletin-other'
+/** Ids start with `ubac-`, so that an open line stays above them (`trackBeforeId`).
+ * The layers a tap looks a region up in: painted, hatched, and the ones under another service. */
+export const BULLETIN_FILL = 'ubac-bulletin-fill'
+export const BULLETIN_NONE = 'ubac-bulletin-none'
+export const BULLETIN_OTHER = 'ubac-bulletin-other'
 
 export const HATCH_IMAGE = 'ubac-hatch'
 export const VERY_HIGH_IMAGE = 'ubac-very-high'
@@ -102,7 +99,7 @@ export function bulletinLayers({ day, levels, loading }: BulletinLayerState): La
       },
     },
     {
-      id: 'bulletin-very-high',
+      id: 'ubac-bulletin-very-high',
       type: 'fill',
       ...source,
       filter: shown(among(veryHigh)),
@@ -117,14 +114,14 @@ export function bulletinLayers({ day, levels, loading }: BulletinLayerState): La
       paint: { 'fill-pattern': HATCH_IMAGE },
     },
     {
-      id: 'bulletin-line',
+      id: 'ubac-bulletin-line',
       type: 'line',
       ...source,
       filter: shown(),
       paint: { 'line-color': grafit[950], 'line-width': 1.25, 'line-opacity': 0.8 },
     },
     {
-      id: 'bulletin-number',
+      id: 'ubac-bulletin-number',
       type: 'symbol',
       ...source,
       filter: shown(among(rated)),
@@ -142,7 +139,7 @@ export function bulletinLayers({ day, levels, loading }: BulletinLayerState): La
       },
     },
     {
-      id: 'bulletin-missing',
+      id: 'ubac-bulletin-missing',
       type: 'symbol',
       ...source,
       minzoom: 7.5,
@@ -175,7 +172,5 @@ export const bulletinImages = () => ({
   [HATCH_IMAGE]: pattern(16, (x, y) =>
     (x + y) % 16 < 3 ? [grafit[200], 190] : (x + y) % 16 < 6 ? [grafit[950], 110] : undefined,
   ),
-  [VERY_HIGH_IMAGE]: pattern(16, (x, y) =>
-    x < 8 !== y < 8 ? [perill.negre, 255] : undefined,
-  ),
+  [VERY_HIGH_IMAGE]: pattern(16, (x, y) => (x < 8 !== y < 8 ? [perill.negre, 255] : undefined)),
 })

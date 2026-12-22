@@ -36,7 +36,12 @@ test.describe('view picker', () => {
     await expect(viewPicker(page)).toHaveAccessibleName('Map view: Relief')
     await expect(viewList(page)).toBeHidden()
     await viewPicker(page).click()
-    await expect(viewList(page).getByRole('button')).toHaveText(['Relief', 'Slope', 'Elevation', 'Avalanche'])
+    await expect(viewList(page).getByRole('button')).toHaveText([
+      'Relief',
+      'Slope',
+      'Elevation',
+      'Avalanche',
+    ])
     await expect(viewList(page).getByRole('button', { name: 'Relief' })).toHaveAttribute(
       'aria-pressed',
       'true',

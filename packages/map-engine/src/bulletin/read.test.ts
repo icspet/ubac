@@ -94,9 +94,7 @@ describe('bulletin of one service', () => {
     expect(b?.problems?.length).toBeGreaterThan(0)
     for (const problem of b?.problems ?? []) expect(problem.aspects?.length).toBeGreaterThan(0)
     expect(b?.problems?.some((p) => p.lower === 'treeline')).toBe(true)
-    expect(b?.danger).toEqual([
-      { level: 3, lower: undefined, upper: undefined, period: 'all_day' },
-    ])
+    expect(b?.danger).toEqual([{ level: 3, lower: undefined, upper: undefined, period: 'all_day' }])
   })
 
   it('reads Aragon', () => {
@@ -138,13 +136,14 @@ describe('bulletin of one service', () => {
     ['a number for the danger', { mainValue: 3 }],
     ['a bound that is not a height', { mainValue: 'low', elevation: { upperBound: 'ridge' } }],
     ['an empty elevation', { mainValue: 'low', elevation: {} }],
-    ['bounds the wrong way round', { mainValue: 'low', elevation: { lowerBound: 2500, upperBound: 2000 } }],
+    [
+      'bounds the wrong way round',
+      { mainValue: 'low', elevation: { lowerBound: 2500, upperBound: 2000 } },
+    ],
     ['an unknown time of day', { mainValue: 'low', validTimePeriod: 'night' }],
   ])('reads no danger rows with %s', (_, extra) => {
     expect(rating(extra)).toBeNull()
-    expect(
-      file({ dangerRatings: [{ mainValue: 'low' }, extra] })?.danger,
-    ).toBeNull()
+    expect(file({ dangerRatings: [{ mainValue: 'low' }, extra] })?.danger).toBeNull()
   })
 
   it('takes bounds as numbers too, and keeps no rating as no level', () => {

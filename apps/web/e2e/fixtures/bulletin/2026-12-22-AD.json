@@ -1,1 +1,43 @@
-{"bulletins":[{"bulletinID":"AD-01_2026-12-21 00:00:00+01:00","regions":[{"regionID":"AD-01"}],"validTime":{"startTime":"2026-12-21T16:00:00+01:00","endTime":"2026-12-22T15:59:59+01:00"},"source":{"provider":{"name":"SMA","website":"https://www.meteo.ad/en/snowstate"}},"dangerRatings":[{"mainValue":"considerable","validTimePeriod":"all_day"},{"mainValue":"moderate","validTimePeriod":"all_day"}]},{"bulletinID":"AD-02_2026-12-21 00:00:00+01:00","regions":[{"regionID":"AD-02"}],"validTime":{"startTime":"2026-12-21T16:00:00+01:00","endTime":"2026-12-22T15:59:59+01:00"},"source":{"provider":{"name":"SMA","website":"https://www.meteo.ad/en/snowstate"}},"dangerRatings":[{"mainValue":"considerable","validTimePeriod":"all_day"},{"mainValue":"moderate","validTimePeriod":"all_day"}]},{"bulletinID":"AD-03_2026-12-21 00:00:00+01:00","regions":[{"regionID":"AD-03"}],"validTime":{"startTime":"2026-12-21T16:00:00+01:00","endTime":"2026-12-22T15:59:59+01:00"},"source":{"provider":{"name":"SMA","website":"https://www.meteo.ad/en/snowstate"}},"dangerRatings":[{"mainValue":"considerable","validTimePeriod":"all_day"},{"mainValue":"moderate","validTimePeriod":"all_day"}]}]}
+{
+  "bulletins": [
+    {
+      "bulletinID": "AD-01_2026-12-21 00:00:00+01:00",
+      "regions": [{ "regionID": "AD-01" }],
+      "validTime": {
+        "startTime": "2026-12-21T16:00:00+01:00",
+        "endTime": "2026-12-22T15:59:59+01:00"
+      },
+      "source": { "provider": { "name": "SMA", "website": "https://www.meteo.ad/en/snowstate" } },
+      "dangerRatings": [
+        { "mainValue": "considerable", "validTimePeriod": "all_day" },
+        { "mainValue": "moderate", "validTimePeriod": "all_day" }
+      ]
+    },
+    {
+      "bulletinID": "AD-02_2026-12-21 00:00:00+01:00",
+      "regions": [{ "regionID": "AD-02" }],
+      "validTime": {
+        "startTime": "2026-12-21T16:00:00+01:00",
+        "endTime": "2026-12-22T15:59:59+01:00"
+      },
+      "source": { "provider": { "name": "SMA", "website": "https://www.meteo.ad/en/snowstate" } },
+      "dangerRatings": [
+        { "mainValue": "considerable", "validTimePeriod": "all_day" },
+        { "mainValue": "moderate", "validTimePeriod": "all_day" }
+      ]
+    },
+    {
+      "bulletinID": "AD-03_2026-12-21 00:00:00+01:00",
+      "regions": [{ "regionID": "AD-03" }],
+      "validTime": {
+        "startTime": "2026-12-21T16:00:00+01:00",
+        "endTime": "2026-12-22T15:59:59+01:00"
+      },
+      "source": { "provider": { "name": "SMA", "website": "https://www.meteo.ad/en/snowstate" } },
+      "dangerRatings": [
+        { "mainValue": "considerable", "validTimePeriod": "all_day" },
+        { "mainValue": "moderate", "validTimePeriod": "all_day" }
+      ]
+    }
+  ]
+}

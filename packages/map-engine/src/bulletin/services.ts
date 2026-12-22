@@ -54,7 +54,10 @@ export const SERVICES: Record<string, { name: string; url: string }> = {
     url: 'https://www.meteoromania.ro/Upload-Produse/nivologie/nivologie.pdf',
   },
   SE: { name: 'Naturvårdsverket', url: 'https://lavinprognoser.se/en/' },
-  SI: { name: 'ARSO', url: 'https://meteo.arso.gov.si/met/en/weather/bulletin/mountain/avalanche/bulletin/' },
+  SI: {
+    name: 'ARSO',
+    url: 'https://meteo.arso.gov.si/met/en/weather/bulletin/mountain/avalanche/bulletin/',
+  },
   SK: { name: 'SLP and HZS', url: 'https://avalanches.sk/' },
   UA: {
     name: 'Ukrainian Hydrometeorological Center',
@@ -62,8 +65,12 @@ export const SERVICES: Record<string, { name: string; url: string }> = {
   },
 }
 
-/** The service of a region: the longest prefix that names one. */
+/** ICGC, not Lauegi, publishes the northern fringe of Aran, despite its id. */
+const PUBLISHED_BY: Record<string, string> = { 'ES-CT-L-04': 'ES-CT' }
+
+/** The service of a region: the longest prefix that names one, with that one exception. */
 export function serviceOf(region: string): string | undefined {
+  if (region in PUBLISHED_BY) return PUBLISHED_BY[region]
   const parts = region.split('-')
   for (let n = parts.length; n > 0; n--) {
     const prefix = parts.slice(0, n).join('-')

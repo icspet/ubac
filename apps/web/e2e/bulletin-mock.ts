@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import type { Page, Route } from '@playwright/test'
+import { expect, type Page, type Route } from '@playwright/test'
 import { mockDem } from './mapterhorn-mock'
 
 /**
@@ -75,25 +75,44 @@ export const HASH = '#8/42.65/0.8'
 export const legend = (page: Page) => page.getByRole('region', { name: 'Avalanche legend' })
 export const card = (page: Page) => page.getByRole('region', { name: 'Region bulletin' })
 
-/** What the map draws at a region: the layers, the fill colour and the number. */
-export const drawnAt = (page: Page, region: Region) =>
-  page.evaluate(([lng, lat]) => {
-    const map = window.__ubacMap
-    if (!map) throw new Error('map is not exposed')
-    const found = map
-      .queryRenderedFeatures(map.project([lng, lat]))
-      .filter((f) => f.source === 'ubac-bulletin')
-    const fill = found.find((f) => f.layer.id === 'bulletin-fill')
+/**
+ * Puts a region up and to the right of the middle, clear of the legend and the card on any size,
+ * and gives its pixel.
+ */
+const look = (page: Page, region: Region) =>
+  page.evaluate(
+    ([lng, lat]) => {
+      const map = window.__ubacMap
+      if (!map) throw new Error('map is not exposed')
+      const { clientWidth, clientHeight } = map.getContainer()
+      map.easeTo({
+        center: [lng, lat],
+        offset: [clientWidth * 0.15, -clientHeight * 0.2],
+        duration: 0,
+      })
+      const { x, y } = map.project([lng, lat])
+      return { x, y }
+    },
+    REGIONS[region] as unknown as [number, number],
+  )
+
+/** What the map draws at a region: the layers and the fill colour. */
+export async function drawnAt(page: Page, region: Region) {
+  const at = await look(page, region)
+  return page.evaluate(({ x, y }) => {
+    const found = (window.__ubacMap?.queryRenderedFeatures([x, y]) ?? []).filter(
+      (f) => f.source === 'ubac-bulletin',
+    )
+    const fill = found.find((f) => f.layer.id === 'ubac-bulletin-fill')
     return {
       layers: found.map((f) => f.layer.id),
       colour: fill ? String((fill.layer.paint as Record<string, unknown>)['fill-color']) : null,
     }
-  }, REGIONS[region] as unknown as [number, number])
+  }, at)
+}
 
 export async function tapRegion(page: Page, region: Region) {
-  const [x, y] = await page.evaluate(([lng, lat]) => {
-    const p = window.__ubacMap?.project([lng, lat])
-    return [p?.x ?? 0, p?.y ?? 0]
-  }, REGIONS[region] as unknown as [number, number])
-  await page.locator('.maplibregl-canvas').click({ position: { x, y } })
+  // A tap before the region is drawn would find nothing there.
+  await expect.poll(async () => (await drawnAt(page, region)).layers.length).toBeGreaterThan(0)
+  await page.locator('.maplibregl-canvas').click({ position: await look(page, region) })
 }

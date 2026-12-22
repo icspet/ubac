@@ -1,9 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { createExpression, latest } from '@maplibre/maplibre-gl-style-spec'
-import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec'
+import { createExpression, latest, validateStyleMin } from '@maplibre/maplibre-gl-style-spec'
 import { perill } from '@ubac/design-tokens'
 import { describe, expect, it } from 'vitest'
+import { trackBeforeId } from '../track/track-layer'
 import { bulletinDay, nextDay, summaryUrl } from './day'
 import { BULLETIN_SOURCE, bulletinLayers } from './layers'
 import type { DangerLevel } from './read'
@@ -50,28 +50,37 @@ describe('bulletin layers', () => {
 
   it('paints a rated region and never hatches it', () => {
     expect(ids(drawn({ id: 'ES-CT-RF' }))).toEqual([
-      'bulletin-fill',
-      'bulletin-line',
-      'bulletin-number',
+      'ubac-bulletin-fill',
+      'ubac-bulletin-line',
+      'ubac-bulletin-number',
     ])
   })
 
   // The other rule that matters most (SC-002).
   it('hatches a region without a level, and gives it no colour of the scale', () => {
     const shown = drawn({ id: 'ES-CT-PP' })
-    expect(ids(shown)).toEqual(['bulletin-none', 'bulletin-line', 'bulletin-missing'])
+    expect(ids(shown)).toEqual([
+      'ubac-bulletin-none',
+      'ubac-bulletin-line',
+      'ubac-bulletin-missing',
+    ])
     const paint = JSON.stringify(shown.map((l) => l.paint))
     for (const colour of Object.values(perill)) expect(paint).not.toContain(colour)
   })
 
   it('marks nothing while the ratings load', () => {
     const state = { day: DAY, levels: new Map<string, DangerLevel>(), loading: true }
-    expect(ids(drawn({ id: 'ES-CT-RF' }, state))).toEqual(['bulletin-line'])
+    expect(ids(drawn({ id: 'ES-CT-RF' }, state))).toEqual(['ubac-bulletin-line'])
+  })
+
+  it('stays under an open line', () => {
+    const order = ['slope', ...ids(layers()), 'water-name']
+    expect(trackBeforeId(order)).toBe('water-name')
   })
 
   it('adds the chequered mark to level 5 only', () => {
-    expect(ids(drawn({ id: 'FR-66' }))).toContain('bulletin-very-high')
-    expect(ids(drawn({ id: 'AD-01' }))).not.toContain('bulletin-very-high')
+    expect(ids(drawn({ id: 'FR-66' }))).toContain('ubac-bulletin-very-high')
+    expect(ids(drawn({ id: 'AD-01' }))).not.toContain('ubac-bulletin-very-high')
   })
 
   it('draws only the shape in force on the day', () => {
@@ -83,14 +92,14 @@ describe('bulletin layers', () => {
 
   it('does not paint ground twice: a second service is only there to be tapped', () => {
     for (const id of ['IT-MeteoMont-06-1', 'IT-25-SO-LI']) {
-      expect(ids(drawn({ id }))).toEqual(['bulletin-other'])
+      expect(ids(drawn({ id }))).toEqual(['ubac-bulletin-other'])
     }
     expect(layers()[0]?.paint).toEqual({ 'fill-opacity': 0 })
     // METEOMONT alone covers the Apennines.
-    expect(ids(drawn({ id: 'IT-MeteoMont-09-1' }))).toContain('bulletin-none')
+    expect(ids(drawn({ id: 'IT-MeteoMont-09-1' }))).toContain('ubac-bulletin-none')
   })
 
-  it('is the only code that uses the danger colours, with the legend and card', () => {
+  it('is the only code that uses the danger colours, with the style of the legend and card', () => {
     const roots = ['../..', '../../../../apps/web/src'].map((p) =>
       fileURLToPath(new URL(p, import.meta.url)),
     )
@@ -100,7 +109,7 @@ describe('bulletin layers', () => {
         .filter((f) => /\bperill\b|--ubac-perill/.test(readFileSync(`${root}/${f}`, 'utf8')))
         .map((f) => f.replaceAll('\\', '/').split('/').at(-1)),
     )
-    expect(users.sort()).toEqual(['AvalancheScale.tsx', 'app.css', 'layers.ts'])
+    expect(users.sort()).toEqual(['app.css', 'layers.ts'])
   })
 })
 
@@ -114,6 +123,8 @@ describe('bulletin day and files', () => {
 
   it('names the service of each region, and leaves the Swiss file alone', () => {
     expect(serviceOf('ES-CT-L-01')).toBe('ES-CT-L')
+    // Checked against both services' own files on 22 December 2026.
+    expect(serviceOf('ES-CT-L-04')).toBe('ES-CT')
     expect(serviceOf('ES-CT-RF')).toBe('ES-CT')
     expect(serviceOf('IT-32-BZ-01-01')).toBe('IT-32-BZ')
     expect(serviceOf('AT-07-14-02')).toBe('AT-07')

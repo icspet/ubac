@@ -3,6 +3,7 @@ import type { Map as MapLibreMap } from 'maplibre-gl'
 import { type ComponentType, useCallback, useEffect, useState } from 'react'
 import { MapView } from './map/MapView'
 import type { OpenedTrack, ReadFailure } from './track/trackCode'
+import { AvalancheView } from './ui/AvalancheView'
 import { Brand } from './ui/Brand'
 import { Compass } from './ui/Compass'
 import { ElevationLegend } from './ui/ElevationLegend'
@@ -21,6 +22,7 @@ const legends: Record<MapViewId, ComponentType<{ map: MapLibreMap | null }>> = {
   relief: ReliefLegend,
   slope: SlopeLegend,
   elevation: ElevationLegend,
+  avalanche: AvalancheView,
 }
 
 export function App() {
@@ -49,7 +51,8 @@ export function App() {
   return (
     <main className="app" data-theme="dark">
       <MapView view={mapView} onMap={setMap} />
-      <PointReadout map={map} />
+      {/* A slope figure next to a danger level would read as one forecast (spec 007, FR-001). */}
+      {mapView !== 'avalanche' && <PointReadout map={map} />}
       <header className="chrome chrome--top">
         <Brand />
         <MapViewPicker value={mapView} onChange={setMapView} />

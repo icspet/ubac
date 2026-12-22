@@ -17,10 +17,19 @@ Els butlletins porten permís de lectura des d'un navegador (CORS). Un dia sense
 1. **Pintar** amb el resum de perills: la clau sense sufix (`ES-CT-RF`) és el màxim del dia. Les claus `:high`, `:low`, `:am` i `:pm` donen el detall quan el butlletí no es pot llegir.
 2. **No pintar per altitud ara.** Les formes separades per altitud tenen una cota fixa per zona, i el butlletí la canvia cada dia. Pintar-les faria veure un perill més baix on no toca.
 3. **Fitxa**: en tocar una zona es demana el fitxer del seu servei. El de Suïssa és massa gran per llegir-lo al fil principal; per a Suïssa, la fitxa mostra el grau i l'enllaç, i el detall queda per després.
-4. **Unió** per `feature-state` amb l'identificador de la zona. Una zona que no surt al resum és «No bulletin».
+4. **Unió** amb una expressió `match` sobre l'identificador de la zona (no `feature-state`, perquè el número és text d'una capa de símbols i no en pot llegir). Una zona que no surt al resum és «No bulletin».
 5. **Lector pur** a `packages/map-engine/src/bulletin/`: valida cada valor contra les llistes oficials i descarta el que no hi és.
 6. **Dibuix**: farciment per sota dels noms, vora i número. Opacitat triada mirant captures, amb els colors encara reconeixibles.
 7. **Dia**: el de `Europe/Paris`. «Tomorrow» només surt quan el fitxer existeix.
 8. **Tests** amb un dia gravat i retallat, mai amb la xarxa. Cap text llarg dels butlletins al repositori, que és públic.
 
 **Constitució**: revisió d'Opus, perquè són dades d'allaus. Cap dependència ni cost nou. La petició a tercers surt d'aquesta spec (VI). Es desfà traient l'entrada del selector.
+
+## Decisions preses en construir
+
+- **Dos serveis sobre el mateix terreny.** METEOMONT (als Alps i les Marques) i Livigno (ALPSOLUT) publiquen zones que se sobreposen amb les d'un servei regional. Es pinta el servei regional, i la fitxa diu el grau de l'altre. Pendent de decisió de l'Alex.
+- **Fitxa sense lectura de punt.** En la vista d'allaus, tocar el mapa obre la zona i no l'altitud i el pendent del punt (FR-001).
+- **Noms de les zones.** Surten de `micro-regions_names/en.json` d'eaws-regions (CC0), copiat al repositori i carregat només quan s'obre una fitxa.
+- **Noms i pàgines dels serveis.** Copiats de la capa `outline` de les mateixes formes.
+- **Una fila il·legible** d'un butlletí amaga totes les files d'aquella llista, i la fitxa envia al butlletí oficial.
+
