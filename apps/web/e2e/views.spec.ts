@@ -151,6 +151,7 @@ test.describe('view picker', () => {
   test('list matches the visual baseline', async ({ page }) => {
     await page.route('https://download.mapterhorn.com/planet.pmtiles', (route) => route.abort())
     await open(page)
+    await expect(page.locator('.maplibregl-ctrl-attrib-inner')).toBeHidden({ timeout: 30_000 })
     await viewPicker(page).click()
     await expect(page).toHaveScreenshot('view-list.png', { stylePath: screenshotCss })
   })

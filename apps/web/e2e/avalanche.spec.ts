@@ -284,6 +284,9 @@ test.describe('avalanche view', () => {
       await page.setViewportSize({ width, height })
       await mockBulletin(page)
       await openAvalanche(page)
+      // The credit folds a few seconds after the map loads: measure the lasting state. Open, it is
+      // checked against the legend in credit.spec.ts.
+      await expect(page.locator('.maplibregl-ctrl-attrib-inner')).toBeHidden({ timeout: 30_000 })
       if (line) {
         await page.locator('input[type=file]').setInputFiles({
           name: 'line.gpx',
@@ -343,6 +346,7 @@ test.describe('avalanche view', () => {
     const settled = () =>
       page.waitForFunction(() => window.__ubacMap?.loaded(), undefined, { timeout: 60_000 })
     await settled()
+    await expect(page.locator('.maplibregl-ctrl-attrib-inner')).toBeHidden({ timeout: 30_000 })
     await expect(page).toHaveScreenshot('avalanche.png', { stylePath: screenshotCss })
     await tapRegion(page, 'ES-CT-RF')
     await expect(card(page)).toContainText('Valid until')
