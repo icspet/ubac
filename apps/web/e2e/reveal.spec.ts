@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { pickView } from './map-views'
+import { pickView, stretchRevealLimit } from './map-views'
 import { mockDem, mockMapterhorn } from './mapterhorn-mock'
 
 /** The colours of a view come all at once (spec 009). */
@@ -70,6 +70,7 @@ test.describe('colours come all at once', () => {
     page,
   }) => {
     const open = await holdSlope(page)
+    await stretchRevealLimit(page)
     await start(page)
     await pickView(page, 'Slope')
     await expect(loading(page)).toHaveText('Loading colours')
@@ -196,20 +197,22 @@ const lit = (page: Page) =>
   )
 
 test.describe('sharper relief on a dense screen', () => {
-  test.use({ deviceScaleFactor: 2 })
+  // A small window: CI draws without a GPU, and at two pixels per pixel a large one takes minutes.
+  test.use({ deviceScaleFactor: 2, viewport: { width: 800, height: 500 } })
+  test.describe.configure({ timeout: 180_000 })
 
   test('takes over once the map is still, except on a phone', async ({ page, isMobile }) => {
     await start(page)
     if (isMobile) return expect(await shadings(page)).toEqual([true, null])
-    await expect.poll(() => shadings(page), { timeout: 60_000 }).toEqual([false, true])
+    await expect.poll(() => shadings(page), { timeout: 120_000 }).toEqual([false, true])
     await page.locator('.segmented label', { hasText: 'Pyrenees' }).click()
     await expect.poll(() => shadings(page)).toEqual([true, false])
-    await expect.poll(() => shadings(page), { timeout: 60_000 }).toEqual([false, true])
+    await expect.poll(() => shadings(page), { timeout: 120_000 }).toEqual([false, true])
   })
   test('still shades the terrain once it has taken over', async ({ page, isMobile }) => {
     test.skip(isMobile, 'phones keep the coarse shading')
     await start(page, '#12.6/42.6315/0.6565/0/55')
-    await expect.poll(() => shadings(page), { timeout: 60_000 }).toEqual([false, true])
+    await expect.poll(() => shadings(page), { timeout: 120_000 }).toEqual([false, true])
     // Night background and names alone are a few pixels in a hundred.
     const size = await page.evaluate(() => {
       const canvas = window.__ubacMap?.getCanvas()

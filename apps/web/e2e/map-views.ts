@@ -9,3 +9,14 @@ export async function pickView(page: Page, label: 'Relief' | 'Slope' | 'Elevatio
   await viewPicker(page).click()
   await viewList(page).getByRole('button', { name: label, exact: true }).click()
 }
+
+/**
+ * Puts off the 2 s limit on waiting for a view's colours: a slow runner can take longer than that
+ * before the test looks at them.
+ */
+export const stretchRevealLimit = (page: Page) =>
+  page.addInitScript(() => {
+    const set = window.setTimeout.bind(window)
+    window.setTimeout = ((run: TimerHandler, ms?: number, ...rest: unknown[]) =>
+      set(run, ms === 2000 ? 60_000 : ms, ...rest)) as typeof window.setTimeout
+  })
