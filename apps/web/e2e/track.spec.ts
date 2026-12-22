@@ -433,6 +433,10 @@ test.describe('open a GPX', () => {
       }
       const b = await box(openButton(page))
       expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(48)
+      // What went wrong with another file does not hide the note either.
+      await choose(page, file(''))
+      await expect(alert(page)).toContainText(NOT_GPX)
+      expect(overlaps(await box(alert(page)), await box(panel(page)))).toBe(false)
     }
   })
 

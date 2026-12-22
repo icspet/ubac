@@ -93,7 +93,6 @@ export function cameraForTrack(
   }
   const elevation = fitElevation(samples)
   // Pixels of height, as drawn, for each metre of elevation at a zoom of 0.
-  const x = ((u0 + u1) / 2) * cos - ((v0 + v1) / 2) * sin
   const y = ((u0 + u1) / 2) * sin + ((v0 + v1) / 2) * cos
   const latitude = Math.atan(Math.sinh(Math.PI * (1 - 2 * y)))
   const perMetre = (TILE_SIZE * TERRAIN_EXAGGERATION) / (EARTH_CIRCUMFERENCE * Math.cos(latitude))

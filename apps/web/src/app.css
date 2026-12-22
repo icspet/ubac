@@ -886,13 +886,6 @@ body {
   cursor: pointer;
 }
 
-.open-track:focus-visible,
-.track-panel__remove:focus-visible,
-.track-message__dismiss:focus-visible {
-  outline: 2px solid var(--ubac-blau-400);
-  outline-offset: 2px;
-}
-
 /* Below a wide screen the row has no room for the verb beside the compass. */
 @media (max-width: 960px) {
   .open-track {
@@ -949,12 +942,6 @@ body {
   cursor: pointer;
 }
 
-.track-panel__remove:hover,
-.track-message__dismiss:hover {
-  background: var(--ubac-grafit-700);
-  color: var(--ubac-neu);
-}
-
 /* Always shown while a line is open (constitution I). */
 .track-panel__note {
   margin: 0;
@@ -1009,6 +996,19 @@ body {
   color: var(--ubac-grafit-200);
   font: 700 15px / 1 var(--ubac-font-sans);
   cursor: pointer;
+}
+
+.open-track:focus-visible,
+.track-panel__remove:focus-visible,
+.track-message__dismiss:focus-visible {
+  outline: 2px solid var(--ubac-blau-400);
+  outline-offset: 2px;
+}
+
+.track-panel__remove:hover,
+.track-message__dismiss:hover {
+  background: var(--ubac-grafit-700);
+  color: var(--ubac-neu);
 }
 
 /* On a phone the panel spans the screen under the compass, and the credit and the message sit
