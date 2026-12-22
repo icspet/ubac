@@ -59,6 +59,9 @@ async function build(id: number, trim: Trim) {
   running?.abort()
   const abort = new AbortController()
   running = abort
+  // A newer line may already be waiting: it cancels this one before any work.
+  await new Promise((resolve) => setTimeout(resolve))
+  if (abort.signal.aborted) return
   // The bytes kept may be what could not be decoded.
   if (failed) kept.clear()
   // What failed stays said until it is read.

@@ -41,13 +41,17 @@ export function useLineProfile(lines: TrackLines, trim: Trim) {
       event.preventDefault()
       setState({ ...EMPTY, broken: true })
     }
-    next.postMessage({ lines } satisfies ProfileRequest)
     worker.current = next
     return () => {
       next.terminate()
       worker.current = null
       setState(EMPTY)
     }
+  }, [])
+
+  // One worker for the panel's life, so a line being drawn keeps the terrain already read.
+  useEffect(() => {
+    worker.current?.postMessage({ lines } satisfies ProfileRequest)
   }, [lines])
 
   // `lines` and `attempt` are asked again for, not read.

@@ -1,6 +1,7 @@
 /** Everything about an open line, loaded with the first file and not before. */
 import type { GpxErrorReason, TrackLines } from '@ubac/map-engine/track'
 
+export { DrawnLine } from './DrawnLine'
 export { TrackPanel } from './TrackPanel'
 
 export interface OpenedTrack {

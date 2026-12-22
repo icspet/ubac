@@ -14,6 +14,8 @@ function levelsOf(summary: Summary): ReadonlyMap<string, DangerLevel> {
   return paintedLevels(summary.regions)
 }
 
+const ignore = () => {}
+
 const EXPIRING = "Today's bulletins may have expired."
 
 /** `late`: today is on the map in the afternoon, when what is painted may no longer be valid. */
@@ -32,8 +34,14 @@ function message(summary: Summary, levels: number, late: boolean, hasTomorrow: b
   }
 }
 
+interface Props {
+  map: MapLibreMap | null
+  /** While a line is drawn a tap adds a point, so it opens no region. */
+  drawing?: boolean
+}
+
 /** The legend and the card of the avalanche view. Nothing is asked for while it is not mounted. */
-export function AvalancheView({ map }: { map: MapLibreMap | null }) {
+export function AvalancheView({ map, drawing = false }: Props) {
   const { now, asked, today, tomorrow, todaySummary, tomorrowSummary } = useSummaries()
   // The day itself, not "tomorrow": after midnight the same day stays on the map.
   const [picked, pick] = useState<string>()
@@ -47,8 +55,12 @@ export function AvalancheView({ map }: { map: MapLibreMap | null }) {
   const { shapesFailed } = useBulletinMap(
     map,
     { day, levels, loading: summary.status === 'loading' },
-    setTapped,
+    drawing ? ignore : setTapped,
   )
+
+  useEffect(() => {
+    if (drawing) setTapped(null)
+  }, [drawing])
 
   const close = useCallback(() => {
     setTapped(null)

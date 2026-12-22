@@ -11,5 +11,7 @@
 
    El panell va a la dreta a l'escriptori i als mòbils apaïsats, i a dalt als mòbils drets, on els gràfics i el retall comencen plegats (botó «Charts and trim»).
 7. **Una lectura nova cancel·la l'anterior** mentre es mou un punt.
+8. **La línia dibuixada** viu a l'estat de `DrawnLine` (dins el tros que es carrega amb el panell) i fa servir el panell del GPX, sense enquadrament ni retall: per escurçar-la es mouen o es desfan punts. En sortir del mode amb un sol punt, es descarta. Obrir un GPX la substitueix sense preguntar.
+9. **Mòbil mentre es dibuixa.** El panell no mostra el títol ni la creu (hi ha «Clear» i «Done») i les xifres van en una fila. Amb el mòbil dret, a més, s'amaguen la brúixola i la llegenda d'altitud, perquè quedi mapa on tocar; les llegendes de pendent i d'allaus es queden. A la fila de dalt, per sota de 400 px el selector de vista perd la mostra de color.
 
 **Constitució**: revisió d'Opus, perquè ensenya pendent. Cap dada ni dependència nova. Es desfà revertint la PR.

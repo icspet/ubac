@@ -11,7 +11,7 @@ import { at, mockSlopedDem } from './sloped-dem'
 
 const screenshotCss = fileURLToPath(new URL('./screenshot.css', import.meta.url))
 const AVALANCHE = 'Terrain above and beside the line can avalanche too.'
-const SKETCH = 'A drawn line is your own sketch. Nobody has checked it on the ground.'
+const SKETCH = 'A sketch, not checked on the ground.'
 const GPX_NOTE = 'A recorded track says where someone went'
 const FORBIDDEN =
   /\bsafe|segur|sense risc|risk.free|recommend|\beasy\b|good conditions|max(imum)? slope/i
@@ -38,12 +38,17 @@ async function start(page: Page, url = VIEW) {
   await ready(page, url)
   await draw(page).click()
   await expect(panel(page)).toBeVisible()
+  await terrainLoaded(page)
 }
+
+/** A tap on terrain still loading lands somewhere else once it is there. */
+const terrainLoaded = (page: Page) =>
+  page.waitForFunction(() => window.__ubacMap?.areTilesLoaded() && !window.__ubacMap.isMoving())
 
 /** Places on the map clear of the panel and the legend, zigzagging left to right. */
 function spots(page: Page, count: number) {
   const { width } = page.viewportSize() ?? { width: 0 }
-  const [left, top, across, down] = width > 720 ? [420, 280, 480, 260] : [50, 500, width - 110, 80]
+  const [left, top, across, down] = width > 720 ? [420, 280, 480, 260] : [50, 420, width - 110, 50]
   return Array.from({ length: count }, (_, i) => ({
     x: left + (across * i) / Math.max(1, count - 1),
     y: top + (i % 2) * down,
@@ -96,7 +101,7 @@ async function drag(
 async function middle(locator: Locator) {
   const box = await locator.boundingBox()
   if (!box) throw new Error('element has no box')
-  return { x: box.x + box.width / 2, y: box.y + box.height / 2, ...box }
+  return { ...box, x: box.x + box.width / 2, y: box.y + box.height / 2 }
 }
 
 /** The points of the line on the map. */
@@ -196,6 +201,21 @@ test.describe('draw a line', () => {
     await expect.poll(() => metres(page)).toBe(whole)
   })
 
+  test('a drag let go over the panel ends there', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'a finger keeps its drag wherever it lifts')
+    await start(page)
+    await addPoints(page, isMobile, 2)
+    const handle = await middle(handles(page).nth(1))
+    const over = await middle(panel(page))
+    await drag(page, isMobile, handle, over)
+    const line = await onMap(page)
+    await page.mouse.move(handle.x, handle.y, { steps: 5 })
+    expect(await onMap(page)).toEqual(line)
+    await button(page, 'Undo').click()
+    await expect.poll(async () => (await onMap(page))[1]).not.toEqual(line[1])
+    await expect(handles(page)).toHaveCount(2)
+  })
+
   test('undoes, clears, takes the clear back and leaves', async ({ page, isMobile }) => {
     await start(page)
     await expect(button(page, 'Undo')).toBeDisabled()
@@ -223,6 +243,8 @@ test.describe('draw a line', () => {
     await draw(page).click()
     await expect(readout(page)).toHaveCount(0)
     await expect(handles(page)).toHaveCount(2)
+    // A phone drops the panel's title while drawing, and the X with it.
+    if (isMobile) await button(page, 'Done').click()
     await panel(page).getByRole('button', { name: 'Remove line' }).click()
     await expect(panel(page)).toBeHidden()
     await expect(draw(page)).toBeFocused()
@@ -412,26 +434,33 @@ test.describe('draw a line', () => {
     await expect(handles(page)).toHaveCount(3)
     await showCharts(page)
     await expect.poll(() => metres(page)).toBeGreaterThan(isMobile ? 3000 : 5000)
-    const whole = await metres(page)
+    const whole = await figure(page, 'Distance').innerText()
+    const third = (await onMap(page))[2]
+    if (!third) throw new Error('no third point')
     await button(page, 'Undo').click()
-    await expect.poll(() => metres(page)).toBeLessThan(whole)
-    const shorter = await figure(page, 'Distance').innerText()
-    // From the point to the figures and both charts of the new line.
-    const took = await page.evaluate((shorter) => {
-      const distance = () => document.querySelector('.profile__figure dd')?.textContent
-      return new Promise<number>((resolve) => {
-        const from = performance.now()
-        new MutationObserver((_, observer) => {
-          if (distance() === shorter) return
-          observer.disconnect()
-          requestAnimationFrame(() => resolve(performance.now() - from))
-        }).observe(document.body, { subtree: true, childList: true, characterData: true })
-        const undo = [...document.querySelectorAll('button')].find((b) => b.textContent === 'Clear')
-        undo?.click()
-        const back = [...document.querySelectorAll('button')].find((b) => b.textContent === 'Undo')
-        setTimeout(() => back?.click())
-      })
-    }, shorter)
+    await expect(figure(page, 'Distance')).not.toHaveText(whole)
+    // From the point to the figures and both charts of the longer line: one render has them all.
+    const took = await page.evaluate(
+      ([point, whole]) => {
+        const [lng, lat] = point
+        return new Promise<number>((resolve) => {
+          const from = performance.now()
+          new MutationObserver((_, observer) => {
+            if (document.querySelector('.profile__figure dd')?.textContent !== whole) return
+            observer.disconnect()
+            requestAnimationFrame(() => resolve(performance.now() - from))
+          }).observe(document.body, { subtree: true, childList: true, characterData: true })
+          const map = window.__ubacMap
+          if (!map) throw new Error('map is not exposed')
+          map.fire('click', {
+            lngLat: { lng, lat },
+            point: map.project([lng, lat]),
+            originalEvent: new MouseEvent('click'),
+          })
+        })
+      },
+      [third, whole] as const,
+    )
     expect(took).toBeLessThan(isMobile ? 2000 : 1000)
   })
 
@@ -492,8 +521,12 @@ test.describe('draw a line', () => {
     test(`covers no control at ${width}x${height} while drawing`, async ({ page, isMobile }) => {
       test.skip(isMobile !== width < 1440, 'one project for each layout')
       await page.setViewportSize({ width, height })
+      await mockBulletin(page)
       await start(page)
-      for (const name of ['Add centre', 'Undo', 'Clear', 'Done', 'Remove line']) {
+      await addPoints(page, isMobile, 2)
+      const phone = width < 721
+      const names = ['Add centre', 'Undo', 'Clear', 'Done', ...(phone ? [] : ['Remove line'])]
+      for (const name of names) {
         const box = await middle(panel(page).getByRole('button', { name, exact: true }))
         expect(Math.min(box.width, box.height), name).toBeGreaterThanOrEqual(48)
       }
@@ -506,20 +539,23 @@ test.describe('draw a line', () => {
         '.draw-line',
         '.open-track',
         width > 720 ? '.search__field' : '.search__open',
-        '.compass',
+        ...(phone ? [] : ['.compass']),
         '.segmented',
         '.maplibregl-ctrl-attrib',
         '.legend',
         '.track-panel',
       ]
-      const clear = async () => {
+      const clear = async (shown: string[]) => {
         const boxes = await Promise.all(
-          controls.map(async (selector) => ({
+          shown.map(async (selector) => ({
             selector,
             ...(await middle(page.locator(selector))),
           })),
         )
         for (const [i, a] of boxes.entries()) {
+          // The whole row is on the screen.
+          expect(a.x + a.width / 2, a.selector).toBeLessThanOrEqual(width)
+          expect(a.x - a.width / 2, a.selector).toBeGreaterThanOrEqual(0)
           for (const b of boxes.slice(i + 1)) {
             const covered =
               a.x - a.width / 2 < b.x + b.width / 2 &&
@@ -530,18 +566,24 @@ test.describe('draw a line', () => {
           }
         }
       }
-      for (const view of ['Relief', 'Slope', 'Elevation'] as const) {
+      for (const view of ['Relief', 'Slope', 'Elevation', 'Avalanche'] as const) {
         await pickView(page, view)
         await expect(page.locator('.maplibregl-ctrl-attrib-inner')).toBeHidden()
-        await expect(clear).toPass({ timeout: 15_000 })
+        // The elevation legend says nothing about safety: it waits on a phone held upright.
+        const shown = controls.filter((c) => c !== '.legend' || !(phone && view === 'Elevation'))
+        await expect(() => clear(shown)).toPass({ timeout: 15_000 })
         await expect(panel(page).getByText(AVALANCHE)).toBeInViewport({ ratio: 1 })
         await expect(panel(page).getByText(SKETCH)).toBeInViewport({ ratio: 1 })
         await expect(button(page, 'Done')).toBeInViewport({ ratio: 1 })
         // Map left to draw on, under the panel and over the legend.
-        if (width < 721) {
+        if (phone) {
           const above = await middle(page.locator('.track-panel'))
-          const below = await middle(page.locator('.legend'))
-          expect(below.y - below.height / 2 - (above.y + above.height / 2)).toBeGreaterThan(96)
+          const below = await middle(
+            page.locator(view === 'Elevation' ? '.chrome--bottom .segmented' : '.legend'),
+          )
+          expect(below.y - below.height / 2 - (above.y + above.height / 2), view).toBeGreaterThan(
+            96,
+          )
         }
       }
     })
