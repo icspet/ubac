@@ -9,3 +9,12 @@ export {
   type TrackPosition,
 } from './track-layer'
 export { trimLines } from './trim'
+export {
+  addPoint,
+  clear,
+  type Drawing,
+  drawnLines,
+  EMPTY_DRAWING,
+  movePoint,
+  undo,
+} from './draw'
