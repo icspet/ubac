@@ -532,6 +532,7 @@ describe('finest tile for the relief (spec 005, FR-001 and FR-002)', () => {
     const got = await source.getReliefData(tile)
     expect(got).toMatchObject({ data: bytes(12), dataZoom: 12, failure: down })
     const calls = regional.headerCalls
+    expect(calls).toBe(1)
     await source.getReliefData(tile)
     expect(regional.headerCalls).toBeGreaterThan(calls)
   })

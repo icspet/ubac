@@ -19,6 +19,8 @@ export interface ResamplePort<Out, In> {
   postMessage: (message: Out, options?: { transfer: ArrayBuffer[] }) => void
   onmessage: ((event: { data: In }) => void) | null
   onerror: ((event: { message?: string }) => void) | null
+  /** Only the page's end has it. */
+  terminate?: () => void
 }
 
 export interface ResampleDeps {
@@ -85,6 +87,7 @@ export function resampleClient(
     }
     port.onerror = (event) => {
       worker = undefined
+      port.terminate?.()
       const error = new Error(`The elevation worker failed: ${event.message ?? 'no message'}`)
       for (const request of waiting.values()) request.reject(error)
       waiting.clear()

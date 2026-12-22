@@ -76,6 +76,7 @@ describe('resampling in a worker', () => {
         onmessage: null,
         onerror: null,
         postMessage: () => {},
+        terminate: vi.fn(),
       }
       workers.push(port)
       return port
@@ -84,6 +85,7 @@ describe('resampling in a worker', () => {
     const first = resample(new ArrayBuffer(4), window, signal)
     workers[0]?.onerror?.({ message: 'cannot load' })
     await expect(first).rejects.toThrow('cannot load')
+    expect(workers[0]?.terminate).toHaveBeenCalledOnce()
     resample(new ArrayBuffer(4), window, signal).catch(() => {})
     expect(workers).toHaveLength(2)
   })

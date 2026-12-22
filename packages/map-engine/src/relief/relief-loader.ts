@@ -24,7 +24,8 @@ function tileOf(url: string): TileId {
 
 /**
  * For `shareTiles`: only resampled tiles are worth keeping there (the ones that pass through are
- * kept where the archives are read), and never one that stands in for a failed read.
+ * kept where the archives are read), and never one that stands in for a failed read. MapLibre holds
+ * that one as loaded, so the finest data is asked for again only once the tile leaves its cache.
  */
 export function reliefLoader({ dem, resample, log }: ReliefLoaderDeps): TileLoader {
   return async (url, signal) => {

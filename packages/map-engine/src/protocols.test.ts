@@ -102,7 +102,9 @@ describe('the protocols', () => {
       vi.fn(async () => new Response(new Uint8Array(32 * 1024), { status: 206 })),
     )
     try {
-      const { openRelief } = await import('./protocols')
+      const { browserPointReader, openRelief } = await import('./protocols')
+      // As the app does: the readout's module asks for its reader before the address is known.
+      browserPointReader()
       openRelief('https://copy.test/dem/')
       const action = await handler('ubac-relief')
       await action(tile(relief), new AbortController())

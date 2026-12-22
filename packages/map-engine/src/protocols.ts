@@ -203,6 +203,11 @@ function demSource() {
  * The app's point readout: elevation and slope at a point from the z13 DEM, through the reads the
  * relief shares. See `createPointReader`.
  */
-export function browserPointReader() {
-  return createPointReader({ dem: demSource(), decodeImage })
+export function browserPointReader(): ReturnType<typeof createPointReader> {
+  let read: ReturnType<typeof createPointReader> | undefined
+  // Made on the first read: a module that asks for a reader runs before `openRelief`.
+  return (...point) => {
+    read ??= createPointReader({ dem: demSource(), decodeImage })
+    return read(...point)
+  }
 }

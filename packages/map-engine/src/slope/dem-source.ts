@@ -233,27 +233,38 @@ export function createDemSource(deps: DemSourceDeps) {
     }
   }
 
-  async function regionalTile(
-    tile: TileId,
-    signal?: AbortSignal,
-  ): Promise<ArrayBuffer | undefined> {
+  /** The regional archive over a tile with its header read, or undefined when there is none. */
+  async function openRegional(tile: TileId, signal?: AbortSignal) {
     const region = regionOf(tile)
     const url = regionalUrl(region.x, region.y)
     if (absent.has(url)) return undefined
     const instance = archive(url)
     try {
-      try {
-        await instance.getHeader()
-      } catch (error) {
-        if (!isNotFound(error)) throw error
+      await instance.getHeader()
+      return { url, instance }
+    } catch (error) {
+      if (isNotFound(error)) {
         absent.add(url)
         drop(url, instance)
         return undefined
       }
-      return (await instance.getZxy(tile.z, tile.x, tile.y, signal))?.data
-    } catch (error) {
       signal?.throwIfAborted()
       drop(url, instance)
+      throw error
+    }
+  }
+
+  async function regionalTile(
+    tile: TileId,
+    signal?: AbortSignal,
+  ): Promise<ArrayBuffer | undefined> {
+    const region = await openRegional(tile, signal)
+    if (!region) return undefined
+    try {
+      return (await region.instance.getZxy(tile.z, tile.x, tile.y, signal))?.data
+    } catch (error) {
+      signal?.throwIfAborted()
+      drop(region.url, region.instance)
       throw error
     }
   }
@@ -294,7 +305,17 @@ export function createDemSource(deps: DemSourceDeps) {
     signal?: AbortSignal,
   ): Promise<ReliefData | undefined> {
     let failure: unknown
-    for (let z = tile.z; z > PLANET_MAX_ZOOM; z--) {
+    let regional = false
+    if (tile.z > PLANET_MAX_ZOOM) {
+      try {
+        // Every level is in the same archive: when it cannot be opened, none is asked for.
+        regional = (await openRegional(tile, signal)) !== undefined
+      } catch (error) {
+        signal?.throwIfAborted()
+        failure = error
+      }
+    }
+    for (let z = tile.z; regional && z > PLANET_MAX_ZOOM; z--) {
       const window = z === tile.z ? undefined : overscaleWindow(tile, z)
       try {
         const data = await regionalTile(window?.parent ?? tile, signal)
