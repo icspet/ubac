@@ -186,9 +186,9 @@ export function DrawnLine({ map, drawing, onDone, onRemove, onCount }: Props) {
       end = () => {}
       settle()
       for (const marker of markers) marker.remove()
-      showTrack(map, drawnLines(line.points), abort.signal).catch(() => {
-        if (!abort.signal.aborted) onFail()
-      })
+      // Not with the handles' signal: the state set above has React abort it before the line is
+      // written back.
+      showTrack(map, drawnLines(line.points), new AbortController().signal).catch(onFail)
       setPreview(null)
       setPlaced((n) => n + 1)
     }
