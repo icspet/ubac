@@ -35,7 +35,7 @@ Un esquiador s'acosta a una canal del Bec des Rosses i en veu els esperons, les 
 
 **Acceptance Scenarios**:
 
-1. **Given** un lloc amb dades fines, **When** m'acosto a zoom 15, **Then** l'ombrejat i la forma 3D llegeixen z15.
+1. **Given** un lloc amb dades fines, **When** m'acosto a zoom 15, **Then** l'ombrejat llegeix z15 i la forma 3D z13. MapLibre llegeix la forma dos nivells per sota del zoom del mapa: z14 a zoom 16 i z15 de zoom 17 en amunt.
 2. **Given** un lloc on les dades fines s'aturen abans, **When** m'hi acosto, **Then** el mapa mostra la millor dada que hi ha, sense forats, esglaons ni errors a la consola.
 3. **Given** una vista amb terreny fi al costat de terreny gruixut, **Then** no s'hi veu cap paret ni cap escletxa a la vora.
 4. **Given** una lectura que falla, **Then** el terreny es queda amb la dada més gruixuda i mai no surt pla.
@@ -96,7 +96,7 @@ Una esquiadora s'acosta a una pala i veu on passa de 35 a 40° amb una vora neta
 
 ### Measurable Outcomes
 
-- **SC-001** (detall): als tres llocs, a zoom 15, el relleu ve de z15. Es comprova amb les peticions i mirant les captures.
+- **SC-001** (detall): als tres llocs, a zoom 15, l'ombrejat ve de z15. Es comprova amb les tessel·les que carrega cada font i mirant les captures.
 - **SC-002** (coherència): en 1.000 punts repartits, i en tots els que cauen a menys de mig píxel d'una vora, el tram de la fitxa és el tram pintat de zoom 13 en amunt. Per sota, mai no és més alt.
 - **SC-003** (cares dretes): als tres llocs, no més d'un 8 % del que avui és de 45° o més baixa de tram, i cap punt a més d'un píxel de z13 d'una vora. La superfície de 45° o més canvia 0,5 punts o menys.
 - **SC-004** (precisió): SC-002 de la spec 001 dona el mateix resultat que abans. Es mesura al centre dels píxels, on interpolar no canvia res.

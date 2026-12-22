@@ -4,11 +4,11 @@
 
 ## Phase 1: User Story 1 - Relleu a z15 (P1), card #139
 
-- [ ] T001 [US1] Finest elevation tile, pure: for a tile from z13 to z15, read the regional archive, or climb to the finest parent that exists and resample its window; tell a missing tile (404 or absent) from a failed read; unit tests written first for each level missing, a missing archive, a 503, an abort and a window at each corner of the parent (`packages/map-engine/src/slope/dem-source.ts`)
-- [ ] T002 [US1] Tile worker: decode, resample and encode off the main thread, with cancellation and errors that keep their cause; bytes of tiles that exist pass through untouched; unit tests on the message contract (`packages/map-engine/src/`, `apps/web/src/map/worker.ts`)
-- [ ] T003 [US1] `ubac-relief://` protocol for terrain and hillshade up to z15, sharing reads between both and with the point readout, base URL from an env variable, the early read of the planet index kept; e2e on a mock archive that z15 is asked for where it exists, that a hole shows the parent, and that a 503 logs and keeps coarser relief (`packages/map-engine/src/protocols.ts`, `packages/map-engine/src/style.ts`, `apps/web/e2e/`)
-- [ ] T004 [US1] Look at it: captures of Aneto, Aiguille du Midi and Bec des Rosses at zoom 15 at 1440 and 390, plus two borders between a fine and a coarse source; fix seams if any show; visual baselines (`apps/web/e2e/`)
-- [ ] T005 [US1] Measure SC-001, SC-005, SC-006, SC-007 and SC-008 on two production builds in turns, choose the kept-tile size, and record them in `validation.md`; `pnpm perf --phone` steps ready for Alex (`specs/005-detall-de-prop/validation.md`)
+- [x] T001 [US1] Finest elevation tile, pure: for a tile from z13 to z15, read the regional archive, or climb to the finest parent that exists and resample its window; tell a missing tile (404 or absent) from a failed read; unit tests written first for each level missing, a missing archive, a 503, an abort and a window at each corner of the parent (`packages/map-engine/src/slope/dem-source.ts`)
+- [x] T002 [US1] Tile worker: decode, resample and encode off the main thread, with cancellation and errors that keep their cause; bytes of tiles that exist pass through untouched; unit tests on the message contract (`packages/map-engine/src/`, `apps/web/src/map/worker.ts`)
+- [x] T003 [US1] `ubac-relief://` protocol for terrain and hillshade up to z15, sharing reads between both and with the point readout, base URL from an env variable, the early read of the planet index kept; e2e on a mock archive that z15 is asked for where it exists, that a hole shows the parent, and that a 503 logs and keeps coarser relief (`packages/map-engine/src/protocols.ts`, `packages/map-engine/src/style.ts`, `apps/web/e2e/`)
+- [x] T004 [US1] Look at it: captures of Aneto, Aiguille du Midi and Bec des Rosses at zoom 15 at 1440 and 390, plus two borders between a fine and a coarse source; fix seams if any show; visual baselines (`apps/web/e2e/`)
+- [x] T005 [US1] Measure SC-001, SC-005, SC-006, SC-007 and SC-008 on two production builds in turns, choose the kept-tile size, and record them in `validation.md`; `pnpm perf --phone` steps ready for Alex (`specs/005-detall-de-prop/validation.md`)
 
 ## Phase 2: User Story 2 - Pendent sense quadrats (P1), card #170
 

@@ -16,7 +16,7 @@ Dues PR independents. #139 fa que el relleu llegeixi z13 a z15 dels arxius regio
 
 ## Decisions tècniques
 
-1. **Relleu: un protocol propi.** `ubac-relief://{z}/{x}/{y}` llegeix el planeta fins a z12 i l'arxiu regional de z13 a z15. Les dues fonts del relleu l'usen i comparteixen lectures amb `shareTiles`. Quan la tessel·la existeix, els bytes passen sense descodificar.
+1. **Relleu: un protocol propi.** `ubac-relief://{z}/{x}/{y}` llegeix el planeta fins a z12 i l'arxiu regional de z13 a z15. Les dues fonts del relleu l'usen i comparteixen lectures amb `shareTiles`. Quan la tessel·la existeix, els bytes passen sense descodificar. La forma 3D de MapLibre llegeix dos nivells per sota del zoom del mapa i la seva malla té un vèrtex cada 14 m a zoom 15, així que de z15 només en viu l'ombrejat fins a zoom 17.
 2. **On falta dada fina** es puja al pare més fi que hi hagi (z14, z13 o z12) i se'n sobremostreja la part que toca, al worker. Avui `dem-source` només sap baixar fins al planeta. Un 404 vol dir que no hi ha dada; un 5xx o un error de xarxa és una fallada, es registra i no es desa.
 3. **Vores entre resolucions.** On una tessel·la fina toca una de sobremostrejada, les altituds poden no coincidir. Es mira amb captures a la frontera de dues fonts abans de decidir si cal suavitzar-ho.
 4. **Memòria.** Els 16 MB de tessel·les desades es van triar per a z12. Es torna a mesurar amb z15.
