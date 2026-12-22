@@ -18,6 +18,9 @@ design system.
 
 ## Working rules
 
+- Big blocks first, refinement later. Build the simplest version of a feature that Alex can use,
+  merge it and go on to the next block. Fine tuning, extra options and small measurements go to a
+  later card. This does not relax the constitution: safety copy, sources, tests and green CI stay.
 - Work is grouped in cards: one parent issue per outcome Alex can see (for example "Search box"),
   with the Spec Kit tasks as GitHub sub-issues. One card, one branch (`NNN-short-name`), one PR that
   says `Closes #card` and `Closes #sub` for each sub-issue, reviewable in about thirty minutes.

@@ -2,7 +2,7 @@
 
 **Feature Branch**: `003-filtre-terreny`
 **Created**: 2026-12-21
-**Status**: Aprovada per l'Alex el 2026-12-22. El pla espera la decisió del detall de prop (#139 i #170)
+**Status**: Aprovada per l'Alex el 2026-12-22. Amb pla i tasques
 **Input**: Targetes #156 («N a NE, 30 a 35 graus, per sobre de 2.200 m») i #174 (zones planes on un snowboard o uns esquís es quedarien parats). Petició de l'Alex: «vull que analitzis tot el que incorporava fatmap i que ho fem igual o millor». L'anàlisi és a `docs/product/fatmap.md`.
 
 ## Context
@@ -11,9 +11,7 @@ Avui Ubac pinta el pendent en quatre classes a partir de 30°. No diu cap a on m
 
 FATMAP tenia el filtre i dues coses en què podem ser millors: es perdia en obrir una altra capa, i pintava el resultat de verd, que es llegeix com un permís.
 
-**Què implica per a les dades.** Els arxius de pendent desen quatre classes a partir de 30° (spec 001, decisions 9 i 10), sense graus ni orientació. Per filtrar cal construir una vegada més els Pirineus i els Alps, amb l'orientació i el pendent més fi. L'altitud surt del relleu que el mapa ja baixa.
-
-**La mida és el risc principal.** A T014 (spec 001) es va mesurar un sol bloc, a l'Aneto: desar els graus en passos de 0,5° fa la tessel·la unes quatre vegades més gran que les quatre classes (152 KB contra 37), i això sense l'orientació. Els arxius d'avui fan de 10,7 a 343 MB i dos ja passen del límit de 200 MB (#158). Amb passos fins, la majoria passarien del límit. La primera tasca del pla és mesurar passos més gruixuts, i si cal partir els arxius en trossos més petits.
+**D'on surten les dades.** Els arxius de pendent desen quatre classes a partir de 30°, sense graus ni orientació. La spec 005 ja fa que el navegador llegeixi el relleu z13 i en calculi els graus de prop. El filtre fa servir aquests mateixos graus i en treu l'orientació, sense construir cap arxiu. Guardar-ho en arxius ocuparia uns 3,5 GB i passaria del límit de 200 MB als quatre més grans (mesura a #156, 2026-12-22). Es faria només si calcular-ho al navegador és més lent (decisió 4).
 
 ## User Scenarios & Testing _(mandatory)_
 
@@ -72,7 +70,7 @@ Un snowboarder mira la sortida d'una vall, activa les zones planes i veu els tra
 
 - **Terreny gairebé pla**: l'orientació no hi vol dir res i salta d'un costat a l'altre. Per sota d'un pendent mínim, un punt no té orientació i cap filtre d'orientació el marca.
 - **Nord**: el rang N va de 337,5° a 22,5° i passa pel zero.
-- **Vista allunyada**: un píxel cobreix molts trams amb orientacions diferents, i no es pot fer la mitjana. Vegeu la decisió 4.
+- **Vista allunyada**: el filtre no es pinta per sota de zoom 13. En una vista inclinada, el fons pot quedar sense filtre, i el mapa no pot fer creure que allà no hi ha terreny que el compleixi.
 - **Sostre del pendent**: si el rang arriba al màxim del control, inclou tot el que és més dret. Una paret de 60° no pot desaparèixer del filtre «45° o més».
 - **Llacs**: surten com a plans. A l'hivern poden estar glaçats o no, i la capa no ho sap.
 - **Glaceres**: un pla de glacera pot tenir esquerdes. No es pinta res que ho desmenteixi; les esquerdes són a #146.
@@ -107,12 +105,12 @@ Un snowboarder mira la sortida d'una vall, activa les zones planes i veu els tra
 
 #### Dades
 
-- **FR-013**: L'orientació i el pendent MUST calcular-se fora de línia, amb la mateixa construcció i la mateixa font que el pendent (spec 001, decisions 9 i 10). Els arxius d'avui continuen valent per a la capa de pendent.
+- **FR-013**: L'orientació i el pendent del filtre MUST sortir dels mateixos graus de z13 que pinten el pendent i que llegeix la fitxa, abans i després de #170, calculats fora del fil principal. La cobertura MUST continuar sortint dels arxius de pendent.
 
 ### Key Entities
 
 - **Filtre**: orientacions triades, rang de pendent, rang d'altitud.
-- **Arxiu de terreny de regió**: per a cada cel·la de z13, el pendent en passos més fins que avui i l'orientació, o «sense orientació» si és gairebé plana.
+- **Terreny de prop**: per a cada punt, els graus interpolats de z13 i l'orientació, o «sense orientació» si és gairebé pla.
 
 ## Success Criteria _(mandatory)_
 
@@ -122,9 +120,11 @@ Un snowboarder mira la sortida d'una vall, activa les zones planes i veu els tra
 - **SC-002** (orientació): contra una referència independent amb la mateixa finestra, l'error d'orientació és de 10° o menys en el 95 % dels punts amb 20° de pendent o més.
 - **SC-003** (temps): canviar el filtre amb la vista ja carregada es veu en 200 ms o menys a l'escriptori i 500 ms o menys en un iPhone 13.
 - **SC-004** (fil principal): cap tasca del filtre passa de 4 ms al fil principal (constitució V), i l'òrbita de prova no perd més d'un 10 % de fotogrames amb el filtre actiu.
-- **SC-005** (dades): cap arxiu passa de 200 MB, el límit que l'Alex ha posat als de pendent. Depèn de la decisió 2.
+- **SC-005** (dades): amb el pendent activat, posar el filtre no baixa cap dada nova de la mateixa vista.
 - **SC-006** (accessibilitat): tot el filtre es pot fer amb teclat i amb lector de pantalla, i axe no hi troba cap error.
 - **SC-007** (text): cap cadena nova conté les paraules prohibides de la constitució I; ho comprova un test.
+
+- **SC-008** (navegador o arxiu): en mòbil simulat i amb la mateixa vista, el temps des d'activar el filtre fins a veure'l sencer es compara amb llegir-lo d'un arxiu de prova amb les mateixes dades. Es mesura amb el pendent activat i sense: sense, el navegador ha de baixar el relleu (uns 104 KB per tessel·la, contra uns 50 de l'arxiu). Si en algun dels dos casos la mediana del navegador és més d'un 10 % més lenta, es guarden arxius.
 
 ## Fora d'abast
 
@@ -136,8 +136,8 @@ Un snowboarder mira la sortida d'una vall, activa les zones planes i veu els tra
 ## Decisions de l'Alex (2026-12-22)
 
 1. **Marca**: el terreny que compleix el filtre porta un vel de color fred al damunt. La resta no s'enfosqueix, perquè les pales dretes del voltant s'han de continuar veient. El to i la trama es trien amb una maqueta.
-2. **Pendent**: límits fixos a 5, 20, 25, 30, 35, 40, 45 i 50°. La mida dels arxius amb aquests passos encara no està mesurada.
+2. **Pendent**: límits fixos a 5, 20, 25, 30, 35, 40, 45 i 50°. Són límits on tothom pot entendre el que tria. Ja no depenen de la mida de cap arxiu.
 3. **Zones planes**: menys de 5°, com a punt de partida sense cap mesura que l'avali. Es fixa a l'app amb dos o tres llocs on l'Alex sap que es queda parat.
-4. **Zoom**: el filtre es veu des de z12. Més lluny, el mapa diu «Zoom in to see the filter». Es pot baixar si una mesura mostra que no enganya.
-5. **Ordre**: primer es decideix el detall de prop (#139 i #170) i després es construeixen les dades una sola vegada.
+4. **Zoom i càlcul** (canviada el 2026-12-22): el filtre es veu des de zoom 13. Més lluny, el mapa diu «Zoom in to see the filter». Es calcula al navegador. Si això és més lent que llegir-ho d'un arxiu, es guarden arxius (l'Alex: «si calcularho al navegador implicar mes lent, gyardem arxius»). SC-008 diu com es mesura. Baixar a zoom 12 es mira més endavant.
+5. **Ordre**: primer es decideix el detall de prop (#139 i #170) i després es construeixen les dades una sola vegada. Decidit el 2026-12-22: el detall de prop no reconstrueix cap arxiu (spec 005), i per tant el filtre no l'ha d'esperar. El pla ha de resoldre com coincideixen el filtre i el pendent interpolat de prop (FR-002).
 6. **Preu**: el filtre és gratuït.
