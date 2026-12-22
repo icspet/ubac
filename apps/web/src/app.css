@@ -494,7 +494,8 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
-  width: 360px;
+  /* Never past the compass in the middle of the row (#233): half the screen, less both margins. */
+  width: min(360px, calc(50vw - 48px));
   height: var(--ubac-touch);
   /* The 40 px buttons sit 3 px inside the 1 px border on every side, so their hover fills the end. */
   padding: 0 3px 0 14px;
@@ -911,25 +912,30 @@ body {
     width: calc(50vw - 48px);
   }
 
-  .legend--slope ~ .chrome--bottom,
-  .legend--elevation ~ .chrome--bottom {
+  .legend ~ .chrome--bottom {
     justify-content: flex-end;
   }
 
   /* Five rows under the top row: every label on one line, in a box no wider than the two columns. */
   .legend--elevation {
+    bottom: max(16px, env(safe-area-inset-bottom));
     width: min-content;
-    padding: 8px 10px;
+    padding: 6px 10px;
   }
 
   .legend--elevation .legend__title {
-    margin-bottom: 4px;
+    margin-bottom: 2px;
+  }
+
+  /* One paragraph: apart, the two notes take a line more, which reaches the compass at 320 px. */
+  .legend--elevation .legend__note {
+    display: inline;
   }
 
   .legend--elevation .legend__list {
     grid-template-columns: auto auto;
-    gap: 2px 8px;
-    margin-bottom: 4px;
+    gap: 0 8px;
+    margin-bottom: 2px;
   }
 
   .legend--elevation .legend__row {

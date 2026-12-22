@@ -17,7 +17,7 @@ export function ElevationLegend() {
         ))}
       </ul>
       {/* The high bands are close to white, and the hillshade is over them. */}
-      <p className="legend__note">{RELIEF_NOTE}</p>
+      <p className="legend__note">{RELIEF_NOTE}</p>{' '}
       <p className="legend__note">Elevation data: Mapterhorn.</p>
     </section>
   )
