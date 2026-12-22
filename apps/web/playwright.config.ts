@@ -8,6 +8,9 @@ const port = Number(process.env.UBAC_E2E_PORT ?? 4173)
 export default defineConfig({
   testDir: './e2e',
   forbidOnly: ci,
+  // CI shards by test instead of by file, which left one job with four times the work of another.
+  // Every test opens its own page, so none depends on another of its file.
+  fullyParallel: ci,
   // New baselines are written, not failed; the update-screenshots workflow commits them.
   updateSnapshots: 'missing',
   retries: ci ? 1 : 0,
