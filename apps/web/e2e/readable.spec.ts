@@ -60,6 +60,8 @@ test.describe('readable map', () => {
     const state = slope ? 'on' : 'off'
     test(`terrain with slope ${state} matches the visual baseline`, async ({ page }) => {
       await openTerrain(page, slope)
+      // The credit folds a few seconds after the map loads: picture the lasting state.
+      await expect(page.locator('.maplibregl-ctrl-attrib-inner')).toBeHidden({ timeout: 30_000 })
       await expect(page).toHaveScreenshot(`terrain-slope-${state}.png`, { timeout: 60_000 })
     })
   }
@@ -84,9 +86,9 @@ test.describe('readable map', () => {
         expect(overlap(box, b), `${JSON.stringify(box)} over ${JSON.stringify(b)}`).toBe(false)
       }
     }
-    // Starts as the button alone, and the text is one tap away.
+    // Folds to the button alone, and the text is one tap away.
     const text = attribution.locator('.maplibregl-ctrl-attrib-inner')
-    await expect(text).toBeHidden()
+    await expect(text).toBeHidden({ timeout: 30_000 })
     await expectClear()
     await attribution.locator('.maplibregl-ctrl-attrib-button').click()
     await expect(text).toBeVisible()

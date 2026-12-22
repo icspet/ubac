@@ -2,8 +2,15 @@ name: Update screenshots
 
 # Regenerates Playwright visual baselines on a branch and commits them.
 # Run it from the Actions tab on the PR branch after an intended UI change.
+# Name the tests that changed: redrawing every map picture is slow on a runner without a GPU, and
+# moves labels by a fraction of a pixel in pictures the change does not touch.
 on:
   workflow_dispatch:
+    inputs:
+      grep:
+        description: Which tests to regenerate (Playwright --grep, a regular expression)
+        default: visual baseline
+        required: true
 
 permissions:
   contents: write
@@ -21,7 +28,10 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @ubac/web exec playwright install --with-deps chromium
-      - run: pnpm --filter @ubac/web exec playwright test -g "visual baseline" --update-snapshots=all
+      # One at a time: two maps drawn at once in software can miss the 15 s limit for a picture.
+      - run: pnpm --filter @ubac/web exec playwright test -g "$GREP" --update-snapshots=all --workers=1
+        env:
+          GREP: ${{ inputs.grep }}
       # A baseline that fails to settle on CI rarely fails locally: keep the traces to see why.
       - if: failure()
         uses: actions/upload-artifact@v7
