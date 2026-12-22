@@ -30,13 +30,25 @@ test.beforeEach(async ({ page }) => {
   await mockMapterhorn(page)
 })
 
+/** The credit is empty until its sources load, and folds a few seconds after the map does. */
+async function creditFolded(page: Page, source: string) {
+  const text = page.locator('.maplibregl-ctrl-attrib-inner')
+  await expect(text).toContainText(source, { timeout: 30_000 })
+  await expect(text).toBeHidden({ timeout: 30_000 })
+}
+
 test.describe('view picker', () => {
   test('lists the views, says which is on, and swaps one for another', async ({ page }) => {
     await open(page)
     await expect(viewPicker(page)).toHaveAccessibleName('Map view: Relief')
     await expect(viewList(page)).toBeHidden()
     await viewPicker(page).click()
-    await expect(viewList(page).getByRole('button')).toHaveText(['Relief', 'Slope', 'Elevation'])
+    await expect(viewList(page).getByRole('button')).toHaveText([
+      'Relief',
+      'Slope',
+      'Elevation',
+      'Avalanche',
+    ])
     await expect(viewList(page).getByRole('button', { name: 'Relief' })).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -70,7 +82,7 @@ test.describe('view picker', () => {
     for (const width of [390, 360]) {
       await page.setViewportSize({ width, height: 780 })
       await open(page)
-      // The longest name of the three.
+      // The longest name of the four.
       await pickView(page, 'Elevation')
       await expect(page.getByRole('button', { name: 'Search' })).toBeInViewport({ ratio: 1 })
     }
@@ -148,6 +160,7 @@ test.describe('view picker', () => {
   test('list matches the visual baseline', async ({ page }) => {
     await page.route('https://download.mapterhorn.com/planet.pmtiles', (route) => route.abort())
     await open(page)
+    await creditFolded(page, 'OpenStreetMap')
     await viewPicker(page).click()
     await expect(page).toHaveScreenshot('view-list.png', { stylePath: screenshotCss })
   })

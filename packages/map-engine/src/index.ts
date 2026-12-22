@@ -1,3 +1,4 @@
+export * from './bulletin'
 export {
   type CameraState,
   type CameraTarget,

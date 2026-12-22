@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
+import { mockBulletin } from './bulletin-mock'
 import { pickView } from './map-views'
 import { mockDem, mockMapterhorn } from './mapterhorn-mock'
 
@@ -120,13 +121,14 @@ test.describe('map credit', () => {
     [667, 375],
     [844, 340],
   ] as const) {
-    for (const view of ['Slope', 'Elevation'] as const) {
+    for (const view of ['Slope', 'Elevation', 'Avalanche'] as const) {
       test(`open, it covers no control at ${width}x${height} in ${view}`, async ({
         page,
         isMobile,
       }) => {
         test.skip(!isMobile, 'phone layout')
         await page.setViewportSize({ width, height })
+        if (view === 'Avalanche') await mockBulletin(page)
         await open(page)
         await expect(text(page)).toBeHidden({ timeout: 60_000 })
         await pickView(page, view)
@@ -135,6 +137,7 @@ test.describe('map credit', () => {
         }
         await button(page).tap()
         await expect(text(page)).toBeVisible()
+        if (view === 'Avalanche') await expect(text(page)).toContainText('avalanche.report')
         const credit = await page.locator('.maplibregl-ctrl-attrib').boundingBox()
         if (!credit) throw new Error('the credit is not on screen')
         for (const selector of ['.legend', '.segmented', '.compass', '.chrome--top']) {

@@ -33,6 +33,13 @@
   --ubac-risc-35: #f29a2e;
   --ubac-risc-40: #e5482f;
   --ubac-risc-45: #9b3fb5;
+  /* EAWS danger scale: the avalanche view only, always with number and word */
+  --ubac-perill-1: #ccff66;
+  --ubac-perill-2: #ffff00;
+  --ubac-perill-3: #ff9900;
+  --ubac-perill-4: #ff0000;
+  --ubac-perill-5: #ff0000;
+  --ubac-perill-negre: #000000;
   /* Elevation bands, lowest first: cool colours only */
   --ubac-alt-0: var(--ubac-blau-950);
   --ubac-alt-1: var(--ubac-blau-900);

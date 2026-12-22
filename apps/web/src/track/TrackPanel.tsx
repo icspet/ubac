@@ -26,6 +26,8 @@ interface Props {
 
 /** Room between the line and the controls, for the relief and the marks at its ends. */
 const GAP = 32
+/** The least map beside the legend, or above it, that a line is framed in. */
+const BESIDE = 100
 /** The layout with the panel across the screen; matches the media queries in app.css. */
 const PORTRAIT = '(max-width: 720px) and (min-height: 501px)'
 /** Where the charts have room to be open from the start. */
@@ -46,12 +48,16 @@ function measureInset(panel: DOMRect, width: number, height: number): Inset {
       right: GAP,
     }
   }
-  const onLeft = panel.left < width / 2
+  // With hardly any map between the legend and the panel, the line goes above the legend.
+  const above =
+    legend !== undefined &&
+    panel.left - legend.right < BESIDE &&
+    legend.top - row > 2 * GAP + BESIDE
   return {
     top: row + GAP,
-    bottom: height - switcher + GAP,
-    left: Math.max(onLeft ? panel.right : 0, legend?.right ?? 0) + GAP,
-    right: (onLeft ? 0 : width - panel.left) + GAP,
+    bottom: height - (above ? Math.min(legend.top, switcher) : switcher) + GAP,
+    left: (above ? 0 : (legend?.right ?? 0)) + GAP,
+    right: width - panel.left + GAP,
   }
 }
 
@@ -75,9 +81,10 @@ export function TrackPanel({ map, track, onRemove, onFail }: Props) {
     const element = panel.current
     if (!element) return
     const { style } = document.documentElement
-    const observer = new ResizeObserver(() => {
-      style.setProperty('--track-panel-height', `${element.offsetHeight}px`)
-    })
+    const publish = () => style.setProperty('--track-panel-height', `${element.offsetHeight}px`)
+    // At once: the first framing of the line measures the legend, which depends on it.
+    publish()
+    const observer = new ResizeObserver(publish)
     observer.observe(element)
     return () => {
       observer.disconnect()

@@ -54,6 +54,21 @@ export const altitud = [
   grafit[50],
 ] as const
 
+/**
+ * The EAWS European avalanche danger scale, for the avalanche view only, always with the number
+ * and the word. Green for level 1 is the one exception to "no green" (spec 007).
+ * https://www.avalanches.org/wp-content/uploads/2022/09/European_Avalanche_Danger_Scale-EAWS.pdf
+ */
+export const perill = {
+  1: '#CCFF66',
+  2: '#FFFF00',
+  3: '#FF9900',
+  4: '#FF0000',
+  /** Level 5 shares the red of level 4 and is chequered with black. */
+  5: '#FF0000',
+  negre: '#000000',
+} as const
+
 export const color = {
   nit: grafit[950],
   neu: grafit[50],

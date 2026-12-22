@@ -1,5 +1,6 @@
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { useState } from 'react'
+import { BULLETINS_URL } from './avalancheCopy'
 import { useSlopeCoverage } from './useSlopeCoverage'
 import { useViewSource } from './useViewSource'
 
@@ -9,9 +10,6 @@ const classes = [
   { id: 40, label: '40–45°' },
   { id: 45, label: '45° and over' },
 ] as const
-
-/** The European Avalanche Warning Services: its map leads to each service's bulletin. */
-const BULLETINS_URL = 'https://www.avalanches.org/'
 
 interface Props {
   map: MapLibreMap | null
