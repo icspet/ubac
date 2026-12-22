@@ -406,6 +406,8 @@ test.describe('open a GPX', () => {
             { width: 1440, height: 900 },
             { width: 768, height: 900 },
           ]
+    // Where the controls sit is what is checked: no need to fly there, twice on a slow runner.
+    await page.emulateMedia({ reducedMotion: 'reduce' })
     for (const size of sizes) {
       await page.setViewportSize(size)
       await ready(page)
