@@ -174,26 +174,19 @@ test.describe('elevation view', () => {
     await expect(legend(page, 'Elevation').getByText(note, { exact: true })).toBeVisible()
   })
 
-  for (const [width, height, line] of [
-    // Small phones held sideways, and an upright one with a GPX line open.
-    [667, 375, false],
-    [568, 320, false],
-    [390, 844, true],
+  for (const { width, height, views, line } of [
+    // Phones held sideways, under and over 720 px wide (750x342 is an iPhone 13, #233), and an
+    // upright one with a GPX line open.
+    { width: 750, height: 342, views: ['Relief', 'Slope', 'Elevation'], line: false },
+    { width: 721, height: 342, views: ['Relief', 'Slope', 'Elevation'], line: false },
+    { width: 667, height: 375, views: ['Elevation'], line: false },
+    { width: 568, height: 320, views: ['Elevation'], line: false },
+    { width: 390, height: 844, views: ['Elevation'], line: true },
   ] as const) {
-    test(`the legend covers no control at ${width}x${height}`, async ({ page, isMobile }) => {
+    test(`no control covers another at ${width}x${height}`, async ({ page, isMobile }) => {
       test.skip(!isMobile, 'phone layout')
       await page.setViewportSize({ width, height })
       await open(page)
-      await pickView(page, 'Elevation')
-      const others = [
-        '.brand',
-        '.view-picker__button',
-        '.open-track',
-        '.search__open',
-        '.compass',
-        '.segmented',
-        '.maplibregl-ctrl-attrib',
-      ]
       if (line) {
         await page.locator('input[type=file]').setInputFiles({
           name: 'line.gpx',
@@ -204,26 +197,50 @@ test.describe('elevation view', () => {
           ),
         })
         await expect(page.locator('.track-panel')).toBeVisible()
-        others.push('.track-panel')
       }
-      const box = legend(page, 'Elevation')
-      await expect(box).toBeInViewport({ ratio: 1 })
-      // Every label on one line.
-      for (const row of await box.getByRole('listitem').all()) {
-        expect((await row.boundingBox())?.height).toBeLessThan(26)
-      }
-      const mine = await box.boundingBox()
-      if (!mine) throw new Error('the legend is not on screen')
-      for (const selector of others) {
-        const other = await page.locator(selector).boundingBox()
-        if (!other) throw new Error(`${selector} is not on screen`)
-        const covered =
-          mine.x < other.x + other.width &&
-          other.x < mine.x + mine.width &&
-          mine.y < other.y + other.height &&
-          other.y < mine.y + mine.height
-        const boxes = JSON.stringify([mine, other])
-        expect(covered, `the legend covers ${selector}: ${boxes}`).toBe(false)
+      for (const view of views) {
+        await pickView(page, view)
+        const box = legend(page, view)
+        await expect(box).toBeInViewport({ ratio: 1 })
+        const controls = [
+          '.brand',
+          '.view-picker__button',
+          '.open-track',
+          width > 720 ? '.search__field' : '.search__open',
+          '.compass',
+          '.segmented',
+          '.maplibregl-ctrl-attrib',
+          '.legend',
+          ...(line ? ['.track-panel'] : []),
+        ]
+        const boxes = await Promise.all(
+          controls.map(async (selector) => {
+            const found = await page.locator(selector).boundingBox()
+            if (!found) throw new Error(`${selector} is not on screen`)
+            return { selector, ...found }
+          }),
+        )
+        for (const [i, a] of boxes.entries()) {
+          for (const b of boxes.slice(i + 1)) {
+            const covered =
+              a.x < b.x + b.width &&
+              b.x < a.x + a.width &&
+              a.y < b.y + b.height &&
+              b.y < a.y + a.height
+            expect(covered, `${view}: ${JSON.stringify([a, b])}`).toBe(false)
+          }
+        }
+        if (view !== 'Elevation') continue
+        // Every label on one line.
+        for (const row of await box.getByRole('listitem').all()) {
+          expect((await row.boundingBox())?.height).toBeLessThan(26)
+        }
+        // Short of room under the compass: keep a few pixels, as fonts measure apart by machine.
+        if (height < 500) {
+          const mine = boxes.find((b) => b.selector === '.legend')
+          const compass = boxes.find((b) => b.selector === '.compass')
+          expect((mine?.y ?? 0) - ((compass?.y ?? 0) + (compass?.height ?? 0))).toBeGreaterThan(4)
+        }
       }
     })
   }
