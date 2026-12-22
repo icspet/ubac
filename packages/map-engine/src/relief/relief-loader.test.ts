@@ -10,7 +10,12 @@ function setup(relief: unknown) {
   const resample = vi.fn(async () => bytes(99))
   const log = vi.fn()
   const getReliefData = vi.fn(async () => relief as never)
-  return { load: reliefLoader({ dem: { getReliefData }, resample, log }), resample, log, getReliefData }
+  return {
+    load: reliefLoader({ dem: { getReliefData }, resample, log }),
+    resample,
+    log,
+    getReliefData,
+  }
 }
 
 describe('relief tiles', () => {

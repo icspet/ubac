@@ -2,33 +2,51 @@ import { type AddProtocolAction, addProtocol } from 'maplibre-gl'
 import { FetchSource, PMTiles, Protocol } from 'pmtiles'
 import { readHeadOnce } from './archive-head'
 import { createMapterhornViewSource, type ViewSource } from './coverage'
+import { reliefLoader } from './relief/relief-loader'
+import {
+  type ResamplePort,
+  type ResampleReply,
+  type ResampleRequest,
+  resampleClient,
+} from './relief/resample-worker'
 import { shareTiles } from './shared-tiles'
 import { decodeImage, encodePng } from './slope/browser-image'
 import { type ClassSource, createClassSource } from './slope/class-source'
 import { type CoverageChecker, createCoverageChecker, type ViewCoverage } from './slope/coverage'
-import { createDemSource, type DemArchive } from './slope/dem-source'
+import { createDemSource, type DemArchive, regionalArchiveUrl } from './slope/dem-source'
 import { type Risc, recolourClassTile } from './slope/palette'
 import { createPointReader } from './slope/point'
-import { MAPTERHORN_PLANET } from './sources'
+import { MAPTERHORN_BASE } from './sources'
 
 let registered = false
 let classSource: ClassSource | undefined
 let checkCoverage: CoverageChecker | undefined
 let pmtiles: Protocol | undefined
 
-const DEM_TILES = `pmtiles://${MAPTERHORN_PLANET}/`
-/** Elevation tiles kept for the other source: about a hundred, at 165 KB each. */
-const DEM_KEPT_BYTES = 16 * 1024 * 1024
+/**
+ * Elevation tiles kept as read from the archives, for the other relief source, the readout and the
+ * finer tiles that are resampled from them.
+ */
+const DEM_KEPT_BYTES = 32 * 1024 * 1024
+/** Resampled tiles kept for the other relief source. */
+const RESAMPLED_KEPT_BYTES = 8 * 1024 * 1024
 
 /** The planet keeps its header, its metadata and the directory of z0 to z6 in its first 19 KB. */
 const DEM_HEAD_BYTES = 32 * 1024
-const planet = readHeadOnce(new FetchSource(MAPTERHORN_PLANET), DEM_HEAD_BYTES)
+/** The folder of the elevation archives. `openRelief` sets it. */
+let demBase = MAPTERHORN_BASE
+const planetUrl = () => `${demBase}planet.pmtiles`
+let planetHead: ReturnType<typeof readHeadOnce> | undefined
+const planet = () => {
+  planetHead ??= readHeadOnce(new FetchSource(planetUrl()), DEM_HEAD_BYTES)
+  return planetHead
+}
 
 /** The page's `pmtiles://` protocol, made on first use so the readout can share its archives. */
 const pmtilesProtocol = () => {
   if (!pmtiles) {
     pmtiles = new Protocol({ metadata: true })
-    pmtiles.add(new PMTiles(planet))
+    pmtiles.add(new PMTiles(planet()))
   }
   return pmtiles
 }
@@ -36,11 +54,17 @@ const pmtilesProtocol = () => {
 /**
  * Starts to read the index of the elevation archive, so that it is there when the map asks for its
  * first tiles. Call it as soon as the script runs: making the map takes a phone about a second.
+ *
+ * `baseUrl` is the folder with `planet.pmtiles` and the regional `6-X-Y.pmtiles` archives, ending
+ * in a slash. Unset or empty: Mapterhorn's server. This is the one place to point at a copy.
  */
-export function openRelief(): void {
+export function openRelief(baseUrl?: string | undefined): void {
+  demBase = baseUrl || MAPTERHORN_BASE
   // The map reports the error. It reads the head again if this fails before it asks; if it was
   // already waiting, PMTiles keeps the failure until the page reloads, as with its own read.
-  planet.getBytes(0, DEM_HEAD_BYTES).catch(() => {})
+  planet()
+    .getBytes(0, DEM_HEAD_BYTES)
+    .catch(() => {})
 }
 
 export interface ProtocolOptions {
@@ -50,25 +74,28 @@ export interface ProtocolOptions {
   slopeColours?: Risc | undefined
 }
 
-/** Registers the `pmtiles://` and `ubac-slope://` protocols once per page. */
+/** Registers the `pmtiles://`, `ubac-relief://` and `ubac-slope://` protocols once per page. */
 export function registerProtocols(options: ProtocolOptions = {}): void {
   if (registered) return
-  const { tile: anyTile, tilev4: readTile } = pmtilesProtocol()
-  const demTile = shareTiles(async (url, signal) => {
-    const abort = new AbortController()
-    signal.addEventListener('abort', () => abort.abort(signal.reason), { once: true })
-    const tile = await readTile({ url, type: 'arrayBuffer' }, abort)
-    return {
-      data: tile.data as Uint8Array | null,
-      cacheControl: tile.cacheControl ?? null,
-      expires: tile.expires ?? null,
-    }
-  }, DEM_KEPT_BYTES)
-  addProtocol('pmtiles', (params, abort) =>
-    params.type !== 'json' && params.url.startsWith(DEM_TILES)
-      ? // MapLibre's type leaves out the null that PMTiles answers for a tile that does not exist.
-        (demTile(params.url, abort.signal) as ReturnType<AddProtocolAction>)
-      : anyTile(params, abort),
+  addProtocol('pmtiles', pmtilesProtocol().tile)
+  const relief = shareTiles(
+    reliefLoader({
+      dem: demSource(),
+      resample: resampleClient(
+        () =>
+          new Worker(new URL('./relief/worker-entry.ts', import.meta.url), {
+            type: 'module',
+          }) as unknown as ResamplePort<ResampleRequest, ResampleReply>,
+      ),
+      log: (message) => console.error(message),
+    }),
+    RESAMPLED_KEPT_BYTES,
+  )
+  addProtocol(
+    'ubac-relief',
+    (params, abort) =>
+      // MapLibre's type leaves out the null that stands for a tile that does not exist.
+      relief(params.url, abort.signal) as ReturnType<AddProtocolAction>,
   )
   // Precomputed class tiles, read from the slope archives.
   const source = createClassSource({ baseUrl: options.slopeBaseUrl })
@@ -122,33 +149,60 @@ export function viewSource(lng: number, lat: number, signal?: AbortSignal): Prom
 }
 
 /**
- * One PMTiles instance per archive URL for the page: the terrain and hillshade sources read the
- * planet through `pmtiles://`, and the readout reads it through the same instance, so the header
- * and directories are fetched once. `dem-source` opens an archive again only after a failed
- * read, and PMTiles keeps a failed header for good, so that second call gets a fresh instance,
- * which also replaces the failed one for the map.
+ * One PMTiles instance per archive URL for the page, so the header and directories are fetched
+ * once. `dem-source` opens an archive again only after a failed read, and PMTiles keeps a failed
+ * header for good, so that second call gets a fresh instance.
  */
 const handedOut = new WeakSet<PMTiles>()
-function sharedArchive(url: string): DemArchive {
+function sharedArchive(url: string): PMTiles {
   const protocol = pmtilesProtocol()
   let archive = protocol.get(url)
   if (!archive || handedOut.has(archive)) {
-    archive = new PMTiles(url === MAPTERHORN_PLANET ? planet : url)
+    archive = new PMTiles(url === planetUrl() ? planet() : url)
     protocol.add(archive)
   }
   handedOut.add(archive)
   return archive
 }
 
+/** Elevation tiles as read from the archives, shared by the relief and the point readout. */
+const demReads = shareTiles(async (key, signal) => {
+  const [url = '', z, x, y] = key.split(' ')
+  const tile = await pmtilesProtocol().get(url)?.getZxy(Number(z), Number(x), Number(y), signal)
+  return { data: tile ? new Uint8Array(tile.data) : null }
+}, DEM_KEPT_BYTES)
+
+/** `sharedArchive`, with its tile reads shared too. */
+function demArchive(url: string): DemArchive {
+  const archive = sharedArchive(url)
+  return {
+    getHeader: () => archive.getHeader(),
+    getZxy: async (z, x, y, signal) => {
+      const read = await demReads(`${url} ${z} ${x} ${y}`, signal ?? new AbortController().signal)
+      // `demReads` hands each caller its own copy, so the buffer holds this tile and no more.
+      return read.data ? { data: read.data.buffer as ArrayBuffer } : undefined
+    },
+  }
+}
+
+let demTiles: ReturnType<typeof createDemSource> | undefined
+
+/** The page's elevation source, made on first use. */
+function demSource() {
+  demTiles ??= createDemSource({
+    decodeImage,
+    encodePng,
+    planetUrl: planetUrl(),
+    regionalUrl: (x, y) => regionalArchiveUrl(x, y, demBase),
+    openArchive: demArchive,
+  })
+  return demTiles
+}
+
 /**
- * The app's point readout: elevation and slope at a point from the z13 DEM, through the page's
- * shared archives. See `createPointReader`.
- *
- * A second `browserPointReader()`, for example after a Vite HMR reload, swaps the map's planet
- * instance (`sharedArchive` makes a new one once the first was handed out) and costs one header
- * refetch. The behaviour is deliberate.
+ * The app's point readout: elevation and slope at a point from the z13 DEM, through the reads the
+ * relief shares. See `createPointReader`.
  */
 export function browserPointReader() {
-  const dem = createDemSource({ decodeImage, encodePng, openArchive: sharedArchive })
-  return createPointReader({ dem, decodeImage })
+  return createPointReader({ dem: demSource(), decodeImage })
 }

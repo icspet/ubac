@@ -3,7 +3,7 @@ import type { StyleSpecification } from 'maplibre-gl'
 import { labelLayers } from './labels/label-layers'
 import { labelSources } from './labels/sources'
 import { SLOPE_SOURCE, slopeLayer, slopeSource } from './layers/slope-layer'
-import { type DemSourceOptions, demSource } from './sources'
+import { demSource } from './sources'
 
 export const TERRAIN_SOURCE = 'ubac-dem'
 export const HILLSHADE_SOURCE = 'ubac-dem-hillshade'
@@ -15,7 +15,6 @@ export const HILLSHADE_SOURCE = 'ubac-dem-hillshade'
 export const GLYPHS_URL = '/glyphs/{fontstack}/{range}.pbf'
 
 export interface StyleOptions {
-  dem?: DemSourceOptions
   /** Vertical exaggeration of the 3D terrain. 1 = true scale. */
   exaggeration?: number
   labels?: {
@@ -35,8 +34,8 @@ export function baseStyle(options: StyleOptions = {}): StyleSpecification {
     projection: { type: 'mercator' },
     glyphs: GLYPHS_URL,
     sources: {
-      [TERRAIN_SOURCE]: demSource(options.dem),
-      [HILLSHADE_SOURCE]: demSource(options.dem),
+      [TERRAIN_SOURCE]: demSource(),
+      [HILLSHADE_SOURCE]: demSource(),
       [SLOPE_SOURCE]: slopeSource(),
       ...labelSources(options.labels?.baseUrl),
     },
