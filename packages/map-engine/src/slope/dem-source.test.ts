@@ -580,6 +580,22 @@ describe('finest tile for the relief (spec 005, FR-001 and FR-002)', () => {
     })
   })
 
+  it('stands on the deepest level the planet archive has, as its header says', async () => {
+    const planet = fakeArchive({ '10/513/377': 10 })
+    planet.getHeader = async () => ({ maxZoom: 10 })
+    const { source } = setup({ [PLANET]: planet, [regionUrl]: fakeArchive({}) })
+    for (const t of [
+      { z: 12, x: 2055, y: 1509 },
+      { z: 15, x: 16443, y: 12075 },
+    ]) {
+      expect(await source.getReliefData(t)).toMatchObject({
+        data: bytes(10),
+        dataZoom: 10,
+        window: overscaleWindow(t, 10),
+      })
+    }
+  })
+
   it.each([14, 13, 12])('windows every corner of a z%i parent', (z) => {
     const scale = 2 ** (15 - z)
     for (const dx of [0, scale - 1]) {

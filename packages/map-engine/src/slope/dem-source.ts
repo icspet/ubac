@@ -220,6 +220,19 @@ export function createDemSource(deps: DemSourceDeps) {
     }
   }
 
+  /** Deepest zoom of the planet archive: z12 for Mapterhorn's, maybe less for a cut of it. */
+  async function planetMaxZoom(signal?: AbortSignal): Promise<number> {
+    const instance = archive(planetUrl)
+    try {
+      const header = (await instance.getHeader()) as { maxZoom?: number }
+      return Math.min(header.maxZoom ?? PLANET_MAX_ZOOM, PLANET_MAX_ZOOM)
+    } catch (error) {
+      signal?.throwIfAborted()
+      drop(planetUrl, instance)
+      throw error
+    }
+  }
+
   async function regionalTile(
     tile: TileId,
     signal?: AbortSignal,
@@ -293,13 +306,14 @@ export function createDemSource(deps: DemSourceDeps) {
         failure ??= error
       }
     }
-    const window = tile.z > PLANET_MAX_ZOOM ? overscaleWindow(tile) : undefined
+    const top = await planetMaxZoom(signal)
+    const window = tile.z > top ? overscaleWindow(tile, top) : undefined
     const data = await planetTile(window?.parent ?? tile, signal)
     if (!data) {
       if (failure) throw failure
       return undefined
     }
-    const dataZoom = window ? PLANET_MAX_ZOOM : tile.z
+    const dataZoom = window ? top : tile.z
     return { data, dataZoom, ...(window && { window }), ...(failure ? { failure } : {}) }
   }
 
