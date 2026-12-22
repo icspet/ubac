@@ -30,3 +30,5 @@ Aquestes mesures són amb el contrast anterior (0,38); pujar-lo a 0,55 no canvia
 
 Encallada en tornar a entrar a Avalanche: de tant en tant un sol fotograma de 300 a 500 ms. La traça mostra una única ordre de WebGL de 499 ms al procés de la GPU amb el fil principal aturat. També passa a `main`. Amb moviment reduït és més freqüent: 1 de 5 entrades a `main` i 3 de 5 ara, una mostra massa petita per dir si hi ha diferència. No s'ha resolt.
 
+
+Repartiment a la CI: els vuit trossos de navegador anaven de 137 a 881 s a `main` i de 200 a 620 s amb `fullyParallel`. A la mateixa passada, quatre tests van passar al segon intent (`layer-toggle`, `profile` i dos de `search`); l'última passada de `main` no en tenia cap.
