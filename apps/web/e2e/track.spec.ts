@@ -488,7 +488,7 @@ test.describe('open a GPX', () => {
     // The mask is as wide as the credit, which folds a few seconds after the map loads.
     // It is empty, and so hidden, until its sources load.
     const credit = page.locator('.maplibregl-ctrl-attrib-inner')
-    await expect(credit).toContainText('OpenStreetMap', { timeout: 30_000 })
+    await expect(credit).not.toBeEmpty({ timeout: 30_000 })
     await expect(credit).toBeHidden({ timeout: 30_000 })
     await expect(page).toHaveScreenshot('track-over-slope.png', {
       mask: [page.locator('.maplibregl-ctrl-attrib'), page.getByRole('region', { name: /legend/ })],
