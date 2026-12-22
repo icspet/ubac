@@ -22,6 +22,7 @@ export { addPeakIcon } from './labels/peak-icon'
 export { SLOPE_LAYER, SLOPE_SOURCE, setSlopeVisible } from './layers/slope-layer'
 export {
   browserPointReader,
+  openRelief,
   type ProtocolOptions,
   registerProtocols,
   slopeClassSource,
