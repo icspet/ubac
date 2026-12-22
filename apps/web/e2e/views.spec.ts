@@ -387,6 +387,8 @@ test.describe('elevation view', () => {
     await page.addInitScript(() => window.localStorage.setItem('ubac:view', 'elevation'))
     await open(page, '#12/42.6314/0.6564/0/45')
     await page.waitForFunction(() => window.__ubacMap?.loaded(), undefined, { timeout: 60_000 })
+    // The credit folds a few seconds after the map loads: picture the lasting state.
+    await expect(page.locator('.maplibregl-ctrl-attrib-inner')).toBeHidden({ timeout: 30_000 })
     await expect(page).toHaveScreenshot('elevation-terrain.png', { timeout: 60_000 })
   })
 })
