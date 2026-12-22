@@ -18,7 +18,7 @@ export interface Destination {
   bearing: number
 }
 
-/** `incomplete`: a tile failed, so part of the colours may be missing. */
+/** `incomplete`: a read failed, so part of the colours may be missing. */
 export type ColourState = 'loading' | 'incomplete' | 'shown'
 
 /** The part of the MapLibre map used here, so tests can stand one in. */
@@ -31,9 +31,45 @@ export interface RevealMap {
   getSource: (id: string) => unknown
   isSourceLoaded: (id: string) => boolean
   isMoving: () => boolean
+  /** Reads the tiles of a source again, the failed ones too. */
+  refreshTiles: (source: string) => unknown
   triggerRepaint: () => void
   on: (type: string, listener: (event: object) => void) => unknown
   off: (type: string, listener: (event: object) => void) => unknown
+}
+
+/** The part of a MapLibre tile read here. It sets `aborted` on a failed tile that leaves the view. */
+interface FailedTile {
+  state: string
+  aborted?: boolean
+}
+
+const watched = new WeakMap<object, (source: string) => boolean>()
+
+/**
+ * Keeps the tiles that failed, by source, and says whether a source still has one. MapLibre never
+ * asks for such a tile again: it stays blank until it leaves the view or the source is refreshed.
+ * Call it when the map is made, because a tile can fail before the view that colours it is picked.
+ */
+export function watchFailedTiles(map: Pick<RevealMap, 'on'>): (source: string) => boolean {
+  const known = watched.get(map)
+  if (known) return known
+  const failed = new Map<string, Set<FailedTile>>()
+  // A read given up because the map moved fires no error.
+  map.on('error', (event) => {
+    const { sourceId, tile } = event as { sourceId?: string; tile?: FailedTile }
+    if (!sourceId || !tile) return
+    failed.set(sourceId, (failed.get(sourceId) ?? new Set()).add(tile))
+  })
+  const has = (source: string) => {
+    const tiles = failed.get(source)
+    for (const tile of tiles ?? []) {
+      if (tile.state === 'loaded' || tile.aborted) tiles?.delete(tile)
+    }
+    return Boolean(tiles?.size)
+  }
+  watched.set(map, has)
+  return has
 }
 
 export interface Colours {
@@ -62,7 +98,9 @@ export function createReveal(map: RevealMap, options: RevealOptions) {
   let waiting = false
   /** The colours are let go but the change under the fade is not made yet. */
   let coming = false
-  /** A tile has failed since the camera last flew. */
+  // Before the listeners below, so that a failed tile is known when they hear of it.
+  const failedTiles = watchFailedTiles(map)
+  /** Something of the source other than a tile has failed since the camera last flew. */
   let failed = false
   let state: ColourState = 'shown'
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -106,7 +144,9 @@ export function createReveal(map: RevealMap, options: RevealOptions) {
     drawn && !waiting && Boolean(map.getSource(source)) && map.isSourceLoaded(source)
 
   const report = () => {
-    const now = held || coming || !there() ? 'loading' : failed ? 'incomplete' : 'shown'
+    // A failed tile stays said while it is asked for again, so the words do not flicker.
+    const missing = failed || failedTiles(source)
+    const now = held || coming ? 'loading' : missing ? 'incomplete' : there() ? 'shown' : 'loading'
     if (now !== state) {
       state = now
       onChange(now)
@@ -148,6 +188,10 @@ export function createReveal(map: RevealMap, options: RevealOptions) {
     map.triggerRepaint()
   }
 
+  const retry = () => {
+    if (map.getSource(source) && failedTiles(source)) map.refreshTiles(source)
+  }
+
   const listeners: [string, (event: object) => void][] = [
     [
       'render',
@@ -161,8 +205,9 @@ export function createReveal(map: RevealMap, options: RevealOptions) {
       'error',
       (event) => {
         // A failed tile counts as loaded, and no `sourcedata` or frame follows it.
-        if ((event as { sourceId?: unknown }).sourceId !== source) return
-        failed = true
+        const { sourceId, tile } = event as { sourceId?: unknown; tile?: unknown }
+        if (sourceId !== source) return
+        if (!tile) failed = true
         check()
       },
     ],
@@ -194,7 +239,9 @@ export function createReveal(map: RevealMap, options: RevealOptions) {
     ],
     [
       'moveend',
-      () => {
+      (event) => {
+        // A pan by hand asks again for what failed.
+        if ('originalEvent' in event && event.originalEvent && !held) retry()
         if (!held) return
         // The camera has stopped on tiles that the next frame asks for.
         drawn = false
@@ -206,7 +253,12 @@ export function createReveal(map: RevealMap, options: RevealOptions) {
   for (const [type, listener] of listeners) map.on(type, listener)
 
   return {
-    hold,
+    /** Also asks again for what failed: the view has just been picked. */
+    hold() {
+      retry()
+      hold()
+    },
+    retry,
     /** Something beside the tiles is missing too, as the ratings of a bulletin. */
     wait(value: boolean) {
       if (value === waiting) return

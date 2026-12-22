@@ -156,7 +156,7 @@ export function slopeClassSource(): ClassSource | undefined {
 }
 
 /**
- * Whether the slope archives cover every `[lng, lat]` point given (the sampled view points): `outside` when one has no tile or its read failed. Rejects when `signal` aborts, and
+ * Whether the slope archives cover every `[lng, lat]` point given (the sampled view points): `outside` when one has no tile, `unknown` when its index could not be read. Rejects when `signal` aborts, and
  * before `registerProtocols`.
  */
 export function slopeViewCoverage(

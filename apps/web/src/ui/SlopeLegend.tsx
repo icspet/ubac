@@ -25,6 +25,8 @@ export function SlopeLegend({ map }: Props) {
   const { source, reduced } = useViewSource(map)
   const zoomedOut = coverage === 'zoomed-out'
   const colours = useReveal(map, COLOURS, { prefetch: 'slope' })
+  // The index of the archive could not be read: whether all the colours are there is not known.
+  const unread = coverage === 'unknown' && colours === 'shown'
   // Phone only: the stylesheet hides the button and keeps everything open on wider screens.
   const [open, setOpen] = useState(false)
 
@@ -40,7 +42,7 @@ export function SlopeLegend({ map }: Props) {
       <div className="legend__head">
         <h2 className="legend__title">
           Slope
-          <LoadingColours state={colours} />
+          <LoadingColours state={unread ? 'incomplete' : colours} />
         </h2>
         <button
           type="button"
@@ -90,7 +92,7 @@ export function SlopeLegend({ map }: Props) {
       </div>
       {/* Outside the folded part: a painted map is never shown without it (FR-012). Also when
           only part of the view has data, because that part is painted. */}
-      {(coverage === 'covered' || coverage === 'outside') && (
+      {coverage !== 'pending' && !zoomedOut && (
         <p className="legend__note">Short steep faces can read flatter than they are.</p>
       )}
       <p className="legend__note">Slope is not avalanche danger.</p>

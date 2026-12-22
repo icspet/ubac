@@ -4,10 +4,11 @@ import type { TileId } from './core'
 const MAX_LATITUDE = 85.0511
 
 /**
- * `covered`: every point checked has a class tile. `outside`: at least one has none, or its read
- * failed, so nothing can be said there (constitution I).
+ * `covered`: every point checked has a class tile. `outside`: at least one has none. `unknown`:
+ * none is known to be missing, but a read of the index failed. Nothing can be said about the ground
+ * in the last two (constitution I).
  */
-export type ViewCoverage = 'covered' | 'outside'
+export type ViewCoverage = 'covered' | 'outside' | 'unknown'
 
 /** Pixels kept between the top sample row and the horizon, as MapLibre's `getBounds` does. */
 const HORIZON_MARGIN = 3
@@ -82,36 +83,23 @@ export function coverageTiles(points: readonly (readonly [number, number])[]): T
 
 /**
  * Checks whether the class archives cover a set of points (the view centre, corners,
- * edge midpoints and top edge). Each z13 tile is read once per page, since an archive does not change while the page
- * is open, and tiles the layer has already read are not read again. Only the PMTiles directories are read,
- * never the tile itself. A failed read is not kept:
- * it reads as `outside` this time and is asked again next time.
+ * edge midpoints and top edge). Each z13 tile is read once per page, since an archive does not
+ * change while the page is open, and tiles the layer has already read are not read again. Only the
+ * PMTiles directories are read, never the tile itself. A failed read is not kept: it reads as
+ * `unknown` this time and is asked again next time. Tiles the layer failed to read are said by the
+ * reveal (`watchFailedTiles`), at every zoom: this is only what the archives hold.
  */
 export function createCoverageChecker(source: Pick<ClassSource, 'hasClassTile' | 'onCoverage'>) {
   const known = new Map<string, SlopeCoverage>()
-  // Tiles the layer failed to read. MapLibre does not retry them, so they stay blank: they read as
-  // `outside` until the layer loads them.
-  const failed = new Set<string>()
   source.onCoverage(({ tile, coverage }) => {
-    if (tile.z !== SLOPE_BASE_ZOOM) return
-    if (coverage === 'error') {
-      failed.add(key(tile))
-      known.delete(key(tile))
-    } else {
-      failed.delete(key(tile))
-      known.set(key(tile), coverage)
-    }
+    if (tile.z === SLOPE_BASE_ZOOM) known.set(key(tile), coverage)
   })
 
   const coverageOf = async (tile: TileId, signal?: AbortSignal) => {
-    if (failed.has(key(tile))) return 'cannot-tell'
     const cached = known.get(key(tile))
     if (cached) return cached
     try {
       const found = await source.hasClassTile(tile, signal)
-      // The layer may have failed this tile while the lookup was in flight: it is blank, whatever
-      // the directory says.
-      if (failed.has(key(tile))) return 'cannot-tell'
       known.set(key(tile), found)
       return found
     } catch {
@@ -127,7 +115,8 @@ export function createCoverageChecker(source: Pick<ClassSource, 'hasClassTile' |
     signal?.throwIfAborted()
     const found = await Promise.all(coverageTiles(points).map((t) => coverageOf(t, signal)))
     signal?.throwIfAborted()
-    return found.every((c) => c === 'data') ? 'covered' : 'outside'
+    if (found.includes('no-data')) return 'outside'
+    return found.includes('cannot-tell') ? 'unknown' : 'covered'
   }
 }
 

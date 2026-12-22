@@ -19,13 +19,9 @@ export const DEFAULT_SLOPE_BASE_URL = '/slope-data/'
  */
 export type SlopeCoverage = 'data' | 'no-data'
 
-/**
- * `error`: the layer's read of the tile failed. MapLibre does not retry an errored raster tile,
- * so the tile stays blank, and the view must show the message until a later read succeeds.
- */
 export interface CoverageEvent {
   tile: TileId
-  coverage: SlopeCoverage | 'error'
+  coverage: SlopeCoverage
 }
 
 export type ClassTile = { coverage: 'data'; data: ArrayBuffer } | { coverage: 'no-data' }
@@ -320,20 +316,13 @@ export function createClassSource(options: ClassSourceOptions = {}) {
      * MapLibre draws as a loaded, fully transparent tile, so no parent tile shows through.
      */
     async load(url: string, signal?: AbortSignal): Promise<ArrayBuffer> {
-      const requested = parseClassUrl(url)
-      try {
-        const tile = await getClassTile(requested, signal)
-        return tile.coverage === 'data' ? tile.data : new ArrayBuffer(0)
-      } catch (error) {
-        // MapLibre does not retry an errored raster tile, so say the tile is blank.
-        if (!signal?.aborted) emit({ tile: archiveTile(requested), coverage: 'error' })
-        throw error
-      }
+      const tile = await getClassTile(parseClassUrl(url), signal)
+      return tile.coverage === 'data' ? tile.data : new ArrayBuffer(0)
     },
     /**
      * Called with the coverage of every tile read successfully (`tile` is the archive tile, z13
-     * at most). A failed read of the layer is reported as `error`; one of `getClassTile` is not. Returns a function that
-     * unsubscribes.
+     * at most). A failed read is not reported here: MapLibre's `error` event says it. Returns a
+     * function that unsubscribes.
      */
     onCoverage(listener: (event: CoverageEvent) => void): () => void {
       listeners.add(listener)
