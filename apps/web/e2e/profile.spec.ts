@@ -329,7 +329,6 @@ test.describe('line profile', () => {
   }
 
   test('panel matches the visual baseline', async ({ page }) => {
-    await page.route('https://download.mapterhorn.com/planet.pmtiles', (route) => route.abort())
     await mockSlopedDem(page)
     await open(page)
     await chart(page).focus()
