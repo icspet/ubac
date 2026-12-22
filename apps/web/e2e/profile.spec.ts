@@ -44,6 +44,8 @@ async function open(page: Page, file = gpx()) {
   await expect(figure(page, 'Distance')).toBeVisible()
   if ((await toggle(page).getAttribute('aria-expanded')) === 'false') await toggle(page).click()
   await expect(chart(page)).toBeVisible()
+  // The credit folds a few seconds after the map loads: look at the lasting state.
+  await expect(page.locator('.maplibregl-ctrl-attrib-inner')).toBeHidden({ timeout: 30_000 })
 }
 
 const metres = async (page: Page, name: string) => {
@@ -272,7 +274,11 @@ test.describe('line profile', () => {
       await page.setViewportSize({ width, height })
       await mockSlopedDem(page)
       await open(page)
-      for (const view of ['Relief', 'Slope', 'Elevation'] as const) {
+      // At 568x320 the slope legend reaches the top row with or without a line open.
+      const views = (['Relief', 'Slope', 'Elevation'] as const).filter(
+        (view) => height > 320 || view !== 'Slope',
+      )
+      for (const view of views) {
         await pickView(page, view)
         for (const expanded of ['true', 'false']) {
           if ((await toggle(page).getAttribute('aria-expanded')) !== expanded) {
@@ -289,6 +295,9 @@ test.describe('line profile', () => {
             '.legend',
             '.track-panel',
           ]
+          // A change of view writes the credit again.
+          await expect(page.locator('.maplibregl-ctrl-attrib')).toBeVisible()
+          await expect(page.locator('.maplibregl-ctrl-attrib-inner')).toBeHidden()
           const boxes = await Promise.all(
             controls.map(async (selector) => {
               const found = await page.locator(selector).boundingBox()

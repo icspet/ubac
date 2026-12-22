@@ -10,6 +10,8 @@ import type { ProfileReply, ProfileRequest } from './useLineProfile'
  * for the next trim. Nothing is logged: an error may quote the places of the line.
  */
 const dem = createDemSource({ decodeImage, encodePng })
+/** Tiles that failed in this build: asked again only by the next one, not by every point. */
+const broken = new Set<string>()
 let failed = false
 /** DEM tiles served by the coarser planet archive. */
 const coarseTiles = new Set<string>()
@@ -27,8 +29,13 @@ const noted = async <T>(work: Promise<T>): Promise<T> => {
 const reader = createPointReader({
   dem: {
     getDemData: async (tile, signal) => {
-      const data = await noted(dem.getDemData(tile, signal))
-      if (data?.source === 'planet-overscaled') coarseTiles.add(`${tile.x}/${tile.y}`)
+      const key = `${tile.x}/${tile.y}`
+      if (broken.has(key)) throw new Error('tile failed')
+      const data = await noted(dem.getDemData(tile, signal)).catch((error: unknown) => {
+        broken.add(key)
+        throw error
+      })
+      if (data?.source === 'planet-overscaled') coarseTiles.add(key)
       return data
     },
   },
@@ -42,7 +49,9 @@ async function build(id: number, trim: Trim) {
   running?.abort()
   const abort = new AbortController()
   running = abort
+  // What failed stays said until it is read.
   failed = false
+  broken.clear()
   let coarse = false
   const read = async (lng: number, lat: number, signal?: AbortSignal) => {
     const reading = await reader(lng, lat, signal)

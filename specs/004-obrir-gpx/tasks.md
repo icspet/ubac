@@ -12,10 +12,10 @@
 
 ## Phase 2: User Stories 2 and 3 - Llegir i retallar el recorregut (P2, P3), second card
 
-- [ ] T006 [US2] Summary, pure: distance, ascent, descent, highest and lowest elevation, profile points; gaps between segments add nothing; rules of plan decisions 9 and 10; unit tests on synthetic tracks of known length and ascent, with noise, without elevations and with some missing (`packages/map-engine/src/track/summary.ts`)
-- [ ] T007 [P] [US3] Trim, pure: metres hidden at the start and the end, cutting between points, never changing the original; unit tests across segments, trimming everything and undoing (`packages/map-engine/src/track/trim.ts`)
-- [ ] T008 [US2] Numbers and profile in the panel: figures with units in mono, "Elevation from the file" or "Elevation from the terrain data", profile followed by finger, mouse and arrow keys with a mark on the line, no React render per move (`apps/web/src/track/TrackPanel.tsx`)
-- [ ] T009 [US3] Trim controls: two native range inputs, applied to the map, the figures and the profile, and an undo (`apps/web/src/track/TrackPanel.tsx`)
+- [x] T006 [US2] Summary, pure: distance, ascent, descent, highest and lowest elevation, profile points; gaps between segments add nothing; rules of plan decisions 9 and 10; unit tests on synthetic tracks of known length and ascent, with noise, without elevations and with some missing (`packages/map-engine/src/track/summary.ts`)
+- [x] T007 [P] [US3] Trim, pure: metres hidden at the start and the end, cutting between points, never changing the original; unit tests across segments, trimming everything and undoing (`packages/map-engine/src/track/trim.ts`)
+- [x] T008 [US2] Numbers and profile in the panel: figures with units in mono, "Elevation from the file" or "Elevation from the terrain data", profile followed by finger, mouse and arrow keys with a mark on the line, no React render per move (`apps/web/src/track/TrackPanel.tsx`)
+- [x] T009 [US3] Trim controls: two native range inputs, applied to the map, the figures and the profile, and an undo (`apps/web/src/track/TrackPanel.tsx`)
 - [ ] T010 [US2] End to end for US2 and US3, axe, visual baselines at 1440 and 390, and SC-003 on Alex's real files, run on Alex's computer with only the error percentages recorded (`apps/web/e2e/track.spec.ts`, `specs/004-obrir-gpx/validation.md`)
 
 ## Dependencies

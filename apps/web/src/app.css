@@ -1169,14 +1169,14 @@ body {
 }
 
 /* A phone held sideways: the legend fills the left, so the panel goes to the right, down to the
-   zone switcher. */
+   zone switcher, with the map's credit beside it. */
 @media (max-height: 500px) {
   .track-panel {
     top: calc(max(16px, env(safe-area-inset-top)) + var(--ubac-touch) + 8px);
     right: max(16px, env(safe-area-inset-right));
     left: auto;
-    width: min(320px, calc(50vw + 12px));
-    max-height: calc(100dvh - max(24px, env(safe-area-inset-bottom)) - 144px);
+    width: min(320px, calc(50vw - 44px));
+    max-height: calc(100dvh - max(24px, env(safe-area-inset-bottom)) - 136px);
   }
 
   .chart__plot--elevation {
@@ -1188,12 +1188,8 @@ body {
   }
 
   .app:has(.track-panel) .maplibregl-ctrl-bottom-right {
-    top: calc(
-      max(16px, env(safe-area-inset-top)) +
-      var(--ubac-touch) +
-      16px +
-      var(--track-panel-height, 0px)
-    );
+    top: calc(max(16px, env(safe-area-inset-top)) + 2 * var(--ubac-touch) + 16px);
+    right: calc(max(16px, env(safe-area-inset-right)) + min(320px, calc(50vw - 44px)));
   }
 
   /* Under the panel too, clear of the credit button at the edge. */
