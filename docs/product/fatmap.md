@@ -9,7 +9,7 @@ Inventari del 2026-12-21, per decidir què fem igual, què fem millor i què dei
 | Funció | FATMAP | Ubac avui | On és al backlog |
 | --- | --- | --- | --- |
 | Relleu 3D | Model propi de menys de 2 m a les zones de muntanya ([Eurisy, 2016][eurisy]) | Uns 14 m per píxel als Pirineus | #139 |
-| Imatge aèria d'estiu | Satèl·lit de 40 a 50 cm ([Eurisy, 2016][eurisy]) | No | Spec 004, sense targeta |
+| Imatge aèria d'estiu | Satèl·lit de 40 a 50 cm ([Eurisy, 2016][eurisy]) | No | Spec pròpia, sense número ni targeta |
 | Imatge d'hivern | Sí ([Uptodown][upto]), i és el que més es troba a faltar ([Matt Ruta][ruta]) | No | Sense targeta |
 | Mapes topogràfics | Suïssa, Àustria, Espanya, Alemanya, França i EUA ([Backdrop, 2020][backdrop]) | Noms, camins i aigua; sense corbes de nivell | Corbes a la spec 003, sense targeta |
 | Pendent | Tots els angles, en color ([Backdrop][backdrop]) | Quatre classes a partir de 30°, uns 7 m per píxel, amb els graus en tocar un punt | #154; falta el detall de prop |
