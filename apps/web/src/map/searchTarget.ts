@@ -1,4 +1,4 @@
-import { cameraForResult, type SearchResult } from '@ubac/map-engine'
+import { cameraForResult, FLIGHT, type SearchResult } from '@ubac/map-engine'
 import { type Map as MapLibreMap, Marker } from 'maplibre-gl'
 
 /** A discreet ring in the accent colour (never warm) on the point of the picked result. */
@@ -18,6 +18,7 @@ export function goToResult(map: MapLibreMap, result: SearchResult): void {
     { width: container.clientWidth, height: container.clientHeight },
     reduced,
   )
-  if (duration === 0) map.jumpTo({ center, zoom, pitch })
-  else map.flyTo({ center, zoom, pitch, duration, essential: true })
+  const data = { [FLIGHT]: { center, zoom, pitch, bearing: map.getBearing() } }
+  if (duration === 0) map.jumpTo({ center, zoom, pitch }, data)
+  else map.flyTo({ center, zoom, pitch, duration, essential: true }, data)
 }

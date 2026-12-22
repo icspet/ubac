@@ -1,13 +1,26 @@
-import { ELEVATION_BANDS } from '@ubac/map-engine'
+import { type Colours, ELEVATION_BANDS, ELEVATION_LAYER, HILLSHADE_SOURCE } from '@ubac/map-engine'
+import type { Map as MapLibreMap } from 'maplibre-gl'
+import { LoadingColours } from './LoadingColours'
 import { RELIEF_NOTE } from './ReliefLegend'
+import { useReveal } from './useReveal'
 
 /** Highest band first, as on a mountain. */
 const bands = ELEVATION_BANDS.toReversed()
 
-export function ElevationLegend() {
+const COLOURS: Colours = {
+  source: HILLSHADE_SOURCE,
+  layers: [[ELEVATION_LAYER, 'color-relief-opacity']],
+}
+
+export function ElevationLegend({ map }: { map: MapLibreMap | null }) {
+  const colours = useReveal(map, COLOURS, { prefetch: 'elevation' })
+
   return (
     <section className="legend legend--elevation surface" aria-label="Elevation legend">
-      <h2 className="legend__title">Elevation</h2>
+      <h2 className="legend__title">
+        Elevation
+        <LoadingColours state={colours} />
+      </h2>
       <ul className="legend__list">
         {bands.map((band) => (
           <li key={band.from} className="legend__row">

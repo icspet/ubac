@@ -1,4 +1,4 @@
-import { type CameraState, sameCamera, type ViewName, views } from '@ubac/map-engine'
+import { type CameraState, FLIGHT, sameCamera, type ViewName, views } from '@ubac/map-engine'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
@@ -68,7 +68,10 @@ export function useViewAt(map: MapLibreMap | null): [ViewName | null, (view: Vie
       map.stop()
       flying.current = view
       rest.current = null
-      map.flyTo({ ...views[view], duration: 2400, essential: true }, { ubacView: view })
+      map.flyTo(
+        { ...views[view], duration: 2400, essential: true },
+        { ubacView: view, [FLIGHT]: views[view] },
+      )
     },
     [map],
   )

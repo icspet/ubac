@@ -153,6 +153,20 @@ test.describe('open a GPX', () => {
     expect(realErrors(problems)).toEqual([])
   })
 
+  // Spec 009: the colours and the shading wait for the end of a flight that says it is one.
+  test('flies to the line as it flies to a region', async ({ page }) => {
+    await ready(page)
+    await page.evaluate(() => {
+      window.__ubacMap?.on('movestart', (event) => {
+        if ('ubacFlight' in event) document.body.dataset.flight = JSON.stringify(event.ubacFlight)
+      })
+    })
+    await choose(page, file(gpx()))
+    await drawn(page)
+    const flight = await page.evaluate(() => JSON.parse(document.body.dataset.flight ?? 'null'))
+    expect(flight).toMatchObject({ zoom: expect.any(Number), center: expect.anything() })
+  })
+
   test('by dropping it anywhere, without the browser opening the file', async ({ page }) => {
     await ready(page)
     for (const target of ['.map', '.brand', '.chrome--bottom']) {

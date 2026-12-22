@@ -26,3 +26,4 @@ export {
   type RegionRating,
 } from './read'
 export { hasReadableFile, SERVICES, serviceOf } from './services'
+export { type BulletinMap, hideBulletinLayers, showBulletinLayers } from './show'

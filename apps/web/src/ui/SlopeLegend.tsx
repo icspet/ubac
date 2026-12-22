@@ -1,6 +1,9 @@
+import { type Colours, SLOPE_LAYER, SLOPE_SOURCE } from '@ubac/map-engine'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { useState } from 'react'
 import { BULLETINS_URL } from './avalancheCopy'
+import { LoadingColours } from './LoadingColours'
+import { useReveal } from './useReveal'
 import { useSlopeCoverage } from './useSlopeCoverage'
 import { useViewSource } from './useViewSource'
 
@@ -11,6 +14,8 @@ const classes = [
   { id: 45, label: '45° and over' },
 ] as const
 
+const COLOURS: Colours = { source: SLOPE_SOURCE, layers: [[SLOPE_LAYER, 'raster-opacity']] }
+
 interface Props {
   map: MapLibreMap | null
 }
@@ -19,6 +24,7 @@ export function SlopeLegend({ map }: Props) {
   const coverage = useSlopeCoverage(map)
   const { source, reduced } = useViewSource(map)
   const zoomedOut = coverage === 'zoomed-out'
+  const colours = useReveal(map, COLOURS, { prefetch: 'slope' })
   // Phone only: the stylesheet hides the button and keeps everything open on wider screens.
   const [open, setOpen] = useState(false)
 
@@ -32,7 +38,10 @@ export function SlopeLegend({ map }: Props) {
       data-open={open}
     >
       <div className="legend__head">
-        <h2 className="legend__title">Slope</h2>
+        <h2 className="legend__title">
+          Slope
+          <LoadingColours state={colours} />
+        </h2>
         <button
           type="button"
           className="legend__toggle"

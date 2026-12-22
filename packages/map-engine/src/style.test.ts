@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { fontsUsed } from './labels/fonts'
 import { BASEMAP_SOURCE, MUNTANYA_SOURCES } from './labels/sources'
 import { SLOPE_SOURCE } from './layers/slope-layer'
-import { baseStyle, GLYPHS_URL, HILLSHADE_SOURCE, TERRAIN_SOURCE } from './style'
+import { baseStyle, GLYPHS_URL, HILLSHADE_SOURCE, sharpRelief, TERRAIN_SOURCE } from './style'
 
 /** The folder `apps/web/public/glyphs`, which the app serves at `/glyphs/`. */
 const GLYPHS_DIR = new URL('../../../apps/web/public/glyphs/', import.meta.url)
@@ -38,8 +38,14 @@ describe('baseStyle', () => {
     const layer = baseStyle().layers.find((l) => l.id === 'hillshade')
     expect(layer?.paint).toMatchObject({
       'hillshade-method': 'standard',
-      'hillshade-exaggeration': ['interpolate', ['linear'], ['zoom'], 5, 0.9, 9, 0.38],
+      'hillshade-exaggeration': ['interpolate', ['linear'], ['zoom'], 5, 0.9, 9, 0.55],
     })
+  })
+
+  it('shades the finer layer just as strongly, so the swap changes no brightness', () => {
+    const { layers } = baseStyle({ sharpRelief: true })
+    const paint = (id: string) => layers.find((l) => l.id === id)?.paint
+    expect(paint('hillshade-sharp')).toEqual(paint('hillshade'))
   })
 
   it('draws the labels above the slope layer', () => {
@@ -73,5 +79,29 @@ describe('glyphs', () => {
         expect(existsSync(file), `${font}/${range}.pbf`).toBe(true)
       }
     }
+  })
+})
+
+describe('sharp hillshade', () => {
+  const tileSize = (style: ReturnType<typeof baseStyle>, source: string) =>
+    (style.sources[source] as { tileSize: number }).tileSize
+
+  it('adds a finer twin of the hillshade, hidden, and leaves the rest as it was', () => {
+    const style = baseStyle({ sharpRelief: true })
+    expect(tileSize(style, 'ubac-dem-sharp')).toBe(256)
+    expect(tileSize(style, HILLSHADE_SOURCE)).toBe(512)
+    expect(tileSize(style, TERRAIN_SOURCE)).toBe(512)
+    const twin = style.layers.find((l) => l.id === 'hillshade-sharp')
+    expect(twin?.layout?.visibility).toBe('none')
+    expect(baseStyle().layers.some((l) => l.id === 'hillshade-sharp')).toBe(false)
+    expect(baseStyle().sources['ubac-dem-sharp']).toBeUndefined()
+  })
+
+  it('is for dense screens that are not phones', () => {
+    const desktop = { pixelRatio: 1.5, coarse: false, narrow: false }
+    expect(sharpRelief(desktop)).toBe(true)
+    expect(sharpRelief({ ...desktop, pixelRatio: 1 })).toBe(false)
+    expect(sharpRelief({ ...desktop, coarse: true })).toBe(false)
+    expect(sharpRelief({ ...desktop, narrow: true })).toBe(false)
   })
 })

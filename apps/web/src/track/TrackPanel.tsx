@@ -1,4 +1,4 @@
-import { SLOPE_LAYER } from '@ubac/map-engine'
+import { FLIGHT, SLOPE_LAYER } from '@ubac/map-engine'
 import type { Trim } from '@ubac/map-engine/profile'
 import {
   cameraForTrack,
@@ -119,7 +119,8 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn }: Props) {
       const release = holdHash(map)
       try {
         if (duration === 0) map.jumpTo(target)
-        else map.flyTo({ ...target, duration, essential: true })
+        // Named as a flight, so that the colours and the shading wait for its end.
+        else map.flyTo({ ...target, duration, essential: true }, { [FLIGHT]: target })
       } finally {
         release()
       }

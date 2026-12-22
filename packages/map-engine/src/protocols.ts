@@ -9,7 +9,9 @@ import {
   type ResampleRequest,
   resampleClient,
 } from './relief/resample-worker'
-import { shareTiles } from './shared-tiles'
+import { prefetchUrls, type Size } from './reveal/destination'
+import type { Destination } from './reveal/reveal'
+import { shareTiles, type TileLoader } from './shared-tiles'
 import { decodeImage, encodePng } from './slope/browser-image'
 import { type ClassSource, createClassSource } from './slope/class-source'
 import { type CoverageChecker, createCoverageChecker, type ViewCoverage } from './slope/coverage'
@@ -30,6 +32,10 @@ let pmtiles: Protocol | undefined
 const DEM_KEPT_BYTES = 32 * 1024 * 1024
 /** Resampled tiles kept for the other relief source. */
 const RESAMPLED_KEPT_BYTES = 8 * 1024 * 1024
+/** Slope tiles kept, so that those read for a destination are there when the map asks. */
+const SLOPE_KEPT_BYTES = 4 * 1024 * 1024
+/** The loaders behind `ubac-slope://` and `ubac-relief://`, set by `registerProtocols`. */
+let loaders: Record<'slope' | 'elevation', TileLoader> | undefined
 
 /** The planet keeps its header, its metadata and the directory of z0 to z6 in its first 19 KB. */
 const DEM_HEAD_BYTES = 32 * 1024
@@ -99,8 +105,13 @@ export function registerProtocols(options: ProtocolOptions = {}): void {
   )
   // Precomputed class tiles, read from the slope archives.
   const source = createClassSource({ baseUrl: options.slopeBaseUrl })
+  const slope = shareTiles(
+    async (url, signal) => ({ data: new Uint8Array(await source.load(url, signal)) }),
+    SLOPE_KEPT_BYTES,
+  )
+  loaders = { slope, elevation: relief }
   addProtocol('ubac-slope', async (params, abort) => {
-    const bytes = await source.load(params.url, abort.signal)
+    const bytes = (await slope(params.url, abort.signal)).data?.buffer as ArrayBuffer
     // The archives carry the `risc` colours too; this overrides them, so the tokens are the
     // only source of what is shown. It runs on the main thread, so the perf e2e reads its time
     // from the `ubac:slope-palette` measure (constitution V: under 4 ms).
@@ -113,6 +124,26 @@ export function registerProtocols(options: ProtocolOptions = {}): void {
   classSource = source
   checkCoverage = createCoverageChecker(source)
   registered = true
+}
+
+/**
+ * Starts reading the colours of a view at a destination. What is read is kept for when the map
+ * asks for it. A failure is not reported here: the map's own request finds it again.
+ */
+export function prefetchColours(
+  view: 'slope' | 'elevation',
+  camera: Destination,
+  size: Size,
+  demTileSize: number,
+  signal: AbortSignal,
+): void {
+  const load = loaders?.[view]
+  if (!load) return
+  for (const url of prefetchUrls(view, camera, size, demTileSize)) {
+    load(url, signal).catch((error) => {
+      if (!signal.aborted) console.warn(`Cannot read ahead ${url}:`, error)
+    })
+  }
 }
 
 /**

@@ -75,7 +75,7 @@ Una esquiadora s'acosta a una pala i veu on passa de 35 a 40° amb una vora neta
 
 #### Relleu
 
-- **FR-001**: L'ombrejat i la forma 3D MUST llegir dades fins a z15. On no n'hi ha, MUST fer servir el nivell més fi que hi hagi.
+- **FR-001**: L'ombrejat i la forma 3D MUST llegir dades fins a z15. On no n'hi ha, MUST fer servir el nivell més fi que hi hagi. En pantalles denses que no són mòbils, l'ombrejat llegeix a més un nivell per sobre del zoom del mapa amb el mapa quiet (spec 009, FR-007), de manera que arriba a z15 abans.
 - **FR-002**: Una lectura fallida MUST deixar la dada més gruixuda i MUST quedar registrada. Mai no es pot pintar com a terreny pla.
 - **FR-003**: L'atribució MUST cobrir les fonts que es veuen, també les dels arxius regionals.
 - **FR-004**: Les dades MUST poder venir de Mapterhorn o d'una còpia nostra només canviant una adreça.

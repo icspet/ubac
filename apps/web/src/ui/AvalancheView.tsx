@@ -1,11 +1,35 @@
-import { type DangerLevel, formatDay, isLateInDay, paintedLevels } from '@ubac/map-engine'
+import {
+  BULLETIN_FILL,
+  BULLETIN_NONE,
+  BULLETIN_SOURCE,
+  type Colours,
+  type DangerLevel,
+  formatDay,
+  isLateInDay,
+  paintedLevels,
+} from '@ubac/map-engine'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import { AvalancheScale } from './AvalancheScale'
 import { BULLETINS_URL, NOTES } from './avalancheCopy'
+import { LoadingColours } from './LoadingColours'
 import { RegionCard } from './RegionCard'
 import { type Summary, useSummaries } from './useBulletin'
 import { type Tapped, useBulletinMap } from './useBulletinMap'
+import { useReveal } from './useReveal'
+
+/** Every bulletin layer with something to see: they come in together. */
+const COLOURS: Colours = {
+  source: BULLETIN_SOURCE,
+  layers: [
+    [BULLETIN_FILL, 'fill-opacity'],
+    [BULLETIN_NONE, 'fill-opacity'],
+    ['ubac-bulletin-very-high', 'fill-opacity'],
+    ['ubac-bulletin-line', 'line-opacity'],
+    ['ubac-bulletin-number', 'text-opacity'],
+    ['ubac-bulletin-missing', 'text-opacity'],
+  ],
+}
 
 const NO_LEVELS: ReadonlyMap<string, DangerLevel> = new Map()
 
@@ -21,8 +45,9 @@ const EXPIRING = "Today's bulletins may have expired."
 /** `late`: today is on the map in the afternoon, when what is painted may no longer be valid. */
 function message(summary: Summary, levels: number, late: boolean, hasTomorrow: boolean) {
   switch (summary.status) {
+    // Said beside the day, where the words move nothing.
     case 'loading':
-      return 'Loading'
+      return ''
     case 'none':
       return 'No bulletin published for this day.'
     case 'error':
@@ -57,6 +82,11 @@ export function AvalancheView({ map, drawing = false }: Props) {
     { day, levels, loading: summary.status === 'loading' },
     drawing ? ignore : setTapped,
   )
+  // After the layers are on the map, which the hook above sees to.
+  const waiting = summary.status === 'loading'
+  // The same ratings read again name the same colours.
+  const painted = `${day} ${summary.status} ${[...levels].join()}`
+  const colours = useReveal(map, COLOURS, { waiting, painted })
 
   useEffect(() => {
     if (drawing) setTapped(null)
@@ -86,7 +116,15 @@ export function AvalancheView({ map, drawing = false }: Props) {
         <div className="legend__head">
           <h2 className="legend__title">
             Avalanche danger
-            <span className="legend__day">{formatDay(day)}</span>
+            <span className="legend__day">
+              {formatDay(day)}
+              {/* Shapes that failed are not coming: the line below says so. */}
+              <LoadingColours
+                state={shapesFailed ? 'shown' : waiting ? 'loading' : colours}
+                loading="Loading"
+                incomplete="Incomplete"
+              />
+            </span>
           </h2>
           {hasTomorrow && (
             <fieldset className="day-pick">
