@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import { expect, type Page, test } from '@playwright/test'
 import { isMissingArchive, realErrors } from './known-errors'
+import { pickView } from './map-views'
 import { mockMapterhorn } from './mapterhorn-mock'
 
 declare global {
@@ -218,7 +219,7 @@ test.describe('coverage message', () => {
     test.setTimeout(90_000)
     await page.goto('/')
     await page.locator('[data-map-ready]').waitFor()
-    await page.getByRole('button', { name: 'Slope' }).click()
+    await pickView(page, 'Slope')
     await expect(legend(page)).toBeVisible()
   })
 

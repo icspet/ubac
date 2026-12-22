@@ -2,6 +2,7 @@ import { grafit } from '@ubac/design-tokens'
 import type { StyleSpecification } from 'maplibre-gl'
 import { labelLayers } from './labels/label-layers'
 import { labelSources } from './labels/sources'
+import { elevationLayer } from './layers/elevation-layer'
 import { SLOPE_SOURCE, slopeLayer, slopeSource } from './layers/slope-layer'
 import { demSource } from './sources'
 
@@ -52,6 +53,8 @@ export function baseStyle(options: StyleOptions = {}): StyleSpecification {
     },
     layers: [
       { id: 'background', type: 'background', paint: { 'background-color': grafit[950] } },
+      // Under the hillshade, so the relief reads on the elevation colours. It shares the source.
+      elevationLayer(HILLSHADE_SOURCE),
       {
         id: 'hillshade',
         type: 'hillshade',

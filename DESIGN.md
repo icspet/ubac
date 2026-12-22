@@ -56,6 +56,9 @@ View switcher highlight: spring 300/20, settles in about 0.8 s (#100).
 
 ## Components so far
 
+- Map view picker (top row): a glass button with the view's swatch and name that opens the list
+  of views; one colour view at a time. Elevation bands: `altitud` tokens, blau to 2500 m and grafit
+  above. Under 480 px the brand chip shows the symbol only. `apps/web/src/ui/MapViewPicker.tsx`.
 - Brand chip (top left), view switcher (segmented control, bottom centre), MapLibre controls
   restyled to the glass surface. See `apps/web/src/app.css`.
 - Compass: a round 48 px glass button, top centre. The N, E, S and W letters stay still and only

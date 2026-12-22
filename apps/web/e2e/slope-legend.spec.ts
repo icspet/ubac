@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import { expect, type Page, test } from '@playwright/test'
 import { isMissingArchive, realErrors } from './known-errors'
+import { pickView } from './map-views'
 import { ANETO_COARSE, ANETO_COVERAGE, ANETO_VIEW, mockMapterhorn } from './mapterhorn-mock'
 
 // T016 and T017: the legend says which elevation data the view stands on, how fine it is, and
@@ -32,7 +33,7 @@ function watch(page: Page) {
 async function open(page: Page, [lng, lat]: [number, number], zoom: number) {
   await page.goto(`/#${zoom}/${lat}/${lng}/0/0`)
   await page.locator('[data-map-ready]').waitFor()
-  await page.getByRole('button', { name: 'Slope' }).click()
+  await pickView(page, 'Slope')
   await expect(legend(page)).toBeVisible()
 }
 
