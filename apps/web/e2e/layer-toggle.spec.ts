@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
 import { isMissingArchive, realErrors } from './known-errors'
+import { pickView, viewPicker } from './map-views'
 import { mockMapterhorn } from './mapterhorn-mock'
 
 declare global {
@@ -17,14 +18,11 @@ test.beforeEach(async ({ page }) => {
   await mockMapterhorn(page)
 })
 
-test.describe('slope toggle and legend', () => {
+test.describe('slope view and legend', () => {
   test('is off by default, with no legend', async ({ page }) => {
     await page.goto('/')
     await page.locator('[data-map-ready]').waitFor()
-    await expect(page.getByRole('button', { name: 'Slope' })).toHaveAttribute(
-      'aria-pressed',
-      'false',
-    )
+    await expect(viewPicker(page)).toHaveAccessibleName('Map view: Relief')
     await expect(page.getByRole('region', { name: 'Slope legend' })).toHaveCount(0)
     expect(await slopeVisibility(page)).toBe('none')
   })
@@ -50,9 +48,7 @@ test.describe('slope toggle and legend', () => {
       })
     })
 
-    const toggle = page.getByRole('button', { name: 'Slope' })
-    await toggle.click()
-    await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    await pickView(page, 'Slope')
     expect(await slopeVisibility(page)).toBe('visible')
 
     const legend = page.getByRole('region', { name: 'Slope legend' })
@@ -66,8 +62,7 @@ test.describe('slope toggle and legend', () => {
       timeout: 50_000,
     })
 
-    await toggle.click()
-    await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    await pickView(page, 'Relief')
     await expect(legend).toHaveCount(0)
     expect(await slopeVisibility(page)).toBe('none')
     expect(realErrors(problems)).toEqual([])
@@ -75,7 +70,7 @@ test.describe('slope toggle and legend', () => {
 
   test('legend names the source and says slope is not avalanche danger', async ({ page }) => {
     await page.goto('/')
-    await page.getByRole('button', { name: 'Slope' }).click()
+    await pickView(page, 'Slope')
     const legend = page.getByRole('region', { name: 'Slope legend' })
     await expect(legend).toContainText('Mapterhorn')
     await expect(legend).toContainText('Slope is not avalanche danger.')
@@ -83,17 +78,14 @@ test.describe('slope toggle and legend', () => {
 
   test('state persists across a reload', async ({ page }) => {
     await page.goto('/')
-    await page.getByRole('button', { name: 'Slope' }).click()
+    await pickView(page, 'Slope')
     await page.reload()
     await page.locator('[data-map-ready]').waitFor()
-    await expect(page.getByRole('button', { name: 'Slope' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
+    await expect(viewPicker(page)).toHaveAccessibleName('Map view: Slope')
     await expect(page.getByRole('region', { name: 'Slope legend' })).toBeVisible()
     expect(await slopeVisibility(page)).toBe('visible')
 
-    await page.getByRole('button', { name: 'Slope' }).click()
+    await pickView(page, 'Relief')
     await page.reload()
     await page.locator('[data-map-ready]').waitFor()
     await expect(page.getByRole('region', { name: 'Slope legend' })).toHaveCount(0)
@@ -108,17 +100,9 @@ test.describe('slope toggle and legend', () => {
     await page.locator('[data-map-ready]').waitFor()
     const note = page.getByRole('region', { name: 'Relief legend' })
     await expect(note).toHaveText('Shading shows relief, not snow or aspect.')
-    await page.getByRole('button', { name: 'Slope' }).click()
+    await pickView(page, 'Slope')
     await expect(page.getByRole('region', { name: 'Slope legend' })).toBeVisible()
     await expect(note).toHaveCount(0)
-  })
-
-  test('toggle works from the keyboard', async ({ page }) => {
-    await page.goto('/')
-    const toggle = page.getByRole('button', { name: 'Slope' })
-    await toggle.focus()
-    await page.keyboard.press('Enter')
-    await expect(toggle).toHaveAttribute('aria-pressed', 'true')
   })
 
   test('legend matches the visual baseline', async ({ page }) => {
@@ -127,7 +111,7 @@ test.describe('slope toggle and legend', () => {
     // a screenshot within 15 s (2026-12-19). The map has nothing to show here, so stop it.
     await page.route('https://download.mapterhorn.com/planet.pmtiles', (route) => route.abort())
     await page.goto('/')
-    await page.getByRole('button', { name: 'Slope' }).click()
+    await pickView(page, 'Slope')
     await page.locator('[data-map-ready]').waitFor()
     await expect(page).toHaveScreenshot('legend.png', {
       stylePath: fileURLToPath(new URL('./screenshot.css', import.meta.url)),

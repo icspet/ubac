@@ -1,11 +1,12 @@
+import type { MapViewId } from '@ubac/map-engine'
 import type { Map as MapLibreMap } from 'maplibre-gl'
-import { useCallback, useEffect, useState } from 'react'
+import { type ComponentType, useCallback, useEffect, useState } from 'react'
 import { MapView } from './map/MapView'
 import type { OpenedTrack, ReadFailure } from './track/trackCode'
 import { Brand } from './ui/Brand'
 import { Compass } from './ui/Compass'
-import { LayerToggle } from './ui/LayerToggle'
-import { loadSlopeVisible, saveSlopeVisible } from './ui/layerState'
+import { ElevationLegend } from './ui/ElevationLegend'
+import { MapViewPicker } from './ui/MapViewPicker'
 import { OPEN_TRACK_ID, OpenTrack, type TrackCode } from './ui/OpenTrack'
 import { PointReadout } from './ui/PointReadout'
 import { ReliefLegend } from './ui/ReliefLegend'
@@ -13,9 +14,17 @@ import { SearchBox } from './ui/SearchBox'
 import { SlopeLegend } from './ui/SlopeLegend'
 import { useViewAt } from './ui/useViewAt'
 import { ViewSwitcher } from './ui/ViewSwitcher'
+import { loadMapView, saveMapView } from './ui/viewState'
+
+/** What each map view shows in the legend's place. */
+const legends: Record<MapViewId, ComponentType<{ map: MapLibreMap | null }>> = {
+  relief: ReliefLegend,
+  slope: SlopeLegend,
+  elevation: ElevationLegend,
+}
 
 export function App() {
-  const [slope, setSlope] = useState(loadSlopeVisible)
+  const [mapView, setMapView] = useState(() => loadMapView())
   const [map, setMap] = useState<MapLibreMap | null>(null)
   const [view, pickView] = useViewAt(map)
 
@@ -27,7 +36,9 @@ export function App() {
     [],
   )
 
-  useEffect(() => saveSlopeVisible(slope), [slope])
+  useEffect(() => saveMapView(mapView), [mapView])
+
+  const Legend = legends[mapView]
 
   const removeLine = () => {
     setOpened(null)
@@ -37,16 +48,16 @@ export function App() {
 
   return (
     <main className="app" data-theme="dark">
-      <MapView slope={slope} onMap={setMap} />
+      <MapView view={mapView} onMap={setMap} />
       <PointReadout map={map} />
       <header className="chrome chrome--top">
         <Brand />
-        <LayerToggle pressed={slope} onChange={setSlope} />
+        <MapViewPicker value={mapView} onChange={setMapView} />
         <OpenTrack onOpen={openTrack} failure={failure} onFailure={setFailure} />
         <SearchBox map={map} />
       </header>
       <Compass map={map} />
-      {slope ? <SlopeLegend map={map} /> : <ReliefLegend />}
+      <Legend map={map} />
       {opened && (
         <opened.code.TrackPanel
           map={map}

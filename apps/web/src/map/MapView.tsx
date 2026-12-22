@@ -3,9 +3,10 @@ import {
   baseStyle,
   isMissingLabelArchive,
   MAP_MIN_ZOOM,
+  type MapViewId,
   type Risc,
   registerProtocols,
-  setSlopeVisible,
+  setMapView,
   setViewCredit,
   views,
 } from '@ubac/map-engine'
@@ -15,7 +16,7 @@ import { clampLocationHash, removeKeepingHash } from './hash'
 import { configureWorker } from './worker'
 
 interface Props {
-  slope: boolean
+  view: MapViewId
   onMap?: (map: MapLibreMap | null) => void
 }
 
@@ -27,11 +28,11 @@ declare global {
   }
 }
 
-export function MapView({ slope, onMap }: Props) {
+export function MapView({ view, onMap }: Props) {
   const container = useRef<HTMLElement>(null)
   const map = useRef<MapLibreMap | null>(null)
-  const slopeRef = useRef(slope)
-  slopeRef.current = slope
+  const viewRef = useRef(view)
+  viewRef.current = view
   const onMapRef = useRef(onMap)
   onMapRef.current = onMap
   const styleReady = useRef(false)
@@ -69,7 +70,7 @@ export function MapView({ slope, onMap }: Props) {
     // measurements wait for this; tiles keep streaming in afterwards.
     instance.once('style.load', () => {
       styleReady.current = true
-      setSlopeVisible(instance, slopeRef.current)
+      setMapView(instance, viewRef.current)
       addPeakIcon(instance, icons.signal).catch((error) => {
         if (!icons.signal.aborted) console.error('Cannot add the peak icon:', error)
       })
@@ -92,8 +93,8 @@ export function MapView({ slope, onMap }: Props) {
   useEffect(() => {
     const instance = map.current
     // Not isStyleLoaded(): it is false while tiles stream in, and the click would be lost.
-    if (instance && styleReady.current) setSlopeVisible(instance, slope)
-  }, [slope])
+    if (instance && styleReady.current) setMapView(instance, view)
+  }, [view])
 
   return <section ref={container} className="map" aria-label="3D map" />
 }

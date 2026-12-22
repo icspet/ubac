@@ -26,7 +26,7 @@ describe('elevation bands', () => {
       '2500–3000 m',
       '3000–3500 m',
       '3500–4000 m',
-      '4000 m and over',
+      'Above 4000 m',
     ])
   })
 

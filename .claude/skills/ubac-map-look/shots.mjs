@@ -38,7 +38,10 @@ async function shoot([screen, place, slope]) {
   await page.goto(`${base}/${places[place]}`)
   await page.locator('[data-map-ready]').waitFor()
   // The real button, so the legend shows too.
-  if (slope) await page.getByRole('button', { name: 'Slope' }).click()
+  if (slope) {
+    await page.getByRole('button', { name: /^Map view/ }).click()
+    await page.getByRole('button', { name: 'Slope', exact: true }).click()
+  }
   const loaded = await page
     .waitForFunction(() => window.__ubacMap?.loaded(), undefined, { timeout: 30_000 })
     .then(

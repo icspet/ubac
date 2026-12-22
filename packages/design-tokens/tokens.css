@@ -33,6 +33,16 @@
   --ubac-risc-35: #f29a2e;
   --ubac-risc-40: #e5482f;
   --ubac-risc-45: #9b3fb5;
+  /* Elevation bands, lowest first: cool colours only */
+  --ubac-alt-0: var(--ubac-blau-950);
+  --ubac-alt-1: var(--ubac-blau-900);
+  --ubac-alt-2: var(--ubac-blau-800);
+  --ubac-alt-3: var(--ubac-blau-700);
+  --ubac-alt-4: var(--ubac-blau-600);
+  --ubac-alt-5: var(--ubac-grafit-400);
+  --ubac-alt-6: var(--ubac-grafit-300);
+  --ubac-alt-7: var(--ubac-grafit-200);
+  --ubac-alt-8: var(--ubac-grafit-50);
   --ubac-font-sans: "Atkinson Hyperlegible Next", system-ui, sans-serif;
   --ubac-font-mono: "Atkinson Hyperlegible Mono", ui-monospace, monospace;
   --ubac-radius-chip: 12px;

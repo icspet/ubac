@@ -3,7 +3,10 @@ import { fileURLToPath } from 'node:url'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, type Page, test } from '@playwright/test'
 import { PMTiles } from 'pmtiles'
-import { ELEVATION_BANDS, elevationBand } from '../../../packages/map-engine/src/layers/elevation-layer'
+import {
+  ELEVATION_BANDS,
+  elevationBand,
+} from '../../../packages/map-engine/src/layers/elevation-layer'
 import { pickView, viewList, viewPicker } from './map-views'
 import { mockDem, mockMapterhorn } from './mapterhorn-mock'
 
@@ -58,6 +61,17 @@ test.describe('view picker', () => {
     await expect(legend(page, 'Relief')).toBeVisible()
     await expect(legend(page, 'Elevation')).toHaveCount(0)
     expect(await visibility(page)).toEqual({ slope: 'none', elevation: 'none' })
+  })
+
+  test('fits the top row on a 390 px and a 360 px phone', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'phone layout')
+    for (const width of [390, 360]) {
+      await page.setViewportSize({ width, height: 780 })
+      await open(page)
+      // The longest name of the three.
+      await pickView(page, 'Elevation')
+      await expect(page.getByRole('button', { name: 'Search' })).toBeInViewport({ ratio: 1 })
+    }
   })
 
   test('works from the keyboard, and Escape or a click outside closes it', async ({ page }) => {
@@ -121,7 +135,11 @@ test.describe('view picker', () => {
     await open(page)
     await pickView(page, 'Elevation')
     await viewPicker(page).click()
-    const { violations } = await new AxeBuilder({ page }).analyze()
+    // The compass keeps its letters out of its name on purpose, as the other axe checks allow.
+    const { violations } = await new AxeBuilder({ page })
+      .exclude('.maplibregl-map')
+      .exclude('.compass')
+      .analyze()
     expect(violations).toEqual([])
   })
 
@@ -231,14 +249,19 @@ test.describe('elevation view', () => {
           const y = ((1 - Math.asinh(Math.tan(rad)) / Math.PI) / 2) * n
           const tile = decoded[`${Math.floor(x)}/${Math.floor(y)}`]
           if (!tile) throw new Error(`point outside the fixture: ${lng},${lat}`)
-          const [r = 0, g = 0, b = 0] = tile.getImageData(
-            Math.floor((x % 1) * 512),
-            Math.floor((y % 1) * 512),
-            1,
-            1,
-          ).data
+          // Between the four nearest pixel centres, as the map reads the relief.
+          const u = Math.min(510, Math.max(0, (x % 1) * 512 - 0.5))
+          const v = Math.min(510, Math.max(0, (y % 1) * 512 - 0.5))
+          const data = tile.getImageData(Math.floor(u), Math.floor(v), 2, 2).data
+          const [e00 = 0, e10 = 0, e01 = 0, e11 = 0] = [0, 4, 8, 12].map(
+            (i) => (data[i] ?? 0) * 256 + (data[i + 1] ?? 0) + (data[i + 2] ?? 0) / 256 - 32768,
+          )
+          const fx = u % 1
+          const fy = v % 1
+          const top = e00 + (e10 - e00) * fx
+          const elevation = top + (e01 + (e11 - e01) * fx - top) * fy
           return {
-            elevation: r * 256 + g + b / 256 - 32768,
+            elevation,
             painted: [...shot.getImageData(px, py, 1, 1).data.slice(0, 3)],
           }
         })
@@ -247,15 +270,21 @@ test.describe('elevation view', () => {
     )
 
     const rgb = (hex: string) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16))
-    const near = (a: number[], b: number[]) => a.every((v, i) => Math.abs(v - (b[i] ?? 0)) <= 3)
+    // The band whose colour is nearest to the pixel. The closest two bands are 37 apart, and the
+    // renderer is a few units off a token.
+    const bandPainted = (pixel: number[]) =>
+      ELEVATION_BANDS.map((band) => ({
+        from: band.from,
+        off: Math.hypot(...rgb(band.colour).map((v, i) => v - (pixel[i] ?? 0))),
+      })).toSorted((a, b) => a.off - b.off)[0]
     expect(samples).toHaveLength(20)
     for (const { elevation, painted } of samples) {
+      const nearest = bandPainted(painted)
       // Within 30 m of a boundary, either side of it counts.
-      const allowed = [-30, 0, 30].map((d) => rgb(elevationBand(elevation + d).colour))
-      expect(
-        allowed.some((colour) => near(painted, colour)),
-        `${Math.round(elevation)} m painted rgb(${painted})`,
-      ).toBe(true)
+      const allowed = [-30, 0, 30].map((d) => elevationBand(elevation + d).from)
+      const label = `${Math.round(elevation)} m painted rgb(${painted})`
+      expect(nearest?.off, label).toBeLessThan(12)
+      expect(allowed, label).toContain(nearest?.from)
     }
     // Not one flat colour: the points span several bands.
     expect(new Set(samples.map((s) => elevationBand(s.elevation).from)).size).toBeGreaterThan(2)
