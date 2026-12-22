@@ -1,0 +1,69 @@
+# Feature Specification: Butlletí d'allaus sobre el mapa
+
+**Created**: 2026-12-22
+**Status**: Primera versió senzilla. Colors aprovats per l'Alex el 2026-12-22
+**Input**: Targeta #221. Petició de l'Alex: «altres vistes com alçada, neu, allaus».
+
+## Context
+
+Avui Ubac només enllaça els butlletins. Aquesta vista pinta cada zona amb el perill oficial del dia. En tocar-la, diu què en diu el butlletí. No calcula res: ensenya el que publica cada servei.
+
+**Decisió de l'Alex**: els colors són els de l'escala oficial europea, inclòs el verd per al perill 1, sempre amb el número i la paraula. És l'única excepció a la norma de no fer servir verd.
+
+## User Scenarios & Testing _(mandatory)_
+
+### User Story 1 - Veure el perill del dia (Priority: P1)
+
+Una esquiadora tria «Avalanche» al matí i veu el perill de cada zona dels Pirineus i els Alps.
+
+**Independent Test**: amb un butlletí gravat, comprovar el color, el número i la paraula de tres zones.
+
+**Acceptance Scenarios**:
+
+1. **Given** la vista d'allaus, **Then** cada zona amb butlletí es pinta amb el color oficial del seu perill més alt del dia, amb el número a dins. La llegenda diu el dia i els cinc graus amb la paraula.
+2. **Given** una zona sense butlletí per a aquell dia, **Then** surt ratllada i diu «No bulletin». Mai no es veu com a perill baix.
+3. **Given** que les dades no arriben, **Then** el mapa ho diu, no pinta cap zona i manté l'enllaç als butlletins.
+4. **Given** que el butlletí de demà ja està publicat, **Then** el puc triar.
+
+### User Story 2 - Llegir el butlletí d'una zona (Priority: P1)
+
+Toca la zona i llegeix el perill per altitud, els problemes, les orientacions i fins quan val.
+
+**Acceptance Scenarios**:
+
+1. **Given** una zona amb butlletí, **When** la toco, **Then** veig el nom, el perill per altitud si n'hi ha, els problemes amb l'orientació i l'altitud si n'hi ha, el servei que el publica, la validesa i l'enllaç al butlletí oficial.
+2. **Given** un butlletí que ja no és vigent, **Then** diu «Expired» i fins quan valia.
+3. **Given** un servei que no dona orientacions o altituds, **Then** ho diu i envia al butlletí, en lloc d'ometre-ho.
+
+### Edge Cases
+
+- **Dos perills el mateix dia** (matí i tarda): es pinta el més alt i el text diu tots dos.
+- **Una zona amb perill diferent per altitud**: es pinta el més alt a tota la zona, i ho diu la llegenda.
+- **Fora de temporada**: cap zona té butlletí, i el mapa ho diu.
+- **Canvi de dia amb l'app oberta**: es torna a demanar.
+- **Rellotge en una altra zona horària**: el dia és el dels Alps i els Pirineus.
+- **Un valor desconegut o mal format**: compta com a «No bulletin».
+
+## Requirements _(mandatory)_
+
+- **FR-001**: Els graus, els problemes i les orientacions MUST ser els que publica el servei, sense interpretar-los ni barrejar-los amb el pendent.
+- **FR-002**: Cada zona MUST pintar-se amb el perill més alt del dia. La llegenda MUST dir «Highest danger of the day in each region. It can change with elevation and aspect.»
+- **FR-003**: El color MUST anar sempre amb el número, i la llegenda i la fitxa MUST dir la paraula oficial. Els colors oficials van als tokens i només els fa servir aquesta vista.
+- **FR-004**: «No bulletin», «Loading», «Expired» i error MUST ser estats diferents.
+- **FR-005**: El servei, la validesa i l'enllaç al butlletí oficial MUST ser visibles a la fitxa, i el dia a la llegenda.
+- **FR-006**: Cap text MUST dir ni suggerir que una zona o una pala és segura, tampoc amb perill 1 (constitució I). La llegenda diu «Danger 1 is not zero danger.»
+- **FR-007**: La vista MUST ser una entrada del selector de la spec 006. Amb una altra vista activa no es demana cap butlletí.
+- **FR-008**: El crèdit MUST nomenar `avalanche.report` i el servei de cada zona.
+- **FR-009**: Els butlletins MUST demanar-se directament a la font pública. Cap dada de l'usuari s'hi envia.
+- **FR-010**: Abans de publicar l'app, cal el permís o la llicència de cada font (#221). Fins aleshores és per a proves privades.
+
+## Success Criteria _(mandatory)_
+
+- **SC-001**: amb els butlletins gravats d'un dia, el 100 % de les zones pintades coincideixen amb la font.
+- **SC-002**: cap estat sense dades es pinta amb un color de l'escala; ho comprova un test.
+- **SC-003**: les zones es veuen en 2 s o menys en mòbil simulat, un cop triada la vista.
+- **SC-004**: cap tasca nova passa de 4 ms al fil principal, i axe no hi troba cap error.
+
+## Fora d'abast
+
+Pintar per altitud dins de cada zona, creuar el perill amb les pales, traduir el text dels butlletins i el text llarg de cada servei. Venen després.
