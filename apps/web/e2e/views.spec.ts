@@ -76,6 +76,8 @@ test.describe('view picker', () => {
   })
 
   test('fits the top row on a 390 px and a 360 px phone', async ({ page, isMobile }) => {
+    // Two page loads, on a runner without a GPU.
+    test.setTimeout(90_000)
     test.skip(!isMobile, 'phone layout')
     for (const width of [390, 360]) {
       await page.setViewportSize({ width, height: 780 })
