@@ -43,6 +43,49 @@ test.describe('map credit', () => {
     await expect(text(page)).toBeHidden()
   })
 
+  test('crossing it before its time does not fold it, dragging the map does', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'mouse')
+    // The credit needs a loaded map to start its five seconds: hold the terrain back.
+    let release = () => {}
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    await mockMapterhorn(page)
+    await mockDem(page)
+    await page.route('**/planet.pmtiles', async (route) => {
+      await held
+      await route.fallback()
+    })
+    await page.goto('/#12/42.6314/0.6564/0/45')
+    await expect(text(page)).toBeVisible({ timeout: 30_000 })
+    await button(page).hover()
+    await page.mouse.move(700, 450)
+    await expect(text(page)).toBeVisible()
+    await page.mouse.down()
+    await page.mouse.move(600, 400, { steps: 5 })
+    await page.mouse.up()
+    await expect(text(page)).toBeHidden({ timeout: 2_000 })
+    release()
+  })
+
+  test('a click opens it when the map was used with the pointer on the "i"', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'mouse')
+    await open(page)
+    await expect(text(page)).toBeHidden({ timeout: 60_000 })
+    await button(page).hover()
+    await page.locator('canvas.maplibregl-canvas').focus()
+    await page.keyboard.press('ArrowRight')
+    await expect(text(page)).toBeHidden()
+    await button(page).click()
+    await expect(text(page)).toBeVisible()
+  })
+
   test('Enter on the "i" shows it and hides it', async ({ page, isMobile }) => {
     test.skip(isMobile, 'keyboard')
     await open(page)

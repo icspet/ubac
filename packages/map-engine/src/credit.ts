@@ -2,6 +2,9 @@ import { AttributionControl, type Map as MapLibreMap } from 'maplibre-gl'
 
 const controls = new WeakMap<MapLibreMap, AttributionControl>()
 
+/** Maps whose credit has been seen for long enough, or that have been used: only then it folds. */
+const seen = new WeakSet<MapLibreMap>()
+
 /**
  * How long the credit stays in full after the map loads, before it folds behind its "i" button.
  * OpenStreetMap's guidelines ask for the credit to be seen without interaction, and allow it to
@@ -35,7 +38,7 @@ export function setViewCredit(map: MapLibreMap, credit?: string): void {
   // With the compact class already set, MapLibre does not open the control by itself.
   element.classList.add('maplibregl-compact')
   setOpen(element, open)
-  openOnHover(element)
+  openOnHover(map, element)
   if (!previous) foldWhenSeen(map)
 }
 
@@ -53,19 +56,24 @@ function setOpen(element: HTMLElement, open: boolean) {
 }
 
 /** MapLibre only toggles on click. A finger has no hover, so touch keeps that behaviour. */
-function openOnHover(element: HTMLElement) {
+function openOnHover(map: MapLibreMap, element: HTMLElement) {
   element.addEventListener('pointerenter', (event) => {
     if (event.pointerType === 'mouse') setOpen(element, true)
   })
   element.addEventListener('pointerleave', (event) => {
-    if (event.pointerType === 'mouse') setOpen(element, false)
+    if (event.pointerType === 'mouse' && seen.has(map)) setOpen(element, false)
+  })
+  element.addEventListener('focusout', (event) => {
+    const inside = event.relatedTarget instanceof Node && element.contains(event.relatedTarget)
+    // Not while hovered: a click on the text takes the focus away from the "i".
+    if (!inside && seen.has(map) && !element.matches(':hover')) setOpen(element, false)
   })
   // The hover has already opened it: a click on the "i" out of habit must not close it.
   element.addEventListener(
     'click',
     (event) => {
       const onButton = (event.target as Element).closest('.maplibregl-ctrl-attrib-button')
-      if (!onButton || (event as PointerEvent).pointerType !== 'mouse') return
+      if (!onButton || (event as PointerEvent).pointerType !== 'mouse' || !isOpen(element)) return
       event.preventDefault()
       event.stopPropagation()
     },
@@ -76,6 +84,7 @@ function openOnHover(element: HTMLElement) {
 /** Folds the credit once it has been on screen long enough, and whenever the map is used. */
 function foldWhenSeen(map: MapLibreMap) {
   const fold = () => {
+    seen.add(map)
     const element = creditElement(map)
     if (element) setOpen(element, false)
   }
@@ -83,7 +92,8 @@ function foldWhenSeen(map: MapLibreMap) {
   map.once('load', () => {
     timer = setTimeout(() => {
       // Someone is reading it or on one of its links: leaving it or using the map folds it.
-      if (!creditElement(map)?.matches(':hover, :focus-within')) fold()
+      if (creditElement(map)?.matches(':hover, :focus-within')) seen.add(map)
+      else fold()
     }, CREDIT_SHOWN_MS)
   })
   map.on('click', fold)
