@@ -86,7 +86,8 @@ jobs:
         include:
           - { name: desktop-1of2, project: desktop, shard: 1/2 }
           - { name: desktop-2of2, project: desktop, shard: 2/2 }
-          - { name: mobile, project: mobile, shard: 1/1 }
+          - { name: mobile-1of2, project: mobile, shard: 1/2 }
+          - { name: mobile-2of2, project: mobile, shard: 2/2 }
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
