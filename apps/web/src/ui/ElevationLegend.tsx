@@ -1,4 +1,5 @@
 import { ELEVATION_BANDS } from '@ubac/map-engine'
+import { RELIEF_NOTE } from './ReliefLegend'
 
 /** Highest band first, as on a mountain. */
 const bands = ELEVATION_BANDS.toReversed()
@@ -15,6 +16,8 @@ export function ElevationLegend() {
           </li>
         ))}
       </ul>
+      {/* The high bands are close to white, and the hillshade is over them. */}
+      <p className="legend__note">{RELIEF_NOTE}</p>
       <p className="legend__note">Elevation data: Mapterhorn.</p>
     </section>
   )

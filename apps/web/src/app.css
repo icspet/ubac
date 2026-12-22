@@ -915,6 +915,41 @@ body {
   .legend--elevation ~ .chrome--bottom {
     justify-content: flex-end;
   }
+
+  /* Five rows under the top row: every label on one line, in a box no wider than the two columns. */
+  .legend--elevation {
+    width: min-content;
+    padding: 8px 10px;
+  }
+
+  .legend--elevation .legend__title {
+    margin-bottom: 4px;
+  }
+
+  .legend--elevation .legend__list {
+    grid-template-columns: auto auto;
+    gap: 2px 8px;
+    margin-bottom: 4px;
+  }
+
+  .legend--elevation .legend__row {
+    gap: 6px;
+  }
+
+  .legend--elevation .legend__swatch {
+    width: 14px;
+    height: 10px;
+  }
+
+  .legend--elevation .legend__figure {
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  /* At 568 px the zone switcher and the two columns only fit side by side with tighter items. */
+  .legend--elevation ~ .chrome--bottom .segmented__item span {
+    padding: 0 10px;
+  }
 }
 
 /* Open GPX: a button in the top row, the panel of the open line, and what went wrong. */

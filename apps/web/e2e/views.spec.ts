@@ -158,8 +158,75 @@ test.describe('elevation view', () => {
     const rows = legend(page, 'Elevation').getByRole('listitem')
     await expect(rows).toHaveText(ELEVATION_BANDS.map((b) => b.label).reverse())
     await expect(legend(page, 'Elevation')).toContainText('Elevation data: Mapterhorn.')
-    await expect(legend(page, 'Elevation')).not.toContainText(/snow|safe|condition/i)
+    // Apart from the relief sentence, which is about the shading (next test).
+    const own = (await legend(page, 'Elevation').innerText()).replace(
+      'Shading shows relief, not snow or aspect.',
+      '',
+    )
+    expect(own).not.toMatch(/snow|safe|condition/i)
   })
+
+  // The high bands are close to white, so the sentence of the relief legend stays on screen.
+  test('says the shading is relief, in the words of the relief legend', async ({ page }) => {
+    await open(page)
+    const note = await legend(page, 'Relief').innerText()
+    await pickView(page, 'Elevation')
+    await expect(legend(page, 'Elevation').getByText(note, { exact: true })).toBeVisible()
+  })
+
+  for (const [width, height, line] of [
+    // Small phones held sideways, and an upright one with a GPX line open.
+    [667, 375, false],
+    [568, 320, false],
+    [390, 844, true],
+  ] as const) {
+    test(`the legend covers no control at ${width}x${height}`, async ({ page, isMobile }) => {
+      test.skip(!isMobile, 'phone layout')
+      await page.setViewportSize({ width, height })
+      await open(page)
+      await pickView(page, 'Elevation')
+      const others = [
+        '.brand',
+        '.view-picker__button',
+        '.open-track',
+        '.search__open',
+        '.compass',
+        '.segmented',
+        '.maplibregl-ctrl-attrib',
+      ]
+      if (line) {
+        await page.locator('input[type=file]').setInputFiles({
+          name: 'line.gpx',
+          mimeType: 'application/gpx+xml',
+          buffer: Buffer.from(
+            '<gpx version="1.1" creator="test"><trk><trkseg><trkpt lat="42.63" lon="0.65"/>' +
+              '<trkpt lat="42.64" lon="0.66"/></trkseg></trk></gpx>',
+          ),
+        })
+        await expect(page.locator('.track-panel')).toBeVisible()
+        others.push('.track-panel')
+      }
+      const box = legend(page, 'Elevation')
+      await expect(box).toBeInViewport({ ratio: 1 })
+      // Every label on one line.
+      for (const row of await box.getByRole('listitem').all()) {
+        expect((await row.boundingBox())?.height).toBeLessThan(26)
+      }
+      const mine = await box.boundingBox()
+      if (!mine) throw new Error('the legend is not on screen')
+      for (const selector of others) {
+        const other = await page.locator(selector).boundingBox()
+        if (!other) throw new Error(`${selector} is not on screen`)
+        const covered =
+          mine.x < other.x + other.width &&
+          other.x < mine.x + mine.width &&
+          mine.y < other.y + other.height &&
+          other.y < mine.y + mine.height
+        const boxes = JSON.stringify([mine, other])
+        expect(covered, `the legend covers ${selector}: ${boxes}`).toBe(false)
+      }
+    })
+  }
 
   test('changing view asks for no relief it already has (SC-002)', async ({ page }) => {
     test.setTimeout(90_000)
