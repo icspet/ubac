@@ -1068,6 +1068,20 @@ body {
       var(--track-panel-height, 0px)
     );
   }
+
+  /* Under the panel too, clear of the credit button at the edge. */
+  .track-message {
+    top: calc(
+      max(16px, env(safe-area-inset-top)) +
+      var(--ubac-touch) +
+      16px +
+      var(--track-panel-height, 0px)
+    );
+    right: calc(max(16px, env(safe-area-inset-right)) + 40px);
+    left: auto;
+    translate: none;
+    width: 260px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
