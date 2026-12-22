@@ -18,7 +18,7 @@ export function slopeSource(): RasterSourceSpecification {
   }
 }
 
-/** Slope classes drawn over the terrain. Hidden by default; the toggle (T006) shows it. */
+/** Slope classes drawn over the terrain. Hidden by default; the Slope view shows it. */
 export function slopeLayer(visible = false): LayerSpecification {
   return {
     id: SLOPE_LAYER,
@@ -29,13 +29,4 @@ export function slopeLayer(visible = false): LayerSpecification {
     // Classes are discrete: no blur across their borders, and no fade while panning.
     paint: { 'raster-resampling': 'nearest', 'raster-fade-duration': 0 },
   }
-}
-
-export function setSlopeVisible(
-  map: {
-    setLayoutProperty: (layer: string, name: 'visibility', value: 'visible' | 'none') => unknown
-  },
-  visible: boolean,
-): void {
-  map.setLayoutProperty(SLOPE_LAYER, 'visibility', visible ? 'visible' : 'none')
 }

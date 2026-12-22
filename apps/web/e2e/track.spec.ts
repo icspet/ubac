@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, type Locator, type Page, test } from '@playwright/test'
 import { isMissingArchive, realErrors } from './known-errors'
+import { pickView, viewPicker } from './map-views'
 
 // Spec 004, US1: open a GPX and see its line on the terrain. Every file here is invented.
 
@@ -212,7 +213,7 @@ test.describe('open a GPX', () => {
     expect(left.source).toBe(false)
     expect(left.ends).toBe(false)
     expect(left.text).not.toContain(SECRET.name)
-    expect(left.storage).toBe('[{"ubac:layer:slope":"0"},{},""]')
+    expect(left.storage).toBe('[{"ubac:view":"relief"},{},""]')
     expect(left.databases).toBe(0)
     expect(left.caches).toBe(0)
   })
@@ -410,17 +411,14 @@ test.describe('open a GPX', () => {
     for (const size of sizes) {
       await page.setViewportSize(size)
       await ready(page)
-      if (
-        (await page.getByRole('button', { name: 'Slope' }).getAttribute('aria-pressed')) !== 'true'
-      )
-        await page.getByRole('button', { name: 'Slope' }).click()
+      await pickView(page, 'Slope')
       await choose(page, file(gpx({ name: 'A very long name of a day out '.repeat(8) })))
       await drawn(page)
       const others = {
         legend: page.getByRole('region', { name: 'Slope legend' }),
         switcher: page.locator('.chrome--bottom .segmented'),
         brand: page.locator('.brand'),
-        toggle: page.getByRole('button', { name: 'Slope' }),
+        picker: viewPicker(page),
         open: openButton(page),
         search:
           size.width > 720
@@ -467,7 +465,7 @@ test.describe('open a GPX', () => {
   test('visual baseline: the line over the slope classes', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await ready(page)
-    await page.getByRole('button', { name: 'Slope' }).click()
+    await pickView(page, 'Slope')
     await choose(page, file(gpx({ name: 'Saturday couloir' })))
     await drawn(page)
     await page.evaluate(() => {

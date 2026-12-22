@@ -38,6 +38,22 @@ export const risc = {
   45: '#9B3FB5',
 } as const
 
+/**
+ * Elevation bands, lowest first, lighter as the ground rises: data blue up to 2500 m, neutral
+ * above, so that line reads at a glance. Cool and neutral colours only.
+ */
+export const altitud = [
+  blau[950],
+  blau[900],
+  blau[800],
+  blau[700],
+  blau[600],
+  grafit[400],
+  grafit[300],
+  grafit[200],
+  grafit[50],
+] as const
+
 export const color = {
   nit: grafit[950],
   neu: grafit[50],

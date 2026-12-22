@@ -166,60 +166,95 @@ body {
   }
 }
 
-/* Slope layer: toggle in the top row, legend bottom left. */
+/* Map views: picker in the top row, legend bottom left. */
 .chrome--top {
   gap: 8px;
   align-items: center;
 }
 
-.layer-toggle {
-  display: inline-flex;
+.view-picker {
+  position: relative;
+  flex: none;
+}
+
+.view-picker__button,
+.view-picker__option {
+  display: flex;
   align-items: center;
   gap: 10px;
   height: var(--ubac-touch);
-  padding: 0 16px;
   border-radius: var(--ubac-radius-chip);
   corner-shape: var(--ubac-corner);
-  color: var(--ubac-grafit-300);
   font: 700 15px / 1 var(--ubac-font-sans);
   cursor: pointer;
-  transition:
-    background-color 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    color 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-.layer-toggle:hover,
-.layer-toggle[aria-pressed="true"] {
+.view-picker__button {
+  padding: 0 16px;
   color: var(--ubac-neu);
 }
 
-.layer-toggle[aria-pressed="true"] {
+/* A small chevron: the button opens a list. */
+.view-picker__button::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  margin-top: -4px;
+  border: solid var(--ubac-grafit-300);
+  border-width: 0 2px 2px 0;
+  rotate: 45deg;
+}
+
+.view-picker__button[aria-expanded="true"]::after {
+  margin-top: 3px;
+  rotate: 225deg;
+}
+
+.view-picker__list {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  display: grid;
+  gap: 2px;
+  min-width: 184px;
+  margin: 0;
+  padding: 4px;
+  border-radius: 16px;
+  corner-shape: var(--ubac-corner);
+  animation: search-in 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.view-picker__list[hidden] {
+  display: none;
+}
+
+.view-picker__option {
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  color: var(--ubac-grafit-300);
+}
+
+.view-picker__option:hover,
+.view-picker__option[aria-pressed="true"] {
+  color: var(--ubac-neu);
+}
+
+.view-picker__option[aria-pressed="true"] {
   background: var(--ubac-grafit-700);
 }
 
-.layer-toggle:focus-visible {
+.view-picker__button:focus-visible,
+.view-picker__option:focus-visible {
   outline: 2px solid var(--ubac-blau-400);
   outline-offset: 2px;
 }
 
-/* A small ramp of the four classes: reads as "slope" without an icon. */
-.layer-toggle__mark {
+.view-picker__swatch {
+  flex: none;
   width: 20px;
   height: 8px;
   border-radius: 999px;
-  background: linear-gradient(
-    90deg,
-    var(--ubac-risc-30) 0 25%,
-    var(--ubac-risc-35) 25% 50%,
-    var(--ubac-risc-40) 50% 75%,
-    var(--ubac-risc-45) 75%
-  );
-  opacity: 0.5;
-  transition: opacity 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-.layer-toggle[aria-pressed="true"] .layer-toggle__mark {
-  opacity: 1;
 }
 
 .legend {
@@ -305,12 +340,8 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .layer-toggle,
-  .layer-toggle__mark {
-    transition: none;
-  }
-
-  .legend {
+  .legend,
+  .view-picker__list {
     animation: none;
   }
 }
@@ -463,7 +494,8 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
-  width: 360px;
+  /* Never past the compass in the middle of the row (#233): half the screen, less both margins. */
+  width: min(360px, calc(50vw - 48px));
   height: var(--ubac-touch);
   /* The 40 px buttons sit 3 px inside the 1 px border on every side, so their hover fills the end. */
   padding: 0 3px 0 14px;
@@ -684,7 +716,7 @@ body {
 
   .search[data-expanded="true"] .search__field {
     display: flex;
-    /* Covers the brand and Slope, so the glass is opaque enough not to show them. */
+    /* Covers the brand and the view picker, so the glass is opaque enough not to show them. */
     background: var(--ubac-grafit-900);
     position: absolute;
     top: 0;
@@ -856,19 +888,73 @@ body {
   .legend__link {
     min-height: var(--ubac-touch);
   }
+
+  /* Two columns, each read from high to low. */
+  .legend--elevation {
+    right: max(16px, env(safe-area-inset-right));
+    width: auto;
+  }
+
+  .legend--elevation .legend__list {
+    grid-auto-flow: column;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: repeat(5, auto);
+  }
 }
 
 /* A phone held sideways is too low to stack the legend on the switcher: they sit side by side,
    the legend narrow enough to stay clear of the compass. */
 @media (max-height: 500px) {
-  .legend--slope {
+  .legend--slope,
+  .legend--elevation {
     right: auto;
     bottom: max(24px, env(safe-area-inset-bottom));
     width: calc(50vw - 48px);
   }
 
-  .legend--slope ~ .chrome--bottom {
+  .legend ~ .chrome--bottom {
     justify-content: flex-end;
+  }
+
+  /* Five rows under the top row: every label on one line, in a box no wider than the two columns. */
+  .legend--elevation {
+    bottom: max(16px, env(safe-area-inset-bottom));
+    width: min-content;
+    padding: 6px 10px;
+  }
+
+  .legend--elevation .legend__title {
+    margin-bottom: 2px;
+  }
+
+  /* One paragraph: apart, the two notes take a line more, which reaches the compass at 320 px. */
+  .legend--elevation .legend__note {
+    display: inline;
+  }
+
+  .legend--elevation .legend__list {
+    grid-template-columns: auto auto;
+    gap: 0 8px;
+    margin-bottom: 2px;
+  }
+
+  .legend--elevation .legend__row {
+    gap: 6px;
+  }
+
+  .legend--elevation .legend__swatch {
+    width: 14px;
+    height: 10px;
+  }
+
+  .legend--elevation .legend__figure {
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  /* At 568 px the zone switcher and the two columns only fit side by side with tighter items. */
+  .legend--elevation ~ .chrome--bottom .segmented__item span {
+    padding: 0 10px;
   }
 }
 
@@ -1087,5 +1173,12 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .track-panel {
     animation: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .brand,
+  .view-picker__button {
+    padding: 0 12px;
   }
 }
