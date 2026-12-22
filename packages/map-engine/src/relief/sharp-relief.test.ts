@@ -10,6 +10,7 @@ function fakeMap() {
   const listeners = new Map<string, (event: object) => void>()
   const map: SharpMap = {
     getPaintProperty: (layer, name) => paint.get(`${layer} ${name}`),
+    getLayoutProperty: (layer) => layout.get(layer),
     setPaintProperty: (layer, name, value) => void paint.set(`${layer} ${name}`, value),
     setLayoutProperty: (layer, _name, value) => void layout.set(layer, value),
     on: (type, fn) => void listeners.set(type, fn),
@@ -18,6 +19,7 @@ function fakeMap() {
   return {
     map,
     layout,
+    paint,
     listeners,
     shadow: () => paint.get('hillshade-sharp hillshade-shadow-color'),
     fire: (type: string, event: object = {}) => listeners.get(type)?.(event),
@@ -47,6 +49,28 @@ describe('followSharpRelief', () => {
     fire('movestart', { ubacFlight: {} })
     expect(layout.get('hillshade')).toBe('visible')
     expect(layout.get('hillshade-sharp')).toBe('none')
+  })
+
+  it('only stops drawing the coarse shading where the elevation colours share its tiles', () => {
+    const { map, layout, fire, paint } = fakeMap()
+    layout.set('elevation', 'visible')
+    followSharpRelief(map)
+    fire('idle')
+    fire('idle')
+    expect(layout.get('hillshade')).toBe('visible')
+    expect(paint.get('hillshade hillshade-shadow-color')).toBe(HIDDEN_COLOUR)
+    fire('movestart', { ubacFlight: {} })
+    expect(paint.get('hillshade hillshade-shadow-color')).toBe('#000000')
+  })
+
+  it('changes the colours with no transition, which the 3D terrain would not draw', () => {
+    const { map, fire, paint } = fakeMap()
+    followSharpRelief(map)
+    fire('idle')
+    expect(paint.get('hillshade-sharp hillshade-shadow-color-transition')).toEqual({
+      duration: 0,
+      delay: 0,
+    })
   })
 
   it('takes its listeners away', () => {

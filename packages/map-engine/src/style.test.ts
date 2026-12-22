@@ -38,8 +38,14 @@ describe('baseStyle', () => {
     const layer = baseStyle().layers.find((l) => l.id === 'hillshade')
     expect(layer?.paint).toMatchObject({
       'hillshade-method': 'standard',
-      'hillshade-exaggeration': ['interpolate', ['linear'], ['zoom'], 5, 0.9, 9, 0.38],
+      'hillshade-exaggeration': ['interpolate', ['linear'], ['zoom'], 5, 0.9, 9, 0.55],
     })
+  })
+
+  it('shades the finer layer just as strongly, so the swap changes no brightness', () => {
+    const { layers } = baseStyle({ sharpRelief: true })
+    const paint = (id: string) => layers.find((l) => l.id === id)?.paint
+    expect(paint('hillshade-sharp')).toEqual(paint('hillshade'))
   })
 
   it('draws the labels above the slope layer', () => {

@@ -13,6 +13,11 @@ const FIELD_OF_VIEW = (36.87 * Math.PI) / 180
 /** Ground farther than this many times the distance to the centre is drawn from coarser tiles. */
 const FAR = 2
 const STEPS = 12
+/**
+ * Only the tiles nearest the centre are read ahead: on a slow connection, asking for the whole view
+ * at once held the map's own requests back and the colours came seconds later.
+ */
+export const READ_AHEAD = 8
 
 export interface Size {
   width: number
@@ -47,7 +52,9 @@ export function destinationTiles(camera: Destination, size: Size, z: number) {
       if (x >= 0 && x < n && y >= 0 && y < n) tiles.set(`${x}/${y}`, { z, x, y })
     }
   }
-  return [...tiles.values()]
+  const middle = [cx * n - 0.5, cy * n - 0.5] as const
+  const off = (t: { x: number; y: number }) => Math.hypot(t.x - middle[0], t.y - middle[1])
+  return [...tiles.values()].sort((a, b) => off(a) - off(b))
 }
 
 /**
@@ -60,13 +67,17 @@ export function prefetchUrls(
   size: Size,
   demTileSize = 512,
 ): string[] {
+  const urls = (scheme: string, z: number) =>
+    destinationTiles(camera, size, z)
+      .slice(0, READ_AHEAD)
+      .map((t) => `${scheme}://${t.z}/${t.x}/${t.y}`)
   if (view === 'slope') {
     if (camera.zoom < SLOPE_MIN_ZOOM) return []
     // A raster source rounds the zoom.
     const z = Math.min(SLOPE_BASE_ZOOM, Math.max(SLOPE_PYRAMID_ZOOM, Math.round(camera.zoom)))
-    return destinationTiles(camera, size, z).map((t) => `ubac-slope://${t.z}/${t.x}/${t.y}`)
+    return urls('ubac-slope', z)
   }
   // A DEM source floors it.
   const z = Math.min(RELIEF_MAX_ZOOM, Math.floor(camera.zoom + Math.log2(512 / demTileSize)))
-  return destinationTiles(camera, size, z).map((t) => `ubac-relief://${t.z}/${t.x}/${t.y}`)
+  return urls('ubac-relief', z)
 }

@@ -170,6 +170,31 @@ const shadings = (page: Page) =>
     return [shown('hillshade'), shown('hillshade-sharp')]
   })
 
+/** Pixels of the drawn map lit well above the night background: the shading of the relief. */
+const lit = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        const map = window.__ubacMap
+        if (!map) throw new Error('map is not exposed')
+        map.once('render', () => {
+          const canvas = document.createElement('canvas')
+          canvas.width = map.getCanvas().width
+          canvas.height = map.getCanvas().height
+          const context = canvas.getContext('2d')
+          if (!context) throw new Error('no 2d context')
+          context.drawImage(map.getCanvas(), 0, 0)
+          const { data } = context.getImageData(0, 0, canvas.width, canvas.height)
+          let count = 0
+          for (let i = 0; i < data.length; i += 4) {
+            if ((data[i + 1] ?? 0) > 30) count++
+          }
+          resolve(count)
+        })
+        map.triggerRepaint()
+      }),
+  )
+
 test.describe('sharper relief on a dense screen', () => {
   test.use({ deviceScaleFactor: 2 })
 
@@ -180,6 +205,17 @@ test.describe('sharper relief on a dense screen', () => {
     await page.locator('.segmented label', { hasText: 'Pyrenees' }).click()
     await expect.poll(() => shadings(page)).toEqual([true, false])
     await expect.poll(() => shadings(page), { timeout: 60_000 }).toEqual([false, true])
+  })
+  test('still shades the terrain once it has taken over', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'phones keep the coarse shading')
+    await start(page, '#12.6/42.6315/0.6565/0/55')
+    await expect.poll(() => shadings(page), { timeout: 60_000 }).toEqual([false, true])
+    // Night background and names alone are a few pixels in a hundred.
+    const size = await page.evaluate(() => {
+      const canvas = window.__ubacMap?.getCanvas()
+      return (canvas?.width ?? 0) * (canvas?.height ?? 0)
+    })
+    await expect.poll(() => lit(page), { timeout: 20_000 }).toBeGreaterThan(size / 5)
   })
 })
 

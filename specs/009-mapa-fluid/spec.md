@@ -1,0 +1,25 @@
+# Feature Specification: Mapa fluid
+
+**Created**: 2026-12-22
+**Input**: Targeta #240. Petició de l'Alex: en canviar de vista o de regió els colors surten tard i a trossos, l'entrada a Avalanche s'encalla i el relleu es veu borrós.
+
+## Què ha de veure l'Alex
+
+- En canviar de vista o de regió, els colors de Slope, Elevation i Avalanche surten tots alhora amb una fosa suau.
+- Mentre no hi són, la llegenda diu que es carreguen.
+- El relleu és més nítid a la pantalla de l'ordinador, i una mica més contrastat a tot arreu.
+
+## Requirements
+
+- **FR-001**: En triar una vista de color o una regió (o un lloc al cercador), els colors MUST amagar-se fins que la vista té totes les tessel·les, i llavors entrar amb una fosa de 300 ms. Elegir una regió MUST demanar ja les tessel·les de pendent o d'altitud del destí.
+- **FR-002**: L'espera MUST tenir un límit: 2 s amb el mapa quiet. Després es mostra el que hi ha i la resta apareix quan arriba.
+- **FR-003**: Mentre falten colors, la llegenda MUST dir-ho sense moure cap control (constitució I: un terreny sense pintar no es pot llegir com a planer). Un error es continua dient com fins ara.
+- **FR-004**: Moure el mapa amb la mà MUST NOT amagar res.
+- **FR-005**: Amb `prefers-reduced-motion` no hi ha fosa: els colors surten alhora i prou.
+- **FR-006**: Les capes del butlletí s'afegeixen el primer cop que es tria la vista i després només s'amaguen. Amagades, no responen a cap toc i no es demana res del butlletí (spec 007, FR-007).
+- **FR-007**: En pantalles de més d'un píxel per píxel CSS, l'ombrejat (no la forma 3D ni els colors d'altitud) MUST llegir un nivell més fi amb el mapa quiet. Durant un vol es dibuixa el d'abans. Als mòbils (punter gruixut o menys de 721 px d'ample) no canvia res fins que es mesuri en un telèfon de debò.
+- **FR-008**: L'ombrejat a partir del zoom 9 MUST tenir `hillshade-exaggeration` 0,55 (abans 0,38), a tots els dispositius; al zoom 5 continua a 0,9. El 2026-12-22 l'Alex va triar la captura del mig entre 0,38, 0,55 i 0,75 sobre l'Aneto.
+
+## Límit conegut
+
+MapLibre no fa cap fosa de tessel·les ràster sobre el terreny 3D, i no redibuixa el terreny durant una transició de pintura. Per això la fosa és una còpia del mapa que s'esvaeix sobre el canvi. Els trossos nous que entren en moure el mapa a mà, o després del límit de 2 s, apareixen sense fosa, com fins ara. La proposta de la targeta demanava que també hi entressin amb fosa: queda per fer.
