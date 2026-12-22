@@ -105,7 +105,7 @@ Un snowboarder mira la sortida d'una vall, activa les zones planes i veu els tra
 
 #### Dades
 
-- **FR-013**: L'orientació i el pendent del filtre MUST sortir dels mateixos graus de z13 que pinten el pendent de prop i que llegeix la fitxa (spec 005, FR-006 i FR-008), calculats fora del fil principal. La cobertura MUST continuar sortint dels arxius de pendent.
+- **FR-013**: L'orientació i el pendent del filtre MUST sortir dels mateixos graus de z13 que pinten el pendent i que llegeix la fitxa, abans i després de #170, calculats fora del fil principal. La cobertura MUST continuar sortint dels arxius de pendent.
 
 ### Key Entities
 
