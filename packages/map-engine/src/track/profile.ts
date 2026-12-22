@@ -1,0 +1,215 @@
+/**
+ * What the figures and the charts of a line are made of. It takes a list of points per segment, so
+ * it serves a GPX and a line drawn by hand alike. The terrain is read through the reader given:
+ * the point card's, so the chart says the same degrees.
+ */
+import { lngLatToTilePixel, type PointReading, READOUT_ZOOM } from '../slope/point'
+import { between, lineLength, metresBetween } from './line'
+import { type Climb, climb, interpolateElevations } from './summary'
+import type { TrackLines, TrackPosition } from './track-layer'
+import { trimLines } from './trim'
+
+/** Under the 7 m of a DEM pixel at these latitudes, so a line does not step over one. */
+export const SAMPLE_STEP = 5
+/** 200 km at that step. A longer line takes longer steps. */
+export const MAX_SAMPLES = 40_000
+/** About one column for each pixel of the narrowest chart. */
+export const CHART_COLUMNS = 240
+
+/** A slope this steep is shown even when another point of its column has no data. */
+const PAINTED_FROM = 30
+
+export interface Sample {
+  /** Metres along the line. */
+  distance: number
+  lng: number
+  lat: number
+  /** Metres, when the line carries its own elevation there. */
+  ele: number | undefined
+  segment: number
+}
+
+export function sampleLines(lines: TrackLines, every = SAMPLE_STEP, max = MAX_SAMPLES) {
+  const length = lineLength(lines)
+  const step = Math.max(every, length / max)
+  const samples: Sample[] = []
+  let distance = 0
+  lines.forEach((line, segment) => {
+    if (line.length < 2) return
+    const add = (p: TrackPosition, at: number) =>
+      samples.push({ distance: at, lng: p[0], lat: p[1], ele: p[2], segment })
+    add(line[0] as TrackPosition, distance)
+    let next = step
+    let along = 0
+    for (let i = 1; i < line.length; i++) {
+      const a = line[i - 1] as TrackPosition
+      const b = line[i] as TrackPosition
+      const span = metresBetween(a, b)
+      for (; next < along + span; next += step) {
+        add(between(a, b, (next - along) / span), distance + next)
+      }
+      along += span
+    }
+    distance += along
+    add(line.at(-1) as TrackPosition, distance)
+  })
+  return { samples, length, step }
+}
+
+export interface ProfileColumn {
+  /** The stretch of the line it stands for, in metres along it. */
+  from: number
+  to: number
+  /** The sample it shows: the steepest, or one without data when that could hide a steep one. */
+  distance: number
+  lng: number
+  lat: number
+  segment: number
+  /** Null is no data: never flat, never under 30°. */
+  elevation: number | null
+  slope: number | null
+  /** Part of the stretch has no data: it could be steeper than `slope` there. */
+  incomplete: boolean
+}
+
+export interface LineSummary extends Climb {
+  distance: number
+}
+
+export type ElevationSource = 'file' | 'terrain'
+
+export interface LineProfile {
+  /** Length of the whole line, the range of the trim. */
+  fullLength: number
+  summary: LineSummary
+  elevationSource: ElevationSource
+  /** Metres between the points read. */
+  step: number
+  columns: ProfileColumn[]
+  missingTerrain: boolean
+  missingElevation: boolean
+}
+
+type ReadPoint = (
+  lng: number,
+  lat: number,
+  signal?: AbortSignal,
+) => Promise<PointReading | undefined>
+
+/** Reads every sample, one DEM tile after another, so each tile is decoded once. */
+async function readSamples(samples: Sample[], read: ReadPoint, signal: AbortSignal) {
+  const tiles = new Map<string, number[]>()
+  samples.forEach(({ lng, lat }, i) => {
+    const tile = lngLatToTilePixel(lng, lat, READOUT_ZOOM)?.tile
+    const key = tile ? `${tile.x}/${tile.y}` : ''
+    const list = tiles.get(key)
+    if (list) list.push(i)
+    else tiles.set(key, [i])
+  })
+  const readings = new Array<PointReading | undefined>(samples.length)
+  for (const list of tiles.values()) {
+    for (const i of list) {
+      signal.throwIfAborted()
+      const { lng, lat } = samples[i] as Sample
+      readings[i] = await read(lng, lat, signal)
+    }
+  }
+  signal.throwIfAborted()
+  return readings
+}
+
+function columns(
+  samples: Sample[],
+  readings: (PointReading | undefined)[],
+  length: number,
+  elevationOf: (i: number) => number | undefined,
+): ProfileColumn[] {
+  const count = Math.min(CHART_COLUMNS, samples.length)
+  if (count === 0 || length <= 0) return []
+  const out: ProfileColumn[] = []
+  let first = 0
+  for (let k = 0; k < count && first < samples.length; k++) {
+    const to = ((k + 1) * length) / count
+    let after = first
+    while (
+      after < samples.length &&
+      (k === count - 1 || (samples[after] as Sample).distance < to)
+    ) {
+      after++
+    }
+    if (after === first) continue
+    let steepest = -1
+    let missing = -1
+    let slope = -Infinity
+    for (let i = first; i < after; i++) {
+      const reading = readings[i]
+      if (!reading) missing = i
+      else if (reading.slope > slope) {
+        slope = reading.slope
+        steepest = i
+      }
+    }
+    const gap = missing >= 0 && slope < PAINTED_FROM
+    const i = gap ? missing : steepest
+    const { distance, lng, lat, segment } = samples[i] as Sample
+    const from = (k * length) / count
+    // A column with no sample of its own goes to the one before, in the same segment.
+    const last = out.at(-1)
+    if (last && last.segment === segment) last.to = from
+    out.push({
+      from,
+      to,
+      distance,
+      lng,
+      lat,
+      segment,
+      elevation: elevationOf(i) ?? null,
+      slope: gap ? null : slope,
+      incomplete: missing >= 0,
+    })
+    first = after
+  }
+  return out
+}
+
+export interface Trim {
+  start: number
+  end: number
+}
+
+/** Figures and chart columns of a line, trimmed. Rejects when `signal` aborts. */
+export async function buildProfile(
+  original: TrackLines,
+  trim: Trim,
+  read: ReadPoint,
+  signal: AbortSignal,
+): Promise<LineProfile> {
+  // Decided on the whole line, so trimming never changes where the elevation comes from.
+  const elevationSource: ElevationSource = original.some((l) => l.some((p) => p[2] !== undefined))
+    ? 'file'
+    : 'terrain'
+  const filled = elevationSource === 'file' ? interpolateElevations(original) : original
+  const lines = trimLines(filled, trim.start, trim.end)
+  const { samples, length, step } = sampleLines(lines)
+  const readings = await readSamples(samples, read, signal)
+  const elevationOf = (i: number) =>
+    elevationSource === 'file' ? samples[i]?.ele : readings[i]?.elevation
+
+  // The file's own points give its climb; the terrain's is that of the samples.
+  const runs: (number | undefined)[][] =
+    elevationSource === 'file' ? lines.map((line) => line.map((p) => p[2])) : lines.map(() => [])
+  if (elevationSource === 'terrain') {
+    samples.forEach((s, i) => {
+      runs[s.segment]?.push(elevationOf(i))
+    })
+  }
+  return {
+    fullLength: lineLength(original),
+    summary: { distance: length, ...climb(runs) },
+    elevationSource,
+    step,
+    columns: columns(samples, readings, length, elevationOf),
+    missingTerrain: readings.includes(undefined),
+    missingElevation: samples.some((_, i) => elevationOf(i) === undefined),
+  }
+}

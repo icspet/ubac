@@ -11,7 +11,10 @@
     "./point": "./src/slope/point.ts",
     "./track": "./src/track/index.ts",
     "./parse-gpx": "./src/track/parse-gpx.ts",
-    "./uphill": "./src/track/uphill.ts"
+    "./uphill": "./src/track/uphill.ts",
+    "./browser-image": "./src/slope/browser-image.ts",
+    "./profile": "./src/track/profile.ts",
+    "./slope-class": "./src/slope/classify.ts"
   },
   "scripts": {
     "typecheck": "tsc -p .",

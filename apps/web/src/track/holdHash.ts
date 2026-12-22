@@ -5,7 +5,21 @@ interface HashedMap {
   off: (type: 'moveend', listener: () => void) => unknown
   once: (type: 'moveend', listener: () => void) => unknown
   isMoving: () => boolean
+  getCenter?: () => { lng: number; lat: number }
+  getZoom?: () => number
+  getBearing?: () => number
+  getPitch?: () => number
 }
+
+/** Where the camera looks, coarse enough that a resize, which moves nothing, reads the same. */
+const camera = (map: HashedMap) =>
+  [
+    map.getCenter?.().lng.toFixed(5),
+    map.getCenter?.().lat.toFixed(5),
+    map.getZoom?.().toFixed(2),
+    map.getBearing?.().toFixed(1),
+    map.getPitch?.().toFixed(1),
+  ].join()
 
 const INPUTS = ['pointerdown', 'wheel', 'keydown'] as const
 /** For each map held, takes away what waits to turn the writing back on. */
@@ -26,16 +40,25 @@ export function holdHash(
   // An earlier hold must not end this one.
   waiting.get(target)?.()
   target.off('moveend', hash._updateHash)
+  let held = ''
+  // Turning the phone ends a "move" too: nothing is written until the view is another one.
+  const wait = () => {
+    if (camera(target) === held) return
+    target.off('moveend', wait)
+    target.on('moveend', hash._updateHash)
+    hash._updateHash()
+  }
   const cancel = () => {
     target.off('moveend', arm)
+    target.off('moveend', wait)
     for (const type of INPUTS) win.removeEventListener(type, resume, true)
   }
   const resume = () => {
-    cancel()
-    waiting.delete(target)
-    target.on('moveend', hash._updateHash)
+    for (const type of INPUTS) win.removeEventListener(type, resume, true)
+    target.on('moveend', wait)
   }
   const arm = () => {
+    held = camera(target)
     for (const type of INPUTS) win.addEventListener(type, resume, true)
   }
   waiting.set(target, cancel)
