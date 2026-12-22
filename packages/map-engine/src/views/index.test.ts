@@ -14,11 +14,12 @@ function fakeMap() {
 }
 
 describe('map views', () => {
-  it('lists relief, slope and elevation', () => {
+  it('lists relief, slope, elevation and avalanche', () => {
     expect(mapViews.map((v) => [v.id, v.label])).toEqual([
       ['relief', 'Relief'],
       ['slope', 'Slope'],
       ['elevation', 'Elevation'],
+      ['avalanche', 'Avalanche'],
     ])
   })
 

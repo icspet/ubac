@@ -1,0 +1,99 @@
+import { readFileSync } from 'node:fs'
+import type { Page, Route } from '@playwright/test'
+import { mockDem } from './mapterhorn-mock'
+
+/**
+ * The recorded day of 22 December 2026, trimmed: levels, bounds, aspects, problem types, ids,
+ * dates and service names, no bulletin text. The shapes are a few tiles of eaws-regions (CC0).
+ * Every request to static.avalanche.report is answered here: tests never touch the network.
+ */
+const file = (name: string) => readFileSync(new URL(`./fixtures/bulletin/${name}`, import.meta.url))
+export const DAY = '2026-12-22'
+export const NOW = '2026-12-22T10:00:00+01:00'
+
+const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'range' }
+
+export interface BulletinMock {
+  /** Answers for the day files by name, in place of the recorded ones. A number is a status. */
+  files?: Record<string, unknown>
+  now?: string
+}
+
+export async function mockBulletin(page: Page, { files = {}, now = NOW }: BulletinMock = {}) {
+  const asked: string[] = []
+  await page.clock.setFixedTime(new Date(now))
+  await mockDem(page)
+  await page.route('https://static.avalanche.report/**', async (route: Route) => {
+    const name = new URL(route.request().url()).pathname.split('/').at(-1) ?? ''
+    asked.push(name)
+    if (name === 'eaws-regions.pmtiles') {
+      const archive = file(name)
+      const range = /^bytes=(\d+)-(\d+)$/.exec(route.request().headers().range ?? '')
+      if (!range) return route.fulfill({ status: 200, headers: CORS, body: archive })
+      const [start, end] = [Number(range[1]), Math.min(Number(range[2]), archive.length - 1)]
+      return route.fulfill({
+        status: 206,
+        headers: { ...CORS, 'content-range': `bytes ${start}-${end}/${archive.length}` },
+        body: archive.subarray(start, end + 1),
+      })
+    }
+    const given = files[name]
+    if (typeof given === 'number') return route.fulfill({ status: given, headers: CORS })
+    if (typeof given === 'string') return route.fulfill({ headers: CORS, body: given })
+    if (given !== undefined) return route.fulfill({ headers: CORS, json: given })
+    try {
+      return await route.fulfill({
+        headers: CORS,
+        contentType: 'application/json',
+        body: file(name),
+      })
+    } catch {
+      return route.fulfill({ status: 404, headers: CORS })
+    }
+  })
+  return asked
+}
+
+export const recordedRatings = () =>
+  JSON.parse(file(`${DAY}.ratings.json`).toString()) as {
+    maxDangerRatings: Record<string, number>
+  }
+
+/** A point well inside each region, from the shapes. */
+export const REGIONS = {
+  'ES-CT-RF': [0.824, 42.515],
+  'ES-CT-PP': [1.681, 42.439],
+  'ES-CT-L-01': [0.79, 42.742],
+  'AD-01': [1.681, 42.565],
+  'FR-66': [-0.17, 42.918],
+} as const
+
+export type Region = keyof typeof REGIONS
+
+export const HASH = '#8/42.65/0.8'
+
+export const legend = (page: Page) => page.getByRole('region', { name: 'Avalanche legend' })
+export const card = (page: Page) => page.getByRole('region', { name: 'Region bulletin' })
+
+/** What the map draws at a region: the layers, the fill colour and the number. */
+export const drawnAt = (page: Page, region: Region) =>
+  page.evaluate(([lng, lat]) => {
+    const map = window.__ubacMap
+    if (!map) throw new Error('map is not exposed')
+    const found = map
+      .queryRenderedFeatures(map.project([lng, lat]))
+      .filter((f) => f.source === 'ubac-bulletin')
+    const fill = found.find((f) => f.layer.id === 'bulletin-fill')
+    return {
+      layers: found.map((f) => f.layer.id),
+      colour: fill ? String((fill.layer.paint as Record<string, unknown>)['fill-color']) : null,
+    }
+  }, REGIONS[region] as unknown as [number, number])
+
+export async function tapRegion(page: Page, region: Region) {
+  const [x, y] = await page.evaluate(([lng, lat]) => {
+    const p = window.__ubacMap?.project([lng, lat])
+    return [p?.x ?? 0, p?.y ?? 0]
+  }, REGIONS[region] as unknown as [number, number])
+  await page.locator('.maplibregl-canvas').click({ position: { x, y } })
+}

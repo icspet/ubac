@@ -20,6 +20,14 @@ export const mapViews = [
     layers: [ELEVATION_LAYER],
     swatch: [altitud[2], altitud[4], altitud[6], altitud[8]],
   },
+  // No style layers: the avalanche view adds its own when it is picked, so that nothing of the
+  // bulletins is asked for in any other view (spec 007, FR-007).
+  {
+    id: 'avalanche',
+    label: 'Avalanche',
+    layers: [],
+    swatch: [grafit[200], grafit[600], grafit[200], grafit[600]],
+  },
 ] as const satisfies readonly {
   id: string
   label: string

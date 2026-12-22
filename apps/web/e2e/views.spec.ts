@@ -36,7 +36,7 @@ test.describe('view picker', () => {
     await expect(viewPicker(page)).toHaveAccessibleName('Map view: Relief')
     await expect(viewList(page)).toBeHidden()
     await viewPicker(page).click()
-    await expect(viewList(page).getByRole('button')).toHaveText(['Relief', 'Slope', 'Elevation'])
+    await expect(viewList(page).getByRole('button')).toHaveText(['Relief', 'Slope', 'Elevation', 'Avalanche'])
     await expect(viewList(page).getByRole('button', { name: 'Relief' })).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -68,7 +68,7 @@ test.describe('view picker', () => {
     for (const width of [390, 360]) {
       await page.setViewportSize({ width, height: 780 })
       await open(page)
-      // The longest name of the three.
+      // The longest name of the four.
       await pickView(page, 'Elevation')
       await expect(page.getByRole('button', { name: 'Search' })).toBeInViewport({ ratio: 1 })
     }
