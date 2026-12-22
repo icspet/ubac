@@ -264,6 +264,28 @@ test.describe('open a GPX', () => {
     await expect.poll(() => page.url(), { timeout: 30_000 }).not.toBe(url)
   })
 
+  test('closes the panel and frees the link when the line cannot be framed', async ({ page }) => {
+    await ready(page)
+    const url = page.url()
+    await page.evaluate(() => {
+      const map = window.__ubacMap
+      if (!map) return
+      const fly = map.flyTo.bind(map)
+      map.flyTo = () => {
+        map.flyTo = fly
+        throw new Error('no flight')
+      }
+    })
+    await choose(page, file(gpx()))
+    await expect(alert(page)).toContainText('This file could not be opened.')
+    await expect(panel(page)).toBeHidden()
+    expect(await page.evaluate(() => Boolean(window.__ubacMap?.getSource('ubac-track')))).toBe(
+      false,
+    )
+    await page.locator('canvas.maplibregl-canvas').press('ArrowRight')
+    await expect.poll(() => page.url(), { timeout: 30_000 }).not.toBe(url)
+  })
+
   test('shows HTML in the name as text', async ({ page }) => {
     await ready(page)
     const name = '<img src=x onerror="window.__pwned=1"><b>bold</b>'

@@ -5,13 +5,22 @@ const MIN_GRADE = 0.1
 const METRES_PER_DEGREE = 111_320
 
 /**
+ * The elevation of a point when some ground has it. A device without a fix writes values like
+ * -9999, and a file can hold anything.
+ */
+export function groundElevation(ele: number | undefined): number | undefined {
+  return ele !== undefined && ele > -500 && ele < 9000 ? ele : undefined
+}
+
+/**
  * Which way the ground under a line rises, in compass degrees from 0 to 360: up the plane that
  * fits the elevations of its points best. Null without elevations or on ground close to flat.
  */
 export function uphillBearing(segments: TrackPoint[][]): number | null {
   let [n, lng0, lat0, ele0] = [0, 0, 0, 0]
   for (const segment of segments) {
-    for (const { lng, lat, ele } of segment) {
+    for (const { lng, lat, ele: raw } of segment) {
+      const ele = groundElevation(raw)
       if (ele === undefined) continue
       n++
       lng0 += lng
@@ -26,7 +35,8 @@ export function uphillBearing(segments: TrackPoint[][]): number | null {
   const kx = METRES_PER_DEGREE * Math.cos((lat0 * Math.PI) / 180)
   let [xx, xy, yy, xe, ye] = [0, 0, 0, 0, 0]
   for (const segment of segments) {
-    for (const { lng, lat, ele } of segment) {
+    for (const { lng, lat, ele: raw } of segment) {
+      const ele = groundElevation(raw)
       if (ele === undefined) continue
       const x = (lng - lng0) * kx
       const y = (lat - lat0) * METRES_PER_DEGREE

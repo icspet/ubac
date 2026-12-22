@@ -1,6 +1,7 @@
 import { type CameraTarget, FLIGHT_MS, MAP_MIN_ZOOM, mercatorY, TILE_SIZE } from '../camera'
 import { TERRAIN_EXAGGERATION } from '../style'
 import type { TrackLines } from './track-layer'
+import { groundElevation } from './uphill'
 
 const PITCH = 55
 const MAX_ZOOM = 15
@@ -25,10 +26,7 @@ interface Sample {
   ele: number | undefined
 }
 
-/**
- * A few hundred points of the line, and the ones at its four edges. Elevations no ground has are
- * dropped.
- */
+/** A few hundred points of the line, and the ones at its four edges. */
 function sampleLine(lines: TrackLines, cos: number, sin: number): Sample[] {
   const total = lines.reduce((sum, line) => sum + line.length, 0)
   const step = Math.max(1, Math.ceil(total / SAMPLES))
@@ -42,7 +40,7 @@ function sampleLine(lines: TrackLines, cos: number, sin: number): Sample[] {
       const at = {
         u: x * cos + y * sin,
         v: y * cos - x * sin,
-        ele: ele !== undefined && ele > -500 && ele < 9000 ? ele : undefined,
+        ele: groundElevation(ele),
       }
       if (i++ % step === 0) samples.push(at)
       if (!edges[0] || at.u < edges[0].u) edges[0] = at

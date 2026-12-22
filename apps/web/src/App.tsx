@@ -63,7 +63,11 @@ export function App() {
           map={map}
           track={opened.track}
           onRemove={removeLine}
-          onFail={() => setFailure('unreadable')}
+          onFail={() => {
+            // No panel without its line: taking it away takes the line's data with it.
+            setOpened(null)
+            setFailure('unreadable')
+          }}
         />
       )}
       <footer className="chrome chrome--bottom">
