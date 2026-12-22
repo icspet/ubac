@@ -84,14 +84,18 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: desktop-1of4, project: desktop, shard: 1/4 }
-          - { name: desktop-2of4, project: desktop, shard: 2/4 }
-          - { name: desktop-3of4, project: desktop, shard: 3/4 }
-          - { name: desktop-4of4, project: desktop, shard: 4/4 }
-          - { name: mobile-1of4, project: mobile, shard: 1/4 }
-          - { name: mobile-2of4, project: mobile, shard: 2/4 }
-          - { name: mobile-3of4, project: mobile, shard: 3/4 }
-          - { name: mobile-4of4, project: mobile, shard: 4/4 }
+          - { name: desktop-1of6, project: desktop, shard: 1/6 }
+          - { name: desktop-2of6, project: desktop, shard: 2/6 }
+          - { name: desktop-3of6, project: desktop, shard: 3/6 }
+          - { name: desktop-4of6, project: desktop, shard: 4/6 }
+          - { name: desktop-5of6, project: desktop, shard: 5/6 }
+          - { name: desktop-6of6, project: desktop, shard: 6/6 }
+          - { name: mobile-1of6, project: mobile, shard: 1/6 }
+          - { name: mobile-2of6, project: mobile, shard: 2/6 }
+          - { name: mobile-3of6, project: mobile, shard: 3/6 }
+          - { name: mobile-4of6, project: mobile, shard: 4/6 }
+          - { name: mobile-5of6, project: mobile, shard: 5/6 }
+          - { name: mobile-6of6, project: mobile, shard: 6/6 }
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
