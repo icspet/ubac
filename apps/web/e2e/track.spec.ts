@@ -485,6 +485,8 @@ test.describe('open a GPX', () => {
           window.__ubacMap?.triggerRepaint()
         }),
     )
+    // The mask is as wide as the credit, which folds a few seconds after the map loads.
+    await expect(page.locator('.maplibregl-ctrl-attrib-inner')).toBeHidden({ timeout: 30_000 })
     await expect(page).toHaveScreenshot('track-over-slope.png', {
       mask: [page.locator('.maplibregl-ctrl-attrib'), page.getByRole('region', { name: /legend/ })],
     })

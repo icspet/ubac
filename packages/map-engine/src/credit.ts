@@ -2,14 +2,29 @@ import { AttributionControl, type Map as MapLibreMap } from 'maplibre-gl'
 
 const controls = new WeakMap<MapLibreMap, AttributionControl>()
 
+/** Maps whose credit has been seen for long enough, or that have been used: only then it folds. */
+const seen = new WeakSet<MapLibreMap>()
+
+/**
+ * How long the credit stays in full after the map loads, before it folds behind its "i" button.
+ * OpenStreetMap's guidelines ask for the credit to be seen without interaction, and allow it to
+ * fold after five seconds or when the map is used, as long as a button still leads to it:
+ * https://osmfoundation.org/wiki/Licence/Attribution_Guidelines
+ */
+const CREDIT_SHOWN_MS = 5000
+
 /**
  * Sets the map's attribution: what its sources declare, plus `credit` (HTML, escaped by the
  * caller) for the elevation source in view. The control is replaced, not edited, because
  * MapLibre reads custom attribution only when the control is made. Call without `credit` for the
  * generic attribution.
+ *
+ * The text shows in full at first, then folds behind the "i"; hovering, tapping or Enter on the
+ * "i" shows it again. A new source in view does not unfold it.
  */
 export function setViewCredit(map: MapLibreMap, credit?: string): void {
   const previous = controls.get(map)
+  const open = previous ? isOpen(creditElement(map)) : true
   if (previous) map.removeControl(previous)
   const control = new AttributionControl({
     compact: true,
@@ -17,22 +32,74 @@ export function setViewCredit(map: MapLibreMap, credit?: string): void {
   })
   map.addControl(control)
   controls.set(map, control)
-  const { clientWidth, clientHeight } = map.getContainer()
-  if (clientWidth <= NARROW_MAP_PX || clientHeight <= LOW_MAP_PX) startCollapsed(map)
+
+  const element = creditElement(map)
+  if (!element) return
+  // With the compact class already set, MapLibre does not open the control by itself.
+  element.classList.add('maplibregl-compact')
+  setOpen(element, open)
+  openOnHover(map, element)
+  if (!previous) foldWhenSeen(map)
 }
 
-/** The app's phone layout (app.css). The full text there covered the controls under it. */
-const NARROW_MAP_PX = 720
-/** A phone held sideways can be wider than that, but it is always low. */
-const LOW_MAP_PX = 500
+function creditElement(map: MapLibreMap): HTMLElement | null {
+  return map.getContainer().querySelector<HTMLElement>('.maplibregl-ctrl-attrib')
+}
 
-/**
- * MapLibre opens a compact control expanded and closes it on the first drag. On a phone it starts
- * closed, one tap away: with the compact class already set, MapLibre does not open it again.
- */
-function startCollapsed(map: MapLibreMap) {
-  const element = map.getContainer().querySelector('.maplibregl-ctrl-attrib')
-  element?.classList.add('maplibregl-compact')
-  element?.classList.remove('maplibregl-compact-show')
-  element?.removeAttribute('open')
+function isOpen(element: HTMLElement | null): boolean {
+  return element?.classList.contains('maplibregl-compact-show') ?? false
+}
+
+function setOpen(element: HTMLElement, open: boolean) {
+  element.classList.toggle('maplibregl-compact-show', open)
+  element.toggleAttribute('open', open)
+}
+
+/** MapLibre only toggles on click. A finger has no hover, so touch keeps that behaviour. */
+function openOnHover(map: MapLibreMap, element: HTMLElement) {
+  element.addEventListener('pointerenter', (event) => {
+    if (event.pointerType === 'mouse') setOpen(element, true)
+  })
+  element.addEventListener('pointerleave', (event) => {
+    if (event.pointerType === 'mouse' && seen.has(map)) setOpen(element, false)
+  })
+  element.addEventListener('focusout', (event) => {
+    const inside = event.relatedTarget instanceof Node && element.contains(event.relatedTarget)
+    // Not while hovered: a click on the text takes the focus away from the "i".
+    if (!inside && seen.has(map) && !element.matches(':hover')) setOpen(element, false)
+  })
+  // The hover has already opened it: a click on the "i" out of habit must not close it.
+  element.addEventListener(
+    'click',
+    (event) => {
+      const onButton = (event.target as Element).closest('.maplibregl-ctrl-attrib-button')
+      if (!onButton || (event as PointerEvent).pointerType !== 'mouse' || !isOpen(element)) return
+      event.preventDefault()
+      event.stopPropagation()
+    },
+    { capture: true },
+  )
+}
+
+/** Folds the credit once it has been on screen long enough, and whenever the map is used. */
+function foldWhenSeen(map: MapLibreMap) {
+  const fold = () => {
+    seen.add(map)
+    const element = creditElement(map)
+    if (element) setOpen(element, false)
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined
+  map.once('load', () => {
+    timer = setTimeout(() => {
+      // Someone is reading it or on one of its links: leaving it or using the map folds it.
+      if (creditElement(map)?.matches(':hover, :focus-within')) seen.add(map)
+      else fold()
+    }, CREDIT_SHOWN_MS)
+  })
+  map.on('click', fold)
+  // The app's own camera moves have no original event.
+  map.on('movestart', (event) => {
+    if (event.originalEvent) fold()
+  })
+  map.once('remove', () => clearTimeout(timer))
 }
