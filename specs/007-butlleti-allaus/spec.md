@@ -38,6 +38,7 @@ Toca la zona i llegeix el perill per altitud, els problemes, les orientacions i 
 ### Edge Cases
 
 - **Dos perills el mateix dia** (matí i tarda): es pinta el més alt i el text diu tots dos.
+- **Dos serveis al mateix lloc** (Itàlia): es pinta el més alt, i la fitxa diu els dos.
 - **Una zona amb perill diferent per altitud**: es pinta el més alt a tota la zona, i ho diu la llegenda.
 - **Fora de temporada**: cap zona té butlletí, i el mapa ho diu.
 - **Canvi de dia amb l'app oberta**: es torna a demanar.

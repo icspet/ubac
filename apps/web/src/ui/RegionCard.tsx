@@ -6,8 +6,10 @@ import {
   formatValidity,
   hasReadableFile,
   PERIOD_LABELS,
+  paintedRating,
   type RegionRating,
   SERVICES,
+  secondRegions,
   serviceOf,
 } from '@ubac/map-engine'
 import { useEffect, useRef, useState } from 'react'
@@ -44,6 +46,11 @@ function useRegionName(region: string) {
   return names?.[region] ?? region
 }
 
+function serviceName(region: string) {
+  const service = serviceOf(region)
+  return service ? SERVICES[service]?.name : undefined
+}
+
 interface Props {
   tapped: Tapped
   day: string
@@ -55,13 +62,17 @@ interface Props {
 }
 
 export function RegionCard({ tapped, day, now, asked, summary, onClose }: Props) {
-  const { region, others } = tapped
+  const { region } = tapped
+  // Those the painted level is compared with, and any other under the tap.
+  const others = [...new Set([...secondRegions(region), ...tapped.others])]
   const service = serviceOf(region)
   const info = service ? SERVICES[service] : undefined
   const readable = service !== undefined && hasReadableFile(service)
   const detail = useDetail(day, region, readable ? service : undefined, asked)
   const name = useRegionName(region)
   const rating = summary.status === 'ready' ? summary.regions.get(region) : undefined
+  const painted = summary.status === 'ready' ? paintedRating(summary.regions, region) : undefined
+  const paintedBy = painted && painted.from !== region ? serviceName(painted.from) : undefined
   const bulletin = readable && detail.status === 'ready' ? detail.bulletin : undefined
   const expired = bulletin?.validTo !== undefined && bulletin.validTo < now
   const close = useRef<HTMLButtonElement>(null)
@@ -106,9 +117,16 @@ export function RegionCard({ tapped, day, now, asked, summary, onClose }: Props)
       {/* It scrolls, so the keyboard has to reach it. */}
       {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region needs focus */}
       <section className="region-card__body" aria-label="Bulletin details" tabIndex={0}>
-        <Headline summary={summary} level={rating?.level} day={day} />
+        <Headline summary={summary} level={painted?.level} day={day} by={paintedBy} />
+        {paintedBy && (
+          <p className="region-card__alert">
+            {info?.name ?? region}:{' '}
+            {rating?.level ? `${rating.level}, ${DANGER_WORDS[rating.level]}` : 'No bulletin'}. The
+            map shows the higher of the two.
+          </p>
+        )}
         {/* Said where it matters most, without scrolling (FR-006). */}
-        {rating?.level === 1 && <p className="region-card__alert">{NOTES[1]}</p>}
+        {painted?.level === 1 && <p className="region-card__alert">{NOTES[1]}</p>}
         {bulletin &&
           (expired && bulletin.validTo ? (
             <p className="region-card__alert">
@@ -227,10 +245,13 @@ function Headline({
   summary,
   level,
   day,
+  by,
 }: {
   summary: Summary
   level: DangerLevel | undefined
   day: string
+  /** The second service, when the level is its own. */
+  by: string | undefined
 }) {
   if (summary.status === 'loading') return <p className="region-card__text">Loading</p>
   if (!level) {
@@ -249,7 +270,10 @@ function Headline({
         <span className="danger__swatch" data-level={level} aria-hidden="true" />
         <span className="danger__number">{level}</span> {DANGER_WORDS[level]}
       </span>
-      <span className="region-card__when">Highest of {formatDay(day)}</span>
+      <span className="region-card__when">
+        Highest of {formatDay(day)}
+        {by && `, from ${by}`}
+      </span>
     </p>
   )
 }

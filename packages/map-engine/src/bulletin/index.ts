@@ -11,6 +11,7 @@ export {
   REGIONS_URL,
   VERY_HIGH_IMAGE,
 } from './layers'
+export { paintedLevels, paintedRating, secondRegions } from './overlaps'
 export {
   type Aspect,
   type Bound,

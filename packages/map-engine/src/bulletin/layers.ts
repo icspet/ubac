@@ -20,8 +20,9 @@ export const HATCH_IMAGE = 'ubac-hatch'
 export const VERY_HIGH_IMAGE = 'ubac-very-high'
 
 /**
- * METEOMONT and Livigno publish for ground that a regional service also covers. The map paints
- * the regional one, so that no ground is painted twice; a tap lists what the other says.
+ * METEOMONT and Livigno publish for ground that a regional service also covers. The map draws the
+ * regional shapes only, so that no ground is painted twice, with the higher level of the two
+ * (`paintedLevels`).
  */
 const SECOND_SERVICE = [
   'IT-MeteoMont-01',

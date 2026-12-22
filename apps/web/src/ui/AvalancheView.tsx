@@ -1,4 +1,4 @@
-import { type DangerLevel, formatDay, isLateInDay } from '@ubac/map-engine'
+import { type DangerLevel, formatDay, isLateInDay, paintedLevels } from '@ubac/map-engine'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import { AvalancheScale } from './AvalancheScale'
@@ -11,9 +11,7 @@ const NO_LEVELS: ReadonlyMap<string, DangerLevel> = new Map()
 
 function levelsOf(summary: Summary): ReadonlyMap<string, DangerLevel> {
   if (summary.status !== 'ready') return NO_LEVELS
-  const levels = new Map<string, DangerLevel>()
-  for (const [region, { level }] of summary.regions) if (level) levels.set(region, level)
-  return levels
+  return paintedLevels(summary.regions)
 }
 
 const EXPIRING = "Today's bulletins may have expired."

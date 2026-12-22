@@ -27,7 +27,7 @@ Els butlletins porten permís de lectura des d'un navegador (CORS). Un dia sense
 
 ## Decisions preses en construir
 
-- **Dos serveis sobre el mateix terreny.** METEOMONT (als Alps i les Marques) i Livigno (ALPSOLUT) publiquen zones que se sobreposen amb les d'un servei regional. Es pinta el servei regional, i la fitxa diu el grau de l'altre. Pendent de decisió de l'Alex.
+- **Dos serveis sobre el mateix terreny.** METEOMONT (als Alps i les Marques) i Livigno (ALPSOLUT) publiquen zones que se sobreposen amb les d'un servei regional. Decisió de l'Alex (2026-12-22): es pinta el grau més alt dels dos, a tota la zona regional, i la fitxa diu qui el dona i què diu l'altre. La taula de zones és a `overlaps.ts`; quan canviïn les formes d'eaws-regions, cal refer-la.
 - **Fitxa sense lectura de punt.** En la vista d'allaus, tocar el mapa obre la zona i no l'altitud i el pendent del punt (FR-001).
 - **Noms de les zones.** Surten de `micro-regions_names/en.json` d'eaws-regions (CC0), copiat al repositori i carregat només quan s'obre una fitxa.
 - **Noms i pàgines dels serveis.** Copiats de la capa `outline` de les mateixes formes.
