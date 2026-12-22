@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { fontsUsed } from './labels/fonts'
 import { BASEMAP_SOURCE, MUNTANYA_SOURCES } from './labels/sources'
 import { SLOPE_SOURCE } from './layers/slope-layer'
-import { baseStyle, GLYPHS_URL, HILLSHADE_SOURCE, TERRAIN_SOURCE } from './style'
+import { baseStyle, GLYPHS_URL, HILLSHADE_SOURCE, sharpRelief, TERRAIN_SOURCE } from './style'
 
 /** The folder `apps/web/public/glyphs`, which the app serves at `/glyphs/`. */
 const GLYPHS_DIR = new URL('../../../apps/web/public/glyphs/', import.meta.url)
@@ -73,5 +73,25 @@ describe('glyphs', () => {
         expect(existsSync(file), `${font}/${range}.pbf`).toBe(true)
       }
     }
+  })
+})
+
+describe('sharp hillshade', () => {
+  const tileSize = (style: ReturnType<typeof baseStyle>, source: string) =>
+    (style.sources[source] as { tileSize: number }).tileSize
+
+  it('asks for one level finer in the hillshade alone, never in the 3D shape', () => {
+    const style = baseStyle({ sharpRelief: true })
+    expect(tileSize(style, HILLSHADE_SOURCE)).toBe(256)
+    expect(tileSize(style, TERRAIN_SOURCE)).toBe(512)
+    expect(tileSize(baseStyle(), HILLSHADE_SOURCE)).toBe(512)
+  })
+
+  it('is for dense screens that are not phones', () => {
+    const desktop = { pixelRatio: 1.5, coarse: false, narrow: false }
+    expect(sharpRelief(desktop)).toBe(true)
+    expect(sharpRelief({ ...desktop, pixelRatio: 1 })).toBe(false)
+    expect(sharpRelief({ ...desktop, coarse: true })).toBe(false)
+    expect(sharpRelief({ ...desktop, narrow: true })).toBe(false)
   })
 })

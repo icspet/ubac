@@ -100,9 +100,43 @@ test.describe('avalanche view', () => {
     expect(asked.filter((n) => /-(ES|AD|FR|CH|IT|AT)/.test(n.slice(10)))).toEqual([])
     await pickView(page, 'Relief')
     await expect(legend(page)).toHaveCount(0)
-    expect(await page.evaluate(() => Boolean(window.__ubacMap?.getSource('ubac-bulletin')))).toBe(
-      false,
-    )
+    // The layers stay, hidden, so that coming back costs less. Hidden, they answer no tap.
+    const visible = () =>
+      page.evaluate(() =>
+        (window.__ubacMap?.getLayersOrder() ?? []).filter(
+          (id) =>
+            id.startsWith('ubac-bulletin') &&
+            window.__ubacMap?.getLayoutProperty(id, 'visibility') !== 'none',
+        ),
+      )
+    expect(await visible()).toEqual([])
+    const before = asked.length
+    await page.locator('.maplibregl-canvas').click({ position: { x: 200, y: 200 } })
+    await expect(card(page)).toHaveCount(0)
+    await page.evaluate(() => window.__ubacMap?.jumpTo({ center: [6.87, 45.88], zoom: 9 }))
+    await page.waitForFunction(() => window.__ubacMap?.areTilesLoaded())
+    expect(asked.length).toBe(before)
+    await pickView(page, 'Avalanche')
+    await expect.poll(async () => (await visible()).length).toBeGreaterThan(0)
+  })
+
+  test('holds the colours until the ratings and the shapes are there', async ({ page }) => {
+    await mockBulletin(page)
+    let open = () => {}
+    const gate = new Promise<void>((resolve) => {
+      open = resolve
+    })
+    await page.route(`https://static.avalanche.report/**/${DAY}.ratings.json`, async (route) => {
+      await gate
+      await route.fallback()
+    })
+    await openAvalanche(page)
+    const opacity = () =>
+      page.evaluate(() => window.__ubacMap?.getPaintProperty('ubac-bulletin-line', 'line-opacity'))
+    await expect(legend(page).locator('.legend__loading')).toHaveText('Loading')
+    open()
+    await expect.poll(opacity).toBe(0.8)
+    await expect(legend(page).locator('.legend__loading')).toHaveText('')
   })
 
   test('paints the highest danger of the day in each region', async ({ page }) => {

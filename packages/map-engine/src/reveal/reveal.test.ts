@@ -1,0 +1,155 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createReveal, type RevealMap } from './reveal'
+
+function fakeMap() {
+  const paint = new Map<string, unknown>()
+  const listeners = new Map<string, Set<(event: object) => void>>()
+  const state = { loaded: false, moving: false, layers: new Set(['slope']) }
+  const map: RevealMap = {
+    style: {},
+    getLayer: (id) => (state.layers.has(id) ? {} : undefined),
+    getPaintProperty: (layer, name) => paint.get(`${layer} ${name}`),
+    setPaintProperty: (layer, name, value) => void paint.set(`${layer} ${name}`, value),
+    getSource: () => ({}),
+    isSourceLoaded: () => state.loaded,
+    isMoving: () => state.moving,
+    triggerRepaint: () => {},
+    on: (type, fn) => {
+      listeners.set(type, (listeners.get(type) ?? new Set()).add(fn))
+    },
+    off: (type, fn) => void listeners.get(type)?.delete(fn),
+  }
+  const fire = (type: string, event: object = {}) => {
+    for (const fn of listeners.get(type) ?? []) fn(event)
+  }
+  return {
+    map,
+    state,
+    fire,
+    opacity: (layer = 'slope') => paint.get(`${layer} raster-opacity`),
+    fade: () => paint.get('slope raster-opacity-transition'),
+    listeners: () => [...listeners.values()].reduce((n, set) => n + set.size, 0),
+  }
+}
+
+const options = { source: 'src', layers: [['slope', 'raster-opacity']] as const }
+
+describe('reveal', () => {
+  beforeEach(() => void vi.useFakeTimers())
+  afterEach(() => void vi.useRealTimers())
+
+  const start = (fadeMs = 300) => {
+    const fake = fakeMap()
+    const seen: boolean[] = []
+    const reveal = createReveal(fake.map, {
+      ...options,
+      fadeMs,
+      limitMs: 2000,
+      onChange: (loading) => seen.push(loading),
+    })
+    return { ...fake, seen, reveal }
+  }
+
+  it('holds the colours until the whole view is there, then fades them in at once', () => {
+    const { reveal, state, fire, opacity, fade, seen } = start()
+    reveal.hold()
+    expect(opacity()).toBe(0)
+    expect(seen).toEqual([true])
+    fire('render')
+    expect(opacity()).toBe(0)
+    state.loaded = true
+    fire('render')
+    expect(opacity()).toBeUndefined()
+    expect(fade()).toEqual({ duration: 300, delay: 0 })
+    expect(seen).toEqual([true, false])
+  })
+
+  it('does not open before a frame has asked for the tiles', () => {
+    const { reveal, state, fire, opacity } = start()
+    state.loaded = true
+    reveal.hold()
+    fire('sourcedata')
+    expect(opacity()).toBe(0)
+    fire('render')
+    expect(opacity()).toBeUndefined()
+  })
+
+  it('shows what there is after the limit, and goes on saying it loads', () => {
+    const { reveal, fire, opacity, state, seen } = start()
+    reveal.hold()
+    fire('render')
+    vi.advanceTimersByTime(1999)
+    expect(opacity()).toBe(0)
+    vi.advanceTimersByTime(1)
+    expect(opacity()).toBeUndefined()
+    expect(seen).toEqual([true])
+    state.loaded = true
+    fire('render')
+    expect(seen).toEqual([true, false])
+  })
+
+  it('counts the limit from the end of a flight', () => {
+    const { reveal, state, fire, opacity } = start()
+    state.moving = true
+    fire('movestart', { ubacFlight: {} })
+    fire('render')
+    vi.advanceTimersByTime(10_000)
+    expect(opacity()).toBe(0)
+    state.loaded = true
+    fire('render')
+    expect(opacity()).toBe(0)
+    state.moving = false
+    fire('moveend')
+    fire('render')
+    expect(opacity()).toBeUndefined()
+    reveal.destroy()
+  })
+
+  it('tells where a flight goes, so its colours can be asked for on the way', () => {
+    const fake = fakeMap()
+    const onFlight = vi.fn()
+    createReveal(fake.map, { ...options, fadeMs: 0, limitMs: 1, onChange: () => {}, onFlight })
+    fake.fire('movestart', { ubacFlight: { zoom: 11 } })
+    expect(onFlight).toHaveBeenCalledWith({ zoom: 11 })
+  })
+
+  it('hides nothing when the map is moved by hand, and a hand opens a held view', () => {
+    const { reveal, fire, opacity } = start()
+    fire('movestart', { originalEvent: {} })
+    expect(opacity()).toBeUndefined()
+    reveal.hold()
+    fire('movestart', { originalEvent: {} })
+    expect(opacity()).toBeUndefined()
+  })
+
+  it('waits for what else the view needs', () => {
+    const { reveal, state, fire, opacity } = start()
+    reveal.wait(true)
+    reveal.hold()
+    state.loaded = true
+    fire('render')
+    expect(opacity()).toBe(0)
+    reveal.wait(false)
+    expect(opacity()).toBeUndefined()
+  })
+
+  it('holds a layer that is added later, and leaves it as it found it', () => {
+    const { reveal, state, fire, opacity } = start()
+    state.layers.clear()
+    reveal.hold()
+    state.layers.add('slope')
+    fire('render')
+    expect(opacity()).toBe(0)
+    reveal.destroy()
+    expect(opacity()).toBeUndefined()
+  })
+
+  it('takes its listeners and timer away', () => {
+    const { reveal, listeners, opacity } = start()
+    reveal.hold()
+    reveal.destroy()
+    expect(listeners()).toBe(0)
+    expect(vi.getTimerCount()).toBe(0)
+    expect(opacity()).toBeUndefined()
+  })
+})
