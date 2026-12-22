@@ -2,7 +2,7 @@
 
 **Feature Branch**: `003-filtre-terreny`
 **Created**: 2026-12-21
-**Status**: Esborrany, pendent de les respostes de l'Alex (vegeu Preguntes per a l'Alex)
+**Status**: Aprovada per l'Alex el 2026-12-22. El pla espera la decisió del detall de prop (#139 i #170)
 **Input**: Targetes #156 («N a NE, 30 a 35 graus, per sobre de 2.200 m») i #174 (zones planes on un snowboard o uns esquís es quedarien parats). Petició de l'Alex: «vull que analitzis tot el que incorporava fatmap i que ho fem igual o millor». L'anàlisi és a `docs/product/fatmap.md`.
 
 ## Context
@@ -72,7 +72,7 @@ Un snowboarder mira la sortida d'una vall, activa les zones planes i veu els tra
 
 - **Terreny gairebé pla**: l'orientació no hi vol dir res i salta d'un costat a l'altre. Per sota d'un pendent mínim, un punt no té orientació i cap filtre d'orientació el marca.
 - **Nord**: el rang N va de 337,5° a 22,5° i passa pel zero.
-- **Vista allunyada**: un píxel cobreix molts trams amb orientacions diferents, i no es pot fer la mitjana. Vegeu la pregunta 4.
+- **Vista allunyada**: un píxel cobreix molts trams amb orientacions diferents, i no es pot fer la mitjana. Vegeu la decisió 4.
 - **Sostre del pendent**: si el rang arriba al màxim del control, inclou tot el que és més dret. Una paret de 60° no pot desaparèixer del filtre «45° o més».
 - **Llacs**: surten com a plans. A l'hivern poden estar glaçats o no, i la capa no ho sap.
 - **Glaceres**: un pla de glacera pot tenir esquerdes. No es pinta res que ho desmenteixi; les esquerdes són a #146.
@@ -122,7 +122,7 @@ Un snowboarder mira la sortida d'una vall, activa les zones planes i veu els tra
 - **SC-002** (orientació): contra una referència independent amb la mateixa finestra, l'error d'orientació és de 10° o menys en el 95 % dels punts amb 20° de pendent o més.
 - **SC-003** (temps): canviar el filtre amb la vista ja carregada es veu en 200 ms o menys a l'escriptori i 500 ms o menys en un iPhone 13.
 - **SC-004** (fil principal): cap tasca del filtre passa de 4 ms al fil principal (constitució V), i l'òrbita de prova no perd més d'un 10 % de fotogrames amb el filtre actiu.
-- **SC-005** (dades): cap arxiu passa de 200 MB, el límit que l'Alex ha posat als de pendent. Depèn de la pregunta 2.
+- **SC-005** (dades): cap arxiu passa de 200 MB, el límit que l'Alex ha posat als de pendent. Depèn de la decisió 2.
 - **SC-006** (accessibilitat): tot el filtre es pot fer amb teclat i amb lector de pantalla, i axe no hi troba cap error.
 - **SC-007** (text): cap cadena nova conté les paraules prohibides de la constitució I; ho comprova un test.
 
@@ -133,13 +133,11 @@ Un snowboarder mira la sortida d'una vall, activa les zones planes i veu els tra
 - Guardar més d'un filtre amb nom.
 - Suggerir vessants.
 
-## Preguntes per a l'Alex
+## Decisions de l'Alex (2026-12-22)
 
-Cada pregunta porta una proposta. Amb «d'acord amb totes» n'hi ha prou.
-
-1. **Com es marca el terreny que compleix el filtre?** a) Un vel de color fred al damunt. b) Enfosquir tota la resta. Proposta: a). Amb b) es perden de vista les pales dretes del voltant, que és just el que cal mirar. El to i la trama es trien amb una maqueta.
-2. **El pendent es tria lliure o per límits fixos?** a) De grau en grau. b) Límits fixos: 5, 20, 25, 30, 35, 40, 45 i 50°. Proposta: b). Cobreix les classes que ja pintem i les zones planes, i els arxius haurien de créixer molt menys que amb a), tot i que la mida no està mesurada.
-3. **Zones planes: a partir de quants graus?** Proposta: menys de 5°, com a punt de partida. No tinc cap mesura que ho avali. Es fixa a l'app amb dos o tres llocs on sàpigues que et quedes parat.
-4. **Fins on es pot allunyar el mapa amb el filtre?** De lluny, un píxel barreja moltes orientacions. Proposta: el filtre es veu des de z12 i, més lluny, el mapa diu «Zoom in to see the filter». Es pot baixar si una mesura mostra que no enganya.
-5. **El filtre entra abans o després del detall de prop (#139 i #170)?** Tots dos poden demanar reconstruir les dades. Proposta: decidir primer el detall i construir una sola vegada.
-6. **El filtre és gratuït?** El pla d'empresa posa el pendent i l'orientació al pla gratuït i no diu res del filtre. Proposta: gratuït.
+1. **Marca**: el terreny que compleix el filtre porta un vel de color fred al damunt. La resta no s'enfosqueix, perquè les pales dretes del voltant s'han de continuar veient. El to i la trama es trien amb una maqueta.
+2. **Pendent**: límits fixos a 5, 20, 25, 30, 35, 40, 45 i 50°. La mida dels arxius amb aquests passos encara no està mesurada.
+3. **Zones planes**: menys de 5°, com a punt de partida sense cap mesura que l'avali. Es fixa a l'app amb dos o tres llocs on l'Alex sap que es queda parat.
+4. **Zoom**: el filtre es veu des de z12. Més lluny, el mapa diu «Zoom in to see the filter». Es pot baixar si una mesura mostra que no enganya.
+5. **Ordre**: primer es decideix el detall de prop (#139 i #170) i després es construeixen les dades una sola vegada.
+6. **Preu**: el filtre és gratuït.

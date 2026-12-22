@@ -2,7 +2,7 @@
 
 **Feature Branch**: `004-obrir-gpx`
 **Created**: 2026-12-21
-**Status**: Esborrany, pendent de les respostes de l'Alex (vegeu Preguntes per a l'Alex)
+**Status**: Aprovada per l'Alex el 2026-12-22
 **Input**: Targeta #161, que surt de la idea de l'Alex: «molaria compartir una baixada amb els teus amics, que vegin el recorregut que has fet en un video o algo aixi».
 
 ## Context
@@ -11,7 +11,7 @@ Qui grava una sortida amb el rellotge o amb el mòbil la pot exportar en GPX. Ub
 
 És la base del vídeo (#162), l'enllaç del pla (#163) i el pòster (#164). Aquí no es comparteix res: el fitxer es llegeix al navegador i no surt del dispositiu.
 
-**Numeració**: `docs/product/fatmap.md` anomena «spec 004» la imatge aèria, que encara no té spec. Si s'aprova aquesta, la imatge aèria agafa el número lliure següent.
+**Numeració**: `docs/product/fatmap.md` anomena «spec 004» la imatge aèria, que encara no té spec. La imatge aèria agafa el número lliure següent.
 
 ## User Scenarios & Testing _(mandatory)_
 
@@ -115,16 +115,14 @@ L'esquiador no vol que es vegi on aparca. Retalla els primers 300 m de la línia
 - Dibuixar o editar una ruta (#175).
 - FIT, TCX i KML.
 - Connectar amb Strava, Garmin o altres comptes.
-- Diverses línies alhora, si es confirma la pregunta 2.
+- Diverses línies alhora (decisió 2).
 
-## Preguntes per a l'Alex
+## Decisions de l'Alex (2026-12-22)
 
-Cada pregunta porta una proposta. Amb «d'acord amb totes» n'hi ha prou.
-
-1. **La línia es guarda en tancar la pestanya?** a) No, s'ha de tornar a obrir. b) Sí, al mateix dispositiu. Proposta: a) ara, perquè no quedi cap rastre que l'usuari no esperi.
-2. **Una línia o diverses alhora?** Proposta: una. Obrir-ne una altra la substitueix. Diverses té sentit amb «Amb el grup» (#166).
-3. **Quina altitud mana quan el fitxer en porta?** a) La del fitxer. b) La del relleu. Proposta: a), i b) només quan no n'hi ha. Els rellotges amb baròmetre mesuren bé el desnivell, i així els números s'assemblen als que l'usuari ja coneix.
-4. **Mostrem el pendent màxim de la línia?** La targeta exclou els rànquings, i un sol número gran convida a comparar. Proposta: no. El pendent es llegeix a la capa i en tocar un punt.
-5. **Mostrem la velocitat i el temps?** Proposta: no de moment. Es decideix amb el vídeo.
-6. **Retallar entra ara o amb el vídeo?** Proposta: ara, a mà. Quan es pugui compartir, el retall vindrà posat per defecte.
-7. **Ens pots passar dos o tres GPX teus?** Fan falta per a SC-003. Es queden al teu ordinador: el repositori és públic i els tests fan servir fitxers inventats.
+1. **Desar**: la línia no es desa. En tancar la pestanya s'ha de tornar a obrir el fitxer.
+2. **Quantes**: una. Obrir-ne una altra la substitueix. Diverses alhora es valoren amb «Amb el grup» (#166).
+3. **Altitud**: mana la del fitxer. La del relleu només s'usa quan el fitxer no en porta.
+4. **Pendent màxim de la línia**: no es mostra. El pendent es llegeix a la capa i en tocar un punt.
+5. **Velocitat i temps**: no es mostren. Es torna a mirar amb el vídeo (#162).
+6. **Retallar**: entra ara, a mà. Quan es pugui compartir, el retall vindrà posat per defecte.
+7. **GPX reals**: l'Alex en passarà dos o tres per a SC-003. Es queden al seu ordinador, i els tests fan servir fitxers inventats.
