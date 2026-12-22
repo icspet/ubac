@@ -156,6 +156,11 @@ body {
   font: 400 13px / 1.4 var(--ubac-font-sans);
 }
 
+/* MapLibre's "i" is black: open, it kept no light disc behind it and vanished on our dark box. */
+.maplibregl-ctrl-attrib.maplibregl-compact .maplibregl-ctrl-attrib-button {
+  background-color: var(--ubac-grafit-300);
+}
+
 .maplibregl-ctrl-attrib a {
   color: var(--ubac-grafit-200);
 }
@@ -904,6 +909,14 @@ body {
 /* A phone held sideways is too low to stack the legend on the switcher: they sit side by side,
    the legend narrow enough to stay clear of the compass. */
 @media (max-height: 500px) {
+  /* Open, the credit keeps to the right half, between the legend, the compass and the switcher. */
+  .maplibregl-ctrl-attrib.maplibregl-compact {
+    box-sizing: border-box;
+    max-width: calc(50vw - 24px);
+    max-height: calc(100dvh - 220px);
+    overflow-y: auto;
+  }
+
   .legend--slope,
   .legend--elevation {
     right: auto;
