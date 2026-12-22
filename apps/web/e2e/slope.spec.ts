@@ -99,6 +99,9 @@ async function jumpAndWaitForTiles(page: Page, center: [number, number], zoom: n
 }
 
 // The legend reads Mapterhorn's coverage and attribution: a fixed answer keeps its size steady.
+// Also for opening the page: on a slow runner that alone can take the default 30 s.
+test.describe.configure({ timeout: 90_000 })
+
 test.beforeEach(async ({ page }) => {
   await mockMapterhorn(page)
 })
@@ -279,6 +282,20 @@ test.describe('coverage message', () => {
     // produce a screenshot within 15 s (traces, 2026-12-19). The map has nothing to show here.
     await page.route('https://download.mapterhorn.com/planet.pmtiles', (route) => route.abort())
     await viewAt(page, CHAMONIX, 12, 'outside')
+    // What is left of the terrain still keeps a runner without a GPU from taking the picture.
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          const map = window.__ubacMap
+          if (!map) throw new Error('map is not exposed')
+          map.setTerrain(null)
+          for (const { id } of map.getStyle().layers) {
+            if (id !== 'slope') map.setLayoutProperty(id, 'visibility', 'none')
+          }
+          map.once('idle', () => resolve())
+          map.triggerRepaint()
+        }),
+    )
     await expect(legend(page)).toHaveScreenshot('coverage-message.png', {
       stylePath: fileURLToPath(new URL('./screenshot.css', import.meta.url)),
     })
