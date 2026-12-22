@@ -1,0 +1,76 @@
+import type { Page, Route } from '@playwright/test'
+import { encodePng } from '../../../packages/slope-build/src/png'
+import { writePmtiles } from '../../../packages/slope-build/src/pmtiles-writer'
+import { terrarium } from '../../../packages/map-engine/src/slope/plane-fixture'
+
+/**
+ * An invented relief at z13, the zoom the chart and the point card read: one tile by the Aneto whose
+ * slope changes from north to south, and no data south of it.
+ */
+
+const Z = 13
+const X = 4110
+const Y = 3021
+const SIZE = 512
+/** Degrees of each band of pixel rows, north to south. */
+const BANDS: [untilRow: number, degrees: number][] = [
+  [150, 20],
+  [250, 33],
+  [300, 38],
+  [350, 43],
+  [400, 48],
+  [SIZE, 10],
+]
+
+const lngOf = (x: number) => (x / 2 ** Z) * 360 - 180
+const latOf = (y: number) =>
+  (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / 2 ** Z))) * 180) / Math.PI
+const CELL = (40075016.686 * Math.cos((latOf(Y + 0.5) * Math.PI) / 180)) / (2 ** Z * SIZE)
+
+/** A point down the middle of the tile; rows of 512 and over are south of it, with no data. */
+export const at = (row: number): [number, number] => [lngOf(X + 0.5), latOf(Y + row / SIZE)]
+
+async function tile(): Promise<Uint8Array> {
+  const rgba = new Uint8ClampedArray(SIZE * SIZE * 4)
+  let height = 3000
+  for (let row = 0; row < SIZE; row++) {
+    const [, degrees] = BANDS.find(([until]) => row < until) as [number, number]
+    height -= CELL * Math.tan((degrees * Math.PI) / 180)
+    const [r, g, b] = terrarium(height)
+    for (let col = 0; col < SIZE; col++) rgba.set([r, g, b, 255], (row * SIZE + col) * 4)
+  }
+  return new Uint8Array(await encodePng(rgba, SIZE, SIZE))
+}
+
+async function serveRanges(route: Route, archive: Uint8Array) {
+  const headers = { 'access-control-allow-origin': '*', 'access-control-expose-headers': '*' }
+  const range = /^bytes=(\d+)-(\d+)$/.exec(route.request().headers().range ?? '')
+  if (!range) return route.fulfill({ status: 200, headers, body: Buffer.from(archive) })
+  const start = Number(range[1])
+  const end = Math.min(Number(range[2]), archive.length - 1)
+  await route.fulfill({
+    status: 206,
+    headers: { ...headers, 'content-range': `bytes ${start}-${end}/${archive.length}` },
+    body: Buffer.from(archive.subarray(start, end + 1)),
+  })
+}
+
+/** `down`: the regional archive answers 503 until `restore` is called. */
+export async function mockSlopedDem(page: Page, options: { down?: boolean } = {}) {
+  const archive = writePmtiles([{ z: Z, x: X, y: Y, data: await tile() }], {
+    metadata: { name: 'Sloped' },
+  })
+  let down = options.down ?? false
+  await page
+    .context()
+    .route('https://download.mapterhorn.com/6-32-23.pmtiles', (route) =>
+      down
+        ? route.fulfill({ status: 503, headers: { 'access-control-allow-origin': '*' } })
+        : serveRanges(route, archive),
+    )
+  return {
+    restore: () => {
+      down = false
+    },
+  }
+}
