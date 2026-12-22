@@ -1,0 +1,128 @@
+import { expect, type Page, test } from '@playwright/test'
+import { writePmtiles } from '../../../packages/slope-build/src/pmtiles-writer'
+import { pickView } from './map-views'
+import { mockDem, mockMapterhorn, serveRanges } from './mapterhorn-mock'
+
+/** A read that failed is said as such, and the words go when the colours arrive (card #245). */
+
+// Inside the tiles of both fixtures, at the zoom where the map asks for slope z12.
+const ANETO = '#12/42.6314/0.6563'
+
+const warning = (page: Page) => page.locator('.legend__loading')
+const noData = (page: Page) => page.getByText('No slope data here yet')
+
+/**
+ * An archive that has a tile everywhere the Pyrenees view looks. Its tiles are never read: the
+ * test fails every read after the index.
+ */
+function pyreneesArchive(): Uint8Array {
+  const tiles = []
+  const data = new Uint8Array([0])
+  for (let z = 8; z <= 13; z++) {
+    const x = (lng: number) => Math.floor(((lng + 180) / 360) * 2 ** z)
+    const y = (lat: number) =>
+      Math.floor(((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * 2 ** z)
+    for (let tx = x(-1); tx <= x(4); tx++)
+      for (let ty = y(44.5); ty <= y(41); ty++) tiles.push({ z, x: tx, y: ty, data })
+  }
+  return writePmtiles(tiles)
+}
+
+/** While `down`, lets an archive's index be read and fails every read of a tile. */
+async function cutTiles(page: Page, url: string) {
+  const line = { down: true, failed: 0 }
+  await page.route(url, (route) => {
+    const index = route.request().headers().range?.startsWith('bytes=0-')
+    if (!line.down || index) return route.fallback()
+    line.failed++
+    return route.abort()
+  })
+  return line
+}
+
+async function start(page: Page, hash = ANETO) {
+  await page.goto(`/${hash}`)
+  await page.locator('[data-map-ready]').waitFor()
+}
+
+async function drag(page: Page, dx: number) {
+  const box = await page.locator('.maplibregl-canvas').boundingBox()
+  if (!box) throw new Error('no canvas')
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 3]
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + dx, y, { steps: 5 })
+  await page.mouse.up()
+}
+
+test.describe.configure({ timeout: 90_000 })
+
+test.beforeEach(async ({ page }) => {
+  await mockMapterhorn(page)
+  await mockDem(page)
+})
+
+test('Slope says that the colours of the Pyrenees view could not be read', async ({ page }) => {
+  const archive = pyreneesArchive()
+  await page.route('**/slope-data/**', (route) => serveRanges(route, archive))
+  const line = await cutTiles(page, '**/slope-data/**')
+  await start(page, '')
+  await pickView(page, 'Slope')
+  await page.locator('.segmented label', { hasText: 'Pyrenees' }).click()
+  await expect.poll(() => line.failed, { timeout: 60_000 }).toBeGreaterThan(0)
+  await expect(warning(page)).toHaveText('Colours incomplete', { timeout: 30_000 })
+  await expect(noData(page)).toHaveCount(0)
+})
+
+test('Slope does not call an unreadable archive an area with no data', async ({ page }) => {
+  await page.route('**/slope-data/**', (route) => route.abort())
+  await start(page)
+  await pickView(page, 'Slope')
+  const legend = page.getByRole('region', { name: 'Slope legend' })
+  await expect(legend).toHaveAttribute('data-coverage', 'unknown', { timeout: 30_000 })
+  await expect(warning(page)).toHaveText('Colours incomplete')
+  await expect(noData(page)).toHaveCount(0)
+})
+
+test('Slope keeps the warning until a pan by hand brings the colours', async ({ page }) => {
+  const line = await cutTiles(page, '**/slope-data/**')
+  await start(page)
+  await pickView(page, 'Slope')
+  await expect(warning(page)).toHaveText('Colours incomplete', { timeout: 60_000 })
+
+  // Still down: the tiles are asked for again, and the words stay.
+  const before = line.failed
+  await drag(page, 40)
+  await expect.poll(() => line.failed, { timeout: 30_000 }).toBeGreaterThan(before)
+  await expect(warning(page)).toHaveText('Colours incomplete')
+
+  line.down = false
+  await drag(page, -40)
+  await expect(warning(page)).toHaveText('', { timeout: 60_000 })
+})
+
+test('Slope brings the colours when the connection returns', async ({ page }) => {
+  const line = await cutTiles(page, '**/slope-data/**')
+  await start(page)
+  await pickView(page, 'Slope')
+  await expect(warning(page)).toHaveText('Colours incomplete', { timeout: 60_000 })
+  line.down = false
+  await page.evaluate(() => window.dispatchEvent(new Event('online')))
+  await expect(warning(page)).toHaveText('', { timeout: 60_000 })
+})
+
+test('Elevation says that tiles that failed in another view are missing, until they arrive', async ({
+  page,
+}) => {
+  const line = await cutTiles(page, 'https://download.mapterhorn.com/planet.pmtiles')
+  await start(page)
+  await expect.poll(() => line.failed, { timeout: 60_000 }).toBeGreaterThan(0)
+  // The map has given the tiles up before the view that colours them is picked.
+  await page.waitForFunction(() => window.__ubacMap?.areTilesLoaded(), null, { timeout: 60_000 })
+  await pickView(page, 'Elevation')
+  await expect(warning(page)).toHaveText('Colours incomplete', { timeout: 60_000 })
+
+  line.down = false
+  await drag(page, 40)
+  await expect(warning(page)).toHaveText('', { timeout: 60_000 })
+})
