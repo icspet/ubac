@@ -51,7 +51,7 @@ Amb un GPX obert, retallo l'inici i el final (spec 004, història 3).
 ## Requirements _(mandatory)_
 
 - **FR-001**: Dibuixar MUST funcionar amb ratolí i amb dit, amb zones de 48 px. Amb teclat, MUST poder-se afegir el centre del mapa.
-- **FR-002**: El color del gràfic de pendent MUST ser la classe del pendent del terreny, amb els mateixos graus que la fitxa del punt. L'alçada MUST ser la inclinació de la línia (llegida en 10 m a cada costat, sense signe; la lectura diu si puja o baixa). El text i la lectura MUST anomenar tots dos valors de manera que no es puguin confondre, i el del terreny MUST poder-se llegir sense color. On falta una dada hi ha un forat, mai un pendent baix.
+- **FR-002**: El color del gràfic de pendent MUST ser la classe del pendent del terreny, amb els mateixos graus que la fitxa del punt. L'alçada MUST ser la inclinació de la línia (ajustada als punts de 15 m a cada costat, sense signe; la lectura diu si puja o baixa). El text i la lectura MUST anomenar tots dos valors de manera que no es puguin confondre, i el del terreny MUST poder-se llegir sense color. On falta una dada hi ha un forat, mai un pendent baix.
 - **FR-008**: Els punts s'uneixen amb una corba suau (Catmull-Rom centrípeta, a la meitat del camí entre la recta i la corba sencera: `CURVE_AMOUNT`) que passa per tots els punts i no s'allunya de la recta més d'un 15 % del tram. La corba és la línia: la distància, el desnivell i el pendent es llegeixen sobre la corba.
 - **FR-009**: Obrir un GPX amb una línia dibuixada de dos punts o més MUST preguntar abans de treure-la.
 - **FR-010**: Un punt tocat mentre es carrega el relleu MUST tornar al lloc tocat quan arriba.

@@ -18,7 +18,7 @@ export const MAX_SAMPLES = 40_000
 export const CHART_COLUMNS = 240
 
 /** The line's gradient is read this far to each side: about the ground the terrain slope covers. */
-const GRADIENT_REACH = 10
+const GRADIENT_REACH = 15
 
 /** A slope this steep is shown even when another point of its column has no data. */
 const PAINTED_FROM = 30
@@ -144,14 +144,22 @@ function gradientAt(
   // With steps longer than the reach, the samples next to it.
   if (from === i && samples[i - 1]?.segment === here.segment) from = i - 1
   if (to === i && samples[i + 1]?.segment === here.segment) to = i + 1
-  const run = (samples[to] as Sample).distance - (samples[from] as Sample).distance
-  if (run <= 0) return null
-  // A hole between the two is not read across.
+  // The straight line that fits them best: an elevation is that of one DEM pixel, about 7 m, so the
+  // two ends alone would jump from one sample to the next. A hole is not read across.
+  let [count, sumD, sumE, sumDD, sumDE] = [0, 0, 0, 0, 0]
   for (let k = from; k <= to; k++) {
-    if (groundElevation(elevationOf(k)) === undefined) return null
+    const e = groundElevation(elevationOf(k))
+    if (e === undefined) return null
+    const d = (samples[k] as Sample).distance - here.distance
+    count++
+    sumD += d
+    sumE += e
+    sumDD += d * d
+    sumDE += d * e
   }
-  const rise = (elevationOf(to) as number) - (elevationOf(from) as number)
-  return (Math.atan(rise / run) * 180) / Math.PI
+  const spread = count * sumDD - sumD * sumD
+  if (!(spread > 0)) return null
+  return (Math.atan((count * sumDE - sumD * sumE) / spread) * 180) / Math.PI
 }
 
 function columns(

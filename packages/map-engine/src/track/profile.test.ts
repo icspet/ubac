@@ -159,6 +159,19 @@ describe('the gradient of the line', () => {
     expect(up.columns[10]?.gradient).toBeCloseTo(45, 1)
   })
 
+  it('does not jump with the steps of the DEM pixels', async () => {
+    // A 30° slope read one 7 m pixel at a time, as the point reader does.
+    const stepped = async (_lng: number, lat: number) => ({
+      elevation: 3000 - Math.floor(metresNorth(lat) / 7) * 7 * Math.tan(Math.PI / 6),
+      slope: 30,
+    })
+    const line: TrackLines = [[north(0), north(1000)]]
+    const profile = await buildProfile(line, { start: 0, end: 0 }, stepped, signal)
+    for (const c of profile.columns.slice(5, -5)) {
+      expect(Math.abs((c.gradient ?? 0) + 30)).toBeLessThan(3)
+    }
+  })
+
   it('comes from the file when the file has elevations', async () => {
     const profile = await build([
       [
