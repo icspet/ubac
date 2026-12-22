@@ -30,6 +30,13 @@ test.beforeEach(async ({ page }) => {
   await mockMapterhorn(page)
 })
 
+/** The credit is empty until its sources load, and folds a few seconds after the map does. */
+async function creditFolded(page: Page, source: string) {
+  const text = page.locator('.maplibregl-ctrl-attrib-inner')
+  await expect(text).toContainText(source, { timeout: 30_000 })
+  await expect(text).toBeHidden({ timeout: 30_000 })
+}
+
 test.describe('view picker', () => {
   test('lists the views, says which is on, and swaps one for another', async ({ page }) => {
     await open(page)
@@ -151,7 +158,7 @@ test.describe('view picker', () => {
   test('list matches the visual baseline', async ({ page }) => {
     await page.route('https://download.mapterhorn.com/planet.pmtiles', (route) => route.abort())
     await open(page)
-    await expect(page.locator('.maplibregl-ctrl-attrib-inner')).toBeHidden({ timeout: 30_000 })
+    await creditFolded(page, 'OpenStreetMap')
     await viewPicker(page).click()
     await expect(page).toHaveScreenshot('view-list.png', { stylePath: screenshotCss })
   })

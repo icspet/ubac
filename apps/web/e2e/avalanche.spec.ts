@@ -39,6 +39,13 @@ async function openAvalanche(page: Page) {
 const rgb = (red: number, green: number) => `rgba(${red},${green},0,1)`
 const SCALE = { 1: 'rgba(204,255,102,1)', 2: rgb(255, 255), 3: rgb(255, 153), 4: rgb(255, 0) }
 
+/** The credit is empty until its sources load, and folds a few seconds after the map does. */
+async function creditFolded(page: Page, source = 'avalanche.report') {
+  const text = page.locator('.maplibregl-ctrl-attrib-inner')
+  await expect(text).toContainText(source, { timeout: 30_000 })
+  await expect(text).toBeHidden({ timeout: 30_000 })
+}
+
 test.describe('avalanche view', () => {
   test.setTimeout(90_000)
 
@@ -286,7 +293,7 @@ test.describe('avalanche view', () => {
       await openAvalanche(page)
       // The credit folds a few seconds after the map loads: measure the lasting state. Open, it is
       // checked against the legend in credit.spec.ts.
-      await expect(page.locator('.maplibregl-ctrl-attrib-inner')).toBeHidden({ timeout: 30_000 })
+      await creditFolded(page)
       if (line) {
         await page.locator('input[type=file]').setInputFiles({
           name: 'line.gpx',
@@ -346,7 +353,7 @@ test.describe('avalanche view', () => {
     const settled = () =>
       page.waitForFunction(() => window.__ubacMap?.loaded(), undefined, { timeout: 60_000 })
     await settled()
-    await expect(page.locator('.maplibregl-ctrl-attrib-inner')).toBeHidden({ timeout: 30_000 })
+    await creditFolded(page)
     await expect(page).toHaveScreenshot('avalanche.png', { stylePath: screenshotCss })
     await tapRegion(page, 'ES-CT-RF')
     await expect(card(page)).toContainText('Valid until')
