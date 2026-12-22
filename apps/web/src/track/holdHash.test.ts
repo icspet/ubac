@@ -12,8 +12,16 @@ function setup() {
     writes++
   }
   listeners.add(update)
+  /** MapLibre's: `getHashString` is a method of the class. */
+  class Hash {
+    _updateHash = update
+    getHashString() {
+      return `#${zoom}`
+    }
+  }
+  const hash = new Hash()
   const map = {
-    _hash: { _updateHash: update },
+    _hash: hash,
     on: (_: string, f: () => void) => listeners.add(f),
     off: (_: string, f: () => void) => {
       listeners.delete(f)
@@ -51,6 +59,8 @@ function setup() {
       for (const f of [...inputs]) f()
     },
     writes: () => writes,
+    /** What a write that was still waiting puts in the link. */
+    link: () => hash.getHashString(),
   }
 }
 
@@ -96,5 +106,19 @@ describe('holdHash', () => {
     t.key()
     t.moveEnd()
     expect(t.writes()).toBe(1)
+  })
+
+  it('lets a write that was still waiting put only the view the map left', () => {
+    const t = setup()
+    t.fly()
+    t.moveEnd()
+    expect(t.link()).toBe('#10')
+    // A second file, opened from the place of the first.
+    t.fly()
+    t.moveEnd()
+    expect(t.link()).toBe('#10')
+    t.key()
+    t.moveEnd()
+    expect(t.link()).toBe('#13')
   })
 })
