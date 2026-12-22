@@ -55,13 +55,16 @@ avoid new dependencies unless they remove real work, and keep each PR reviewable
    `/speckit-tasks`, then `/backlog-sync` turns tasks into GitHub issues.
 2. Build (`creator` subagent, Sonnet by default): `/next-task` takes one issue, works in a worktree,
    opens one PR that closes it.
-3. Review (`reviewer` subagent, Sonnet, read-only): checks the PR against the spec, this
+3. Review (`reviewer` subagent, read-only, Sonnet; Opus for safety copy, slope or avalanche data and
+   security; none for docs-only and test-only PRs): checks the PR against the spec, this
    constitution and the brand guide; posts a review with blocking and non-blocking findings.
-4. Merge: only Alex merges.
+4. Merge: the main session merges once the review's improvements are applied and CI is green. It
+   stops and asks Alex first when the review finds something serious or a product decision is open.
+   Subagents never merge. An amendment to this constitution is merged only when Alex says so.
 
 ## Governance
 
 This constitution overrides other guidance. Amend it in its own PR, with a version bump and the
 reason in the PR body. Reviews cite principles by number (for example "breaks II").
 
-**Version**: 1.1.0 | **Ratified**: 2026-12-14 | **Last Amended**: 2026-12-14
+**Version**: 1.2.0 | **Ratified**: 2026-12-14 | **Last Amended**: 2026-12-21
