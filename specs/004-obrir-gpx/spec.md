@@ -11,8 +11,6 @@ Qui grava una sortida amb el rellotge o amb el mòbil la pot exportar en GPX. Ub
 
 És la base del vídeo (#162), l'enllaç del pla (#163) i el pòster (#164). Aquí no es comparteix res: el fitxer es llegeix al navegador i no surt del dispositiu.
 
-**Numeració**: `docs/product/fatmap.md` anomena «spec 004» la imatge aèria, que encara no té spec. La imatge aèria agafa el número lliure següent.
-
 ## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - Veure la meva baixada sobre el terreny (Priority: P1)
