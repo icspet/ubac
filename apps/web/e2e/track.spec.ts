@@ -269,6 +269,28 @@ test.describe('open a GPX', () => {
     expect(sent.length).toBeGreaterThan(0)
   })
 
+  test('keeps the line out of the link when a move ends just before it is framed', async ({
+    page,
+  }) => {
+    // The map jumps to the line, so whatever is written after that has its place.
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await ready(page)
+    const url = page.url()
+    // MapLibre writes the link up to 300 ms after a move ends, when the map may be elsewhere.
+    await page.evaluate(() => {
+      const map = window.__ubacMap
+      const zoom = map?.getZoom()
+      const timer = setInterval(() => {
+        if (map?.getZoom() !== zoom) clearInterval(timer)
+        else map?.fire('moveend')
+      }, 20)
+    })
+    await choose(page, file(gpx()))
+    await drawn(page)
+    await page.waitForTimeout(600)
+    expect(page.url()).toBe(url)
+  })
+
   test('writes the view to the link again once the user moves the map', async ({ page }) => {
     await ready(page)
     const url = page.url()

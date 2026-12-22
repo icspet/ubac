@@ -1,6 +1,12 @@
-/** MapLibre's hash handler, which has no public switch. An e2e test guards the two names. */
+interface HashHandler {
+  _updateHash: () => void
+  /** What it writes. A method of the class, so an own one covers it. */
+  getHashString?: () => string
+}
+
+/** A map with MapLibre's hash handler, which has no public switch. E2e tests guard the names. */
 interface HashedMap {
-  _hash?: { _updateHash: () => void }
+  _hash?: HashHandler
   on: (type: 'moveend', listener: () => void) => unknown
   off: (type: 'moveend', listener: () => void) => unknown
   once: (type: 'moveend', listener: () => void) => unknown
@@ -40,11 +46,18 @@ export function holdHash(
   // An earlier hold must not end this one.
   waiting.get(target)?.()
   target.off('moveend', hash._updateHash)
+  // MapLibre writes up to 300 ms after a move ends: what is still to be written is the view the map
+  // is leaving. While already held, that is the one kept before.
+  if (hash.getHashString && !Object.hasOwn(hash, 'getHashString')) {
+    const left = hash.getHashString()
+    hash.getHashString = () => left
+  }
   let held = ''
   // Turning the phone ends a "move" too: nothing is written until the view is another one.
   const wait = () => {
     if (camera(target) === held) return
     target.off('moveend', wait)
+    delete hash.getHashString
     target.on('moveend', hash._updateHash)
     hash._updateHash()
   }
