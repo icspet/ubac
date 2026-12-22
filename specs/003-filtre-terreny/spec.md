@@ -2,7 +2,7 @@
 
 **Feature Branch**: `003-filtre-terreny`
 **Created**: 2026-12-21
-**Status**: Aprovada per l'Alex el 2026-12-22. El pla espera la decisió del detall de prop (#139 i #170)
+**Status**: Aprovada per l'Alex el 2026-12-22. El detall de prop ja està decidit (spec 005) i el pla es pot escriure
 **Input**: Targetes #156 («N a NE, 30 a 35 graus, per sobre de 2.200 m») i #174 (zones planes on un snowboard o uns esquís es quedarien parats). Petició de l'Alex: «vull que analitzis tot el que incorporava fatmap i que ho fem igual o millor». L'anàlisi és a `docs/product/fatmap.md`.
 
 ## Context
@@ -139,5 +139,5 @@ Un snowboarder mira la sortida d'una vall, activa les zones planes i veu els tra
 2. **Pendent**: límits fixos a 5, 20, 25, 30, 35, 40, 45 i 50°. La mida dels arxius amb aquests passos encara no està mesurada.
 3. **Zones planes**: menys de 5°, com a punt de partida sense cap mesura que l'avali. Es fixa a l'app amb dos o tres llocs on l'Alex sap que es queda parat.
 4. **Zoom**: el filtre es veu des de z12. Més lluny, el mapa diu «Zoom in to see the filter». Es pot baixar si una mesura mostra que no enganya.
-5. **Ordre**: primer es decideix el detall de prop (#139 i #170) i després es construeixen les dades una sola vegada.
+5. **Ordre**: primer es decideix el detall de prop (#139 i #170) i després es construeixen les dades una sola vegada. Decidit el 2026-12-22: el detall de prop no reconstrueix cap arxiu (spec 005), i per tant el filtre no l'ha d'esperar. El pla ha de resoldre com coincideixen el filtre i el pendent interpolat de prop (FR-002).
 6. **Preu**: el filtre és gratuït.
