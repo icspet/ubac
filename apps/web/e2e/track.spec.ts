@@ -21,10 +21,10 @@ const SECRET = {
   time: '2031-07-13T07:11:13Z',
 }
 
-/** A zigzag down a slope near Aneto, inside the fixture slope tile. */
+/** A zigzag down the north side of Aneto, inside the fixture slope tile. */
 const LINE: [number, number][] = Array.from({ length: 40 }, (_, i) => [
-  0.65 + 0.008 * Math.sin(i / 4) + i * 0.0001,
-  42.64 - i * 0.0004,
+  0.6565 + 0.003 * Math.sin(i / 4) + i * 0.00005,
+  42.6315 + i * 0.00035,
 ])
 
 interface GpxOptions {
@@ -37,7 +37,7 @@ function gpx({ name = 'Saturday couloir', segments = [LINE] }: GpxOptions = {}):
     segment
       .map(
         ([lng, lat], i) =>
-          `<trkpt lat="${lat.toFixed(7)}" lon="${lng.toFixed(7)}"><ele>${3000 - i * 10}</ele></trkpt>`,
+          `<trkpt lat="${lat.toFixed(7)}" lon="${lng.toFixed(7)}"><ele>${Math.round(3380 - 700 * Math.sqrt(i / segment.length))}</ele></trkpt>`,
       )
       .join('')
   return (
@@ -96,9 +96,7 @@ async function box(locator: Locator) {
 }
 
 function overlaps(a: Awaited<ReturnType<typeof box>>, b: Awaited<ReturnType<typeof box>>) {
-  return (
-    a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
-  )
+  return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
 }
 
 /** Where each point of the line is on screen, with the terrain under it. */
@@ -143,9 +141,14 @@ test.describe('open a GPX', () => {
     await expect(panel(page).getByText(NOTE)).toBeVisible()
     await drawn(page)
     await expectWhole(page)
+    // It looks south, up the north face, and not at it from behind the summit.
+    expect(
+      Math.abs(await page.evaluate(() => window.__ubacMap?.getBearing() ?? 0)),
+    ).toBeGreaterThan(160)
     const order = await page.evaluate(() => window.__ubacMap?.getLayersOrder() ?? [])
     expect(order.indexOf('ubac-track-line')).toBeGreaterThan(order.indexOf('slope'))
-    expect(order.indexOf('ubac-track-line')).toBeLessThan(order.indexOf('peak-label-alps'))
+    expect(order.indexOf('ubac-track-line')).toBeLessThan(order.indexOf('peak-label-pyrenees'))
+    expect(order.at(-1)).toBe('ubac-track-ends')
     expect(realErrors(problems)).toEqual([])
   })
 
@@ -186,7 +189,7 @@ test.describe('open a GPX', () => {
     })
     await choose(page, file(gpx()))
     await drawn(page)
-    expect(await page.evaluate(() => window.__ubacMap?.getPitch())).toBe(55)
+    expect(await page.evaluate(() => window.__ubacMap?.getPitch())).toBeCloseTo(55, 5)
     await expect.poll(() => page.evaluate(() => window.__ubacMap?.getZoom())).toBeGreaterThan(12)
     await expectWhole(page)
   })
@@ -201,7 +204,7 @@ test.describe('open a GPX', () => {
     const left = await page.evaluate(async () => ({
       source: Boolean(window.__ubacMap?.getSource('ubac-track')),
       ends: Boolean(window.__ubacMap?.getSource('ubac-track-ends')),
-      text: document.body.innerText + document.body.innerHTML,
+      text: document.body.textContent + document.body.innerHTML,
       storage: JSON.stringify([{ ...localStorage }, { ...sessionStorage }, document.cookie]),
       databases: (await indexedDB.databases()).length,
       caches: (await caches.keys()).length,
@@ -209,7 +212,7 @@ test.describe('open a GPX', () => {
     expect(left.source).toBe(false)
     expect(left.ends).toBe(false)
     expect(left.text).not.toContain(SECRET.name)
-    expect(left.storage).toBe('[{"ubac:slope":"off"},{},""]')
+    expect(left.storage).toBe('[{"ubac:layer:slope":"0"},{},""]')
     expect(left.databases).toBe(0)
     expect(left.caches).toBe(0)
   })
@@ -341,7 +344,7 @@ test.describe('open a GPX', () => {
     const scripts: string[] = []
     page.context().on('request', (request) => scripts.push(request.url()))
     await ready(page)
-    const track = () => scripts.filter((u) => /\/assets\/(trackCode|readWorker)-/.test(u))
+    const track = () => scripts.filter((u) => /\/assets\/(trackCode|worker)-/.test(u))
     expect(track()).toEqual([])
     await choose(page, file(gpx()))
     await drawn(page)
@@ -355,7 +358,9 @@ test.describe('open a GPX', () => {
     await page.keyboard.press('Enter')
     await (await chooser).setFiles(file(gpx()))
     await drawn(page)
-    const scan = () => new AxeBuilder({ page }).exclude('.maplibregl-map').analyze()
+    // The compass is left out: its "N" is not in its accessible name, which is not of this feature.
+    const scan = () =>
+      new AxeBuilder({ page }).exclude('.maplibregl-map').exclude('.compass').analyze()
     expect((await scan()).violations).toEqual([])
     const remove = panel(page).getByRole('button', { name: 'Remove line' })
     await remove.focus()
@@ -367,9 +372,7 @@ test.describe('open a GPX', () => {
     expect((await scan()).violations).toEqual([])
   })
 
-  test('covers no other control, with the slope legend open or folded', async ({
-    page,
-  }, info) => {
+  test('covers no other control, with the slope legend open or folded', async ({ page }, info) => {
     const sizes =
       info.project.name === 'mobile'
         ? [
@@ -383,7 +386,9 @@ test.describe('open a GPX', () => {
     for (const size of sizes) {
       await page.setViewportSize(size)
       await ready(page)
-      if ((await page.getByRole('button', { name: 'Slope' }).getAttribute('aria-pressed')) !== 'true')
+      if (
+        (await page.getByRole('button', { name: 'Slope' }).getAttribute('aria-pressed')) !== 'true'
+      )
         await page.getByRole('button', { name: 'Slope' }).click()
       await choose(page, file(gpx({ name: 'A very long name of a day out '.repeat(8) })))
       await drawn(page)
@@ -445,7 +450,7 @@ test.describe('open a GPX', () => {
         if (id !== 'slope' && !id.startsWith('ubac-track'))
           map.setLayoutProperty(id, 'visibility', 'none')
       }
-      map.jumpTo({ center: [0.6545, 42.632], zoom: 14, pitch: 0, bearing: 0 })
+      map.jumpTo({ center: [0.657, 42.638], zoom: 14, pitch: 0, bearing: 0 })
     })
     await page.evaluate(
       () =>

@@ -35,8 +35,8 @@ export const views = {
 
 export type ViewName = keyof typeof views
 
-const TILE_SIZE = 512
-const FLIGHT_MS = 2400
+export const TILE_SIZE = 512
+export const FLIGHT_MS = 2400
 
 export interface CameraTarget {
   center: [number, number]
@@ -46,7 +46,7 @@ export interface CameraTarget {
   duration: number
 }
 
-const mercatorY = (lat: number) => {
+export const mercatorY = (lat: number) => {
   const s = Math.sin((Math.max(-85, Math.min(85, lat)) * Math.PI) / 180)
   return 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)
 }

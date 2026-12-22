@@ -8,7 +8,10 @@
     "./slope": "./src/slope/index.ts",
     "./class-source": "./src/slope/class-source.ts",
     "./dem-source": "./src/slope/dem-source.ts",
-    "./point": "./src/slope/point.ts"
+    "./point": "./src/slope/point.ts",
+    "./track": "./src/track/index.ts",
+    "./parse-gpx": "./src/track/parse-gpx.ts",
+    "./uphill": "./src/track/uphill.ts"
   },
   "scripts": {
     "typecheck": "tsc -p .",
