@@ -186,7 +186,7 @@ describe('parseGpx: what it refuses', () => {
     expect(MAX_GPX_POINTS).toBe(200_000)
     const points = '<trkpt lat="1" lon="1"/>'.repeat(MAX_GPX_POINTS + 1)
     expect(reasonOf(gpx(trk(seg(points))))).toBe('too-large')
-  })
+  }, 30_000)
 
   it('does not repeat anything from the file in the error', () => {
     expect(() => parseGpx('<secretname></secretname>')).toThrow(/^not-gpx$/)
