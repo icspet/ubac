@@ -1,0 +1,461 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import AxeBuilder from '@axe-core/playwright'
+import { expect, type Locator, type Page, test } from '@playwright/test'
+import { isMissingArchive, realErrors } from './known-errors'
+
+// Spec 004, US1: open a GPX and see its line on the terrain. Every file here is invented.
+
+const NOTE = 'A recorded track says where someone went, not that it can be skied today.'
+const NOT_GPX = 'This file is not a complete GPX.'
+const NO_LINE = 'This GPX has no line in it.'
+const TOO_LARGE = 'This file is too large.'
+
+/** Recognisable values, so a leak of any of them can be searched for. */
+const SECRET = {
+  file: 'zzqfilename.gpx',
+  name: 'ZZQSECRETNAME',
+  lat: '6123457',
+  lon: '6587654',
+  time: '2031-07-13T07:11:13Z',
+}
+
+/** A zigzag down a slope near Aneto, inside the fixture slope tile. */
+const LINE: [number, number][] = Array.from({ length: 40 }, (_, i) => [
+  0.65 + 0.008 * Math.sin(i / 4) + i * 0.0001,
+  42.64 - i * 0.0004,
+])
+
+interface GpxOptions {
+  name?: string
+  segments?: [number, number][][]
+}
+
+function gpx({ name = 'Saturday couloir', segments = [LINE] }: GpxOptions = {}): string {
+  const points = (segment: [number, number][]) =>
+    segment
+      .map(
+        ([lng, lat], i) =>
+          `<trkpt lat="${lat.toFixed(7)}" lon="${lng.toFixed(7)}"><ele>${3000 - i * 10}</ele></trkpt>`,
+      )
+      .join('')
+  return (
+    '<?xml version="1.0"?><gpx version="1.1" creator="test">' +
+    `<trk><name>${name}</name>${segments.map((s) => `<trkseg>${points(s)}</trkseg>`).join('')}` +
+    '</trk></gpx>'
+  )
+}
+
+const file = (text: string, name = 'descent.gpx') => ({
+  name,
+  mimeType: 'application/gpx+xml',
+  buffer: Buffer.from(text),
+})
+
+const panel = (page: Page) => page.getByRole('region', { name: 'Open track' })
+const openButton = (page: Page) => page.getByRole('button', { name: 'Open GPX' })
+const alert = (page: Page) => page.getByRole('alert')
+
+function watch(page: Page) {
+  const problems: string[] = []
+  page.on('pageerror', (error) => problems.push(error.message))
+  page.on('console', (msg) => {
+    if (msg.type() === 'error' && !isMissingArchive(msg)) problems.push(msg.text())
+  })
+  return problems
+}
+
+async function ready(page: Page, hash = '') {
+  await page.goto(`/${hash}`)
+  await page.locator('[data-map-ready]').waitFor()
+}
+
+async function choose(page: Page, payload: ReturnType<typeof file> | string) {
+  const chooser = page.waitForEvent('filechooser')
+  await openButton(page).click()
+  await (await chooser).setFiles(payload)
+}
+
+/** The line is on the map and the camera has stopped. */
+async function drawn(page: Page) {
+  await page.waitForFunction(
+    () => {
+      const map = window.__ubacMap
+      return Boolean(map?.getLayer('ubac-track-line')) && !map?.isMoving()
+    },
+    undefined,
+    { timeout: 60_000 },
+  )
+}
+
+async function box(locator: Locator) {
+  const b = await locator.boundingBox()
+  if (!b) throw new Error('element has no box')
+  return b
+}
+
+function overlaps(a: Awaited<ReturnType<typeof box>>, b: Awaited<ReturnType<typeof box>>) {
+  return (
+    a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+  )
+}
+
+/** Where each point of the line is on screen, with the terrain under it. */
+function onScreen(page: Page, points: [number, number][]) {
+  return page.evaluate(
+    (list) =>
+      list.map((p) => {
+        const at = window.__ubacMap?.project(p)
+        return [at?.x ?? Number.NaN, at?.y ?? Number.NaN] as [number, number]
+      }),
+    points,
+  )
+}
+
+async function expectWhole(page: Page) {
+  const size = page.viewportSize()
+  if (!size) throw new Error('no viewport')
+  const covering = [await box(panel(page)), await box(page.locator('.chrome--bottom .segmented'))]
+  for (const [x, y] of await onScreen(page, LINE)) {
+    expect(x).toBeGreaterThan(0)
+    expect(x).toBeLessThan(size.width)
+    expect(y).toBeGreaterThan(0)
+    expect(y).toBeLessThan(size.height)
+    for (const c of covering) {
+      expect(overlaps({ x, y, width: 1, height: 1 }, c)).toBe(false)
+    }
+  }
+}
+
+test.describe('open a GPX', () => {
+  test.beforeEach(() => {
+    test.setTimeout(120_000)
+  })
+
+  test('by the button: draws the line, frames it whole and shows the note', async ({ page }) => {
+    const problems = watch(page)
+    await ready(page)
+    await expect(panel(page)).toBeHidden()
+    await choose(page, file(gpx()))
+    await expect(panel(page)).toBeVisible()
+    await expect(panel(page)).toContainText('Saturday couloir')
+    await expect(panel(page).getByText(NOTE)).toBeVisible()
+    await drawn(page)
+    await expectWhole(page)
+    const order = await page.evaluate(() => window.__ubacMap?.getLayersOrder() ?? [])
+    expect(order.indexOf('ubac-track-line')).toBeGreaterThan(order.indexOf('slope'))
+    expect(order.indexOf('ubac-track-line')).toBeLessThan(order.indexOf('peak-label-alps'))
+    expect(realErrors(problems)).toEqual([])
+  })
+
+  test('by dropping it anywhere, without the browser opening the file', async ({ page }) => {
+    await ready(page)
+    for (const target of ['.map', '.brand', '.chrome--bottom']) {
+      const prevented = await page.evaluate(
+        ([selector, text]) => {
+          const data = new DataTransfer()
+          data.items.add(new File([text], 'descent.gpx'))
+          const at = document.querySelector(selector) ?? document.body
+          return ['dragenter', 'dragover', 'drop'].map((type) => {
+            const event = new DragEvent(type, {
+              bubbles: true,
+              cancelable: true,
+              dataTransfer: data,
+            })
+            at.dispatchEvent(event)
+            return event.defaultPrevented
+          })
+        },
+        [target, gpx({ name: `Dropped on ${target}` })] as const,
+      )
+      expect(prevented).toEqual([true, true, true])
+      await expect(panel(page)).toContainText(`Dropped on ${target}`)
+    }
+    await drawn(page)
+  })
+
+  test('jumps to the line under reduced motion', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await ready(page)
+    await page.evaluate(() => {
+      const map = window.__ubacMap
+      let moves = 0
+      map?.on('movestart', () => moves++)
+      Object.assign(window, { __moves: () => moves })
+    })
+    await choose(page, file(gpx()))
+    await drawn(page)
+    expect(await page.evaluate(() => window.__ubacMap?.getPitch())).toBe(55)
+    await expect.poll(() => page.evaluate(() => window.__ubacMap?.getZoom())).toBeGreaterThan(12)
+    await expectWhole(page)
+  })
+
+  test('removes the line and keeps no copy', async ({ page }) => {
+    await ready(page)
+    await choose(page, file(gpx({ name: SECRET.name }), SECRET.file))
+    await drawn(page)
+    await panel(page).getByRole('button', { name: 'Remove line' }).click()
+    await expect(panel(page)).toBeHidden()
+    await expect(openButton(page)).toBeFocused()
+    const left = await page.evaluate(async () => ({
+      source: Boolean(window.__ubacMap?.getSource('ubac-track')),
+      ends: Boolean(window.__ubacMap?.getSource('ubac-track-ends')),
+      text: document.body.innerText + document.body.innerHTML,
+      storage: JSON.stringify([{ ...localStorage }, { ...sessionStorage }, document.cookie]),
+      databases: (await indexedDB.databases()).length,
+      caches: (await caches.keys()).length,
+    }))
+    expect(left.source).toBe(false)
+    expect(left.ends).toBe(false)
+    expect(left.text).not.toContain(SECRET.name)
+    expect(left.storage).toBe('[{"ubac:slope":"off"},{},""]')
+    expect(left.databases).toBe(0)
+    expect(left.caches).toBe(0)
+  })
+
+  test('sends nothing from the file anywhere (SC-002)', async ({ page, context }) => {
+    const sent: string[] = []
+    context.on('request', (request) => {
+      sent.push(`${request.url()} ${JSON.stringify(request.headers())} ${request.postData() ?? ''}`)
+    })
+    page.on('console', (msg) => sent.push(msg.text()))
+    page.on('pageerror', (error) => sent.push(error.message))
+    await ready(page)
+    const url = page.url()
+    const points = LINE.map(([lng, lat]): [number, number] => [
+      Number(`${lng.toFixed(3)}${SECRET.lon.slice(3)}`),
+      Number(`${lat.toFixed(3)}${SECRET.lat.slice(3)}`),
+    ])
+    points[0] = [Number(`0.${SECRET.lon}`), Number(`42.${SECRET.lat}`)]
+    const text = gpx({ name: SECRET.name, segments: [points] }).replace(
+      '<trkpt ',
+      `<wpt lat="0" lon="0"><time>${SECRET.time}</time></wpt><trkpt `,
+    )
+    await choose(page, file(text, SECRET.file))
+    await drawn(page)
+    // Let the tiles of the framed area go out.
+    await page.waitForTimeout(3000)
+    for (const value of Object.values(SECRET)) {
+      for (const line of sent) expect(line).not.toContain(value)
+    }
+    // Framing the line does not write its place into the link.
+    expect(page.url()).toBe(url)
+    // Nor does a broken copy of the file reach the console.
+    await choose(page, file(text.slice(0, -10), SECRET.file))
+    await expect(alert(page)).toContainText(NOT_GPX)
+    await expect(alert(page)).not.toContainText(SECRET.file)
+    for (const value of Object.values(SECRET)) {
+      for (const line of sent) expect(line).not.toContain(value)
+    }
+    expect(sent.length).toBeGreaterThan(0)
+  })
+
+  test('writes the view to the link again once the user moves the map', async ({ page }) => {
+    await ready(page)
+    const url = page.url()
+    await choose(page, file(gpx()))
+    await drawn(page)
+    await page.locator('canvas.maplibregl-canvas').press('ArrowRight')
+    await expect.poll(() => page.url(), { timeout: 30_000 }).not.toBe(url)
+  })
+
+  test('shows HTML in the name as text', async ({ page }) => {
+    await ready(page)
+    const name = '<img src=x onerror="window.__pwned=1"><b>bold</b>'
+    await choose(page, file(gpx({ name: `<![CDATA[${name}]]>` })))
+    await expect(panel(page)).toContainText(name)
+    await expect(panel(page).locator('img, b')).toHaveCount(0)
+    expect(await page.evaluate(() => '__pwned' in window)).toBe(false)
+  })
+
+  test('keeps the map and the line when a file is bad (SC-005)', async ({ page }) => {
+    const problems = watch(page)
+    const requests: string[] = []
+    page.on('request', (request) => requests.push(request.url()))
+    await ready(page)
+    await choose(page, file(gpx({ name: 'First line' })))
+    await drawn(page)
+    const dir = mkdtempSync(join(tmpdir(), 'ubac-gpx-'))
+    const big = join(dir, 'big.gpx')
+    writeFileSync(big, gpx().replace('</gpx>', `<!--${'x'.repeat(50 * 1024 * 1024)}--></gpx>`))
+    const bad: [string, ReturnType<typeof file> | string, string][] = [
+      ['empty', file(''), NOT_GPX],
+      ['truncated', file(gpx().slice(0, 300)), NOT_GPX],
+      ['not XML', file('lat,lon\n1,2'), NOT_GPX],
+      ['binary', file('\u0000\u0001PK\u0003\u0004'), NOT_GPX],
+      ['waypoints', file('<gpx><wpt lat="1" lon="1"/></gpx>'), NO_LINE],
+      [
+        'external entity',
+        file(
+          '<!DOCTYPE gpx [<!ENTITY x SYSTEM "https://evil.example/x">]><gpx><trk><name>&x;</name></trk></gpx>',
+        ),
+        NO_LINE,
+      ],
+      ['50 MB', big, TOO_LARGE],
+    ]
+    try {
+      for (const [label, payload, message] of bad) {
+        await choose(page, payload)
+        await expect(alert(page), label).toContainText(message)
+        await expect(panel(page), label).toContainText('First line')
+        expect(
+          await page.evaluate(() => Boolean(window.__ubacMap?.getLayer('ubac-track-line'))),
+        ).toBe(true)
+        await alert(page).getByRole('button', { name: 'Dismiss' }).click()
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+    expect(requests.filter((u) => u.includes('evil.example'))).toEqual([])
+    expect(realErrors(problems)).toEqual([])
+  })
+
+  test('a newer file wins over one still being read', async ({ page }) => {
+    await ready(page)
+    const slow = gpx({
+      name: 'Slow',
+      segments: [Array.from({ length: 150_000 }, (_, i) => [0.65, 42.6 + i * 1e-7])],
+    })
+    await page.evaluate(
+      async ([first, second]) => {
+        const drop = (text: string) => {
+          const data = new DataTransfer()
+          data.items.add(new File([text], 'descent.gpx'))
+          document.body.dispatchEvent(
+            new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: data }),
+          )
+        }
+        drop(first)
+        await new Promise((resolve) => setTimeout(resolve, 20))
+        drop(second)
+      },
+      [slow, gpx({ name: 'Newer' })] as const,
+    )
+    await expect(panel(page)).toContainText('Newer')
+    await page.waitForTimeout(3000)
+    await expect(panel(page)).toContainText('Newer')
+  })
+
+  test('loads the track code only when a file is opened', async ({ page }) => {
+    const scripts: string[] = []
+    page.context().on('request', (request) => scripts.push(request.url()))
+    await ready(page)
+    const track = () => scripts.filter((u) => /\/assets\/(trackCode|readWorker)-/.test(u))
+    expect(track()).toEqual([])
+    await choose(page, file(gpx()))
+    await drawn(page)
+    expect(track().length).toBeGreaterThan(0)
+  })
+
+  test('works by keyboard alone and axe finds nothing', async ({ page }) => {
+    await ready(page)
+    await openButton(page).focus()
+    const chooser = page.waitForEvent('filechooser')
+    await page.keyboard.press('Enter')
+    await (await chooser).setFiles(file(gpx()))
+    await drawn(page)
+    const scan = () => new AxeBuilder({ page }).exclude('.maplibregl-map').analyze()
+    expect((await scan()).violations).toEqual([])
+    const remove = panel(page).getByRole('button', { name: 'Remove line' })
+    await remove.focus()
+    await page.keyboard.press('Enter')
+    await expect(panel(page)).toBeHidden()
+    await expect(openButton(page)).toBeFocused()
+    await choose(page, file(''))
+    await expect(alert(page)).toContainText(NOT_GPX)
+    expect((await scan()).violations).toEqual([])
+  })
+
+  test('covers no other control, with the slope legend open or folded', async ({
+    page,
+  }, info) => {
+    const sizes =
+      info.project.name === 'mobile'
+        ? [
+            { width: 390, height: 844 },
+            { width: 844, height: 390 },
+          ]
+        : [
+            { width: 1440, height: 900 },
+            { width: 768, height: 900 },
+          ]
+    for (const size of sizes) {
+      await page.setViewportSize(size)
+      await ready(page)
+      if ((await page.getByRole('button', { name: 'Slope' }).getAttribute('aria-pressed')) !== 'true')
+        await page.getByRole('button', { name: 'Slope' }).click()
+      await choose(page, file(gpx({ name: 'A very long name of a day out '.repeat(8) })))
+      await drawn(page)
+      const others = {
+        legend: page.getByRole('region', { name: 'Slope legend' }),
+        switcher: page.locator('.chrome--bottom .segmented'),
+        brand: page.locator('.brand'),
+        toggle: page.getByRole('button', { name: 'Slope' }),
+        open: openButton(page),
+        search:
+          size.width > 720
+            ? page.locator('.search__field')
+            : page.getByRole('button', { name: /search/i }),
+        compass: page.locator('.compass'),
+        attribution: page.locator('.maplibregl-ctrl-attrib'),
+      }
+      const check = async (state: string) => {
+        const mine = await box(panel(page))
+        for (const [label, locator] of Object.entries(others)) {
+          const theirs = await box(locator)
+          expect(overlaps(mine, theirs), `panel over ${label}, ${size.width}, ${state}`).toBe(false)
+          if (label === 'open') {
+            for (const [name, l] of Object.entries(others)) {
+              if (name === 'open') continue
+              expect(overlaps(theirs, await box(l)), `open over ${name}, ${size.width}`).toBe(false)
+            }
+          }
+        }
+        await expect(panel(page).getByText(NOTE)).toBeInViewport({ ratio: 1 })
+      }
+      await check('folded')
+      const details = page
+        .getByRole('region', { name: 'Slope legend' })
+        .getByRole('button', { name: 'Details' })
+      if (await details.isVisible()) {
+        await details.click()
+        await check('open')
+      }
+      for (const name of ['Remove line']) {
+        const b = await box(panel(page).getByRole('button', { name }))
+        expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(48)
+      }
+      const b = await box(openButton(page))
+      expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(48)
+    }
+  })
+
+  test('visual baseline: the line over the slope classes', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await ready(page)
+    await page.getByRole('button', { name: 'Slope' }).click()
+    await choose(page, file(gpx({ name: 'Saturday couloir' })))
+    await drawn(page)
+    await page.evaluate(() => {
+      const map = window.__ubacMap
+      if (!map) throw new Error('map is not exposed')
+      map.setTerrain(null)
+      for (const { id } of map.getStyle().layers) {
+        if (id !== 'slope' && !id.startsWith('ubac-track'))
+          map.setLayoutProperty(id, 'visibility', 'none')
+      }
+      map.jumpTo({ center: [0.6545, 42.632], zoom: 14, pitch: 0, bearing: 0 })
+    })
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          window.__ubacMap?.once('idle', () => resolve())
+          window.__ubacMap?.triggerRepaint()
+        }),
+    )
+    await expect(page).toHaveScreenshot('track-over-slope.png', {
+      mask: [page.locator('.maplibregl-ctrl-attrib'), page.getByRole('region', { name: /legend/ })],
+    })
+  })
+})
