@@ -27,14 +27,40 @@ Mapterhorn (`15/16443/12085`, ombrejada sense cap codi de l'app), i els bytes pa
 
 ## SC-005: fil principal
 
-PERFIL_PENDENT
+Mòbil simulat (CPU 4 cops més lenta), servidor de desenvolupament, vista nova a zoom 15. Temps al fil
+principal del codi que llegeix l'elevació, incloent-hi la llibreria `pmtiles`:
+
+| Lloc | Total, abans / després | Tram més llarg, abans / després |
+| --- | --- | --- |
+| Aneto | 251 / 378 ms | 13,0 / 14,1 ms |
+| Midi | 252 / 340 ms | 14,1 / 16,7 ms |
+| Rosses | 260 / 346 ms | 14,0 / 13,1 ms |
+| Eslovènia | 220 / 296 ms | 18,9 / 13,4 ms |
+
+Els trams de més de 4 ms són de `pmtiles`, que descodifica l'índex de cada arxiu, i ja hi eren a
+`main`. Aquesta branca no n'allarga cap de manera clara, però en fa més, perquè llegeix més
+tessel·les. Passar aquesta lectura a un worker queda per a la targeta de rendiment (#179).
+
+Sobremostrejar una tessel·la z15 des del z12 del planeta, el cas més lent, es fa al worker: 38 ms de
+mediana i 51 ms de màxim en aquest ordinador, 184 i 233 ms amb la CPU 4 cops més lenta.
 
 ## SC-006: fluïdesa a zoom 15, mòbil simulat
 
 Òrbita de 8 s de 90 graus. `capped` és amb la sincronia de pantalla, com es veu en un aparell.
 `uncapped` és sense límit de fotogrames, com `pnpm perf`: mesura el cost encara que hi càpiga.
 
-ORBITA_PENDENT
+Cinc voltes per build i lloc, alternades, amb l'ordinador en repòs (6 a 8 % de càrrega). Mediana de
+fotogrames per segon, `capped`:
+
+| Lloc | Abans | Després | Canvi |
+| --- | --- | --- | --- |
+| Aneto | 36,8 | 35,1 | -5 % |
+| Midi | 38,4 | 35,8 | -7 % |
+| Rosses | 34,5 | 33,5 | -3 % |
+
+Compleix (10 %). El 95 % dels fotogrames triga 36,4 ms o menys, igual abans i després. Dues tandes
+anteriors, amb l'ordinador carregat i fins a un 39 % de pèrdua a Midi, es descarten: els valors d'una
+mateixa build anaven de 9 a 56 fps. No hi ha tanda `uncapped` en repòs.
 
 ## SC-007: MB de relleu en una vista nova a zoom 15
 
