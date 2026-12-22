@@ -1,9 +1,21 @@
 import { SLOPE_LAYER } from '@ubac/map-engine'
-import { cameraForTrack, type Inset, removeTrack, showTrack } from '@ubac/map-engine/track'
+import type { Trim } from '@ubac/map-engine/profile'
+import {
+  cameraForTrack,
+  type Inset,
+  removeTrack,
+  showTrack,
+  TRACK_SOURCE,
+  trimLines,
+} from '@ubac/map-engine/track'
 import type { Map as MapLibreMap } from 'maplibre-gl'
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { holdHash } from './holdHash'
+import { LineFigures } from './LineFigures'
+import { LineProfileView } from './LineProfileView'
+import { TrimControls } from './TrimControls'
 import type { OpenedTrack } from './trackCode'
+import { useLineProfile } from './useLineProfile'
 
 interface Props {
   map: MapLibreMap | null
@@ -14,8 +26,13 @@ interface Props {
 
 /** Room between the line and the controls, for the relief and the marks at its ends. */
 const GAP = 32
+/** The least map beside the legend, or above it, that a line is framed in. */
+const BESIDE = 100
 /** The layout with the panel across the screen; matches the media queries in app.css. */
 const PORTRAIT = '(max-width: 720px) and (min-height: 501px)'
+/** Where the charts have room to be open from the start. */
+const ROOMY = '(min-width: 721px) and (min-height: 501px)'
+const UNTRIMMED: Trim = { start: 0, end: 0 }
 
 /** What the controls cover, measured, so the camera can frame the line clear of them. */
 function measureInset(panel: DOMRect, width: number, height: number): Inset {
@@ -31,12 +48,16 @@ function measureInset(panel: DOMRect, width: number, height: number): Inset {
       right: GAP,
     }
   }
-  const onLeft = panel.left < width / 2
+  // With hardly any map between the legend and the panel, the line goes above the legend.
+  const above =
+    legend !== undefined &&
+    panel.left - legend.right < BESIDE &&
+    legend.top - row > 2 * GAP + BESIDE
   return {
     top: row + GAP,
-    bottom: height - switcher + GAP,
-    left: Math.max(onLeft ? panel.right : 0, legend?.right ?? 0) + GAP,
-    right: (onLeft ? 0 : width - panel.left) + GAP,
+    bottom: height - (above ? Math.min(legend.top, switcher) : switcher) + GAP,
+    left: (above ? 0 : (legend?.right ?? 0)) + GAP,
+    right: width - panel.left + GAP,
   }
 }
 
@@ -45,14 +66,25 @@ export function TrackPanel({ map, track, onRemove, onFail }: Props) {
   const failed = useRef(onFail)
   failed.current = onFail
 
+  const [open, setOpen] = useState(() => window.matchMedia(ROOMY).matches)
+  const [trim, setTrim] = useState(UNTRIMMED)
+  const profile = useLineProfile(track.lines, trim)
+  // Not the profile's own: what is trimmed leaves the map without waiting for the terrain.
+  const lines = useMemo(() => trimLines(track.lines, trim.start, trim.end), [track, trim])
+  const latest = useRef(lines)
+  latest.current = lines
+  const reframe = useRef<() => void>(() => {})
+  const charts = useRef<HTMLDivElement>(null)
+
   // The attribution and the phone legend make room for the panel by its height (app.css).
   useEffect(() => {
     const element = panel.current
     if (!element) return
     const { style } = document.documentElement
-    const observer = new ResizeObserver(() => {
-      style.setProperty('--track-panel-height', `${element.offsetHeight}px`)
-    })
+    const publish = () => style.setProperty('--track-panel-height', `${element.offsetHeight}px`)
+    // At once: the first framing of the line measures the legend, which depends on it.
+    publish()
+    const observer = new ResizeObserver(publish)
     observer.observe(element)
     return () => {
       observer.disconnect()
@@ -87,8 +119,9 @@ export function TrackPanel({ map, track, onRemove, onFail }: Props) {
         release()
       }
     }
+    reframe.current = frame
     const draw = () => {
-      showTrack(map, track.lines, abort.signal)
+      showTrack(map, latest.current, abort.signal)
         .then(() => {
           if (!abort.signal.aborted) frame()
         })
@@ -105,35 +138,72 @@ export function TrackPanel({ map, track, onRemove, onFail }: Props) {
       abort.abort()
       map.off('style.load', draw)
       removeTrack(map)
+      reframe.current = () => {}
     }
   }, [map, track])
 
+  // The trim redraws the line where the camera is. Until the line is first drawn, `draw` has it.
+  useEffect(() => {
+    if (!map?.getSource(TRACK_SOURCE)) return
+    const abort = new AbortController()
+    showTrack(map, lines, abort.signal).catch(() => {
+      if (!abort.signal.aborted) failed.current()
+    })
+    return () => abort.abort()
+  }, [map, lines])
+
+  const toggle = () => setOpen((was) => !was)
+  // The panel changed height: the line is framed in what is left, and the charts come into view.
+  const toggled = useRef(open)
+  useEffect(() => {
+    if (toggled.current === open) return
+    toggled.current = open
+    reframe.current()
+    if (open) charts.current?.scrollIntoView({ block: 'nearest' })
+  }, [open])
+
   return (
     <section ref={panel} className="track-panel surface" aria-label="Open track">
-      <div className="track-panel__head">
-        {/* Text from the file: React writes it as text, never as HTML. */}
-        <h2 className="track-panel__name" dir="auto">
-          {track.name ?? 'Recorded track'}
-        </h2>
-        <button
-          type="button"
-          className="track-panel__remove"
-          aria-label="Remove line"
-          onClick={onRemove}
-        >
-          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-            <path
-              d="M3 3l10 10M13 3L3 13"
-              stroke="currentColor"
-              strokeWidth="1.75"
-              fill="none"
-              strokeLinecap="round"
-            />
-          </svg>
+      <div className="track-panel__body">
+        <div className="track-panel__head">
+          {/* Text from the file: React writes it as text, never as HTML. */}
+          <h2 className="track-panel__name" dir="auto">
+            {track.name ?? 'Unnamed line'}
+          </h2>
+          <button
+            type="button"
+            className="track-panel__remove"
+            aria-label="Remove line"
+            onClick={onRemove}
+          >
+            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+              <path
+                d="M3 3l10 10M13 3L3 13"
+                stroke="currentColor"
+                strokeWidth="1.75"
+                fill="none"
+                strokeLinecap="round"
+              />
+            </svg>
+          </button>
+        </div>
+        <LineFigures profile={profile.profile} />
+        <button type="button" className="profile__toggle" aria-expanded={open} onClick={toggle}>
+          Charts and trim
         </button>
+        {open && (
+          <div ref={charts} className="profile">
+            <LineProfileView map={map} {...profile} onRetry={profile.retry} />
+            {profile.profile && (
+              <TrimControls length={profile.profile.fullLength} trim={trim} onChange={setTrim} />
+            )}
+          </div>
+        )}
       </div>
+      {/* Always shown while a line is open, outside what scrolls (constitution I). */}
       <p className="track-panel__note">
-        A recorded track says where someone went, not that it can be skied today.
+        <span>A recorded track says where someone went, not that it can be skied today.</span>{' '}
+        <span>Terrain above and beside the line can avalanche too.</span>
       </p>
     </section>
   )

@@ -26,7 +26,7 @@ L'usuari tria un GPX, un worker el llegeix i el mapa dibuixa la línia sobre el 
 7. **Estat.** Viu en memòria a l'app. No va a `localStorage`, ni a l'enllaç, ni a la consola. Els missatges d'error no repeteixen el contingut ni el nom del fitxer. El mapa escriu la vista a l'enllaç (`#zoom/lat/lng`), i l'enquadrament hi deixaria el lloc de la línia: `track/holdHash.ts` ho atura fins que l'usuari torna a fer alguna cosa. Fa servir `map._hash`, que és intern de MapLibre; un test e2e ho vigila.
 8. **Un fitxer nou mentre se'n llegeix un altre** cancel·la el primer. Si el nou falla, la línia que hi havia es queda.
 9. **Números (segona PR).** Distància horitzontal amb haversine, sense sumar els salts entre trams. Pujada i baixada amb un llindar: un canvi només compta quan passa de 5 m des de l'últim extrem. Els 5 m són un punt de partida i s'ajusten amb els GPX de l'Alex (SC-003).
-10. **Altitud del relleu.** Només quan cap punt no en porta. Es llegeixen com a molt 512 punts repartits per la línia, amb el mateix lector que la fitxa del punt. Si en falten, el perfil té un forat i ho diu. Si només en falten alguns al fitxer, s'interpolen dins del mateix tram.
+10. **Altitud del relleu.** Només quan cap punt no en porta. Es llegeixen punts cada 5 m, amb el mateix lector que la fitxa del punt (vegeu el pla de la spec 008). Si en falten, el perfil té un forat i ho diu. Si només en falten alguns al fitxer, s'interpolen dins del mateix tram.
 11. **Retall.** Dos valors en metres, inici i final, sobre la línia original. El mapa, els números i el perfil reben la línia ja retallada. Es fa amb dos controls lliscants natius, que funcionen amb teclat.
 
 ## Fitxers

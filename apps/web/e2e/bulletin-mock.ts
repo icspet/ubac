@@ -82,7 +82,7 @@ export const card = (page: Page) => page.getByRole('region', { name: 'Region bul
 
 /**
  * Puts a region up and to the right of the middle, clear of the legend and the card on any size,
- * and gives its pixel.
+ * and gives its pixel. With a line open, it goes to the map left between its panel and the legend.
  */
 const look = (page: Page, region: Region) =>
   page.evaluate(
@@ -90,9 +90,16 @@ const look = (page: Page, region: Region) =>
       const map = window.__ubacMap
       if (!map) throw new Error('map is not exposed')
       const { clientWidth, clientHeight } = map.getContainer()
+      const at = { x: clientWidth * 0.65, y: clientHeight * 0.3 }
+      const panel = document.querySelector('.track-panel')?.getBoundingClientRect()
+      const legend = document.querySelector('.legend')?.getBoundingClientRect()
+      if (panel && legend?.width) {
+        if (clientWidth > 720) at.x = (legend.right + panel.left) / 2
+        else at.y = (panel.bottom + legend.top) / 2
+      }
       map.easeTo({
         center: [lng, lat],
-        offset: [clientWidth * 0.15, -clientHeight * 0.2],
+        offset: [at.x - clientWidth / 2, at.y - clientHeight / 2],
         duration: 0,
       })
       const { x, y } = map.project([lng, lat])

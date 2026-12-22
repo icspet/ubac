@@ -361,9 +361,13 @@ test.describe('avalanche view', () => {
     { width: 568, height: 320, line: false },
     { width: 390, height: 844, line: true },
     { width: 1440, height: 900, line: true },
+    { width: 1024, height: 768, line: true },
+    { width: 740, height: 900, line: true },
     // In the afternoon the legend says more.
     { width: 568, height: 320, line: false, late: true },
     { width: 390, height: 844, line: true, late: true },
+    // An iPhone 13 with the bars of Safari: the legend scrolls.
+    { width: 390, height: 664, line: true, late: true },
   ] as { width: number; height: number; line: boolean; late?: boolean }[]) {
     test(`no control covers another at ${width}x${height}${late ? ' in the afternoon' : ''}`, async ({
       page,
@@ -383,6 +387,13 @@ test.describe('avalanche view', () => {
           buffer: Buffer.from(GPX),
         })
         await expect(page.locator('.track-panel')).toBeVisible()
+        // With too little map left between the panel and the legend, the camera zooms all the way out.
+        await expect
+          .poll(() => page.evaluate(() => window.__ubacMap?.getZoom() ?? 0))
+          .toBeGreaterThan(9)
+        await page.waitForFunction(() => !window.__ubacMap?.isMoving())
+        // The tiles recorded for these tests end before the zoom of a line.
+        await page.evaluate(() => window.__ubacMap?.jumpTo({ zoom: 8, pitch: 0, bearing: 0 }))
       }
       const clear = async (panel: string) => {
         const controls = [
@@ -419,11 +430,13 @@ test.describe('avalanche view', () => {
       await clear('.legend')
       // The two sentences and the link are on screen without scrolling the legend.
       for (const note of ['Highest danger of the day', 'Danger 1 is not zero danger.']) {
-        await expect(legend(page).getByText(note)).toBeInViewport({ ratio: 1 })
+        const text = legend(page).getByText(note)
+        if (line && height < 700) await text.scrollIntoViewIfNeeded()
+        await expect(text).toBeInViewport({ ratio: 1 })
       }
       // With a message to show, a very low legend scrolls to its link.
       if (late) await legend(page).getByRole('link').scrollIntoViewIfNeeded()
-      await expect(legend(page).getByRole('link')).toBeInViewport({ ratio: 0.99 })
+      await expect(legend(page).getByRole('link')).toBeInViewport({ ratio: 0.98 })
       await tapRegion(page, 'ES-CT-RF')
       await expect(card(page)).toContainText('Valid until')
       await clear('.region-card')

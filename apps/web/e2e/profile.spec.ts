@@ -1,0 +1,391 @@
+import { fileURLToPath } from 'node:url'
+import AxeBuilder from '@axe-core/playwright'
+import { expect, type Page, test } from '@playwright/test'
+import { pickView } from './map-views'
+import { mockDem, mockMapterhorn } from './mapterhorn-mock'
+import { at, mockSlopedDem } from './sloped-dem'
+
+// Spec 008 US2 and US3, with spec 004 US2 and US3: the numbers, charts and trim of a line.
+// Every file here is invented, over an invented relief.
+
+const screenshotCss = fileURLToPath(new URL('./screenshot.css', import.meta.url))
+const AVALANCHE = 'Terrain above and beside the line can avalanche too.'
+const NOTE = 'A recorded track says where someone went, not that it can be skied today.'
+
+/** A GPX down the middle of the invented tile and on into ground with no data. */
+function gpx({ elevations = false, rows = [20, 180, 280, 380, 500, 640] } = {}) {
+  const points = rows
+    .map((row, i) => {
+      const [lng, lat] = at(row)
+      const ele = elevations ? `<ele>${2800 - i * 100}</ele>` : ''
+      return `<trkpt lat="${lat.toFixed(7)}" lon="${lng.toFixed(7)}">${ele}</trkpt>`
+    })
+    .join('')
+  return {
+    name: 'line.gpx',
+    mimeType: 'application/gpx+xml',
+    buffer: Buffer.from(
+      `<gpx version="1.1" creator="test"><trk><name>Test line</name><trkseg>${points}</trkseg></trk></gpx>`,
+    ),
+  }
+}
+
+const panel = (page: Page) => page.getByRole('region', { name: 'Open track' })
+const chart = (page: Page) => panel(page).getByRole('slider', { name: 'Line profile' })
+const figure = (page: Page, name: string) =>
+  panel(page).locator('.profile__figure', { hasText: name }).locator('dd')
+const mark = (page: Page) => page.locator('.track-mark')
+const toggle = (page: Page) => panel(page).getByRole('button', { name: 'Charts and trim' })
+
+async function open(page: Page, file = gpx()) {
+  await page.goto('/')
+  await page.locator('[data-map-ready]').waitFor()
+  await page.locator('input[type=file]').setInputFiles(file)
+  await expect(figure(page, 'Distance')).toBeVisible()
+  if ((await toggle(page).getAttribute('aria-expanded')) === 'false') await toggle(page).click()
+  await expect(chart(page)).toBeVisible()
+  // The credit folds a few seconds after the map loads: look at the lasting state.
+  await expect(page.locator('.maplibregl-ctrl-attrib-inner')).toBeHidden({ timeout: 30_000 })
+}
+
+const metres = async (page: Page, name: string) => {
+  const text = await figure(page, name).innerText()
+  const value = Number.parseFloat(text)
+  return text.includes('km') ? value * 1000 : value
+}
+
+test.beforeEach(async ({ page }) => {
+  test.setTimeout(120_000)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await mockMapterhorn(page)
+  await mockDem(page)
+})
+
+test.describe('line profile', () => {
+  test('shows figures, both charts and what they are', async ({ page }) => {
+    await mockSlopedDem(page)
+    await open(page)
+    // 620 rows of about 7 m.
+    expect(await metres(page, 'Distance')).toBeGreaterThan(4200)
+    expect(await metres(page, 'Distance')).toBeLessThan(4600)
+    expect(await metres(page, 'Descent')).toBeGreaterThan(1000)
+    expect(await metres(page, 'Ascent')).toBe(0)
+    expect(await metres(page, 'Highest')).toBeGreaterThan(await metres(page, 'Lowest'))
+    await expect(panel(page)).toContainText('Elevation from the terrain data')
+    await expect(panel(page)).toContainText('Terrain slope')
+    await expect(panel(page)).toContainText("Not the line's gradient")
+    await expect(panel(page)).toContainText('Slope is not avalanche danger.')
+    await expect(panel(page)).toContainText('Short steep faces can read flatter than they are.')
+    await expect(panel(page).getByRole('link', { name: 'Avalanche bulletins' })).toHaveAttribute(
+      'href',
+      'https://www.avalanches.org/',
+    )
+    await expect(panel(page).getByText(AVALANCHE)).toBeVisible()
+    await expect(panel(page).getByText(NOTE)).toBeVisible()
+    // Stretches of 30 degrees and more in the colours of their classes.
+    for (const cls of [30, 35, 40, 45]) {
+      await expect(panel(page).locator(`path[data-slope="${cls}"]`)).toHaveAttribute('d', /M/)
+    }
+    await expect(panel(page).locator('path[data-slope="30"]')).toHaveCSS(
+      'fill',
+      'rgb(242, 211, 59)',
+    )
+    // South of the tile there is no data: a gap, and it says so.
+    await expect(panel(page)).toContainText('No terrain data for part of the line')
+    await expect(panel(page).locator('path[data-gap]').first()).toHaveAttribute('d', /M/)
+    await expect(panel(page)).not.toContainText(/safe|easy|recommended|max(imum)? slope/i)
+  })
+
+  test('takes the elevation from the file when it has one', async ({ page }) => {
+    await mockSlopedDem(page)
+    await open(page, gpx({ elevations: true }))
+    await expect(panel(page)).toContainText('Elevation from the file')
+    expect(await metres(page, 'Highest')).toBe(2800)
+    expect(await metres(page, 'Lowest')).toBe(2300)
+    expect(await metres(page, 'Descent')).toBe(500)
+  })
+
+  test('is followed by mouse or finger and arrow keys, with a mark on the map', async ({
+    page,
+    isMobile,
+  }) => {
+    await mockSlopedDem(page)
+    await open(page)
+    await expect(mark(page)).toBeHidden()
+    await chart(page).focus()
+    await page.keyboard.press('Home')
+    await expect(mark(page)).toBeVisible()
+    await expect(chart(page)).toHaveAttribute('aria-valuetext', /0\.00 km.*\d+ m.*\d+\.\d°/)
+    const start = await chart(page).getAttribute('aria-valuetext')
+    await page.keyboard.press('ArrowRight')
+    await expect(chart(page)).not.toHaveAttribute('aria-valuetext', start ?? '')
+    await page.keyboard.press('End')
+    await expect(chart(page)).toHaveAttribute('aria-valuetext', /no terrain data/i)
+
+    const box = await chart(page).boundingBox()
+    if (!box) throw new Error('no chart')
+    const point = { x: box.x + box.width * 0.3, y: box.y + box.height / 2 }
+    const before = await mark(page).getAttribute('data-lat')
+    if (isMobile) await page.touchscreen.tap(point.x, point.y)
+    else await page.mouse.move(point.x, point.y)
+    await expect(mark(page)).not.toHaveAttribute('data-lat', before ?? '')
+    // 30 % of 4.4 km.
+    await expect(chart(page)).toHaveAttribute('aria-valuetext', /^1\.[23]\d km/)
+    await expect(panel(page).locator('.profile__readout')).toContainText(/km/)
+  })
+
+  test('moves along the chart without a React render', async ({ page }) => {
+    await page.addInitScript(() => {
+      const hook = {
+        commits: 0,
+        supportsFiber: true,
+        inject: () => 1,
+        onCommitFiberRoot: () => hook.commits++,
+        onCommitFiberUnmount: () => {},
+        onPostCommitFiberRoot: () => {},
+        checkDCE: () => {},
+      }
+      Object.assign(window, { __REACT_DEVTOOLS_GLOBAL_HOOK__: hook })
+    })
+    await mockSlopedDem(page)
+    await open(page)
+    const commits = () =>
+      page.evaluate(
+        () =>
+          (window as unknown as { __REACT_DEVTOOLS_GLOBAL_HOOK__: { commits: number } })
+            .__REACT_DEVTOOLS_GLOBAL_HOOK__.commits,
+      )
+    await chart(page).focus()
+    const before = await commits()
+    expect(before).toBeGreaterThan(0)
+    for (let i = 0; i < 30; i++) await page.keyboard.press('ArrowRight')
+    const box = await chart(page).boundingBox()
+    if (!box) throw new Error('no chart')
+    await page.mouse.move(box.x + 5, box.y + 20)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width - 5, box.y + 20, { steps: 40 })
+    await page.mouse.up()
+    expect(await commits()).toBe(before)
+  })
+
+  // SC-001: the chart and the point card read the same degrees and elevation at the same place.
+  test('agrees with the point card at 50 points (SC-001)', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'the reading does not depend on the screen')
+    await mockSlopedDem(page)
+    await open(page, gpx({ rows: [20, 180, 280, 380, 490] }))
+    await chart(page).focus()
+    await page.keyboard.press('Home')
+    const count = Number(await chart(page).getAttribute('aria-valuemax')) + 1
+    let checked = 0
+    for (let i = 0; i < 50; i++) {
+      await page.keyboard.press('Home')
+      const column = Math.round((i * (count - 1)) / 49)
+      for (let k = 0; k < Math.floor(column / 10); k++) await page.keyboard.press('PageUp')
+      for (let k = 0; k < column % 10; k++) await page.keyboard.press('ArrowRight')
+      const text = (await chart(page).getAttribute('aria-valuetext')) ?? ''
+      const lng = Number(await mark(page).getAttribute('data-lng'))
+      const lat = Number(await mark(page).getAttribute('data-lat'))
+      await page.evaluate(
+        ([lng, lat]) => {
+          const map = window.__ubacMap
+          if (!map) throw new Error('map is not exposed')
+          const point = map.project([lng, lat])
+          map.fire('click', { lngLat: { lng, lat }, point, originalEvent: new MouseEvent('click') })
+        },
+        [lng, lat] as const,
+      )
+      const status = page.locator('[data-readout-status]')
+      const match = /elevation (\d+ m), terrain slope (\d+\.\d°)/.exec(text)
+      if (!match) throw new Error(`no reading in "${text}"`)
+      await expect(status).toHaveText(`Elevation ${match[1]}. Slope ${match[2]}.`)
+      checked++
+    }
+    expect(checked).toBe(50)
+  })
+
+  test('trims the start and the end, and undoes it', async ({ page }) => {
+    await mockSlopedDem(page)
+    await open(page)
+    const whole = await metres(page, 'Distance')
+    const start = panel(page).getByRole('slider', { name: 'Trim start' })
+    const end = panel(page).getByRole('slider', { name: 'Trim end' })
+    const first = () =>
+      page.evaluate(async () => {
+        const source = window.__ubacMap?.getSource('ubac-track') as unknown as {
+          getData: () => Promise<{ geometry: { coordinates: number[][][] } }>
+        }
+        return (await source.getData()).geometry.coordinates[0]?.[0]?.[1] ?? 0
+      })
+    const lat = await first()
+    await start.fill('300')
+    await expect.poll(() => metres(page, 'Distance')).toBeLessThan(whole - 250)
+    await expect.poll(first).toBeLessThan(lat)
+    await end.fill('1000')
+    await expect.poll(() => metres(page, 'Distance')).toBeLessThan(whole - 1250)
+    await panel(page).getByRole('button', { name: 'Undo trim' }).click()
+    await expect.poll(() => metres(page, 'Distance')).toBe(whole)
+    await expect.poll(first).toBe(lat)
+    // Everything trimmed says so, and can still be undone.
+    await start.fill((await start.getAttribute('max')) ?? '')
+    await expect(panel(page)).toContainText('The whole line is trimmed')
+    await panel(page).getByRole('button', { name: 'Undo trim' }).click()
+    await expect.poll(() => metres(page, 'Distance')).toBe(whole)
+  })
+
+  test('says a steep stretch may be steeper where part has no data, and keeps its width', async ({
+    page,
+  }) => {
+    await mockSlopedDem(page)
+    // East along the 48° band and out of the tile, where there is no data, in the middle of a column.
+    const points = [256, 681].map((column) => at(375, column))
+    const line = gpx()
+    line.buffer = Buffer.from(
+      `<gpx version="1.1" creator="test"><trk><trkseg>${points
+        .map(([lng, lat]) => `<trkpt lat="${lat}" lon="${lng}"/>`)
+        .join('')}</trkseg></trk></gpx>`,
+    )
+    await open(page, line)
+    await chart(page).focus()
+    await page.keyboard.press('Home')
+    for (let i = 0; i < 14; i++) await page.keyboard.press('PageUp')
+    const text = async () => (await chart(page).getAttribute('aria-valuetext')) ?? ''
+    for (let i = 0; i < 9 && !(await text()).includes('no data for part'); i++) {
+      await page.keyboard.press('ArrowRight')
+    }
+    expect(await text()).toMatch(/terrain slope 4\d\.\d°, no data for part/)
+    await expect(panel(page).locator('.profile__readout')).toContainText(/≥ 4\d\.\d°/)
+    const width = await panel(page)
+      .locator('.track-panel__body')
+      .evaluate((body) => [body.scrollWidth, body.clientWidth] as const)
+    expect(width[0]).toBeLessThanOrEqual(width[1])
+  })
+
+  test('says when part of the terrain comes from coarser data', async ({ page }) => {
+    await mockSlopedDem(page, { coarse: true })
+    await open(page)
+    await expect(panel(page)).toContainText('Coarser elevation data for part of the line')
+    await expect(panel(page)).not.toContainText('could not be loaded')
+  })
+
+  test('says when terrain could not be read, and reads it again', async ({ page }) => {
+    const dem = await mockSlopedDem(page, { down: true })
+    await open(page)
+    await expect(panel(page)).toContainText('Some terrain data could not be loaded.')
+    await expect(panel(page).locator('path[data-slope="30"]')).not.toHaveAttribute('d', /M/)
+    dem.restore()
+    await panel(page).getByRole('button', { name: 'Try again' }).click()
+    await expect(panel(page).locator('path[data-slope="30"]')).toHaveAttribute('d', /M/)
+  })
+
+  test('needs a second point for a chart', async ({ page }) => {
+    await mockSlopedDem(page)
+    await open(page)
+    const start = panel(page).getByRole('slider', { name: 'Trim start' })
+    await start.fill((await start.getAttribute('max')) ?? '')
+    await expect(chart(page)).toBeHidden()
+  })
+
+  test('works by keyboard and axe finds nothing', async ({ page }) => {
+    await mockSlopedDem(page)
+    await open(page)
+    await chart(page).focus()
+    await page.keyboard.press('ArrowRight')
+    const { violations } = await new AxeBuilder({ page })
+      .exclude('.maplibregl-map')
+      .exclude('.compass')
+      .analyze()
+    expect(violations).toEqual([])
+  })
+
+  for (const { width, height } of [
+    { width: 1440, height: 900 },
+    { width: 390, height: 844 },
+    { width: 750, height: 342 },
+    { width: 667, height: 375 },
+    { width: 568, height: 320 },
+  ]) {
+    test(`covers no control at ${width}x${height}, open or folded`, async ({ page, isMobile }) => {
+      test.skip(isMobile !== width < 1440, 'one project for each layout')
+      await page.setViewportSize({ width, height })
+      await mockSlopedDem(page)
+      await open(page)
+      // At 568x320 the slope legend reaches the top row with or without a line open.
+      const views = (['Relief', 'Slope', 'Elevation'] as const).filter(
+        (view) => height > 320 || view !== 'Slope',
+      )
+      for (const view of views) {
+        await pickView(page, view)
+        for (const expanded of ['true', 'false']) {
+          if ((await toggle(page).getAttribute('aria-expanded')) !== expanded) {
+            await toggle(page).click()
+          }
+          const controls = [
+            '.brand',
+            '.view-picker__button',
+            '.open-track',
+            width > 720 ? '.search__field' : '.search__open',
+            '.compass',
+            '.segmented',
+            '.maplibregl-ctrl-attrib',
+            '.legend',
+            '.track-panel',
+          ]
+          // A change of view writes the credit again.
+          await expect(page.locator('.maplibregl-ctrl-attrib')).toBeVisible()
+          await expect(page.locator('.maplibregl-ctrl-attrib-inner')).toBeHidden()
+          // The credit follows the panel's height within the same frame: a box read in between is
+          // not what is painted.
+          await expect(async () => {
+            const boxes = await Promise.all(
+              controls.map(async (selector) => {
+                const found = await page.locator(selector).boundingBox()
+                if (!found) throw new Error(`${selector} is not on screen`)
+                return { selector, ...found }
+              }),
+            )
+            for (const [i, a] of boxes.entries()) {
+              for (const b of boxes.slice(i + 1)) {
+                const covered =
+                  a.x < b.x + b.width &&
+                  b.x < a.x + a.width &&
+                  a.y < b.y + b.height &&
+                  b.y < a.y + a.height
+                expect(covered, `${view}, open ${expanded}: ${JSON.stringify([a, b])}`).toBe(false)
+              }
+            }
+            const mine = boxes.at(-1)
+            expect((mine?.y ?? 0) + (mine?.height ?? 0)).toBeLessThanOrEqual(height)
+          }).toPass({ timeout: 15_000 })
+          await expect(panel(page).getByText(AVALANCHE)).toBeInViewport({ ratio: 1 })
+          await expect(panel(page).getByText(NOTE)).toBeInViewport({ ratio: 1 })
+        }
+        // The open charts can be reached, each one whole.
+        await toggle(page).click()
+        await chart(page).scrollIntoViewIfNeeded()
+        await expect(chart(page)).toBeInViewport()
+      }
+    })
+  }
+
+  test('panel matches the visual baseline', async ({ page }) => {
+    await mockSlopedDem(page)
+    await open(page)
+    await chart(page).focus()
+    await page.keyboard.press('Home')
+    for (let i = 0; i < 12; i++) await page.keyboard.press('PageUp')
+    // The shot is of the panel: a runner without a GPU still drawing terrain cannot take it in time.
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          const map = window.__ubacMap
+          if (!map) throw new Error('map is not exposed')
+          map.setTerrain(null)
+          for (const { id } of map.getStyle().layers)
+            map.setLayoutProperty(id, 'visibility', 'none')
+          map.once('idle', () => resolve())
+          map.triggerRepaint()
+        }),
+    )
+    await expect(panel(page)).toHaveScreenshot('profile-panel.png', { stylePath: screenshotCss })
+  })
+})
