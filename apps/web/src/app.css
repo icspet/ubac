@@ -1232,8 +1232,9 @@ body {
   }
 }
 
-/* A phone's top row holds the brand, the view picker, Draw, GPX and the search. */
-@media (max-width: 480px) {
+/* A phone's top row holds the brand, the view picker, Draw, GPX and the search. A narrow wide
+   layout has the compass in the middle of the row, which the same tight row stays clear of. */
+@media (max-width: 480px), (min-width: 721px) and (max-width: 1060px) {
   .chrome--top {
     gap: 6px;
   }

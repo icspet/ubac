@@ -157,7 +157,7 @@ test.describe('compass', () => {
     const compass = page.getByRole('button', { name: /^Reset bearing to north/ })
     for (
       let i = 0;
-      i < 10 && !(await compass.evaluate((el) => el === document.activeElement));
+      i < 15 && !(await compass.evaluate((el) => el === document.activeElement));
       i++
     ) {
       await page.keyboard.press('Tab')

@@ -515,15 +515,20 @@ test.describe('draw a line', () => {
 
   for (const { width, height } of [
     { width: 1440, height: 900 },
+    // Narrow wide layouts, where the top row meets the compass.
+    { width: 1024, height: 768 },
+    { width: 800, height: 900 },
     { width: 390, height: 844 },
     { width: 390, height: 664 },
   ]) {
     test(`covers no control at ${width}x${height} while drawing`, async ({ page, isMobile }) => {
-      test.skip(isMobile !== width < 1440, 'one project for each layout')
+      test.skip(isMobile !== width < 721, 'one project for each layout')
       await page.setViewportSize({ width, height })
       await mockBulletin(page)
       await start(page)
-      await addPoints(page, isMobile, 2)
+      await button(page, 'Add centre').click()
+      await page.locator('canvas.maplibregl-canvas').press('ArrowRight')
+      await button(page, 'Add centre').click()
       const phone = width < 721
       const names = ['Add centre', 'Undo', 'Clear', 'Done', ...(phone ? [] : ['Remove line'])]
       for (const name of names) {
