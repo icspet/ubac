@@ -75,6 +75,8 @@ export function RegionCard({ tapped, day, now, asked, summary, onClose }: Props)
   const paintedBy = painted && painted.from !== region ? serviceName(painted.from) : undefined
   const bulletin = readable && detail.status === 'ready' ? detail.bulletin : undefined
   const expired = bulletin?.validTo !== undefined && bulletin.validTo < now
+  // The level above is of the second service: say whose validity follows.
+  const validityOf = paintedBy ? `${info?.name ?? region}: ` : ''
   const close = useRef<HTMLButtonElement>(null)
 
   // Focus follows each region opened, so that the keyboard and a screen reader land in the card.
@@ -122,7 +124,7 @@ export function RegionCard({ tapped, day, now, asked, summary, onClose }: Props)
           <p className="region-card__alert">
             {info?.name ?? region}:{' '}
             {rating?.level ? `${rating.level}, ${DANGER_WORDS[rating.level]}` : 'No bulletin'}. The
-            map shows the higher of the two.
+            map shows the highest.
           </p>
         )}
         {/* Said where it matters most, without scrolling (FR-006). */}
@@ -130,15 +132,21 @@ export function RegionCard({ tapped, day, now, asked, summary, onClose }: Props)
         {bulletin &&
           (expired && bulletin.validTo ? (
             <p className="region-card__alert">
-              Expired. Was valid until {formatValidity(bulletin.validTo)}.
+              {validityOf}Expired. Was valid until {formatValidity(bulletin.validTo)}.
             </p>
           ) : (
             <p className="region-card__text">
+              {validityOf}
               {bulletin.validTo
                 ? `Valid until ${formatValidity(bulletin.validTo)} (Central European time).`
                 : 'Validity not given. Check the official bulletin.'}
             </p>
           ))}
+        {bulletin && paintedBy && (
+          <p className="region-card__text">
+            {paintedBy}: {NO_VALIDITY.toLowerCase()}
+          </p>
+        )}
         {differ && (
           <p className="region-card__alert">
             The day summary and this bulletin differ. Check the official bulletin.
@@ -313,6 +321,7 @@ function Unread({ detail, rating }: { detail: Detail; rating: RegionRating | und
 }
 
 function SecondService({ region, summary }: { region: string; summary: Summary }) {
+  const name = useRegionName(region)
   const service = serviceOf(region)
   const info = service ? SERVICES[service] : undefined
   const level = summary.status === 'ready' ? summary.regions.get(region)?.level : undefined
@@ -322,8 +331,8 @@ function SecondService({ region, summary }: { region: string; summary: Summary }
       <a href={info.url} target="_blank" rel="noopener">
         {info.name}
       </a>{' '}
-      also publishes here: <span className="region-card__figure">{level}</span>,{' '}
-      {DANGER_WORDS[level]}.
+      ({name}) covers part or all of this region:{' '}
+      <span className="region-card__figure">{level}</span>, {DANGER_WORDS[level]}.
     </p>
   )
 }

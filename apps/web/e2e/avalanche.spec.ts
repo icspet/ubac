@@ -233,6 +233,31 @@ test.describe('avalanche view', () => {
     await expect(box).toContainText(/4\s*High/)
   })
 
+  test('paints and names the higher of two official bulletins', async ({ page }) => {
+    const regional = JSON.stringify(recordedBulletin('ES-CT')).replaceAll('ES-CT-RF', 'IT-34-VI-01')
+    await mockBulletin(page, {
+      files: {
+        [`${DAY}.ratings.json`]: {
+          maxDangerRatings: { 'IT-34-VI-01': 2, 'IT-MeteoMont-02-3': 3 },
+        },
+        [`${DAY}-IT-34.json`]: JSON.parse(regional),
+      },
+    })
+    await open(page, '#5.9/45.69/11.2')
+    await pickView(page, 'Avalanche')
+    await expect.poll(async () => (await drawnAt(page, 'IT-34-VI-01')).colour).toBe(SCALE[3])
+    await tapRegion(page, 'IT-34-VI-01')
+    const box = card(page)
+    await expect(box.locator('.region-card__headline')).toHaveText(
+      /3\s*Considerable\s*Highest of Tue 22 Dec, from METEOMONT/,
+    )
+    await expect(box).toContainText('AINEVA Veneto: 2, Moderate. The map shows the highest.')
+    // The validity read is the regional one: it must not pass for that of the level above.
+    await expect(box).toContainText('AINEVA Veneto: Valid until 22 Dec, 23:59')
+    await expect(box).toContainText('METEOMONT: validity not shown here.')
+    await expect(box).toContainText('METEOMONT (Prealpi) covers part or all of this region: 3')
+  })
+
   test('says a bulletin has expired', async ({ page }) => {
     await mockBulletin(page, { now: '2026-12-22T20:00:00+01:00' })
     await openAvalanche(page)

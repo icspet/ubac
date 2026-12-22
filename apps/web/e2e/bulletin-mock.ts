@@ -69,6 +69,8 @@ export const REGIONS = {
   'ES-CT-L-01': [0.79, 42.742],
   'AD-01': [1.681, 42.565],
   'FR-66': [-0.17, 42.918],
+  // The recorded tiles have a strip of it, at zoom 5 only.
+  'IT-34-VI-01': [11.2, 45.69],
 } as const
 
 export type Region = keyof typeof REGIONS

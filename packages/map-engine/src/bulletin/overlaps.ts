@@ -3,20 +3,20 @@ import type { DangerLevel, RegionRating } from './read'
 /**
  * Regions of a regional service, with those of METEOMONT and Livigno (ALPSOLUT) over the same
  * ground. From the shapes of eaws-regions in force on 22 December 2026, where the second covers 8 %
- * of the region or more. Real overlaps start at 10 %; under 5 % they are borders drawn apart.
+ * of the region or 10 km² of it. The largest left out is 5.5 km², a border the two draw apart.
  */
 const SECOND_SERVICE_REGIONS: Record<string, string[]> = {
   'IT-21-CN-01': ['IT-MeteoMont-06-7'],
   'IT-21-CN-02': ['IT-MeteoMont-06-6', 'IT-MeteoMont-06-7'],
   'IT-21-CN-03': ['IT-MeteoMont-06-5', 'IT-MeteoMont-06-6'],
   'IT-21-CN-04': ['IT-MeteoMont-06-5'],
-  'IT-21-CN-05': ['IT-MeteoMont-06-5'],
+  'IT-21-CN-05': ['IT-MeteoMont-06-4', 'IT-MeteoMont-06-5'],
   'IT-21-TO-01': ['IT-MeteoMont-06-4'],
   'IT-21-TO-02': ['IT-MeteoMont-06-3', 'IT-MeteoMont-06-4'],
-  'IT-21-TO-03': ['IT-MeteoMont-06-4'],
+  'IT-21-TO-03': ['IT-MeteoMont-06-3', 'IT-MeteoMont-06-4'],
   'IT-21-TO-04': ['IT-MeteoMont-06-3'],
   'IT-21-TO-05': ['IT-MeteoMont-06-3'],
-  'IT-21-VB-01': ['IT-MeteoMont-06-2'],
+  'IT-21-VB-01': ['IT-MeteoMont-06-1', 'IT-MeteoMont-06-2'],
   'IT-21-VB-02': ['IT-MeteoMont-06-1'],
   'IT-21-VB-03': ['IT-MeteoMont-06-1'],
   'IT-21-VC-01': ['IT-MeteoMont-06-2'],
@@ -49,8 +49,8 @@ const SECOND_SERVICE_REGIONS: Record<string, string[]> = {
   'IT-25-BG-01': ['IT-MeteoMont-04-2', 'IT-MeteoMont-04-3'],
   'IT-25-BG-02': ['IT-MeteoMont-04-3'],
   'IT-25-BS-01': ['IT-MeteoMont-04-1', 'IT-MeteoMont-04-3'],
-  'IT-25-BS-02': ['IT-MeteoMont-04-3'],
-  'IT-25-CO-01': ['IT-MeteoMont-04-3'],
+  'IT-25-BS-02': ['IT-MeteoMont-04-2', 'IT-MeteoMont-04-3'],
+  'IT-25-CO-01': ['IT-MeteoMont-04-1', 'IT-MeteoMont-04-3'],
   'IT-25-LC-01': ['IT-MeteoMont-04-2', 'IT-MeteoMont-04-3'],
   'IT-25-PV-01': ['IT-MeteoMont-04-4'],
   'IT-25-SO-01': ['IT-MeteoMont-04-1'],
@@ -58,7 +58,7 @@ const SECOND_SERVICE_REGIONS: Record<string, string[]> = {
   'IT-25-SO-03': ['IT-25-SO-LI', 'IT-MeteoMont-04-1'],
   'IT-25-SO-04': ['IT-MeteoMont-04-1', 'IT-MeteoMont-04-2'],
   'IT-34-BL-01': ['IT-MeteoMont-02-1', 'IT-MeteoMont-02-2'],
-  'IT-34-BL-02': ['IT-MeteoMont-02-1'],
+  'IT-34-BL-02': ['IT-MeteoMont-02-1', 'IT-MeteoMont-02-2'],
   'IT-34-BL-03': ['IT-MeteoMont-02-1'],
   'IT-34-BL-04': ['IT-MeteoMont-02-1', 'IT-MeteoMont-02-2'],
   'IT-34-BL-05': ['IT-MeteoMont-02-3'],

@@ -24,6 +24,13 @@ describe('ground with two official bulletins', () => {
     expect(paintedLevels(read).get('IT-34-BL-06')).toBe(4)
   })
 
+  it('counts a second service over a small share of a large region', () => {
+    const lakes = ratings({ 'IT-25-BS-02': 2, 'IT-MeteoMont-04-2': 3, 'IT-MeteoMont-04-3': 2 })
+    expect(paintedRating(lakes, 'IT-25-BS-02')).toEqual({ level: 3, from: 'IT-MeteoMont-04-2' })
+    const como = ratings({ 'IT-25-CO-01': 2, 'IT-MeteoMont-04-1': 3, 'IT-MeteoMont-04-3': 2 })
+    expect(paintedRating(como, 'IT-25-CO-01')).toEqual({ level: 3, from: 'IT-MeteoMont-04-1' })
+  })
+
   it('paints the only one there is, also when the regional one is not in the summary', () => {
     expect(paintedLevels(ratings({ 'IT-MeteoMont-02-3': 2 })).get('IT-34-VI-01')).toBe(2)
     expect(paintedLevels(ratings({ 'IT-34-VI-01': 2 })).get('IT-34-VI-01')).toBe(2)
