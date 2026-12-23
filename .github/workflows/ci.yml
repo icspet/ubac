@@ -1,7 +1,9 @@
 name: CI
 
 on:
+  # A draft PR gets a short run; marking it ready starts the full one, with no new commit needed.
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
 
@@ -74,32 +76,19 @@ jobs:
           fi
           echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
 
+  # The parts are dealt by measured time: scripts/e2e-shard.mjs, which also checks that they hold
+  # every test once. The libraries and fonts the browser needs come with ubuntu-latest, so they
+  # are only installed along with a browser that is not cached.
   e2e:
-    name: E2E (${{ matrix.name }})
+    name: E2E (part ${{ matrix.part }})
     needs: changes
-    if: needs.changes.outputs.docs_only != 'true'
+    if: needs.changes.outputs.docs_only != 'true' && !github.event.pull_request.draft
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { name: desktop-1of8, project: desktop, shard: 1/8 }
-          - { name: desktop-2of8, project: desktop, shard: 2/8 }
-          - { name: desktop-3of8, project: desktop, shard: 3/8 }
-          - { name: desktop-4of8, project: desktop, shard: 4/8 }
-          - { name: desktop-5of8, project: desktop, shard: 5/8 }
-          - { name: desktop-6of8, project: desktop, shard: 6/8 }
-          - { name: desktop-7of8, project: desktop, shard: 7/8 }
-          - { name: desktop-8of8, project: desktop, shard: 8/8 }
-          - { name: mobile-1of8, project: mobile, shard: 1/8 }
-          - { name: mobile-2of8, project: mobile, shard: 2/8 }
-          - { name: mobile-3of8, project: mobile, shard: 3/8 }
-          - { name: mobile-4of8, project: mobile, shard: 4/8 }
-          - { name: mobile-5of8, project: mobile, shard: 5/8 }
-          - { name: mobile-6of8, project: mobile, shard: 6/8 }
-          - { name: mobile-7of8, project: mobile, shard: 7/8 }
-          - { name: mobile-8of8, project: mobile, shard: 8/8 }
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -118,31 +107,67 @@ jobs:
       - name: Install browser and system deps
         if: steps.browsers.outputs.cache-hit != 'true'
         run: pnpm --filter @ubac/web exec playwright install --with-deps chromium
-      - name: Install system deps (browser cached)
-        if: steps.browsers.outputs.cache-hit == 'true'
-        run: pnpm --filter @ubac/web exec playwright install-deps chromium
-      - run: pnpm e2e --project=${{ matrix.project }} --shard=${{ matrix.shard }}
+      - run: node scripts/e2e-shard.mjs run ${{ matrix.part }}/16
+      - name: Slowest tests and time of this part
+        if: ${{ !cancelled() }}
+        run: node scripts/e2e-shard.mjs report apps/web/test-results/results.json "Part ${{ matrix.part }}" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
-          name: playwright-report-${{ matrix.name }}
+          name: playwright-report-${{ matrix.part }}
           path: |
             apps/web/playwright-report
             apps/web/test-results
           retention-days: 14
 
-  # Keeps the required check name stable: passes when e2e passed, or was skipped for a docs-only change.
+  # Draft PRs: a few quick specs, so that a broken app shows before the full run.
+  smoke:
+    name: E2E smoke tests
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true' && github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - id: pw
+        run: echo "version=$(pnpm --filter @ubac/web exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+      - id: browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
+      - name: Install browser and system deps
+        if: steps.browsers.outputs.cache-hit != 'true'
+        run: pnpm --filter @ubac/web exec playwright install --with-deps chromium
+      - run: pnpm e2e:smoke
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-report-smoke
+          path: |
+            apps/web/playwright-report
+            apps/web/test-results
+          retention-days: 14
+
+  # Keeps the required check name stable: passes when e2e passed, or was skipped for a docs-only
+  # change. A draft reports under another name, so the required check stays pending until a full run.
   e2e-gate:
-    name: E2E, visual and perf
-    needs: [changes, e2e]
+    name: ${{ github.event.pull_request.draft && 'E2E smoke (full run when ready)' || 'E2E, visual and perf' }}
+    needs: [changes, e2e, smoke]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - env:
-          E2E: ${{ needs.e2e.result }}
+          RESULT: ${{ github.event.pull_request.draft && needs.smoke.result || needs.e2e.result }}
           DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
         run: |
-          echo "e2e=$E2E docs_only=$DOCS_ONLY"
-          if [ "$E2E" = "success" ] || { [ "$E2E" = "skipped" ] && [ "$DOCS_ONLY" = "true" ]; }; then exit 0; fi
+          echo "result=$RESULT docs_only=$DOCS_ONLY"
+          if [ "$RESULT" = "success" ] || { [ "$RESULT" = "skipped" ] && [ "$DOCS_ONLY" = "true" ]; }; then exit 0; fi
           exit 1
