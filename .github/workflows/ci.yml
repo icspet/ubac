@@ -84,18 +84,22 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: desktop-1of6, project: desktop, shard: 1/6 }
-          - { name: desktop-2of6, project: desktop, shard: 2/6 }
-          - { name: desktop-3of6, project: desktop, shard: 3/6 }
-          - { name: desktop-4of6, project: desktop, shard: 4/6 }
-          - { name: desktop-5of6, project: desktop, shard: 5/6 }
-          - { name: desktop-6of6, project: desktop, shard: 6/6 }
-          - { name: mobile-1of6, project: mobile, shard: 1/6 }
-          - { name: mobile-2of6, project: mobile, shard: 2/6 }
-          - { name: mobile-3of6, project: mobile, shard: 3/6 }
-          - { name: mobile-4of6, project: mobile, shard: 4/6 }
-          - { name: mobile-5of6, project: mobile, shard: 5/6 }
-          - { name: mobile-6of6, project: mobile, shard: 6/6 }
+          - { name: desktop-1of8, project: desktop, shard: 1/8 }
+          - { name: desktop-2of8, project: desktop, shard: 2/8 }
+          - { name: desktop-3of8, project: desktop, shard: 3/8 }
+          - { name: desktop-4of8, project: desktop, shard: 4/8 }
+          - { name: desktop-5of8, project: desktop, shard: 5/8 }
+          - { name: desktop-6of8, project: desktop, shard: 6/8 }
+          - { name: desktop-7of8, project: desktop, shard: 7/8 }
+          - { name: desktop-8of8, project: desktop, shard: 8/8 }
+          - { name: mobile-1of8, project: mobile, shard: 1/8 }
+          - { name: mobile-2of8, project: mobile, shard: 2/8 }
+          - { name: mobile-3of8, project: mobile, shard: 3/8 }
+          - { name: mobile-4of8, project: mobile, shard: 4/8 }
+          - { name: mobile-5of8, project: mobile, shard: 5/8 }
+          - { name: mobile-6of8, project: mobile, shard: 6/8 }
+          - { name: mobile-7of8, project: mobile, shard: 7/8 }
+          - { name: mobile-8of8, project: mobile, shard: 8/8 }
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
