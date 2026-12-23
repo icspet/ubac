@@ -6,7 +6,7 @@
   border-radius: var(--ubac-radius-chip);
   corner-shape: var(--ubac-corner);
   color: var(--ubac-neu);
-  font: 700 15px / 1 var(--ubac-font-sans);
+  font: var(--ubac-type-control);
   white-space: pre;
   cursor: pointer;
 }
@@ -51,7 +51,7 @@
 }
 
 .filter-head h2 {
-  font: 700 17px / 1.25 var(--ubac-font-sans);
+  font: var(--ubac-type-title);
 }
 
 .filter-head .info__button {
@@ -71,10 +71,8 @@
   min-width: var(--ubac-touch);
   height: var(--ubac-touch);
   padding: 0 10px;
-  border: 0;
-  background: transparent;
   color: var(--ubac-grafit-200);
-  font: 700 15px / 1 var(--ubac-font-sans);
+  font: var(--ubac-type-control);
 }
 
 .filter-tabs.segmented {
@@ -101,13 +99,13 @@
   width: 100%;
   padding: 0 0 2px;
   color: var(--ubac-grafit-300);
-  font: 700 13px / 1.4 var(--ubac-font-sans);
+  font: var(--ubac-type-caption);
 }
 
 .filter legend b,
 .filter-tabs b {
   color: var(--ubac-neu);
-  font: 500 13px / 1.3 var(--ubac-font-mono);
+  font: var(--ubac-type-figure-small);
   text-align: right;
 }
 
@@ -172,8 +170,6 @@
 .filter-step button {
   height: var(--ubac-touch);
   padding: 0;
-  border: 0;
-  background: transparent;
   color: var(--ubac-neu);
   font: 700 21px / 1 var(--ubac-font-sans);
 }
@@ -186,7 +182,7 @@
 .filter-step output {
   display: grid;
   justify-items: center;
-  font: 500 15px / 1.2 var(--ubac-font-mono);
+  font: var(--ubac-type-metric-s);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -200,13 +196,13 @@
 .filter-status {
   flex: none;
   min-height: 2.6em;
-  font: 700 15px / 1.3 var(--ubac-font-sans);
+  font: var(--ubac-type-strong);
 }
 
 .filter-note,
 .filter-line-warning {
   color: var(--ubac-grafit-200);
-  font: 400 13px / 1.4 var(--ubac-font-sans);
+  font: var(--ubac-type-note);
 }
 
 .filter-link {
@@ -216,7 +212,7 @@
   align-self: flex-start;
   min-height: var(--ubac-touch);
   color: var(--ubac-neu);
-  font: 400 15px / 1.3 var(--ubac-font-sans);
+  font: var(--ubac-type-text);
   text-underline-offset: 3px;
 }
 
@@ -263,8 +259,6 @@
 .filter-chip button {
   min-height: var(--ubac-touch);
   padding: 0;
-  border: 0;
-  background: transparent;
   color: var(--ubac-neu);
 }
 
@@ -272,7 +266,7 @@
   flex: 1;
   min-width: 0;
   text-align: left;
-  font: 500 13px / 1.4 var(--ubac-font-mono);
+  font: var(--ubac-type-figure-small-loose);
 }
 
 .filter-chip .filter-chip__clear {

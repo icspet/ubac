@@ -39,7 +39,7 @@
   min-width: 0;
   margin: 0;
   overflow: hidden;
-  font: 700 15px / 1.3 var(--ubac-font-sans);
+  font: var(--ubac-type-strong);
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -52,10 +52,8 @@
   width: var(--ubac-touch);
   height: var(--ubac-touch);
   padding: 0;
-  border: 0;
   border-radius: var(--ubac-radius-chip);
   corner-shape: var(--ubac-corner);
-  background: transparent;
   color: var(--ubac-grafit-300);
   cursor: pointer;
 }
@@ -65,7 +63,7 @@
   flex: none;
   margin: 8px 0 0;
   color: var(--ubac-grafit-200);
-  font: 400 13px / 1.4 var(--ubac-font-sans);
+  font: var(--ubac-type-note);
   text-wrap: pretty;
 }
 
@@ -95,7 +93,7 @@
   border-radius: var(--ubac-radius-panel);
   corner-shape: var(--ubac-corner);
   color: var(--ubac-neu);
-  font: 400 15px / 1.3 var(--ubac-font-sans);
+  font: var(--ubac-type-text);
   pointer-events: auto;
 }
 
@@ -112,12 +110,10 @@
   min-width: var(--ubac-touch);
   min-height: var(--ubac-touch);
   padding: 0 8px;
-  border: 0;
   border-radius: var(--ubac-radius-chip);
   corner-shape: var(--ubac-corner);
-  background: transparent;
   color: var(--ubac-grafit-200);
-  font: 700 15px / 1 var(--ubac-font-sans);
+  font: var(--ubac-type-control);
   cursor: pointer;
 }
 
@@ -127,7 +123,7 @@
 .track-panel__remove:focus-visible,
 .track-message__dismiss:focus-visible {
   outline: var(--ubac-focus-ring);
-  outline-offset: 2px;
+  outline-offset: var(--ubac-focus-offset);
 }
 
 .track-panel__remove:hover,

@@ -6,9 +6,7 @@
   height: var(--ubac-touch);
   margin: -14px 0 -14px -6px;
   padding: 0;
-  border: 0;
   border-radius: 50%;
-  background: transparent;
   cursor: pointer;
 }
 

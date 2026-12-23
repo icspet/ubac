@@ -12,7 +12,7 @@ import {
 } from '@ubac/map-engine/track'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
-import { PHONE_UPRIGHT, ROOMY } from '../media'
+import { motionQuery, PHONE_UPRIGHT, ROOMY } from '../media'
 import { FILTER_NOTE, LINE_WARNING } from '../ui/filterNote'
 import { Info } from '../ui/Info'
 import { holdHash } from './holdHash'
@@ -117,7 +117,7 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn, filtered }: Pr
       if (!element) return
       const container = map.getContainer()
       const size = { width: container.clientWidth, height: container.clientHeight }
-      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      const reduced = motionQuery().matches
       const { duration, ...target } = cameraForTrack(
         file.current.lines,
         size,

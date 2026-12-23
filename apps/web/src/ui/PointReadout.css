@@ -57,7 +57,7 @@
 
 .readout__figures dt {
   color: var(--ubac-grafit-300);
-  font: 400 13px / 1.3 var(--ubac-font-sans);
+  font: var(--ubac-type-label);
 }
 
 .readout__figures dd {
@@ -70,7 +70,7 @@
 .readout__empty {
   margin: 0;
   color: var(--ubac-grafit-300);
-  font: 400 15px / 1.3 var(--ubac-font-sans);
+  font: var(--ubac-type-text);
 }
 
 .readout__close {
@@ -81,10 +81,8 @@
   height: var(--ubac-touch);
   margin: -8px 0;
   padding: 0;
-  border: 0;
   border-radius: var(--ubac-radius-chip);
   corner-shape: var(--ubac-corner);
-  background: transparent;
   color: var(--ubac-grafit-300);
   cursor: pointer;
   transition:
@@ -100,7 +98,7 @@
 
 .readout__close:focus-visible {
   outline: var(--ubac-focus-ring);
-  outline-offset: 2px;
+  outline-offset: var(--ubac-focus-offset);
 }
 
 @keyframes readout-in {

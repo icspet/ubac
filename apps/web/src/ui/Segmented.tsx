@@ -1,4 +1,5 @@
 import { type ReactNode, useLayoutEffect, useRef } from 'react'
+import { motionQuery } from '../media'
 import { advance, clampSpan, FRAME_MS, retarget, type Spring, springFrames, squash } from './spring'
 
 /**
@@ -8,7 +9,7 @@ import { advance, clampSpan, FRAME_MS, retarget, type Spring, springFrames, squa
  * width during a move and the width spring scales it.
  */
 function createHighlight(group: HTMLElement, highlight: HTMLElement) {
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)')
+  const reduce = motionQuery()
   let pos: Spring | null = null
   let size: Spring | null = null
   /** The width the element really has; the transform scales it to the springing width. */

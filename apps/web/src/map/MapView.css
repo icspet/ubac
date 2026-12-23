@@ -6,7 +6,7 @@
 .maplibregl-ctrl-attrib.maplibregl-compact {
   background: var(--ubac-glass);
   color: var(--ubac-grafit-300);
-  font: 400 13px / 1.4 var(--ubac-font-sans);
+  font: var(--ubac-type-note);
 }
 
 /* MapLibre's "i" is black: open, it kept no light disc behind it and vanished on our dark box. */

@@ -7,6 +7,7 @@ const SRC = new URL('../apps/web/src/', import.meta.url)
 const TOKENS = new URL('../packages/design-tokens/tokens.css', import.meta.url)
 const BREAKPOINTS = 'styles/breakpoints.css'
 const MEDIA_TS = 'media.ts'
+const BASE = 'styles/base.css'
 
 /** Spacing and line breaks are not part of a value. */
 const flat = (text) => text.replace(/\s+/g, ' ').replace(/\( /g, '(').replace(/ \)/g, ')')
@@ -24,6 +25,7 @@ const BY_PROPERTY = [
   [/(transition|animation)/, /(?<![\d.])(220ms|0?\.22s)\b/, '--ubac-time-panel'],
   [/./, /scale (100ms|0?\.1s) ease-out/, '--ubac-press'],
   [/./, /(?<![\w-])scale: 0\.97/, '--ubac-press-scale'],
+  [/./, /outline-offset: 2px/, '--ubac-focus-offset'],
   [/./, /edge-top\) \+ var\(--ubac-touch\) \+ 8px/, '--ubac-under-top'],
   [/./, /edge-top\) \+ 2 \* var\(--ubac-touch\) \+ 16px/, '--ubac-under-compass'],
 ]
@@ -49,6 +51,22 @@ export function valueProblems(source, tokens) {
     }
   }
   return problems
+}
+
+/** The declarations of each block that clips to nothing, hidden from the eye only. Not keyframes. */
+const hiddenBlocks = (css) =>
+  [
+    ...flat(css.replace(/\/\*[\s\S]*?\*\//g, '')).matchAll(
+      /(?<!\b(?:from|to) |% )\{([^{}]*clip-path: inset\(50%\)[^{}]*)\}/g,
+    ),
+  ].map(([, body]) => body.trim())
+
+/** CSS cannot share one rule across media queries, so the copies must match base.css. */
+export function hiddenProblems(source, base) {
+  const [wanted] = hiddenBlocks(base)
+  return hiddenBlocks(source)
+    .filter((block) => block !== wanted)
+    .map((block) => `not the same as .visually-hidden: "${block}"`)
 }
 
 /** `name -> query` of every `@custom-media` rule. */
@@ -92,6 +110,8 @@ export function scriptProblems(name, source, breakpoints) {
   const problems = []
   let inQueries = 0
   for (const [, constant, query] of source.matchAll(/export const (\w+) =\s*'([^']*)'/g)) {
+    // What is not about width or height has no twin in the styles.
+    if (!/\b(width|height)\b/.test(query)) continue
     inQueries += query.match(SIZE)?.length ?? 0
     const twin = `--${constant.toLowerCase().replaceAll('_', '-')}`
     const wanted = names.has(twin) ? expand(names.get(twin), names) : undefined
@@ -106,13 +126,18 @@ export function scriptProblems(name, source, breakpoints) {
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const tokens = readFileSync(TOKENS, 'utf8')
   const breakpoints = readFileSync(new URL(BREAKPOINTS, SRC), 'utf8')
+  const base = readFileSync(new URL(BASE, SRC), 'utf8')
   let failed = false
   for (const file of readdirSync(SRC, { recursive: true })) {
     const name = file.replaceAll('\\', '/')
     if (!/\.(css|tsx?)$/.test(name) || /\.test\.ts$/.test(name) || name === BREAKPOINTS) continue
     const source = readFileSync(new URL(name, SRC), 'utf8')
     const problems = name.endsWith('.css')
-      ? [...valueProblems(source, tokens), ...queryProblems(source, breakpoints)]
+      ? [
+          ...valueProblems(source, tokens),
+          ...queryProblems(source, breakpoints),
+          ...hiddenProblems(source, base),
+        ]
       : scriptProblems(name, source, breakpoints)
     for (const problem of problems) {
       console.error(`apps/web/src/${name}: ${problem}`)

@@ -1,5 +1,6 @@
 import { type MapViewId, mapViews } from '@ubac/map-engine'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEscape } from './useEscape'
 
 interface Props {
   value: MapViewId
@@ -38,22 +39,20 @@ export function MapViewPicker({ value, onChange }: Props) {
     const onOutside = (event: Event) => {
       if (!root.current?.contains(event.target as Node)) setOpen(false)
     }
-    // The point readout also listens for Escape, on the window: this one is for the list only.
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      event.stopPropagation()
-      close()
-    }
     // A press or a Tab that lands elsewhere closes the list.
     document.addEventListener('pointerdown', onOutside)
     document.addEventListener('focusin', onOutside)
-    document.addEventListener('keydown', onKey)
     return () => {
       document.removeEventListener('pointerdown', onOutside)
       document.removeEventListener('focusin', onOutside)
-      document.removeEventListener('keydown', onKey)
     }
-  }, [open, close])
+  }, [open])
+
+  // The point readout also listens for Escape, on the window: this one is for the list only.
+  useEscape(open, (event) => {
+    event.stopPropagation()
+    close()
+  })
 
   return (
     <div ref={root} className="view-picker">

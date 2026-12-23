@@ -8,7 +8,7 @@
   border-radius: var(--ubac-radius-chip);
   corner-shape: var(--ubac-corner);
   color: var(--ubac-neu);
-  font: 700 15px / 1 var(--ubac-font-sans);
+  font: var(--ubac-type-control);
   white-space: pre;
   cursor: pointer;
 }
