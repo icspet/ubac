@@ -58,6 +58,9 @@ Toca la zona i llegeix el perill per altitud, els problemes, les orientacions i 
 - **FR-008**: El crèdit MUST nomenar `avalanche.report` i el servei de cada zona.
 - **FR-009**: Els butlletins MUST demanar-se directament a la font pública. Cap dada de l'usuari s'hi envia.
 - **FR-010**: Abans de publicar l'app, cal el permís o la llicència de cada font (#221). Fins aleshores és per a proves privades.
+- **FR-011**: Les orientacions MUST dibuixar-se en una rosa de vuit trossos, nord a dalt i amb la N, en color neutre, a cada problema i a les orientacions de tota la zona (Météo-France). Les lletres es mantenen per als lectors de pantalla. Sense orientacions al butlletí, «Aspects not given» i cap rosa. Si les de tota la zona no es poden llegir, la fitxa ho diu.
+- **FR-012**: El grau de perill MUST anar en Atkinson Hyperlegible Next Bold al mapa, a la llegenda i a la fitxa.
+- **FR-013**: Cap avís ni el text «Loading» o «Incomplete» MUST moure un botó o un enllaç de la llegenda.
 
 ## Success Criteria _(mandatory)_
 

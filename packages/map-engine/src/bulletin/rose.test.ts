@@ -3,10 +3,9 @@ import { roseSectors } from './rose'
 
 /** The middle of a sector's outer edge, from its path: clockwise from north, in degrees. */
 function bearing(path: string): number {
-  const [x1, y1, x2, y2] = /L([\d.-]+) ([\d.-]+)A\S+ \S+ 0 0 1 ([\d.-]+) ([\d.-]+)/
-    .exec(path)
-    ?.slice(1)
-    .map(Number) as [number, number, number, number]
+  const found = /L(\S+) (\S+)A\S+ \S+ 0 0 1 (\S+) (\S+)Z/.exec(path)
+  if (!found) throw new Error(`Not a sector: ${path}`)
+  const [x1, y1, x2, y2] = found.slice(1).map(Number) as [number, number, number, number]
   const degrees = (Math.atan2((x1 + x2) / 2, -(y1 + y2) / 2) * 180) / Math.PI
   return Math.round((degrees + 360) % 360)
 }

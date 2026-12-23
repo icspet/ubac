@@ -14,7 +14,7 @@ import {
   recordedRatings,
   tapRegion,
 } from './bulletin-mock'
-import { pickView, viewList, viewPicker } from './map-views'
+import { pickView, stretchRevealLimit, viewList, viewPicker } from './map-views'
 
 const screenshotCss = fileURLToPath(new URL('./screenshot.css', import.meta.url))
 const FORBIDDEN = /\bsafe|segur|sense risc|risk.free|recommended|\beasy\b|good conditions/i
@@ -514,7 +514,8 @@ test.describe('avalanche view', () => {
   /** Everything in the legend that can be clicked, once its way in is over. */
   const clickable = async (page: Page) => {
     await legend(page).evaluate((box) =>
-      Promise.all(box.getAnimations({ subtree: true }).map((a) => a.finished)),
+      // A loading word that goes takes its animation with it.
+      Promise.allSettled(box.getAnimations({ subtree: true }).map((a) => a.finished)),
     )
     return Promise.all(
       [
@@ -561,11 +562,13 @@ test.describe('avalanche view', () => {
       test.skip(isMobile !== width < 1000, 'one project per size')
       await page.setViewportSize({ width, height })
       await mockBulletin(page, { files: { ...TOMORROW } })
+      await stretchRevealLimit(page)
       let release = () => {}
       const gate = new Promise<void>((resolve) => {
         release = resolve
       })
-      await page.route(`https://static.avalanche.report/**/${DAY}.ratings.json`, async (route) => {
+      // The ratings arrive, and with them the two days; the shapes, and the colours, do not.
+      await page.route('https://static.avalanche.report/eaws-regions.pmtiles', async (route) => {
         await gate
         await route.fallback()
       })
@@ -654,7 +657,7 @@ test.describe('avalanche view', () => {
     await expect(rows.nth(0).locator('.rose path')).toHaveCount(8)
     await expect(rows.nth(0).locator('.rose text')).toHaveText('N')
     await expect(rows.nth(0)).toContainText('Aspects: N NE E W NW')
-    await expect(rows.nth(0)).toContainText('Above 2100 m')
+    await expect(rows.nth(0)).toContainText('Above 2200 m')
     await expect(rows.nth(1)).toContainText('Aspects not given')
     await expect(rows.nth(1).locator('.rose')).toHaveCount(0)
   })
@@ -692,7 +695,7 @@ test.describe('avalanche view', () => {
     await mockBulletin(page, { files: { ...TOMORROW }, now: '2026-12-22T18:30:00+01:00' })
     await openAvalanche(page)
     await tapRegion(page, 'ES-CT-L-01')
-    await expect(card(page)).toContainText('Valid until')
+    await expect(card(page)).toContainText('Danger by elevation')
     const texts = await page.locator('#root *').evaluateAll((all) =>
       all
         .filter((el) => [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim()))

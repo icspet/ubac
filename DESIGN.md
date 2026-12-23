@@ -35,6 +35,12 @@ Atkinson Hyperlegible Next (text) and Atkinson Hyperlegible Mono (every number, 
 self-hosted. Scale: display 56, title 40 / 28 / 21, body 17, small 15, label 13 (minimum),
 metric 40 / 22 / 15 mono. Sentence case, never small caps or letter-spaced labels.
 
+- One exception to the numbers rule: an avalanche danger level (1 to 5) is written in Atkinson
+  Hyperlegible Next Bold, on the map, in the legend and in the card. It reads as a sign of the
+  scale, not as a measure (#247). Every other figure stays in Mono.
+- Only the loaded weights: Next 400, 700 and 800; Mono 500. Any other one is faked or replaced by
+  the browser.
+
 ## Shape, space, touch
 
 - Radius: chips 12 px, sheets 28 px. Touch targets at least 48 px. Respect safe-area insets.
@@ -56,6 +62,12 @@ Short and physical: 180–240 ms for UI, eased `cubic-bezier(0.2, 0.8, 0.2, 1)`;
 View switcher highlight: spring 300/20, settles in about 0.8 s (#100).
 
 ## Components so far
+
+- Segmented control: radios in a group with a highlight that springs under the checked one. Used
+  by the view switcher and by Today and Tomorrow. `apps/web/src/ui/Segmented.tsx`.
+- Aspect rose: eight sectors, north up with an N, painted for the aspects a bulletin names, in
+  neutral greys. With no aspects there is the text "Aspects not given" and no rose, since an empty
+  one would read as none affected. `apps/web/src/ui/AspectRose.tsx`.
 
 - Map view picker (top row): a glass button with the view's swatch and name that opens the list
   of views; one colour view at a time. Elevation bands: `altitud` tokens, blau to 2500 m and grafit

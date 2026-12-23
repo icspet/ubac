@@ -25,5 +25,6 @@ export {
   parseSummary,
   type RegionRating,
 } from './read'
+export { type RoseSector, roseSectors } from './rose'
 export { hasReadableFile, SERVICES, serviceOf } from './services'
 export { type BulletinMap, hideBulletinLayers, showBulletinLayers } from './show'

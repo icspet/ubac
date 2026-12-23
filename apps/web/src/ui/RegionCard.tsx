@@ -13,6 +13,7 @@ import {
   serviceOf,
 } from '@ubac/map-engine'
 import { useEffect, useRef, useState } from 'react'
+import { AspectRose } from './AspectRose'
 import { DangerMark } from './AvalancheScale'
 import { BULLETINS_URL, NOTES } from './avalancheCopy'
 import { type Detail, type Summary, useDetail } from './useBulletin'
@@ -123,8 +124,14 @@ export function RegionCard({ tapped, day, now, asked, summary, onClose }: Props)
         {paintedBy && (
           <p className="region-card__alert">
             {info?.name ?? region}:{' '}
-            {rating?.level ? `${rating.level}, ${DANGER_WORDS[rating.level]}` : 'No bulletin'}. The
-            map shows the highest.
+            {rating?.level ? (
+              <>
+                <span className="danger__number">{rating.level}</span>, {DANGER_WORDS[rating.level]}
+              </>
+            ) : (
+              'No bulletin'
+            )}
+            . The map shows the highest.
           </p>
         )}
         {/* Said where it matters most, without scrolling (FR-006). */}
@@ -205,9 +212,11 @@ export function RegionCard({ tapped, day, now, asked, summary, onClose }: Props)
                   // biome-ignore lint/suspicious/noArrayIndexKey: the rows never reorder
                   <li key={i}>
                     <strong>{problem.name}</strong>
-                    <span className="region-card__figure">
-                      {problem.aspects ? problem.aspects.join(' ') : 'Aspects not given'}
-                    </span>
+                    {problem.aspects ? (
+                      <AspectRose aspects={problem.aspects} />
+                    ) : (
+                      <span>Aspects not given</span>
+                    )}
                     <span>
                       {bandLabel(problem.lower, problem.upper)}
                       {PERIOD_LABELS[problem.period] &&
@@ -217,11 +226,16 @@ export function RegionCard({ tapped, day, now, asked, summary, onClose }: Props)
                 ))}
               </ul>
             )}
-            {bulletin.aspects && (
+            {bulletin.aspects === null && (
               <p className="region-card__text">
-                Prone aspects:{' '}
-                <span className="region-card__figure">{bulletin.aspects.join(' ')}</span>
+                The prone aspects cannot be read here. Read the official bulletin.
               </p>
+            )}
+            {bulletin.aspects && (
+              <>
+                <p className="region-card__text">Prone aspects</p>
+                <AspectRose aspects={bulletin.aspects} />
+              </>
             )}
           </>
         )}
@@ -331,8 +345,8 @@ function SecondService({ region, summary }: { region: string; summary: Summary }
       <a href={info.url} target="_blank" rel="noopener">
         {info.name}
       </a>{' '}
-      ({name}) covers part or all of this region:{' '}
-      <span className="region-card__figure">{level}</span>, {DANGER_WORDS[level]}.
+      ({name}) covers part or all of this region: <span className="danger__number">{level}</span>,{' '}
+      {DANGER_WORDS[level]}.
     </p>
   )
 }
