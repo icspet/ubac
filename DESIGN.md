@@ -70,7 +70,8 @@ panel grows upward (the avalanche legend, #247).
   by the view switcher and by Today and Tomorrow. `apps/web/src/ui/Segmented.tsx`.
 - Aspect rose: eight sectors, north up with an N, painted for the aspects a bulletin names, in
   neutral greys. With no aspects there is the text "Aspects not given" and no rose, since an empty
-  one would read as none affected. `apps/web/src/ui/AspectRose.tsx`.
+  one would read as none affected. Wherever a rose is shown, a visible line says what the light
+  sectors mean. `apps/web/src/ui/AspectRose.tsx`.
 
 - Map view picker (top row): a glass button with the view's swatch and name that opens the list
   of views; one colour view at a time. Elevation bands: `altitud` tokens, blau to 2500 m and grafit
