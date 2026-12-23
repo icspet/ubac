@@ -1,6 +1,11 @@
 import { zxyToTileId } from 'pmtiles'
 import { describe, expect, it, vi } from 'vitest'
-import { aheadTiles, type DirectoryArchive, readDirectories, readReliefAhead } from './read-ahead'
+import {
+  aheadTiles,
+  createReliefReadAhead,
+  type DirectoryArchive,
+  readDirectories,
+} from './read-ahead'
 
 /** A root that points at one leaf, which holds the tile. */
 function archive(tile: { z: number; x: number; y: number }) {
@@ -49,18 +54,46 @@ describe('reading ahead', () => {
 
   const view = { lng: 0.66, lat: 42.63, zoom: 12.4 }
 
+  function start(getHeader: () => Promise<unknown>, saveData = false) {
+    const broken = { source: {}, cache: { getHeader } } as unknown as DirectoryArchive
+    const deps = {
+      saveData: () => saveData,
+      open: vi.fn(() => broken),
+      missing: vi.fn(),
+      failed: vi.fn(),
+    }
+    return { ...deps, read: createReliefReadAhead(deps) }
+  }
+
+  const failing = (message: string) => () => Promise.reject(new Error(message))
+
   it('reads nothing when the browser asks to save data', () => {
-    const open = vi.fn()
-    readReliefAhead(view, { saveData: true, open, failed: vi.fn() })
+    const { read, open } = start(failing('offline'), true)
+    read(view)
     expect(open).not.toHaveBeenCalled()
   })
 
   it('opens the archive of each level, and reports a failed read', async () => {
-    const failed = vi.fn()
-    const broken = { source: {}, cache: { getHeader: () => Promise.reject(new Error('offline')) } }
-    const open = vi.fn(() => broken as unknown as DirectoryArchive)
-    readReliefAhead(view, { saveData: false, open, failed })
+    const { read, open, failed, missing } = start(failing('offline'))
+    read(view)
     expect(open).toHaveBeenCalledTimes(2)
     await vi.waitFor(() => expect(failed).toHaveBeenCalledTimes(2))
+    expect(missing).not.toHaveBeenCalled()
+  })
+
+  it('tells apart an archive that does not exist', async () => {
+    const { read, failed, missing } = start(failing('Bad response code: 404'))
+    read(view)
+    await vi.waitFor(() => expect(missing).toHaveBeenCalledTimes(2))
+    expect(failed).not.toHaveBeenCalled()
+  })
+
+  it('reads nothing more until the view is over other tiles', () => {
+    const { read, open } = start(failing('offline'))
+    read(view)
+    read(view)
+    expect(open).toHaveBeenCalledTimes(2)
+    read({ ...view, lng: 1.5 })
+    expect(open).toHaveBeenCalledTimes(4)
   })
 })

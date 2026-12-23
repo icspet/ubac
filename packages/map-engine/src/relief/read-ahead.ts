@@ -4,8 +4,10 @@
  * and once, so that the tiles are asked for straight away. No tile is read ahead.
  */
 import { findTile, type PMTiles, zxyToTileId } from 'pmtiles'
+import { tilePosition } from '../coverage'
 import type { TileId } from '../slope/core'
 import { RELIEF_MAX_ZOOM } from '../slope/dem-source'
+import { isNotFound } from '../slope/not-found'
 
 /** Zoom levels above the one in view. A pinch often goes through two. */
 const LEVELS = 2
@@ -16,16 +18,11 @@ export type DirectoryArchive = Pick<PMTiles, 'cache' | 'source'>
 
 /** The tiles under a point, on the levels finer than the view. */
 export function aheadTiles(lng: number, lat: number, zoom: number): TileId[] {
-  const mercator = Math.asinh(Math.tan((lat * Math.PI) / 180))
   const tiles: TileId[] = []
   const first = Math.floor(zoom) + 1
   for (let z = first; z < first + LEVELS && z <= RELIEF_MAX_ZOOM; z++) {
-    const n = 2 ** z
-    tiles.push({
-      z,
-      x: Math.floor(((lng + 180) / 360) * n),
-      y: Math.floor(((1 - mercator / Math.PI) / 2) * n),
-    })
+    const { x, y } = tilePosition(lng, lat, z)
+    tiles.push({ z, x, y })
   }
   return tiles
 }
@@ -46,19 +43,37 @@ export async function readDirectories({ cache, source }: DirectoryArchive, { z, 
 
 export interface ReadAheadDeps {
   /** The browser asks pages to use less data. */
-  saveData: boolean
+  saveData: () => boolean
   /** The archive with a tile, or undefined when it is known not to exist. */
   open: (tile: TileId) => DirectoryArchive | undefined
+  /** The archive with a tile answered 404 to its header: there is none. */
+  missing: (tile: TileId) => void
   failed: (tile: TileId, archive: DirectoryArchive, error: unknown) => void
 }
 
-export function readReliefAhead(
-  { lng, lat, zoom }: { lng: number; lat: number; zoom: number },
-  { saveData, open, failed }: ReadAheadDeps,
-): void {
-  if (saveData) return
-  for (const tile of aheadTiles(lng, lat, zoom)) {
-    const archive = open(tile)
-    if (archive) readDirectories(archive, tile).catch((error) => failed(tile, archive, error))
+/**
+ * Reads ahead for a view. The same tiles as the last time read nothing: the map comes to rest
+ * often without moving, and a read that failed must not be repeated each time.
+ */
+export function createReliefReadAhead({ saveData, open, missing, failed }: ReadAheadDeps) {
+  let last = ''
+  return ({ lng, lat, zoom }: { lng: number; lat: number; zoom: number }): void => {
+    if (saveData()) return
+    const tiles = aheadTiles(lng, lat, zoom)
+    const key = tiles.map(({ z, x, y }) => `${z}/${x}/${y}`).join(' ')
+    if (key === last) return
+    last = key
+    for (const tile of tiles) {
+      const archive = open(tile)
+      if (!archive) continue
+      // The header alone first: only its 404 says that there is no archive. It is read once.
+      archive.cache.getHeader(archive.source).then(
+        () => readDirectories(archive, tile).catch((error) => failed(tile, archive, error)),
+        (error) => {
+          if (isNotFound(error)) missing(tile)
+          else failed(tile, archive, error)
+        },
+      )
+    }
   }
 }

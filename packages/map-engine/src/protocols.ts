@@ -2,7 +2,7 @@ import { type AddProtocolAction, addProtocol } from 'maplibre-gl'
 import { FetchSource, PMTiles, Protocol } from 'pmtiles'
 import { readHeadOnce } from './archive-head'
 import { createMapterhornViewSource, type ViewSource } from './coverage'
-import { readReliefAhead } from './relief/read-ahead'
+import { createReliefReadAhead } from './relief/read-ahead'
 import { reliefLoader } from './relief/relief-loader'
 import {
   type ResamplePort,
@@ -26,7 +26,6 @@ import {
   regionalArchiveUrl,
   regionOf,
 } from './slope/dem-source'
-import { isNotFound } from './slope/not-found'
 import { type Risc, recolourClassTile } from './slope/palette'
 import { createPointReader, READOUT_ZOOM } from './slope/point'
 import { MAPTERHORN_BASE } from './sources'
@@ -157,37 +156,49 @@ export function prefetchColours(
   }
 }
 
+const regionalUrlOf = (tile: TileId) => {
+  const region = regionOf(tile)
+  return regionalArchiveUrl(region.x, region.y, demBase)
+}
+const archiveUrlOf = (tile: TileId) =>
+  tile.z <= PLANET_MAX_ZOOM ? planetUrl() : regionalUrlOf(tile)
+
+/** A new instance of an elevation archive, in the place of any the protocol had for it. */
+function newArchive(protocol: Protocol, url: string): PMTiles {
+  const archive = new PMTiles(url === planetUrl() ? planet() : url)
+  protocol.add(archive)
+  return archive
+}
+
+let reliefReadAhead: ReturnType<typeof createReliefReadAhead> | undefined
+
 /**
  * Call it when the map comes to rest: reads what a zoom in would wait for before its first relief
  * tile. See `relief/read-ahead.ts`.
  */
 export function readAheadRelief(view: { lng: number; lat: number; zoom: number }): void {
   const protocol = pmtilesProtocol()
-  const urlOf = (tile: TileId) => {
-    if (tile.z <= PLANET_MAX_ZOOM) return planetUrl()
-    const region = regionOf(tile)
-    return regionalArchiveUrl(region.x, region.y, demBase)
-  }
-  const renew = (url: string) => {
-    const archive = new PMTiles(url === planetUrl() ? planet() : url)
-    protocol.add(archive)
-    return archive
-  }
-  readReliefAhead(view, {
-    saveData: (navigator as { connection?: { saveData?: boolean } }).connection?.saveData === true,
+  reliefReadAhead ??= createReliefReadAhead({
+    // Not in Safari or Firefox: there it always reads.
+    saveData: () =>
+      (navigator as { connection?: { saveData?: boolean } }).connection?.saveData === true,
     open: (tile) => {
       if (tile.z > PLANET_MAX_ZOOM && demSource().regionalAbsent(tile)) return undefined
-      const url = urlOf(tile)
-      return protocol.get(url) ?? renew(url)
+      const url = archiveUrlOf(tile)
+      return protocol.get(url) ?? newArchive(protocol, url)
+    },
+    missing: (tile) => {
+      // The planet is not optional: the map reports that for itself.
+      if (tile.z > PLANET_MAX_ZOOM) demSource().markRegionalAbsent(tile)
     },
     failed: (tile, archive, error) => {
-      const url = urlOf(tile)
+      const url = archiveUrlOf(tile)
       // PMTiles keeps a failed header for good: a new instance, so that the map reads it again.
-      if (protocol.get(url) === archive) renew(url)
-      // A region with no fine data answers 404, which the map finds again for itself.
-      if (!isNotFound(error)) console.warn(`Cannot read ahead the index of ${url}:`, error)
+      if (protocol.get(url) === archive) newArchive(protocol, url)
+      console.warn(`Cannot read ahead the index of ${url}:`, error)
     },
   })
+  reliefReadAhead(view)
 }
 
 /**
@@ -233,8 +244,7 @@ function sharedArchive(url: string): PMTiles {
   const protocol = pmtilesProtocol()
   let archive = protocol.get(url)
   if (!archive || handedOut.has(archive)) {
-    archive = new PMTiles(url === planetUrl() ? planet() : url)
-    protocol.add(archive)
+    archive = newArchive(protocol, url)
   }
   handedOut.add(archive)
   return archive
