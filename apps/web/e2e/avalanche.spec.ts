@@ -1,6 +1,5 @@
 import { fileURLToPath } from 'node:url'
 import AxeBuilder from '@axe-core/playwright'
-import { expect, type Page, test } from '@playwright/test'
 import {
   card,
   DAY,
@@ -15,6 +14,9 @@ import {
   tapRegion,
 } from './bulletin-mock'
 import { pickView, stretchRevealLimit, viewList, viewPicker } from './map-views'
+import { expect, type Page, test } from './test'
+
+test.use({ map: 'real' })
 
 const screenshotCss = fileURLToPath(new URL('./screenshot.css', import.meta.url))
 const FORBIDDEN = /\bsafe|segur|sense risc|risk.free|recommended|\beasy\b|good conditions/i
@@ -37,6 +39,17 @@ async function openAvalanche(page: Page) {
     .toBeGreaterThan(0)
 }
 
+/**
+ * The app also checks once a minute. Without that timer, what a test sees after `comeBack` comes
+ * from the tab being looked at again. After `mockBulletin`, whose clock replaces the timers.
+ */
+const stopMinuteCheck = (page: Page) =>
+  page.addInitScript(() => {
+    const set = window.setInterval.bind(window)
+    window.setInterval = ((run: TimerHandler, ms?: number, ...rest: unknown[]) =>
+      ms === 60_000 ? 0 : set(run, ms, ...rest)) as typeof window.setInterval
+  })
+
 /** The tab is looked at again at another time. */
 async function comeBack(page: Page, at: string) {
   await page.clock.setFixedTime(new Date(at))
@@ -54,8 +67,6 @@ async function creditFolded(page: Page, source = 'avalanche.report') {
 }
 
 test.describe('avalanche view', () => {
-  test.setTimeout(90_000)
-
   test('keeps an open line above the regions, whichever came first', async ({ page }) => {
     await mockBulletin(page)
     const above = () =>
@@ -327,6 +338,7 @@ test.describe('avalanche view', () => {
   }) => {
     const files: Record<string, unknown> = {}
     await mockBulletin(page, { files, now: '2026-12-22T18:30:00+01:00' })
+    await stopMinuteCheck(page)
     await openAvalanche(page)
     const status = legend(page).getByRole('status')
     await expect(status).toContainText('may have expired. Check the official ones.')
@@ -340,6 +352,7 @@ test.describe('avalanche view', () => {
   test('asks for the bulletin again when it is old, with the card open', async ({ page }) => {
     const files: Record<string, unknown> = {}
     await mockBulletin(page, { files })
+    await stopMinuteCheck(page)
     await openAvalanche(page)
     await tapRegion(page, 'ES-CT-RF')
     await expect(card(page)).toContainText('Above 2000 m')
@@ -356,6 +369,7 @@ test.describe('avalanche view', () => {
       '2026-12-23.ratings.json': { maxDangerRatings: { 'ES-CT-RF': 4 } },
     }
     await mockBulletin(page, { files })
+    await stopMinuteCheck(page)
     await openAvalanche(page)
     await legend(page).getByRole('radio', { name: 'Tomorrow' }).check()
     await expect.poll(async () => (await drawnAt(page, 'ES-CT-RF')).colour).toBe(SCALE[4])
@@ -426,10 +440,9 @@ test.describe('avalanche view', () => {
     // An iPhone 13 with the bars of Safari: the legend scrolls.
     { width: 390, height: 664, line: true, late: true },
   ] as { width: number; height: number; line: boolean; late?: boolean }[]) {
-    test(`no control covers another at ${width}x${height}${late ? ' in the afternoon' : ''}`, async ({
-      page,
-      isMobile,
-    }) => {
+    test(`no control covers another at ${width}x${height}${late ? ' in the afternoon' : ''}`, {
+      tag: '@light-map',
+    }, async ({ page, isMobile }) => {
       test.skip(isMobile !== width < 1000, 'one project per size')
       await page.setViewportSize({ width, height })
       await mockBulletin(page, late ? { now: '2026-12-22T18:30:00+01:00' } : {})
@@ -537,10 +550,9 @@ test.describe('avalanche view', () => {
 
   for (const { width, height, line } of SIZES) {
     const size = `${width}x${height}${line ? ' with a line' : ''}`
-    test(`no button moves when the day changes in the afternoon at ${size}`, async ({
-      page,
-      isMobile,
-    }) => {
+    test(`no button moves when the day changes in the afternoon at ${size}`, {
+      tag: '@light-map',
+    }, async ({ page, isMobile }) => {
       test.skip(isMobile !== width < 1000, 'one project per size')
       await page.setViewportSize({ width, height })
       await mockBulletin(page, { files: { ...TOMORROW }, now: '2026-12-22T18:30:00+01:00' })
@@ -558,7 +570,10 @@ test.describe('avalanche view', () => {
       expect(await clickable(page)).toEqual(before)
     })
 
-    test(`no button moves while the colours load at ${size}`, async ({ page, isMobile }) => {
+    test(`no button moves while the colours load at ${size}`, { tag: '@light-map' }, async ({
+      page,
+      isMobile,
+    }) => {
       test.skip(isMobile !== width < 1000, 'one project per size')
       await page.setViewportSize({ width, height })
       await mockBulletin(page, { files: { ...TOMORROW } })
@@ -591,8 +606,11 @@ test.describe('avalanche view', () => {
     })
   }
 
-  test('no button moves when the notice appears on an open tab', async ({ page }) => {
+  test('no button moves when the notice appears on an open tab', { tag: '@light-map' }, async ({
+    page,
+  }) => {
     await mockBulletin(page, { files: { ...TOMORROW } })
+    await stopMinuteCheck(page)
     await openAvalanche(page)
     await expect(dayInput(page, 'Tomorrow')).toBeVisible()
     await expect(legend(page).locator('.legend__loading')).toHaveText('', { timeout: 60_000 })

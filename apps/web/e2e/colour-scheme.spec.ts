@@ -1,4 +1,6 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test'
+
+test.use({ map: 'real' })
 
 // Issue #105: light-dark() tokens must follow the dark scheme of .app, not the system's.
 for (const scheme of ['light', 'dark'] as const) {

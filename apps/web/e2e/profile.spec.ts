@@ -1,9 +1,11 @@
 import { fileURLToPath } from 'node:url'
 import AxeBuilder from '@axe-core/playwright'
-import { expect, type Page, test } from '@playwright/test'
 import { pickView } from './map-views'
 import { mockDem, mockMapterhorn } from './mapterhorn-mock'
 import { at, mockSlopedDem } from './sloped-dem'
+import { expect, type Page, test } from './test'
+
+test.use({ map: 'real' })
 
 // Spec 008 US2 and US3, with spec 004 US2 and US3: the numbers, charts and trim of a line.
 // Every file here is invented, over an invented relief.
@@ -55,7 +57,6 @@ const metres = async (page: Page, name: string) => {
 }
 
 test.beforeEach(async ({ page }) => {
-  test.setTimeout(120_000)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await mockMapterhorn(page)
   await mockDem(page)
@@ -284,9 +285,9 @@ test.describe('line profile', () => {
     )
   })
 
-  test('says where each slope comes from behind the "i", the warning over the trim', async ({
-    page,
-  }) => {
+  test('says where each slope comes from behind the "i", the warning over the trim', {
+    tag: '@light-map',
+  }, async ({ page }) => {
     await mockSlopedDem(page)
     await open(page, gpx({ elevations: true }))
     const source = panel(page).getByText('Line gradient from the file’s elevations.')
@@ -305,9 +306,9 @@ test.describe('line profile', () => {
     expect(warning).toBeLessThan(await top(panel(page).getByRole('slider', { name: 'Trim start' })))
   })
 
-  test('always keeps a piece of the line, and the size of the panel while trimming', async ({
-    page,
-  }) => {
+  test('always keeps a piece of the line, and the size of the panel while trimming', {
+    tag: '@light-map',
+  }, async ({ page }) => {
     await mockSlopedDem(page)
     await open(page)
     const start = panel(page).getByRole('slider', { name: 'Trim start' })
@@ -374,7 +375,7 @@ test.describe('line profile', () => {
     await expect(panel(page).locator('path[data-slope="30"]')).toHaveAttribute('d', /M/)
   })
 
-  test('needs a second point for a chart', async ({ page }) => {
+  test('needs a second point for a chart', { tag: '@light-map' }, async ({ page }) => {
     await mockSlopedDem(page)
     await page.goto('/')
     await page.locator('[data-map-ready]').waitFor()
@@ -386,7 +387,7 @@ test.describe('line profile', () => {
     await expect(chart(page)).toBeHidden()
   })
 
-  test('works by keyboard and axe finds nothing', async ({ page }) => {
+  test('works by keyboard and axe finds nothing', { tag: '@light-map' }, async ({ page }) => {
     await mockSlopedDem(page)
     await open(page)
     await chart(page).focus()
@@ -405,7 +406,10 @@ test.describe('line profile', () => {
     { width: 667, height: 375 },
     { width: 568, height: 320 },
   ]) {
-    test(`covers no control at ${width}x${height}, open or folded`, async ({ page, isMobile }) => {
+    test(`covers no control at ${width}x${height}, open or folded`, { tag: '@light-map' }, async ({
+      page,
+      isMobile,
+    }) => {
       test.skip(isMobile !== width < 1440, 'one project for each layout')
       await page.setViewportSize({ width, height })
       await mockSlopedDem(page)

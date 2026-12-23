@@ -2,9 +2,11 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
-import { expect, type Locator, type Page, test } from '@playwright/test'
 import { isMissingArchive, realErrors } from './known-errors'
 import { pickView, viewPicker } from './map-views'
+import { expect, type Locator, type Page, test } from './test'
+
+test.use({ map: 'light' })
 
 // Spec 004, US1: open a GPX and see its line on the terrain. Every file here is invented.
 
@@ -92,8 +94,13 @@ async function drawn(page: Page) {
 
 async function box(locator: Locator) {
   // MapLibre empties the credit for a moment each time it writes it again.
-  await expect.poll(async () => (await locator.boundingBox()) !== null).toBe(true)
-  const b = await locator.boundingBox()
+  let b = null as Awaited<ReturnType<Locator['boundingBox']>>
+  await expect
+    .poll(async () => {
+      b = await locator.boundingBox()
+      return b !== null
+    })
+    .toBe(true)
   if (!b) throw new Error('element has no box')
   return b
 }
@@ -130,11 +137,9 @@ async function expectWhole(page: Page) {
 }
 
 test.describe('open a GPX', () => {
-  test.beforeEach(() => {
-    test.setTimeout(120_000)
-  })
-
-  test('by the button: draws the line, frames it whole and shows the note', async ({ page }) => {
+  test('by the button: draws the line, frames it whole and shows the note', {
+    tag: '@real-map',
+  }, async ({ page }) => {
     const problems = watch(page)
     await ready(page)
     await expect(panel(page)).toBeHidden()
@@ -156,7 +161,7 @@ test.describe('open a GPX', () => {
   })
 
   // Spec 009: the colours and the shading wait for the end of a flight that says it is one.
-  test('flies to the line as it flies to a region', async ({ page }) => {
+  test('flies to the line as it flies to a region', { tag: '@real-map' }, async ({ page }) => {
     await ready(page)
     await page.evaluate(() => {
       window.__ubacMap?.on('movestart', (event) => {
@@ -169,7 +174,9 @@ test.describe('open a GPX', () => {
     expect(flight).toMatchObject({ zoom: expect.any(Number), center: expect.anything() })
   })
 
-  test('by dropping it anywhere, without the browser opening the file', async ({ page }) => {
+  test('by dropping it anywhere, without the browser opening the file', {
+    tag: '@real-map',
+  }, async ({ page }) => {
     await ready(page)
     for (const target of ['.map', '.brand', '.chrome--bottom']) {
       const prevented = await page.evaluate(
@@ -195,7 +202,7 @@ test.describe('open a GPX', () => {
     await drawn(page)
   })
 
-  test('jumps to the line under reduced motion', async ({ page }) => {
+  test('jumps to the line under reduced motion', { tag: '@real-map' }, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await ready(page)
     await page.evaluate(() => {
@@ -271,9 +278,9 @@ test.describe('open a GPX', () => {
     expect(sent.length).toBeGreaterThan(0)
   })
 
-  test('keeps the line out of the link when a move ends just before it is framed', async ({
-    page,
-  }) => {
+  test('keeps the line out of the link when a move ends just before it is framed', {
+    tag: '@real-map',
+  }, async ({ page }) => {
     // The map jumps to the line, so whatever is written after that has its place.
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await ready(page)

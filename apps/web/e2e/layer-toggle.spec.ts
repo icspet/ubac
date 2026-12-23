@@ -1,8 +1,10 @@
 import { fileURLToPath } from 'node:url'
-import { expect, test } from '@playwright/test'
 import { isMissingArchive, realErrors } from './known-errors'
 import { pickView, viewPicker } from './map-views'
 import { mockMapterhorn } from './mapterhorn-mock'
+import { expect, test } from './test'
+
+test.use({ map: 'real' })
 
 declare global {
   interface Window {
@@ -28,7 +30,6 @@ test.describe('slope view and legend', () => {
   })
 
   test('on shows the layer and the legend, off hides both', async ({ page }) => {
-    test.setTimeout(120_000)
     const problems: string[] = []
     page.on('pageerror', (error) => problems.push(error.message))
     page.on('console', (msg) => {

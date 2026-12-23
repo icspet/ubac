@@ -13,9 +13,11 @@ import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { expect, test } from '@playwright/test'
 import { createServer, preview } from 'vite'
 import { basemapData, slopeData } from '../vite-plugin-slope-data'
+import { expect, test } from './test'
+
+test.use({ map: 'real' })
 
 // The served folders: playwright.config.ts points UBAC_SLOPE_DIR and UBAC_BASEMAP_DIR here.
 const TARGETS = [

@@ -1,7 +1,9 @@
-import { expect, type Page, test } from '@playwright/test'
 import { risc } from '@ubac/design-tokens'
 import { isMissingArchive, realErrors } from './known-errors'
 import { mockMapterhorn } from './mapterhorn-mock'
+import { expect, type Page, test } from './test'
+
+test.use({ map: 'real' })
 
 declare global {
   interface Window {
@@ -106,7 +108,6 @@ test.describe('slope colours from the tokens', () => {
   test('tiles are drawn with the risc token colours, from the swapped palette', async ({
     page,
   }) => {
-    test.setTimeout(120_000)
     const problems: string[] = []
     page.on('pageerror', (error) => problems.push(error.message))
     page.on('console', (msg) => {
@@ -123,7 +124,6 @@ test.describe('slope colours from the tokens', () => {
   test('the swap, not the archive, sets the colours: other colours replace the tokens', async ({
     page,
   }) => {
-    test.setTimeout(120_000)
     await isolateSlope(page, OTHER)
     await view(page, 14)
     const other = await countClassPixels(page, Object.values(OTHER).map(rgb))
@@ -134,7 +134,6 @@ test.describe('slope colours from the tokens', () => {
 
   for (const zoom of [15, 16]) {
     test(`all four classes are drawn in their exact token colour at z${zoom}`, async ({ page }) => {
-      test.setTimeout(120_000)
       await isolateSlope(page)
       await view(page, zoom)
       const counts = await countClassPixels(page, CLASSES.map(rgb))
@@ -144,7 +143,6 @@ test.describe('slope colours from the tokens', () => {
 
   for (const zoom of [14, 15, 16]) {
     test(`slope classes at z${zoom} match the visual baseline`, async ({ page }) => {
-      test.setTimeout(120_000)
       await isolateSlope(page)
       await view(page, zoom)
       // Controls sit over the canvas and are not part of this baseline.

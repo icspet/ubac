@@ -36,9 +36,10 @@ are given the card number. A plain issue with no sub-issues works the same way.
    fails.
 6. Tick the task in `tasks.md` (`- [x]`). If you had to deviate from the spec, update the spec and
    explain it in the PR.
-7. Follow `ubac-writing` for UI copy, commit messages and the PR body. Commit (imperative English message), push, and open a PR with `gh pr create` using the PR
-   template. The body must say `Closes #N`, list what you verified and how, the decisions you made,
-   the risk and how to revert. Commit as you go. Do not merge; the main session merges after review.
+7. Follow `ubac-writing` for UI copy, commit messages and the PR body. Commit (imperative English message), push, and open a draft PR with `gh pr create --draft` using
+   the PR template. The body must say `Closes #N`, list what you verified and how, the decisions you made,
+   the risk and how to revert. Commit as you go. Leave it as a draft: it is marked ready after the review.
+   Do not merge; the main session merges after review.
 
 Solve the real problem, not only the cases the tests cover. Stop and report instead of guessing or
 working around it when the issue is ambiguous, needs a new data source, a new

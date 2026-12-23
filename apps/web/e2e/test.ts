@@ -1,0 +1,28 @@
+import { test as base } from '@playwright/test'
+
+export * from '@playwright/test'
+
+/**
+ * Which map a test draws. `real` is what users get. `light` is the same map without the 3D relief,
+ * which costs most of the time on a runner with no GPU: for tests of controls, texts, focus and
+ * positions. Slope and avalanche data, filter painting, heights, baselines and timings need `real`.
+ */
+export type MapKind = 'light' | 'real'
+
+/**
+ * Every spec chooses with `test.use({ map })` (`scripts/check-specs.mjs` checks it). One test or
+ * group overrides its file with the tag `@real-map` or `@light-map`. A visual baseline is always
+ * drawn with the real map.
+ */
+export const test = base.extend<{ map: MapKind }>({
+  map: ['real', { option: true }],
+  page: async ({ page, map }, use, info) => {
+    const real = info.tags.includes('@real-map') || info.title.includes('visual baseline')
+    if (!real && (map === 'light' || info.tags.includes('@light-map'))) {
+      await page.addInitScript(() => {
+        window.__ubacLightMap = true
+      })
+    }
+    await use(page)
+  },
+})

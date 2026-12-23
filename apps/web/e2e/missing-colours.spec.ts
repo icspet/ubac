@@ -1,7 +1,9 @@
-import { expect, type Page, test } from '@playwright/test'
 import { writePmtiles } from '../../../packages/slope-build/src/pmtiles-writer'
 import { pickView } from './map-views'
 import { mockDem, mockMapterhorn, serveRanges } from './mapterhorn-mock'
+import { expect, type Page, test } from './test'
+
+test.use({ map: 'real' })
 
 /** A read that failed is said as such, and the words go when the colours arrive (card #245). */
 
@@ -103,8 +105,6 @@ declare global {
     __reread?: string[]
   }
 }
-
-test.describe.configure({ timeout: 90_000 })
 
 test.beforeEach(async ({ page }) => {
   await mockMapterhorn(page)

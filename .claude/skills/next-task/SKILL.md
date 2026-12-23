@@ -16,13 +16,16 @@ run on Sonnet (`model: sonnet`).
    `In Progress` on the board (see "Project board" below).
 3. Ask Alex the card's open product questions in one message before building. Then delegate to
    the `creator` subagent with the card number. Wait for its PR URL.
-4. Wait for CI: `gh pr checks <PR> --watch --fail-fast`. If it fails, send the failure back to the
+4. The PR is a draft. Wait for its short CI: `gh pr checks <PR> --watch --fail-fast`. If it fails, send the failure back to the
    creator once; if it fails again, stop and report.
 5. Review by risk (`CLAUDE.md`): an Opus review for safety copy, slope or avalanche data and
    security; the `reviewer` subagent for other code; no reviewer for docs-only or test-only PRs.
 6. If the review says `Needs changes`, send the blocking findings to the creator once, then run the
    reviewer again. Never loop more than once.
-7. Report to Alex in Catalan: PR link, what changed, review verdict, what to look at before merging.
+7. With the review's fixes in, update the baselines if the UI changed (`update-screenshots`), then
+   `gh pr ready <PR>` and wait for the full run with `gh pr checks <PR> --watch --fail-fast`. To push
+   more fixes, go back to draft first (`gh pr ready <PR> --undo`).
+8. Report to Alex in Catalan: PR link, what changed, review verdict, what to look at before merging.
 
 ## Project board
 
