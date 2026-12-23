@@ -91,6 +91,8 @@ async function drawn(page: Page) {
 }
 
 async function box(locator: Locator) {
+  // MapLibre empties the credit for a moment each time it writes it again.
+  await expect.poll(async () => (await locator.boundingBox()) !== null).toBe(true)
   const b = await locator.boundingBox()
   if (!b) throw new Error('element has no box')
   return b

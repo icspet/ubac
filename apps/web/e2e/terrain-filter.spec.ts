@@ -221,7 +221,8 @@ async function differing(page: Page, a: Buffer, b: Buffer) {
 
 /** Polls until the map looks like `like`, or unlike it. */
 async function expectMap(page: Page, like: Buffer, same: boolean) {
-  const poll = expect.poll(async () => differing(page, await shot(page), like))
+  // One picture of the map can take twelve seconds on a CI runner, which draws it in software.
+  const poll = expect.poll(async () => differing(page, await shot(page), like), { timeout: 60_000 })
   if (same) await poll.toBeLessThan(2000)
   else await poll.toBeGreaterThan(5000)
 }
@@ -245,6 +246,7 @@ test.describe('on the map', () => {
   })
 
   test('paints what matches, repaints with no download and goes when cleared', async ({ page }) => {
+    test.slow()
     await open(page, undefined, STEEP)
     await pickView(page, 'Slope')
     const bare = await shot(page)
