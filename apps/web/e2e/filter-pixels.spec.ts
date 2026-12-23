@@ -1,8 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { expect, type Page, test } from '@playwright/test'
 import { build } from 'vite'
 import { serveRanges } from './mapterhorn-mock'
+import { expect, type Page, test } from './test'
+
+test.use({ map: 'real' })
 
 // Card #156, T004: the GPU paints the pixels the CPU functions of T003 give (FR-002).
 
@@ -46,7 +48,6 @@ function same(results: Results) {
 
 test.beforeEach(({ isMobile }) => {
   test.skip(isMobile, 'the same shader on both')
-  test.setTimeout(180_000)
 })
 
 test('paints real relief as the CPU reads it, at every limit', async ({ page }) => {

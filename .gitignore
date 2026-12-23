@@ -15,3 +15,4 @@ graphify-out/
 # Playwright visual baselines: only the Linux ones (CI) are committed.
 apps/web/e2e/__screenshots__/**/*-win32.png
 apps/web/e2e/__screenshots__/**/*-darwin.png
+apps/web/test-lists/

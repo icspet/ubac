@@ -1,6 +1,8 @@
-import { expect, type Page, test } from '@playwright/test'
 import { pickView, stretchRevealLimit } from './map-views'
 import { mockDem, mockMapterhorn } from './mapterhorn-mock'
+import { expect, type Page, test } from './test'
+
+test.use({ map: 'real' })
 
 /** The colours of a view come all at once (spec 009). */
 
@@ -57,8 +59,6 @@ const painted = (page: Page) =>
   )
 /** The picture of the map that fades over the colours as they come in. */
 const veil = (page: Page) => page.locator('canvas.reveal-fade')
-
-test.describe.configure({ timeout: 90_000 })
 
 test.beforeEach(async ({ page }) => {
   await mockMapterhorn(page)
@@ -217,8 +217,6 @@ const lit = (page: Page) =>
 test.describe('sharper relief on a dense screen', () => {
   // A small window: CI draws without a GPU, and at two pixels per pixel a large one takes minutes.
   test.use({ deviceScaleFactor: 2, viewport: { width: 800, height: 500 } })
-  test.describe.configure({ timeout: 180_000 })
-
   test('takes over once the map is still, except on a phone', async ({ page, isMobile }) => {
     await start(page)
     if (isMobile) return expect(await shadings(page)).toEqual([true, null])

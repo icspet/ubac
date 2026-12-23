@@ -5,4 +5,5 @@ argument-hint: "<PR number>"
 ---
 
 Delegate to the `reviewer` subagent with PR `$ARGUMENTS`. When it finishes, give Alex the verdict
-and the blocking findings in two or three lines, in Catalan, with the PR link.
+and the blocking findings in two or three lines, in Catalan, with the PR link. The PR stays a draft
+until the fixes and the baselines are in; then `gh pr ready` starts the full CI run.

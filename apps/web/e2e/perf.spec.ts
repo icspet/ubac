@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { type CDPSession, expect, type Page, test } from '@playwright/test'
 import { PMTiles, type Source } from 'pmtiles'
+import { type CDPSession, expect, type Page, test } from './test'
+
+test.use({ map: 'real' })
 
 // Time from navigation until MapLibre has loaded the style. Tiles are excluded on purpose:
 // they depend on the network, not on our code.

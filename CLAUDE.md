@@ -10,14 +10,37 @@ design system.
 - `pnpm check` runs lint, types and unit tests. A Stop hook runs it for the `creator` agent and in
   cloud sessions; CI runs it on every PR.
 - `pnpm e2e` runs Playwright (e2e, visual baselines, perf). `pnpm perf:budget` after `pnpm build`.
+  `pnpm e2e:smoke` is what CI runs on a draft PR; `pnpm e2e:timings <folder>` refreshes the times
+  the CI parts are dealt by (see `scripts/e2e-shard.mjs`).
 - Python data scripts: `uvx ruff check --fix . && uvx ruff format .`
 - How to prove a change works in the running app: the `verify` skill.
 - While building, run only the tests for what you changed, then `pnpm check` once before the commit.
   Do not rerun passing tests or benchmark unless the task asks: CI repeats the full suite. For slope
   or avalanche data, safety copy or a bug that is hard to reproduce, check as much as you need.
 
+## CI
+
+The full run ends in under 8 minutes and does not fail for slowness. Keep it that way:
+
+- Open every PR as a draft (`gh pr create --draft`): it gets the short CI. Order: review and its
+  fixes, then baselines, then `gh pr ready` for one full run. Before pushing more fixes, go back to
+  draft (`gh pr ready --undo`).
+  Run `gh pr ready` once the checks of the last push show. If no full run starts, undo and run it
+  again: a draft run never counts for `E2E, visual and perf`.
+- A part that failed for slowness: rerun only that part (`gh run rerun <id> --failed`) and fix the
+  cause in the same card. Do not raise a time limit or drop a check.
+- A new spec chooses its map (`e2e/test.ts`): `light` for controls, texts, focus and control
+  positions, `real` for slope and avalanche data, filter painting, heights, points placed on a
+  tilted map, baselines and timings. A new
+  layout test uses the light map (`@light-map` in a `real` file). No time limits in a spec.
+- CI warns when a part passes 360 s of tests or a test passes 90 s. Deal with it in that PR.
+
 ## Working rules
 
+- One piece of code per behaviour and one named home per value. Fix a problem in the shared
+  component or constant, so that every use gets it. No hard-coded colours, sizes, durations or
+  limits repeated across files. Repeated code found outside the card's scope is listed at the end of
+  the PR, not cleaned up in it.
 - Big blocks first, refinement later. Build the simplest version of a feature that Alex can use,
   merge it and go on to the next block. Fine tuning, extra options and small measurements go to a
   later card. This does not relax the constitution: safety copy, sources, tests and green CI stay.

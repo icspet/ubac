@@ -1,4 +1,6 @@
-import { expect, type Page, test } from '@playwright/test'
+import { expect, type Page, test } from './test'
+
+test.use({ map: 'real' })
 
 interface Box {
   cx: number
@@ -234,7 +236,6 @@ test.describe('view switcher', () => {
   test('marks no view when a flight is stopped half way, and flies when it is picked again', async ({
     page,
   }) => {
-    test.setTimeout(90_000)
     // Flat ground: the flight is what is tested, and it draws far faster without the live terrain.
     await page.route('https://download.mapterhorn.com/planet.pmtiles', (route) => route.abort())
     await page.goto('/')

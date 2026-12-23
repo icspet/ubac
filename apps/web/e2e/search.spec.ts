@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import AxeBuilder from '@axe-core/playwright'
-import { expect, type Page, type Route, test } from '@playwright/test'
+import { expect, type Page, type Route, test } from './test'
+
+test.use({ map: 'light' })
 
 const GEOCODE = '../../../packages/map-engine/src/geocode/fixtures/'
 const fixture = (name: string): string =>
@@ -202,7 +204,6 @@ test.describe('search', () => {
   test('SC-001: "ordino arcalis" flies to Ordino-Arcalís and marks it in the accent colour', async ({
     page,
   }) => {
-    test.setTimeout(90_000)
     await mockPhoton(page)
     await page.goto('/')
     await page.locator('[data-map-ready]').waitFor()

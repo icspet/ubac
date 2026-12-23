@@ -1,8 +1,10 @@
 import { fileURLToPath } from 'node:url'
-import { expect, type Page, test } from '@playwright/test'
 import { isMissingArchive, realErrors } from './known-errors'
 import { pickView } from './map-views'
 import { mockMapterhorn } from './mapterhorn-mock'
+import { expect, type Page, test } from './test'
+
+test.use({ map: 'real' })
 
 declare global {
   interface Window {
@@ -99,9 +101,6 @@ async function jumpAndWaitForTiles(page: Page, center: [number, number], zoom: n
 }
 
 // The legend reads Mapterhorn's coverage and attribution: a fixed answer keeps its size steady.
-// Also for opening the page: on a slow runner that alone can take the default 30 s.
-test.describe.configure({ timeout: 90_000 })
-
 test.beforeEach(async ({ page }) => {
   await mockMapterhorn(page)
 })
@@ -117,7 +116,6 @@ test.describe('slope layer', () => {
   })
 
   test('loads class tiles from /slope-data/ at zoom 10 to 16 without errors', async ({ page }) => {
-    test.setTimeout(120_000)
     const { problems, responses } = watch(page)
     await page.goto('/')
     await page.locator('[data-map-ready]').waitFor()
@@ -138,7 +136,6 @@ test.describe('slope layer', () => {
   })
 
   test('asks for no slope tiles below Zmin', async ({ page }) => {
-    test.setTimeout(90_000)
     const { responses } = watch(page)
     await page.goto('/')
     await page.locator('[data-map-ready]').waitFor()
@@ -162,7 +159,6 @@ test.describe('slope layer', () => {
   })
 
   test('loads the flat tile and a view outside the archives without errors', async ({ page }) => {
-    test.setTimeout(90_000)
     const { problems, responses } = watch(page)
     await page.goto('/')
     await page.locator('[data-map-ready]').waitFor()
@@ -218,8 +214,6 @@ test.describe('coverage message', () => {
   }
 
   test.beforeEach(async ({ page }) => {
-    // As the other slope tests: a cold page load plus terrain can take most of the default 30 s.
-    test.setTimeout(90_000)
     await page.goto('/')
     await page.locator('[data-map-ready]').waitFor()
     await pickView(page, 'Slope')
@@ -297,7 +291,6 @@ test.describe('coverage message', () => {
         }),
     )
     await expect(legend(page)).toHaveScreenshot('coverage-message.png', {
-      timeout: 60_000,
       stylePath: fileURLToPath(new URL('./screenshot.css', import.meta.url)),
     })
   })
