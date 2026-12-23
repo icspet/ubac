@@ -206,6 +206,19 @@ describe('createFilterLayer', () => {
     expect(t.visibility).toEqual(['none'])
   })
 
+  it('forgets losses that are far apart', async () => {
+    const now = vi.spyOn(Date, 'now')
+    const t = setup()
+    for (const minute of [1, 3, 5, 7]) {
+      now.mockReturnValue(minute * 60_000)
+      t.layer.lose()
+      await tick()
+    }
+    expect(t.workers()).toBe(5)
+    expect(t.views.at(-1)?.unavailable).toBeUndefined()
+    now.mockRestore()
+  })
+
   it('takes a new context when it is lost, twice, then gives up', async () => {
     const t = setup()
     const first = t.url()

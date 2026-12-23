@@ -25,8 +25,12 @@ const PAINT_MAX_ZOOM = 17
 const SIZE = 512
 /** Neighbours arrive in bursts: one repaint for those close together. */
 const REPAINT_DELAY_MS = 150
-/** A new context this many times when it is lost, then the filter is given up. */
+/**
+ * A new context this many times when it is lost, then the filter is given up. A phone loses one
+ * now and then when the app is put away, so losses far apart do not add up.
+ */
 const RESTARTS = 2
+const RESTARTS_FORGOTTEN_MS = 60_000
 
 export interface TileInput {
   /** Names the elevation texture. */
@@ -124,6 +128,7 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
   let filter = options.filter
   let revision = 0
   let restarts = 0
+  let lostAt = 0
   let unavailable = false
   let destroyed = false
   let nextId = 0
@@ -196,6 +201,8 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
   }
 
   const restart = () => {
+    if (Date.now() - lostAt > RESTARTS_FORGOTTEN_MS) restarts = 0
+    lostAt = Date.now()
     if (restarts >= RESTARTS) return giveUp()
     restarts += 1
     stop()
@@ -275,6 +282,7 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
           )
         },
       )
+      if (signal.aborted) painted.bitmap.close()
       signal.throwIfAborted()
       record(painted.matched ? 'matched' : 'unmatched', missing)
       // A neighbour may have arrived while this was painted.
