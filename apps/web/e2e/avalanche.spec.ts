@@ -500,6 +500,217 @@ test.describe('avalanche view', () => {
     })
   }
 
+  const TOMORROW = { '2026-12-23.ratings.json': { maxDangerRatings: { 'ES-CT-RF': 4 } } }
+  const dayInput = (page: Page, name: 'Today' | 'Tomorrow') =>
+    legend(page).getByRole('radio', { name })
+  const addLine = async (page: Page) => {
+    await page.locator('input[type=file]').setInputFiles({
+      name: 'line.gpx',
+      mimeType: 'application/gpx+xml',
+      buffer: Buffer.from(GPX),
+    })
+    await expect(page.locator('.track-panel')).toBeVisible()
+  }
+  /** Everything in the legend that can be clicked, once its way in is over. */
+  const clickable = async (page: Page) => {
+    await legend(page).evaluate((box) =>
+      Promise.all(box.getAnimations({ subtree: true }).map((a) => a.finished)),
+    )
+    return Promise.all(
+      [
+        dayInput(page, 'Today'),
+        dayInput(page, 'Tomorrow'),
+        legend(page).getByRole('link', { name: 'Official bulletins' }),
+      ].map((control) => control.boundingBox()),
+    )
+  }
+  const SIZES = [
+    { width: 1440, height: 900 },
+    { width: 1024, height: 768 },
+    { width: 390, height: 844 },
+    { width: 844, height: 390 },
+    { width: 568, height: 320 },
+    // With the panel of a line, the legend has to scroll.
+    { width: 390, height: 844, line: true },
+  ] as { width: number; height: number; line?: boolean }[]
+
+  for (const { width, height, line } of SIZES) {
+    const size = `${width}x${height}${line ? ' with a line' : ''}`
+    test(`no button moves when the day changes in the afternoon at ${size}`, async ({
+      page,
+      isMobile,
+    }) => {
+      test.skip(isMobile !== width < 1000, 'one project per size')
+      await page.setViewportSize({ width, height })
+      await mockBulletin(page, { files: { ...TOMORROW }, now: '2026-12-22T18:30:00+01:00' })
+      await openAvalanche(page)
+      if (line) await addLine(page)
+      const status = legend(page).getByRole('status')
+      await expect(status).toContainText('may have expired. Pick Tomorrow.')
+      await expect(legend(page).locator('.legend__loading')).toHaveText('')
+      const before = await clickable(page)
+      await dayInput(page, 'Tomorrow').check()
+      await expect(status).toHaveText('')
+      expect(await clickable(page)).toEqual(before)
+      await dayInput(page, 'Today').check()
+      await expect(status).toContainText('may have expired')
+      expect(await clickable(page)).toEqual(before)
+    })
+
+    test(`no button moves while the colours load at ${size}`, async ({ page, isMobile }) => {
+      test.skip(isMobile !== width < 1000, 'one project per size')
+      await page.setViewportSize({ width, height })
+      await mockBulletin(page, { files: { ...TOMORROW } })
+      let release = () => {}
+      const gate = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      await page.route(`https://static.avalanche.report/**/${DAY}.ratings.json`, async (route) => {
+        await gate
+        await route.fallback()
+      })
+      await open(page)
+      await pickView(page, 'Avalanche')
+      if (line) await addLine(page)
+      await expect(dayInput(page, 'Tomorrow')).toBeVisible()
+      await expect(legend(page).locator('.legend__loading')).toHaveText('Loading')
+      const before = await clickable(page)
+      release()
+      await expect(legend(page).locator('.legend__loading')).toHaveText('', { timeout: 60_000 })
+      expect(await clickable(page)).toEqual(before)
+      // The longer of the two words.
+      await legend(page)
+        .locator('.legend__loading')
+        .evaluate((word) => {
+          word.textContent = 'Incomplete'
+        })
+      expect(await clickable(page)).toEqual(before)
+    })
+  }
+
+  test('no button moves when the notice appears on an open tab', async ({ page }) => {
+    await mockBulletin(page, { files: { ...TOMORROW } })
+    await openAvalanche(page)
+    await expect(dayInput(page, 'Tomorrow')).toBeVisible()
+    await expect(legend(page).locator('.legend__loading')).toHaveText('', { timeout: 60_000 })
+    const before = await clickable(page)
+    await comeBack(page, '2026-12-22T18:30:00+01:00')
+    await expect(legend(page).getByRole('status')).toContainText('may have expired')
+    expect(await clickable(page)).toEqual(before)
+  })
+
+  test('today and tomorrow are a group, with the highlight under the day picked', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await mockBulletin(page, { files: { ...TOMORROW } })
+    await openAvalanche(page)
+    const group = legend(page).getByRole('group', { name: 'Day' })
+    const highlight = group.locator('.segmented__highlight')
+    const under = async (name: 'Today' | 'Tomorrow') => {
+      const [a, b] = [await highlight.boundingBox(), await dayInput(page, name).boundingBox()]
+      return Math.abs((a?.x ?? 0) - (b?.x ?? 99)) + Math.abs((a?.width ?? 0) - (b?.width ?? 99))
+    }
+    await expect.poll(() => under('Today')).toBeLessThan(1)
+    await dayInput(page, 'Today').focus()
+    await page.keyboard.press('ArrowRight')
+    await expect(dayInput(page, 'Tomorrow')).toBeChecked()
+    // No motion asked for: it is there at once.
+    expect(await under('Tomorrow')).toBeLessThan(1)
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await dayInput(page, 'Today').check()
+    await expect.poll(() => under('Today')).toBeLessThan(1)
+  })
+
+  /** The roses of the card: the sectors each one paints. */
+  const roses = (page: Page) =>
+    card(page)
+      .locator('.rose')
+      .evaluateAll((all) =>
+        all.map((rose) =>
+          [...rose.querySelectorAll('[data-named="true"]')].map((p) =>
+            p.getAttribute('data-aspect'),
+          ),
+        ),
+      )
+
+  test('draws the aspects each problem names, and nothing where none is given', async ({
+    page,
+  }) => {
+    const file = JSON.parse(JSON.stringify(recordedBulletin('ES-CT-L'))) as {
+      bulletins: { avalancheProblems: { aspects?: string[] }[] }[]
+    }
+    const problems = file.bulletins.flatMap((b) => b.avalancheProblems)
+    delete problems[1]?.aspects
+    await mockBulletin(page, { files: { [`${DAY}-ES-CT-L.json`]: file } })
+    await openAvalanche(page)
+    await tapRegion(page, 'ES-CT-L-01')
+    const rows = card(page).locator('.region-card__problems li')
+    await expect(rows).toHaveCount(3)
+    expect(await roses(page)).toEqual([
+      ['N', 'NE', 'E', 'W', 'NW'],
+      ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'],
+    ])
+    await expect(rows.nth(0).locator('.rose path')).toHaveCount(8)
+    await expect(rows.nth(0).locator('.rose text')).toHaveText('N')
+    await expect(rows.nth(0)).toContainText('Aspects: N NE E W NW')
+    await expect(rows.nth(0)).toContainText('Above 2100 m')
+    await expect(rows.nth(1)).toContainText('Aspects not given')
+    await expect(rows.nth(1).locator('.rose')).toHaveCount(0)
+  })
+
+  for (const [name, aspects, drawn] of [
+    ['given', ['N', 'NE'], 1],
+    ['not readable', ['N', 'UP'], 0],
+  ] as const) {
+    test(`the aspects of the whole region, ${name}`, async ({ page }) => {
+      const file = JSON.parse(JSON.stringify(recordedBulletin('FR'))) as {
+        bulletins: { customData: { MeteoFrance: Record<string, unknown> } }[]
+      }
+      for (const b of file.bulletins) {
+        b.customData.MeteoFrance.avalancheProneLocation = { aspects }
+      }
+      await mockBulletin(page, { files: { [`${DAY}-FR.json`]: file } })
+      await openAvalanche(page)
+      await tapRegion(page, 'FR-66')
+      await expect(card(page)).toContainText('Danger by elevation')
+      if (drawn) {
+        await expect(card(page)).toContainText('Prone aspects')
+        await expect(card(page)).toContainText('Aspects: N NE')
+      } else {
+        await expect(card(page)).toContainText(
+          'The prone aspects cannot be read here. Read the official bulletin.',
+        )
+      }
+      await expect(card(page).locator('.rose')).toHaveCount(drawn)
+    })
+  }
+
+  test('writes danger numbers in the brand font and asks for no weight that is not loaded', async ({
+    page,
+  }) => {
+    await mockBulletin(page, { files: { ...TOMORROW }, now: '2026-12-22T18:30:00+01:00' })
+    await openAvalanche(page)
+    await tapRegion(page, 'ES-CT-L-01')
+    await expect(card(page)).toContainText('Valid until')
+    const texts = await page.locator('#root *').evaluateAll((all) =>
+      all
+        .filter((el) => [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim()))
+        .map((el) => {
+          const { fontFamily, fontWeight } = getComputedStyle(el)
+          return { of: el.getAttribute('class') ?? el.tagName, fontFamily, weight: +fontWeight }
+        }),
+    )
+    const loaded = (family: string) => (family.includes('Mono') ? [500] : [400, 700, 800])
+    expect(texts.filter((t) => !loaded(t.fontFamily).includes(t.weight))).toEqual([])
+    const numbers = texts.filter((t) => t.of === 'danger__number')
+    expect(numbers.length).toBeGreaterThan(5)
+    for (const number of numbers) {
+      expect(number.fontFamily).toContain('Atkinson Hyperlegible Next')
+      expect(number.weight).toBe(700)
+    }
+  })
+
   test('matches the visual baselines', async ({ page, isMobile }) => {
     if (isMobile) await page.setViewportSize({ width: 390, height: 844 })
     await mockBulletin(page)
