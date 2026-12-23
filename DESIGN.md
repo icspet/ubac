@@ -76,6 +76,7 @@ panel grows upward (the avalanche legend, #247).
   the map credit's (`apps/web/src/ui/Info.tsx`). It opens over the map or the panel and moves
   nothing. What is missing or unknown, and "Slope is not avalanche danger.", stay on screen.
 - In a legend's title row the loading words go after the "i", so that they never push it along.
+  Where the panel is narrow they take two lines within the row's height; the panel does not grow.
 
 ## Components so far
 
