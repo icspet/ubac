@@ -166,7 +166,9 @@ test.describe('view switcher', () => {
   })
 
   // The browser plays a transform animation off the main thread, so a busy map cannot stall it.
-  test('hands the whole move to the browser as one transform animation', async ({ page }) => {
+  test('hands the whole move to the browser as one transform animation', {
+    tag: '@light-map',
+  }, async ({ page }) => {
     const r = await page.evaluate(() => {
       const highlight = document.querySelector<HTMLElement>('.segmented__highlight') as HTMLElement
       const input = document.querySelector<HTMLInputElement>('.segmented input[value="chamonix"]')
