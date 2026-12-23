@@ -300,8 +300,9 @@ test.describe('on the map', () => {
     await expectMap(page, bare, true)
   })
 
-  test('does not say nothing matches of distant ground', async ({ page }) => {
-    await open(page, undefined, `/#14/${LAT}/${LNG}/0/75`)
+  test('does not say nothing matches of distant ground', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'a phone screen at this pitch may see near ground only')
+    await open(page, undefined, `/#13.3/${LAT}/${LNG}/0/60`)
     await button(page).click()
     await expect(status(page)).toContainText('Distant ground is not filtered', { timeout: 60_000 })
     await expect(status(page)).not.toContainText('Nothing in view')

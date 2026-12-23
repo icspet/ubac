@@ -147,11 +147,14 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
     if (destroyed) return
     let view: FilterView = { unavailable: true }
     if (!unavailable) {
+      // With the terrain, as the map asks for them: without it a tilted view looks near all over.
+      // MapLibre reads `terrain` and does not type it; the tilted e2e test holds it to that.
       const covering = map.coveringTiles({
         tileSize: SIZE,
         maxzoom: PAINT_MAX_ZOOM,
         roundZoom: true,
-      })
+        terrain: map.terrain ?? undefined,
+      } as Parameters<MapLibreMap['coveringTiles']>[0])
       const near = covering
         .map((tile) => tile.canonical)
         .filter((tile) => tile.z >= FILTER_MIN_ZOOM)
