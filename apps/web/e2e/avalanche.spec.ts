@@ -282,6 +282,9 @@ test.describe('avalanche view', () => {
       const wrong: string[] = []
       let frames = 0
       Object.assign(window, { wrong, frames: () => frames })
+      const colour = () => JSON.stringify(map.getPaintProperty('ubac-bulletin-fill', 'fill-color'))
+      // What each day paints, taken as it stands: tomorrow has one region at 4.
+      const today = colour()
       map.on('render', () => {
         if (map.getPaintProperty('ubac-bulletin-fill', 'fill-opacity') === 0) return
         frames++
@@ -289,6 +292,7 @@ test.describe('avalanche view', () => {
         const day = shown.includes('23 Dec') ? '2026-12-23' : '2026-12-22'
         const filter = JSON.stringify(map.getFilter('ubac-bulletin-fill'))
         if (!filter.includes(day)) wrong.push(`${shown}: ${filter.slice(0, 120)}`)
+        if ((colour() === today) !== (day === '2026-12-22')) wrong.push(`${shown}: other colours`)
         // A source still reading would draw the last day's buckets.
         if (!map.isSourceLoaded('ubac-bulletin')) wrong.push(`${shown}: still reading`)
       })
@@ -310,6 +314,111 @@ test.describe('avalanche view', () => {
       })
     await expect.poll(async () => (await seen()).frames).toBeGreaterThan(0)
     expect((await seen()).wrong).toEqual([])
+  })
+
+  /**
+   * Holds back the worker's redraw of the regions, as on a slow phone: until `release`, MapLibre
+   * goes on drawing each tile with what the last day painted in it.
+   */
+  const stallRegionRedraw = (page: Page) =>
+    page.evaluate(() => {
+      type Message = { type: string; data: { source: string } }
+      type Send = (message: Message, ...rest: unknown[]) => Promise<unknown>
+      // Not public in MapLibre: where the page hands a tile to its worker.
+      const { style } = window.__ubacMap as unknown as {
+        style: {
+          tileManagers: Record<string, { _inViewTiles: { getAllTiles: () => { actor: object }[] } }>
+        }
+      }
+      const tile = style.tileManagers['ubac-bulletin']?._inViewTiles.getAllTiles()[0]
+      if (!tile) throw new Error('no region tile is read')
+      const actor = Object.getPrototypeOf(tile.actor) as { sendAsync: Send }
+      const send = actor.sendAsync
+      let release = () => {}
+      const gate = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      actor.sendAsync = function (message, ...rest) {
+        // `RT`: MapLibre's message to read a tile again.
+        if (message.type !== 'RT' || message.data.source !== 'ubac-bulletin') {
+          return send.call(this, message, ...rest)
+        }
+        return gate.then(() => send.call(this, message, ...rest))
+      }
+      Object.assign(window, { release })
+    })
+
+  for (const [name, act] of [
+    [
+      'the map is dragged',
+      async (page: Page) => {
+        await page.mouse.move(200, 250)
+        await page.mouse.down()
+        await page.mouse.move(120, 220, { steps: 5 })
+        await page.mouse.up()
+      },
+    ],
+    // Longer than the 2 s after which a view otherwise shows what it has.
+    ['the redraw takes long', (page: Page) => page.waitForTimeout(3000)],
+  ] as const) {
+    test(`keeps the old day hidden under the new one when ${name}`, async ({ page }) => {
+      await mockBulletin(page, {
+        files: { '2026-12-23.ratings.json': { maxDangerRatings: { 'ES-CT-RF': 4 } } },
+      })
+      await openAvalanche(page)
+      const loading = legend(page).locator('.legend__loading')
+      await expect(loading).toHaveText('', { timeout: 60_000 })
+      await stallRegionRedraw(page)
+      await legend(page).getByRole('radio', { name: 'Tomorrow' }).check()
+      await act(page)
+      const opacity = await page.evaluate(() =>
+        window.__ubacMap?.getPaintProperty('ubac-bulletin-fill', 'fill-opacity'),
+      )
+      expect(opacity).toBe(0)
+      await expect(loading).toHaveText('Loading')
+      await page.evaluate(() => (window as unknown as { release: () => void }).release())
+      await expect(loading).toHaveText('', { timeout: 60_000 })
+      await expect.poll(async () => (await drawnAt(page, 'ES-CT-RF')).colour).toBe(SCALE[4])
+    })
+  }
+
+  // Leaving the view on tomorrow leaves tomorrow's colours in the tiles, and it comes back on today.
+  test('keeps the day it left hidden when the view comes back', async ({ page }) => {
+    await mockBulletin(page, {
+      files: { '2026-12-23.ratings.json': { maxDangerRatings: { 'ES-CT-RF': 4 } } },
+    })
+    await openAvalanche(page)
+    const loading = legend(page).locator('.legend__loading')
+    await expect(loading).toHaveText('', { timeout: 60_000 })
+    const today = (await drawnAt(page, 'ES-CT-RF')).colour as string
+    await legend(page).getByRole('radio', { name: 'Tomorrow' }).check()
+    await expect.poll(async () => (await drawnAt(page, 'ES-CT-RF')).colour).toBe(SCALE[4])
+    await expect(loading).toHaveText('', { timeout: 60_000 })
+    await stallRegionRedraw(page)
+    await pickView(page, 'Relief')
+    // The ratings are asked for again, and are slow this time.
+    let answer = () => {}
+    const gate = new Promise<void>((resolve) => {
+      answer = resolve
+    })
+    await page.route(`https://static.avalanche.report/**/${DAY}.ratings.json`, async (route) => {
+      await gate
+      await route.fallback()
+    })
+    await pickView(page, 'Avalanche')
+    await page.mouse.move(200, 250)
+    await page.mouse.down()
+    await page.mouse.move(120, 220, { steps: 5 })
+    await page.mouse.up()
+    const opacity = await page.evaluate(() =>
+      window.__ubacMap?.getPaintProperty('ubac-bulletin-fill', 'fill-opacity'),
+    )
+    expect(opacity).toBe(0)
+    await expect(loading).toHaveText('Loading')
+    answer()
+    await page.evaluate(() => (window as unknown as { release: () => void }).release())
+    await expect(loading).toHaveText('', { timeout: 60_000 })
+    await expect.poll(async () => (await drawnAt(page, 'ES-CT-RF')).colour).toBe(today)
   })
 
   test('a tap says what the bulletin of the region says', async ({ page }) => {

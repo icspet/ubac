@@ -121,6 +121,11 @@ export function createReveal(map: RevealMap, options: RevealOptions) {
   /** The opacity each held layer had, to put it back. */
   const before = new Map<string, unknown>()
   let held = false
+  /**
+   * What the colours show has changed and the source has not read it yet: its tiles still draw the
+   * old colours, which neither a hand nor the limit may bring back.
+   */
+  let stale = false
   /** A frame has been drawn since the hold, so the map has asked for the tiles of this view. */
   let drawn = false
   let waiting = false
@@ -195,10 +200,15 @@ export function createReveal(map: RevealMap, options: RevealOptions) {
 
   const arm = () => {
     disarm()
-    timer = setTimeout(open, limitMs)
+    timer = setTimeout(() => {
+      // Held on: `check` opens once the source has read the change.
+      if (!stale) open()
+    }, limitMs)
   }
 
   const check = () => {
+    // A tile that fails counts as read: it draws nothing, and is said to be missing.
+    if (stale && there()) stale = false
     if (held) hide()
     if (held && there() && !map.isMoving()) open()
     else report()
@@ -245,6 +255,7 @@ export function createReveal(map: RevealMap, options: RevealOptions) {
       (event) => {
         // A hand on the map hides nothing, and shows what was held.
         if ('originalEvent' in event && event.originalEvent) {
+          if (stale) return
           if (held) open()
           // The picture of a fade does not move with the map.
           endFade()
@@ -281,8 +292,12 @@ export function createReveal(map: RevealMap, options: RevealOptions) {
   for (const [type, listener] of listeners) map.on(type, listener)
 
   return {
-    /** Also asks again for what failed: the view has just been picked. */
-    hold() {
+    /**
+     * Also asks again for what failed: the view has just been picked. `changed`: the colours show
+     * something else now, so those on the map must not be seen again.
+     */
+    hold(changed = false) {
+      stale ||= changed
       retry()
       hold()
     },

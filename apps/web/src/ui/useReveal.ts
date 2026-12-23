@@ -17,7 +17,8 @@ import { useEffect, useRef, useState } from 'react'
  * (spec 009). Says whether all of them are on the map, which the legend passes on: ground not
  * painted must not be read as ground with nothing to paint.
  * `prefetch`: what to read while a flight is on its way. `waiting`: something else is missing.
- * `painted`: names what the colours show, when that can change under the same view.
+ * `painted`: names what the colours show, when that can change under the same view. The old colours
+ * then stay hidden until the source has read the change, whatever the hand or the time limit do.
  */
 export function useReveal(
   map: MapLibreMap | null,
@@ -29,6 +30,8 @@ export function useReveal(
   // Read when the reveal is made, which may be after `waiting` was set.
   const missing = useRef(waiting)
   missing.current = waiting
+  // The tiles of such a view may hold what it showed before it was left.
+  const changes = useRef(painted !== undefined)
 
   useEffect(() => {
     if (!map) return
@@ -51,7 +54,7 @@ export function useReveal(
       },
     })
     reveal.current = current
-    current.hold()
+    current.hold(changes.current)
     current.wait(missing.current)
     window.addEventListener('online', current.retry)
     return () => {
@@ -67,7 +70,7 @@ export function useReveal(
   useEffect(() => {
     if (last.current === painted) return
     last.current = painted
-    reveal.current?.hold()
+    reveal.current?.hold(true)
   }, [painted])
 
   useEffect(() => reveal.current?.wait(waiting), [waiting])

@@ -148,12 +148,16 @@ test.describe('view switcher', () => {
       radio('Chamonix').click()
       const before = read(3, 4)
       radio('Europe').click()
+      // The new move starts from now: one that started in the past would be seen finished.
+      const started = Number(highlight.getAnimations()[0]?.currentTime ?? -1)
       const after = read(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12)
-      return { before, after }
+      return { before, after, started }
     })
     const [a = 0, b = 0] = r.before
     const speed = b - a
     expect(speed).toBeGreaterThan(0)
+    expect(r.started).toBeGreaterThanOrEqual(0)
+    expect(r.started).toBeLessThan(1000 / 60)
     // The new move starts where the old one was.
     expect(r.after[0]).toBeCloseTo(b, 0)
     const deltas = r.after.slice(1).map((x, i) => x - (r.after[i] as number))
