@@ -94,7 +94,7 @@ async function drawn(page: Page) {
 
 async function box(locator: Locator) {
   // MapLibre empties the credit for a moment each time it writes it again.
-  let b: Awaited<ReturnType<Locator['boundingBox']>> = null
+  let b = null as Awaited<ReturnType<Locator['boundingBox']>>
   await expect
     .poll(async () => {
       b = await locator.boundingBox()
