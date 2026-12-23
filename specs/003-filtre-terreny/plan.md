@@ -27,8 +27,12 @@ i les zones planes (#174).
 3. **Orientació.** Surt del gradient de la mateixa finestra de Horn que el pendent, cap avall. Per sota
    de 5° no hi ha orientació.
 4. **Veïns.** No es baixen: es fan servir els que hi ha a la memòria, i la tessel·la es torna a pintar
-   quan n'arriba un. Sense això la vora d'1 px és equivocada. Amb #170, els graus del filtre han de ser
-   els interpolats de la spec 005.
+   quan n'arriba un. Sense això la vora d'1 px és equivocada. Passat el zoom 13 es pinta cada tessel·la amb la
+   seva finestra del relleu z13, per mantenir l'amplada de la trama. En un mòbil girat i estret
+   (720 x 500 o menys) no hi ha lloc per als dos panells. Mentre es dibuixa, el filtre queda en suspens
+   (ni trama ni fila, el valor es guarda). Amb una línia acabada o un GPX, el panell de la línia s'amaga i
+   el filtre plegat diu l'avís de la línia al costat de la seva nota. Amb #170, els graus del filtre han de
+   ser els interpolats de la spec 005.
 5. **Altitud.** Surt del mateix relleu z13.
 6. **Dibuix.** Una capa pròpia per sobre del pendent i per sota dels noms, amb un vel semitransparent i una vora. L'Alex vol opacs els colors del pendent; el vel ha de deixar-los llegir (FR-005).
 7. **Estat i enllaç.** Un objecte pur amb una sola funció per escriure'l i llegir-lo, a `localStorage` i a l'enllaç. El format es posa d'acord amb #155. Un valor dolent vol dir cap filtre.

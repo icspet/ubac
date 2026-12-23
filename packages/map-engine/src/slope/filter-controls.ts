@@ -1,0 +1,127 @@
+import { ASPECTS, type Aspect } from '../bulletin/read'
+import { SLOPE_BASE_ZOOM } from './class-source'
+import { aspectSector, type TerrainFilter } from './filter'
+
+/** Below this zoom the filter is not painted (spec 003, decision 4). */
+export const FILTER_MIN_ZOOM = SLOPE_BASE_ZOOM
+
+/** The fixed slope limits of spec 003, decision 2. */
+const SLOPE_LIMITS = [5, 20, 25, 30, 35, 40, 45, 50] as const
+/** The top of the maximum is open: one step above 45 keeps everything steeper. */
+const SLOPE_CHOICES = {
+  slopeMin: [undefined, ...SLOPE_LIMITS],
+  slopeMax: [...SLOPE_LIMITS.slice(0, -1), undefined],
+}
+
+const ELEVATION = { step: 100, lowest: 100, highest: 4800 }
+/** Where the first press lands, so that nobody taps up from sea level. */
+const ELEVATION_START = { elevationMin: 2000, elevationMax: 3000 }
+
+export type FilterLimit = 'slopeMin' | 'slopeMax' | 'elevationMin' | 'elevationMax'
+
+/** The filter with one limit moved one step, or null where it cannot move that way. */
+export function stepFilter(
+  filter: TerrainFilter,
+  limit: FilterLimit,
+  by: 1 | -1,
+): TerrainFilter | null {
+  const now = filter[limit]
+  let next: number | undefined
+  if (limit === 'slopeMin' || limit === 'slopeMax') {
+    const choices: readonly (number | undefined)[] = SLOPE_CHOICES[limit]
+    const at = choices.indexOf(now) + by
+    if (at < 0 || at >= choices.length) return null
+    next = choices[at]
+  } else {
+    if (now === undefined) {
+      next = ELEVATION_START[limit]
+      const { elevationMin, elevationMax } = filter
+      if (limit === 'elevationMin' && elevationMax !== undefined) {
+        next = Math.min(next, elevationMax - ELEVATION.step)
+      }
+      if (limit === 'elevationMax' && elevationMin !== undefined) {
+        next = Math.max(next, elevationMin + ELEVATION.step)
+      }
+    } else next = now + by * ELEVATION.step
+    if (next < ELEVATION.lowest || next > ELEVATION.highest) next = undefined
+  }
+  const moved = { ...filter, [limit]: next }
+  const [low, high] = limit.startsWith('slope')
+    ? [moved.slopeMin, moved.slopeMax]
+    : [moved.elevationMin, moved.elevationMax]
+  return low !== undefined && high !== undefined && low >= high ? null : moved
+}
+
+export function toggleSector(filter: TerrainFilter, sector: Aspect): TerrainFilter {
+  const sectors = ASPECTS.filter((a) => (a === sector) !== filter.sectors.includes(a))
+  return { ...filter, sectors }
+}
+
+export function slopeText({ slopeMin, slopeMax }: TerrainFilter): string {
+  if (slopeMin === undefined) return slopeMax === undefined ? 'any slope' : `under ${slopeMax}°`
+  return slopeMax === undefined ? `${slopeMin}° and over` : `${slopeMin}–${slopeMax}°`
+}
+
+export function elevationText({ elevationMin, elevationMax }: TerrainFilter): string {
+  if (elevationMin === undefined) {
+    return elevationMax === undefined ? 'any elevation' : `under ${elevationMax} m`
+  }
+  return elevationMax === undefined ? `from ${elevationMin} m` : `${elevationMin}–${elevationMax} m`
+}
+
+/** "NE 45°": the sector the filter puts the bearing in, and the bearing. */
+export function formatAspect(degrees: number): string {
+  const sector = aspectSector(degrees)
+  return sector === null ? 'None' : `${sector} ${Math.round(degrees) % 360}°`
+}
+
+/** How many tiles of the view are in each state. A tile is counted once. */
+export interface FilterTiles {
+  loading: number
+  noData: number
+  failed: number
+  /** Painted, with at least one pixel that matches. */
+  matched: number
+  /** Painted, with none. */
+  unmatched: number
+}
+
+/** The view as the painted layer knows it. */
+export interface FilterView {
+  tiles?: FilterTiles | undefined
+  /** Part of the view is too far to be painted: a tilted view. */
+  distant?: boolean
+  /** Nothing can be painted here: no WebGL2, or its context keeps being lost. */
+  unavailable?: boolean
+  /** With `unavailable`: the code did not arrive, which is the network and not the device. */
+  notLoaded?: boolean
+}
+
+/** What the panel says about the view. Nothing without counts: no state is made up. */
+export function filterStatus(view: FilterView, zoomedOut: boolean): string[] {
+  const { tiles, distant, unavailable } = view
+  if (unavailable) {
+    return [
+      view.notLoaded
+        ? 'The filter could not be loaded'
+        : 'The filter cannot be shown on this device',
+    ]
+  }
+  if (zoomedOut) return ['Zoom in to see the filter']
+  if (!tiles) return []
+  const { loading, noData, failed, matched, unmatched } = tiles
+  if (loading > 0) return ['Loading']
+  const said: string[] = []
+  if (failed > 0) said.push('Part of the filter could not load')
+  if (noData > 0) {
+    const all = failed + matched + unmatched === 0
+    said.push(all ? 'No slope data here yet' : 'No slope data for part of the view')
+  }
+  // With a tile that failed, what matches there is not known.
+  if (failed === 0 && matched === 0 && unmatched > 0) {
+    // Ground that is not painted may match: nothing is said of it.
+    said.push(`Nothing ${distant ? 'nearby' : 'in view'} matches this filter`)
+  }
+  if (distant) said.push('Distant ground is not filtered')
+  return said
+}

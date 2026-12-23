@@ -12,6 +12,7 @@ import {
 } from '@ubac/map-engine/track'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { FILTER_NOTE, LINE_WARNING } from '../ui/filterNote'
 import { Info } from '../ui/Info'
 import { holdHash } from './holdHash'
 import { LineFigures } from './LineFigures'
@@ -21,6 +22,8 @@ import type { OpenedTrack } from './trackCode'
 import { useLineProfile } from './useLineProfile'
 
 interface Props {
+  /** A terrain filter is set: on a phone its note is said here, where its panel has no room. */
+  filtered?: boolean | undefined
   map: MapLibreMap | null
   track: OpenedTrack
   onRemove: () => void
@@ -67,7 +70,7 @@ function measureInset(panel: DOMRect, width: number, height: number): Inset {
   }
 }
 
-export function TrackPanel({ map, track, onRemove, onFail, drawn }: Props) {
+export function TrackPanel({ map, track, onRemove, onFail, drawn, filtered }: Props) {
   const isDrawn = drawn !== undefined
   // A file's line never changes while its panel is up; a drawn one does, and is never framed.
   const file = useRef(track)
@@ -270,7 +273,8 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn }: Props) {
             ? 'A sketch, not checked on the ground.'
             : 'A recorded track says where someone went, not that it can be skied today.'}
         </span>{' '}
-        <span>Terrain above and beside the line can avalanche too.</span>
+        <span>{LINE_WARNING}</span>
+        {filtered && <span className="track-panel__filter"> {FILTER_NOTE}</span>}
       </p>
     </section>
   )

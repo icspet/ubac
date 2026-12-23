@@ -22,7 +22,9 @@ export function formatReadingElevation(metres: number): string {
 }
 
 /** The sentence a screen reader hears when a point is pinned. */
-export function readoutAnnouncement(reading: PointReading | undefined): string {
+export function readoutAnnouncement(
+  reading: Pick<PointReading, 'elevation' | 'slope'> | undefined,
+): string {
   if (!reading) return 'No data for this point.'
   return `Elevation ${formatReadingElevation(reading.elevation)}. Slope ${formatSlope(reading.slope)}°.`
 }

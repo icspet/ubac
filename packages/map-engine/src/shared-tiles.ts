@@ -9,6 +9,13 @@ export interface TileResponse {
 
 export type TileLoader = (url: string, signal: AbortSignal) => Promise<TileResponse>
 
+export type SharedTiles = TileLoader & {
+  /** A copy of a tile that is kept, or undefined. Never reads. */
+  peek: (url: string) => TileResponse | undefined
+  /** Called each time a tile is read and kept. Returns a function that unsubscribes. */
+  onKeep: (listener: () => void) => () => void
+}
+
 interface Pending {
   promise: Promise<TileResponse>
   abort: AbortController
@@ -35,11 +42,12 @@ function untilAborted<T>(promise: Promise<T>, signal: AbortSignal, onAbort: () =
  * source that asks later. The read stops only when every request for it is aborted. A failed read
  * is not kept.
  */
-export function shareTiles(load: TileLoader, maxBytes: number): TileLoader {
+export function shareTiles(load: TileLoader, maxBytes: number): SharedTiles {
   const pending = new Map<string, Pending>()
   // A Map keeps insertion order, so the first entry is the one used longest ago.
   const kept = new Map<string, TileResponse>()
   let bytes = 0
+  const listeners = new Set<() => void>()
 
   const keep = (url: string, tile: TileResponse) => {
     kept.set(url, tile)
@@ -49,6 +57,7 @@ export function shareTiles(load: TileLoader, maxBytes: number): TileLoader {
       kept.delete(oldest)
       bytes -= data?.byteLength ?? 0
     }
+    for (const listener of listeners) listener()
   }
 
   /** A copy: MapLibre may transfer the buffer to a worker, which empties the one it was given. */
@@ -76,7 +85,7 @@ export function shareTiles(load: TileLoader, maxBytes: number): TileLoader {
     return entry
   }
 
-  return async (url, signal) => {
+  const read: TileLoader = async (url, signal) => {
     signal.throwIfAborted()
     const hit = kept.get(url)
     if (hit) {
@@ -94,4 +103,16 @@ export function shareTiles(load: TileLoader, maxBytes: number): TileLoader {
     })
     return copy(tile)
   }
+  return Object.assign(read, {
+    peek: (url: string) => {
+      const hit = kept.get(url)
+      return hit && copy(hit)
+    },
+    onKeep: (listener: () => void) => {
+      listeners.add(listener)
+      return () => {
+        listeners.delete(listener)
+      }
+    },
+  })
 }

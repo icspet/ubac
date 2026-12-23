@@ -135,6 +135,7 @@ describe('readPixel', () => {
     expect(readPixel(grid(new Float32Array(25).fill(1200), 5), {}, 2, 2, 10)).toEqual({
       elevation: 1200,
       slope: 0,
+      aspect: Number.NaN,
     })
   })
 

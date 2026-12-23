@@ -1,5 +1,6 @@
 import {
   browserPointReader,
+  formatAspect,
   formatReadingElevation,
   formatSlope,
   type PointReading,
@@ -184,7 +185,8 @@ export function PointReadout({ map }: Props) {
   }, [shown])
 
   // One region that is always in the page, so a screen reader hears its text change.
-  const announcement = shown?.target.pinned ? readoutAnnouncement(shown.reading) : ''
+  const facing = shown?.reading ? ` Aspect ${formatAspect(shown.reading.aspect)}.` : ''
+  const announcement = shown?.target.pinned ? readoutAnnouncement(shown.reading) + facing : ''
   const live = (
     <div className="visually-hidden" role="status" data-readout-status>
       {announcement}
@@ -214,6 +216,10 @@ export function PointReadout({ map }: Props) {
                 <div>
                   <dt>Slope</dt>
                   <dd>{formatSlope(reading.slope)}°</dd>
+                </div>
+                <div>
+                  <dt>Aspect</dt>
+                  <dd>{formatAspect(reading.aspect)}</dd>
                 </div>
               </dl>
             ) : (

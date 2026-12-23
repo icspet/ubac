@@ -211,3 +211,27 @@ tram de pendent, orientació ni marcats a les 6 tessel·les. Sense els veïns, l
 són les mateixes que a l'ordinador (2.954, 1.578 i 269 píxels).
 
 No prova un mòbil més senzill, el relleu en fred, la vista inclinada, la bateria ni la memòria.
+
+## T004: la capa pintada (2026-12-23)
+
+Build de producció, Chromium amb la GPU d'aquest ordinador (AMD Radeon 780M), dades reals, Aneto,
+vista plana. Mòbil simulat de 390 x 844 i DPR 3, amb la mateixa GPU: no és cap mesura d'un telèfon.
+
+| Vista i zoom | Activar fins a l'última tessel·la | Canviar el filtre | Relleu baixat en activar |
+| --- | --- | --- | --- |
+| 1440, 13,3 | 238 ms | 38 ms | 0 |
+| 1440, 15,2 | 108 ms | 40 ms | 0 |
+| 1440, 16,5 | 181 ms | 78 ms | 0 |
+| 390, 13,3 | 88 ms | 20 ms | 0 |
+| 390, 15,2 | 89 ms | 21 ms | 0 |
+| 390, 16,5 | 211 ms | 31 ms | 1 petició, 153 KB |
+
+Una passada per cas. Passat el zoom 13 el filtre necessita el relleu z13: quan el mapa no el té a la
+memòria, el baixa (una tessel·la, uns 150 KB, al cas mesurat).
+
+**SC-001**: 200 punts a 20 llocs dels Pirineus i els Alps, 3 filtres. El píxel pintat i la lectura
+del punt coincideixen en les 600 comparacions (103 marcades, 25 a menys de 0,5° d'un límit), amb els
+quatre veïns carregats. **SC-005**: canviar el filtre no fa cap petició (e2e).
+
+No mesurat: SC-003 en un iPhone 13 amb la capa real (el prototip hi donava 43 ms) i SC-004.
+

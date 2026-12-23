@@ -8,12 +8,16 @@ import { Brand } from './ui/Brand'
 import { Compass } from './ui/Compass'
 import { DRAW_ID, DrawButton } from './ui/DrawButton'
 import { ElevationLegend } from './ui/ElevationLegend'
+import { filterHook } from './ui/filterHook'
 import { MapViewPicker } from './ui/MapViewPicker'
 import { OPEN_TRACK_ID, OpenTrack, type TrackCode } from './ui/OpenTrack'
 import { PointReadout } from './ui/PointReadout'
 import { ReliefLegend } from './ui/ReliefLegend'
 import { SearchBox } from './ui/SearchBox'
 import { SlopeLegend } from './ui/SlopeLegend'
+import { FilterButton, TerrainFilterPanel, useTerrainFilter } from './ui/TerrainFilter'
+import { useFilterLayer } from './ui/useFilterLayer'
+import { useMedia } from './ui/useMedia'
 import { useViewAt } from './ui/useViewAt'
 import { ViewSwitcher } from './ui/ViewSwitcher'
 import { loadMapView, saveMapView } from './ui/viewState'
@@ -62,6 +66,15 @@ export function App() {
 
   useEffect(() => saveMapView(mapView), [mapView])
 
+  // Kept across views. Not offered over the danger colours: slope figures next to a danger level
+  // would read as one forecast (spec 007, FR-001).
+  const filter = useTerrainFilter()
+  // Held sideways and narrow, the drawing panel needs the room of the filter, its note and its
+  // hatch: the filter is put aside until the drawing ends.
+  const cramped = useMedia('(max-width: 720px) and (max-height: 500px)')
+  const filtering = mapView !== 'avalanche' && !(drawing && cramped)
+  const painted = useFilterLayer(map, filtering ? filter.filter : null)
+
   const Legend = legends[mapView]
 
   const removeLine = useCallback((from: string) => {
@@ -107,9 +120,20 @@ export function App() {
           drawn={line?.kind === 'drawn'}
           hasDrawnLine={hasDrawnLine}
         />
+        {filtering && <FilterButton state={filter} />}
         <SearchBox map={map} />
       </header>
       <Compass map={map} />
+      {filtering && (
+        <TerrainFilterPanel
+          state={filter}
+          map={map}
+          view={
+            filterHook ? { tiles: filterHook.tiles, distant: filterHook.distant === true } : painted
+          }
+          line={line !== null}
+        />
+      )}
       <Legend map={map} drawing={drawing} />
       {line?.kind === 'file' && (
         <line.code.TrackPanel
@@ -118,6 +142,7 @@ export function App() {
           track={line.track}
           onRemove={() => removeLine(OPEN_TRACK_ID)}
           onFail={fail}
+          filtered={filtering && filter.filter !== null}
         />
       )}
       {line?.kind === 'drawn' && (
@@ -128,6 +153,7 @@ export function App() {
           onDone={stopDrawing}
           onRemove={removeDrawn}
           onCount={countDrawn}
+          filtered={filtering && filter.filter !== null}
         />
       )}
       <footer className="chrome chrome--bottom">

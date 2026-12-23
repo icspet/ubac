@@ -190,7 +190,7 @@ test.describe('point readout', () => {
     // One persistent live region receives the text.
     const live = page.locator('[data-readout-status]')
     await expect(live).toHaveAttribute('role', 'status')
-    await expect(live).toHaveText(/^Elevation \d+ m\. Slope \d+\.\d°\.$/)
+    await expect(live).toHaveText(/^Elevation \d+ m\. Slope \d+\.\d°\. Aspect [^.]+\.$/)
 
     // Escape closes it, clears the announcement and hands focus back to the map.
     await page.keyboard.press('Escape')

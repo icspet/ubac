@@ -14,10 +14,18 @@ import type { Destination } from './reveal/reveal'
 import { shareTiles, type TileLoader } from './shared-tiles'
 import { decodeImage, encodePng } from './slope/browser-image'
 import { type ClassSource, createClassSource } from './slope/class-source'
+import type { TileId } from './slope/core'
 import { type CoverageChecker, createCoverageChecker, type ViewCoverage } from './slope/coverage'
-import { createDemSource, type DemArchive, regionalArchiveUrl } from './slope/dem-source'
+import {
+  createDemSource,
+  type DemArchive,
+  type DemData,
+  overscaleWindow,
+  regionalArchiveUrl,
+  regionOf,
+} from './slope/dem-source'
 import { type Risc, recolourClassTile } from './slope/palette'
-import { createPointReader } from './slope/point'
+import { createPointReader, READOUT_ZOOM } from './slope/point'
 import { MAPTERHORN_BASE } from './sources'
 
 let registered = false
@@ -240,5 +248,36 @@ export function browserPointReader(): ReturnType<typeof createPointReader> {
   return (...point) => {
     read ??= createPointReader({ dem: demSource(), decodeImage })
     return read(...point)
+  }
+}
+
+/** What is in memory of the z13 elevation of a tile, read nothing. */
+function peekDem(tile: TileId): DemData | undefined {
+  const bytes = (url: string, { z, x, y }: TileId) => demReads.peek(`${url} ${z} ${x} ${y}`)
+  const region = regionOf(tile)
+  const regional = bytes(regionalArchiveUrl(region.x, region.y, demBase), tile)
+  if (regional?.data) {
+    return { source: 'regional', dataZoom: tile.z, data: regional.data.buffer as ArrayBuffer }
+  }
+  // Only where there is no fine data does the planet stand in, as for `getDemData`.
+  if (!regional && !demSource().regionalAbsent(tile)) return undefined
+  const window = overscaleWindow(tile)
+  const parent = bytes(planetUrl(), window.parent)?.data?.buffer as ArrayBuffer | undefined
+  return parent && { source: 'planet-overscaled', dataZoom: window.parent.z, parent, window }
+}
+
+/**
+ * What the terrain filter layer reads (`layers/filter-layer.ts`): the z13 elevation the map and
+ * the readout read, and the coverage of the slope archives.
+ */
+export function filterData() {
+  return {
+    getDem: (tile: TileId, signal: AbortSignal) => demSource().getDemData(tile, signal),
+    peekDem,
+    onDemRead: demReads.onKeep,
+    coverage: async (tile: TileId, signal: AbortSignal) => {
+      if (!classSource) throw new Error('registerProtocols has not run')
+      return classSource.hasClassTile({ ...tile, z: READOUT_ZOOM }, signal)
+    },
   }
 }

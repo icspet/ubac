@@ -206,7 +206,11 @@ test.describe('line profile', () => {
       const status = page.locator('[data-readout-status]')
       const match = /elevation (\d+ m), terrain slope (\d+\.\d°)/.exec(text)
       if (!match) throw new Error(`no reading in "${text}"`)
-      await expect(status).toHaveText(`Elevation ${match[1]}. Slope ${match[2]}.`)
+      await expect(status).toHaveText(
+        new RegExp(
+          `^Elevation ${match[1]}\\. Slope ${match[2]?.replace('.', '\\.')}\\. Aspect [^.]+\\.$`,
+        ),
+      )
       checked++
     }
     expect(checked).toBe(50)

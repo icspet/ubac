@@ -28,9 +28,10 @@ export interface ViewSourceState {
 /**
  * Source and resolution of the elevation data at the view centre (T016, FR-011), read after the
  * map settles, and its credit in the map attribution while the hook is mounted. The read is
- * skipped below Zmin, where the layer is hidden.
+ * skipped below Zmin, where the layer is hidden. `credit: false` leaves the attribution to whoever
+ * else reads the source: taking it back on unmount would take theirs too.
  */
-export function useViewSource(map: MapLibreMap | null): ViewSourceState {
+export function useViewSource(map: MapLibreMap | null, { credit = true } = {}): ViewSourceState {
   const [state, setState] = useState<ViewSourceState>({ source: undefined, reduced: false })
 
   useEffect(() => {
@@ -83,15 +84,15 @@ export function useViewSource(map: MapLibreMap | null): ViewSourceState {
 
   const { source } = state
   useEffect(() => {
-    if (!map) return
+    if (!map || !credit) return
     setViewCredit(map, source?.status === 'known' ? creditHtml(source) : undefined)
-  }, [map, source])
+  }, [map, source, credit])
 
   // Back to the generic attribution when the legend goes away.
   useEffect(() => {
-    if (!map) return
+    if (!map || !credit) return
     return () => setViewCredit(map)
-  }, [map])
+  }, [map, credit])
 
   return state
 }

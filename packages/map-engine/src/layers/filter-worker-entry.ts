@@ -1,0 +1,63 @@
+/** The terrain filter worker: elevation bytes in, painted tiles out. See `filter-layer.ts`. */
+import { decodeImage } from '../slope/browser-image'
+import { createFilterPainter } from '../slope/filter-painter'
+import { overscaleTerrarium } from '../slope/overscale'
+import type { FilterReply, FilterRequest, TileInput } from './filter-layer'
+
+const SIZE = 512
+const port = self as unknown as {
+  onmessage: (event: MessageEvent<FilterRequest>) => void
+  postMessage: (reply: FilterReply, transfer?: Transferable[]) => void
+}
+
+const canvas = new OffscreenCanvas(SIZE, SIZE)
+let painter: ReturnType<typeof createFilterPainter> | undefined
+canvas.addEventListener('webglcontextlost', () => port.postMessage({ type: 'lost' }))
+
+async function upload(tiles: ReturnType<typeof createFilterPainter>, tile: TileInput) {
+  if (tiles.has(tile.key)) return
+  if (tile.window) {
+    const parent = await decodeImage(tile.data)
+    tiles.upload(tile.key, { data: overscaleTerrarium(parent, tile.window), size: SIZE })
+    return
+  }
+  const bitmap = await createImageBitmap(new Blob([tile.data]), {
+    colorSpaceConversion: 'none',
+    premultiplyAlpha: 'none',
+  })
+  tiles.upload(tile.key, bitmap)
+  bitmap.close()
+}
+
+port.onmessage = async ({ data: request }) => {
+  if (request.type === 'lose') {
+    canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext()
+    return
+  }
+  const { id } = request
+  try {
+    try {
+      painter ??= createFilterPainter(canvas)
+    } catch (error) {
+      console.warn(error)
+      port.postMessage({ type: 'unsupported' })
+      return
+    }
+    // The painter drops the textures used longest ago, so these stay until they are painted.
+    for (const tile of [request.centre, ...request.sides]) if (tile) await upload(painter, tile)
+    const { bitmap, matched } = await painter.paint({
+      centre: request.centre.key,
+      sides: request.sides.map((side) => side?.key),
+      uniforms: request.uniforms,
+      corner: request.corner,
+      scale: request.scale,
+    })
+    port.postMessage({ type: 'painted', id, bitmap, matched }, [bitmap])
+  } catch (error) {
+    port.postMessage({
+      type: 'failed',
+      id,
+      error: error instanceof Error ? error.message : String(error),
+    })
+  }
+}

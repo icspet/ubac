@@ -1,4 +1,5 @@
 export * from './bulletin'
+export { ASPECTS, type Aspect } from './bulletin/read'
 export {
   type CameraState,
   type CameraTarget,
@@ -24,6 +25,7 @@ export { ELEVATION_BANDS, ELEVATION_LAYER } from './layers/elevation-layer'
 export { SLOPE_LAYER, SLOPE_SOURCE } from './layers/slope-layer'
 export {
   browserPointReader,
+  filterData,
   openRelief,
   type ProtocolOptions,
   prefetchColours,
@@ -52,6 +54,19 @@ export {
   type SlopeCoverage,
 } from './slope/class-source'
 export { type ViewCoverage, viewSamplePoints } from './slope/coverage'
+export { DEFAULT_TERRAIN_FILTER, type TerrainFilter } from './slope/filter'
+export {
+  elevationText,
+  FILTER_MIN_ZOOM,
+  type FilterLimit,
+  type FilterTiles,
+  type FilterView,
+  filterStatus,
+  formatAspect,
+  slopeText,
+  stepFilter,
+  toggleSector,
+} from './slope/filter-controls'
 export type { Risc } from './slope/palette'
 export {
   createPointReader,

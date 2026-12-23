@@ -1,7 +1,7 @@
 import { SLOPE_BASE_ZOOM } from './class-source'
 import { type DecodedImage, neighbourTile, type TileId, tileCentreLatitude } from './core'
 import { type DemData, type OverscaleWindow, overscaledElevation } from './dem-source'
-import { metersPerPixel, slopeDegrees } from './slope'
+import { metersPerPixel, slopeDegreesPadded } from './slope'
 import { decodeTerrarium } from './terrarium'
 
 const TILE_SIZE = 512
@@ -21,6 +21,8 @@ export interface PointReading {
   elevation: number
   /** Horn slope in degrees over the 3x3 pixels around it, as the class tile is built. */
   slope: number
+  /** Bearing the ground falls towards, from the same 3x3. NaN where it has none. */
+  aspect: number
 }
 
 export interface TilePixel {
@@ -130,10 +132,9 @@ export function readPixel(
   for (let dy = -1; dy <= 1; dy++) {
     for (let dx = -1; dx <= 1; dx++) around[(dy + 1) * 3 + dx + 1] = sample(px + dx, py + dy)
   }
-  return {
-    elevation: centre.at(px, py),
-    slope: slopeDegrees(around, 3, 3, cellSize)[4] ?? 0,
-  }
+  const aspect = new Float32Array(1)
+  const slope = slopeDegreesPadded(around, 1, 1, cellSize, aspect)[0] ?? 0
+  return { elevation: centre.at(px, py), slope, aspect: aspect[0] ?? Number.NaN }
 }
 
 const CLASS_THRESHOLDS = [30, 35, 40, 45]

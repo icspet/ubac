@@ -4,7 +4,7 @@
  * page. Each takes its end of the channel, so tests join them without a worker.
  */
 import type { DecodedImage } from '../slope/core'
-import { type OverscaleWindow, overscaleTerrarium } from '../slope/dem-source'
+import { type OverscaleWindow, overscaleTerrarium } from '../slope/overscale'
 
 export type ResampleWindow = Pick<OverscaleWindow, 'scale' | 'x0' | 'y0'>
 
