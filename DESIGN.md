@@ -61,6 +61,9 @@ Short and physical: 180–240 ms for UI, eased `cubic-bezier(0.2, 0.8, 0.2, 1)`;
 `prefers-reduced-motion`.
 View switcher highlight: spring 300/20, settles in about 0.8 s (#100).
 
+A notice must not move a control. In a panel that hangs from its bottom it goes first, so that the
+panel grows upward (the avalanche legend, #247).
+
 ## Components so far
 
 - Segmented control: radios in a group with a highlight that springs under the checked one. Used
