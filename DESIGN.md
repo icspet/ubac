@@ -81,6 +81,8 @@ panel grows upward (the avalanche legend, #247).
 
 - Segmented control: radios in a group with a highlight that springs under the checked one. Used
   by the view switcher and by Today and Tomorrow. `apps/web/src/ui/Segmented.tsx`.
+- Details button: a 48 px target around the 24 px "i" disc of the map credit. Its text opens above
+  the legend, or beside it where the screen is low. `apps/web/src/ui/Info.tsx`.
 - Aspect rose: eight sectors, north up with an N, painted for the aspects a bulletin names, in
   neutral greys. With no aspects there is the text "Aspects not given" and no rose, since an empty
   one would read as none affected. Wherever a rose is shown, a visible line says what the light
