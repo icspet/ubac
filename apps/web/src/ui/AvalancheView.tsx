@@ -83,7 +83,7 @@ export function AvalancheView({ map, drawing = false }: Props) {
   const levels = useMemo(() => levelsOf(summary), [summary])
   const [tapped, setTapped] = useState<Tapped | null>(null)
   const late = !isTomorrow && isLateInDay(now)
-  const { shapesFailed } = useBulletinMap(
+  const { shapesFailed, pending, hadColours } = useBulletinMap(
     map,
     { day, levels, loading: summary.status === 'loading' },
     drawing ? ignore : setTapped,
@@ -95,10 +95,10 @@ export function AvalancheView({ map, drawing = false }: Props) {
   // What today has to say keeps its room where the legend scrolls: see `.legend__notice`.
   const todayNotice = notice(todaySummary, levelsOf(todaySummary).size, isLateInDay(now))
   // After the layers are on the map, which the hook above sees to.
-  const waiting = summary.status === 'loading'
+  const waiting = summary.status === 'loading' || pending
   // The same ratings read again name the same colours.
   const painted = `${day} ${summary.status} ${[...levels].join()}`
-  const colours = useReveal(map, COLOURS, { waiting, painted })
+  const colours = useReveal(map, COLOURS, { waiting, painted, stale: hadColours })
 
   useEffect(() => {
     if (drawing) setTapped(null)

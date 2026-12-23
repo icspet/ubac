@@ -317,36 +317,133 @@ test.describe('avalanche view', () => {
   })
 
   /**
-   * Holds back the worker's redraw of the regions, as on a slow phone: until `release`, MapLibre
-   * goes on drawing each tile with what the last day painted in it.
+   * Holds back the worker's answers about the region tiles, as on a slow phone: MapLibre goes on
+   * drawing what a tile had until the answer is let through.
    */
-  const stallRegionRedraw = (page: Page) =>
+  const holdRegionReads = (page: Page) =>
     page.evaluate(() => {
       type Message = { type: string; data: { source: string } }
       type Send = (message: Message, ...rest: unknown[]) => Promise<unknown>
       // Not public in MapLibre: where the page hands a tile to its worker.
       const { style } = window.__ubacMap as unknown as {
-        style: {
-          tileManagers: Record<string, { _inViewTiles: { getAllTiles: () => { actor: object }[] } }>
-        }
+        style: { dispatcher: { getReadyActor: () => object } }
       }
-      const tile = style.tileManagers['ubac-bulletin']?._inViewTiles.getAllTiles()[0]
-      if (!tile) throw new Error('no region tile is read')
-      const actor = Object.getPrototypeOf(tile.actor) as { sendAsync: Send }
+      const actor = Object.getPrototypeOf(style.dispatcher.getReadyActor()) as { sendAsync: Send }
       const send = actor.sendAsync
-      let release = () => {}
-      const gate = new Promise<void>((resolve) => {
-        release = resolve
-      })
+      const held: (() => void)[] = []
+      let open = false
       actor.sendAsync = function (message, ...rest) {
-        // `RT`: MapLibre's message to read a tile again.
-        if (message.type !== 'RT' || message.data.source !== 'ubac-bulletin') {
-          return send.call(this, message, ...rest)
-        }
-        return gate.then(() => send.call(this, message, ...rest))
+        const answer = send.call(this, message, ...rest)
+        // `LT` reads a tile and `RT` reads it again.
+        const read = message.type === 'LT' || message.type === 'RT'
+        if (!read || message.data.source !== 'ubac-bulletin') return answer
+        return answer.then(
+          (data) =>
+            new Promise((resolve) => {
+              if (open) resolve(data)
+              else held.push(() => resolve(data))
+            }),
+        )
       }
-      Object.assign(window, { release })
+      /** The oldest `count` answers, or all of them and every one after. */
+      const answerReads = (count?: number) => {
+        open = count === undefined
+        for (const answer of held.splice(0, count ?? held.length)) answer()
+      }
+      Object.assign(window, { held, answerReads })
     })
+
+  /** How many answers are held, once the worker has stopped adding to them. */
+  async function heldReads(page: Page) {
+    const count = () => page.evaluate(() => (window as unknown as { held: unknown[] }).held.length)
+    await expect.poll(count, { timeout: 60_000 }).toBeGreaterThan(0)
+    await page.waitForTimeout(1000)
+    return count()
+  }
+
+  const answerReads = (page: Page, count?: number) =>
+    page.evaluate(
+      (n) => (window as unknown as { answerReads: (n?: number) => void }).answerReads(n),
+      count,
+    )
+
+  const fillOpacity = (page: Page) =>
+    page.evaluate(() => window.__ubacMap?.getPaintProperty('ubac-bulletin-fill', 'fill-opacity'))
+
+  const TWO_DAYS = {
+    files: { '2026-12-23.ratings.json': { maxDangerRatings: { 'ES-CT-RF': 4 } } },
+  }
+
+  // MapLibre calls a source read at the first of two answers for a tile, so only one read of the
+  // regions may be out at a time.
+  test('says it loads until the second day has been read, after two quick changes', async ({
+    page,
+  }) => {
+    await mockBulletin(page, TWO_DAYS)
+    await openAvalanche(page)
+    const loading = legend(page).locator('.legend__loading')
+    await expect(loading).toHaveText('', { timeout: 60_000 })
+    const today = (await drawnAt(page, 'ES-CT-RF')).colour as string
+    await holdRegionReads(page)
+    await legend(page).getByRole('radio', { name: 'Tomorrow' }).check()
+    const first = await heldReads(page)
+    await legend(page).getByRole('radio', { name: 'Today' }).check()
+    await page.waitForTimeout(500)
+    await answerReads(page, first)
+    await page.waitForTimeout(500)
+    await expect(loading).toHaveText('Loading')
+    expect(await fillOpacity(page)).toBe(0)
+    await answerReads(page)
+    await expect(loading).toHaveText('', { timeout: 60_000 })
+    await expect.poll(async () => (await drawnAt(page, 'ES-CT-RF')).colour).toBe(today)
+  })
+
+  test('says it loads when the day changes during the first read', async ({ page }) => {
+    await mockBulletin(page, TWO_DAYS)
+    await open(page)
+    await holdRegionReads(page)
+    await pickView(page, 'Avalanche')
+    const first = await heldReads(page)
+    await legend(page).getByRole('radio', { name: 'Tomorrow' }).check()
+    await page.waitForTimeout(500)
+    await answerReads(page, first)
+    await page.waitForTimeout(500)
+    const loading = legend(page).locator('.legend__loading')
+    await expect(loading).toHaveText('Loading')
+    await answerReads(page)
+    await expect(loading).toHaveText('', { timeout: 60_000 })
+    await expect.poll(async () => (await drawnAt(page, 'ES-CT-RF')).colour).toBe(SCALE[4])
+  })
+
+  // There is no other day to hide yet, so the 2 s limit holds: what is there shows, said loading.
+  test('says it loads when the ratings arrive during the first read', async ({ page }) => {
+    await mockBulletin(page, TWO_DAYS)
+    let ratings = () => {}
+    const gate = new Promise<void>((resolve) => {
+      ratings = resolve
+    })
+    await page.route(`https://static.avalanche.report/**/${DAY}.ratings.json`, async (route) => {
+      await gate
+      await route.fallback()
+    })
+    await open(page)
+    await holdRegionReads(page)
+    await pickView(page, 'Avalanche')
+    const first = await heldReads(page)
+    ratings()
+    await expect(legend(page).getByRole('radio', { name: 'Tomorrow' })).toBeVisible()
+    await page.waitForTimeout(500)
+    await answerReads(page, first)
+    await page.waitForTimeout(2500)
+    const loading = legend(page).locator('.legend__loading')
+    await expect(loading).toHaveText('Loading')
+    expect(await fillOpacity(page)).not.toBe(0)
+    await answerReads(page)
+    await expect(loading).toHaveText('', { timeout: 60_000 })
+    await expect
+      .poll(async () => (await drawnAt(page, 'ES-CT-RF')).layers)
+      .toContain('ubac-bulletin-fill')
+  })
 
   for (const [name, act] of [
     [
@@ -368,15 +465,12 @@ test.describe('avalanche view', () => {
       await openAvalanche(page)
       const loading = legend(page).locator('.legend__loading')
       await expect(loading).toHaveText('', { timeout: 60_000 })
-      await stallRegionRedraw(page)
+      await holdRegionReads(page)
       await legend(page).getByRole('radio', { name: 'Tomorrow' }).check()
       await act(page)
-      const opacity = await page.evaluate(() =>
-        window.__ubacMap?.getPaintProperty('ubac-bulletin-fill', 'fill-opacity'),
-      )
-      expect(opacity).toBe(0)
+      expect(await fillOpacity(page)).toBe(0)
       await expect(loading).toHaveText('Loading')
-      await page.evaluate(() => (window as unknown as { release: () => void }).release())
+      await answerReads(page)
       await expect(loading).toHaveText('', { timeout: 60_000 })
       await expect.poll(async () => (await drawnAt(page, 'ES-CT-RF')).colour).toBe(SCALE[4])
     })
@@ -394,7 +488,7 @@ test.describe('avalanche view', () => {
     await legend(page).getByRole('radio', { name: 'Tomorrow' }).check()
     await expect.poll(async () => (await drawnAt(page, 'ES-CT-RF')).colour).toBe(SCALE[4])
     await expect(loading).toHaveText('', { timeout: 60_000 })
-    await stallRegionRedraw(page)
+    await holdRegionReads(page)
     await pickView(page, 'Relief')
     // The ratings are asked for again, and are slow this time.
     let answer = () => {}
@@ -410,13 +504,10 @@ test.describe('avalanche view', () => {
     await page.mouse.down()
     await page.mouse.move(120, 220, { steps: 5 })
     await page.mouse.up()
-    const opacity = await page.evaluate(() =>
-      window.__ubacMap?.getPaintProperty('ubac-bulletin-fill', 'fill-opacity'),
-    )
-    expect(opacity).toBe(0)
+    expect(await fillOpacity(page)).toBe(0)
     await expect(loading).toHaveText('Loading')
     answer()
-    await page.evaluate(() => (window as unknown as { release: () => void }).release())
+    await answerReads(page)
     await expect(loading).toHaveText('', { timeout: 60_000 })
     await expect.poll(async () => (await drawnAt(page, 'ES-CT-RF')).colour).toBe(today)
   })
