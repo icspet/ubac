@@ -1,0 +1,213 @@
+# Validació: filtre del terreny
+
+## SC-008: navegador o arxiu (T001, 2026-12-23)
+
+**Decisió: calcular-ho al navegador amb la GPU (C).** Dos mòbils reals ho confirmen (al final). Amb les mateixes dades C pinta el mateix que la CPU i, amb el relleu ja a la memòria, triga un quart del que triga
+llegir un arxiu. Calcular-ho amb la CPU (A) queda descartat: triga més del doble que l'arxiu.
+
+La mesura té dues rondes: A contra B, i després C contra B (més avall).
+
+### Què es compara
+
+Dues builds de producció de la mateixa app (`main`, 42784cf), amb un prototip que no s'ha fusionat.
+
+- **A, navegador**: el worker descodifica el relleu z13 de la tessel·la i dels quatre costats, calcula
+  pendent i orientació amb la finestra de Horn de l'app i pinta.
+- **B, arxiu**: el worker llegeix d'un PMTiles de prova un byte per píxel (tram de pendent i
+  orientació, PNG de grisos) i pinta amb el mateix codi. L'altitud surt del relleu z13 que el mapa ja
+  ha baixat.
+
+A i B pinten el mateix: els bytes de pendent i orientació de les 6 tessel·les són iguals, hi ha els
+mateixos 145.824 píxels marcats (176.488 sense altitud) i, amb el relleu compartit, les dues captures
+no difereixen en cap píxel. Al cas «relleu en fred» les captures es diferencien en 10.478 píxels en 2
+nivells de 255 com a màxim, i dues passades de la mateixa build també.
+
+### Condicions
+
+- Vista: `#13.2/42.633/0.655` (Aneto), sense inclinació, 6 tessel·les z13. Filtre: N i NE, de 30 a
+  45°, des de 2.200 m.
+- Mòbil simulat: 390 x 844, DPR 3, CPU 4 cops més lenta. L'eina de Chrome no alenteix els workers
+  (un bucle de prova: 405 ms sense i 453 ms amb), així que el worker del filtre espera 3 cops el
+  temps que ha treballat després de cada tessel·la.
+- Xarxa simulada: HTTP/2 local, 10 Mbit/s compartits i 100 ms per petició, sense memòria cau HTTP.
+  El relleu (còpia local dels trossos de Mapterhorn) i l'arxiu passen per la mateixa xarxa.
+- Temps: des d'afegir el filtre fins al segon fotograma amb les 6 tessel·les pintades, amb les
+  captures comprovades.
+- 10 parells per cas, per torns (AB, BA), un navegador alhora. AMD Ryzen 7 8840HS, 15 GB, Windows 11,
+  endollat. Chromium de Playwright amb GPU. Cap altre agent; VS Code i Chrome oberts. CPU al 6 %
+  abans de començar. Els temps d'A surten en dos grups (uns 2,3 s i 3,3 s), segurament per la
+  freqüència del processador.
+
+### Què es comparteix de veritat
+
+El relleu es dibuixa amb el pendent i sense, i a zoom 13,2 l'ombrejat ja ha baixat les 6 tessel·les
+z13 de la vista. El pendent llegeix els seus arxius de classes, que el filtre no fa servir. Per tant
+els casos «amb pendent» i «sense pendent» són gairebé iguals: A només baixa les 10 tessel·les veïnes
+i B només l'arxiu.
+
+La spec suposava que sense pendent el navegador hauria de baixar tot el relleu. Per cobrir-ho hi ha
+un tercer cas, «relleu en fred»: el filtre llegeix el relleu pel seu compte. Aquest cas va sense
+condició d'altitud, perquè B no hagi de baixar cap relleu.
+
+### Temps fins a la vista pintada
+
+Mediana (mínim i màxim) de 10 passades.
+
+| Cas | A, navegador | B, arxiu | A respecte de B | Baixat A / B | Peticions A / B |
+| --- | --- | --- | --- | --- | --- |
+| Amb pendent | 2,35 s (2,26 a 3,40) | 1,11 s (1,05 a 1,34) | +112 % | 1,60 / 0,65 MB | 10 / 7 |
+| Sense pendent | 2,42 s (2,27 a 3,34) | 1,12 s (1,05 a 1,40) | +117 % | 1,60 / 0,65 MB | 10 / 7 |
+| Relleu en fred | 5,65 s (5,20 a 6,29) | 1,02 s (0,97 a 1,23) | +451 % | 4,93 / 0,65 MB | 32 / 7 |
+
+El càlcul pesa tant com la xarxa. El temps de feina del worker del filtre, sumant les 6 tessel·les i
+abans d'alentir-lo, és de 335 ms a A i 120 ms a B (cas amb pendent). Multiplicat per 4, el d'A ja
+passa del temps total de B: una xarxa més ràpida no canviaria el resultat en aquesta simulació.
+
+### Fil principal (límit de 4 ms)
+
+Tasca més llarga del fil principal mentre es pinta, mediana (mínim i màxim), amb traça de Chrome i la
+CPU alentida.
+
+| Cas | A | B |
+| --- | --- | --- |
+| Amb pendent | 43 ms (27 a 77) | 20 ms (17 a 48) |
+| Sense pendent | 49 ms (25 a 83) | 27 ms (20 a 53) |
+| Relleu en fred | 42 ms (29 a 57) | 27 ms (20 a 47) |
+
+Les dues passen dels 4 ms. La tasca inclou el dibuix del mapa i la mesura no separa la part del
+filtre, o sigui que SC-004 queda per mesurar a T007.
+
+### Canviar el filtre amb les dades a la memòria
+
+Cap de les dues baixa res. Mediana (mínim i màxim) fins a la vista repintada.
+
+| Cas | A | B |
+| --- | --- | --- |
+| Amb pendent | 195 ms (164 a 279) | 217 ms (169 a 310) |
+| Sense pendent | 195 ms (168 a 294) | 206 ms (180 a 287) |
+| Relleu en fred | 203 ms (187 a 260) | 176 ms (152 a 257) |
+
+És el mateix codi a les dues, i les diferències queden dins la dispersió.
+
+### Vista inclinada: forçar el fons a z13
+
+`#13.2/42.633/0.655/0/60`, amb el pendent activat, 3 passades. Per defecte, amb una font de filtre que
+només té z13, MapLibre demana 6 tessel·les i el fons queda sense filtre. Amb
+`setSourceTileLodParams(1, 10)` en demana 30.
+
+| | Tessel·les | Baixat | Temps (mediana) |
+| --- | --- | --- | --- |
+| A, per defecte | 6 | 1,60 MB | 3,30 s |
+| A, fons a z13 | 30 | 7,67 MB | 11,17 s |
+| B, per defecte | 6 | 0,65 MB | 1,41 s |
+| B, fons a z13 | 30 | 6,41 MB (3,60 de relleu i 2,81 d'arxiu) | 5,85 s |
+
+Els temps d'A amb el fons forçat van de 8,05 a 11,21 s. B també baixa relleu, per a l'altitud de les
+tessel·les llunyanes. A la vista provada, mirant al nord, el fons forçat canvia pocs píxels (4.629 de
+3 milions): les cares N i NE queden d'esquena a la càmera.
+
+### Què no s'ha mesurat
+
+- Cap mòbil real en aquesta ronda.
+- Els servidors reals: la latència, la memòria cau i la CDN de Mapterhorn i de R2.
+- Un sol lloc, una sola vista plana i un sol filtre. El relleu d'aquí fa uns 160 KB per tessel·la, més
+  que els 104 de la spec.
+- Més d'un worker, o calcular a la GPU. Totes dues coses poden escurçar A.
+- La mida final de l'arxiu. El de prova fa 89 KB per tessel·la en 30 tessel·les d'alta muntanya, i
+  té un índex petit: un arxiu real pot demanar una o dues peticions més.
+
+## SC-008, segona ronda: la GPU contra l'arxiu (2026-12-23)
+
+### Què és C
+
+Un fragment shader WebGL2 calcula tram de pendent, orientació i coincidència amb la finestra de Horn,
+en un `OffscreenCanvas` dins del worker, i torna cada tessel·la com a `ImageBitmap` a una font raster.
+Una capa pròpia de MapLibre (`custom`) no s'estén sobre el relleu 3D (no és a `LAYERS_TO_TEXTURES`,
+`render_to_texture.ts`, 6.23.0).
+
+Les altures es resten com a enters i el pendent es compara com a gradient al quadrat amb la tangent de
+cada límit, sense `atan`. El relleu es descodifica sense conversió de color ni alfa premultiplicat.
+
+C no baixa els veïns: fa servir les tessel·les z13 que el mapa ja té i les altres de la mateixa vista.
+
+En aquesta ronda B també torna un `ImageBitmap` en lloc d'un PNG, perquè les dues tinguin el mateix
+camí de sortida (B passa d'1,11 a 1,01 s).
+
+### Correcció
+
+Cada píxel de la GPU comparat amb el càlcul d'A, en 62 tessel·les (16,3 milions de píxels).
+
+| Entrades | Tram de pendent | Orientació | Marcats | On |
+| --- | --- | --- | --- | --- |
+| Les mateixes (quatre veïns) | 0 | 0 | 0 | |
+| Només les de la vista, 6 tessel·les | 2.954 | 1.578 | 269 | a la vora exterior d'1 px |
+| Només les carregades, 62 tessel·les | 11.777 | 6.404 | 196 | a la vora exterior d'1 px |
+
+Amb les mateixes dades no hi ha cap diferència, tampoc a 30, 35, 40 i 45°. Sense un veí, la vora repeteix
+el píxel del costat i s'equivoca: fins a 16° lluny del límit més proper a les 6 tessel·les i 22° a les
+62. Cap píxel de l'interior canvia.
+
+**La vora queda fora de pantalla a la vista plana, però no a la inclinada.** A la vista plana C i B
+tenen els mateixos píxels de pantalla (l'única diferència en algunes captures és l'etiqueta
+d'atribució oberta). A la vista inclinada per defecte difereixen 52 píxels, a la vora llunyana del bloc
+pintat. El prototip no torna a pintar quan arriba un veí: la versió real ho ha de fer, o en moure el
+mapa la vora equivocada entraria a la pantalla (FR-002).
+
+### Temps
+
+Mateixes condicions, 10 parells per cas, per torns (C B B C). Mediana (mínim i màxim).
+
+| Cas | C, GPU | B, arxiu | C respecte de B | Baixat C / B | Peticions C / B |
+| --- | --- | --- | --- | --- | --- |
+| Amb pendent | 0,24 s (0,22 a 0,82) | 1,01 s (1,00 a 1,03) | -77 % | 0 / 0,65 MB | 0 / 7 |
+| Sense pendent | 0,25 s (0,25 a 0,30) | 1,03 s (1,01 a 1,05) | -75 % | 0 / 0,65 MB | 0 / 7 |
+| Relleu en fred | 1,46 s (1,42 a 1,48) | 0,94 s (0,91 a 0,96) | +56 % | 0,99 / 0,65 MB | 8 / 7 |
+
+El primer cop que un navegador compila el shader, C triga més. Amb un navegador nou a cada passada i
+sense memòria cau de shaders (cas amb pendent, 10 parells): C 0,85 s i B 1,02 s de mediana.
+
+| Cas | Tasca més llarga C / B | Canviar el filtre C / B |
+| --- | --- | --- |
+| Amb pendent | 19 / 26 ms | 32 / 80 ms |
+| Sense pendent | 21 / 25 ms | 33 / 76 ms |
+| Relleu en fred | 23 / 21 ms | 38 / 79 ms |
+
+Canviar el filtre no baixa res a cap de les dues. Les tasques del fil principal continuen passant dels
+4 ms i inclouen el dibuix del mapa.
+
+Vista inclinada, 3 passades:
+
+| | Tessel·les | Baixat C / B | Temps C / B (mediana) |
+| --- | --- | --- | --- |
+| Per defecte | 6 | 0 / 0,65 MB | 0,24 / 1,02 s |
+| Fons a z13 | 30 | 3,57 / 6,41 MB | 3,24 / 5,52 s |
+
+### El que aquesta ronda no prova
+
+- **Cap mòbil** (es mesura a l'apartat següent). La CPU alentida no alenteix la GPU, i la d'aquest ordinador (AMD Radeon 780M) no és la
+  d'un mòbil. El temps de C no és cap prova per a un telèfon, ni ho és la precisió del seu shader.
+- Quan C té el relleu en fred, l'arxiu guanya. A zoom 14 i més, l'ombrejat baixa z14 o z15 i el z13
+  que necessita el filtre pot no ser a la memòria. No s'ha mesurat.
+- Tornar a pintar en arribar un veí, la memòria de les textures (1 MB per tessel·la) i un navegador
+  sense WebGL2 en un worker.
+
+Hi ha una pàgina de prova per a un mòbil (fora del repo): posa el filtre 5 cops amb C i 5 amb B, mostra
+les medianes, el navegador i la GPU, i compara al mateix aparell els píxels de la GPU amb els de la CPU.
+
+
+### En dos mòbils reals (2026-12-23)
+
+L'Alex ha obert la pàgina als dos aparells, per la Wi-Fi de casa i amb el servidor de prova limitat a
+10 Mbit/s i 100 ms per petició. Mateixa vista i mateix filtre, amb el relleu ja carregat, 5 passades de
+cada via.
+
+| Aparell | C, GPU (mediana, mín. a màx.) | B, arxiu | Canviar el filtre C / B |
+| --- | --- | --- | --- |
+| iPhone 13, Safari 26.6 | 0,15 s (0,14 a 0,32) | 0,98 s (0,96 a 1,08) | 43 / 67 ms |
+| OPPO Reno 13 Pro 5G, Chrome 159, Mali-G615 | 0,50 s (0,37 a 0,55) | 1,70 s (1,38 a 1,79) | 47 / 113 ms |
+
+Amb les mateixes dades, la GPU de tots dos dona els mateixos píxels que la seva CPU: cap de diferent en
+tram de pendent, orientació ni marcats a les 6 tessel·les. Sense els veïns, les diferències de la vora
+són les mateixes que a l'ordinador (2.954, 1.578 i 269 píxels).
+
+No prova un mòbil més senzill, el relleu en fred, la vista inclinada, la bateria ni la memòria.
