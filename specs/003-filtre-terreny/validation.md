@@ -2,8 +2,7 @@
 
 ## SC-008: navegador o arxiu (T001, 2026-12-23)
 
-**Proposta: calcular-ho al navegador amb la GPU (C), pendent d'un mòbil real. Els arxius queden de
-reserva.** Amb les mateixes dades C pinta el mateix que la CPU i, amb el relleu ja a la memòria, triga un quart del que triga
+**Decisió: calcular-ho al navegador amb la GPU (C).** Dos mòbils reals ho confirmen (al final). Amb les mateixes dades C pinta el mateix que la CPU i, amb el relleu ja a la memòria, triga un quart del que triga
 llegir un arxiu. Calcular-ho amb la CPU (A) queda descartat: triga més del doble que l'arxiu.
 
 La mesura té dues rondes: A contra B, i després C contra B (més avall).
@@ -109,7 +108,7 @@ tessel·les llunyanes. A la vista provada, mirant al nord, el fons forçat canvi
 
 ### Què no s'ha mesurat
 
-- Cap mòbil real.
+- Cap mòbil real en aquesta ronda.
 - Els servidors reals: la latència, la memòria cau i la CDN de Mapterhorn i de R2.
 - Un sol lloc, una sola vista plana i un sol filtre. El relleu d'aquí fa uns 160 KB per tessel·la, més
   que els 104 de la spec.
@@ -185,7 +184,7 @@ Vista inclinada, 3 passades:
 
 ### El que aquesta ronda no prova
 
-- **Cap mòbil.** La CPU alentida no alenteix la GPU, i la d'aquest ordinador (AMD Radeon 780M) no és la
+- **Cap mòbil** (es mesura a l'apartat següent). La CPU alentida no alenteix la GPU, i la d'aquest ordinador (AMD Radeon 780M) no és la
   d'un mòbil. El temps de C no és cap prova per a un telèfon, ni ho és la precisió del seu shader.
 - Quan C té el relleu en fred, l'arxiu guanya. A zoom 14 i més, l'ombrejat baixa z14 o z15 i el z13
   que necessita el filtre pot no ser a la memòria. No s'ha mesurat.
@@ -194,4 +193,21 @@ Vista inclinada, 3 passades:
 
 Hi ha una pàgina de prova per a un mòbil (fora del repo): posa el filtre 5 cops amb C i 5 amb B, mostra
 les medianes, el navegador i la GPU, i compara al mateix aparell els píxels de la GPU amb els de la CPU.
-Només s'ha provat a `127.0.0.1`.
+
+
+### En dos mòbils reals (2026-12-23)
+
+L'Alex ha obert la pàgina als dos aparells, per la Wi-Fi de casa i amb el servidor de prova limitat a
+10 Mbit/s i 100 ms per petició. Mateixa vista i mateix filtre, amb el relleu ja carregat, 5 passades de
+cada via.
+
+| Aparell | C, GPU (mediana, mín. a màx.) | B, arxiu | Canviar el filtre C / B |
+| --- | --- | --- | --- |
+| iPhone 13, Safari 26.6 | 0,15 s (0,14 a 0,32) | 0,98 s (0,96 a 1,08) | 43 / 67 ms |
+| OPPO Reno 13 Pro 5G, Chrome 159, Mali-G615 | 0,50 s (0,37 a 0,55) | 1,70 s (1,38 a 1,79) | 47 / 113 ms |
+
+Amb les mateixes dades, la GPU de tots dos dona els mateixos píxels que la seva CPU: cap de diferent en
+tram de pendent, orientació ni marcats a les 6 tessel·les. Sense els veïns, les diferències de la vora
+són les mateixes que a l'ordinador (2.954, 1.578 i 269 píxels).
+
+No prova un mòbil més senzill, el relleu en fred, la vista inclinada, la bateria ni la memòria.

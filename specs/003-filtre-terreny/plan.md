@@ -5,22 +5,22 @@
 ## Resum
 
 Un worker llegeix el relleu z13 que el mapa ja té i pinta el filtre i les zones planes amb la GPU
-(WebGL2). **Proposta del 2026-12-23, pendent d'un mòbil real** (`validation.md`, T001): la GPU pinta el
-mateix que la CPU i, amb el relleu a la memòria, triga un quart del que triga llegir un arxiu. Calcular-ho
-amb la CPU queda descartat. Si el mòbil no ho confirma, es guarden arxius (vegeu «Reserva»). Dues
-targetes: el filtre (#156) i les zones planes (#174).
+(WebGL2). **Decidit el 2026-12-23** (`validation.md`, T001): la GPU pinta el mateix que la CPU i, amb el
+relleu a la memòria, és unes quatre vegades més ràpida que llegir un arxiu; dos mòbils reals ho
+confirmen. Calcular-ho amb la CPU i construir arxius queden descartats. Dues targetes: el filtre (#156)
+i les zones planes (#174).
 
 ## Constitució
 
 - **I**: el vel no és verd ni càlid i no diu que res sigui recomanable. La nota i l'enllaç al butlletí es veuen sempre que el filtre és actiu. Revisió d'Opus.
 - **II**: el to i la trama es trien amb una maqueta que l'Alex aprova abans de construir la interfície.
 - **V**: tot el càlcul es fa al worker, amb un màxim de 4 ms per tasca al fil principal.
-- **VII**: cap dependència ni cap arxiu nou, si el mòbil confirma la mesura.
+- **VII**: cap dependència ni cap arxiu nou.
 
 ## Decisions tècniques
 
-1. **Primer el mòbil.** La pàgina de prova de T001 es passa en un telèfon real abans de construir la
-   interfície o els arxius.
+1. **Mesurat en mòbils.** La pàgina de prova de T001 s'ha passat en un iPhone 13 i un OPPO Reno 13 Pro 5G
+   abans de construir la capa.
 2. **Un sol càlcul.** Un fragment shader en un `OffscreenCanvas` del worker treu tram de pendent,
    orientació i coincidència, i d'aquí surten el filtre i les zones planes. Un test compara els seus
    píxels amb els de la CPU a 30, 35, 40 i 45° (FR-002).
@@ -39,8 +39,8 @@ targetes: el filtre (#156) i les zones planes (#174).
 
 ## Reserva: arxius
 
-Si el mòbil no confirma la GPU, el pendent i l'orientació de cada píxel de z13 es guarden en arxius
-(uns 3,5 GB a l'estimació de #156, partits per no passar de 200 MB) i un worker els pinta. L'altitud
+Descartats per la mesura als mòbils. Si més endavant la GPU falla en aparells que calgui cobrir, el pendent i l'orientació de cada píxel de z13 es guarden en arxius
+(uns 3,5 GB a l'estimació de #156, partits per no passar de 200 MB) i un worker els pintaria. L'altitud
 continua sortint del relleu. L'arxiu desa trams i no graus, i caldria resoldre com coincideix amb els
 graus interpolats de #170.
 
