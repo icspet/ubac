@@ -89,6 +89,7 @@ export function RegionCard({ tapped, day, now, asked, summary, onClose }: Props)
   // The row the bulletin rates highest, to say when it is not what the map paints.
   const bulletinMax = Math.max(0, ...(bulletin?.danger ?? []).map((row) => row.level ?? 0))
   const differ = bulletinMax > 0 && bulletinMax !== (rating?.level ?? 0)
+  const problemRoses = bulletin?.problems?.some((problem) => problem.aspects) ?? false
 
   return (
     <section className="region-card surface" aria-label="Region bulletin">
@@ -198,6 +199,7 @@ export function RegionCard({ tapped, day, now, asked, summary, onClose }: Props)
             )}
 
             <h3 className="region-card__label">Avalanche problems</h3>
+            {problemRoses && <RoseKey />}
             {bulletin.problems === null ? (
               <p className="region-card__text">
                 The problems cannot be read here. Read the official bulletin.
@@ -233,7 +235,8 @@ export function RegionCard({ tapped, day, now, asked, summary, onClose }: Props)
             )}
             {bulletin.aspects && (
               <>
-                <p className="region-card__text">Prone aspects</p>
+                <p className="region-card__text">Prone aspects, whole region</p>
+                {!problemRoses && <RoseKey />}
                 <AspectRose aspects={bulletin.aspects} />
               </>
             )}
@@ -261,6 +264,11 @@ export function RegionCard({ tapped, day, now, asked, summary, onClose }: Props)
       </a>
     </section>
   )
+}
+
+/** What a rose means, once per card: a full light disc must not read as an empty one. */
+function RoseKey() {
+  return <p className="region-card__key">Light sectors: aspects named in the bulletin.</p>
 }
 
 function Headline({

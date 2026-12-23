@@ -144,6 +144,18 @@ describe('bulletin of one service', () => {
     expect(prone(undefined)).toBeUndefined()
   })
 
+  it.each([
+    ['a bare list', ['N']],
+    ['text', 'N'],
+    ['null', null],
+  ])('cannot read prone aspects given as %s', (_, avalancheProneLocation) => {
+    const bulletin = {
+      regions: [{ regionID: 'AD-01' }],
+      customData: { MeteoFrance: { avalancheProneLocation } },
+    }
+    expect(parseBulletin({ bulletins: [bulletin] }, 'AD-01', DAY)?.aspects).toBeNull()
+  })
+
   it('has nothing for a region the file does not name', () => {
     expect(read('AD', 'AD-99')).toBeUndefined()
   })

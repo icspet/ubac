@@ -637,6 +637,8 @@ test.describe('avalanche view', () => {
         ),
       )
 
+  const KEY = 'Light sectors: aspects named in the bulletin.'
+
   test('draws the aspects each problem names, and nothing where none is given', async ({
     page,
   }) => {
@@ -660,6 +662,9 @@ test.describe('avalanche view', () => {
     await expect(rows.nth(0)).toContainText('Above 2200 m')
     await expect(rows.nth(1)).toContainText('Aspects not given')
     await expect(rows.nth(1).locator('.rose')).toHaveCount(0)
+    // Once, under the heading of the problems.
+    await expect(card(page).getByText(KEY)).toHaveCount(1)
+    await expect(card(page).getByText(KEY)).toBeVisible()
   })
 
   for (const [name, aspects, drawn] of [
@@ -678,12 +683,16 @@ test.describe('avalanche view', () => {
       await tapRegion(page, 'FR-66')
       await expect(card(page)).toContainText('Danger by elevation')
       if (drawn) {
-        await expect(card(page)).toContainText('Prone aspects')
+        await expect(card(page)).toContainText('Prone aspects, whole region')
+        // No problem has a rose here: the line is at the region's one.
+        await expect(card(page).getByText(KEY)).toHaveCount(1)
+        await expect(card(page).getByText(KEY)).toBeVisible()
         await expect(card(page)).toContainText('Aspects: N NE')
       } else {
         await expect(card(page)).toContainText(
           'The prone aspects cannot be read here. Read the official bulletin.',
         )
+        await expect(card(page).getByText(KEY)).toHaveCount(0)
       }
       await expect(card(page).locator('.rose')).toHaveCount(drawn)
     })

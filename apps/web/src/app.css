@@ -92,7 +92,7 @@ body {
   min-inline-size: 0;
 }
 
-/* Springs under the checked item; ViewSwitcher.tsx sets its size and moves it by transform. */
+/* Springs under the checked item; Segmented.tsx sets its size and moves it by transform. */
 .segmented__highlight {
   position: absolute;
   top: 0;
@@ -1864,6 +1864,12 @@ body {
 
 .region-card__alert a {
   color: var(--ubac-neu);
+}
+
+.region-card__key {
+  margin: 0 0 6px;
+  color: var(--ubac-grafit-300);
+  font: 400 13px / 1.4 var(--ubac-font-sans);
 }
 
 .region-card__note {

@@ -213,7 +213,8 @@ export function parseBulletin(file: unknown, region: string, day: string): Bulle
   const prone = isObject(custom) ? custom.avalancheProneLocation : undefined
   let aspects: Aspect[] | null | undefined
   try {
-    aspects = isObject(prone) ? aspectList(prone.aspects) : undefined
+    if (prone !== undefined && !isObject(prone)) aspects = null
+    else aspects = aspectList(prone?.aspects)
   } catch {
     aspects = null
   }
