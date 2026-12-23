@@ -25,6 +25,8 @@ The full run ends in under 8 minutes and does not fail for slowness. Keep it tha
 - Open every PR as a draft (`gh pr create --draft`): it gets the short CI. Order: review and its
   fixes, then baselines, then `gh pr ready` for one full run. Before pushing more fixes, go back to
   draft (`gh pr ready --undo`).
+  Run `gh pr ready` only once the checks of the last push show: sooner, the draft run of that push
+  replaces the full one and `E2E, visual and perf` stays pending.
 - A part that failed for slowness: rerun only that part (`gh run rerun <id> --failed`) and fix the
   cause in the same card. Do not raise a time limit or drop a check.
 - A new spec chooses its map (`e2e/test.ts`): `light` for controls, texts, focus and positions,
