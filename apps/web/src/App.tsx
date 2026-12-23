@@ -70,6 +70,14 @@ export function App() {
     setFailure(null)
     document.getElementById(from)?.focus()
   }, [])
+  // The drawn points live in their component; this is how many there are.
+  const drawnPoints = useRef(0)
+  const countDrawn = useCallback((points: number) => {
+    drawnPoints.current = points
+  }, [])
+  // One point is not a line yet.
+  const hasDrawnLine = useCallback(() => drawnPoints.current > 1, [])
+
   const removeDrawn = useCallback(() => removeLine(DRAW_ID), [removeLine])
   const stopDrawing = useCallback(() => {
     setDrawMode(false)
@@ -92,7 +100,13 @@ export function App() {
         <Brand />
         <MapViewPicker value={mapView} onChange={setMapView} />
         <DrawButton pressed={drawing} replaces={line?.kind === 'file'} onDraw={toggleDrawing} />
-        <OpenTrack onOpen={openTrack} failure={failure} onFailure={setFailure} />
+        <OpenTrack
+          onOpen={openTrack}
+          failure={failure}
+          onFailure={setFailure}
+          drawn={line?.kind === 'drawn'}
+          hasDrawnLine={hasDrawnLine}
+        />
         <SearchBox map={map} />
       </header>
       <Compass map={map} />
@@ -113,6 +127,7 @@ export function App() {
           drawing={drawing}
           onDone={stopDrawing}
           onRemove={removeDrawn}
+          onCount={countDrawn}
         />
       )}
       <footer className="chrome chrome--bottom">

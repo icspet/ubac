@@ -2,6 +2,7 @@
  * A line drawn by hand, one point at a time. Each step keeps the points before it, for undo. It
  * lives in the page's memory only: nothing here stores or sends it (spec 008, FR-006).
  */
+import { curveLines } from './curve'
 import type { TrackLines, TrackPosition } from './track-layer'
 
 export interface Drawing {
@@ -28,11 +29,24 @@ export const movePoint = (drawing: Drawing, index: number, to: TrackPosition): D
 export const clear = (drawing: Drawing): Drawing =>
   drawing.points.length > 0 ? step(drawing, []) : drawing
 
+/**
+ * Puts a point where its tap meant, once the terrain under it has loaded. It is not a step of the
+ * user's, so it changes the point wherever it appears, undo included.
+ */
+export function correctPoint(drawing: Drawing, from: TrackPosition, to: TrackPosition): Drawing {
+  const fix = (points: TrackPosition[]) =>
+    points.includes(from) ? points.map((p) => (p === from ? to : p)) : points
+  return { points: fix(drawing.points), past: drawing.past.map(fix) }
+}
+
 export function undo(drawing: Drawing): Drawing {
   const points = drawing.past.at(-1)
   return points ? { points, past: drawing.past.slice(0, -1) } : drawing
 }
 
-/** The line of the points, as a GPX gives it: one point alone is not a line yet. */
+/**
+ * The line of the points, as a GPX gives it: one point alone is not a line yet. It is the curve
+ * through them, and what is measured as well as what is drawn.
+ */
 export const drawnLines = (points: TrackPosition[]): TrackLines =>
-  points.length > 1 ? [points] : []
+  points.length > 1 ? curveLines([points]) : []

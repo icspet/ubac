@@ -30,3 +30,19 @@ export function trimLines(lines: TrackLines, start: number, end: number): TrackL
   }
   return out
 }
+
+/** The least of a line that a trim leaves, in metres. */
+export const MIN_TRIMMED = 50
+/** Metres of each step of the trim controls. */
+export const TRIM_STEP = 10
+
+/** The trim with the control being moved held back so that a piece of the line always stays. */
+export function clampTrim(
+  trim: { start: number; end: number },
+  moved: 'start' | 'end',
+  length: number,
+): { start: number; end: number } {
+  const other = moved === 'start' ? trim.end : trim.start
+  const most = Math.max(0, Math.floor((length - other - MIN_TRIMMED) / TRIM_STEP) * TRIM_STEP)
+  return { ...trim, [moved]: Math.min(trim[moved], most) }
+}

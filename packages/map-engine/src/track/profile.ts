@@ -8,6 +8,7 @@ import { between, lineLength, metresBetween } from './line'
 import { type Climb, climb, interpolateElevations } from './summary'
 import type { TrackLines, TrackPosition } from './track-layer'
 import { trimLines } from './trim'
+import { groundElevation } from './uphill'
 
 /** Under the 7 m of a DEM pixel at these latitudes, so a line does not step over one. */
 export const SAMPLE_STEP = 5
@@ -15,6 +16,11 @@ export const SAMPLE_STEP = 5
 export const MAX_SAMPLES = 40_000
 /** About one column for each pixel of the narrowest chart. */
 export const CHART_COLUMNS = 240
+
+/** The line's gradient is read this far to each side: about the ground the terrain slope covers. */
+const GRADIENT_REACH = 15
+/** Terrain elevations closer together than this may be of the same DEM pixel, and tell nothing. */
+const MIN_TERRAIN_RUN = 10
 
 /** A slope this steep is shown even when another point of its column has no data. */
 const PAINTED_FROM = 30
@@ -68,6 +74,11 @@ export interface ProfileColumn {
   /** Null is no data: never flat, never under 30°. */
   elevation: number | null
   slope: number | null
+  /**
+   * Degrees of the line itself there, along the way it is drawn: under 0 it goes down. Null without
+   * the elevations to tell.
+   */
+  gradient: number | null
   /** Part of the stretch has no data: it could be steeper than `slope` there. */
   incomplete: boolean
 }
@@ -118,11 +129,49 @@ async function readSamples(samples: Sample[], read: ReadPoint, signal: AbortSign
   return readings
 }
 
+/** The gradient of the line at a sample, from the samples around it in its segment. */
+function gradientAt(
+  samples: Sample[],
+  i: number,
+  elevationOf: (i: number) => number | undefined,
+  minRun: number,
+): number | null {
+  const here = samples[i] as Sample
+  const near = (k: number) =>
+    samples[k]?.segment === here.segment &&
+    Math.abs((samples[k] as Sample).distance - here.distance) <= GRADIENT_REACH
+  let from = i
+  while (near(from - 1)) from--
+  let to = i
+  while (near(to + 1)) to++
+  // With steps longer than the reach, the samples next to it.
+  if (from === i && samples[i - 1]?.segment === here.segment) from = i - 1
+  if (to === i && samples[i + 1]?.segment === here.segment) to = i + 1
+  if ((samples[to] as Sample).distance - (samples[from] as Sample).distance < minRun) return null
+  // The straight line that fits them best: an elevation is that of one DEM pixel, about 7 m, so the
+  // two ends alone would jump from one sample to the next. A hole is not read across.
+  let [count, sumD, sumE, sumDD, sumDE] = [0, 0, 0, 0, 0]
+  for (let k = from; k <= to; k++) {
+    const e = groundElevation(elevationOf(k))
+    if (e === undefined) return null
+    const d = (samples[k] as Sample).distance - here.distance
+    count++
+    sumD += d
+    sumE += e
+    sumDD += d * d
+    sumDE += d * e
+  }
+  const spread = count * sumDD - sumD * sumD
+  if (!(spread > 0)) return null
+  return (Math.atan((count * sumDE - sumD * sumE) / spread) * 180) / Math.PI
+}
+
 function columns(
   samples: Sample[],
   readings: (PointReading | undefined)[],
   length: number,
   elevationOf: (i: number) => number | undefined,
+  minRun: number,
 ): ProfileColumn[] {
   const count = Math.min(CHART_COLUMNS, samples.length)
   if (count === 0 || length <= 0) return []
@@ -165,6 +214,7 @@ function columns(
       segment,
       elevation: elevationOf(i) ?? null,
       slope: gap ? null : slope,
+      gradient: gradientAt(samples, i, elevationOf, minRun),
       incomplete: missing >= 0,
     })
     first = after
@@ -208,7 +258,13 @@ export async function buildProfile(
     summary: { distance: length, ...climb(runs) },
     elevationSource,
     step,
-    columns: columns(samples, readings, length, elevationOf),
+    columns: columns(
+      samples,
+      readings,
+      length,
+      elevationOf,
+      elevationSource === 'terrain' ? MIN_TERRAIN_RUN : 0,
+    ),
     missingTerrain: readings.includes(undefined),
     missingElevation: samples.some((_, i) => elevationOf(i) === undefined),
   }

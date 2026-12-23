@@ -121,6 +121,15 @@ const camera = (page: Page) =>
     return [lng, lat, map.getZoom(), map.getBearing(), map.getPitch()]
   })
 
+/** The points of the line, where their handles are. */
+const points = (page: Page) =>
+  handles(page).evaluateAll((all) =>
+    all.map((e) => [
+      Number((e as HTMLElement).dataset.lng),
+      Number((e as HTMLElement).dataset.lat),
+    ]),
+  )
+
 /** Charts start folded on a phone. */
 async function showCharts(page: Page) {
   const toggle = button(page, 'Charts')
@@ -155,11 +164,14 @@ test.describe('draw a line', () => {
     await expect(chart(page)).toBeHidden()
     await expect(figure(page, 'Distance')).toBeHidden()
     await addPoints(page, isMobile, 5)
-    await expect.poll(async () => (await onMap(page)).length).toBe(5)
+    // A curve through the points, not the straight lines between them.
+    await expect.poll(async () => (await onMap(page)).length).toBeGreaterThan(5)
+    const line = await onMap(page)
+    for (const point of await points(page)) expect(line).toContainEqual(point)
     await showCharts(page)
     await expect.poll(() => metres(page)).toBeGreaterThan(500)
     await expect(panel(page)).toContainText('Elevation from the terrain data')
-    await expect(panel(page)).toContainText("Not the line's gradient")
+    await expect(panel(page)).toContainText('Height: line gradient. Colour: terrain slope.')
     await expect(panel(page).getByRole('slider', { name: 'Trim start' })).toHaveCount(0)
     expect(await camera(page)).toEqual(before)
     await expect(readout(page)).toHaveCount(0)
@@ -183,6 +195,7 @@ test.describe('draw a line', () => {
     await expect.poll(() => metres(page)).toBeGreaterThan(0)
     const whole = await metres(page)
     const line = await onMap(page)
+    const placed = await points(page)
     const before = await camera(page)
     const handle = await middle(handles(page).nth(2))
     expect(Math.min(handle.width, handle.height)).toBeGreaterThanOrEqual(48)
@@ -190,8 +203,9 @@ test.describe('draw a line', () => {
     // Away from the other two, and clear of the panel.
     const to = { x: Math.min(view.width - 30, handle.x + 120), y: handle.y + 40 }
     await drag(page, isMobile, handle, to)
-    await expect.poll(async () => (await onMap(page))[2]).not.toEqual(line[2])
-    expect((await onMap(page)).slice(0, 2)).toEqual(line.slice(0, 2))
+    await expect.poll(async () => (await points(page))[2]).not.toEqual(placed[2])
+    expect((await points(page)).slice(0, 2)).toEqual(placed.slice(0, 2))
+    expect(await onMap(page)).toContainEqual((await points(page))[2])
     await expect(handles(page)).toHaveCount(3)
     await expect.poll(() => metres(page)).not.toBe(whole)
     expect(await camera(page)).toEqual(before)
@@ -333,6 +347,7 @@ test.describe('draw a line', () => {
     await expect(gpx).toBeVisible()
     const ask = page.getByRole('alertdialog', { name: 'Replace the open GPX' })
     await draw(page).click()
+    await expect(ask).toHaveAccessibleDescription('Drawing removes the open GPX.')
     await expect(ask).toContainText('Drawing removes the open GPX.')
     await ask.getByRole('button', { name: 'Keep GPX' }).click()
     await expect(ask).toHaveCount(0)
@@ -358,19 +373,180 @@ test.describe('draw a line', () => {
     await expect(gpx).toHaveCount(0)
     await expect(panel(page)).toContainText('Tap the map to add points.')
     expect(await onMap(page)).toEqual([])
-    // A GPX opened over a drawn line takes its place and ends the drawing.
-    await page.locator('input[type=file]').setInputFiles({
-      name: 'line.gpx',
-      mimeType: 'application/gpx+xml',
-      buffer: Buffer.from(
-        `<gpx><trk><trkseg>${[a, b]
-          .map(([lng, lat]) => `<trkpt lat="${lat}" lon="${lng}"/>`)
-          .join('')}</trkseg></trk></gpx>`,
-      ),
-    })
+  })
+
+  test('asks before a GPX takes away a drawn line', async ({ page, isMobile }) => {
+    await start(page)
+    await addPoints(page, isMobile, 3)
+    const line = await onMap(page)
+    const choose = () =>
+      page.locator('input[type=file]').setInputFiles({
+        name: 'line.gpx',
+        mimeType: 'application/gpx+xml',
+        buffer: Buffer.from(
+          `<gpx><trk><trkseg>${[at(200), at(300)]
+            .map(([lng, lat]) => `<trkpt lat="${lat}" lon="${lng}"/>`)
+            .join('')}</trkseg></trk></gpx>`,
+        ),
+      })
+    const ask = page.getByRole('alertdialog', { name: 'Replace the drawn line' })
+    const gpx = page.getByRole('region', { name: 'Open track' })
+    await choose()
+    await expect(ask).toHaveAccessibleDescription('Opening a GPX removes the drawn line.')
+    await expect(ask).toContainText('Opening a GPX removes the drawn line.')
+    await ask.getByRole('button', { name: 'Keep line' }).click()
+    await expect(ask).toHaveCount(0)
+    await expect(gpx).toHaveCount(0)
+    expect(await onMap(page)).toEqual(line)
+    await choose()
+    await ask.getByRole('button', { name: 'Remove and open' }).click()
     await expect(gpx).toBeVisible()
     await expect(panel(page)).toHaveCount(0)
     await expect(draw(page)).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  /** The point is corrected once all the relief is drawn, which takes CI, without a GPU, long. */
+  async function reliefLoads(page: Page, isMobile: boolean) {
+    test.setTimeout(120_000)
+    if (!isMobile) await page.setViewportSize({ width: 1024, height: 700 })
+  }
+
+  // The tap lands on a flat map; the relief that arrives moves the ground under it.
+  test('corrects a point tapped while the terrain loads', async ({ page, isMobile }) => {
+    await reliefLoads(page, isMobile)
+    let release = () => {}
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    await page.route('https://download.mapterhorn.com/**', async (route) => {
+      await held
+      await route.fallback()
+    })
+    // Tilted, so that the height of the ground moves it on screen.
+    await ready(page, `${VIEW}/0/45`)
+    await draw(page).click()
+    await expect(panel(page)).toBeVisible()
+    const [spot] = spots(page, 1)
+    if (!spot) throw new Error('no spot')
+    await tap(page, isMobile, spot)
+    await expect(handles(page)).toHaveCount(1)
+    // The point as it is now: the correction writes it anew.
+    const off = async () => {
+      const [placed] = await points(page)
+      return page.evaluate(
+        ([point, spot]) => {
+          const map = window.__ubacMap
+          if (!map || !point) return Infinity
+          const at = map.project(point as [number, number])
+          const box = map.getContainer().getBoundingClientRect()
+          return Math.hypot(at.x + box.x - spot.x, at.y + box.y - spot.y)
+        },
+        [placed, spot] as const,
+      )
+    }
+    // Before the relief is there, the tap reads where it was made.
+    expect(await off()).toBeLessThan(4)
+    const [flat] = await points(page)
+    release()
+    await expect.poll(async () => (await points(page))[0], { timeout: 60_000 }).not.toEqual(flat)
+    await terrainLoaded(page)
+    await expect.poll(off).toBeLessThan(4)
+  })
+
+  // The same pixel is somewhere else once the camera gets there.
+  test('leaves a point tapped while the map moves where it was tapped', async ({ page }) => {
+    await start(page)
+    const tapped = await page.evaluate(() => {
+      const map = window.__ubacMap
+      if (!map) throw new Error('map is not exposed')
+      const { lng, lat } = map.getCenter()
+      map.easeTo({ center: [lng + 0.01, lat], duration: 1500, essential: true })
+      return new Promise<[number, number]>((resolve) => {
+        map.once('move', () => {
+          const at = map.getCenter()
+          map.fire('click', {
+            lngLat: at,
+            point: map.project(at),
+            originalEvent: new MouseEvent('click'),
+          })
+          resolve([at.lng, at.lat])
+        })
+      })
+    })
+    await expect(handles(page)).toHaveCount(1)
+    await terrainLoaded(page)
+    await page.waitForTimeout(500)
+    expect((await points(page))[0]).toEqual(tapped)
+  })
+
+  test('dragging one point keeps the correction of another', async ({ page, isMobile }) => {
+    await reliefLoads(page, isMobile)
+    let release = () => {}
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    await page.route('https://download.mapterhorn.com/**', async (route) => {
+      await held
+      await route.fallback()
+    })
+    await ready(page, `${VIEW}/0/45`)
+    await draw(page).click()
+    await expect(panel(page)).toBeVisible()
+    for (const [i, spot] of spots(page, 2).entries()) {
+      await tap(page, isMobile, spot)
+      await expect(handles(page)).toHaveCount(i + 1)
+    }
+    const handle = await middle(handles(page).nth(1))
+    await drag(page, isMobile, handle, { x: handle.x - 40, y: handle.y - 30 })
+    const [flat] = await points(page)
+    release()
+    await expect.poll(async () => (await points(page))[0], { timeout: 60_000 }).not.toEqual(flat)
+  })
+
+  // Spec 008: on a phone held upright both charts are read without scrolling the panel.
+  test('shows both charts whole on a phone while drawing', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'a phone')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await start(page)
+    await addPoints(page, isMobile, 4)
+    await showCharts(page)
+    await expect.poll(() => metres(page)).toBeGreaterThan(0)
+    const size = async () => (await middle(page.locator('.track-panel'))).height
+    const before = await size()
+    const whole = async () => {
+      const body = await middle(page.locator('.track-panel__body'))
+      for (const name of ['elevation', 'slope']) {
+        const plot = await middle(page.locator(`.chart__plot--${name}`))
+        expect(plot.y - plot.height / 2, name).toBeGreaterThanOrEqual(body.y - body.height / 2)
+        expect(plot.y + plot.height / 2, name).toBeLessThanOrEqual(body.y + body.height / 2)
+      }
+    }
+    await whole()
+    await chart(page).focus()
+    await page.keyboard.press('ArrowRight')
+    await whole()
+    expect(await size()).toBe(before)
+  })
+
+  // The mark is a place read on the line before: it may be off the one being dragged.
+  test('takes the chart’s mark off the map while a point is dragged', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'the same on a phone, where the chart is folded')
+    await start(page)
+    await addPoints(page, isMobile, 3)
+    await showCharts(page)
+    await expect.poll(() => metres(page)).toBeGreaterThan(0)
+    await chart(page).focus()
+    await page.keyboard.press('Home')
+    await expect(page.locator('.track-mark')).toBeVisible()
+    const handle = await middle(handles(page).nth(2))
+    await page.mouse.move(handle.x, handle.y)
+    await page.mouse.down()
+    await page.mouse.move(handle.x - 40, handle.y + 30, { steps: 5 })
+    await expect(page.locator('.track-mark')).toHaveCount(0)
+    await page.mouse.up()
   })
 
   test('the region card waits while drawing', async ({ page, isMobile }) => {
@@ -616,7 +792,7 @@ test.describe('draw a line', () => {
     await showCharts(page)
     await expect.poll(() => metres(page)).toBeGreaterThan(isMobile ? 3000 : 5000)
     const whole = await figure(page, 'Distance').innerText()
-    const third = (await onMap(page))[2]
+    const third = (await points(page))[2] as [number, number] | undefined
     if (!third) throw new Error('no third point')
     await button(page, 'Undo').click()
     await expect(figure(page, 'Distance')).not.toHaveText(whole)

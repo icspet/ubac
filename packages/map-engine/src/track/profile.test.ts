@@ -148,3 +148,65 @@ describe('buildProfile', () => {
     expect(reads).toBeLessThan(10)
   })
 })
+
+describe('the gradient of the line', () => {
+  it('is read along the line, signed, apart from the terrain slope', async () => {
+    // The invented ground falls 1 m each metre going north (45°), and reads 20° of terrain slope.
+    const down = await build([[north(0), north(1000)]])
+    expect(down.columns[10]?.gradient).toBeCloseTo(-45, 1)
+    expect(down.columns[10]?.slope).toBe(20)
+    const up = await build([[north(1000), north(0)]])
+    expect(up.columns[10]?.gradient).toBeCloseTo(45, 1)
+  })
+
+  it('does not jump with the steps of the DEM pixels', async () => {
+    // A 30° slope read one 7 m pixel at a time, as the point reader does.
+    const stepped = async (_lng: number, lat: number) => ({
+      elevation: 3000 - Math.floor(metresNorth(lat) / 7) * 7 * Math.tan(Math.PI / 6),
+      slope: 30,
+    })
+    const line: TrackLines = [[north(0), north(1000)]]
+    const profile = await buildProfile(line, { start: 0, end: 0 }, stepped, signal)
+    for (const c of profile.columns.slice(5, -5)) {
+      expect(Math.abs((c.gradient ?? 0) + 30)).toBeLessThan(3)
+    }
+  })
+
+  it('comes from the file when the file has elevations', async () => {
+    const profile = await build([
+      [
+        [...north(0), 100],
+        [...north(1000), 100],
+      ],
+    ])
+    expect(profile.columns[10]?.gradient).toBeCloseTo(0, 6)
+  })
+
+  it('is unknown without data, never flat', async () => {
+    const profile = await build([[north(0), north(2000)]])
+    for (const c of profile.columns.filter((c) => c.from >= 1200 && c.to <= 1500)) {
+      expect(c.gradient).toBeNull()
+    }
+    // Nor read across the hole from its edges.
+    expect(profile.columns.every((c) => c.gradient === null || c.gradient < -40)).toBe(true)
+  })
+
+  it('is unknown on a line too short for the terrain elevations to tell', async () => {
+    // Inside one DEM pixel both ends read the same elevation, however steep the ground is.
+    const pixel = async () => ({ elevation: 3000, slope: 47 })
+    const line: TrackLines = [[north(0), north(6)]]
+    const profile = await buildProfile(line, { start: 0, end: 0 }, pixel, signal)
+    expect(profile.columns.length).toBeGreaterThan(0)
+    for (const c of profile.columns) expect([c.slope, c.gradient]).toEqual([47, null])
+  })
+
+  it('leaves out an elevation no ground has', async () => {
+    const profile = await build([
+      [
+        [...north(0), -9999],
+        [...north(5), 100],
+      ],
+    ])
+    expect(profile.columns.every((c) => c.gradient === null)).toBe(true)
+  })
+})

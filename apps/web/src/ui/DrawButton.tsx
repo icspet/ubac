@@ -60,9 +60,10 @@ export function DrawButton({ pressed, replaces, onDraw }: Props) {
             className="track-message__card track-message__card--ask surface"
             role="alertdialog"
             aria-label="Replace the open GPX"
+            aria-describedby="replace-gpx"
             onKeyDown={(event) => event.key === 'Escape' && dismiss()}
           >
-            <p>Drawing removes the open GPX.</p>
+            <p id="replace-gpx">Drawing removes the open GPX.</p>
             <button type="button" className="track-message__dismiss" onClick={draw}>
               Remove and draw
             </button>

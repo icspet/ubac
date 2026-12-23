@@ -19,10 +19,18 @@ interface Props {
   onOpen: (track: OpenedTrack, code: TrackCode) => void
   failure: ReadFailure | null
   onFailure: (failure: ReadFailure | null) => void
+  /** A line drawn by hand is on the map: it is saved nowhere, so opening asks first. */
+  drawn: boolean
+  /** Whether that line has something to lose, asked when the file has been read. */
+  hasDrawnLine: () => boolean
 }
 
 /** The button, the drop target and what went wrong. The only part in the first load. */
-export function OpenTrack({ onOpen, failure, onFailure }: Props) {
+export function OpenTrack({ onOpen, failure, onFailure, drawn, hasDrawnLine }: Props) {
+  const button = useRef<HTMLButtonElement>(null)
+  const keep = useRef<HTMLButtonElement>(null)
+  const [pending, setPending] = useState<{ track: OpenedTrack; code: TrackCode } | null>(null)
+  const asked = drawn ? pending : null
   const input = useRef<HTMLInputElement>(null)
   const reading = useRef<AbortController | null>(null)
   const [busy, setBusy] = useState(false)
@@ -34,21 +42,38 @@ export function OpenTrack({ onOpen, failure, onFailure }: Props) {
       const abort = new AbortController()
       reading.current = abort
       onFailure(null)
+      setPending(null)
       setBusy(true)
       try {
         const code = await import('../track/trackCode')
         if (abort.signal.aborted) return
         const reply = await code.readTrack(file, abort.signal)
         if (abort.signal.aborted) return
-        if (reply.ok) onOpen(reply.track, code)
-        else onFailure(reply.reason)
+        if (!reply.ok) onFailure(reply.reason)
+        else if (hasDrawnLine()) setPending({ track: reply.track, code })
+        else onOpen(reply.track, code)
       } catch {
         if (!abort.signal.aborted) onFailure('unreadable')
       }
       if (!abort.signal.aborted) setBusy(false)
     },
-    [onOpen, onFailure],
+    [onOpen, onFailure, hasDrawnLine],
   )
+
+  useEffect(() => {
+    if (asked) keep.current?.focus()
+  }, [asked])
+
+  // The drawn line went while the question was up: the file is not asked about again.
+  useEffect(() => {
+    if (!drawn) setPending(null)
+  }, [drawn])
+
+  const answer = (replace: boolean) => {
+    setPending(null)
+    button.current?.focus()
+    if (replace && asked) onOpen(asked.track, asked.code)
+  }
 
   useEffect(() => () => reading.current?.abort(), [])
 
@@ -86,6 +111,7 @@ export function OpenTrack({ onOpen, failure, onFailure }: Props) {
   return (
     <>
       <button
+        ref={button}
         type="button"
         id={OPEN_TRACK_ID}
         className="open-track surface"
@@ -101,6 +127,28 @@ export function OpenTrack({ onOpen, failure, onFailure }: Props) {
           <p className="track-message__card surface" role="status">
             Reading the file
           </p>
+        )}
+        {asked && (
+          <div
+            className="track-message__card track-message__card--ask surface"
+            role="alertdialog"
+            aria-label="Replace the drawn line"
+            aria-describedby="replace-drawn"
+            onKeyDown={(event) => event.key === 'Escape' && answer(false)}
+          >
+            <p id="replace-drawn">Opening a GPX removes the drawn line.</p>
+            <button type="button" className="track-message__dismiss" onClick={() => answer(true)}>
+              Remove and open
+            </button>
+            <button
+              ref={keep}
+              type="button"
+              className="track-message__dismiss"
+              onClick={() => answer(false)}
+            >
+              Keep line
+            </button>
+          </div>
         )}
         {failure && (
           <div className="track-message__card surface" role="alert">

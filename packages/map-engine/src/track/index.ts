@@ -1,8 +1,10 @@
 /** `@ubac/map-engine/track`: kept out of the root entry, so the app loads it with the first file. */
 
+export { CURVE_AMOUNT, curveLines, GPX_MAX_DEVIATION } from './curve'
 export {
   addPoint,
   clear,
+  correctPoint,
   type Drawing,
   drawnLines,
   EMPTY_DRAWING,
@@ -18,4 +20,4 @@ export {
   type TrackLines,
   type TrackPosition,
 } from './track-layer'
-export { trimLines } from './trim'
+export { clampTrim, MIN_TRIMMED, TRIM_STEP, trimLines } from './trim'

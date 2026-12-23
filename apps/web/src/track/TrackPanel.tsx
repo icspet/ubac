@@ -2,6 +2,8 @@ import { FLIGHT, SLOPE_LAYER } from '@ubac/map-engine'
 import type { Trim } from '@ubac/map-engine/profile'
 import {
   cameraForTrack,
+  curveLines,
+  GPX_MAX_DEVIATION,
   type Inset,
   removeTrack,
   showTrack,
@@ -23,7 +25,8 @@ interface Props {
   onRemove: () => void
   onFail: () => void
   /** Set for a line drawn by hand: no file to frame, trim or quote. */
-  drawn?: { points: number; tools: ReactNode; undrawn: boolean }
+  /** `moving`: a point is being dragged, and the line on the map is ahead of the figures. */
+  drawn?: { points: number; tools: ReactNode; undrawn: boolean; moving: boolean }
 }
 
 /** Room between the line and the controls, for the relief and the marks at its ends. */
@@ -76,8 +79,15 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn }: Props) {
   const profile = useLineProfile(track.lines, trim)
   // Not the profile's own: what is trimmed leaves the map without waiting for the terrain.
   const lines = useMemo(() => trimLines(track.lines, trim.start, trim.end), [track, trim])
-  const latest = useRef(lines)
-  latest.current = lines
+  // A file's line is drawn as a soft curve, never far from it; its figures are the file's. A drawn
+  // line comes as its curve, and is measured along it.
+  const shape = useMemo(
+    () => (isDrawn ? lines : curveLines(lines, GPX_MAX_DEVIATION)),
+    [lines, isDrawn],
+  )
+  const latest = useRef(shape)
+  latest.current = shape
+  const stale = profile.stale || drawn?.moving === true
   const reframe = useRef<() => void>(() => {})
   const charts = useRef<HTMLDivElement>(null)
 
@@ -156,7 +166,7 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn }: Props) {
     if (!map || (!isDrawn && !map.getSource(TRACK_SOURCE))) return
     const abort = new AbortController()
     const show = () => {
-      showTrack(map, lines, abort.signal).catch(() => {
+      showTrack(map, shape, abort.signal).catch(() => {
         if (!abort.signal.aborted) failed.current()
       })
     }
@@ -166,7 +176,7 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn }: Props) {
       abort.abort()
       map.off('style.load', show)
     }
-  }, [map, lines, isDrawn])
+  }, [map, shape, isDrawn])
 
   const toggle = () => setOpen((was) => !was)
   // The panel changed height: the line is framed in what is left, and the charts come into view.
@@ -217,7 +227,7 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn }: Props) {
         )}
         {measured && (
           <>
-            <LineFigures profile={profile.profile} stale={profile.stale} />
+            <LineFigures profile={profile.profile} stale={stale} />
             <button type="button" className="profile__toggle" aria-expanded={open} onClick={toggle}>
               {drawn ? 'Charts' : 'Charts and trim'}
             </button>
@@ -225,10 +235,11 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn }: Props) {
         )}
         {measured && open && (
           <div ref={charts} className="profile">
-            <LineProfileView map={map} {...profile} onRetry={profile.retry} />
-            {!drawn && profile.profile && (
-              <TrimControls length={profile.profile.fullLength} trim={trim} onChange={setTrim} />
-            )}
+            <LineProfileView map={map} {...profile} stale={stale} onRetry={profile.retry}>
+              {!drawn && profile.profile && (
+                <TrimControls length={profile.profile.fullLength} trim={trim} onChange={setTrim} />
+              )}
+            </LineProfileView>
           </div>
         )}
       </div>

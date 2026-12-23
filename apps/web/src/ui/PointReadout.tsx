@@ -82,7 +82,7 @@ export function PointReadout({ map }: Props) {
     }
     const onClick = (e: MapMouseEvent) => {
       clearHover()
-      tapped.current = { x: e.point.x, y: e.point.y }
+      tapped.current = map.isMoving() ? null : { x: e.point.x, y: e.point.y }
       focusOnShow.current = true
       setTarget({ lng: e.lngLat.lng, lat: e.lngLat.lat, pinned: true })
     }

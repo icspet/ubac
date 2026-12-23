@@ -72,8 +72,7 @@ test.describe('line profile', () => {
     expect(await metres(page, 'Ascent')).toBe(0)
     expect(await metres(page, 'Highest')).toBeGreaterThan(await metres(page, 'Lowest'))
     await expect(panel(page)).toContainText('Elevation from the terrain data')
-    await expect(panel(page)).toContainText('Terrain slope')
-    await expect(panel(page)).toContainText("Not the line's gradient")
+    await expect(panel(page)).toContainText('Height: line gradient. Colour: terrain slope.')
     await expect(panel(page)).toContainText('Slope is not avalanche danger.')
     await expect(panel(page)).toContainText('Short steep faces can read flatter than they are.')
     await expect(panel(page).getByRole('link', { name: 'Avalanche bulletins' })).toHaveAttribute(
@@ -87,7 +86,7 @@ test.describe('line profile', () => {
       await expect(panel(page).locator(`path[data-slope="${cls}"]`)).toHaveAttribute('d', /M/)
     }
     await expect(panel(page).locator('path[data-slope="30"]')).toHaveCSS(
-      'fill',
+      'stroke',
       'rgb(242, 211, 59)',
     )
     // South of the tile there is no data: a gap, and it says so.
@@ -116,6 +115,13 @@ test.describe('line profile', () => {
     await page.keyboard.press('Home')
     await expect(mark(page)).toBeVisible()
     await expect(chart(page)).toHaveAttribute('aria-valuetext', /0\.00 km.*\d+ m.*\d+\.\d°/)
+    // Both slopes, each named.
+    await expect(chart(page)).toHaveAttribute(
+      'aria-valuetext',
+      /terrain slope \d+\.\d°, line gradient \d+\.\d° down/,
+    )
+    await expect(panel(page).locator('.profile__readout')).toContainText(/Line \d+\.\d° down/)
+    await expect(panel(page).locator('.profile__readout')).toContainText(/Terrain \d+\.\d°/)
     const start = await chart(page).getAttribute('aria-valuetext')
     await page.keyboard.press('ArrowRight')
     await expect(chart(page)).not.toHaveAttribute('aria-valuetext', start ?? '')
@@ -225,11 +231,91 @@ test.describe('line profile', () => {
     await panel(page).getByRole('button', { name: 'Undo trim' }).click()
     await expect.poll(() => metres(page, 'Distance')).toBe(whole)
     await expect.poll(first).toBe(lat)
-    // Everything trimmed says so, and can still be undone.
-    await start.fill((await start.getAttribute('max')) ?? '')
-    await expect(panel(page)).toContainText('The whole line is trimmed')
-    await panel(page).getByRole('button', { name: 'Undo trim' }).click()
-    await expect.poll(() => metres(page, 'Distance')).toBe(whole)
+  })
+
+  // A line across a steep face: gentle along it, steep under it.
+  test('tells a gentle line from the steep ground it crosses', async ({ page }) => {
+    await mockSlopedDem(page)
+    const [a, b] = [at(375, 100), at(375, 400)]
+    const line = gpx()
+    line.buffer = Buffer.from(
+      `<gpx><trk><trkseg>${[a, b]
+        .map(([lng, lat]) => `<trkpt lat="${lat}" lon="${lng}"/>`)
+        .join('')}</trkseg></trk></gpx>`,
+    )
+    await open(page, line)
+    await chart(page).focus()
+    await page.keyboard.press('PageUp')
+    await expect(chart(page)).toHaveAttribute(
+      'aria-valuetext',
+      /terrain slope 4[78]\.\d°, line gradient [0-2]\.\d°/,
+    )
+    await expect(panel(page).locator('path[data-slope="45"]')).toHaveAttribute('d', /M/)
+  })
+
+  // The file stops giving elevations: the terrain under the rest is still known, and steep.
+  test('keeps the terrain slope where the line gradient is unknown', async ({ page }) => {
+    await mockSlopedDem(page)
+    const points = [20, 180, 280, 380, 490].map((row, i) => {
+      const [lng, lat] = at(row)
+      const ele = i < 2 ? `<ele>${2800 - i * 100}</ele>` : ''
+      return `<trkpt lat="${lat}" lon="${lng}">${ele}</trkpt>`
+    })
+    const line = gpx()
+    line.buffer = Buffer.from(`<gpx><trk><trkseg>${points.join('')}</trkseg></trk></gpx>`)
+    await open(page, line)
+    await expect(panel(page).locator('path[data-band="45"]')).toHaveAttribute('d', /M/)
+    await expect(panel(page).locator('path[data-band="45"]')).toHaveCSS('fill', 'rgb(155, 63, 181)')
+    await expect(panel(page)).toContainText(
+      'No line gradient for part of the line: the strip at the top there is the terrain slope.',
+    )
+    await chart(page).focus()
+    await page.keyboard.press('End')
+    await expect(chart(page)).toHaveAttribute(
+      'aria-valuetext',
+      /terrain slope \d+\.\d°, line gradient unknown/,
+    )
+  })
+
+  test('says where each slope comes from, between the charts and the trim', async ({ page }) => {
+    await mockSlopedDem(page)
+    await open(page, gpx({ elevations: true }))
+    const source = panel(page).getByText('Line gradient from the file’s elevations.')
+    await expect(source).toContainText('Terrain slope estimated from Mapterhorn elevation data.')
+    const top = async (locator: ReturnType<typeof chart>) => {
+      const box = await locator.boundingBox()
+      if (!box) throw new Error('not on screen')
+      return box.y
+    }
+    const trim = await top(panel(page).getByRole('slider', { name: 'Trim start' }))
+    for (const text of [source, panel(page).getByText('Slope is not avalanche danger.')]) {
+      expect(await top(text)).toBeGreaterThan(await top(chart(page)))
+      expect(await top(text)).toBeLessThan(trim)
+    }
+  })
+
+  test('always keeps a piece of the line, and the size of the panel while trimming', async ({
+    page,
+  }) => {
+    await mockSlopedDem(page)
+    await open(page)
+    const start = panel(page).getByRole('slider', { name: 'Trim start' })
+    await start.scrollIntoViewIfNeeded()
+    const size = () => panel(page).evaluate((e) => [e.clientWidth, e.clientHeight])
+    const before = await size()
+    const box = await start.boundingBox()
+    if (!box) throw new Error('no control')
+    await page.mouse.move(box.x + 8, box.y + box.height / 2)
+    await page.mouse.down()
+    for (const share of [0.3, 0.7, 1]) {
+      await page.mouse.move(box.x + box.width * share, box.y + box.height / 2, { steps: 5 })
+      expect(await size()).toEqual(before)
+    }
+    await expect.poll(() => metres(page, 'Distance')).toBeLessThan(100)
+    expect(await metres(page, 'Distance')).toBeGreaterThanOrEqual(45)
+    await expect(chart(page)).toBeVisible()
+    expect(await size()).toEqual(before)
+    await page.mouse.up()
   })
 
   test('says a steep stretch may be steeper where part has no data, and keeps its width', async ({
@@ -279,9 +365,13 @@ test.describe('line profile', () => {
 
   test('needs a second point for a chart', async ({ page }) => {
     await mockSlopedDem(page)
-    await open(page)
-    const start = panel(page).getByRole('slider', { name: 'Trim start' })
-    await start.fill((await start.getAttribute('max')) ?? '')
+    await page.goto('/')
+    await page.locator('[data-map-ready]').waitFor()
+    await page.locator('input[type=file]').setInputFiles(gpx({ rows: [200, 200] }))
+    const charts = toggle(page)
+    await expect(charts).toBeVisible()
+    if ((await charts.getAttribute('aria-expanded')) === 'false') await charts.click()
+    await expect(panel(page)).toContainText('A chart needs two points apart.')
     await expect(chart(page)).toBeHidden()
   })
 
