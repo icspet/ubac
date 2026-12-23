@@ -42,6 +42,24 @@ export function retarget(s: Spring, target: number): Spring {
   return { ...s, target }
 }
 
+/** The time between two frames of `springFrames`, in ms. */
+export const FRAME_MS = 1000 / 60
+
+/**
+ * The whole move of the two springs, a frame every `FRAME_MS`, from where they are to rest. It is
+ * worked out at once so that the browser can play it off the main thread.
+ */
+export function springFrames(pos: Spring, size: Spring): { pos: Spring; size: Spring }[] {
+  const frames = [{ pos, size }]
+  let [p, s] = [pos, size]
+  while (p.x !== p.target || p.v !== 0 || s.x !== s.target || s.v !== 0) {
+    p = advance(p, FRAME_MS / 1000)
+    s = advance(s, FRAME_MS / 1000)
+    frames.push({ pos: p, size: s })
+  }
+  return frames
+}
+
 /**
  * Keeps a span (left edge and width, in px) between `min` and `max`, so the highlight never
  * leaves the switcher while it overshoots or squashes. A span wider than the room fills it.
