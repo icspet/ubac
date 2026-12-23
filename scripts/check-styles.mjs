@@ -19,10 +19,10 @@ const BY_PROPERTY = [
   [/./, /border-radius: 12px/, '--ubac-radius-chip'],
   [/./, /(width|height): 48px/, '--ubac-touch'],
   [/./, /(?<![\w-])width: (min\()?360px/, '--ubac-panel-width'],
-  [/(transition|animation)/, /\b(160|0\.16)m?s\b/, '--ubac-time-menu'],
-  [/(transition|animation)/, /\b180ms\b/, '--ubac-time-state'],
-  [/(transition|animation)/, /\b220ms\b/, '--ubac-time-panel'],
-  [/./, /scale 100ms ease-out/, '--ubac-press'],
+  [/(transition|animation)/, /(?<![\d.])(160ms|0?\.16s)\b/, '--ubac-time-menu'],
+  [/(transition|animation)/, /(?<![\d.])(180ms|0?\.18s)\b/, '--ubac-time-state'],
+  [/(transition|animation)/, /(?<![\d.])(220ms|0?\.22s)\b/, '--ubac-time-panel'],
+  [/./, /scale (100ms|0?\.1s) ease-out/, '--ubac-press'],
   [/./, /(?<![\w-])scale: 0\.97/, '--ubac-press-scale'],
   [/./, /edge-top\) \+ var\(--ubac-touch\) \+ 8px/, '--ubac-under-top'],
   [/./, /edge-top\) \+ 2 \* var\(--ubac-touch\) \+ 16px/, '--ubac-under-compass'],
@@ -53,33 +53,54 @@ export function valueProblems(source, tokens) {
 
 /** `name -> query` of every `@custom-media` rule. */
 const customMedia = (breakpoints) =>
-  new Map([...breakpoints.matchAll(/@custom-media (--[\w-]+) ([^;]+);/g)].map((m) => [m[1], m[2]]))
+  new Map(
+    [...breakpoints.matchAll(/@custom-media (--[\w-]+) ([^;]+);/g)].map((m) => [m[1], flat(m[2])]),
+  )
 
+/** Hover, pointer, colours and motion are free: only sizes and names are checked. */
 export function queryProblems(source, breakpoints) {
   const names = customMedia(breakpoints)
   const problems = []
-  for (const [, query] of source.matchAll(/@media ([^{]+)\{/g)) {
-    for (const part of query.trim().split(/\s+and\s+|\s*,\s*/)) {
-      if (part.startsWith('(prefers-')) continue
-      const name = /^\((--[\w-]+)\)$/.exec(part)?.[1]
-      if (!name || !names.has(name)) {
-        problems.push(`@media ${part}: use a name from ${BREAKPOINTS}`)
+  for (const [, query] of source.matchAll(/@media([^{]+)\{/g)) {
+    for (const [term] of query.matchAll(/\([^()]*\)/g)) {
+      const name = /^\(\s*(--[\w-]+)\s*\)$/.exec(term)?.[1]
+      if (name ? !names.has(name) : /\b(width|height)\b/.test(term)) {
+        problems.push(`@media ${term}: use a name from ${BREAKPOINTS}`)
       }
     }
   }
   return problems
 }
 
-const SIZE = /\((?:min|max)-(?:width|height): \d+px\)/g
+/** A width or height condition: `(max-width:720px)` or a range such as `(width <= 720px)`. */
+const SIZE =
+  /\(\s*(?:(?:min-|max-)?(?:width|height)\s*(?::|[<>]=?)\s*\d+(?:px|r?em)|\d+(?:px|r?em)\s*[<>]=?\s*(?:width|height)\b[^()]*)\s*\)/g
 
-/** In TypeScript the sizes live in `media.ts`, and each is one the styles know too. */
+/** A query with the names it uses written out. */
+const expand = (query, names) =>
+  query.replace(/\((--[\w-]+)\)/g, (term, name) =>
+    names.has(name) ? expand(names.get(name), names) : term,
+  )
+
+/** In TypeScript the sizes live in `media.ts`, and each query there is the styles' one. */
 export function scriptProblems(name, source, breakpoints) {
   const sizes = source.match(SIZE) ?? []
   if (name !== MEDIA_TS) {
     return sizes.map((size) => `${size}: import the query from ${MEDIA_TS}`)
   }
-  const known = new Set([...customMedia(breakpoints).values()].join(' ').match(SIZE))
-  return sizes.filter((s) => !known.has(s)).map((s) => `${s}: not in ${BREAKPOINTS}`)
+  const names = customMedia(breakpoints)
+  const problems = []
+  let inQueries = 0
+  for (const [, constant, query] of source.matchAll(/export const (\w+) =\s*'([^']*)'/g)) {
+    inQueries += query.match(SIZE)?.length ?? 0
+    const twin = `--${constant.toLowerCase().replaceAll('_', '-')}`
+    const wanted = names.has(twin) ? expand(names.get(twin), names) : undefined
+    if (flat(query) !== wanted) {
+      problems.push(`${constant}: not the same query as ${twin} in ${BREAKPOINTS}`)
+    }
+  }
+  if (inQueries < sizes.length) problems.push('every size belongs to an exported query')
+  return problems
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {

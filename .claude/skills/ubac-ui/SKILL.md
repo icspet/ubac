@@ -13,7 +13,7 @@ slop checks. These rules win over any of them. The rules that matter most in cod
 - Warm colours (`risc.*`) are only for slope and avalanche data. Never for UI chrome or alerts.
 - Type: Atkinson Hyperlegible Next for text, Atkinson Hyperlegible Mono with tabular figures for
   every number (altitude, slope, distance, time). Minimum 13 px. Use the scale in tokens.css.
-- Chrome floats over the map on glass surfaces (`.surface` pattern in `app.css`). Touch targets
+- Chrome floats over the map on glass surfaces (`.surface` in `apps/web/src/styles/chrome.css`). Touch targets
   at least 48 px. Respect safe-area insets.
 - A `border-radius` smaller than half the shorter side gets `corner-shape: var(--ubac-corner)`
   next to it, through the token and never the raw keyword. A capsule or a circle (radius at half

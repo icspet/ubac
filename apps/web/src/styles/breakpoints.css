@@ -1,6 +1,7 @@
 /* Every screen size the styles change at, in one place. A media query uses these names only
    (`scripts/check-styles.mjs`); Lightning CSS writes them out at build time. CSS variables do not
-   work in media queries. TypeScript has its own copies in `media.ts`, checked against these. */
+   work in media queries. TypeScript has its own copies in `media.ts`: the constant PHONE_LOW is
+   --phone-low here, and `pnpm lint` fails when the two queries differ. */
 
 /* Phones: up to 720 px wide, or too low to stack (a phone held sideways can be 844 px wide). */
 @custom-media --phone (max-width: 720px);
@@ -8,6 +9,13 @@
 @custom-media --low (max-height: 500px);
 @custom-media --tall (min-height: 501px);
 @custom-media --small (max-width: 720px), (max-height: 500px);
+
+/* What TypeScript asks for as one query (`media.ts`). The styles combine the names above. */
+@custom-media --phone-upright (--phone) and (--tall);
+@custom-media --phone-low (--phone) and (--low);
+@custom-media --roomy (--wide) and (--tall);
+@custom-media --symbol-only (max-width: 480px), (--phone) and (--low),
+  (--wide) and (max-width: 860px);
 
 /* The top row, narrowing: verbs go (960), then room between and inside its buttons (480, and a
    wide layout whose compass is in the middle), swatch (400), the last pixels (370). */
@@ -23,9 +31,6 @@
 @custom-media --low-or-smallest (max-height: 500px), (max-width: 379px);
 @custom-media --short (max-height: 700px);
 @custom-media --very-short (max-height: 640px);
-
-/* The top row keeps the symbol alone (`media.ts`). */
-@custom-media --under-860 (max-width: 860px);
 
 /* The avalanche legend is wide: below these it would reach the zone switcher, or have no room
    beside the panel of a line. */
