@@ -1,0 +1,14 @@
+.brand {
+  display: inline-flex;
+  align-items: center;
+  height: var(--ubac-touch);
+  padding: 0 16px;
+  border-radius: var(--ubac-radius-chip);
+  corner-shape: var(--ubac-corner);
+}
+
+.brand img {
+  display: block;
+  height: 24px;
+  width: auto;
+}

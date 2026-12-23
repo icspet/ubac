@@ -1,3 +1,4 @@
+import { SYMBOL_ONLY } from '../media'
 import logo from './ubac-horizontal-dark.svg'
 import symbol from './ubac-symbol-dark.svg'
 
@@ -8,12 +9,7 @@ export function Brand() {
           full logo pushes GPX under the compass, and on a phone held sideways, where it pushes the
           search off the screen. */}
       <picture>
-        <source
-          media="(max-width: 480px), (max-width: 720px) and (max-height: 500px), (min-width: 721px) and (max-width: 860px)"
-          srcSet={symbol}
-          width={39}
-          height={24}
-        />
+        <source media={SYMBOL_ONLY} srcSet={symbol} width={39} height={24} />
         <img src={logo} alt="" width={104} height={32} />
       </picture>
     </a>

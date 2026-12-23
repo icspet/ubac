@@ -11,6 +11,7 @@ import {
 import type { Map as MapLibreMap, Marker } from 'maplibre-gl'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { addSearchMarker, goToResult } from '../map/searchTarget'
+import { PHONE } from '../media'
 import { highlightParts } from './highlight'
 
 const MIN_CHARS = 2
@@ -33,7 +34,7 @@ const MESSAGES = {
 } as const
 
 const clean = (text: string) => text.trim().replace(/\s+/g, ' ')
-const isCompact = () => window.matchMedia('(max-width: 720px)').matches
+const isCompact = () => window.matchMedia(PHONE).matches
 
 function isEditable(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null

@@ -6,5 +6,8 @@ import { basemapData, slopeData } from './vite-plugin-slope-data.ts'
 export default defineConfig({
   plugins: [react(), slopeData(), basemapData(), process.env.UBAC_PERF === '1' && perfPage()],
   build: { target: 'es2023', sourcemap: true },
+  // Lightning CSS, which Vite ships and already minifies with, also writes out the named
+  // breakpoints of styles/breakpoints.css.
+  css: { transformer: 'lightningcss', lightningcss: { drafts: { customMedia: true } } },
   server: { port: 5173 },
 })

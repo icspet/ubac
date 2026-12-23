@@ -14,8 +14,8 @@ Read first: `DESIGN.md` (the system), `PRODUCT.md` (what the screen is for), and
 ## How to build one
 
 1. `Artifact` `action: "quickstart"`, `intent: "design"`. Start from the Design type it names.
-2. Copy `packages/design-tokens/tokens.css` and `apps/web/src/app.css` verbatim into the page.
-   They are the source of truth; a mockup that restates a hex has already drifted from the app.
+2. Run `pnpm build` and copy `apps/web/dist/assets/index-*.css` verbatim into the page: it holds
+   the tokens and every component's styles. They are the source of truth; a mockup that restates a hex has already drifted from the app.
    Pull logos from `docs/brand/logo/` as inline SVG, horizontal dark on `--ubac-nit`.
 3. One artboard per screen and state, laid out so related states sit side by side. Label each
    artboard with the screen name and viewport width.

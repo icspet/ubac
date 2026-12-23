@@ -77,3 +77,8 @@ export const color = {
   dades: blau[400],
   dadesClar: blau[600],
 } as const
+
+/** For motion that code writes itself; CSS has it as --ubac-ease. */
+export const motion = {
+  ease: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+} as const

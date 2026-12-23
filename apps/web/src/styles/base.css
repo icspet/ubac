@@ -1,0 +1,62 @@
+/* App shell. Colours and type come from @ubac/design-tokens (tokens.css). */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+/* Pressed controls shrink at once. A map handle is placed by its transform, so it has its own. */
+button,
+summary {
+  transition: var(--ubac-press);
+}
+
+button:not(:disabled):active,
+summary:active,
+.segmented__item input:active + span {
+  scale: var(--ubac-press-scale);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button,
+  summary {
+    transition: none;
+  }
+
+  button:not(:disabled):active,
+  summary:active,
+  .segmented__item input:active + span {
+    scale: none;
+  }
+}
+
+body {
+  background: var(--ubac-nit);
+  color: var(--ubac-neu);
+  font: 400 17px / 1.55 var(--ubac-font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+.app {
+  position: relative;
+  height: 100dvh;
+  overflow: hidden;
+  color-scheme: dark;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

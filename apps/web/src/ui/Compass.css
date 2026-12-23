@@ -1,0 +1,61 @@
+/* Compass: top centre on the row, centred just under the row on a phone. */
+.compass {
+  position: absolute;
+  top: var(--ubac-edge-top);
+  left: 50%;
+  translate: -50% 0;
+  width: var(--ubac-touch);
+  height: var(--ubac-touch);
+  padding: 0;
+  border-radius: 50%;
+  color: var(--ubac-grafit-300);
+  cursor: pointer;
+}
+
+.compass:hover {
+  color: var(--ubac-neu);
+}
+
+.compass:focus-visible {
+  outline: var(--ubac-focus-ring);
+  outline-offset: 2px;
+}
+
+.compass svg {
+  display: block;
+  margin: -1px;
+}
+
+.compass__letter {
+  fill: currentColor;
+  font: 400 13px / 1 var(--ubac-font-sans);
+}
+
+.compass__letter--north {
+  font-weight: 700;
+  fill: var(--ubac-neu);
+}
+
+.compass__needle {
+  transform-origin: 24px 24px;
+}
+
+.compass__tip {
+  fill: var(--ubac-accent);
+}
+
+.compass__tail {
+  fill: var(--ubac-grafit-300);
+}
+
+@media (--phone) {
+  .compass {
+    top: var(--ubac-under-top);
+  }
+
+  /* The open search covers the top of the phone screen; the compass would show through its gaps. */
+  .chrome--top:has(.search[data-expanded="true"]) ~ .compass,
+  .chrome--top:has(.search[data-expanded="true"]) .filter-open {
+    visibility: hidden;
+  }
+}

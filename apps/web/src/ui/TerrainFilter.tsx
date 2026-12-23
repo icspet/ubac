@@ -18,7 +18,6 @@ import { FILTER_NOTE, LINE_WARNING } from './filterNote'
 import { Info } from './Info'
 import { Segmented } from './Segmented'
 import { useViewSource } from './useViewSource'
-import './filter.css'
 
 export const FILTER_BUTTON_ID = 'filter-terrain'
 const PANEL_ID = 'filter-panel'
@@ -177,7 +176,7 @@ interface Props {
   line: boolean
 }
 
-/** The map's credit goes under the folded filter by its height (filter.css). */
+/** The map's credit goes under the folded filter by its height (TerrainFilter.css). */
 function publishHeight(element: HTMLElement | null) {
   if (!element) return
   const { style } = document.documentElement
@@ -219,7 +218,7 @@ export function TerrainFilterPanel({ state, map, view, line }: Props) {
   const notes = (
     <>
       <p className="filter-note">{FILTER_NOTE}</p>
-      {/* The line's panel, which says it, is put away under this one (filter.css). */}
+      {/* The line's panel, which says it, is put away under this one (TerrainFilter.css). */}
       {line && <p className="filter-line-warning">{LINE_WARNING}</p>}
       <a className="filter-link" href={BULLETINS_URL} target="_blank" rel="noopener">
         <span className="filter-link__long">Avalanche bulletins</span>

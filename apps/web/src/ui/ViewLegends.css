@@ -1,0 +1,78 @@
+@media (--small) {
+  .legend--slope {
+    right: var(--ubac-edge-right);
+    width: auto;
+    padding-block: 4px 6px;
+  }
+
+  .legend--slope .legend__head {
+    margin-bottom: 0;
+  }
+
+  .legend--slope .info__button {
+    margin-block: 0;
+  }
+
+  .legend--slope .legend__list {
+    grid-template-columns: 1fr 1fr;
+    margin-bottom: 8px;
+  }
+
+  /* Two columns, each read from high to low. */
+  .legend--elevation {
+    right: var(--ubac-edge-right);
+    width: auto;
+  }
+
+  .legend--elevation .legend__list {
+    grid-auto-flow: column;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: repeat(5, auto);
+    margin-bottom: 0;
+  }
+}
+
+@media (--low) {
+  .legend--slope,
+  .legend--elevation {
+    right: auto;
+    bottom: var(--ubac-edge-bottom);
+    width: var(--ubac-half-width);
+  }
+
+  /* Five rows under the top row: every label on one line, in a box no wider than the two columns. */
+  .legend--elevation {
+    bottom: var(--ubac-edge-bottom-tight);
+    width: min-content;
+    padding: 6px 10px;
+  }
+
+  .legend--elevation .legend__head {
+    margin-bottom: 2px;
+  }
+
+  .legend--elevation .legend__list {
+    grid-template-columns: auto auto;
+    gap: 0 8px;
+    margin-bottom: 2px;
+  }
+
+  .legend--elevation .legend__row {
+    gap: 6px;
+  }
+
+  .legend--elevation .legend__swatch {
+    width: 14px;
+    height: 10px;
+  }
+
+  .legend--elevation .legend__figure {
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  /* At 568 px the zone switcher and the two columns only fit side by side with tighter items. */
+  .legend--elevation ~ .chrome--bottom .segmented__item span {
+    padding: 0 10px;
+  }
+}

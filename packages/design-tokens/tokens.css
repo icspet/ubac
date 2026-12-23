@@ -60,6 +60,34 @@
   --ubac-route-width: 4.5px;
   --ubac-route-casing: 8px;
   --ubac-touch: 48px;
+  /* Room between the screen's edge and what floats over the map, past the safe area. */
+  --ubac-edge: 16px;
+  --ubac-edge-top: max(var(--ubac-edge), env(safe-area-inset-top));
+  --ubac-edge-right: max(var(--ubac-edge), env(safe-area-inset-right));
+  --ubac-edge-left: max(var(--ubac-edge), env(safe-area-inset-left));
+  /* The bottom row stands higher; a low screen uses the tight one. */
+  --ubac-edge-bottom: max(24px, env(safe-area-inset-bottom));
+  --ubac-edge-bottom-tight: max(var(--ubac-edge), env(safe-area-inset-bottom));
+  /* Where a panel starts under the top row, under the compass row, or ends over the switcher. */
+  --ubac-under-top: calc(var(--ubac-edge-top) + var(--ubac-touch) + 8px);
+  --ubac-under-compass: calc(var(--ubac-edge-top) + 2 * var(--ubac-touch) + 16px);
+  --ubac-over-switcher: calc(var(--ubac-edge-bottom) + var(--ubac-touch) + 16px);
+  --ubac-radius-panel: 16px;
+  --ubac-radius-full: 999px;
+  /* Side panels; on a low screen they also stay clear of the compass. */
+  --ubac-panel-width: 360px;
+  --ubac-low-panel-width: min(320px, calc(50vw - 44px));
+  /* Half the screen, less the margins and the compass in the middle. */
+  --ubac-half-width: calc(50vw - 48px);
+  /* Left beside a panel for the button of the map's credit. */
+  --ubac-credit-room: 40px;
+  --ubac-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ubac-time-menu: 160ms;
+  --ubac-time-state: 180ms;
+  --ubac-time-panel: 220ms;
+  /* A pressed control shrinks at once. */
+  --ubac-press: scale 100ms ease-out;
+  --ubac-press-scale: 0.97;
   /* The app has only a dark theme: resolve light-dark() as dark whatever the system says (#105). */
   color-scheme: dark;
   --ubac-bg: light-dark(var(--ubac-grafit-50), var(--ubac-grafit-950));
@@ -68,6 +96,11 @@
   --ubac-muted: light-dark(var(--ubac-grafit-600), var(--ubac-grafit-400));
   --ubac-line: light-dark(var(--ubac-grafit-200), var(--ubac-grafit-800));
   --ubac-accent: light-dark(var(--ubac-blau-600), var(--ubac-blau-400));
+  /* Glass over the map, its edge and the shadow of what floats. */
+  --ubac-glass: color-mix(in oklab, var(--ubac-grafit-900) 78%, transparent);
+  --ubac-hairline: 1px solid color-mix(in oklab, var(--ubac-grafit-50) 8%, transparent);
+  --ubac-shadow-float: 0 12px 32px -12px rgb(0 0 0 / 0.6);
+  --ubac-focus-ring: 2px solid var(--ubac-blau-400);
 }
 .ubac-display {
   font: 800 56px / 1 var(--ubac-font-sans);

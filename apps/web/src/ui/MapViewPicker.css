@@ -1,0 +1,86 @@
+.view-picker {
+  position: relative;
+  flex: none;
+}
+
+.view-picker__button,
+.view-picker__option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: var(--ubac-touch);
+  border-radius: var(--ubac-radius-chip);
+  corner-shape: var(--ubac-corner);
+  font: 700 15px / 1 var(--ubac-font-sans);
+  cursor: pointer;
+}
+
+.view-picker__button {
+  padding: 0 16px;
+  color: var(--ubac-neu);
+}
+
+/* A small chevron: the button opens a list. */
+.view-picker__button::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  margin-top: -4px;
+  border: solid var(--ubac-grafit-300);
+  border-width: 0 2px 2px 0;
+  rotate: 45deg;
+}
+
+.view-picker__button[aria-expanded="true"]::after {
+  margin-top: 3px;
+  rotate: 225deg;
+}
+
+.view-picker__list {
+  position: absolute;
+  /* Over the filter button, which on a narrow screen sits under the top row. */
+  z-index: 1;
+  top: calc(100% + 8px);
+  left: 0;
+  display: grid;
+  gap: 2px;
+  min-width: 184px;
+  margin: 0;
+  padding: 4px;
+  border-radius: var(--ubac-radius-panel);
+  corner-shape: var(--ubac-corner);
+  animation: search-in var(--ubac-time-menu) var(--ubac-ease);
+}
+
+.view-picker__list[hidden] {
+  display: none;
+}
+
+.view-picker__option {
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  color: var(--ubac-grafit-300);
+}
+
+.view-picker__option:hover,
+.view-picker__option[aria-pressed="true"] {
+  color: var(--ubac-neu);
+}
+
+.view-picker__option[aria-pressed="true"] {
+  background: var(--ubac-grafit-700);
+}
+
+.view-picker__button:focus-visible,
+.view-picker__option:focus-visible {
+  outline: var(--ubac-focus-ring);
+  outline-offset: 2px;
+}
+
+.view-picker__swatch {
+  flex: none;
+  width: 20px;
+  height: 8px;
+  border-radius: var(--ubac-radius-full);
+}

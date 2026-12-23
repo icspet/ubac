@@ -1,0 +1,62 @@
+/* Open GPX: a button in the top row, the panel of the open line, and what went wrong. */
+.open-track,
+.draw-line {
+  flex: none;
+  height: var(--ubac-touch);
+  min-width: var(--ubac-touch);
+  padding: 0 16px;
+  border-radius: var(--ubac-radius-chip);
+  corner-shape: var(--ubac-corner);
+  color: var(--ubac-neu);
+  font: 700 15px / 1 var(--ubac-font-sans);
+  white-space: pre;
+  cursor: pointer;
+}
+
+/* Below a wide screen the row has no room for the verb beside the compass. */
+@media (--no-verbs) {
+  .open-track,
+  .draw-line {
+    padding: 0 12px;
+  }
+
+  .open-track__verb {
+    display: none;
+  }
+}
+
+/* A phone's top row holds the brand, the view picker, Draw, GPX and the search. A narrow wide
+   layout has the compass in the middle of the row, which the same tight row stays clear of. */
+@media (--tight-row) {
+  .chrome--top {
+    gap: 6px;
+  }
+
+  .brand,
+  .view-picker__button,
+  .open-track,
+  .draw-line {
+    padding: 0 8px;
+  }
+
+  .view-picker__button {
+    gap: 8px;
+  }
+}
+
+/* "Avalanche", the longest view name, leaves no room for its swatch. */
+@media (--no-swatch) {
+  .view-picker__button .view-picker__swatch {
+    display: none;
+  }
+}
+
+@media (--tiny-row) {
+  .chrome--top {
+    gap: 4px;
+  }
+
+  .brand {
+    padding: 0 3px;
+  }
+}

@@ -10,7 +10,7 @@
     "dev": "pnpm --filter @ubac/web dev",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
-    "lint": "biome check . && node scripts/check-writing.mjs && node scripts/check-specs.mjs",
+    "lint": "biome check . && node scripts/check-writing.mjs && node scripts/check-specs.mjs && node scripts/check-styles.mjs",
     "format": "biome check --write .",
     "test": "pnpm -r test && node --test \"scripts/*.test.mjs\"",
     "e2e": "pnpm --filter @ubac/web e2e",

@@ -18,6 +18,7 @@ import {
 } from '@ubac/map-engine'
 import { Map as MapLibreMap } from 'maplibre-gl'
 import { useEffect, useRef } from 'react'
+import { PHONE } from '../media'
 import { clampLocationHash, removeKeepingHash } from './hash'
 import { configureWorker } from './worker'
 
@@ -60,7 +61,7 @@ export function MapView({ view, onMap }: Props) {
     const sharp = sharpRelief({
       pixelRatio: window.devicePixelRatio,
       coarse: window.matchMedia('(pointer: coarse)').matches,
-      narrow: window.matchMedia('(max-width: 720px)').matches,
+      narrow: window.matchMedia(PHONE).matches,
     })
     const style = baseStyle({
       labels: { baseUrl: import.meta.env.VITE_BASEMAP_BASE_URL },
