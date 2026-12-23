@@ -134,9 +134,13 @@ const points = (page: Page) =>
 
 /** Charts start folded on a phone. */
 async function showCharts(page: Page) {
+  await unfoldCharts(page)
+  await expect(chart(page)).toBeVisible()
+}
+
+async function unfoldCharts(page: Page) {
   const toggle = button(page, 'Charts')
   if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click()
-  await expect(chart(page)).toBeVisible()
 }
 
 const metres = async (page: Page) => {
@@ -603,7 +607,8 @@ test.describe('draw a line', () => {
     })
     await addPoints(page, isMobile, 2)
     const reading = panel(page).getByText('Reading terrain data')
-    await showCharts(page).catch(() => {})
+    // No chart yet, only the reading of the terrain.
+    await unfoldCharts(page)
     await expect(reading).toBeVisible()
     await expect(figure(page, 'Distance')).toHaveText('–')
     await expect(panel(page)).not.toContainText('two points apart')
