@@ -4,7 +4,7 @@
 
 ## Phase 1: User Stories 1 and 2 - Filtre (P1, P2), card #156
 
-- [ ] T001 [US1] Browser or archive: on two production builds in turns, on a simulated phone, time from turning the filter on to the whole view painted, with slope on and off, computing in the worker against reading a test archive with the same slope and aspect; record medians in `validation.md`; stop and change the plan if the browser is more than 10 % slower in either case (SC-008) (`specs/003-filtre-terreny/validation.md`)
+- [x] T001 [US1] Browser or archive: on two production builds in turns, on a simulated phone, time from turning the filter on to the whole view painted, with slope on and off, computing in the worker against reading a test archive with the same slope and aspect; record medians in `validation.md`; stop and change the plan if the browser is more than 10 % slower in either case (SC-008) (`specs/003-filtre-terreny/validation.md`)
 - [ ] T002 [P] [US1] Mockups with `/ubac-mockups` at 1440 and 390: filter panel with aspect rose, fixed slope limits and elevation range, folded state with a one-tap clear, three veil options over snow, rock and the four slope classes; Alex picks before T005 (`.claude/skills/ubac-mockups/references/`)
 - [ ] T003 [P] [US1] Aspect and match, pure: aspect from the Horn gradient, none under 5 degrees, N across zero, open top slope limit, elevation range, empty conditions; tests written first, with a reference computed another way for SC-002 and tile borders (`packages/map-engine/src/slope/`)
 - [ ] T004 [US1] Paint the filter in the tile worker from the kept degrees, repaint without downloads on a change, counts per tile for the four states; tests for SC-001 and SC-005 (`packages/map-engine/src/slope/`, `packages/map-engine/src/layers/`)
