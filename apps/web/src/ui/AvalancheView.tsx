@@ -125,50 +125,53 @@ export function AvalancheView({ map, drawing = false }: Props) {
         aria-label="Avalanche legend"
         data-card={tapped !== null}
       >
-        {/* First in the box, which hangs from its bottom: it comes and goes without moving a button. */}
-        <div className="legend__notice">
-          {/* Always mounted, so screen readers announce the text when it is set or cleared. */}
-          <p className="legend__status" role="status">
-            {notice(summary, levels.size, late)}
-          </p>
-          <p className="legend__status legend__status--room" aria-hidden="true">
-            {todayNotice}
-          </p>
-        </div>
-        <div className="legend__head">
-          <h2 className="legend__title">
-            Avalanche danger
-            <span className="legend__day">
-              {formatDay(day)}
-              {/* Shapes that failed are not coming: the line above says so. */}
-              <LoadingColours
-                state={shapesFailed ? 'shown' : waiting ? 'loading' : colours}
-                loading="Loading"
-                incomplete="Incomplete"
+        {/* What scrolls on a small screen, clear of the corners of the legend. */}
+        <div className="legend__scroll">
+          {/* First in the box, which hangs from its bottom: it comes and goes without moving a button. */}
+          <div className="legend__notice">
+            {/* Always mounted, so screen readers announce the text when it is set or cleared. */}
+            <p className="legend__status" role="status">
+              {notice(summary, levels.size, late)}
+            </p>
+            <p className="legend__status legend__status--room" aria-hidden="true">
+              {todayNotice}
+            </p>
+          </div>
+          <div className="legend__head">
+            <h2 className="legend__title">
+              Avalanche danger
+              <span className="legend__day">
+                {formatDay(day)}
+                {/* Shapes that failed are not coming: the line above says so. */}
+                <LoadingColours
+                  state={shapesFailed ? 'shown' : waiting ? 'loading' : colours}
+                  loading="Loading"
+                  incomplete="Incomplete"
+                />
+              </span>
+            </h2>
+            {hasTomorrow && (
+              <Segmented
+                className="day-pick"
+                legend="Day"
+                name="bulletin-day"
+                options={DAYS}
+                value={isTomorrow ? 'tomorrow' : 'today'}
+                onChange={(id) => pick(id === 'tomorrow' ? tomorrow : today)}
               />
-            </span>
-          </h2>
-          {hasTomorrow && (
-            <Segmented
-              className="day-pick"
-              legend="Day"
-              name="bulletin-day"
-              options={DAYS}
-              value={isTomorrow ? 'tomorrow' : 'today'}
-              onChange={(id) => pick(id === 'tomorrow' ? tomorrow : today)}
-            />
-          )}
+            )}
+          </div>
+          <AvalancheScale />
+          {NOTES.map((note) => (
+            // The space keeps the two apart where they run as one paragraph.
+            <Fragment key={note}>
+              <p className="legend__note">{note}</p>{' '}
+            </Fragment>
+          ))}
+          <a className="legend__link" href={BULLETINS_URL} target="_blank" rel="noopener">
+            Official bulletins
+          </a>
         </div>
-        <AvalancheScale />
-        {NOTES.map((note) => (
-          // The space keeps the two apart where they run as one paragraph.
-          <Fragment key={note}>
-            <p className="legend__note">{note}</p>{' '}
-          </Fragment>
-        ))}
-        <a className="legend__link" href={BULLETINS_URL} target="_blank" rel="noopener">
-          Official bulletins
-        </a>
       </section>
       {tapped && (
         <RegionCard

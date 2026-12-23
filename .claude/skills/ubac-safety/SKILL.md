@@ -26,8 +26,8 @@ is, or missing data that looks like flat ground (constitution I).
 
 - Source and date of the data, and "estimate" where it is one.
 - A link to the official bulletin.
-- "Slope is not avalanche danger." and, with slope data in view, "Short steep faces can read flatter than
-  they are.", also with the phone legend folded.
+- "Slope is not avalanche danger." stays on screen. With slope data in view, "Short steep faces can read
+  flatter than they are." is behind the "i" beside the title (spec 001, FR-012; card #241).
 - Never "safe", "segur", "recommended", "easy" or "good conditions", nor a tick or a thumbs-up. A route
   drawn on the map says who made it and when, not that it can be skied.
 

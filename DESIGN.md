@@ -64,10 +64,26 @@ View switcher highlight: spring 300/20, settles in about 0.8 s (#100).
 A notice must not move a control. In a panel that hangs from its bottom it goes first, so that the
 panel grows upward (the avalanche legend, #247).
 
+## Controls and panels
+
+- A pressed button shrinks to 0.97 at once (`scale`, 100 ms ease-out), not with
+  `prefers-reduced-motion`. One rule in `app.css` covers every button. A map handle or marker is
+  placed by `transform`, so it shrinks an inner element. Sliders are not buttons.
+- No button changes place when it is clicked, except where the click opens or closes its own panel.
+- A scrollbar never runs over a rounded corner. A panel does not scroll itself: an element inside it
+  does, kept at least a radius from the top and bottom of the panel, or from its right side.
+- Details (sources, resolution, how to read a layer) go behind an "i" beside the title, the look of
+  the map credit's (`apps/web/src/ui/Info.tsx`). It opens over the map or the panel and moves
+  nothing. What is missing or unknown, and "Slope is not avalanche danger.", stay on screen.
+- In a legend's title row the loading words go after the "i", so that they never push it along.
+  Where the panel is narrow they take two lines within the row's height; the panel does not grow.
+
 ## Components so far
 
 - Segmented control: radios in a group with a highlight that springs under the checked one. Used
   by the view switcher and by Today and Tomorrow. `apps/web/src/ui/Segmented.tsx`.
+- Details button: a 48 px target around the 24 px "i" disc of the map credit. Its text opens above
+  the legend, or beside it where the screen is low. `apps/web/src/ui/Info.tsx`.
 - Aspect rose: eight sectors, north up with an N, painted for the aspects a bulletin names, in
   neutral greys. With no aspects there is the text "Aspects not given" and no rose, since an empty
   one would read as none affected. Wherever a rose is shown, a visible line says what the light

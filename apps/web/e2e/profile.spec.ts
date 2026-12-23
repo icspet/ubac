@@ -72,9 +72,12 @@ test.describe('line profile', () => {
     expect(await metres(page, 'Ascent')).toBe(0)
     expect(await metres(page, 'Highest')).toBeGreaterThan(await metres(page, 'Lowest'))
     await expect(panel(page)).toContainText('Elevation from the terrain data')
-    await expect(panel(page)).toContainText('Height: line gradient. Colour: terrain slope.')
+    await expect(panel(page)).toContainText(
+      'Height: line gradient. Colour: estimated terrain slope.',
+    )
     await expect(panel(page)).toContainText('Slope is not avalanche danger.')
     await expect(panel(page)).toContainText('Short steep faces can read flatter than they are.')
+    await expect(panel(page).getByText('Short steep faces')).toBeHidden()
     await expect(panel(page).getByRole('link', { name: 'Avalanche bulletins' })).toHaveAttribute(
       'href',
       'https://www.avalanches.org/',
@@ -277,21 +280,25 @@ test.describe('line profile', () => {
     )
   })
 
-  test('says where each slope comes from, between the charts and the trim', async ({ page }) => {
+  test('says where each slope comes from behind the "i", the warning over the trim', async ({
+    page,
+  }) => {
     await mockSlopedDem(page)
     await open(page, gpx({ elevations: true }))
     const source = panel(page).getByText('Line gradient from the file’s elevations.')
+    await expect(source).toBeHidden()
+    await panel(page).getByRole('button', { name: 'Chart details' }).click()
+    await expect(source).toBeVisible()
     await expect(source).toContainText('Terrain slope estimated from Mapterhorn elevation data.')
+    await page.keyboard.press('Escape')
     const top = async (locator: ReturnType<typeof chart>) => {
       const box = await locator.boundingBox()
       if (!box) throw new Error('not on screen')
       return box.y
     }
-    const trim = await top(panel(page).getByRole('slider', { name: 'Trim start' }))
-    for (const text of [source, panel(page).getByText('Slope is not avalanche danger.')]) {
-      expect(await top(text)).toBeGreaterThan(await top(chart(page)))
-      expect(await top(text)).toBeLessThan(trim)
-    }
+    const warning = await top(panel(page).getByText('Slope is not avalanche danger.'))
+    expect(warning).toBeGreaterThan(await top(chart(page)))
+    expect(warning).toBeLessThan(await top(panel(page).getByRole('slider', { name: 'Trim start' })))
   })
 
   test('always keeps a piece of the line, and the size of the panel while trimming', async ({

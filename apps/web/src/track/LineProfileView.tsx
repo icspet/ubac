@@ -55,15 +55,7 @@ export function LineProfileView(props: Props) {
       </div>
       {/* What never changes with the trim stays with the charts (constitution I). */}
       <div className="profile__notes" data-stale={stale} inert={stale}>
-        <p className="profile__text">
-          Terrain slope estimated from Mapterhorn elevation data.{' '}
-          {profile.elevationSource === 'file'
-            ? 'Line gradient from the file’s elevations.'
-            : 'Line gradient from the same data.'}
-        </p>
-        <p className="profile__text">
-          Slope is not avalanche danger. Short steep faces can read flatter than they are.
-        </p>
+        <p className="profile__text">Slope is not avalanche danger.</p>
         <a className="legend__link" href={BULLETINS_URL} target="_blank" rel="noopener">
           Avalanche bulletins
         </a>

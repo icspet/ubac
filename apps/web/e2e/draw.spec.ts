@@ -171,7 +171,9 @@ test.describe('draw a line', () => {
     await showCharts(page)
     await expect.poll(() => metres(page)).toBeGreaterThan(500)
     await expect(panel(page)).toContainText('Elevation from the terrain data')
-    await expect(panel(page)).toContainText('Height: line gradient. Colour: terrain slope.')
+    await expect(panel(page)).toContainText(
+      'Height: line gradient. Colour: estimated terrain slope.',
+    )
     await expect(panel(page).getByRole('slider', { name: 'Trim start' })).toHaveCount(0)
     expect(await camera(page)).toEqual(before)
     await expect(readout(page)).toHaveCount(0)
