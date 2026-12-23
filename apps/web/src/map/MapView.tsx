@@ -7,6 +7,7 @@ import {
   type MapViewId,
   type RevealMap,
   type Risc,
+  readAheadRelief,
   registerProtocols,
   type SharpMap,
   setMapView,
@@ -83,6 +84,11 @@ export function MapView({ view, onMap }: Props) {
     // error. Having a listener stops MapLibre from logging, so every other error is logged here.
     instance.on('error', (event) => {
       if (!isMissingLabelArchive(event)) console.error(event.error)
+    })
+    // While the map rests, so that the next zoom in waits for one read less.
+    instance.on('idle', () => {
+      const { lng, lat } = instance.getCenter()
+      readAheadRelief({ lng, lat, zoom: instance.getZoom() })
     })
     const stopSharp = sharp ? followSharpRelief(instance as unknown as SharpMap) : undefined
     const icons = new AbortController()

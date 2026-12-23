@@ -29,6 +29,7 @@ export {
   openRelief,
   type ProtocolOptions,
   prefetchColours,
+  readAheadRelief,
   registerProtocols,
   slopeClassSource,
   slopeViewCoverage,
