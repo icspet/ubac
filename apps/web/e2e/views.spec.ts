@@ -56,9 +56,10 @@ test.describe('view picker', { tag: '@light-map' }, () => {
       'true',
     )
     for (const button of await viewList(page).getByRole('button').all()) {
-      expect((await button.boundingBox())?.height).toBeGreaterThanOrEqual(48)
+      // 47.99998 has been read for a 48 px button.
+      expect((await button.boundingBox())?.height).toBeGreaterThan(47.99)
     }
-    expect((await viewPicker(page).boundingBox())?.height).toBeGreaterThanOrEqual(48)
+    expect((await viewPicker(page).boundingBox())?.height).toBeGreaterThan(47.99)
 
     await viewList(page).getByRole('button', { name: 'Slope' }).click()
     await expect(viewList(page)).toBeHidden()
