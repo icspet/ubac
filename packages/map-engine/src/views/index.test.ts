@@ -14,12 +14,13 @@ function fakeMap() {
 }
 
 describe('map views', () => {
-  it('lists relief, slope, elevation and avalanche', () => {
+  it('lists relief, slope, elevation, avalanche and filter', () => {
     expect(mapViews.map((v) => [v.id, v.label])).toEqual([
       ['relief', 'Relief'],
       ['slope', 'Slope'],
       ['elevation', 'Elevation'],
       ['avalanche', 'Avalanche'],
+      ['filter', 'Filter'],
     ])
   })
 
@@ -32,6 +33,10 @@ describe('map views', () => {
     setMapView(map, 'elevation')
     expect(shown()).toEqual([ELEVATION_LAYER])
     setMapView(map, 'relief')
+    expect(shown()).toEqual([])
+    // Never over the slope colours: its own layer is added by the app.
+    setMapView(map, 'slope')
+    setMapView(map, 'filter')
     expect(shown()).toEqual([])
   })
 

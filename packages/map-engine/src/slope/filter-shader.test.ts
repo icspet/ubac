@@ -1,6 +1,6 @@
-import { blau, grafit, risc } from '@ubac/design-tokens'
+import { blau, grafit } from '@ubac/design-tokens'
 import { describe, expect, it } from 'vitest'
-import { filterUniforms, HATCH } from './filter-shader'
+import { filterUniforms, MARK } from './filter-shader'
 import { ASPECT_MIN_SLOPE } from './slope'
 
 describe('filterUniforms', () => {
@@ -43,23 +43,18 @@ function hue([r, g, b]: Rgb) {
   return { hue: sixth * 60, chroma }
 }
 
-describe('the hatch', () => {
-  const classes = Object.values(risc)
-  const grounds = [...classes, grafit[50], grafit[100], grafit[400], grafit[700]]
+describe('the mark', () => {
+  const inks = [MARK.fill, MARK.edge]
+  const grounds = [grafit[50], grafit[100], grafit[400], grafit[700], grafit[900]]
+  const light = ([r, g, b]: Rgb) => 0.2126 * r + 0.7152 * g + 0.0722 * b
 
   it('is blue', () => {
-    for (const ink of [HATCH.line, HATCH.casing]) {
-      expect(Object.values(blau)).toContain(ink.colour)
-    }
+    for (const ink of inks) expect(Object.values(blau)).toContain(ink.colour)
   })
 
-  it('leaves half of the ground as it is, so the classes stay readable (FR-005)', () => {
-    expect((HATCH.line.width + HATCH.casing.width) * 2).toBeLessThanOrEqual(HATCH.period)
-  })
-
-  it('never turns a class or the ground green, khaki or warm', () => {
+  it('never turns the grey relief green or warm', () => {
     for (const ground of grounds) {
-      for (const ink of [HATCH.line, HATCH.casing]) {
+      for (const ink of inks) {
         const seen = hue(over(ink, ground))
         // Under 20 levels from grey there is no hue to speak of; above it, only blues.
         if (seen.chroma >= 20) {
@@ -70,12 +65,13 @@ describe('the hatch', () => {
     }
   })
 
-  it('stands out from every class: a light stripe and a dark one', () => {
-    const light = ([r, g, b]: Rgb) => 0.2126 * r + 0.7152 * g + 0.0722 * b
-    for (const ground of classes) {
-      expect(light(over(HATCH.line, ground)) - light(over(HATCH.casing, ground))).toBeGreaterThan(
-        120,
-      )
+  it('is soft, so the relief reads through it', () => {
+    expect(MARK.fill.alpha).toBeLessThan(0.5)
+  })
+
+  it('has an edge darker than its fill over any ground', () => {
+    for (const ground of grounds) {
+      expect(light(over(MARK.edge, ground))).toBeLessThan(light(over(MARK.fill, ground)))
     }
   })
 })
