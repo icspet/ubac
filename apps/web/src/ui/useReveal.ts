@@ -53,7 +53,9 @@ export function useReveal(
     reveal.current = current
     current.hold()
     current.wait(missing.current)
+    window.addEventListener('online', current.retry)
     return () => {
+      window.removeEventListener('online', current.retry)
       ahead?.abort()
       current.destroy()
       reveal.current = null

@@ -1,12 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { type ColourState, createReveal, type RevealMap } from './reveal'
+import { type ColourState, createReveal, type RevealMap, watchFailedTiles } from './reveal'
 
 function fakeMap() {
   const paint = new Map<string, unknown>()
   const listeners = new Map<string, Set<(event: object) => void>>()
   const state = { loaded: false, moving: false, layers: new Set(['slope']) }
+  /** The keys of the tiles asked for again. */
+  const retried: string[] = []
+  const tiles = new Map<string, object>()
+  const manager = {
+    getTileByID: (key: string) => tiles.get(key),
+    _reloadTile: (key: string) => void retried.push(key),
+  }
   const map: RevealMap = {
-    style: {},
+    style: { tileManagers: { src: manager } },
     getLayer: (id) => (state.layers.has(id) ? {} : undefined),
     getPaintProperty: (layer, name) => paint.get(`${layer} ${name}`),
     setPaintProperty: (layer, name, value) => void paint.set(`${layer} ${name}`, value),
@@ -26,6 +33,13 @@ function fakeMap() {
     map,
     state,
     fire,
+    retried,
+    /** A tile of `src` in the view that has failed. */
+    failedTile: (key: string) => {
+      const tile = { state: 'errored', tileID: { key } }
+      tiles.set(key, tile)
+      return tile
+    },
     opacity: (layer = 'slope') => paint.get(`${layer} raster-opacity`),
     listeners: () => [...listeners.values()].reduce((n, set) => n + set.size, 0),
   }
@@ -212,6 +226,61 @@ describe('reveal', () => {
     expect(seen.at(-1)).toBe('shown')
   })
 
+  const pan = { originalEvent: {} }
+
+  it('says a failed tile is missing until it is there or has left the view', () => {
+    for (const end of [{ state: 'loaded' }, { aborted: true }]) {
+      const { reveal, state, fire, seen, retried, failedTile } = start()
+      reveal.hold()
+      const tile = failedTile('a')
+      state.loaded = true
+      fire('error', { sourceId: 'src', tile })
+      fire('render')
+      // A flight does not forget a tile that is still blank.
+      fire('movestart', { ubacFlight: {} })
+      fire('moveend')
+      fire('render')
+      expect(seen.at(-1)).toBe('incomplete')
+      expect(retried).toEqual([])
+      fire('movestart', pan)
+      fire('moveend', pan)
+      expect(retried).toEqual(['a'])
+      Object.assign(tile, end)
+      fire('sourcedata')
+      expect(seen.at(-1)).toBe('shown')
+      reveal.destroy()
+    }
+  })
+
+  it('knows of a tile that failed before the view was picked, and asks for it again', () => {
+    const fake = fakeMap()
+    watchFailedTiles(fake.map)
+    fake.fire('error', { sourceId: 'src', tile: fake.failedTile('a') })
+    const seen: ColourState[] = []
+    const onChange = (state: ColourState) => seen.push(state)
+    const reveal = createReveal(fake.map, { ...options, limitMs: 2000, onChange })
+    reveal.hold()
+    expect(fake.retried).toEqual(['a'])
+    fake.state.loaded = true
+    fake.fire('render')
+    expect(seen.at(-1)).toBe('incomplete')
+  })
+
+  it('keeps the warning, and throws nothing, where MapLibre has no way to ask again', () => {
+    for (const style of [{}, { tileManagers: {} }, { tileManagers: { src: {} } }]) {
+      const fake = fakeMap()
+      fake.map.style = style
+      const seen: ColourState[] = []
+      const onChange = (state: ColourState) => seen.push(state)
+      const reveal = createReveal(fake.map, { ...options, limitMs: 2000, onChange })
+      fake.state.loaded = true
+      fake.fire('error', { sourceId: 'src', tile: fake.failedTile('a') })
+      expect(() => reveal.retry()).not.toThrow()
+      expect(seen.at(-1)).toBe('incomplete')
+      reveal.destroy()
+    }
+  })
+
   it('takes no notice of an error from another source', () => {
     const { reveal, state, fire, seen } = start()
     reveal.hold()
@@ -236,7 +305,8 @@ describe('reveal', () => {
     const { reveal, listeners, opacity } = start()
     reveal.hold()
     reveal.destroy()
-    expect(listeners()).toBe(0)
+    // The watch on failed tiles stays with the map, which the next view reads.
+    expect(listeners()).toBe(1)
     expect(vi.getTimerCount()).toBe(0)
     expect(opacity()).toBeUndefined()
   })
