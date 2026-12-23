@@ -302,9 +302,10 @@ body {
   animation: legend-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-/* Room for the title, the "i" and "Colours incomplete" on one line. */
-.legend--elevation {
-  width: 256px;
+/* Beside the title and the "i", the loading words take two lines in the height they have. */
+.legend__head .legend__loading {
+  margin-block: -3px;
+  white-space: normal;
 }
 
 /* On a phone the zone switcher spans the bottom, so the legend sits above it. */
@@ -905,29 +906,6 @@ body {
   width: auto;
 }
 
-/* A phone's panel is too short for them: held upright they open under it, held sideways beside it,
-   both outside what scrolls. */
-@media (max-width: 720px), (max-height: 500px) {
-  .profile__head {
-    position: static;
-  }
-
-  .profile__head .info__panel {
-    top: calc(100% + 8px);
-    right: 0;
-    left: 0;
-  }
-}
-
-@media (max-height: 500px) {
-  .profile__head .info__panel {
-    top: 0;
-    right: calc(100% + 8px);
-    left: auto;
-    width: 264px;
-  }
-}
-
 .legend__link {
   display: inline-flex;
   align-items: center;
@@ -1122,11 +1100,17 @@ body {
   width: 360px;
   /* Down to the map's credit. */
   max-height: calc(100dvh - max(16px, env(safe-area-inset-top)) - var(--ubac-touch) - 88px);
-  padding: 4px 4px 8px 16px;
+  /* The right side is as wide as the corner, so the body's scrollbar stays off it. */
+  padding: 4px 16px 8px;
   border-radius: 16px;
   corner-shape: var(--ubac-corner);
   color: var(--ubac-neu);
   animation: legend-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Outlines go inward: what scrolls would cut them at its edges. */
+.track-panel__body :focus-visible {
+  outline-offset: -2px;
 }
 
 /* Everything but the note scrolls when there is no room. */
@@ -1173,7 +1157,6 @@ body {
 .track-panel__note {
   flex: none;
   margin: 8px 0 0;
-  padding-right: 12px;
   color: var(--ubac-grafit-200);
   font: 400 13px / 1.4 var(--ubac-font-sans);
   text-wrap: pretty;
@@ -1265,10 +1248,6 @@ body {
     width: auto;
     /* Over the legend, leaving a strip of map for the mark on the line. */
     max-height: max(200px, calc(100dvh - 500px));
-  }
-
-  .app:has(.legend--slope) .track-panel {
-    max-height: max(200px, calc(100dvh - 540px));
   }
 
   .track-panel__name {
@@ -1385,7 +1364,7 @@ body {
   grid-template-columns: repeat(3, auto);
   justify-content: start;
   gap: 4px 20px;
-  margin: 0 12px 4px 0;
+  margin: 0 0 4px;
 }
 
 .profile__figure dt {
@@ -1404,7 +1383,6 @@ body {
 .profile__status,
 .profile__caption {
   margin: 0;
-  padding-right: 12px;
   color: var(--ubac-grafit-300);
   font: 400 13px / 1.4 var(--ubac-font-sans);
   text-wrap: pretty;
@@ -1465,7 +1443,6 @@ body {
 .chart {
   position: relative;
   justify-self: stretch;
-  margin-right: 12px;
   /* A finger moving up or down still scrolls the panel. */
   touch-action: pan-y;
   cursor: crosshair;
@@ -1483,7 +1460,8 @@ body {
 /* Distance and elevation, then the two slopes, so that neither is read as the other. */
 .profile__readout {
   display: grid;
-  grid-template-columns: repeat(2, max-content);
+  /* Room for the longest "Line …", so the second column stays put as the first one changes. */
+  grid-template-columns: minmax(16ch, max-content) max-content;
   grid-auto-rows: 21px;
   align-content: start;
   column-gap: 16px;
@@ -1634,7 +1612,7 @@ body {
   display: grid;
   justify-self: stretch;
   gap: 4px;
-  margin: 8px 12px 4px 0;
+  margin: 8px 0 4px;
   padding: 0;
   border: 0;
 }
@@ -2064,8 +2042,8 @@ body {
   .legend--avalanche {
     right: auto;
     bottom: max(16px, env(safe-area-inset-bottom));
-    /* 6 px over the other legends, which the wider right padding below takes back. */
-    width: calc(50vw - 42px);
+    /* 4 px over the other legends, which the wider right padding below takes back. */
+    width: calc(50vw - 44px);
     /* Under the top row; with a message to show on a very low screen, it scrolls. */
     max-height: calc(100dvh - max(16px, env(safe-area-inset-top)) - var(--ubac-touch) - 20px);
     /* The right side is as wide as the corner, so the scrollbar stays off it. */
@@ -2212,7 +2190,7 @@ body {
   flex: none;
   flex-wrap: wrap;
   gap: 4px;
-  margin: 4px 12px 0 0;
+  margin: 4px 0 0;
 }
 
 .draw-tools__button {
@@ -2255,9 +2233,8 @@ body {
 /* While drawing on a phone the map needs the room: the panel drops its title (Done and Clear are
    there) and shows its figures in one row. */
 @media (max-width: 720px), (max-height: 500px) {
-  /* No title here: the padding alone keeps what scrolls off the top corners. */
   .track-panel--drawing {
-    padding-top: 16px;
+    padding-top: 8px;
   }
 
   .track-panel--drawing .track-panel__head {

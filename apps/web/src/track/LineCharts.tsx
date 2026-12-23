@@ -148,11 +148,12 @@ export const LineCharts = memo(function LineCharts({ profile, map, stale }: Prop
     cursor.current?.setAttribute('hidden', '')
   }
   // A new trim or another line: the old place is not on it. Until the chart is touched it reads
-  // the start of the line, so the strip over it is never empty.
+  // the start of the line, and says so, or its figures would pass for those of the whole line.
   // biome-ignore lint/correctness/useExhaustiveDependencies: `columns` is what makes it stale
   useEffect(() => {
     index.current = 0
-    read(0)
+    read(0, 'Start ')
+    cursor.current?.removeAttribute('hidden')
     return () => {
       hide()
       for (const span of readout.current?.children ?? []) span.textContent = ''
@@ -166,19 +167,19 @@ export const LineCharts = memo(function LineCharts({ profile, map, stale }: Prop
     if (stale) hide()
   }, [stale])
 
-  /** Writes the reading of a column, and puts the cursor on it, shown once the chart is used. */
-  const read = (i: number) => {
+  /** Writes the reading of a column and puts the cursor on it. `lead` says which place it is. */
+  const read = (i: number, lead = '') => {
     const at = Math.min(columns.length - 1, Math.max(0, i))
     const column = columns[at]
     if (!column) return
     index.current = at
     const { spoken, shown } = reading(column)
     root.current?.setAttribute('aria-valuenow', String(at))
-    root.current?.setAttribute('aria-valuetext', spoken)
+    root.current?.setAttribute('aria-valuetext', lead + spoken)
     const spans = readout.current?.children
     shown.forEach((text, k) => {
       const span = spans?.[k]
-      if (span) span.textContent = text
+      if (span) span.textContent = k === 0 ? lead + text : text
     })
     if (cursor.current) {
       cursor.current.style.transform = `translateX(${(column.distance / summary.distance) * 100}%)`
@@ -260,7 +261,7 @@ export const LineCharts = memo(function LineCharts({ profile, map, stale }: Prop
         </svg>
       </div>
       <p className="profile__caption">
-        Slope along the line. Height: line gradient. Colour: terrain slope.
+        Slope along the line. Height: line gradient. Colour: estimated terrain slope.
       </p>
       <div className="chart__plot chart__plot--slope">
         <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="none" aria-hidden="true">

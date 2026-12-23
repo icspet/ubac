@@ -102,8 +102,19 @@ test.describe('colours come all at once', () => {
 
   test('are on the 3D terrain once they are in, after one fade', async ({ page }) => {
     await start(page)
+    // The fade lasts 0.3 s and can be over before a slow runner looks, so each one is counted.
+    await page.evaluate(() => {
+      new MutationObserver((records) => {
+        for (const { addedNodes } of records) {
+          for (const node of addedNodes) {
+            if (!(node instanceof HTMLCanvasElement) || !node.matches('.reveal-fade')) continue
+            document.body.dataset.fades = String(Number(document.body.dataset.fades ?? 0) + 1)
+          }
+        }
+      }).observe(document.body, { subtree: true, childList: true })
+    })
     await pickView(page, 'Slope')
-    await expect(veil(page)).toHaveCount(1, { timeout: 60_000 })
+    await expect(page.locator('body')).toHaveAttribute('data-fades', '1', { timeout: 60_000 })
     await expect(veil(page)).toHaveCount(0)
     await expect.poll(() => painted(page)).toBeGreaterThan(1000)
   })

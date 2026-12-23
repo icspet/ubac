@@ -13,7 +13,9 @@ export function Info({ label, children }: { label: string; children: ReactNode }
     if (!open) return
     // On the document, so that this Escape is not also the point readout's, on the window.
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
+      // Already taken: the search list closes with it, or another "i".
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      event.preventDefault()
       event.stopPropagation()
       setOpen(false)
       button.current?.focus()

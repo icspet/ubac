@@ -72,7 +72,9 @@ test.describe('line profile', () => {
     expect(await metres(page, 'Ascent')).toBe(0)
     expect(await metres(page, 'Highest')).toBeGreaterThan(await metres(page, 'Lowest'))
     await expect(panel(page)).toContainText('Elevation from the terrain data')
-    await expect(panel(page)).toContainText('Height: line gradient. Colour: terrain slope.')
+    await expect(panel(page)).toContainText(
+      'Height: line gradient. Colour: estimated terrain slope.',
+    )
     await expect(panel(page)).toContainText('Slope is not avalanche danger.')
     await expect(panel(page)).toContainText('Short steep faces can read flatter than they are.')
     await expect(panel(page).getByText('Short steep faces')).toBeHidden()

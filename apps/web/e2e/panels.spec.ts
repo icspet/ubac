@@ -88,6 +88,15 @@ const nameOf = (control: Locator) =>
       element.getAttribute('aria-label') ?? element.textContent?.trim() ?? element.className,
   )
 
+const mockSearch = (page: Page) =>
+  page.route('**/photon.komoot.io/api**', (route) =>
+    route.fulfill({
+      contentType: 'application/json',
+      headers: { 'access-control-allow-origin': '*' },
+      body: readFileSync(new URL(PHOTON, import.meta.url), 'utf8'),
+    }),
+  )
+
 test.beforeEach(async ({ page }) => {
   test.setTimeout(240_000)
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -187,40 +196,116 @@ test.describe('details behind an "i"', () => {
     }
   })
 
-  test('a phone: the chart details are whole, never cut by the panel', async ({
+  test('a small phone: the chart details cover no notice of the legend', async ({
     page,
     isMobile,
   }) => {
     test.skip(!isMobile, 'phone layout')
     await mockSlopedDem(page)
     for (const [width, height] of [
-      [390, 844],
-      [844, 390],
+      [375, 667],
+      [667, 375],
+      [320, 568],
+      [568, 320],
     ] as const) {
       await page.setViewportSize({ width, height })
       await open(page, '/')
       await pickView(page, 'Slope')
       await openLine(page)
-      await line(page).getByRole('button', { name: 'Chart details' }).click()
-      for (const detail of ['Terrain slope estimated from Mapterhorn', SHORT_FACES]) {
-        await expect(line(page).getByText(detail)).toBeInViewport({ ratio: 1 })
+      const button = line(page).getByRole('button', { name: 'Chart details' })
+      await button.scrollIntoViewIfNeeded()
+      await button.click()
+      const detail = line(page).getByText(SHORT_FACES)
+      await detail.scrollIntoViewIfNeeded()
+      await expect(detail).toBeInViewport()
+      for (const [zoom, status] of [
+        [8, 'Zoom in to see slope'],
+        [14, 'No slope data here yet'],
+      ] as const) {
+        await page.evaluate((z) => window.__ubacMap?.jumpTo({ center: [3, 45], zoom: z }), zoom)
+        await expect(slope(page).getByText(status)).toBeVisible({ timeout: 30_000 })
+        for (const text of [status, DANGER]) {
+          // What is painted over the notice, at its start, middle and end.
+          const covered = await slope(page)
+            .getByText(text)
+            .evaluate((notice) => {
+              const range = document.createRange()
+              range.selectNodeContents(notice)
+              const box = range.getBoundingClientRect()
+              return [box.left + 2, box.left + box.width / 2, box.right - 2].some((x) =>
+                document.elementFromPoint(x, box.top + box.height / 2)?.closest('.info__panel'),
+              )
+            })
+          expect(covered, `${text} at ${width}x${height}`).toBe(false)
+        }
       }
     }
   })
 
-  test('the strip over the charts is in use before they are touched', async ({ page }) => {
+  test('390x844: both charts and their axis are in view once opened', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'phone layout')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await mockSlopedDem(page)
+    // The slope legend is the taller of the two under the panel.
+    for (const view of ['Relief', 'Slope'] as const) {
+      await open(page, '/')
+      await pickView(page, view)
+      await openLine(page)
+      for (const part of ['.chart__plot--elevation', '.chart__plot--slope', '.chart__axis']) {
+        await expect(line(page).locator(part)).toBeInViewport({ ratio: 1 })
+      }
+      const panel = await line(page).boundingBox()
+      const legend = await page.locator('.legend').boundingBox()
+      if (!panel || !legend) throw new Error('not on screen')
+      // A strip of map between them, for the mark on the line.
+      expect(legend.y - (panel.y + panel.height)).toBeGreaterThan(32)
+    }
+  })
+
+  test('Escape in the search leaves the "i" and the focus alone', async ({ page }) => {
+    await mockSearch(page)
+    await open(page)
+    await pickView(page, 'Slope')
+    const button = slope(page).getByRole('button', { name: 'Slope details' })
+    await button.click()
+    const search = page.locator('.search__open')
+    if (await search.isVisible()) await search.click()
+    const field = page.getByRole('combobox')
+    await field.fill('Ordino')
+    await expect(page.getByRole('listbox')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('listbox')).toBeHidden()
+    // The focus stays with the search: the field, or on a phone what the field folds into.
+    expect(await page.evaluate(() => !!document.activeElement?.closest('.search'))).toBe(true)
+    await expect(button).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  test('the strip over the charts reads the start, and says so until touched', async ({ page }) => {
     await mockSlopedDem(page)
     await open(page, '/')
     await openLine(page)
-    const readout = line(page).locator('.profile__readout')
-    await expect(readout).toContainText(/0\.00 km.*Terrain/s)
+    const readout = line(page).locator('.profile__readout span')
+    const cursor = line(page).locator('.chart__cursor')
+    await expect(readout.first()).toHaveText('Start 0.00 km')
+    await expect(cursor).toBeVisible()
     await expect(page.locator('.track-mark')).toHaveCount(0)
-    const size = () => line(page).evaluate((panel) => panel.getBoundingClientRect().height)
-    const before = await size()
+    const measure = () =>
+      line(page).evaluate((panel) =>
+        [panel, ...panel.querySelectorAll('.profile__readout span')].map((element) => {
+          const { x, y, height } = element.getBoundingClientRect()
+          return [x, y, height].map(Math.round).join(' ')
+        }),
+      )
+    const before = await measure()
+    // Home stays on the start: only the word goes.
     await line(page).getByRole('slider', { name: 'Line profile' }).focus()
-    await page.keyboard.press('PageUp')
+    await page.keyboard.press('Home')
+    await expect(readout.first()).toHaveText('0.00 km')
     await expect(page.locator('.track-mark')).toBeVisible()
-    expect(await size()).toBe(before)
+    expect(await measure()).toEqual(before)
   })
 })
 
@@ -284,20 +369,29 @@ test.describe('no button changes place when clicked', () => {
   /** Clicks each button there is, and says which of them is somewhere else afterwards. */
   async function moved(page: Page, restore: () => Promise<void>) {
     const failures: string[] = []
+    test.setTimeout(240_000)
     const ids = Object.keys(await boxes(page))
     for (const id of ids) {
       const control = page.locator(`[data-ctl="${id}"]`)
       // Playwright would scroll a panel to reach it, which is not the click moving it.
-      if ((await control.count()) && (await control.isVisible()))
-        await control.scrollIntoViewIfNeeded()
+      // Not waiting: the credit is made anew with its sources, and may be gone by now.
+      await control.evaluateAll(([element]) => element?.scrollIntoView({ block: 'nearest' }))
       const before = (await boxes(page))[id]
       // Gone with what an earlier click closed, or made anew, as the credit is with its sources.
       if (!before || !(await control.isEnabled())) continue
       const name = await nameOf(control)
       // These open or close their own panel. The charts also scroll it, to come into view.
       if (/Remove line|^Done$|^Clear$|Close search|^Charts/.test(name)) continue
-      await control.click({ timeout: 10_000 })
+      try {
+        await control.click({ timeout: 30_000 })
+      } catch (error) {
+        // The credit was made anew between the check and the click: there is nothing to compare.
+        if (await control.count()) throw error
+        continue
+      }
       const after = (await boxes(page))[id]
+      // A region flight left running makes every later click slow on a machine with no GPU.
+      await page.evaluate(() => window.__ubacMap?.stop())
       if (after && after !== before) failures.push(`${name}: ${before} to ${after}`)
       await page.keyboard.press('Escape')
       await restore()
@@ -374,13 +468,7 @@ test.describe('no scrollbar on a rounded corner', () => {
       test.skip(isMobile !== size.width < 900, 'one project per size')
       await page.setViewportSize(size)
       await mockSlopedDem(page)
-      await page.route('**/photon.komoot.io/api**', (route) =>
-        route.fulfill({
-          contentType: 'application/json',
-          headers: { 'access-control-allow-origin': '*' },
-          body: readFileSync(new URL(PHOTON, import.meta.url), 'utf8'),
-        }),
-      )
+      await mockSearch(page)
       await open(page, '/')
       const search = page.locator('.search__open')
       if (await search.isVisible()) await search.click()

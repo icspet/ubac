@@ -196,30 +196,29 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn }: Props) {
       className={`track-panel surface${drawn?.tools ? ' track-panel--drawing' : ''}`}
       aria-label={drawn ? 'Drawn line' : 'Open track'}
     >
-      {/* Outside what scrolls, which so stays clear of the top corners. */}
-      <div className="track-panel__head">
-        {/* Text from the file: React writes it as text, never as HTML. */}
-        <h2 className="track-panel__name" dir="auto">
-          {drawn ? 'Drawn line' : (track.name ?? 'Unnamed line')}
-        </h2>
-        <button
-          type="button"
-          className="track-panel__remove"
-          aria-label="Remove line"
-          onClick={onRemove}
-        >
-          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-            <path
-              d="M3 3l10 10M13 3L3 13"
-              stroke="currentColor"
-              strokeWidth="1.75"
-              fill="none"
-              strokeLinecap="round"
-            />
-          </svg>
-        </button>
-      </div>
       <div className="track-panel__body">
+        <div className="track-panel__head">
+          {/* Text from the file: React writes it as text, never as HTML. */}
+          <h2 className="track-panel__name" dir="auto">
+            {drawn ? 'Drawn line' : (track.name ?? 'Unnamed line')}
+          </h2>
+          <button
+            type="button"
+            className="track-panel__remove"
+            aria-label="Remove line"
+            onClick={onRemove}
+          >
+            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+              <path
+                d="M3 3l10 10M13 3L3 13"
+                stroke="currentColor"
+                strokeWidth="1.75"
+                fill="none"
+                strokeLinecap="round"
+              />
+            </svg>
+          </button>
+        </div>
         {drawn && (
           <p className="profile__status" role="status">
             {drawn.points === 0 && 'Tap the map to add points.'}
