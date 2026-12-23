@@ -179,7 +179,8 @@ interface Props {
 export function TerrainFilterPanel({ state, map, view }: Props) {
   const { filter, open, setFilter } = state
   const zoomedOut = useZoomedOut(map)
-  const { source } = useViewSource(map)
+  // Only the open panel names it: with no filter, nothing is read.
+  const { source } = useViewSource(open ? map : null, { credit: false })
   const [tab, setTab] = useState<(typeof TABS)[number]>('aspect')
   const panel = useRef<HTMLElement>(null)
 

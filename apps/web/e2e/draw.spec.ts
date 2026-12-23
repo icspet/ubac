@@ -765,7 +765,9 @@ test.describe('draw a line', () => {
       const match = /elevation (\d+ m), terrain slope (\d+\.\d°)/.exec(text)
       if (!match) throw new Error(`no reading in "${text}"`)
       await expect(page.locator('[data-readout-status]')).toHaveText(
-        `Elevation ${match[1]}. Slope ${match[2]}.`,
+        new RegExp(
+          `^Elevation ${match[1]}\\. Slope ${match[2]?.replace('.', '\\.')}\\. Aspect [^.]+\\.$`,
+        ),
       )
       checked++
     }
