@@ -57,7 +57,7 @@ metric 40 / 22 / 15 mono. Sentence case, never small caps or letter-spaced label
 ## Motion
 
 Short and physical: 180–240 ms for UI, eased `cubic-bezier(0.2, 0.8, 0.2, 1)`; camera moves
-2–2.5 s. Sheets and popovers grow from their trigger. Everything respects
+2–2.5 s. The easing and times are `--ubac-ease` and `--ubac-time-*`. Sheets and popovers grow from their trigger. Everything respects
 `prefers-reduced-motion`.
 View switcher highlight: spring 300/20, settles in about 0.8 s (#100).
 
@@ -67,7 +67,7 @@ panel grows upward (the avalanche legend, #247).
 ## Controls and panels
 
 - A pressed button shrinks to 0.97 at once (`scale`, 100 ms ease-out), not with
-  `prefers-reduced-motion`. One rule in `app.css` covers every button. A map handle or marker is
+  `prefers-reduced-motion`. One rule in `styles/base.css` covers every button. A map handle or marker is
   placed by `transform`, so it shrinks an inner element. Sliders are not buttons.
 - No button changes place when it is clicked, except where the click opens or closes its own panel.
 - A scrollbar never runs over a rounded corner. A panel does not scroll itself: an element inside it
@@ -77,6 +77,17 @@ panel grows upward (the avalanche legend, #247).
   nothing. What is missing or unknown, and "Slope is not avalanche danger.", stay on screen.
 - In a legend's title row the loading words go after the "i", so that they never push it along.
   Where the panel is narrow they take two lines within the row's height; the panel does not grow.
+
+## Where styles and values live
+
+- One stylesheet per component, next to it. `apps/web/src/app.css` imports them; its order is the
+  cascade, so a rule that must win over an equal one goes in a later file.
+- A value used twice with the same meaning has a name in `packages/design-tokens` (`tokens.css`,
+  `tokens.json`, and `src/index.ts` for what code writes itself).
+- Screen sizes are listed in `apps/web/src/styles/breakpoints.css` and used by name. TypeScript
+  asks for them through `apps/web/src/media.ts`.
+- `pnpm lint` (`scripts/check-styles.mjs`) fails on a named value written by hand or a size that
+  is not listed.
 
 ## Components so far
 
@@ -93,7 +104,7 @@ panel grows upward (the avalanche legend, #247).
   of views; one colour view at a time. Elevation bands: `altitud` tokens, blau to 2500 m and grafit
   above. Under 480 px the brand chip shows the symbol only. `apps/web/src/ui/MapViewPicker.tsx`.
 - Brand chip (top left), view switcher (segmented control, bottom centre), MapLibre controls
-  restyled to the glass surface. See `apps/web/src/app.css`.
+  restyled to the glass surface. See `apps/web/src/ui/`.
 - Compass: a round 48 px glass button, top centre. The N, E, S and W letters stay still and only
   the needle turns with the bearing. A tap turns the map back to north in 250 ms and keeps the
   pitch; with reduced motion it jumps. `apps/web/src/ui/Compass.tsx`.
