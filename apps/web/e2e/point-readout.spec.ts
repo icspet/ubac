@@ -120,6 +120,8 @@ test.describe('point readout', () => {
     await close.click()
     await expect(card(page)).toHaveCount(0)
 
+    // A second tap on the same spot within half a second is a double tap: it zooms and reads nothing.
+    await page.waitForTimeout(600)
     await tap(page, at)
     await expect(card(page)).toBeVisible({ timeout: 45_000 })
     await page.keyboard.press('Escape')

@@ -46,8 +46,7 @@ test.describe('app shell', () => {
     await expect(page.getByRole('radio', { name: 'Pyrenees' })).toBeChecked()
   })
 
-  // Light: over the relief the camera settles a thousandth of a level above the limit, or not.
-  test('stops zooming out at the minimum zoom', { tag: '@light-map' }, async ({ page }) => {
+  test('stops zooming out at the minimum zoom', async ({ page }) => {
     await page.goto('/')
     await page.locator('[data-map-ready]').waitFor()
     // The Europe view opens at z5.2. One wheel step and one press of "-" ask for well below z5.
@@ -56,10 +55,11 @@ test.describe('app shell', () => {
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
     await page.mouse.wheel(0, 600)
     await page.locator('canvas.maplibregl-canvas').press('Minus')
-    await expect.poll(() => mapZoom(page), { timeout: 60_000 }).toBeCloseTo(MIN_ZOOM, 5)
+    // Two decimals: over the relief the camera can settle a thousandth of a level above the limit.
+    await expect.poll(() => mapZoom(page), { timeout: 60_000 }).toBeCloseTo(MIN_ZOOM, 2)
     // A camera move asking for less is held at the minimum too.
     await page.evaluate(() => window.__ubacMap?.jumpTo({ zoom: 1 }))
-    expect(await mapZoom(page)).toBeCloseTo(MIN_ZOOM, 5)
+    expect(await mapZoom(page)).toBeCloseTo(MIN_ZOOM, 2)
   })
 
   test('clamps a deep link below the minimum zoom', async ({ page }) => {
@@ -79,7 +79,7 @@ test.describe('app shell', () => {
     await expect
       .poll(() => page.evaluate(() => window.__ubacMap?.getCenter().lat))
       .toBeCloseTo(42.6, 1)
-    expect(await mapZoom(page)).toBeCloseTo(MIN_ZOOM, 5)
+    expect(await mapZoom(page)).toBeCloseTo(MIN_ZOOM, 2)
   })
 
   test('keeps a deep link above the minimum zoom', async ({ page }) => {

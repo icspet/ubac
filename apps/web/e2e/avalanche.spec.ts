@@ -39,6 +39,17 @@ async function openAvalanche(page: Page) {
     .toBeGreaterThan(0)
 }
 
+/**
+ * The app also checks once a minute. Without that timer, what a test sees after `comeBack` comes
+ * from the tab being looked at again. After `mockBulletin`, whose clock replaces the timers.
+ */
+const stopMinuteCheck = (page: Page) =>
+  page.addInitScript(() => {
+    const set = window.setInterval.bind(window)
+    window.setInterval = ((run: TimerHandler, ms?: number, ...rest: unknown[]) =>
+      ms === 60_000 ? 0 : set(run, ms, ...rest)) as typeof window.setInterval
+  })
+
 /** The tab is looked at again at another time. */
 async function comeBack(page: Page, at: string) {
   await page.clock.setFixedTime(new Date(at))
@@ -327,6 +338,7 @@ test.describe('avalanche view', () => {
   }) => {
     const files: Record<string, unknown> = {}
     await mockBulletin(page, { files, now: '2026-12-22T18:30:00+01:00' })
+    await stopMinuteCheck(page)
     await openAvalanche(page)
     const status = legend(page).getByRole('status')
     await expect(status).toContainText('may have expired. Check the official ones.')
@@ -340,6 +352,7 @@ test.describe('avalanche view', () => {
   test('asks for the bulletin again when it is old, with the card open', async ({ page }) => {
     const files: Record<string, unknown> = {}
     await mockBulletin(page, { files })
+    await stopMinuteCheck(page)
     await openAvalanche(page)
     await tapRegion(page, 'ES-CT-RF')
     await expect(card(page)).toContainText('Above 2000 m')
@@ -356,6 +369,7 @@ test.describe('avalanche view', () => {
       '2026-12-23.ratings.json': { maxDangerRatings: { 'ES-CT-RF': 4 } },
     }
     await mockBulletin(page, { files })
+    await stopMinuteCheck(page)
     await openAvalanche(page)
     await legend(page).getByRole('radio', { name: 'Tomorrow' }).check()
     await expect.poll(async () => (await drawnAt(page, 'ES-CT-RF')).colour).toBe(SCALE[4])
@@ -596,6 +610,7 @@ test.describe('avalanche view', () => {
     page,
   }) => {
     await mockBulletin(page, { files: { ...TOMORROW } })
+    await stopMinuteCheck(page)
     await openAvalanche(page)
     await expect(dayInput(page, 'Tomorrow')).toBeVisible()
     await expect(legend(page).locator('.legend__loading')).toHaveText('', { timeout: 60_000 })
