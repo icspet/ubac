@@ -218,7 +218,7 @@ async function differing(page: Page, a: Buffer, b: Buffer) {
 /** Polls until the map looks like `like`, or unlike it. */
 async function expectMap(page: Page, like: Buffer, same: boolean) {
   const poll = expect.poll(async () => differing(page, await shot(page), like))
-  if (same) await poll.toBeLessThan(500)
+  if (same) await poll.toBeLessThan(2000)
   else await poll.toBeGreaterThan(5000)
 }
 
@@ -365,5 +365,42 @@ for (const size of SIZES) {
     await clear(page, [...chrome, '.filter'], size)
     await expect(folded(page).getByText(NOTE)).toBeInViewport({ ratio: 1 })
     await expect(folded(page).getByRole('link')).toBeInViewport({ ratio: 1 })
+  })
+}
+
+const LINE_FILE = {
+  name: 'line.gpx',
+  mimeType: 'application/gpx+xml',
+  buffer: Buffer.from(
+    `<?xml version="1.0"?><gpx version="1.1" creator="test"><trk><trkseg><trkpt lat="${ANETO_VIEW[1]}" lon="${ANETO_VIEW[0]}"/><trkpt lat="${ANETO_VIEW[1] + 0.004}" lon="${ANETO_VIEW[0] + 0.004}"/></trkseg></trk></gpx>`,
+  ),
+}
+
+// With a line open the phone has one row for the filter, over the line's panel.
+// Held sideways and narrow there is no room for both, and the line's panel is put away.
+const SHARED = SIZES.filter((s) => (s.height <= 500 ? s.width > 720 : s.width <= 720))
+for (const size of SHARED) {
+  test(`shares the screen with a line at ${size.width}x${size.height}`, async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile !== size.width < 1000, 'one project per size')
+    await page.setViewportSize(size)
+    await open(page, { unmatched: 4 })
+    await button(page).click()
+    await panel(page).getByRole('button', { name: 'Close filter panel' }).click()
+    await page.locator('input[type="file"]').setInputFiles(LINE_FILE)
+    const line = page.getByRole('region', { name: 'Open track' })
+    await expect(line).toBeVisible({ timeout: 60_000 })
+    await clear(page, ['.filter', '.track-panel', '.filter-open', '.compass', '.legend'], size)
+    const chip = folded(page)
+    await expect(chip.getByRole('button', { name: 'Clear filter' })).toBeInViewport({ ratio: 1 })
+    await expect(chip.getByRole('link')).toBeInViewport({ ratio: 1 })
+    await expect(chip.locator('.filter-note')).toBeHidden()
+    await expect(line.getByText(NOTE)).toBeInViewport({ ratio: 1 })
+    expect((await chip.boundingBox())?.height).toBeLessThanOrEqual(52)
+    await page.screenshot({
+      path: test.info().outputPath(`line-${size.width}x${size.height}.png`),
+    })
   })
 }

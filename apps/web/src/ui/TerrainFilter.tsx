@@ -14,6 +14,7 @@ import {
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { useEffect, useRef, useState } from 'react'
 import { BULLETINS_URL } from './avalancheCopy'
+import { FILTER_NOTE } from './filterNote'
 import { Info } from './Info'
 import { Segmented } from './Segmented'
 import { useViewSource } from './useViewSource'
@@ -21,7 +22,6 @@ import './filter.css'
 
 export const FILTER_BUTTON_ID = 'filter-terrain'
 const PANEL_ID = 'filter-panel'
-const NOTE = 'This filter describes the shape of the ground, not the conditions.'
 
 /** The filter and whether its panel is open. Off (null) until the panel is first opened. */
 export function useTerrainFilter() {
@@ -201,9 +201,12 @@ export function TerrainFilterPanel({ state, map, view }: Props) {
   )
   const notes = (
     <>
-      <p className="filter-note">{NOTE}</p>
+      <p className="filter-note">{FILTER_NOTE}</p>
       <a className="filter-link" href={BULLETINS_URL} target="_blank" rel="noopener">
-        Avalanche bulletins
+        <span className="filter-link__long">Avalanche bulletins</span>
+        <span className="filter-link__short" aria-hidden="true">
+          Bulletins
+        </span>
       </a>
     </>
   )

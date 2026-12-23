@@ -135,6 +135,7 @@ export function App() {
           track={line.track}
           onRemove={() => removeLine(OPEN_TRACK_ID)}
           onFail={fail}
+          filtered={filtering && filter.filter !== null}
         />
       )}
       {line?.kind === 'drawn' && (
@@ -145,6 +146,7 @@ export function App() {
           onDone={stopDrawing}
           onRemove={removeDrawn}
           onCount={countDrawn}
+          filtered={filtering && filter.filter !== null}
         />
       )}
       <footer className="chrome chrome--bottom">

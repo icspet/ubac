@@ -1,7 +1,7 @@
 /** The terrain filter worker: elevation bytes in, painted tiles out. See `filter-layer.ts`. */
 import { decodeImage } from '../slope/browser-image'
-import { overscaleTerrarium } from '../slope/dem-source'
 import { createFilterPainter } from '../slope/filter-painter'
+import { overscaleTerrarium } from '../slope/overscale'
 import type { FilterReply, FilterRequest, TileInput } from './filter-layer'
 
 const SIZE = 512

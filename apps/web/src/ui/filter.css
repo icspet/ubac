@@ -219,6 +219,10 @@
   text-underline-offset: 3px;
 }
 
+.filter-link__short {
+  display: none;
+}
+
 .filter-open:focus-visible,
 .filter button:focus-visible,
 .filter-link:focus-visible {
@@ -240,6 +244,10 @@
 /* Nothing sits under it in the folded filter, so no room is kept. */
 .filter--folded .filter-status {
   min-height: 0;
+}
+
+.filter--folded .filter-status:has(p) {
+  padding: 4px 10px 12px 0;
 }
 
 .filter-chip {
@@ -432,10 +440,6 @@
     :is(.brand, .view-picker, .search, .draw-line, .open-track, .filter-open, .compass) {
     visibility: hidden;
   }
-
-  .app:has(.filter--folded) .track-panel {
-    visibility: hidden;
-  }
 }
 
 /* Held sideways and narrow: no room beside the compass, so the button goes under the search. */
@@ -518,5 +522,101 @@
   .filter-rose {
     width: 184px;
     height: 184px;
+  }
+}
+
+/* On a phone with a line open there is room for one row: the summary, the bulletins and the clear
+   button. The line's panel goes under it and says the filter's note. */
+@media (max-width: 720px) and (min-height: 501px), (min-width: 721px) and (max-height: 500px) {
+  .app:has(.track-panel):has(.filter--folded) {
+    --filter-row: calc(var(--ubac-touch) + 8px);
+  }
+
+  .app:has(.track-panel) .filter.filter--folded {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto var(--ubac-touch);
+    column-gap: 6px;
+    align-items: center;
+    padding: 0 0 0 12px;
+  }
+
+  .app:has(.track-panel) .filter--folded .filter-chip {
+    display: contents;
+  }
+
+  .app:has(.track-panel) .filter--folded .filter-chip__what {
+    grid-area: 1 / 1;
+  }
+
+  .app:has(.track-panel) .filter--folded .filter-chip__clear {
+    grid-area: 1 / 3;
+  }
+
+  .app:has(.track-panel) .filter--folded .filter-link {
+    grid-area: 1 / 2;
+    width: auto;
+  }
+
+  .app:has(.track-panel) .filter--folded .filter-note {
+    display: none;
+  }
+
+  /* What is said of the view takes the summary's place. */
+  .app:has(.track-panel) .filter--folded .filter-status {
+    position: absolute;
+    top: 0;
+    right: 126px;
+    left: 12px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    height: var(--ubac-touch);
+    padding: 0;
+    font-size: 13px;
+    pointer-events: none;
+  }
+
+  .app:has(.track-panel) .filter--folded:has(.filter-status p) .filter-chip__what span {
+    visibility: hidden;
+  }
+
+  .app:has(.filter--folded) .track-panel__filter {
+    display: inline;
+  }
+}
+
+@media (max-width: 720px) and (min-height: 501px) {
+  .app:has(.track-panel) .filter.filter--folded {
+    right: max(16px, env(safe-area-inset-right));
+  }
+}
+
+/* Held sideways and narrow there is no room for both: the line's panel comes back when the
+   filter is cleared. */
+@media (max-width: 720px) and (max-height: 500px) {
+  .app:has(.filter--folded) .track-panel {
+    visibility: hidden;
+  }
+}
+
+@media (min-width: 721px) and (max-height: 500px) {
+  .app:has(.track-panel) .filter.filter--folded {
+    width: min(320px, calc(50vw - 60px));
+  }
+}
+
+/* The row has space for one word of the link: the eye reads that, a screen reader both. */
+@media (max-width: 720px) and (min-height: 501px), (min-width: 721px) and (max-height: 500px) {
+  .app:has(.track-panel) .filter--folded .filter-link__long {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .app:has(.track-panel) .filter--folded .filter-link__short {
+    display: inline;
   }
 }

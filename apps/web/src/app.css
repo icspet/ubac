@@ -1162,6 +1162,11 @@ body {
   text-wrap: pretty;
 }
 
+/* Only where the folded filter has no room for it: see `filter.css`. */
+.track-panel__filter {
+  display: none;
+}
+
 .track-message {
   position: absolute;
   top: calc(max(16px, env(safe-area-inset-top)) + 2 * var(--ubac-touch) + 24px);
@@ -1243,11 +1248,17 @@ body {
    under the panel. */
 @media (max-width: 720px) {
   .track-panel {
-    top: calc(max(16px, env(safe-area-inset-top)) + 2 * var(--ubac-touch) + 16px);
+    top: calc(
+      max(16px, env(safe-area-inset-top)) +
+      2 *
+      var(--ubac-touch) +
+      16px +
+      var(--filter-row, 0px)
+    );
     left: max(16px, env(safe-area-inset-left));
     width: auto;
     /* Over the legend, leaving a strip of map for the mark on the line. */
-    max-height: max(200px, calc(100dvh - 500px));
+    max-height: max(200px, calc(100dvh - 500px - var(--filter-row, 0px)));
   }
 
   .track-panel__name {
@@ -1260,6 +1271,7 @@ body {
       2 *
       var(--ubac-touch) +
       24px +
+      var(--filter-row, 0px) +
       var(--track-panel-height, 0px)
     );
     width: calc(100vw - 32px);
@@ -1272,6 +1284,7 @@ body {
       2 *
       var(--ubac-touch) +
       24px +
+      var(--filter-row, 0px) +
       var(--track-panel-height, 0px)
     );
   }
@@ -1281,11 +1294,21 @@ body {
    zone switcher, with the map's credit beside it. */
 @media (max-height: 500px) {
   .track-panel {
-    top: calc(max(16px, env(safe-area-inset-top)) + var(--ubac-touch) + 8px);
+    top: calc(
+      max(16px, env(safe-area-inset-top)) +
+      var(--ubac-touch) +
+      8px +
+      var(--filter-row, 0px)
+    );
     right: max(16px, env(safe-area-inset-right));
     left: auto;
     width: min(320px, calc(50vw - 44px));
-    max-height: calc(100dvh - max(24px, env(safe-area-inset-bottom)) - 136px);
+    max-height: calc(
+      100dvh -
+      max(24px, env(safe-area-inset-bottom)) -
+      136px -
+      var(--filter-row, 0px)
+    );
   }
 
   .chart__plot--elevation {

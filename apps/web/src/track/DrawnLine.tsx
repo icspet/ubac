@@ -31,13 +31,14 @@ interface Props {
   onRemove: () => void
   /** How many points there are to lose, for who is about to take the line away. */
   onCount: (points: number) => void
+  filtered?: boolean | undefined
 }
 
 /**
  * A line drawn by hand. Its points live in this component's state and nowhere else (FR-006). The
  * map is never moved: the line grows where the user is looking.
  */
-export function DrawnLine({ map, drawing, onDone, onRemove, onCount }: Props) {
+export function DrawnLine({ map, drawing, onDone, onRemove, onCount, filtered }: Props) {
   const [line, setLine] = useState(EMPTY_DRAWING)
   // Where the points are while one is being dragged.
   const [preview, setPreview] = useState<TrackPosition[] | null>(null)
@@ -258,6 +259,7 @@ export function DrawnLine({ map, drawing, onDone, onRemove, onCount }: Props) {
         track={track}
         onRemove={onRemove}
         onFail={onFail}
+        filtered={filtered}
         drawn={{ points: points.length, tools, undrawn, moving }}
       />
     </>
