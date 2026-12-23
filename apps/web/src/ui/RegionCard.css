@@ -1,23 +1,23 @@
 .region-card__body:focus-visible,
 .region-card__close:focus-visible,
 .region-card a:focus-visible {
-  outline: 2px solid var(--ubac-blau-400);
+  outline: var(--ubac-focus-ring);
   outline-offset: 2px;
 }
 
 .region-card {
   position: absolute;
-  top: calc(max(16px, env(safe-area-inset-top)) + var(--ubac-touch) + 8px);
-  right: max(16px, env(safe-area-inset-right));
+  top: var(--ubac-under-top);
+  right: var(--ubac-edge-right);
   display: flex;
   flex-direction: column;
   width: 320px;
-  max-height: calc(100dvh - max(16px, env(safe-area-inset-top)) - var(--ubac-touch) - 80px);
+  max-height: calc(100dvh - var(--ubac-edge-top) - var(--ubac-touch) - 80px);
   padding: 4px 4px 0 16px;
-  border-radius: 16px;
+  border-radius: var(--ubac-radius-panel);
   corner-shape: var(--ubac-corner);
   color: var(--ubac-neu);
-  animation: legend-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation: legend-in var(--ubac-time-panel) var(--ubac-ease);
 }
 
 .region-card__head {
@@ -189,8 +189,8 @@
 @media (max-width: 720px) {
   .region-card {
     top: auto;
-    bottom: calc(max(24px, env(safe-area-inset-bottom)) + var(--ubac-touch) + 16px);
-    left: max(16px, env(safe-area-inset-left));
+    bottom: var(--ubac-over-switcher);
+    left: var(--ubac-edge-left);
     width: auto;
     max-height: max(240px, 52dvh);
   }
@@ -204,17 +204,17 @@
 /* Beside the panel of an open line, which has the right edge. */
 @media (min-width: 721px) and (min-height: 501px) {
   .app:has(.track-panel) .region-card {
-    right: calc(max(16px, env(safe-area-inset-right)) + 368px);
+    right: calc(var(--ubac-edge-right) + 368px);
   }
 }
 
 @media (max-height: 500px) {
   .region-card {
-    top: calc(max(16px, env(safe-area-inset-top)) + var(--ubac-touch) + 8px);
-    bottom: max(24px, env(safe-area-inset-bottom));
-    left: max(16px, env(safe-area-inset-left));
+    top: var(--ubac-under-top);
+    bottom: var(--ubac-edge-bottom);
+    left: var(--ubac-edge-left);
     right: auto;
-    width: calc(50vw - 48px);
+    width: var(--ubac-half-width);
     max-height: none;
   }
 }

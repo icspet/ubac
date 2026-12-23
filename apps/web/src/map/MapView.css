@@ -4,7 +4,7 @@
 }
 
 .maplibregl-ctrl-attrib.maplibregl-compact {
-  background: color-mix(in oklab, var(--ubac-grafit-900) 78%, transparent);
+  background: var(--ubac-glass);
   color: var(--ubac-grafit-300);
   font: 400 13px / 1.4 var(--ubac-font-sans);
 }
@@ -41,7 +41,7 @@
 @media (max-width: 720px), (max-height: 500px) {
   /* Under the compass, away from the legend and the switcher: open, it grows over the map only. */
   .maplibregl-ctrl-bottom-right {
-    top: calc(max(16px, env(safe-area-inset-top)) + 2 * var(--ubac-touch) + 16px);
+    top: var(--ubac-under-compass);
     bottom: auto;
     right: env(safe-area-inset-right);
   }
@@ -74,10 +74,8 @@
 @media (max-width: 720px) {
   .app:has(.track-panel) .maplibregl-ctrl-bottom-right {
     top: calc(
-      max(16px, env(safe-area-inset-top)) +
-      2 *
-      var(--ubac-touch) +
-      24px +
+      var(--ubac-under-compass) +
+      8px +
       var(--filter-row, 0px) +
       var(--track-panel-height, 0px)
     );
@@ -86,7 +84,7 @@
 
 @media (max-height: 500px) {
   .app:has(.track-panel) .maplibregl-ctrl-bottom-right {
-    top: calc(max(16px, env(safe-area-inset-top)) + 2 * var(--ubac-touch) + 16px);
-    right: calc(max(16px, env(safe-area-inset-right)) + min(320px, calc(50vw - 44px)));
+    top: var(--ubac-under-compass);
+    right: calc(var(--ubac-edge-right) + var(--ubac-low-panel-width));
   }
 }

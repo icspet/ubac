@@ -4,7 +4,7 @@
   gap: 2px;
   margin: 0;
   padding: 4px;
-  border-radius: 16px;
+  border-radius: var(--ubac-radius-panel);
   corner-shape: var(--ubac-corner);
   min-inline-size: 0;
 }
@@ -45,8 +45,8 @@
   font: 700 15px / 1 var(--ubac-font-sans);
   color: var(--ubac-grafit-300);
   transition:
-    color 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    scale 100ms ease-out;
+    color var(--ubac-time-state) var(--ubac-ease),
+    var(--ubac-press);
 }
 
 .segmented__item:hover span {
@@ -58,7 +58,7 @@
 }
 
 .segmented__item input:focus-visible + span {
-  outline: 2px solid var(--ubac-blau-400);
+  outline: var(--ubac-focus-ring);
   outline-offset: 2px;
 }
 

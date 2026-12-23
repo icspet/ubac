@@ -47,9 +47,9 @@
   min-width: 184px;
   margin: 0;
   padding: 4px;
-  border-radius: 16px;
+  border-radius: var(--ubac-radius-panel);
   corner-shape: var(--ubac-corner);
-  animation: search-in 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation: search-in var(--ubac-time-menu) var(--ubac-ease);
 }
 
 .view-picker__list[hidden] {
@@ -74,7 +74,7 @@
 
 .view-picker__button:focus-visible,
 .view-picker__option:focus-visible {
-  outline: 2px solid var(--ubac-blau-400);
+  outline: var(--ubac-focus-ring);
   outline-offset: 2px;
 }
 
@@ -82,5 +82,5 @@
   flex: none;
   width: 20px;
   height: 8px;
-  border-radius: 999px;
+  border-radius: var(--ubac-radius-full);
 }

@@ -15,13 +15,13 @@ body,
 /* Pressed controls shrink at once. A map handle is placed by its transform, so it has its own. */
 button,
 summary {
-  transition: scale 100ms ease-out;
+  transition: var(--ubac-press);
 }
 
 button:not(:disabled):active,
 summary:active,
 .segmented__item input:active + span {
-  scale: 0.97;
+  scale: var(--ubac-press-scale);
 }
 
 @media (prefers-reduced-motion: reduce) {

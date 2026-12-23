@@ -1,7 +1,7 @@
 /* Compass: top centre on the row, centred just under the row on a phone. */
 .compass {
   position: absolute;
-  top: max(16px, env(safe-area-inset-top));
+  top: var(--ubac-edge-top);
   left: 50%;
   translate: -50% 0;
   width: var(--ubac-touch);
@@ -17,7 +17,7 @@
 }
 
 .compass:focus-visible {
-  outline: 2px solid var(--ubac-blau-400);
+  outline: var(--ubac-focus-ring);
   outline-offset: 2px;
 }
 
@@ -50,7 +50,7 @@
 
 @media (max-width: 720px) {
   .compass {
-    top: calc(max(16px, env(safe-area-inset-top)) + var(--ubac-touch) + 8px);
+    top: var(--ubac-under-top);
   }
 
   /* The open search covers the top of the phone screen; the compass would show through its gaps. */

@@ -21,7 +21,7 @@
   align-items: center;
   gap: 8px;
   /* Never past the compass in the middle of the row (#233): half the screen, less both margins. */
-  width: min(360px, calc(50vw - 48px));
+  width: min(var(--ubac-panel-width), var(--ubac-half-width));
   height: var(--ubac-touch);
   /* The 40 px buttons sit 3 px inside the 1 px border on every side, so their hover fills the end. */
   padding: 0 3px 0 14px;
@@ -104,7 +104,7 @@
 .search__clear:focus-visible,
 .search__back:focus-visible,
 .search__open:focus-visible {
-  outline: 2px solid var(--ubac-blau-400);
+  outline: var(--ubac-focus-ring);
   outline-offset: 2px;
 }
 
@@ -112,15 +112,15 @@
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
-  width: 360px;
+  width: var(--ubac-panel-width);
   display: flex;
   flex-direction: column;
   max-height: min(60dvh, 560px);
   padding: 16px 8px 8px;
-  border-radius: 16px;
+  border-radius: var(--ubac-radius-panel);
   corner-shape: var(--ubac-corner);
   color: var(--ubac-neu);
-  animation: search-in 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation: search-in var(--ubac-time-menu) var(--ubac-ease);
 }
 
 /* The list scrolls, not the panel: a radius of padding keeps its scrollbar off the corners. */
@@ -185,7 +185,7 @@
   width: 22px;
   height: 22px;
   border: 3px solid var(--ubac-accent);
-  border-radius: 999px;
+  border-radius: var(--ubac-radius-full);
   box-shadow:
     0 0 0 1px var(--ubac-nit),
     inset 0 0 0 1px var(--ubac-nit);

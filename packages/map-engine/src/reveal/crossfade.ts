@@ -4,6 +4,7 @@
  * map as it is gets copied over itself, the change is made under the copy, and the copy fades out,
  * which costs the GPU one composited layer and no redraw of the terrain.
  */
+import { motion } from '@ubac/design-tokens'
 
 export interface FadeMap {
   getCanvas: () => HTMLCanvasElement
@@ -39,7 +40,7 @@ export function crossfade(map: FadeMap, change: () => void, ms: number): () => v
       width: drawn.style.width,
       height: drawn.style.height,
       pointerEvents: 'none',
-      transition: `opacity ${ms}ms cubic-bezier(0.2, 0.8, 0.2, 1)`,
+      transition: `opacity ${ms}ms ${motion.ease}`,
     })
     picture.getContext('2d')?.drawImage(drawn, 0, 0)
     drawn.after(picture)

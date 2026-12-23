@@ -20,7 +20,7 @@
   height: 14px;
   box-sizing: border-box;
   border: 2px solid var(--ubac-neu);
-  border-radius: 999px;
+  border-radius: var(--ubac-radius-full);
   box-shadow: 0 0 0 1px var(--ubac-nit);
 }
 
@@ -37,11 +37,11 @@
   gap: 4px;
   min-height: var(--ubac-touch);
   padding: 8px 16px;
-  border-radius: 16px;
+  border-radius: var(--ubac-radius-panel);
   corner-shape: var(--ubac-corner);
   color: var(--ubac-neu);
   transform-origin: var(--readout-origin, 50% 100%);
-  animation: readout-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation: readout-in 200ms var(--ubac-ease);
 }
 
 .readout__card[data-pinned="true"] {
@@ -88,9 +88,9 @@
   color: var(--ubac-grafit-300);
   cursor: pointer;
   transition:
-    background-color 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    color 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    scale 100ms ease-out;
+    background-color var(--ubac-time-state) var(--ubac-ease),
+    color var(--ubac-time-state) var(--ubac-ease),
+    var(--ubac-press);
 }
 
 .readout__close:hover {
@@ -99,7 +99,7 @@
 }
 
 .readout__close:focus-visible {
-  outline: 2px solid var(--ubac-blau-400);
+  outline: var(--ubac-focus-ring);
   outline-offset: 2px;
 }
 

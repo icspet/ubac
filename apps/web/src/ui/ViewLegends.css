@@ -1,6 +1,6 @@
 @media (max-width: 720px), (max-height: 500px) {
   .legend--slope {
-    right: max(16px, env(safe-area-inset-right));
+    right: var(--ubac-edge-right);
     width: auto;
     padding-block: 4px 6px;
   }
@@ -20,7 +20,7 @@
 
   /* Two columns, each read from high to low. */
   .legend--elevation {
-    right: max(16px, env(safe-area-inset-right));
+    right: var(--ubac-edge-right);
     width: auto;
   }
 
@@ -36,13 +36,13 @@
   .legend--slope,
   .legend--elevation {
     right: auto;
-    bottom: max(24px, env(safe-area-inset-bottom));
-    width: calc(50vw - 48px);
+    bottom: var(--ubac-edge-bottom);
+    width: var(--ubac-half-width);
   }
 
   /* Five rows under the top row: every label on one line, in a box no wider than the two columns. */
   .legend--elevation {
-    bottom: max(16px, env(safe-area-inset-bottom));
+    bottom: var(--ubac-edge-bottom-tight);
     width: min-content;
     padding: 6px 10px;
   }

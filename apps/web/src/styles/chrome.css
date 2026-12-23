@@ -1,7 +1,7 @@
 .chrome {
   position: absolute;
-  left: max(16px, env(safe-area-inset-left));
-  right: max(16px, env(safe-area-inset-right));
+  left: var(--ubac-edge-left);
+  right: var(--ubac-edge-right);
   display: flex;
   pointer-events: none;
 }
@@ -11,11 +11,11 @@
 }
 
 .chrome--top {
-  top: max(16px, env(safe-area-inset-top));
+  top: var(--ubac-edge-top);
 }
 
 .chrome--bottom {
-  bottom: max(24px, env(safe-area-inset-bottom));
+  bottom: var(--ubac-edge-bottom);
   justify-content: center;
 }
 
@@ -23,13 +23,13 @@
 .surface,
 .brand,
 .segmented {
-  background: color-mix(in oklab, var(--ubac-grafit-900) 78%, transparent);
+  background: var(--ubac-glass);
   backdrop-filter: blur(18px) saturate(1.2);
   -webkit-backdrop-filter: blur(18px) saturate(1.2);
-  border: 1px solid color-mix(in oklab, var(--ubac-grafit-50) 8%, transparent);
+  border: var(--ubac-hairline);
   box-shadow:
     0 1px 0 0 color-mix(in oklab, var(--ubac-grafit-50) 6%, transparent) inset,
-    0 12px 32px -12px rgb(0 0 0 / 0.6);
+    var(--ubac-shadow-float);
 }
 
 /* Map views: picker in the top row, legend bottom left. */

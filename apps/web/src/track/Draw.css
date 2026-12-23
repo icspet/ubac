@@ -15,12 +15,12 @@
 }
 
 .draw-point:active::after {
-  scale: 0.97;
+  scale: var(--ubac-press-scale);
 }
 
 .draw-point::after {
   content: "";
-  transition: scale 100ms ease-out;
+  transition: var(--ubac-press);
   box-sizing: border-box;
   width: 20px;
   height: 20px;
@@ -129,12 +129,7 @@
    which says nothing about safety, waits until the line is done. */
 @media (max-width: 720px) and (min-height: 501px) {
   .track-panel--drawing {
-    top: calc(
-      max(16px, env(safe-area-inset-top)) +
-      var(--ubac-touch) +
-      8px +
-      var(--filter-row, 0px)
-    );
+    top: calc(var(--ubac-under-top) + var(--filter-row, 0px));
   }
 
   /* Both charts whole over the buttons, without scrolling. */
@@ -154,7 +149,7 @@
 
   .app:has(.track-panel--drawing) .maplibregl-ctrl-bottom-right {
     top: calc(
-      max(16px, env(safe-area-inset-top)) +
+      var(--ubac-edge-top) +
       var(--ubac-touch) +
       16px +
       var(--track-panel-height, 0px) +
@@ -173,7 +168,7 @@
 
   /* A filter in use takes the compass row, over the drawing panel. */
   .app:has(.track-panel--drawing) .filter.filter--folded {
-    top: calc(max(16px, env(safe-area-inset-top)) + var(--ubac-touch) + 8px);
+    top: var(--ubac-under-top);
   }
 }
 

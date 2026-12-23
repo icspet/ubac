@@ -25,11 +25,11 @@
   left: 0;
   width: 264px;
   padding: 12px 16px;
-  border: 1px solid color-mix(in oklab, var(--ubac-grafit-50) 8%, transparent);
-  border-radius: 16px;
+  border: var(--ubac-hairline);
+  border-radius: var(--ubac-radius-panel);
   corner-shape: var(--ubac-corner);
   background: var(--ubac-grafit-900);
-  box-shadow: 0 12px 32px -12px rgb(0 0 0 / 0.6);
+  box-shadow: var(--ubac-shadow-float);
 }
 
 .info__panel p + p {

@@ -136,7 +136,7 @@
 
 @media (max-width: 720px) {
   .legend--avalanche {
-    right: max(16px, env(safe-area-inset-right));
+    right: var(--ubac-edge-right);
     width: auto;
     padding-bottom: 0;
   }
@@ -166,7 +166,7 @@
 /* This legend is wide: under this width it would reach the zone switcher. */
 @media (min-width: 721px) and (max-width: 940px) and (min-height: 501px) {
   .legend--avalanche {
-    bottom: calc(max(24px, env(safe-area-inset-bottom)) + var(--ubac-touch) + 16px);
+    bottom: var(--ubac-over-switcher);
   }
 }
 
@@ -181,11 +181,11 @@
 @media (max-height: 500px) {
   .legend--avalanche {
     right: auto;
-    bottom: max(16px, env(safe-area-inset-bottom));
+    bottom: var(--ubac-edge-bottom-tight);
     /* 4 px over the other legends, which the wider right padding below takes back. */
     width: calc(50vw - 44px);
     /* Under the top row; with a message to show on a very low screen, it scrolls. */
-    max-height: calc(100dvh - max(16px, env(safe-area-inset-top)) - var(--ubac-touch) - 20px);
+    max-height: calc(100dvh - var(--ubac-edge-top) - var(--ubac-touch) - 20px);
     /* The right side is as wide as the corner, so the scrollbar stays off it. */
     padding: 4px 16px 0 10px;
     /* The notes run inline, so their line height is the box's. */

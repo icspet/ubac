@@ -110,7 +110,7 @@
 .profile__toggle:focus-visible,
 .profile__button:focus-visible,
 .trim input:focus-visible {
-  outline: 2px solid var(--ubac-blau-400);
+  outline: var(--ubac-focus-ring);
   outline-offset: 2px;
 }
 
@@ -259,7 +259,7 @@
   width: 16px;
   height: 16px;
   border: 3px solid var(--ubac-neu);
-  border-radius: 999px;
+  border-radius: var(--ubac-radius-full);
   background: var(--ubac-accent);
   box-shadow: 0 0 0 1px var(--ubac-nit);
   pointer-events: none;
