@@ -38,3 +38,5 @@ Els butlletins porten permís de lectura des d'un navegador (CORS). Un dia sense
 - **Fitxes**: es tornen a demanar cada mitja hora, com el resum.
 - **ES-CT-L-04** (Aran, franja nord pallaresa) el publica l'ICGC, no el Lauegi, tot i l'identificador.
 - **SC-004 no es compleix al primer ús.** Amb el processador frenat 4 vegades, triar la vista deixa tasques de 50 a 95 ms (l'altitud, de 50 a 57 ms). Queda per refinar.
+- **Els avisos de la llegenda van a dalt** (#247). La llegenda penja de baix, de manera que un avís que surt o marxa la fa créixer cap amunt i no mou cap botó. On la llegenda té alçada màxima i es desplaça (mòbil apaïsat, o amb el panell d'una línia), el dia de demà guarda el lloc de l'avís d'avui. El que queda: si l'avís d'avui surt tot sol (passades les 16:00) amb la llegenda ja al límit, el contingut es desplaça.
+- **«Loading» i «Incomplete»** tenen una línia pròpia sota el dia, reservada sempre.

@@ -71,6 +71,8 @@ Regla: **la marca no fa servir colors càlids.** Groc, taronja, vermell i lila s
 | Xifra petita | 15/1.2             | 500 mono | Taules, llegendes                |
 
 - Mínim 13 px. Etiquetes en majúscula inicial, mai en versaletes ni espaiades.
+- **Excepció a la norma de les xifres**: el grau de perill d'allaus (1 a 5) va en Atkinson Hyperlegible Next Bold al mapa, a la llegenda i a la fitxa. És un senyal de l'escala, no una mesura (#247). La resta de xifres continua en Mono.
+- Només els gruixos carregats: Next 400, 700 i 800; Mono 500.
 
 ## Veu
 

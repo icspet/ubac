@@ -4,7 +4,7 @@
  */
 import { grafit, perill } from '@ubac/design-tokens'
 import type { ExpressionSpecification, FilterSpecification, LayerSpecification } from 'maplibre-gl'
-import { ELEVATION_FONT, NAME_FONT } from '../labels/fonts'
+import { NAME_FONT, NAME_FONT_BOLD } from '../labels/fonts'
 import type { DangerLevel } from './read'
 
 export const BULLETIN_SOURCE = 'ubac-bulletin'
@@ -130,7 +130,7 @@ export function bulletinLayers({ day, levels, loading }: BulletinLayerState): La
       filter: shown(among(rated)),
       layout: {
         'text-field': ['to-string', levelOf],
-        'text-font': [ELEVATION_FONT],
+        'text-font': [NAME_FONT_BOLD],
         'text-size': ['interpolate', ['linear'], ['zoom'], 5, 13, 10, 20],
         'text-padding': 6,
       },
@@ -138,7 +138,7 @@ export function bulletinLayers({ day, levels, loading }: BulletinLayerState): La
       paint: {
         'text-color': grafit[50],
         'text-halo-color': grafit[950],
-        'text-halo-width': 2.5,
+        'text-halo-width': 1.5,
       },
     },
     {

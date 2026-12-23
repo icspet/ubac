@@ -124,6 +124,38 @@ describe('bulletin of one service', () => {
     ])
   })
 
+  // Dropped without a word, the card would read as a region with no prone aspect.
+  it('says when the prone aspects cannot be read, and tells it from none given', () => {
+    const prone = (aspects: unknown) =>
+      parseBulletin(
+        {
+          bulletins: [
+            {
+              regions: [{ regionID: 'AD-01' }],
+              customData: { MeteoFrance: { avalancheProneLocation: { aspects } } },
+            },
+          ],
+        },
+        'AD-01',
+        DAY,
+      )?.aspects
+    expect(prone(['N', 'UP'])).toBeNull()
+    expect(prone([])).toBeUndefined()
+    expect(prone(undefined)).toBeUndefined()
+  })
+
+  it.each([
+    ['a bare list', ['N']],
+    ['text', 'N'],
+    ['null', null],
+  ])('cannot read prone aspects given as %s', (_, avalancheProneLocation) => {
+    const bulletin = {
+      regions: [{ regionID: 'AD-01' }],
+      customData: { MeteoFrance: { avalancheProneLocation } },
+    }
+    expect(parseBulletin({ bulletins: [bulletin] }, 'AD-01', DAY)?.aspects).toBeNull()
+  })
+
   it('has nothing for a region the file does not name', () => {
     expect(read('AD', 'AD-99')).toBeUndefined()
   })

@@ -14,6 +14,7 @@ import { AvalancheScale } from './AvalancheScale'
 import { BULLETINS_URL, NOTES } from './avalancheCopy'
 import { LoadingColours } from './LoadingColours'
 import { RegionCard } from './RegionCard'
+import { Segmented } from './Segmented'
 import { type Summary, useSummaries } from './useBulletin'
 import { type Tapped, useBulletinMap } from './useBulletinMap'
 import { useReveal } from './useReveal'
@@ -39,6 +40,11 @@ function levelsOf(summary: Summary): ReadonlyMap<string, DangerLevel> {
 }
 
 const ignore = () => {}
+
+const DAYS = [
+  { id: 'today', label: 'Today' },
+  { id: 'tomorrow', label: 'Tomorrow' },
+] as const
 
 const EXPIRING = "Today's bulletins may have expired."
 
@@ -82,6 +88,12 @@ export function AvalancheView({ map, drawing = false }: Props) {
     { day, levels, loading: summary.status === 'loading' },
     drawing ? ignore : setTapped,
   )
+  const notice = (of: Summary, rated: number, afternoon: boolean) =>
+    [shapesFailed && 'Cannot load the region shapes.', message(of, rated, afternoon, hasTomorrow)]
+      .filter(Boolean)
+      .join(' ')
+  // What today has to say keeps its room where the legend scrolls: see `.legend__notice`.
+  const todayNotice = notice(todaySummary, levelsOf(todaySummary).size, isLateInDay(now))
   // After the layers are on the map, which the hook above sees to.
   const waiting = summary.status === 'loading'
   // The same ratings read again name the same colours.
@@ -113,12 +125,22 @@ export function AvalancheView({ map, drawing = false }: Props) {
         aria-label="Avalanche legend"
         data-card={tapped !== null}
       >
+        {/* First in the box, which hangs from its bottom: it comes and goes without moving a button. */}
+        <div className="legend__notice">
+          {/* Always mounted, so screen readers announce the text when it is set or cleared. */}
+          <p className="legend__status" role="status">
+            {notice(summary, levels.size, late)}
+          </p>
+          <p className="legend__status legend__status--room" aria-hidden="true">
+            {todayNotice}
+          </p>
+        </div>
         <div className="legend__head">
           <h2 className="legend__title">
             Avalanche danger
             <span className="legend__day">
               {formatDay(day)}
-              {/* Shapes that failed are not coming: the line below says so. */}
+              {/* Shapes that failed are not coming: the line above says so. */}
               <LoadingColours
                 state={shapesFailed ? 'shown' : waiting ? 'loading' : colours}
                 loading="Loading"
@@ -127,31 +149,16 @@ export function AvalancheView({ map, drawing = false }: Props) {
             </span>
           </h2>
           {hasTomorrow && (
-            <fieldset className="day-pick">
-              <legend className="visually-hidden">Day</legend>
-              {[false, true].map((next) => (
-                <label key={String(next)}>
-                  <input
-                    type="radio"
-                    name="bulletin-day"
-                    checked={isTomorrow === next}
-                    onChange={() => pick(next ? tomorrow : today)}
-                  />
-                  <span>{next ? 'Tomorrow' : 'Today'}</span>
-                </label>
-              ))}
-            </fieldset>
+            <Segmented
+              className="day-pick"
+              legend="Day"
+              name="bulletin-day"
+              options={DAYS}
+              value={isTomorrow ? 'tomorrow' : 'today'}
+              onChange={(id) => pick(id === 'tomorrow' ? tomorrow : today)}
+            />
           )}
         </div>
-        {/* Always mounted, so screen readers announce the text when it is set or cleared. */}
-        <p className="legend__status" role="status">
-          {[
-            shapesFailed && 'Cannot load the region shapes.',
-            message(summary, levels.size, late, hasTomorrow),
-          ]
-            .filter(Boolean)
-            .join(' ')}
-        </p>
         <AvalancheScale />
         {NOTES.map((note) => (
           // The space keeps the two apart where they run as one paragraph.

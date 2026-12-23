@@ -36,7 +36,7 @@ const PROBLEMS: Record<string, string> = {
   favourable_situation: 'No distinct avalanche problem',
 }
 
-const ASPECTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] as const
+export const ASPECTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] as const
 export type Aspect = (typeof ASPECTS)[number]
 
 export type Period = 'all_day' | 'earlier' | 'later'
@@ -67,8 +67,8 @@ export interface Bulletin {
   danger: DangerRow[] | null
   /** Empty: the service lists none. Null: one cannot be read, so none is shown. */
   problems: Problem[] | null
-  /** Prone aspects given for the whole region (Météo-France). */
-  aspects: Aspect[] | undefined
+  /** Prone aspects for the whole region (Météo-France). Undefined: not given. Null: unreadable. */
+  aspects: Aspect[] | null | undefined
 }
 
 export interface RegionRating {
@@ -211,11 +211,12 @@ export function parseBulletin(file: unknown, region: string, day: string): Bulle
   const danger = all(found.dangerRatings, dangerRow)
   const custom = isObject(found.customData) ? found.customData.MeteoFrance : undefined
   const prone = isObject(custom) ? custom.avalancheProneLocation : undefined
-  let aspects: Aspect[] | undefined
+  let aspects: Aspect[] | null | undefined
   try {
-    aspects = isObject(prone) ? aspectList(prone.aspects) : undefined
+    if (prone !== undefined && !isObject(prone)) aspects = null
+    else aspects = aspectList(prone?.aspects)
   } catch {
-    aspects = undefined
+    aspects = null
   }
   return {
     source: {

@@ -74,6 +74,12 @@ describe('bulletin layers', () => {
     expect(ids(drawn({ id: 'IT-MeteoMont-06-1' }, state))).toEqual([])
   })
 
+  it('writes the number in the brand text font, with a thin halo', () => {
+    const number = layers().find((l) => l.id === 'ubac-bulletin-number')
+    expect(number?.layout).toMatchObject({ 'text-font': ['Atkinson Hyperlegible Next Bold'] })
+    expect(number?.paint).toMatchObject({ 'text-halo-width': 1.5 })
+  })
+
   it('stays under an open line', () => {
     const order = ['slope', ...ids(layers()), 'water-name']
     expect(trackBeforeId(order)).toBe('water-name')

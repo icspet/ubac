@@ -7,3 +7,4 @@ One PR that closes #221. Starts when the view picker (#224) is merged.
 - [x] T003 [US1] "Avalanche" entry in the picker, legend with day, five levels, the two notes and the official link, today and tomorrow, loading and error states (`apps/web/src/ui/`)
 - [x] T004 [US2] Region card on tap: danger by elevation, problems, aspects, service, validity, expired, official link (`apps/web/src/ui/`)
 - [x] T005 [US1] End to end on recorded data, axe, keyboard, forbidden words test, visual baselines at 1440 and 390, and one manual comparison with the live source of the day (`apps/web/e2e/`)
+- [x] T006 [US2] Aspect rose, danger numbers in the brand font, Today and Tomorrow with the moving highlight, and buttons that stay still (#247)
