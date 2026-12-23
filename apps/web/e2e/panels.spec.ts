@@ -187,6 +187,27 @@ test.describe('details behind an "i"', () => {
     }
   })
 
+  test('a phone: the chart details are whole, never cut by the panel', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'phone layout')
+    await mockSlopedDem(page)
+    for (const [width, height] of [
+      [390, 844],
+      [844, 390],
+    ] as const) {
+      await page.setViewportSize({ width, height })
+      await open(page, '/')
+      await pickView(page, 'Slope')
+      await openLine(page)
+      await line(page).getByRole('button', { name: 'Chart details' }).click()
+      for (const detail of ['Terrain slope estimated from Mapterhorn', SHORT_FACES]) {
+        await expect(line(page).getByText(detail)).toBeInViewport({ ratio: 1 })
+      }
+    }
+  })
+
   test('the strip over the charts is in use before they are touched', async ({ page }) => {
     await mockSlopedDem(page)
     await open(page, '/')

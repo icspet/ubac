@@ -899,6 +899,29 @@ body {
   width: auto;
 }
 
+/* A phone's panel is too short for them: held upright they open under it, held sideways beside it,
+   both outside what scrolls. */
+@media (max-width: 720px), (max-height: 500px) {
+  .profile__head {
+    position: static;
+  }
+
+  .profile__head .info__panel {
+    top: calc(100% + 8px);
+    right: 0;
+    left: 0;
+  }
+}
+
+@media (max-height: 500px) {
+  .profile__head .info__panel {
+    top: 0;
+    right: calc(100% + 8px);
+    left: auto;
+    width: 264px;
+  }
+}
+
 .legend__link {
   display: inline-flex;
   align-items: center;
@@ -975,6 +998,7 @@ body {
     grid-auto-flow: column;
     grid-template-columns: 1fr 1fr;
     grid-template-rows: repeat(5, auto);
+    margin-bottom: 0;
   }
 }
 

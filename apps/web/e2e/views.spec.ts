@@ -182,7 +182,9 @@ test.describe('elevation view', () => {
   })
 
   // The high bands are close to white, so the sentence of the relief legend is one tap away.
-  test('says the shading is relief behind its "i", in the words of the relief legend', async ({ page }) => {
+  test('says the shading is relief behind its "i", in the words of the relief legend', async ({
+    page,
+  }) => {
     await open(page)
     const note = await legend(page, 'Relief').innerText()
     await pickView(page, 'Elevation')
