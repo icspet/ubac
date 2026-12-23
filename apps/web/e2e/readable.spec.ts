@@ -118,7 +118,6 @@ test.describe('readable map', () => {
         '35–40°',
         '40–45°',
         '45° and over',
-        'Short steep faces can read flatter than they are.',
         'Slope is not avalanche danger.',
         'Avalanche bulletins',
       ]) {

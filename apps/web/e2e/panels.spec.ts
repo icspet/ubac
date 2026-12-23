@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { expect, type Locator, type Page, test } from '@playwright/test'
 import { mockBulletin, tapRegion } from './bulletin-mock'
 import { pickView, viewPicker } from './map-views'
@@ -8,6 +9,7 @@ import { at, mockSlopedDem } from './sloped-dem'
 // behind an "i", a pressed button shrinks, no button changes place when clicked, and no scrollbar
 // runs over a rounded corner.
 
+const PHOTON = '../../../packages/map-engine/src/geocode/fixtures/photon-ordino-arcalis.json'
 const DANGER = 'Slope is not avalanche danger.'
 const SHORT_FACES = 'Short steep faces can read flatter than they are.'
 const WIDTHS = [
@@ -36,7 +38,7 @@ function gpx() {
   }
 }
 
-async function open(page: Page, hash = `/#14/${ANETO_VIEW[1]}/${ANETO_VIEW[0]}/0/0`) {
+async function open(page: Page, hash = `/#16/${ANETO_VIEW[1]}/${ANETO_VIEW[0]}/0/0`) {
   await page.goto(hash)
   await page.locator('[data-map-ready]').waitFor({ timeout: 60_000 })
 }
@@ -104,6 +106,8 @@ test.describe('details behind an "i"', () => {
     await expect(page.locator(`#${id}`)).toHaveCount(1)
     const size = await button.boundingBox()
     expect(Math.min(size?.width ?? 0, size?.height ?? 0)).toBeGreaterThanOrEqual(44)
+    // Playwright would scroll a panel to reach it, which is not the click moving it.
+    await button.scrollIntoViewIfNeeded()
     const before = await boxes(page)
     await button.click()
     await expect(button).toHaveAttribute('aria-expanded', 'true')
@@ -221,7 +225,7 @@ test.describe('pressed controls', () => {
       for (const control of [
         viewPicker(page),
         slope(page).getByRole('button', { name: 'Slope details' }),
-        page.getByRole('button', { name: 'North up' }),
+        page.locator('.compass'),
         page.locator('.maplibregl-ctrl-attrib-button'),
       ]) {
         await press(page, control)
@@ -262,12 +266,15 @@ test.describe('no button changes place when clicked', () => {
     const ids = Object.keys(await boxes(page))
     for (const id of ids) {
       const control = page.locator(`[data-ctl="${id}"]`)
+      // Playwright would scroll a panel to reach it, which is not the click moving it.
+      if ((await control.count()) && (await control.isVisible()))
+        await control.scrollIntoViewIfNeeded()
       const before = (await boxes(page))[id]
-      // Gone with what an earlier click closed.
+      // Gone with what an earlier click closed, or made anew, as the credit is with its sources.
       if (!before || !(await control.isEnabled())) continue
       const name = await nameOf(control)
-      // These take their own panel away.
-      if (/Remove line|^Done$|^Clear$|Back/.test(name)) continue
+      // These open or close their own panel. The charts also scroll it, to come into view.
+      if (/Remove line|^Done$|^Clear$|Close search|^Charts/.test(name)) continue
       await control.click({ timeout: 10_000 })
       const after = (await boxes(page))[id]
       if (after && after !== before) failures.push(`${name}: ${before} to ${after}`)
@@ -297,11 +304,13 @@ test.describe('no button changes place when clicked', () => {
       await open(page, '/')
       await pickView(page, 'Slope')
       await openLine(page)
-      const restore = async () => {
-        const toggle = line(page).getByRole('button', { name: 'Charts and trim' })
-        if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click()
-      }
-      expect(await moved(page, restore)).toEqual([])
+      // The panel, and the credit under it on a phone, grow until the line has been read.
+      await page.waitForFunction(
+        () => window.__ubacMap?.areTilesLoaded() && !window.__ubacMap.isMoving(),
+        undefined,
+        { timeout: 60_000 },
+      )
+      expect(await moved(page, async () => {})).toEqual([])
     })
   }
 })
@@ -344,25 +353,17 @@ test.describe('no scrollbar on a rounded corner', () => {
       test.skip(isMobile !== size.width < 900, 'one project per size')
       await page.setViewportSize(size)
       await mockSlopedDem(page)
-      await page.route('https://photon.komoot.io/**', (route) =>
+      await page.route('**/photon.komoot.io/api**', (route) =>
         route.fulfill({
+          contentType: 'application/json',
           headers: { 'access-control-allow-origin': '*' },
-          json: {
-            type: 'FeatureCollection',
-            features: [
-              {
-                type: 'Feature',
-                geometry: { type: 'Point', coordinates: [0.657, 42.631] },
-                properties: { osm_type: 'N', osm_id: 1, name: 'Aneto', osm_value: 'peak' },
-              },
-            ],
-          },
+          body: readFileSync(new URL(PHOTON, import.meta.url), 'utf8'),
         }),
       )
       await open(page, '/')
       const search = page.locator('.search__open')
       if (await search.isVisible()) await search.click()
-      await page.getByRole('combobox').fill('Aneto')
+      await page.getByRole('combobox').fill('Ordino')
       await expectClearCorners(page, 'search__scroll')
       await page.keyboard.press('Escape')
       await page.keyboard.press('Escape')

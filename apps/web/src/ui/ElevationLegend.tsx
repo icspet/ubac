@@ -1,5 +1,6 @@
 import { type Colours, ELEVATION_BANDS, ELEVATION_LAYER, HILLSHADE_SOURCE } from '@ubac/map-engine'
 import type { Map as MapLibreMap } from 'maplibre-gl'
+import { Info } from './Info'
 import { LoadingColours } from './LoadingColours'
 import { RELIEF_NOTE } from './ReliefLegend'
 import { useReveal } from './useReveal'
@@ -17,10 +18,17 @@ export function ElevationLegend({ map }: { map: MapLibreMap | null }) {
 
   return (
     <section className="legend legend--elevation surface" aria-label="Elevation legend">
-      <h2 className="legend__title">
-        Elevation
-        <LoadingColours state={colours} />
-      </h2>
+      <div className="legend__head">
+        <h2 className="legend__title">
+          Elevation
+          <LoadingColours state={colours} />
+        </h2>
+        <Info label="Elevation details">
+          {/* The high bands are close to white, and the hillshade is over them. */}
+          <p className="legend__note">{RELIEF_NOTE}</p>
+          <p className="legend__note">Elevation data: Mapterhorn.</p>
+        </Info>
+      </div>
       <ul className="legend__list">
         {bands.map((band) => (
           <li key={band.from} className="legend__row">
@@ -29,9 +37,6 @@ export function ElevationLegend({ map }: { map: MapLibreMap | null }) {
           </li>
         ))}
       </ul>
-      {/* The high bands are close to white, and the hillshade is over them. */}
-      <p className="legend__note">{RELIEF_NOTE}</p>{' '}
-      <p className="legend__note">Elevation data: Mapterhorn.</p>
     </section>
   )
 }

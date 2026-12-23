@@ -358,42 +358,44 @@ export function SearchBox({ map }: Props) {
       </div>
       {showPanel && (
         <div className="search__panel surface">
-          {shown.kind === 'results' ? (
-            <div id={listId} role="listbox" aria-label="Places" className="search__list">
-              {results.map((result, index) => (
-                // biome-ignore lint/a11y/useKeyWithClickEvents lint/a11y/useFocusableInteractive: the combobox input keeps focus and owns the keyboard.
-                <div
-                  key={result.id}
-                  id={`${id}-opt-${index}`}
-                  role="option"
-                  aria-selected={index === active}
-                  className="search__row"
-                  onMouseDown={(event) => event.preventDefault()}
-                  onMouseMove={() => active !== index && setActive(index)}
-                  onClick={() => pick(result)}
-                >
-                  <span className="search__name">
-                    {highlightParts(result.name, query).map((part, i) =>
-                      part.bold ? (
-                        // biome-ignore lint/suspicious/noArrayIndexKey: parts never reorder.
-                        <b key={i}>{part.text}</b>
-                      ) : (
-                        // biome-ignore lint/suspicious/noArrayIndexKey: parts never reorder.
-                        <span key={i}>{part.text}</span>
-                      ),
-                    )}
-                  </span>
-                  <span className="search__meta">
-                    {[result.type, result.context, result.country].filter(Boolean).join(', ')}
-                  </span>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="search__message" aria-hidden="true">
-              {MESSAGES[shown.kind]}
-            </p>
-          )}
+          <div className="search__scroll">
+            {shown.kind === 'results' ? (
+              <div id={listId} role="listbox" aria-label="Places" className="search__list">
+                {results.map((result, index) => (
+                  // biome-ignore lint/a11y/useKeyWithClickEvents lint/a11y/useFocusableInteractive: the combobox input keeps focus and owns the keyboard.
+                  <div
+                    key={result.id}
+                    id={`${id}-opt-${index}`}
+                    role="option"
+                    aria-selected={index === active}
+                    className="search__row"
+                    onMouseDown={(event) => event.preventDefault()}
+                    onMouseMove={() => active !== index && setActive(index)}
+                    onClick={() => pick(result)}
+                  >
+                    <span className="search__name">
+                      {highlightParts(result.name, query).map((part, i) =>
+                        part.bold ? (
+                          // biome-ignore lint/suspicious/noArrayIndexKey: parts never reorder.
+                          <b key={i}>{part.text}</b>
+                        ) : (
+                          // biome-ignore lint/suspicious/noArrayIndexKey: parts never reorder.
+                          <span key={i}>{part.text}</span>
+                        ),
+                      )}
+                    </span>
+                    <span className="search__meta">
+                      {[result.type, result.context, result.country].filter(Boolean).join(', ')}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="search__message" aria-hidden="true">
+                {MESSAGES[shown.kind]}
+              </p>
+            )}
+          </div>
           <p className="search__credit">Search by {source}, © OpenStreetMap contributors</p>
         </div>
       )}

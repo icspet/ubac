@@ -147,10 +147,12 @@ export const LineCharts = memo(function LineCharts({ profile, map, stale }: Prop
     marker.current = null
     cursor.current?.setAttribute('hidden', '')
   }
-  // A new trim or another line: the old place is not on it.
+  // A new trim or another line: the old place is not on it. Until the chart is touched it reads
+  // the start of the line, so the strip over it is never empty.
   // biome-ignore lint/correctness/useExhaustiveDependencies: `columns` is what makes it stale
   useEffect(() => {
     index.current = 0
+    read(0)
     return () => {
       hide()
       for (const span of readout.current?.children ?? []) span.textContent = ''
@@ -164,7 +166,8 @@ export const LineCharts = memo(function LineCharts({ profile, map, stale }: Prop
     if (stale) hide()
   }, [stale])
 
-  const show = (i: number) => {
+  /** Writes the reading and the cursor of a column. */
+  const read = (i: number) => {
     const at = Math.min(columns.length - 1, Math.max(0, i))
     const column = columns[at]
     if (!column) return
@@ -181,7 +184,13 @@ export const LineCharts = memo(function LineCharts({ profile, map, stale }: Prop
       cursor.current.removeAttribute('hidden')
       cursor.current.style.transform = `translateX(${(column.distance / summary.distance) * 100}%)`
     }
-    if (!map) return
+    return column
+  }
+
+  /** The reading, with the mark on the map. */
+  const show = (i: number) => {
+    const column = read(i)
+    if (!column || !map) return
     if (!marker.current) {
       const element = document.createElement('div')
       element.className = 'track-mark'

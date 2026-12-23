@@ -482,7 +482,7 @@ test.describe('open a GPX', () => {
       await check('folded')
       const details = page
         .getByRole('region', { name: 'Slope legend' })
-        .getByRole('button', { name: 'Details' })
+        .getByRole('button', { name: 'Slope details' })
       if (await details.isVisible()) {
         await details.click()
         await check('open')
