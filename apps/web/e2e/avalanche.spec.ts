@@ -256,6 +256,51 @@ test.describe('avalanche view', () => {
     await expect.poll(async () => (await seen()).at(-1)).not.toBe(0)
   })
 
+  // The same rule with no time between the picks: a redraw for one day may still be on its way.
+  test('never shows one day under the other when the days are switched quickly', async ({
+    page,
+  }) => {
+    await mockBulletin(page, {
+      files: { '2026-12-23.ratings.json': { maxDangerRatings: { 'ES-CT-RF': 4 } } },
+    })
+    await openAvalanche(page)
+    await expect(legend(page).locator('.legend__loading')).toHaveText('', { timeout: 60_000 })
+    await page.evaluate(() => {
+      const map = window.__ubacMap
+      if (!map) throw new Error('map is not exposed')
+      const wrong: string[] = []
+      let frames = 0
+      Object.assign(window, { wrong, frames: () => frames })
+      map.on('render', () => {
+        if (map.getPaintProperty('ubac-bulletin-fill', 'fill-opacity') === 0) return
+        frames++
+        const shown = document.querySelector('.legend__day')?.textContent ?? ''
+        const day = shown.includes('23 Dec') ? '2026-12-23' : '2026-12-22'
+        const filter = JSON.stringify(map.getFilter('ubac-bulletin-fill'))
+        if (!filter.includes(day)) wrong.push(`${shown}: ${filter.slice(0, 120)}`)
+        // A source still reading would draw the last day's buckets.
+        if (!map.isSourceLoaded('ubac-bulletin')) wrong.push(`${shown}: still reading`)
+      })
+    })
+    // Picked from inside the page, one frame apart, faster than any finger.
+    await page.evaluate(async () => {
+      const inputs = [...document.querySelectorAll<HTMLInputElement>('.day-pick input')]
+      for (const day of ['tomorrow', 'today', 'tomorrow', 'today', 'tomorrow']) {
+        inputs.find((i) => i.value === day)?.click()
+        await new Promise((resolve) => requestAnimationFrame(resolve))
+      }
+    })
+    await expect(legend(page).locator('.legend__loading')).toHaveText('', { timeout: 60_000 })
+    await expect.poll(async () => (await drawnAt(page, 'ES-CT-RF')).colour).toBe(SCALE[4])
+    const seen = () =>
+      page.evaluate(() => {
+        const w = window as unknown as { wrong: string[]; frames: () => number }
+        return { wrong: w.wrong, frames: w.frames() }
+      })
+    await expect.poll(async () => (await seen()).frames).toBeGreaterThan(0)
+    expect((await seen()).wrong).toEqual([])
+  })
+
   test('a tap says what the bulletin of the region says', async ({ page }) => {
     await mockBulletin(page)
     await openAvalanche(page)

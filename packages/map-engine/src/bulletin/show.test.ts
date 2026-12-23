@@ -52,6 +52,22 @@ describe('bulletin layers', () => {
     expect(map.layers.get('ubac-bulletin-line')?.layout.visibility).toBe('visible')
   })
 
+  it('changes the day without MapLibre checking the expressions again', () => {
+    const map = fakeMap()
+    const options: unknown[] = []
+    const set = (_: string, __: unknown, ___?: unknown, last?: unknown) => options.push(last ?? ___)
+    showBulletinLayers(map, day, 'slope')
+    const spied = {
+      ...map,
+      setFilter: (id: string, filter: unknown, given?: unknown) => set(id, filter, given),
+      setPaintProperty: (id: string, name: string, value: unknown, given?: unknown) =>
+        set(id, name, value, given),
+    }
+    showBulletinLayers(spied, { ...day, day: '2026-12-23' }, 'slope')
+    expect(options.length).toBeGreaterThan(0)
+    for (const given of options) expect(given).toEqual({ validate: false })
+  })
+
   it('has nothing to hide before the view was picked', () => {
     const map = fakeMap()
     hideBulletinLayers(map)

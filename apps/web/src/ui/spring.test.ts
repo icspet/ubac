@@ -5,6 +5,7 @@ import {
   clampSpan,
   retarget,
   type Spring,
+  springFrames,
   squash,
   VIEW_SWITCH_SPRING,
 } from './spring'
@@ -98,5 +99,30 @@ describe('clampSpan', () => {
 
   it('fits a span wider than the room to the room', () => {
     expect(clampSpan(-10, 140, 4, 104)).toEqual({ left: 4, width: 100 })
+  })
+})
+
+describe('springFrames', () => {
+  const still = (x: number) => ({ x, v: 0, target: x })
+
+  it('starts where the springs are and ends on both targets', () => {
+    const frames = springFrames(retarget(still(0), 80), retarget(still(52), 77))
+    expect(frames[0]).toEqual({
+      pos: { x: 0, v: 0, target: 80 },
+      size: { x: 52, v: 0, target: 77 },
+    })
+    expect(frames.at(-1)).toEqual({ pos: still(80), size: still(77) })
+  })
+
+  it('has one frame for a highlight that is already there', () => {
+    expect(springFrames(still(4), still(52))).toHaveLength(1)
+  })
+
+  it('keeps the speed of a move that is turned half way', () => {
+    const out = springFrames(retarget(still(0), 80), still(52))
+    const half = out[6] as (typeof out)[number]
+    const back = springFrames(retarget(half.pos, 0), half.size)
+    expect((back[1]?.pos.x ?? 0) - half.pos.x).toBeGreaterThan(0)
+    expect(back.at(-1)?.pos.x).toBe(0)
   })
 })
