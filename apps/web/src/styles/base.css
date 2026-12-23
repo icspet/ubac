@@ -37,6 +37,25 @@ summary:active,
   }
 }
 
+/* Buttons with no border or fill of their own. One that gains a hover or pressed fill keeps that
+   rule in its own file. A new one joins this list. */
+.info__button,
+.view-picker__option,
+.readout__close,
+.region-card__close,
+.search__clear,
+.search__back,
+.filter-text,
+.filter-step button,
+.filter-chip button,
+.track-panel__remove,
+.track-message__dismiss,
+.profile__toggle,
+.profile__button {
+  border: 0;
+  background: transparent;
+}
+
 body {
   background: var(--ubac-nit);
   color: var(--ubac-neu);

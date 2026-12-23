@@ -11,7 +11,7 @@
   height: var(--ubac-touch);
   border-radius: var(--ubac-radius-chip);
   corner-shape: var(--ubac-corner);
-  font: 700 15px / 1 var(--ubac-font-sans);
+  font: var(--ubac-type-control);
   cursor: pointer;
 }
 
@@ -58,8 +58,6 @@
 
 .view-picker__option {
   padding: 0 12px;
-  border: 0;
-  background: transparent;
   color: var(--ubac-grafit-300);
 }
 
@@ -75,7 +73,7 @@
 .view-picker__button:focus-visible,
 .view-picker__option:focus-visible {
   outline: var(--ubac-focus-ring);
-  outline-offset: 2px;
+  outline-offset: var(--ubac-focus-offset);
 }
 
 .view-picker__swatch {

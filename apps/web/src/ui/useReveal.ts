@@ -11,6 +11,7 @@ import {
 } from '@ubac/map-engine'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { useEffect, useRef, useState } from 'react'
+import { motionQuery } from '../media'
 
 /**
  * Brings the colours of the view in all at once, when the view is picked and after a flight
@@ -36,7 +37,7 @@ export function useReveal(
 
   useEffect(() => {
     if (!map) return
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const reduced = motionQuery().matches
     let ahead: AbortController | undefined
     const current = createReveal(map as unknown as RevealMap, {
       ...colours,

@@ -26,12 +26,12 @@
 
 .profile__figure dt {
   color: var(--ubac-grafit-300);
-  font: 400 13px / 1.3 var(--ubac-font-sans);
+  font: var(--ubac-type-label);
 }
 
 .profile__figure dd {
   margin: 0;
-  font: 500 15px / 1.3 var(--ubac-font-mono);
+  font: var(--ubac-type-figure);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -41,7 +41,7 @@
 .profile__caption {
   margin: 0;
   color: var(--ubac-grafit-300);
-  font: 400 13px / 1.4 var(--ubac-font-sans);
+  font: var(--ubac-type-note);
   text-wrap: pretty;
 }
 
@@ -53,12 +53,10 @@
 .profile__button {
   min-height: var(--ubac-touch);
   padding: 0 12px;
-  border: 0;
   border-radius: var(--ubac-radius-chip);
   corner-shape: var(--ubac-corner);
-  background: transparent;
   color: var(--ubac-grafit-200);
-  font: 700 15px / 1 var(--ubac-font-sans);
+  font: var(--ubac-type-control);
   cursor: pointer;
 }
 
@@ -111,7 +109,7 @@
 .profile__button:focus-visible,
 .trim input:focus-visible {
   outline: var(--ubac-focus-ring);
-  outline-offset: 2px;
+  outline-offset: var(--ubac-focus-offset);
 }
 
 /* Distance and elevation, then the two slopes, so that neither is read as the other. */
@@ -228,7 +226,7 @@
   justify-content: space-between;
   margin: 0;
   color: var(--ubac-grafit-300);
-  font: 500 13px / 1.4 var(--ubac-font-mono);
+  font: var(--ubac-type-figure-small-loose);
   font-variant-numeric: tabular-nums;
 }
 
@@ -277,11 +275,11 @@
 .trim__control {
   display: grid;
   grid-template-columns: 1fr auto;
-  font: 400 15px / 1.3 var(--ubac-font-sans);
+  font: var(--ubac-type-text);
 }
 
 .trim__value {
-  font: 500 15px / 1.3 var(--ubac-font-mono);
+  font: var(--ubac-type-figure);
   font-variant-numeric: tabular-nums;
 }
 

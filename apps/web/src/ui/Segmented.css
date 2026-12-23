@@ -42,7 +42,7 @@
   padding: 0 16px;
   border-radius: var(--ubac-radius-chip);
   corner-shape: var(--ubac-corner);
-  font: 700 15px / 1 var(--ubac-font-sans);
+  font: var(--ubac-type-control);
   color: var(--ubac-grafit-300);
   transition:
     color var(--ubac-time-state) var(--ubac-ease),
@@ -59,7 +59,7 @@
 
 .segmented__item input:focus-visible + span {
   outline: var(--ubac-focus-ring);
-  outline-offset: 2px;
+  outline-offset: var(--ubac-focus-offset);
 }
 
 @media (prefers-reduced-motion: reduce) {

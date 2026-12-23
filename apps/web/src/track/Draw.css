@@ -72,7 +72,7 @@
   corner-shape: var(--ubac-corner);
   background: transparent;
   color: var(--ubac-neu);
-  font: 700 15px / 1 var(--ubac-font-sans);
+  font: var(--ubac-type-control);
   cursor: pointer;
 }
 

@@ -1,4 +1,5 @@
-import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
+import { type ReactNode, useId, useRef, useState } from 'react'
+import { useEscape } from './useEscape'
 
 /**
  * An "i" that shows the details of a panel. The text opens over the map or the panel, so no
@@ -9,20 +10,15 @@ export function Info({ label, children }: { label: string; children: ReactNode }
   const id = useId()
   const button = useRef<HTMLButtonElement>(null)
 
-  useEffect(() => {
-    if (!open) return
-    // On the document, so that this Escape is not also the point readout's, on the window.
-    const onKey = (event: KeyboardEvent) => {
-      // Already taken: the search list closes with it, or another "i".
-      if (event.key !== 'Escape' || event.defaultPrevented) return
-      event.preventDefault()
-      event.stopPropagation()
-      setOpen(false)
-      button.current?.focus()
-    }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [open])
+  // On the document, so that this Escape is not also the point readout's, on the window.
+  useEscape(open, (event) => {
+    // Already taken: the search list closes with it, or another "i".
+    if (event.defaultPrevented) return
+    event.preventDefault()
+    event.stopPropagation()
+    setOpen(false)
+    button.current?.focus()
+  })
 
   return (
     <>

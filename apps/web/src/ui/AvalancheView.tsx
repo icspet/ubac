@@ -17,6 +17,7 @@ import { RegionCard } from './RegionCard'
 import { Segmented } from './Segmented'
 import { type Summary, useSummaries } from './useBulletin'
 import { type Tapped, useBulletinMap } from './useBulletinMap'
+import { useEscape } from './useEscape'
 import { useReveal } from './useReveal'
 
 /** Every bulletin layer with something to see: they come in together. */
@@ -109,14 +110,7 @@ export function AvalancheView({ map, drawing = false }: Props) {
     map?.getCanvas().focus()
   }, [map])
 
-  useEffect(() => {
-    if (!tapped) return
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') close()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [tapped, close])
+  useEscape(tapped !== null, close, 'window')
 
   return (
     <>

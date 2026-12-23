@@ -18,7 +18,7 @@
 
 .compass:focus-visible {
   outline: var(--ubac-focus-ring);
-  outline-offset: 2px;
+  outline-offset: var(--ubac-focus-offset);
 }
 
 .compass svg {
@@ -28,7 +28,7 @@
 
 .compass__letter {
   fill: currentColor;
-  font: 400 13px / 1 var(--ubac-font-sans);
+  font: var(--ubac-type-mark);
 }
 
 .compass__letter--north {

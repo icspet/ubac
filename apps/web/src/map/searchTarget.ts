@@ -1,5 +1,6 @@
 import { cameraForResult, FLIGHT, type SearchResult } from '@ubac/map-engine'
 import { type Map as MapLibreMap, Marker } from 'maplibre-gl'
+import { motionQuery } from '../media'
 
 /** A discreet ring in the accent colour (never warm) on the point of the picked result. */
 export function addSearchMarker(map: MapLibreMap, point: [number, number]): Marker {
@@ -12,7 +13,7 @@ export function addSearchMarker(map: MapLibreMap, point: [number, number]): Mark
 /** Moves the camera to a result by the rule for its type. The bearing is kept. */
 export function goToResult(map: MapLibreMap, result: SearchResult): void {
   const container = map.getContainer()
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const reduced = motionQuery().matches
   const { center, zoom, pitch, duration } = cameraForResult(
     result,
     { width: container.clientWidth, height: container.clientHeight },
