@@ -405,8 +405,15 @@ test.describe('draw a line', () => {
     await expect(draw(page)).toHaveAttribute('aria-pressed', 'false')
   })
 
+  /** The point is corrected once all the relief is drawn, which takes CI, without a GPU, long. */
+  async function reliefLoads(page: Page, isMobile: boolean) {
+    test.setTimeout(120_000)
+    if (!isMobile) await page.setViewportSize({ width: 1024, height: 700 })
+  }
+
   // The tap lands on a flat map; the relief that arrives moves the ground under it.
   test('corrects a point tapped while the terrain loads', async ({ page, isMobile }) => {
+    await reliefLoads(page, isMobile)
     let release = () => {}
     const held = new Promise<void>((resolve) => {
       release = resolve
@@ -423,7 +430,6 @@ test.describe('draw a line', () => {
     if (!spot) throw new Error('no spot')
     await tap(page, isMobile, spot)
     await expect(handles(page)).toHaveCount(1)
-    release()
     // The point as it is now: the correction writes it anew.
     const off = async () => {
       const [placed] = await points(page)
@@ -442,7 +448,7 @@ test.describe('draw a line', () => {
     expect(await off()).toBeLessThan(4)
     const [flat] = await points(page)
     release()
-    await expect.poll(async () => (await points(page))[0]).not.toEqual(flat)
+    await expect.poll(async () => (await points(page))[0], { timeout: 60_000 }).not.toEqual(flat)
     await terrainLoaded(page)
     await expect.poll(off).toBeLessThan(4)
   })
@@ -474,6 +480,7 @@ test.describe('draw a line', () => {
   })
 
   test('dragging one point keeps the correction of another', async ({ page, isMobile }) => {
+    await reliefLoads(page, isMobile)
     let release = () => {}
     const held = new Promise<void>((resolve) => {
       release = resolve
@@ -493,7 +500,7 @@ test.describe('draw a line', () => {
     await drag(page, isMobile, handle, { x: handle.x - 40, y: handle.y - 30 })
     const [flat] = await points(page)
     release()
-    await expect.poll(async () => (await points(page))[0]).not.toEqual(flat)
+    await expect.poll(async () => (await points(page))[0], { timeout: 60_000 }).not.toEqual(flat)
   })
 
   // Spec 008: on a phone held upright both charts are read without scrolling the panel.
