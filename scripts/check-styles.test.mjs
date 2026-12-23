@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { queryProblems, scriptProblems, valueProblems } from './check-styles.mjs'
+import { hiddenProblems, queryProblems, scriptProblems, valueProblems } from './check-styles.mjs'
 
 const tokens = readFileSync(
   new URL('../packages/design-tokens/tokens.css', import.meta.url),
@@ -19,6 +19,8 @@ test('a named value written by hand is found, however it is laid out', () => {
     'a { transition: color .18s; }',
     'a { animation: in 0.22s; }',
     'a { transition: scale .1s ease-out; }',
+    'a { outline-offset: 2px; }',
+    'a { font: 700 15px / 1 var(--ubac-font-sans); }',
     'a { top: calc(var(--ubac-edge-top) + var(--ubac-touch) + 8px); }',
   ]) {
     assert.notDeepEqual(valueProblems(css, tokens), [], css)
@@ -80,6 +82,19 @@ test('media.ts has the same queries as the styles, whole', () => {
   assert.equal(check(same, list.replace('500px', '520px')), 1)
   assert.equal(check(same, list.replace('--phone-low', '--other')), 1)
   assert.equal(scriptProblems('media.ts', "const a = '(max-width: 720px)'", list).length, 1)
+})
+
+test('media.ts may ask for what is not a size', () => {
+  const code = "export const MOTION = '(prefers-reduced-motion: reduce)'"
+  assert.deepEqual(scriptProblems('media.ts', code, breakpoints), [])
+})
+
+test('a block that hides from the eye only is the same as .visually-hidden', () => {
+  const base = '.visually-hidden { position: absolute; width: 1px; clip-path: inset(50%); }'
+  const copy = (body) => hiddenProblems(`@media (--phone) { .a { ${body} } }`, base).length
+  assert.equal(copy('position: absolute; width: 1px; clip-path: inset(50%);'), 0)
+  assert.equal(copy('position: absolute; clip-path: inset(50%);'), 1)
+  assert.equal(hiddenProblems('.a { position: absolute; }', base).length, 0)
 })
 
 test('TypeScript and CSS have the same easing', async () => {
