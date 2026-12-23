@@ -2060,7 +2060,8 @@ body {
   .legend--avalanche {
     right: auto;
     bottom: max(16px, env(safe-area-inset-bottom));
-    width: calc(50vw - 48px);
+    /* 6 px over the other legends, which the wider right padding below takes back. */
+    width: calc(50vw - 42px);
     /* Under the top row; with a message to show on a very low screen, it scrolls. */
     max-height: calc(100dvh - max(16px, env(safe-area-inset-top)) - var(--ubac-touch) - 20px);
     /* The right side is as wide as the corner, so the scrollbar stays off it. */
