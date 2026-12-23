@@ -49,14 +49,14 @@
 }
 
 /* Held upright the details take the legend's width. */
-@media (max-width: 720px) and (min-height: 501px) {
+@media (--phone) and (--tall) {
   .legend .info__panel {
     right: 0;
     width: auto;
   }
 }
 
-@media (max-height: 500px) {
+@media (--low) {
   /* Too low to open over the legend: the details go beside it, clear of the zone switcher. */
   .legend .info__panel {
     bottom: 56px;

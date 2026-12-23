@@ -1,4 +1,4 @@
-@media (max-width: 720px), (max-height: 500px) {
+@media (--small) {
   .legend--slope {
     right: var(--ubac-edge-right);
     width: auto;
@@ -32,7 +32,7 @@
   }
 }
 
-@media (max-height: 500px) {
+@media (--low) {
   .legend--slope,
   .legend--elevation {
     right: auto;

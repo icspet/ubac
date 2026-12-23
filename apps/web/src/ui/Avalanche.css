@@ -127,14 +127,14 @@
   height: 22px;
 }
 
-@media (max-width: 720px), (max-height: 500px) {
+@media (--small) {
   /* One panel at a time on a small screen: the card carries the legend's two sentences. */
   .legend--avalanche[data-card="true"] {
     display: none;
   }
 }
 
-@media (max-width: 720px) {
+@media (--phone) {
   .legend--avalanche {
     right: var(--ubac-edge-right);
     width: auto;
@@ -164,21 +164,21 @@
 }
 
 /* This legend is wide: under this width it would reach the zone switcher. */
-@media (min-width: 721px) and (max-width: 940px) and (min-height: 501px) {
+@media (--wide) and (--under-940) and (--tall) {
   .legend--avalanche {
     bottom: var(--ubac-over-switcher);
   }
 }
 
 /* No room for the legend too: the card carries its two sentences. */
-@media (min-width: 721px) and (max-width: 1060px) and (min-height: 501px) {
+@media (--wide) and (--under-1060) and (--tall) {
   .app:has(.track-panel) .legend--avalanche[data-card="true"] {
     display: none;
   }
 }
 
 /* A phone held sideways: legend or card on the left, the zone switcher on the right. */
-@media (max-height: 500px) {
+@media (--low) {
   .legend--avalanche {
     right: auto;
     bottom: var(--ubac-edge-bottom-tight);

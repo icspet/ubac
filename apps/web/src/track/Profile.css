@@ -5,7 +5,7 @@
   align-items: center;
 }
 
-@media (max-height: 500px) {
+@media (--low) {
   .chart__plot--elevation {
     height: 32px;
   }

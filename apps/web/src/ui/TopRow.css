@@ -14,7 +14,7 @@
 }
 
 /* Below a wide screen the row has no room for the verb beside the compass. */
-@media (max-width: 960px) {
+@media (--no-verbs) {
   .open-track,
   .draw-line {
     padding: 0 12px;
@@ -27,7 +27,7 @@
 
 /* A phone's top row holds the brand, the view picker, Draw, GPX and the search. A narrow wide
    layout has the compass in the middle of the row, which the same tight row stays clear of. */
-@media (max-width: 480px), (min-width: 721px) and (max-width: 1060px) {
+@media (--tight-row) {
   .chrome--top {
     gap: 6px;
   }
@@ -45,13 +45,13 @@
 }
 
 /* "Avalanche", the longest view name, leaves no room for its swatch. */
-@media (max-width: 400px) {
+@media (--no-swatch) {
   .view-picker__button .view-picker__swatch {
     display: none;
   }
 }
 
-@media (max-width: 370px) {
+@media (--tiny-row) {
   .chrome--top {
     gap: 4px;
   }

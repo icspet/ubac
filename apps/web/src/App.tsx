@@ -2,6 +2,7 @@ import type { MapViewId } from '@ubac/map-engine'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { type ComponentType, useCallback, useEffect, useRef, useState } from 'react'
 import { MapView } from './map/MapView'
+import { PHONE_LOW } from './media'
 import type { OpenedTrack, ReadFailure } from './track/trackCode'
 import { AvalancheView } from './ui/AvalancheView'
 import { Brand } from './ui/Brand'
@@ -71,7 +72,7 @@ export function App() {
   const filter = useTerrainFilter()
   // Held sideways and narrow, the drawing panel needs the room of the filter, its note and its
   // hatch: the filter is put aside until the drawing ends.
-  const cramped = useMedia('(max-width: 720px) and (max-height: 500px)')
+  const cramped = useMedia(PHONE_LOW)
   const filtering = mapView !== 'avalanche' && !(drawing && cramped)
   const painted = useFilterLayer(map, filtering ? filter.filter : null)
 

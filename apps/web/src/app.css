@@ -1,6 +1,7 @@
 /* The app's styles, one file per component, next to it. The order is the cascade: a rule that has
    to win over another of the same weight comes from a later file. Values that repeat have a name in
    @ubac/design-tokens (tokens.css). */
+@import "./styles/breakpoints.css";
 @import "./styles/base.css";
 @import "./styles/motion.css";
 @import "./styles/chrome.css";

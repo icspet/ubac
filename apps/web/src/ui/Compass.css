@@ -48,7 +48,7 @@
   fill: var(--ubac-grafit-300);
 }
 
-@media (max-width: 720px) {
+@media (--phone) {
   .compass {
     top: var(--ubac-under-top);
   }

@@ -12,6 +12,7 @@ import {
 } from '@ubac/map-engine/track'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { PHONE_UPRIGHT, ROOMY } from '../media'
 import { FILTER_NOTE, LINE_WARNING } from '../ui/filterNote'
 import { Info } from '../ui/Info'
 import { holdHash } from './holdHash'
@@ -37,10 +38,6 @@ interface Props {
 const GAP = 32
 /** The least map beside the legend, or above it, that a line is framed in. */
 const BESIDE = 100
-/** The layout with the panel across the screen; matches the media queries in the styles. */
-const PORTRAIT = '(max-width: 720px) and (min-height: 501px)'
-/** Where the charts have room to be open from the start. */
-const ROOMY = '(min-width: 721px) and (min-height: 501px)'
 const UNTRIMMED: Trim = { start: 0, end: 0 }
 
 /** What the controls cover, measured, so the camera can frame the line clear of them. */
@@ -49,7 +46,7 @@ function measureInset(panel: DOMRect, width: number, height: number): Inset {
   const row = rect('.chrome--top')?.bottom ?? 0
   const legend = rect('.legend')
   const switcher = rect('.chrome--bottom .segmented')?.top ?? height
-  if (window.matchMedia(PORTRAIT).matches) {
+  if (window.matchMedia(PHONE_UPRIGHT).matches) {
     return {
       top: panel.bottom + GAP,
       bottom: height - Math.min(legend?.top ?? switcher, switcher) + GAP,

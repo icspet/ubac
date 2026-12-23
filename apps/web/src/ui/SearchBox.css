@@ -192,7 +192,7 @@
   pointer-events: none;
 }
 
-@media (max-width: 720px) {
+@media (--phone) {
   .search {
     position: static;
   }

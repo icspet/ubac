@@ -87,7 +87,7 @@
 
 /* While drawing on a phone the map needs the room: the panel drops its title (Done and Clear are
    there) and shows its figures in one row. */
-@media (max-width: 720px), (max-height: 500px) {
+@media (--small) {
   .track-panel--drawing {
     padding-top: 8px;
   }
@@ -127,7 +127,7 @@
 
 /* Held upright, the compass and the filter button give up their row too, and the elevation legend,
    which says nothing about safety, waits until the line is done. */
-@media (max-width: 720px) and (min-height: 501px) {
+@media (--phone) and (--tall) {
   .track-panel--drawing {
     top: calc(var(--ubac-under-top) + var(--filter-row, 0px));
   }
@@ -173,7 +173,7 @@
 }
 
 /* Held sideways the panel is narrow: the tools keep to one row, or the figures are pushed out. */
-@media (max-height: 500px) {
+@media (--low) {
   .draw-tools__button {
     padding: 0 4px;
     font-size: 13px;

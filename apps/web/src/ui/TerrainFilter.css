@@ -282,7 +282,7 @@
 }
 
 /* The row has the compass in its middle: a short name keeps the button clear of it. */
-@media (min-width: 721px) and (max-width: 1180px), (max-width: 379px) {
+@media (--filter-icon) {
   .filter-open__word {
     position: absolute;
     width: 1px;
@@ -295,7 +295,7 @@
 
 /* The compass takes the middle of a narrow row: the button goes under it, and the folded filter
    under the button. */
-@media (max-width: 799px) and (min-height: 501px) {
+@media (--under-799) and (--tall) {
   .filter-open {
     position: absolute;
     top: calc(var(--ubac-touch) + 8px);
@@ -307,7 +307,7 @@
   }
 }
 
-@media (max-width: 720px) {
+@media (--phone) {
   .filter--folded {
     right: calc(var(--ubac-edge-right) + var(--ubac-credit-room));
     width: auto;
@@ -327,7 +327,7 @@
 }
 
 /* A small screen shows one condition at a time, in a body of one height. */
-@media (max-width: 720px), (max-height: 500px) {
+@media (--small) {
   .filter-tabs.segmented {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
@@ -370,7 +370,7 @@
 
 /* A phone held sideways is too low for one column: the controls on the left, what is said on the
    right, and all of it in view. */
-@media (max-height: 500px) {
+@media (--low) {
   .filter--open {
     top: 8px;
     right: max(40px, env(safe-area-inset-right));
@@ -430,7 +430,7 @@
 }
 
 /* Held sideways and narrow: no room beside the compass, so the button goes under the search. */
-@media (min-width: 721px) and (max-width: 799px) and (max-height: 500px) {
+@media (--wide) and (--under-799) and (--low) {
   .filter-open {
     position: absolute;
     top: calc(var(--ubac-touch) + 8px);
@@ -443,7 +443,7 @@
 }
 
 /* The smallest phones: the link goes beside the note, so the folded filter ends above the legend. */
-@media (max-width: 379px) and (min-height: 501px) {
+@media (--smallest) and (--tall) {
   .app:not(:has(.track-panel)) .filter.filter--folded {
     grid-template-columns: minmax(0, 1fr) auto;
     column-gap: 8px;
@@ -458,7 +458,7 @@
 
 /* Where there is no room for one more line, what is said of the view takes the summary's place,
    and the row grows with it. */
-@media (max-height: 500px), (max-width: 379px) {
+@media (--low-or-smallest) {
   .app:not(:has(.track-panel)) .filter.filter--folded {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -490,14 +490,14 @@
   }
 }
 
-@media (max-height: 500px) {
+@media (--low) {
   .app:not(:has(.track-panel)) .filter--folded :is(.filter-note, .filter-link) {
     grid-column: 1 / -1;
   }
 }
 
 /* A short phone held upright: the sheet rises to the compass row, so the whole rose fits. */
-@media (max-width: 720px) and (min-height: 501px) and (max-height: 700px) {
+@media (--phone) and (--tall) and (--short) {
   .filter.filter--open {
     max-height: calc(100dvh - var(--ubac-under-compass));
   }
@@ -512,7 +512,7 @@
   }
 }
 
-@media (max-width: 379px) and (min-height: 501px) and (max-height: 640px) {
+@media (--smallest) and (--tall) and (--very-short) {
   .filter--open .filter-status {
     min-height: 1.3em;
     font-size: 13px;
@@ -531,7 +531,7 @@
 /* On a phone with a line open there is room for one row: the summary, the bulletins and the clear
    button. What is said of the view takes the summary's place, and the row grows with it. The line's
    panel goes under the filter and says its note. */
-@media (max-width: 720px), (max-height: 500px) {
+@media (--small) {
   .app:has(.track-panel):has(.filter--folded) {
     --filter-row: calc(var(--filter-height, var(--ubac-touch)) + 8px);
   }
@@ -581,7 +581,7 @@
   }
 }
 
-@media (max-width: 720px) and (min-height: 501px) {
+@media (--phone) and (--tall) {
   .app:has(.track-panel) .filter.filter--folded {
     right: var(--ubac-edge-right);
   }
@@ -598,7 +598,7 @@
 
 /* Held sideways and narrow there is no room for both: the line's panel is put away, and the folded
    filter says its warning beside the filter's own note. */
-@media (max-width: 720px) and (max-height: 500px) {
+@media (--phone) and (--low) {
   .app:has(.filter--folded) .track-panel {
     visibility: hidden;
   }
@@ -630,14 +630,14 @@
   }
 }
 
-@media (min-width: 721px) and (max-height: 500px) {
+@media (--wide) and (--low) {
   .app:has(.track-panel) .filter.filter--folded {
     width: min(320px, calc(50vw - 60px));
   }
 }
 
 /* The row has space for one word of the link: the eye reads that, a screen reader both. */
-@media (max-width: 720px), (max-height: 500px) {
+@media (--small) {
   .app:has(.track-panel) .filter--folded .filter-link__long {
     position: absolute;
     width: 1px;
@@ -654,13 +654,13 @@
 
 /* On a phone the map's credit opens from under the top row, where the folded filter is: it goes
    under the filter. With a line open the line's panel is already between them (TrackPanel.css). */
-@media (max-width: 720px), (max-height: 500px) {
+@media (--small) {
   .app:has(.filter--folded):not(:has(.track-panel)) .maplibregl-ctrl-bottom-right {
     top: calc(var(--ubac-under-compass) + 8px + var(--filter-height, 0px));
   }
 }
 
-@media (max-height: 500px) {
+@media (--low) {
   .app:has(.filter--folded):not(:has(.track-panel)) .maplibregl-ctrl-bottom-right {
     top: calc(var(--ubac-edge-top) + var(--ubac-touch) + 16px + var(--filter-height, 0px));
   }
@@ -672,7 +672,7 @@
 
 /* With a line too the filter reaches the zone switcher: the credit goes beside it, under the
    compass and over the legend. */
-@media (max-width: 720px) and (max-height: 500px) {
+@media (--phone) and (--low) {
   .app:has(.track-panel):has(.filter--folded) .maplibregl-ctrl-bottom-right {
     top: calc(var(--ubac-edge-top) + var(--ubac-touch) + 58px);
     right: calc(var(--ubac-edge-right) + var(--ubac-low-panel-width));

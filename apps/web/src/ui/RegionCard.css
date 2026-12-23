@@ -186,7 +186,7 @@
   min-height: var(--ubac-touch);
 }
 
-@media (max-width: 720px) {
+@media (--phone) {
   .region-card {
     top: auto;
     bottom: var(--ubac-over-switcher);
@@ -202,13 +202,13 @@
 }
 
 /* Beside the panel of an open line, which has the right edge. */
-@media (min-width: 721px) and (min-height: 501px) {
+@media (--wide) and (--tall) {
   .app:has(.track-panel) .region-card {
     right: calc(var(--ubac-edge-right) + 368px);
   }
 }
 
-@media (max-height: 500px) {
+@media (--low) {
   .region-card {
     top: var(--ubac-under-top);
     bottom: var(--ubac-edge-bottom);

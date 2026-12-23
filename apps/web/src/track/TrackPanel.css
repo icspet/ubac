@@ -136,7 +136,7 @@
   color: var(--ubac-neu);
 }
 
-@media (min-width: 721px) and (min-height: 501px) {
+@media (--wide) and (--tall) {
   /* What went wrong with another file goes to the side the panel leaves free. */
   .app:has(.track-panel) .track-message {
     left: var(--ubac-edge-left);
@@ -147,7 +147,7 @@
 
 /* On a phone the panel spans the screen under the compass, and the credit and the message sit
    under the panel. */
-@media (max-width: 720px) {
+@media (--phone) {
   .track-panel {
     top: calc(var(--ubac-under-compass) + var(--filter-row, 0px));
     left: var(--ubac-edge-left);
@@ -174,7 +174,7 @@
 
 /* A phone held sideways: the legend fills the left, so the panel goes to the right, down to the
    zone switcher, with the map's credit beside it. */
-@media (max-height: 500px) {
+@media (--low) {
   .track-panel {
     top: calc(var(--ubac-under-top) + var(--filter-row, 0px));
     right: var(--ubac-edge-right);

@@ -16,7 +16,7 @@
 }
 
 /* On a phone the zone switcher spans the bottom, so the legend sits above it. */
-@media (max-width: 720px) {
+@media (--phone) {
   .legend {
     bottom: var(--ubac-over-switcher);
   }
@@ -121,13 +121,13 @@
   outline-offset: 2px;
 }
 
-@media (max-width: 720px), (max-height: 500px) {
+@media (--small) {
   .legend__link {
     min-height: var(--ubac-touch);
   }
 }
 
-@media (max-width: 720px), (max-height: 500px) {
+@media (--small) {
   .legend__link {
     min-height: var(--ubac-touch);
   }

@@ -43,13 +43,13 @@
   z-index: 3;
 }
 
-@media (max-height: 500px) {
+@media (--low) {
   .legend ~ .chrome--bottom {
     justify-content: flex-end;
   }
 }
 
-@media (max-height: 500px) {
+@media (--low) {
   .region-card ~ .chrome--bottom {
     justify-content: flex-end;
   }
