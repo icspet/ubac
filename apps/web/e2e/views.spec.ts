@@ -181,11 +181,12 @@ test.describe('elevation view', () => {
     expect(own).not.toMatch(/snow|safe|condition/i)
   })
 
-  // The high bands are close to white, so the sentence of the relief legend stays on screen.
-  test('says the shading is relief, in the words of the relief legend', async ({ page }) => {
+  // The high bands are close to white, so the sentence of the relief legend is one tap away.
+  test('says the shading is relief behind its "i", in the words of the relief legend', async ({ page }) => {
     await open(page)
     const note = await legend(page, 'Relief').innerText()
     await pickView(page, 'Elevation')
+    await legend(page, 'Elevation').getByRole('button', { name: 'Elevation details' }).click()
     await expect(legend(page, 'Elevation').getByText(note, { exact: true })).toBeVisible()
   })
 
