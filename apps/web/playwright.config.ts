@@ -32,10 +32,10 @@ export default defineConfig({
   // The one time limit of a test: specs set none (`scripts/check-specs.mjs`). Well above the
   // slowest test measured, so that a slow runner does not fail a test that works.
   timeout: 240_000,
-  // 15 s, not the default 5: regenerating a baseline needs two identical screenshots in a row,
-  // and a cold CI runner takes longer than that to settle.
+  // 60 s, not the default 5: a picture needs two identical screenshots in a row, and one of the
+  // real map can take 12 s on a runner without a GPU.
   expect: {
-    timeout: 15_000,
+    timeout: 60_000,
     toHaveScreenshot: { maxDiffPixelRatio: 0.01, animations: 'disabled' },
   },
   use: {

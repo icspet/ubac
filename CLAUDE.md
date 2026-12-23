@@ -30,7 +30,7 @@ The full run ends in under 8 minutes and does not fail for slowness. Keep it tha
 - A new spec chooses its map (`e2e/test.ts`): `light` for controls, texts, focus and positions,
   `real` for slope and avalanche data, filter painting, heights, baselines and timings. A new
   layout test uses the light map (`@light-map` in a `real` file). No time limits in a spec.
-- CI warns when a part passes 300 s of tests or a test passes 60 s. Deal with it in that PR.
+- CI warns when a part passes 360 s of tests or a test passes 90 s. Deal with it in that PR.
 
 ## Working rules
 

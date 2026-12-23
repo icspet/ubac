@@ -291,7 +291,6 @@ test.describe('coverage message', () => {
         }),
     )
     await expect(legend(page)).toHaveScreenshot('coverage-message.png', {
-      timeout: 60_000,
       stylePath: fileURLToPath(new URL('./screenshot.css', import.meta.url)),
     })
   })

@@ -63,7 +63,7 @@ test('warns about a part and a test over budget', () => {
   const slow = structuredClone(listing)
   slow.suites[0].specs[0].tests[0].results = [{ duration: (PART_BUDGET + 1) * 1000 }]
   const { summary, warnings } = report(slow, 'part 1')
-  assert.match(summary, /### part 1: 3 tests, 301 s/)
+  assert.match(summary, /### part 1: 3 tests, 361 s/)
   assert.equal(warnings.length, 2)
   assert.deepEqual(report(listing, 'part 1').warnings, [])
 })

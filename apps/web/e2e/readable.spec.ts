@@ -62,7 +62,7 @@ test.describe('readable map', () => {
       await openTerrain(page, slope)
       // The credit folds a few seconds after the map loads: picture the lasting state.
       await expect(page.locator('.maplibregl-ctrl-attrib-inner')).toBeHidden({ timeout: 30_000 })
-      await expect(page).toHaveScreenshot(`terrain-slope-${state}.png`, { timeout: 60_000 })
+      await expect(page).toHaveScreenshot(`terrain-slope-${state}.png`)
     })
   }
 

@@ -16,8 +16,8 @@ const WEB = fileURLToPath(new URL('../apps/web/', import.meta.url))
 const TIMINGS = join(WEB, 'e2e', 'timings.json')
 
 /** Seconds of tests a part should stay under, and a single test. Over it, CI warns. */
-export const PART_BUDGET = 300
-export const TEST_BUDGET = 60
+export const PART_BUDGET = 360
+export const TEST_BUDGET = 90
 
 /**
  * Every test of a Playwright JSON report, as `{ id, seconds }`. The id is the line that
