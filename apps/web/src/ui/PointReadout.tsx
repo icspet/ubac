@@ -9,6 +9,7 @@ import {
 } from '@ubac/map-engine'
 import type { Map as MapLibreMap, MapMouseEvent } from 'maplibre-gl'
 import { useEffect, useRef, useState } from 'react'
+import { useEscape } from './useEscape'
 
 interface Props {
   map: MapLibreMap | null
@@ -128,13 +129,7 @@ export function PointReadout({ map }: Props) {
     }
   }, [map])
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') dismiss()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  })
+  useEscape(true, dismiss, 'window')
 
   // Sample the DEM for the current target. A newer target abandons an older read.
   useEffect(() => {

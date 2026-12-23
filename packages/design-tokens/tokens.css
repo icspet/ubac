@@ -103,6 +103,9 @@
   --ubac-focus-ring: 2px solid var(--ubac-blau-400);
   --ubac-focus-offset: 2px;
   /* Type that more than one component uses, as `font` shorthands. */
+  --ubac-type-body: 400 17px / 1.55 var(--ubac-font-sans);
+  --ubac-type-caption: 700 13px / 1.4 var(--ubac-font-sans);
+  --ubac-type-metric-s: 500 15px / 1.2 var(--ubac-font-mono);
   --ubac-type-control: 700 15px / 1 var(--ubac-font-sans);
   --ubac-type-strong: 700 15px / 1.3 var(--ubac-font-sans);
   --ubac-type-title: 700 17px / 1.25 var(--ubac-font-sans);
@@ -132,7 +135,7 @@
   letter-spacing: -0.01em;
 }
 .ubac-body {
-  font: 400 17px / 1.55 var(--ubac-font-sans);
+  font: var(--ubac-type-body);
   letter-spacing: 0;
 }
 .ubac-small {
@@ -140,7 +143,7 @@
   letter-spacing: 0;
 }
 .ubac-caption {
-  font: 700 13px / 1.4 var(--ubac-font-sans);
+  font: var(--ubac-type-caption);
   letter-spacing: 0;
 }
 .ubac-metric-l {
@@ -154,7 +157,7 @@
   font-variant-numeric: tabular-nums;
 }
 .ubac-metric-s {
-  font: 500 15px / 1.2 var(--ubac-font-mono);
+  font: var(--ubac-type-metric-s);
   letter-spacing: 0;
   font-variant-numeric: tabular-nums;
 }

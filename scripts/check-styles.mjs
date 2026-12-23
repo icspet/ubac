@@ -53,11 +53,11 @@ export function valueProblems(source, tokens) {
   return problems
 }
 
-/** The declarations of each block that clips to nothing: hidden from the eye, not from a reader. */
+/** The declarations of each block that clips to nothing, hidden from the eye only. Not keyframes. */
 const hiddenBlocks = (css) =>
   [
     ...flat(css.replace(/\/\*[\s\S]*?\*\//g, '')).matchAll(
-      /\{([^{}]*clip-path: inset\(50%\)[^{}]*)\}/g,
+      /(?<!\b(?:from|to) |% )\{([^{}]*clip-path: inset\(50%\)[^{}]*)\}/g,
     ),
   ].map(([, body]) => body.trim())
 
