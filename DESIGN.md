@@ -75,6 +75,7 @@ panel grows upward (the avalanche legend, #247).
 - Details (sources, resolution, how to read a layer) go behind an "i" beside the title, the look of
   the map credit's (`apps/web/src/ui/Info.tsx`). It opens over the map or the panel and moves
   nothing. What is missing or unknown, and "Slope is not avalanche danger.", stay on screen.
+- In a legend's title row the loading words go after the "i", so that they never push it along.
 
 ## Components so far
 
