@@ -1,8 +1,10 @@
 import { fileURLToPath } from 'node:url'
-import { expect, type Locator, type Page, test } from '@playwright/test'
 import { slopeClass } from '@ubac/map-engine/slope'
 import { committedFixtureClasses } from '../../../packages/slope-build/src/fixture'
 import { isMissingLabelArchive, realErrors } from './known-errors'
+import { expect, type Locator, type Page, test } from './test'
+
+test.use({ map: 'real' })
 
 // Aneto, Pyrenees (3,404 m), and open Pacific, where the Mapterhorn archive has no tile.
 const ANETO: View = { center: [0.6563, 42.6314], zoom: 12, pitch: 60 }
@@ -73,8 +75,6 @@ async function expectCardClearOf(readout: Locator, at: { x: number; y: number })
 }
 
 test.describe('point readout', () => {
-  test.setTimeout(90_000)
-
   test('tap shows elevation and slope in mono, beside the point', async ({ page }) => {
     const problems: string[] = []
     page.on('pageerror', (error) => problems.push(error.message))
@@ -246,8 +246,6 @@ function pixelCentre(tile: { z: number; x: number; y: number }, px: number, py: 
 }
 
 test.describe('point readout matches the class tile', () => {
-  test.setTimeout(180_000)
-
   test('the class of the degrees shown is the class tile pixel under the point', async ({
     page,
   }) => {

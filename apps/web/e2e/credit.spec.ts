@@ -1,7 +1,9 @@
-import { expect, type Page, test } from '@playwright/test'
 import { mockBulletin } from './bulletin-mock'
 import { pickView } from './map-views'
 import { mockDem, mockMapterhorn } from './mapterhorn-mock'
+import { expect, type Page, test } from './test'
+
+test.use({ map: 'light' })
 
 // The credit shows in full when the map opens, then folds behind an "i" that is always there:
 // https://osmfoundation.org/wiki/Licence/Attribution_Guidelines
@@ -16,8 +18,6 @@ async function open(page: Page) {
 }
 
 test.describe('map credit', () => {
-  test.describe.configure({ timeout: 90_000 })
-
   test('shows without interaction, then folds by itself and leaves the "i"', async ({ page }) => {
     await open(page)
     await expect(text(page)).toBeVisible()

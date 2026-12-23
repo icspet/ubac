@@ -1,8 +1,10 @@
 import { fileURLToPath } from 'node:url'
-import { expect, type Page, test } from '@playwright/test'
 import { isMissingArchive, realErrors } from './known-errors'
 import { pickView } from './map-views'
 import { ANETO_COARSE, ANETO_COVERAGE, ANETO_VIEW, mockMapterhorn } from './mapterhorn-mock'
+import { expect, type Page, test } from './test'
+
+test.use({ map: 'real' })
 
 // T016 and T017: the legend says which elevation data the view stands on, how fine it is, and
 // what the colours do and do not mean. The Mapterhorn coverage tiles and attribution.json are
@@ -43,10 +45,6 @@ const withoutTerrain = (page: Page) =>
   page.route(/download\.mapterhorn\.com\/(planet|6-\d+-\d+)\.pmtiles$/, (route) => route.abort())
 
 test.describe('legend source and notes', () => {
-  test.beforeEach(() => {
-    test.setTimeout(90_000)
-  })
-
   test('names the finest source and its resolution, and credits it in the map attribution', async ({
     page,
   }) => {

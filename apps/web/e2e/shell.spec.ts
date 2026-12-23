@@ -1,5 +1,7 @@
 import { fileURLToPath } from 'node:url'
-import { expect, type Page, test } from '@playwright/test'
+import { expect, type Page, test } from './test'
+
+test.use({ map: 'real' })
 
 const MIN_ZOOM = 5
 
@@ -45,8 +47,6 @@ test.describe('app shell', () => {
   })
 
   test('stops zooming out at the minimum zoom', async ({ page }) => {
-    // Rendering terrain in software is slow when the slope and perf specs run alongside.
-    test.setTimeout(90_000)
     await page.goto('/')
     await page.locator('[data-map-ready]').waitFor()
     // The Europe view opens at z5.2. One wheel step and one press of "-" ask for well below z5.

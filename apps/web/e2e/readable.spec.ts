@@ -1,5 +1,7 @@
-import { expect, type Page, test } from '@playwright/test'
 import { mockDem, mockMapterhorn } from './mapterhorn-mock'
+import { expect, type Page, test } from './test'
+
+test.use({ map: 'real' })
 
 // Card #153: the whole screen with terrain, from committed fixtures only (DEM, slope, labels).
 const VIEW = '/#12/42.6314/0.6564/0/45'
@@ -49,8 +51,6 @@ const overlap = (a: Box, b: Box) =>
   a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
 
 test.describe('readable map', () => {
-  test.describe.configure({ timeout: 120_000 })
-
   test('shadowed terrain is not painted black', async ({ page }) => {
     await openTerrain(page, false)
     expect(await darkShare(page)).toBeLessThan(0.35)

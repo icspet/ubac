@@ -1,6 +1,5 @@
 import { fileURLToPath } from 'node:url'
 import AxeBuilder from '@axe-core/playwright'
-import { expect, type Page, test } from '@playwright/test'
 import {
   card,
   DAY,
@@ -15,6 +14,9 @@ import {
   tapRegion,
 } from './bulletin-mock'
 import { pickView, stretchRevealLimit, viewList, viewPicker } from './map-views'
+import { expect, type Page, test } from './test'
+
+test.use({ map: 'real' })
 
 const screenshotCss = fileURLToPath(new URL('./screenshot.css', import.meta.url))
 const FORBIDDEN = /\bsafe|segur|sense risc|risk.free|recommended|\beasy\b|good conditions/i
@@ -54,8 +56,6 @@ async function creditFolded(page: Page, source = 'avalanche.report') {
 }
 
 test.describe('avalanche view', () => {
-  test.setTimeout(90_000)
-
   test('keeps an open line above the regions, whichever came first', async ({ page }) => {
     await mockBulletin(page)
     const above = () =>
@@ -426,10 +426,9 @@ test.describe('avalanche view', () => {
     // An iPhone 13 with the bars of Safari: the legend scrolls.
     { width: 390, height: 664, line: true, late: true },
   ] as { width: number; height: number; line: boolean; late?: boolean }[]) {
-    test(`no control covers another at ${width}x${height}${late ? ' in the afternoon' : ''}`, async ({
-      page,
-      isMobile,
-    }) => {
+    test(`no control covers another at ${width}x${height}${late ? ' in the afternoon' : ''}`, {
+      tag: '@light-map',
+    }, async ({ page, isMobile }) => {
       test.skip(isMobile !== width < 1000, 'one project per size')
       await page.setViewportSize({ width, height })
       await mockBulletin(page, late ? { now: '2026-12-22T18:30:00+01:00' } : {})
@@ -537,10 +536,9 @@ test.describe('avalanche view', () => {
 
   for (const { width, height, line } of SIZES) {
     const size = `${width}x${height}${line ? ' with a line' : ''}`
-    test(`no button moves when the day changes in the afternoon at ${size}`, async ({
-      page,
-      isMobile,
-    }) => {
+    test(`no button moves when the day changes in the afternoon at ${size}`, {
+      tag: '@light-map',
+    }, async ({ page, isMobile }) => {
       test.skip(isMobile !== width < 1000, 'one project per size')
       await page.setViewportSize({ width, height })
       await mockBulletin(page, { files: { ...TOMORROW }, now: '2026-12-22T18:30:00+01:00' })
@@ -558,7 +556,10 @@ test.describe('avalanche view', () => {
       expect(await clickable(page)).toEqual(before)
     })
 
-    test(`no button moves while the colours load at ${size}`, async ({ page, isMobile }) => {
+    test(`no button moves while the colours load at ${size}`, { tag: '@light-map' }, async ({
+      page,
+      isMobile,
+    }) => {
       test.skip(isMobile !== width < 1000, 'one project per size')
       await page.setViewportSize({ width, height })
       await mockBulletin(page, { files: { ...TOMORROW } })
@@ -591,7 +592,9 @@ test.describe('avalanche view', () => {
     })
   }
 
-  test('no button moves when the notice appears on an open tab', async ({ page }) => {
+  test('no button moves when the notice appears on an open tab', { tag: '@light-map' }, async ({
+    page,
+  }) => {
     await mockBulletin(page, { files: { ...TOMORROW } })
     await openAvalanche(page)
     await expect(dayInput(page, 'Tomorrow')).toBeVisible()

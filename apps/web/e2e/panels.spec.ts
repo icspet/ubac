@@ -1,9 +1,11 @@
 import { readFileSync } from 'node:fs'
-import { expect, type Locator, type Page, test } from '@playwright/test'
 import { mockBulletin, tapRegion } from './bulletin-mock'
 import { pickView, viewPicker } from './map-views'
 import { ANETO_VIEW, mockDem, mockMapterhorn } from './mapterhorn-mock'
 import { at, mockSlopedDem } from './sloped-dem'
+import { expect, type Locator, type Page, test } from './test'
+
+test.use({ map: 'light' })
 
 // Card #241: panels show only what is needed, and controls respond when pressed. Details sit
 // behind an "i", a pressed button shrinks, no button changes place when clicked, and no scrollbar
@@ -98,7 +100,6 @@ const mockSearch = (page: Page) =>
   )
 
 test.beforeEach(async ({ page }) => {
-  test.setTimeout(240_000)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await mockMapterhorn(page)
   await mockDem(page)
@@ -369,7 +370,6 @@ test.describe('no button changes place when clicked', () => {
   /** Clicks each button there is, and says which of them is somewhere else afterwards. */
   async function moved(page: Page, restore: () => Promise<void>) {
     const failures: string[] = []
-    test.setTimeout(240_000)
     const ids = Object.keys(await boxes(page))
     for (const id of ids) {
       const control = page.locator(`[data-ctl="${id}"]`)

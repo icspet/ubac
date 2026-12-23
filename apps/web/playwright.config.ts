@@ -16,12 +16,22 @@ export default defineConfig({
   // New baselines are written, not failed; the update-screenshots workflow commits them.
   updateSnapshots: 'missing',
   retries: ci ? 1 : 0,
-  reporter: ci ? [['github'], ['html', { open: 'never' }]] : 'list',
+  reporter: ci
+    ? [
+        ['github'],
+        ['html', { open: 'never' }],
+        // Read by scripts/e2e-shard.mjs: the job summary and the timings.
+        ['json', { outputFile: 'test-results/results.json' }],
+      ]
+    : 'list',
   // Baselines are per-platform: font rendering differs between Linux, macOS and Windows.
   // Only the Linux ones are committed (see .gitignore); CI and the update-screenshots
   // workflow run on ubuntu-latest, so those are the reference. Local runs write their own.
   snapshotPathTemplate:
     '{testDir}/__screenshots__/{testFilePath}/{arg}-{projectName}-{platform}{ext}',
+  // The one time limit of a test: specs set none (`scripts/check-specs.mjs`). Well above the
+  // slowest test measured, so that a slow runner does not fail a test that works.
+  timeout: 240_000,
   // 15 s, not the default 5: regenerating a baseline needs two identical screenshots in a row,
   // and a cold CI runner takes longer than that to settle.
   expect: {

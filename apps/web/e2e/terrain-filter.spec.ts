@@ -1,8 +1,10 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, type Page, test } from '@playwright/test'
 import { pickView } from './map-views'
 import { ANETO_VIEW, mockDem, mockMapterhorn } from './mapterhorn-mock'
 import { at, mockSlopedDem } from './sloped-dem'
+import { expect, type Page, test } from './test'
+
+test.use({ map: 'light' })
 
 // Card #156: the filter panel (T005) and what the map paints for it (T004).
 
@@ -53,7 +55,6 @@ async function showPart(page: Page, part: 'Aspect' | 'Slope' | 'Elevation') {
 }
 
 test.beforeEach(async ({ page }) => {
-  test.setTimeout(180_000)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await mockMapterhorn(page)
   await mockDem(page)
@@ -149,7 +150,7 @@ test('asks to zoom in below zoom 13', async ({ page }) => {
   await expect(panel(page).locator('.filter-status')).toHaveText('Zoom in to see the filter')
 })
 
-test('the point readout says the aspect', async ({ page }) => {
+test('the point readout says the aspect', { tag: '@real-map' }, async ({ page }) => {
   await open(page)
   await page.locator('canvas.maplibregl-canvas').focus()
   await page.keyboard.press('Enter')
@@ -227,7 +228,7 @@ async function expectMap(page: Page, like: Buffer, same: boolean) {
   else await poll.toBeGreaterThan(5000)
 }
 
-test.describe('on the map', () => {
+test.describe('on the map', { tag: '@real-map' }, () => {
   test.beforeEach(async ({ page }) => {
     await mockSlopedDem(page)
   })
@@ -246,7 +247,6 @@ test.describe('on the map', () => {
   })
 
   test('paints what matches, repaints with no download and goes when cleared', async ({ page }) => {
-    test.slow()
     await open(page, undefined, STEEP)
     await pickView(page, 'Slope')
     const bare = await shot(page)

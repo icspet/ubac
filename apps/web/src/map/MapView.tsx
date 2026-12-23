@@ -30,6 +30,8 @@ declare global {
     /** Exposed for end-to-end tests only. */
     __ubacMap?: MapLibreMap
     __ubacSlopeColours?: Risc
+    /** Set by end-to-end tests that do not look at the terrain (`e2e/test.ts`). */
+    __ubacLightMap?: boolean
   }
 }
 
@@ -59,12 +61,15 @@ export function MapView({ view, onMap }: Props) {
       coarse: window.matchMedia('(pointer: coarse)').matches,
       narrow: window.matchMedia('(max-width: 720px)').matches,
     })
+    const style = baseStyle({
+      labels: { baseUrl: import.meta.env.VITE_BASEMAP_BASE_URL },
+      sharpRelief: sharp,
+    })
+    // Test builds only: the 3D relief is most of the time a runner without a GPU takes to draw.
+    if (import.meta.env.VITE_TEST_HOOKS && window.__ubacLightMap) delete style.terrain
     const instance = new MapLibreMap({
       container: container.current,
-      style: baseStyle({
-        labels: { baseUrl: import.meta.env.VITE_BASEMAP_BASE_URL },
-        sharpRelief: sharp,
-      }),
+      style,
       ...views.europe,
       minZoom: MAP_MIN_ZOOM,
       maxPitch: 80,

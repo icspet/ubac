@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import AxeBuilder from '@axe-core/playwright'
-import { expect, type Page, test } from '@playwright/test'
 import { PMTiles } from 'pmtiles'
 import {
   ELEVATION_BANDS,
@@ -9,6 +8,9 @@ import {
 } from '../../../packages/map-engine/src/layers/elevation-layer'
 import { pickView, viewList, viewPicker } from './map-views'
 import { mockDem, mockMapterhorn } from './mapterhorn-mock'
+import { expect, type Page, test } from './test'
+
+test.use({ map: 'real' })
 
 const screenshotCss = fileURLToPath(new URL('./screenshot.css', import.meta.url))
 
@@ -37,7 +39,7 @@ async function creditFolded(page: Page, source: string) {
   await expect(text).toBeHidden({ timeout: 30_000 })
 }
 
-test.describe('view picker', () => {
+test.describe('view picker', { tag: '@light-map' }, () => {
   test('lists the views, says which is on, and swaps one for another', async ({ page }) => {
     await open(page)
     await expect(viewPicker(page)).toHaveAccessibleName('Map view: Relief')
@@ -76,8 +78,6 @@ test.describe('view picker', () => {
   })
 
   test('fits the top row on a 390 px and a 360 px phone', async ({ page, isMobile }) => {
-    // Two page loads, on a runner without a GPU.
-    test.setTimeout(90_000)
     test.skip(!isMobile, 'phone layout')
     for (const width of [390, 360]) {
       await page.setViewportSize({ width, height: 780 })
@@ -201,7 +201,10 @@ test.describe('elevation view', () => {
     { width: 568, height: 320, views: ['Elevation'], line: false },
     { width: 390, height: 844, views: ['Elevation'], line: true },
   ] as const) {
-    test(`no control covers another at ${width}x${height}`, async ({ page, isMobile }) => {
+    test(`no control covers another at ${width}x${height}`, { tag: '@light-map' }, async ({
+      page,
+      isMobile,
+    }) => {
       test.skip(!isMobile, 'phone layout')
       await page.setViewportSize({ width, height })
       await open(page)
@@ -264,7 +267,6 @@ test.describe('elevation view', () => {
   }
 
   test('changing view asks for no relief it already has (SC-002)', async ({ page }) => {
-    test.setTimeout(90_000)
     await mockDem(page)
     const asked: string[] = []
     page.on('request', (request) => {
@@ -286,7 +288,6 @@ test.describe('elevation view', () => {
   // SC-001: the colour painted at a point is the band of the elevation there. The elevation is
   // decoded here from the fixture's own bytes, so it does not come from the layer under test.
   test('paints each of 20 points in the band of its elevation (SC-001)', async ({ page }) => {
-    test.setTimeout(90_000)
     await mockDem(page)
     await open(page, '#10/42.6314/0.6564/0/0')
     await pickView(page, 'Elevation')
@@ -400,7 +401,6 @@ test.describe('elevation view', () => {
   })
 
   test('terrain matches the visual baseline', async ({ page }) => {
-    test.setTimeout(120_000)
     await mockDem(page)
     await page.addInitScript(() => window.localStorage.setItem('ubac:view', 'elevation'))
     await open(page, '#12/42.6314/0.6564/0/45')

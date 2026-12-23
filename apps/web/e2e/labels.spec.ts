@@ -1,4 +1,3 @@
-import { expect, type Page, test } from '@playwright/test'
 import { formatElevation } from '../../../packages/map-engine/src/labels/peak-label'
 import {
   MOUNTAIN_MIN_ZOOM,
@@ -6,6 +5,9 @@ import {
   type Screen,
 } from '../../../packages/map-engine/src/labels/zoom-bands'
 import { isMissingLabelArchive, realErrors } from './known-errors'
+import { expect, type Page, test } from './test'
+
+test.use({ map: 'real' })
 
 // Places in the committed fixture archives (e2e/fixtures/basemap): Aneto and Pica d'Estats in the
 // Pyrenees, Dufourspitze in the Alps. [lng, lat].
@@ -129,7 +131,6 @@ test.describe('labels', () => {
   })
 
   test("shows Aneto and Pica d'Estats with their elevation at z10 (SC-004)", async ({ page }) => {
-    test.setTimeout(120_000)
     await isolateLabels(page)
     await view(page, ANETO, 10)
     const aneto = await expectPeak(page, 'Aneto')
@@ -140,14 +141,12 @@ test.describe('labels', () => {
   })
 
   test('shows Dufourspitze with 4634 m at z10 (SC-004)', async ({ page }) => {
-    test.setTimeout(120_000)
     await isolateLabels(page)
     await view(page, DUFOURSPITZE, 10)
     expect(await expectPeak(page, 'Dufourspitze')).toBe('4634 m')
   })
 
   test('shows no peak at z9 or below, and some from z10 (SC-004, T013)', async ({ page }) => {
-    test.setTimeout(120_000)
     await isolateLabels(page)
     await view(page, ANETO, 10.2)
     await expect
@@ -163,7 +162,6 @@ test.describe('labels', () => {
     page,
   }, info) => {
     test.skip(info.project.name === 'mobile', 'The 390 px screen holds fewer labels (SC-003).')
-    test.setTimeout(120_000)
     await isolateLabels(page)
     await view(page, [1.0, 42.65], 11.6, 62)
     await expect
@@ -175,7 +173,6 @@ test.describe('labels', () => {
 
   for (const pitch of [0, 45, 70]) {
     test(`keeps the labels upright to the screen at pitch ${pitch} (SC-007)`, async ({ page }) => {
-      test.setTimeout(120_000)
       await isolateLabels(page)
       await view(page, ANETO, 11, pitch, 35)
       await expect
@@ -206,7 +203,6 @@ test.describe('labels', () => {
   test("keeps the other region's peaks, with no console errors, when one archive is missing (FR-011)", async ({
     page,
   }) => {
-    test.setTimeout(120_000)
     const errors: string[] = []
     page.on('pageerror', (error) => errors.push(error.message))
     page.on('console', (msg) => {
@@ -224,7 +220,6 @@ test.describe('labels', () => {
   test('keeps the map working, with no console errors, when the archives are missing (FR-011)', async ({
     page,
   }) => {
-    test.setTimeout(120_000)
     const errors: string[] = []
     page.on('pageerror', (error) => errors.push(error.message))
     page.on('console', (msg) => {
@@ -287,7 +282,6 @@ test.describe('labels: other mountain names, lifts and pistes (T010, T011)', () 
   for (const { cls, at } of MOUNTAIN_CLASSES) {
     const from = MOUNTAIN_MIN_ZOOM[cls]
     test(`shows ${cls} from z${from} and not below it`, async ({ page }) => {
-      test.setTimeout(120_000)
       await isolateLabels(page)
       // Only this class is drawn, so no other name can take its place in the collision pass.
       await page.evaluate((c) => {
@@ -322,7 +316,6 @@ test.describe('labels: other mountain names, lifts and pistes (T010, T011)', () 
   test('draws no ski touring route and no difficulty colour on a piste (FR-007, FR-022)', async ({
     page,
   }) => {
-    test.setTimeout(120_000)
     await isolateLabels(page)
     await view(page, RESORT, 14.3)
     await expect
@@ -359,7 +352,6 @@ test.describe('labels: visual baselines', () => {
     ['resort-lines-z14-flat', RESORT, 14.2, 'piste-name'],
   ] as const) {
     test(`${name} matches the visual baseline`, async ({ page }) => {
-      test.setTimeout(120_000)
       await isolateLabels(page)
       await view(page, [...center], zoom)
       await expect
@@ -384,7 +376,6 @@ test.describe('labels: visual baselines', () => {
     ['peaks-z11-pitch62', ANETO, 11.4, 62],
   ] as const) {
     test(`${name} matches the visual baseline`, async ({ page }) => {
-      test.setTimeout(120_000)
       await isolateLabels(page)
       await view(page, center, zoom, pitch)
       await expect
@@ -503,7 +494,6 @@ test.describe('labels: density per band (SC-003)', () => {
   for (const { name, centre, real } of DENSITY_VIEWS) {
     test(`counts the labels at ${name} in each band`, async ({ page }, info) => {
       test.skip(real && !REAL, 'Needs the real archives.')
-      test.setTimeout(240_000)
       const screen: Screen = info.project.name === 'mobile' ? 'mobile' : 'desktop'
       await page.setViewportSize(
         screen === 'mobile' ? { width: 390, height: 844 } : { width: 1440, height: 900 },
@@ -574,7 +564,6 @@ test.describe('labels: behind a ridge at pitch 70 (SC-007)', () => {
   for (const { name, centre, bearing } of RIDGE_VIEWS) {
     test(`does not draw labels over the ridge that hides them: ${name}`, async ({ page }, info) => {
       test.skip(!MEASURE, 'Slow measurement: set UBAC_E2E_MEASURE=1 (see validation.md).')
-      test.setTimeout(240_000)
       await page.goto('/')
       await page.locator('[data-map-ready]').waitFor()
       await view(page, centre, 11.4, 70, bearing)

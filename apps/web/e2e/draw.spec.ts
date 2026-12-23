@@ -1,10 +1,12 @@
 import { fileURLToPath } from 'node:url'
 import AxeBuilder from '@axe-core/playwright'
-import { expect, type Locator, type Page, test } from '@playwright/test'
 import { card, HASH, legend, mockBulletin, tapRegion } from './bulletin-mock'
 import { pickView } from './map-views'
 import { mockDem, mockMapterhorn } from './mapterhorn-mock'
 import { at, mockSlopedDem } from './sloped-dem'
+import { expect, type Locator, type Page, test } from './test'
+
+test.use({ map: 'light' })
 
 // Spec 008 US1: draw a line by hand and measure it. Every line here is invented, over an invented
 // relief.
@@ -143,7 +145,6 @@ const metres = async (page: Page) => {
 }
 
 test.beforeEach(async ({ page }) => {
-  test.setTimeout(120_000)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await mockMapterhorn(page)
   await mockDem(page)
@@ -409,12 +410,14 @@ test.describe('draw a line', () => {
 
   /** The point is corrected once all the relief is drawn, which takes CI, without a GPU, long. */
   async function reliefLoads(page: Page, isMobile: boolean) {
-    test.setTimeout(120_000)
     if (!isMobile) await page.setViewportSize({ width: 1024, height: 700 })
   }
 
   // The tap lands on a flat map; the relief that arrives moves the ground under it.
-  test('corrects a point tapped while the terrain loads', async ({ page, isMobile }) => {
+  test('corrects a point tapped while the terrain loads', { tag: '@real-map' }, async ({
+    page,
+    isMobile,
+  }) => {
     await reliefLoads(page, isMobile)
     let release = () => {}
     const held = new Promise<void>((resolve) => {
@@ -456,7 +459,9 @@ test.describe('draw a line', () => {
   })
 
   // The same pixel is somewhere else once the camera gets there.
-  test('leaves a point tapped while the map moves where it was tapped', async ({ page }) => {
+  test('leaves a point tapped while the map moves where it was tapped', {
+    tag: '@real-map',
+  }, async ({ page }) => {
     await start(page)
     const tapped = await page.evaluate(() => {
       const map = window.__ubacMap
@@ -481,7 +486,10 @@ test.describe('draw a line', () => {
     expect((await points(page))[0]).toEqual(tapped)
   })
 
-  test('dragging one point keeps the correction of another', async ({ page, isMobile }) => {
+  test('dragging one point keeps the correction of another', { tag: '@real-map' }, async ({
+    page,
+    isMobile,
+  }) => {
     await reliefLoads(page, isMobile)
     let release = () => {}
     const held = new Promise<void>((resolve) => {
@@ -734,7 +742,10 @@ test.describe('draw a line', () => {
   })
 
   // SC-001: the chart and the point card read the same degrees and elevation at the same place.
-  test('agrees with the point card at 50 points (SC-001)', async ({ page, isMobile }) => {
+  test('agrees with the point card at 50 points (SC-001)', { tag: '@real-map' }, async ({
+    page,
+    isMobile,
+  }) => {
     test.skip(isMobile, 'the reading does not depend on the screen')
     await start(page)
     await addPoints(page, isMobile, 5)
@@ -775,7 +786,10 @@ test.describe('draw a line', () => {
   })
 
   // SC-002: a line of about 5 km, with its terrain already read.
-  test('draws the charts of a 5 km line in time (SC-002)', async ({ page, isMobile }) => {
+  test('draws the charts of a 5 km line in time (SC-002)', { tag: '@real-map' }, async ({
+    page,
+    isMobile,
+  }) => {
     await start(page, VIEW.replace('#14', '#12'))
     // At this zoom a pixel is 14 m.
     const view = page.viewportSize() ?? { width: 0, height: 0 }
@@ -826,10 +840,9 @@ test.describe('draw a line', () => {
   })
 
   // SC-003: neither the chart nor a dragged point renders React for each frame.
-  test('moves along the chart and drags without a render per frame (SC-003)', async ({
-    page,
-    isMobile,
-  }) => {
+  test('moves along the chart and drags without a render per frame (SC-003)', {
+    tag: '@real-map',
+  }, async ({ page, isMobile }) => {
     await page.addInitScript(() => {
       const hook = {
         commits: 0,
