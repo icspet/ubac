@@ -10,6 +10,7 @@ import {
   REGIONS_URL,
   SLOPE_LAYER,
   showBulletinLayers,
+  whenSourceRead,
 } from '@ubac/map-engine'
 import type { Map as MapLibreMap, MapMouseEvent, PointLike } from 'maplibre-gl'
 import { useEffect, useRef, useState } from 'react'
@@ -33,6 +34,11 @@ const CREDIT =
 /**
  * Shows the region layers while the view is on, and reports taps on them. They are added the first
  * time and then stay, hidden: nothing is asked for while no layer of the source is visible.
+ *
+ * A new day goes on the map once the regions have read the last change (see `whenSourceRead`), so
+ * of several quick changes only the last is read. `pending`: the map does not have this day yet.
+ * `hadColours`: the regions may still hold the colours of another state, from this visit or one
+ * before.
  */
 export function useBulletinMap(
   map: MapLibreMap | null,
@@ -42,6 +48,11 @@ export function useBulletinMap(
   const [shapesFailed, setShapesFailed] = useState(false)
   const tapRef = useRef(onTap)
   tapRef.current = onTap
+  const wanted = `${day} ${loading} ${[...levels].join()}`
+  const [applied, setApplied] = useState<string>()
+  // The source stays after a visit, with what it painted then.
+  const coloured = useRef(map?.getSource(BULLETIN_SOURCE) !== undefined)
+  const hadColours = coloured.current
 
   useEffect(() => {
     if (!map) return
@@ -58,15 +69,24 @@ export function useBulletinMap(
       }
       // Above the relief and the slope, below the lines and names.
       showBulletinLayers(map as unknown as BulletinMap, { day, levels, loading }, SLOPE_LAYER)
+      if (levels.size > 0) coloured.current = true
+      setApplied(wanted)
+    }
+    let stop = () => {}
+    const paintWhenRead = () => {
+      // With no layers yet there is nothing being read for another day.
+      if (!map.getLayer(BULLETIN_FILL)) paint()
+      else stop = whenSourceRead(map, BULLETIN_SOURCE, paint)
     }
     // Before the style is parsed it has no layers, and nothing can be added.
     const ready = map.getLayer(SLOPE_LAYER) !== undefined
-    if (ready) paint()
-    else map.once('style.load', paint)
+    if (ready) paintWhenRead()
+    else map.once('style.load', paintWhenRead)
     return () => {
-      map.off('style.load', paint)
+      map.off('style.load', paintWhenRead)
+      stop()
     }
-  }, [map, day, levels, loading])
+  }, [map, day, levels, loading, wanted])
 
   useEffect(() => {
     if (!map) return
@@ -120,5 +140,5 @@ export function useBulletinMap(
     }
   }, [map])
 
-  return { shapesFailed }
+  return { shapesFailed, pending: applied !== wanted, hadColours }
 }

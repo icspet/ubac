@@ -18,9 +18,8 @@ interface Run {
 }
 
 /**
- * Clicks a view and records the highlight once per animation frame until it has held still on
- * the chosen label for five frames. Frames, not wall time, because a busy runner draws few of
- * them and the spring runs on its own clock.
+ * Picks a view and reads the highlight along its move, a sixtieth of a second apart. The move is
+ * paused and stepped by its own clock, so that a runner that draws few frames reads the same.
  */
 function pickAndSample(page: Page, label: string): Promise<Run> {
   return page.evaluate(async (name) => {
@@ -40,20 +39,21 @@ function pickAndSample(page: Page, label: string): Promise<Run> {
       min: (items[0] as HTMLElement).getBoundingClientRect().left,
       max: (items[items.length - 1] as HTMLElement).getBoundingClientRect().right,
     }
-    const samples: ReturnType<typeof box>[] = []
     input.click()
     const target = box(item)
-    await new Promise<void>((resolve) => {
-      let still = 0
-      const tick = () => {
-        const s = box(highlight)
-        samples.push(s)
-        still = Math.abs(s.cx - target.cx) < 0.5 && s.scaleX === 1 ? still + 1 : 0
-        if (still >= 5 || samples.length > 600) resolve()
-        else requestAnimationFrame(tick)
+    const samples: ReturnType<typeof box>[] = []
+    const [move] = highlight.getAnimations()
+    if (move) {
+      move.pause()
+      const end = Number(move.effect?.getComputedTiming().duration)
+      for (let t = 0; t < end; t += 1000 / 60) {
+        move.currentTime = t
+        samples.push(box(highlight))
       }
-      requestAnimationFrame(tick)
-    })
+      move.finish()
+      while (highlight.getAnimations().length > 0) await new Promise(requestAnimationFrame)
+    }
+    samples.push(box(highlight))
     return { target, samples, bounds }
   }, label)
 }
@@ -93,7 +93,7 @@ test.describe('view switcher', () => {
   test('the highlight keeps its own width while it moves, then grows with a spring', async ({
     page,
   }) => {
-    const r = await page.evaluate(async () => {
+    const r = await page.evaluate(() => {
       const highlight = document.querySelector<HTMLElement>('.segmented__highlight') as HTMLElement
       const labels = [...document.querySelectorAll<HTMLLabelElement>('.segmented__item')]
       const europe = labels[0] as HTMLLabelElement
@@ -101,10 +101,12 @@ test.describe('view switcher', () => {
       const input = chamonix.querySelector('input') as HTMLInputElement
       const fixed = highlight.offsetWidth
       input.click()
+      const [move] = highlight.getAnimations()
+      move?.pause()
       const widths: number[] = []
       const elementWidths: number[] = []
-      for (let i = 0; i < 4; i++) {
-        await new Promise((res) => requestAnimationFrame(res))
+      for (let i = 1; i <= 4; i++) {
+        if (move) move.currentTime = (i * 1000) / 60
         // Divide the speed squash out (x scale 1 + s, y scale 1 - s / 2) to leave the springing width.
         const m = new DOMMatrix(getComputedStyle(highlight).transform)
         widths.push((highlight.offsetWidth * m.a) / (1 + 2 * (1 - m.d)))
@@ -115,7 +117,7 @@ test.describe('view switcher', () => {
     expect(r.to).not.toBe(r.from)
     // The element is not resized when the click lands.
     for (const w of r.elementWidths) expect(w).toBe(r.fixed)
-    // The first drawn frame is still near the old label width, far from the new one.
+    // The first step is still near the old label width, far from the new one.
     const gap = Math.abs(r.to - r.from)
     expect(Math.abs((r.widths[0] ?? 0) - r.from)).toBeLessThan(gap / 2)
   })
@@ -123,40 +125,76 @@ test.describe('view switcher', () => {
   test('picking another view mid-flight turns without a jump and keeps the speed', async ({
     page,
   }) => {
-    const r = await page.evaluate(async () => {
+    const r = await page.evaluate(() => {
       const highlight = document.querySelector<HTMLElement>('.segmented__highlight') as HTMLElement
       const radio = (name: string) =>
         [...document.querySelectorAll<HTMLInputElement>('.segmented input')].find(
           (el) => el.closest('label')?.textContent === name,
         ) as HTMLInputElement
-      const frame = () => new Promise<number>((res) => requestAnimationFrame(res))
       const centre = () => {
         const b = highlight.getBoundingClientRect()
         return b.left + b.width / 2
       }
-      radio('Chamonix').click()
-      const before: { x: number; t: number }[] = []
-      for (let i = 0; i < 2; i++) before.push({ x: centre(), t: await frame() })
-      before.push({ x: centre(), t: performance.now() })
-      radio('Europe').click()
-      const after: number[] = [centre()]
-      for (let i = 0; i < 12; i++) {
-        await frame()
-        after.push(centre())
+      const STEP = 1000 / 60
+      /** Pauses the move under way and reads the highlight at these steps of it. */
+      const read = (...steps: number[]) => {
+        const [move] = highlight.getAnimations()
+        move?.pause()
+        return steps.map((step) => {
+          if (move) move.currentTime = step * STEP
+          return centre()
+        })
       }
-      return { before, after }
+      radio('Chamonix').click()
+      const before = read(3, 4)
+      radio('Europe').click()
+      // The new move starts from now: one that started in the past would be seen finished.
+      const started = Number(highlight.getAnimations()[0]?.currentTime ?? -1)
+      const after = read(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12)
+      return { before, after, started }
     })
-    const a = r.before.at(-2) as { x: number; t: number }
-    const b = r.before.at(-1) as { x: number; t: number }
-    const v = (b.x - a.x) / Math.max(1e-3, (b.t - a.t) / 1000)
-    expect(v).toBeGreaterThan(0)
+    const [a = 0, b = 0] = r.before
+    const speed = b - a
+    expect(speed).toBeGreaterThan(0)
+    expect(r.started).toBeGreaterThanOrEqual(0)
+    expect(r.started).toBeLessThan(1000 / 60)
+    // The new move starts where the old one was.
+    expect(r.after[0]).toBeCloseTo(b, 0)
     const deltas = r.after.slice(1).map((x, i) => x - (r.after[i] as number))
-    // No jump: the next frame moves no more than the speed it had, plus a pixel.
-    expect(Math.abs(deltas[0] ?? 0)).toBeLessThanOrEqual(Math.abs(v) / 30 + 1)
-    // Speed kept: it carries on towards Chamonix for at least one frame before it turns.
+    // No jump: the next step moves no more than the speed it had, plus a pixel.
+    expect(Math.abs(deltas[0] ?? 0)).toBeLessThanOrEqual(speed + 1)
+    // Speed kept: it carries on towards Chamonix for at least one step before it turns.
     const turn = deltas.findIndex((d) => d < 0)
     expect(turn).toBeGreaterThanOrEqual(1)
     expect(deltas[0]).toBeGreaterThan(0)
+  })
+
+  // The browser plays a transform animation off the main thread, so a busy map cannot stall it.
+  test('hands the whole move to the browser as one transform animation', {
+    tag: '@light-map',
+  }, async ({ page }) => {
+    const r = await page.evaluate(() => {
+      const highlight = document.querySelector<HTMLElement>('.segmented__highlight') as HTMLElement
+      const input = document.querySelector<HTMLInputElement>('.segmented input[value="chamonix"]')
+      input?.click()
+      return highlight.getAnimations().map((a) => {
+        const frames = (a.effect as KeyframeEffect).getKeyframes()
+        return {
+          ms: Number(a.effect?.getComputedTiming().duration),
+          properties: [...new Set(frames.flatMap((f) => Object.keys(f)))].sort(),
+        }
+      })
+    })
+    expect(r).toHaveLength(1)
+    expect(r[0]?.ms).toBeGreaterThan(200)
+    // Only `transform`, beside what every keyframe carries.
+    expect(r[0]?.properties).toEqual([
+      'composite',
+      'computedOffset',
+      'easing',
+      'offset',
+      'transform',
+    ])
   })
 
   test('under reduced motion the highlight moves straight to the view', async ({ page }) => {

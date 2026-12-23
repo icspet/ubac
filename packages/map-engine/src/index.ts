@@ -29,6 +29,7 @@ export {
   openRelief,
   type ProtocolOptions,
   prefetchColours,
+  readAheadRelief,
   registerProtocols,
   slopeClassSource,
   slopeViewCoverage,
@@ -47,6 +48,7 @@ export {
   type RevealMap,
   watchFailedTiles,
 } from './reveal/reveal'
+export { type ReadMap, whenSourceRead } from './reveal/when-read'
 export {
   type ClassTile,
   type CoverageEvent,

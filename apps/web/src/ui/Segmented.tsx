@@ -1,10 +1,11 @@
 import { type ReactNode, useLayoutEffect, useRef } from 'react'
-import { advance, clampSpan, retarget, type Spring, squash } from './spring'
+import { advance, clampSpan, FRAME_MS, retarget, type Spring, springFrames, squash } from './spring'
 
 /**
- * Moves the highlight under the checked item. Per frame it writes only `transform`, straight to
- * the DOM, so React does not render while it moves. Position and width are two springs with the
- * same stiffness; the element keeps one width during a move and the width spring scales it.
+ * Moves the highlight under the checked item. The whole move is handed to the browser as one
+ * `transform` animation, which it plays off the main thread: the map's redraw after a pick does
+ * not stall it. Position and width are two springs with the same stiffness; the element keeps one
+ * width during a move and the width spring scales it.
  */
 function createHighlight(group: HTMLElement, highlight: HTMLElement) {
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -12,13 +13,12 @@ function createHighlight(group: HTMLElement, highlight: HTMLElement) {
   let size: Spring | null = null
   /** The width the element really has; the transform scales it to the springing width. */
   let elementWidth = 0
-  let frame = 0
-  let last = 0
+  let move: { animation: Animation; frames: ReturnType<typeof springFrames> } | null = null
   let view = ''
   /** Left edge of the first item and right edge of the last: the highlight stays between them. */
   let bounds = { min: 0, max: 0 }
 
-  const draw = (p: Spring, w: Spring) => {
+  const transform = (p: Spring, w: Spring) => {
     const k = squash(p.v)
     const squashed = k.x * w.x
     const span = clampSpan(p.x + w.x / 2 - squashed / 2, squashed, bounds.min, bounds.max)
@@ -26,34 +26,58 @@ function createHighlight(group: HTMLElement, highlight: HTMLElement) {
     // the middle of the span.
     const shift = span.left + span.width / 2 - elementWidth / 2
     const sx = span.width / elementWidth
-    highlight.style.transform = `translateX(${shift.toFixed(2)}px) scale(${sx.toFixed(4)}, ${k.y.toFixed(4)})`
+    return `translateX(${shift.toFixed(2)}px) scale(${sx.toFixed(4)}, ${k.y.toFixed(4)})`
   }
 
-  const settled = (p: Spring, w: Spring) =>
-    p.v === 0 && p.x === p.target && w.v === 0 && w.x === w.target
-
-  const tick = (now: number) => {
-    if (!pos || !size) return
-    const dt = Math.max(0, now - last) / 1000
-    last = now
-    pos = advance(pos, dt)
-    size = advance(size, dt)
-    if (settled(pos, size)) {
-      // On its label: give the element the final width so the transform is a plain move again.
-      elementWidth = size.x
-      highlight.style.width = `${elementWidth}px`
-      frame = 0
-      reduce.removeEventListener('change', onReduceChange)
-    } else {
-      frame = requestAnimationFrame(tick)
+  /**
+   * Stops the move, leaving the springs where they are now. Returns the time of that, so that a
+   * move from there carries on without standing still for a frame.
+   */
+  const stop = (): number | undefined => {
+    if (!move) return
+    const { animation, frames } = move
+    move = null
+    const elapsed = Number(animation.currentTime ?? 0)
+    const at = Math.min(Math.floor(elapsed / FRAME_MS), frames.length - 1)
+    const frame = frames[at]
+    if (frame) {
+      const over = (elapsed - at * FRAME_MS) / 1000
+      pos = advance(frame.pos, over)
+      size = advance(frame.size, over)
     }
-    draw(pos, size)
+    // Undefined for a move that had not started: the next one starts when the browser is ready.
+    const since = elapsed > 0 ? Number(document.timeline.currentTime ?? 0) : undefined
+    animation.cancel()
+    reduce.removeEventListener('change', onReduceChange)
+    return since
   }
 
-  const stop = () => {
-    cancelAnimationFrame(frame)
-    frame = 0
-    reduce.removeEventListener('change', onReduceChange)
+  /** On its label: gives the element the final width so the transform is a plain move again. */
+  const rest = (p: Spring, w: Spring) => {
+    elementWidth = w.x
+    highlight.style.width = `${elementWidth}px`
+    highlight.style.transform = transform(p, w)
+  }
+
+  const play = (since: number | undefined) => {
+    if (!pos || !size) return
+    const frames = springFrames(pos, size)
+    const animation = highlight.animate(
+      frames.map((f) => ({ transform: transform(f.pos, f.size) })),
+      // Held at the end until the element has its final width.
+      { duration: (frames.length - 1) * FRAME_MS, easing: 'linear', fill: 'forwards' },
+    )
+    if (since !== undefined) animation.startTime = since
+    move = { animation, frames }
+    reduce.addEventListener('change', onReduceChange)
+    animation.onfinish = () => {
+      const last = frames.at(-1)
+      if (move?.animation !== animation || !last) return
+      stop()
+      pos = last.pos
+      size = last.size
+      rest(pos, size)
+    }
   }
 
   /** Puts the highlight on the item for `next`: springing there, or straight there. */
@@ -86,23 +110,17 @@ function createHighlight(group: HTMLElement, highlight: HTMLElement) {
     }
     highlight.style.height = `${height}px`
     highlight.style.top = `${top}px`
+    // Retargeting keeps position and speed, so a new pick mid-flight turns without a jump.
+    const since = stop()
     if (!pos || !size || !animate || reduce.matches) {
-      stop()
-      elementWidth = width
-      highlight.style.width = `${width}px`
       pos = { x, v: 0, target: x }
       size = { x: width, v: 0, target: width }
-      draw(pos, size)
+      rest(pos, size)
       return
     }
-    // Retargeting keeps position and speed, so a new pick mid-flight turns without a jump.
     pos = retarget(pos, x)
     size = retarget(size, width)
-    if (!frame) {
-      last = performance.now()
-      reduce.addEventListener('change', onReduceChange)
-      frame = requestAnimationFrame(tick)
-    }
+    play(since)
   }
 
   function onReduceChange() {
@@ -110,7 +128,7 @@ function createHighlight(group: HTMLElement, highlight: HTMLElement) {
   }
 
   /** Re-measures after a layout change, keeping any move under way. */
-  const refresh = () => place(view, frame !== 0)
+  const refresh = () => place(view, move !== null)
 
   return { place, refresh, stop }
 }

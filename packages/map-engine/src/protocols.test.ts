@@ -1,13 +1,15 @@
 import type { AddProtocolAction } from 'maplibre-gl'
 import type { PMTiles } from 'pmtiles'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { MAPTERHORN_PLANET } from './sources'
+import { MAPTERHORN_BASE, MAPTERHORN_PLANET } from './sources'
 
 type Read = { url: string; signal: AbortSignal }
 
 const handlers = new Map<string, AddProtocolAction>()
 const reads: Read[] = []
 const archives: PMTiles[] = []
+/** What the header of an archive fails with, when it does. */
+let headerError: Error | undefined
 
 vi.mock('maplibre-gl', () => ({
   addProtocol: (name: string, action: AddProtocolAction) => handlers.set(name, action),
@@ -27,6 +29,14 @@ vi.mock('pmtiles', async (original) => {
       this.source = typeof source === 'string' ? new real.FetchSource(source) : source
     }
     getHeader = async () => ({})
+    cache = {
+      getHeader: async () => {
+        reads.push({ url: `header ${this.source.getKey()}`, signal: new AbortController().signal })
+        if (headerError) throw headerError
+        return { rootDirectoryOffset: 127, rootDirectoryLength: 1, leafDirectoryOffset: 0 }
+      },
+      getDirectory: async () => [],
+    }
     getZxy = (z: number, x: number, y: number, signal: AbortSignal) =>
       answer(`${this.source.getKey()} ${z} ${x} ${y}`, signal)
   }
@@ -61,6 +71,37 @@ describe('the protocols', () => {
     handlers.clear()
     reads.length = 0
     archives.length = 0
+    headerError = undefined
+  })
+
+  /** Zoom 12: both levels read ahead are in the regional archive. */
+  const resting = { lng: 0.66, lat: 42.63, zoom: 12 }
+  const regional = `${MAPTERHORN_BASE}6-32-23.pmtiles`
+  const headers = () => reads.filter((r) => r.url === `header ${regional}`).length
+  const instances = () => archives.filter((a) => a.source.getKey() === regional).length
+
+  it('notes a region with no archive, and does not ask for it again', async () => {
+    headerError = new Error('Bad response code: 404')
+    const { readAheadRelief } = await import('./protocols')
+    readAheadRelief(resting)
+    await new Promise((resolve) => setTimeout(resolve, 1))
+    expect(headers()).toBe(2)
+    // Over other tiles of the same region.
+    readAheadRelief({ ...resting, lng: 0.9 })
+    await new Promise((resolve) => setTimeout(resolve, 1))
+    expect(headers()).toBe(2)
+    expect(instances()).toBe(1)
+  })
+
+  it('opens an archive anew when reading ahead failed, so that the map can read it', async () => {
+    headerError = new Error('offline')
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { readAheadRelief } = await import('./protocols')
+    readAheadRelief(resting)
+    await new Promise((resolve) => setTimeout(resolve, 1))
+    expect(instances()).toBe(2)
+    expect(warn).toHaveBeenCalled()
+    warn.mockRestore()
   })
 
   it('reads an elevation tile once for the terrain and the hillshade', async () => {

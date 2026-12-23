@@ -17,18 +17,22 @@ import { useEffect, useRef, useState } from 'react'
  * (spec 009). Says whether all of them are on the map, which the legend passes on: ground not
  * painted must not be read as ground with nothing to paint.
  * `prefetch`: what to read while a flight is on its way. `waiting`: something else is missing.
- * `painted`: names what the colours show, when that can change under the same view.
+ * `painted`: names what the colours show, when that can change under the same view. `stale`: the
+ * source may hold what was shown before, which then stays hidden until it has read the change,
+ * whatever the hand or the time limit do.
  */
 export function useReveal(
   map: MapLibreMap | null,
   colours: Colours,
-  { prefetch, waiting = false, painted }: Options = {},
+  { prefetch, waiting = false, painted, stale = false }: Options = {},
 ): ColourState {
   const [state, setState] = useState<ColourState>('shown')
   const reveal = useRef<ReturnType<typeof createReveal>>(null)
   // Read when the reveal is made, which may be after `waiting` was set.
   const missing = useRef(waiting)
   missing.current = waiting
+  const old = useRef(stale)
+  old.current = stale
 
   useEffect(() => {
     if (!map) return
@@ -51,7 +55,7 @@ export function useReveal(
       },
     })
     reveal.current = current
-    current.hold()
+    current.hold(old.current)
     current.wait(missing.current)
     window.addEventListener('online', current.retry)
     return () => {
@@ -67,7 +71,7 @@ export function useReveal(
   useEffect(() => {
     if (last.current === painted) return
     last.current = painted
-    reveal.current?.hold()
+    reveal.current?.hold(old.current)
   }, [painted])
 
   useEffect(() => reveal.current?.wait(waiting), [waiting])
@@ -79,4 +83,5 @@ interface Options {
   prefetch?: 'slope' | 'elevation'
   waiting?: boolean
   painted?: string
+  stale?: boolean
 }

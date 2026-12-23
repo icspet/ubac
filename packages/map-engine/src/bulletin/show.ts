@@ -9,10 +9,26 @@ export interface BulletinMap {
   getLayer: (id: string) => unknown
   getLayersOrder: () => string[]
   addLayer: (layer: LayerSpecification, before?: string) => unknown
-  setFilter: (layer: string, filter: never) => unknown
-  setLayoutProperty: (layer: string, name: string, value: unknown) => unknown
-  setPaintProperty: (layer: string, name: string, value: unknown) => unknown
+  setFilter: (layer: string, filter: never, options?: typeof UNCHECKED) => unknown
+  setLayoutProperty: (
+    layer: string,
+    name: string,
+    value: unknown,
+    options?: typeof UNCHECKED,
+  ) => unknown
+  setPaintProperty: (
+    layer: string,
+    name: string,
+    value: unknown,
+    options?: typeof UNCHECKED,
+  ) => unknown
 }
+
+/**
+ * MapLibre checks each expression it is given, which for lists of hundreds of regions held the main
+ * thread for as long again as the change itself. `layers.test.ts` checks them instead.
+ */
+const UNCHECKED = { validate: false } as const
 
 /** The ids, whatever the day. */
 const IDS = bulletinLayers({ day: '', levels: new Map(), loading: false }).map((l) => l.id)
@@ -32,10 +48,14 @@ export function showBulletinLayers(map: BulletinMap, state: BulletinLayerState, 
       layout?: Record<string, unknown>
       paint?: Record<string, unknown>
     }
-    map.setFilter(layer.id, filter as never)
+    map.setFilter(layer.id, filter as never, UNCHECKED)
     map.setLayoutProperty(layer.id, 'visibility', layout?.visibility ?? 'visible')
-    if (layout?.['text-field']) map.setLayoutProperty(layer.id, 'text-field', layout['text-field'])
-    if (paint?.['fill-color']) map.setPaintProperty(layer.id, 'fill-color', paint['fill-color'])
+    if (layout?.['text-field']) {
+      map.setLayoutProperty(layer.id, 'text-field', layout['text-field'], UNCHECKED)
+    }
+    if (paint?.['fill-color']) {
+      map.setPaintProperty(layer.id, 'fill-color', paint['fill-color'], UNCHECKED)
+    }
   }
 }
 

@@ -143,6 +143,11 @@ export function createDemSource(deps: DemSourceDeps) {
     }
   }
 
+  const markRegionalAbsent = (tile: TileId) => {
+    const region = regionOf(tile)
+    absent.add(regionalUrl(region.x, region.y))
+  }
+
   /** The regional archive over a tile with its header read, or undefined when there is none. */
   async function openRegional(tile: TileId, signal?: AbortSignal) {
     const region = regionOf(tile)
@@ -154,7 +159,7 @@ export function createDemSource(deps: DemSourceDeps) {
       return { url, instance }
     } catch (error) {
       if (isNotFound(error)) {
-        absent.add(url)
+        markRegionalAbsent(tile)
         drop(url, instance)
         return undefined
       }
@@ -256,6 +261,8 @@ export function createDemSource(deps: DemSourceDeps) {
       const region = regionOf(tile)
       return absent.has(regionalUrl(region.x, region.y))
     },
+    /** For a reader that found out first: its header answered 404. */
+    markRegionalAbsent,
     /**
      * The same tiles as `getDemTile`, without decoding or re-encoding: an overscaled tile comes
      * back as its planet parent's bytes and the window, for a reader that needs a few pixels.

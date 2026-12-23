@@ -134,6 +134,82 @@ describe('reveal', () => {
     expect(opacity()).toBeUndefined()
   })
 
+  describe('when what the colours show changes', () => {
+    const pan = { originalEvent: {} }
+
+    it('keeps them hidden from a hand and past the limit until the source has read it', () => {
+      const { reveal, state, fire, opacity, seen } = start()
+      reveal.hold(true)
+      fire('render')
+      fire('movestart', pan)
+      state.moving = true
+      fire('render')
+      expect(opacity()).toBe(0)
+      state.moving = false
+      fire('moveend', pan)
+      fire('render')
+      vi.advanceTimersByTime(60_000)
+      expect(opacity()).toBe(0)
+      expect(seen).toEqual(['loading'])
+      state.loaded = true
+      fire('sourcedata')
+      expect(opacity()).toBeUndefined()
+      expect(seen).toEqual(['loading', 'shown'])
+    })
+
+    it('still waits when the view is held again for another reason', () => {
+      const { reveal, fire, opacity } = start()
+      reveal.hold(true)
+      reveal.hold()
+      fire('movestart', pan)
+      expect(opacity()).toBe(0)
+    })
+
+    it('opens to a hand again once the source has read it', () => {
+      const { reveal, state, fire, opacity } = start()
+      reveal.hold(true)
+      // Read while a hand is on the map.
+      state.moving = true
+      state.loaded = true
+      fire('render')
+      expect(opacity()).toBe(0)
+      fire('movestart', pan)
+      expect(opacity()).toBeUndefined()
+    })
+
+    it('shows the rest, and says incomplete, when a tile cannot be read', () => {
+      const { reveal, state, fire, opacity, seen, failedTile } = start()
+      reveal.hold(true)
+      fire('render')
+      const tile = failedTile('a')
+      // MapLibre counts a failed tile as loaded and draws nothing there.
+      state.loaded = true
+      fire('error', { sourceId: 'src', tile })
+      expect(opacity()).toBeUndefined()
+      expect(seen).toEqual(['loading', 'incomplete'])
+    })
+
+    it('waits for what else the view needs before taking the source as read', () => {
+      const { reveal, state, fire, opacity } = start()
+      reveal.wait(true)
+      reveal.hold(true)
+      state.loaded = true
+      fire('render')
+      vi.advanceTimersByTime(2000)
+      expect(opacity()).toBe(0)
+      reveal.wait(false)
+      fire('render')
+      expect(opacity()).toBeUndefined()
+    })
+
+    it('leaves the opacity as it found it when the view is left first', () => {
+      const { reveal, opacity } = start()
+      reveal.hold(true)
+      reveal.destroy()
+      expect(opacity()).toBeUndefined()
+    })
+  })
+
   it('brings them in under a fade, and drops the fade when the map moves', () => {
     const stop = vi.fn()
     let change = () => {}
