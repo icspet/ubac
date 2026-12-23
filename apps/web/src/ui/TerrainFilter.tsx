@@ -175,6 +175,20 @@ interface Props {
   view: FilterView
 }
 
+/** The map's credit goes under the folded filter by its height (filter.css). */
+function publishHeight(element: HTMLElement | null) {
+  if (!element) return
+  const { style } = document.documentElement
+  const publish = () => style.setProperty('--filter-height', `${element.offsetHeight}px`)
+  publish()
+  const observer = new ResizeObserver(publish)
+  observer.observe(element)
+  return () => {
+    observer.disconnect()
+    style.removeProperty('--filter-height')
+  }
+}
+
 /** The open panel, or what is left of it folded: always with the note and the bulletins. */
 export function TerrainFilterPanel({ state, map, view }: Props) {
   const { filter, open, setFilter } = state
@@ -214,7 +228,11 @@ export function TerrainFilterPanel({ state, map, view }: Props) {
 
   if (!open) {
     return (
-      <section className="filter filter--folded surface" aria-label="Terrain filter">
+      <section
+        ref={publishHeight}
+        className="filter filter--folded surface"
+        aria-label="Terrain filter"
+      >
         <div className="filter-chip">
           <button
             type="button"

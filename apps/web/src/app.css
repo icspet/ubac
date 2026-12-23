@@ -246,6 +246,8 @@ body {
 
 .view-picker__list {
   position: absolute;
+  /* Over the filter button, which on a narrow screen sits under the top row. */
+  z-index: 1;
   top: calc(100% + 8px);
   left: 0;
   display: grid;
@@ -824,7 +826,8 @@ body {
   }
 
   /* The open search covers the top of the phone screen; the compass would show through its gaps. */
-  .chrome--top:has(.search[data-expanded="true"]) ~ .compass {
+  .chrome--top:has(.search[data-expanded="true"]) ~ .compass,
+  .chrome--top:has(.search[data-expanded="true"]) .filter-open {
     visibility: hidden;
   }
 }
@@ -2293,11 +2296,16 @@ body {
   }
 }
 
-/* Held upright, the compass gives up its row too, and the elevation legend, which says nothing
-   about safety, waits until the line is done. */
+/* Held upright, the compass and the filter button give up their row too, and the elevation legend,
+   which says nothing about safety, waits until the line is done. */
 @media (max-width: 720px) and (min-height: 501px) {
   .track-panel--drawing {
-    top: calc(max(16px, env(safe-area-inset-top)) + var(--ubac-touch) + 8px);
+    top: calc(
+      max(16px, env(safe-area-inset-top)) +
+      var(--ubac-touch) +
+      8px +
+      var(--filter-row, 0px)
+    );
   }
 
   /* Both charts whole over the buttons, without scrolling. */
@@ -2310,6 +2318,7 @@ body {
   }
 
   .app:has(.track-panel--drawing) .compass,
+  .app:has(.track-panel--drawing) .filter-open,
   .app:has(.track-panel--drawing) .legend--elevation {
     display: none;
   }
@@ -2319,8 +2328,19 @@ body {
       max(16px, env(safe-area-inset-top)) +
       var(--ubac-touch) +
       16px +
-      var(--track-panel-height, 0px)
+      var(--track-panel-height, 0px) +
+      var(--filter-row, 0px)
     );
+  }
+
+  /* Its note adds lines to the panel: the figures over the tools keep a row to scroll in. */
+  .app:has(.filter--folded) .track-panel.track-panel--drawing {
+    max-height: max(240px, calc(100dvh - 500px - var(--filter-row, 0px)));
+  }
+
+  /* A filter in use takes the compass row, over the drawing panel. */
+  .app:has(.track-panel--drawing) .filter.filter--folded {
+    top: calc(max(16px, env(safe-area-inset-top)) + var(--ubac-touch) + 8px);
   }
 }
 

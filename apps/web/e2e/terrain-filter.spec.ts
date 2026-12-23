@@ -405,3 +405,70 @@ for (const size of SHARED) {
     })
   })
 }
+
+// Drawing takes the compass row, the filter button with it, and the folded filter stays usable.
+for (const size of SHARED) {
+  test(`shares the screen with a drawn line at ${size.width}x${size.height}`, async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile !== size.width < 1000, 'one project per size')
+    await page.setViewportSize(size)
+    await open(page, { unmatched: 4 })
+    await button(page).click()
+    await panel(page).getByRole('button', { name: 'Close filter panel' }).click()
+    await page.getByRole('button', { name: 'Draw', exact: true }).click()
+    const line = page.getByRole('region', { name: 'Drawn line' })
+    await expect(line).toBeVisible()
+    await clear(page, ['.filter', '.track-panel', '.filter-open', '.compass'], size)
+    const chip = folded(page)
+    await expect(chip.getByRole('button', { name: 'Clear filter' })).toBeInViewport({ ratio: 1 })
+    await expect(line.getByText(NOTE)).toBeInViewport({ ratio: 1 })
+    await page.screenshot({ path: test.info().outputPath(`draw-${size.width}x${size.height}.png`) })
+  })
+}
+
+test('keeps the filter button off the open list of views', async ({ page }) => {
+  await open(page)
+  await page.getByRole('button', { name: /^Map view/ }).click()
+  for (const option of await page.locator('.view-picker__option').all()) {
+    // Fails if anything else is over the middle of the option.
+    await option.click({ trial: true, timeout: 5_000 })
+  }
+  // Where the button and the list cross, the list is on top.
+  const onTop = await page.locator('.filter-open').evaluate((node) => {
+    const a = node.getBoundingClientRect()
+    const b = document.querySelector('.view-picker__list')?.getBoundingClientRect()
+    if (!b) return false
+    const left = Math.max(a.left, b.left)
+    const right = Math.min(a.right, b.right)
+    const top = Math.max(a.top, b.top)
+    const bottom = Math.min(a.bottom, b.bottom)
+    if (left >= right || top >= bottom) return true
+    const hit = document.elementFromPoint((left + right) / 2, (top + bottom) / 2)
+    return !!hit?.closest('.view-picker__list')
+  })
+  expect(onTop).toBe(true)
+})
+
+// On a phone the credit opens where the folded filter is.
+for (const size of SIZES.filter((s) => s.width <= 720 || s.height <= 500)) {
+  test(`keeps the open credit off the folded filter at ${size.width}x${size.height}`, async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile !== size.width < 1000, 'one project per size')
+    await page.setViewportSize(size)
+    await open(page, { unmatched: 4 })
+    await button(page).click()
+    await panel(page).getByRole('button', { name: 'Close filter panel' }).click()
+    const credit = page.locator('.maplibregl-ctrl-attrib')
+    const info = page.locator('.maplibregl-ctrl-attrib-button')
+    // It folds by itself a few seconds after loading, which this run may have passed.
+    if (!(await credit.getAttribute('class'))?.includes('compact-show')) await info.click()
+    await expect(credit).toHaveClass(/maplibregl-compact-show/)
+    await clear(page, ['.filter', '.maplibregl-ctrl-attrib'], size)
+    await expect(info).toBeInViewport({ ratio: 1 })
+    await info.click({ trial: true })
+  })
+}

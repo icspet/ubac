@@ -620,3 +620,32 @@
     display: inline;
   }
 }
+
+/* On a phone the map's credit opens from under the top row, where the folded filter is: it goes
+   under the filter. With a line open the line's panel is already between them (app.css). */
+@media (max-width: 720px), (max-height: 500px) {
+  .app:has(.filter--folded):not(:has(.track-panel)) .maplibregl-ctrl-bottom-right {
+    top: calc(
+      max(16px, env(safe-area-inset-top)) +
+      2 *
+      var(--ubac-touch) +
+      24px +
+      var(--filter-height, 0px)
+    );
+  }
+}
+
+@media (max-height: 500px) {
+  .app:has(.filter--folded):not(:has(.track-panel)) .maplibregl-ctrl-bottom-right {
+    top: calc(
+      max(16px, env(safe-area-inset-top)) +
+      var(--ubac-touch) +
+      16px +
+      var(--filter-height, 0px)
+    );
+  }
+
+  .app:has(.filter--folded):not(:has(.track-panel)) .maplibregl-ctrl-attrib-inner {
+    max-height: max(28px, calc(100dvh - var(--filter-height, 0px) - 164px));
+  }
+}
