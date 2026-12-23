@@ -4,6 +4,10 @@
  * the point card's, so the chart says the same degrees.
  */
 import { lngLatToTilePixel, type PointReading, READOUT_ZOOM } from '../slope/point'
+
+/** A line needs no aspect. */
+type Reading = Pick<PointReading, 'elevation' | 'slope'>
+
 import { between, lineLength, metresBetween } from './line'
 import { type Climb, climb, interpolateElevations } from './summary'
 import type { TrackLines, TrackPosition } from './track-layer'
@@ -101,11 +105,7 @@ export interface LineProfile {
   missingElevation: boolean
 }
 
-type ReadPoint = (
-  lng: number,
-  lat: number,
-  signal?: AbortSignal,
-) => Promise<PointReading | undefined>
+type ReadPoint = (lng: number, lat: number, signal?: AbortSignal) => Promise<Reading | undefined>
 
 /** Reads every sample, one DEM tile after another, so each tile is decoded once. */
 async function readSamples(samples: Sample[], read: ReadPoint, signal: AbortSignal) {
@@ -117,7 +117,7 @@ async function readSamples(samples: Sample[], read: ReadPoint, signal: AbortSign
     if (list) list.push(i)
     else tiles.set(key, [i])
   })
-  const readings = new Array<PointReading | undefined>(samples.length)
+  const readings = new Array<Reading | undefined>(samples.length)
   for (const list of tiles.values()) {
     for (const i of list) {
       signal.throwIfAborted()
@@ -168,7 +168,7 @@ function gradientAt(
 
 function columns(
   samples: Sample[],
-  readings: (PointReading | undefined)[],
+  readings: (Reading | undefined)[],
   length: number,
   elevationOf: (i: number) => number | undefined,
   minRun: number,

@@ -1,0 +1,234 @@
+import AxeBuilder from '@axe-core/playwright'
+import { expect, type Page, test } from '@playwright/test'
+import { pickView } from './map-views'
+import { ANETO_VIEW, mockDem, mockMapterhorn } from './mapterhorn-mock'
+
+// Card #156, T005: the filter panel. It is behind a test hook until the map paints it (T004).
+
+const NOTE = 'This filter describes the shape of the ground, not the conditions.'
+const HASH = `/#14/${ANETO_VIEW[1]}/${ANETO_VIEW[0]}/0/0`
+const NO_TILES = { loading: 0, noData: 0, failed: 0, matched: 0, unmatched: 0 }
+const SIZES = [
+  { width: 1440, height: 900 },
+  { width: 1024, height: 768 },
+  { width: 740, height: 900 },
+  { width: 390, height: 844 },
+  { width: 390, height: 664 },
+  { width: 320, height: 568 },
+  { width: 844, height: 390 },
+  { width: 750, height: 342 },
+  { width: 721, height: 342 },
+  { width: 667, height: 375 },
+  { width: 568, height: 320 },
+]
+
+async function open(page: Page, tiles?: Record<string, number>, hash = HASH) {
+  await page.addInitScript(
+    (counts) => {
+      window.__ubacFilter = counts ? { tiles: counts } : {}
+    },
+    tiles && { ...NO_TILES, ...tiles },
+  )
+  await page.goto(hash)
+  await page.locator('[data-map-ready]').waitFor({ timeout: 60_000 })
+}
+
+const button = (page: Page) => page.getByRole('button', { name: 'Filter terrain' })
+const panel = (page: Page) => page.getByRole('region', { name: 'Filter terrain' })
+const folded = (page: Page) => page.getByRole('region', { name: 'Terrain filter' })
+
+/** A small screen shows one condition at a time, behind tabs. */
+async function showPart(page: Page, part: 'Aspect' | 'Slope' | 'Elevation') {
+  if ((page.viewportSize()?.width ?? 0) > 720) return
+  const name = new RegExp(`^${part}`)
+  // The radio is under its label, which is what a finger presses.
+  await panel(page)
+    .locator('.filter-tabs label', { has: page.getByRole('radio', { name }) })
+    .click()
+  await expect(panel(page).getByRole('radio', { name })).toBeChecked()
+}
+
+test.beforeEach(async ({ page }) => {
+  test.setTimeout(180_000)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await mockMapterhorn(page)
+  await mockDem(page)
+})
+
+test('is not there without the hook', async ({ page }) => {
+  await page.goto(HASH)
+  await page.locator('[data-map-ready]').waitFor({ timeout: 60_000 })
+  await expect(page.getByRole('button', { name: 'Draw' })).toBeVisible()
+  await expect(button(page)).toHaveCount(0)
+})
+
+test('opens at 30 to 45 degrees, folds, keeps the note in view and clears in one tap', async ({
+  page,
+}) => {
+  await open(page)
+  await button(page).click()
+  await expect(button(page)).toHaveAttribute('aria-expanded', 'true')
+  await expect(panel(page)).toBeFocused()
+  const p = panel(page)
+  await expect(p.getByText(NOTE)).toBeInViewport({ ratio: 1 })
+  await expect(p.getByRole('link', { name: 'Avalanche bulletins' })).toBeInViewport({ ratio: 1 })
+
+  await showPart(page, 'Aspect')
+  await p.getByRole('button', { name: 'N', exact: true }).click()
+  await p.getByRole('button', { name: 'NE', exact: true }).focus()
+  await page.keyboard.press('Space')
+  await expect(p.getByRole('button', { name: 'NE', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+
+  await showPart(page, 'Slope')
+  await expect(p.getByRole('status', { name: 'slope from' })).toContainText('30°')
+  await expect(p.getByRole('status', { name: 'slope to' })).toContainText('45°')
+  const raise = p.getByRole('button', { name: 'Raise slope to' })
+  const before = await raise.boundingBox()
+  await raise.press('Enter')
+  await expect(p.getByRole('status', { name: 'slope to' })).toContainText('No limit')
+  await expect(raise).toHaveAttribute('aria-disabled', 'true')
+  await expect(raise).toBeFocused()
+  expect(await raise.boundingBox()).toEqual(before)
+
+  await showPart(page, 'Elevation')
+  await p.getByRole('button', { name: 'Raise elevation from' }).click()
+  await p.getByRole('button', { name: 'Raise elevation from' }).click()
+  await expect(p.getByRole('status', { name: 'elevation from' })).toContainText('2100 m')
+
+  await page.keyboard.press('Escape')
+  await expect(panel(page)).toHaveCount(0)
+  await expect(button(page)).toBeFocused()
+  const chip = folded(page)
+  await expect(chip).toContainText('N, NE, 30° and over')
+  await expect(chip).toContainText('from 2100 m')
+  await expect(chip.getByText(NOTE)).toBeInViewport({ ratio: 1 })
+  await expect(chip.getByRole('link', { name: 'Avalanche bulletins' })).toBeInViewport({ ratio: 1 })
+
+  // Another view keeps it; over the danger colours it is not offered.
+  await pickView(page, 'Slope')
+  await expect(chip).toContainText('from 2100 m')
+  await pickView(page, 'Avalanche')
+  await expect(button(page)).toHaveCount(0)
+  await expect(chip).toHaveCount(0)
+  await pickView(page, 'Relief')
+  await expect(chip).toContainText('from 2100 m')
+
+  await chip.getByRole('button', { name: 'Clear filter' }).click()
+  await expect(chip).toHaveCount(0)
+  await expect(button(page)).toBeFocused()
+})
+
+test('says each state of the view apart, and none without counts', async ({ page }) => {
+  await open(page)
+  await button(page).click()
+  await expect(panel(page).locator('.filter-status')).toHaveText('')
+})
+
+for (const [tiles, text] of [
+  [{ loading: 2 }, 'Loading'],
+  [{ noData: 4 }, 'No slope data here yet'],
+  [{ failed: 1, unmatched: 3 }, 'Part of the filter could not load'],
+  [{ unmatched: 4 }, 'Nothing in view matches this filter'],
+] as const) {
+  test(`says "${text}"`, async ({ page }) => {
+    await open(page, tiles)
+    await button(page).click()
+    await expect(panel(page).locator('.filter-status')).toHaveText(text)
+    await panel(page).getByRole('button', { name: 'Close filter panel' }).click()
+    await expect(folded(page).locator('.filter-status')).toHaveText(text)
+  })
+}
+
+test('asks to zoom in below zoom 13', async ({ page }) => {
+  await open(page, { unmatched: 1 }, `/#11/${ANETO_VIEW[1]}/${ANETO_VIEW[0]}`)
+  await button(page).click()
+  await expect(panel(page).locator('.filter-status')).toHaveText('Zoom in to see the filter')
+})
+
+test('the point readout says the aspect', async ({ page }) => {
+  await open(page)
+  await page.locator('canvas.maplibregl-canvas').focus()
+  await page.keyboard.press('Enter')
+  const readout = page.getByRole('region', { name: 'Point readout' })
+  await expect(readout.locator('dt', { hasText: 'Aspect' })).toBeVisible({ timeout: 60_000 })
+  await expect(readout).toContainText(/Aspect(None|(N|NE|E|SE|S|SW|W|NW) \d+°)/)
+  await expect(page.locator('[data-readout-status]')).toContainText(/Aspect .+\./)
+})
+
+test('has no accessibility violations, open and folded', async ({ page }) => {
+  await open(page, { unmatched: 4 })
+  const scan = async () => {
+    const { violations } = await new AxeBuilder({ page })
+      .exclude('.maplibregl-map')
+      .exclude('.compass')
+      .analyze()
+    expect(violations).toEqual([])
+  }
+  await button(page).click()
+  await scan()
+  await panel(page).getByRole('button', { name: 'Close filter panel' }).click()
+  await scan()
+})
+
+/** Asserts the filter covers no control and is covered by none, and all of it is on screen. */
+async function clear(page: Page, selectors: string[], size: { width: number; height: number }) {
+  const found = []
+  for (const selector of selectors) {
+    const element = page.locator(selector)
+    if (!(await element.isVisible())) continue
+    const box = await element.boundingBox()
+    if (box) found.push({ selector, ...box })
+  }
+  // Only the filter's own: what the rest of the chrome does among itself is other specs' matter.
+  for (const a of found.filter(({ selector }) => selector.startsWith('.filter'))) {
+    expect(a.x, a.selector).toBeGreaterThanOrEqual(0)
+    expect(a.y, a.selector).toBeGreaterThanOrEqual(0)
+    expect(a.x + a.width, a.selector).toBeLessThanOrEqual(size.width)
+    expect(a.y + a.height, a.selector).toBeLessThanOrEqual(size.height)
+    for (const b of found) {
+      if (a.selector === b.selector) continue
+      const covered =
+        a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+      expect.soft(covered, JSON.stringify([a, b])).toBe(false)
+    }
+  }
+}
+
+for (const size of SIZES) {
+  test(`covers nothing at ${size.width}x${size.height}`, async ({ page, isMobile }) => {
+    test.skip(isMobile !== size.width < 1000, 'one project per size')
+    await page.setViewportSize(size)
+    await open(page, { unmatched: 4 })
+    await pickView(page, 'Slope')
+    const chrome = [
+      '.brand',
+      '.view-picker__button',
+      '.draw-line',
+      '.open-track',
+      '.filter-open',
+      size.width > 720 ? '.search__field' : '.search__open',
+      '.compass',
+      '.maplibregl-ctrl-attrib-button',
+      '.legend',
+      '.chrome--bottom .segmented',
+    ]
+    await clear(page, chrome, size)
+    await button(page).click()
+    await clear(page, [...chrome, '.filter'], size)
+    const inPanel = panel(page)
+    // The whole rose, not a half of it behind the edge of the sheet.
+    const rose = await inPanel.locator('.filter-rose').boundingBox()
+    const body = await inPanel.locator('.filter-body').boundingBox()
+    if (!rose || !body) throw new Error('the rose is not on screen')
+    expect(rose.y + rose.height).toBeLessThanOrEqual(body.y + body.height + 1)
+    await expect(inPanel.getByText(NOTE)).toBeInViewport({ ratio: 1 })
+    await expect(inPanel.getByRole('link')).toBeInViewport({ ratio: 1 })
+    await inPanel.getByRole('button', { name: 'Close filter panel' }).click()
+    await clear(page, [...chrome, '.filter'], size)
+    await expect(folded(page).getByText(NOTE)).toBeInViewport({ ratio: 1 })
+    await expect(folded(page).getByRole('link')).toBeInViewport({ ratio: 1 })
+  })
+}

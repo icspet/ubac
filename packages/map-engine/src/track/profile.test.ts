@@ -18,7 +18,10 @@ const metresNorth = (lat: number) => (lat - 42) * DEGREE
  * Invented relief: 20° everywhere, but 47° in a face 20 m wide around 700 m, no data between
  * 1200 and 1500 m, and ground that falls 1 m each metre going north.
  */
-const read = async (_lng: number, lat: number): Promise<PointReading | undefined> => {
+const read = async (
+  _lng: number,
+  lat: number,
+): Promise<Pick<PointReading, 'elevation' | 'slope'> | undefined> => {
   const d = metresNorth(lat)
   if (d >= 1200 && d < 1500) return undefined
   return { elevation: 3000 - d, slope: d >= 690 && d < 710 ? 47 : 20 }

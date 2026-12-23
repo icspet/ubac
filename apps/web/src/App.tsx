@@ -8,12 +8,14 @@ import { Brand } from './ui/Brand'
 import { Compass } from './ui/Compass'
 import { DRAW_ID, DrawButton } from './ui/DrawButton'
 import { ElevationLegend } from './ui/ElevationLegend'
+import { filterHook } from './ui/filterHook'
 import { MapViewPicker } from './ui/MapViewPicker'
 import { OPEN_TRACK_ID, OpenTrack, type TrackCode } from './ui/OpenTrack'
 import { PointReadout } from './ui/PointReadout'
 import { ReliefLegend } from './ui/ReliefLegend'
 import { SearchBox } from './ui/SearchBox'
 import { SlopeLegend } from './ui/SlopeLegend'
+import { FilterButton, TerrainFilterPanel, useTerrainFilter } from './ui/TerrainFilter'
 import { useViewAt } from './ui/useViewAt'
 import { ViewSwitcher } from './ui/ViewSwitcher'
 import { loadMapView, saveMapView } from './ui/viewState'
@@ -62,6 +64,11 @@ export function App() {
 
   useEffect(() => saveMapView(mapView), [mapView])
 
+  // Kept across views. Not offered over the danger colours: slope figures next to a danger level
+  // would read as one forecast (spec 007, FR-001).
+  const filter = useTerrainFilter()
+  const filtering = filterHook !== undefined && mapView !== 'avalanche'
+
   const Legend = legends[mapView]
 
   const removeLine = useCallback((from: string) => {
@@ -95,7 +102,9 @@ export function App() {
       <MapView view={mapView} onMap={setMap} />
       {/* A slope figure next to a danger level would read as one forecast (spec 007, FR-001).
           While a line is drawn a tap adds a point, not a reading. */}
-      {mapView !== 'avalanche' && !drawing && <PointReadout map={map} />}
+      {mapView !== 'avalanche' && !drawing && (
+        <PointReadout map={map} aspect={filterHook !== undefined} />
+      )}
       <header className="chrome chrome--top">
         <Brand />
         <MapViewPicker value={mapView} onChange={setMapView} />
@@ -107,9 +116,11 @@ export function App() {
           drawn={line?.kind === 'drawn'}
           hasDrawnLine={hasDrawnLine}
         />
+        {filtering && <FilterButton state={filter} />}
         <SearchBox map={map} />
       </header>
       <Compass map={map} />
+      {filtering && <TerrainFilterPanel state={filter} map={map} tiles={filterHook?.tiles} />}
       <Legend map={map} drawing={drawing} />
       {line?.kind === 'file' && (
         <line.code.TrackPanel

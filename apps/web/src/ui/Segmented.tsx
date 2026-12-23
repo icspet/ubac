@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react'
+import { type ReactNode, useLayoutEffect, useRef } from 'react'
 import { advance, clampSpan, retarget, type Spring, squash } from './spring'
 
 /**
@@ -120,7 +120,7 @@ interface Props<T extends string> {
   legend: string
   /** The name its radios share. */
   name: string
-  options: readonly { id: T; label: string }[]
+  options: readonly { id: T; label: ReactNode }[]
   /** Null while none is picked. */
   value: T | null
   onChange: (id: T) => void

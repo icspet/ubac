@@ -71,6 +71,7 @@ Un snowboarder mira la sortida d'una vall, activa les zones planes i veu els tra
 - **Terreny gairebé pla**: l'orientació no hi vol dir res i salta d'un costat a l'altre. Per sota d'un pendent mínim, un punt no té orientació i cap filtre d'orientació el marca.
 - **Nord**: el rang N va de 337,5° a 22,5° i passa pel zero.
 - **Vista allunyada**: el filtre no es pinta per sota de zoom 13. En una vista inclinada, el fons pot quedar sense filtre, i el mapa no pot fer creure que allà no hi ha terreny que el compleixi.
+- **Vista d'allaus**: el filtre no s'hi ofereix (una xifra de pendent al costat del nivell de perill es llegiria com una sola previsió, spec 007, FR-001). L'estat es guarda i torna en canviar de vista.
 - **Sostre del pendent**: si el rang arriba al màxim del control, inclou tot el que és més dret. Una paret de 60° no pot desaparèixer del filtre «45° o més».
 - **Llacs**: surten com a plans. A l'hivern poden estar glaçats o no, i la capa no ho sap.
 - **Glaceres**: un pla de glacera pot tenir esquerdes. No es pinta res que ho desmenteixi; les esquerdes són a #146.

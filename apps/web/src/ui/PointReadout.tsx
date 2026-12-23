@@ -1,5 +1,6 @@
 import {
   browserPointReader,
+  formatAspect,
   formatReadingElevation,
   formatSlope,
   type PointReading,
@@ -11,6 +12,8 @@ import { useEffect, useRef, useState } from 'react'
 
 interface Props {
   map: MapLibreMap | null
+  /** Says which way the ground faces too: part of the terrain filter. */
+  aspect?: boolean
 }
 
 interface Target {
@@ -34,7 +37,7 @@ const EDGE = 8
 const readPoint = browserPointReader()
 const canHover = () => window.matchMedia('(hover: hover) and (pointer: fine)').matches
 
-export function PointReadout({ map }: Props) {
+export function PointReadout({ map, aspect = false }: Props) {
   const [target, setTarget] = useState<Target | null>(null)
   const [shown, setShown] = useState<Shown | null>(null)
   const anchor = useRef<HTMLDivElement>(null)
@@ -184,7 +187,8 @@ export function PointReadout({ map }: Props) {
   }, [shown])
 
   // One region that is always in the page, so a screen reader hears its text change.
-  const announcement = shown?.target.pinned ? readoutAnnouncement(shown.reading) : ''
+  const facing = aspect && shown?.reading ? ` Aspect ${formatAspect(shown.reading.aspect)}.` : ''
+  const announcement = shown?.target.pinned ? readoutAnnouncement(shown.reading) + facing : ''
   const live = (
     <div className="visually-hidden" role="status" data-readout-status>
       {announcement}
@@ -215,6 +219,12 @@ export function PointReadout({ map }: Props) {
                   <dt>Slope</dt>
                   <dd>{formatSlope(reading.slope)}°</dd>
                 </div>
+                {aspect && (
+                  <div>
+                    <dt>Aspect</dt>
+                    <dd>{formatAspect(reading.aspect)}</dd>
+                  </div>
+                )}
               </dl>
             ) : (
               <p className="readout__empty">No data</p>

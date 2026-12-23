@@ -55,7 +55,7 @@ describe('tileTerrain', () => {
     }
   })
 
-  it('gives every pixel, corners too, the slope and elevation of the point readout', () => {
+  it('gives every pixel, corners too, the values of the point readout', () => {
     const centre = image(0, 0)
     const terrain = tileTerrain(centre, sides, CELL)
     const grids = {
@@ -67,9 +67,11 @@ describe('tileTerrain', () => {
     for (let y = 0; y < SIZE; y++) {
       for (let x = 0; x < SIZE; x++) {
         const reading = readPixel(imageGrid(centre), grids, x, y, CELL)
+        const i = y * SIZE + x
         expect({
-          elevation: terrain.elevation[y * SIZE + x],
-          slope: terrain.slope[y * SIZE + x],
+          elevation: terrain.elevation[i],
+          slope: terrain.slope[i],
+          aspect: terrain.aspect[i],
         }).toEqual(reading)
       }
     }
