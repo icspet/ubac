@@ -341,6 +341,11 @@ export function createDemSource(deps: DemSourceDeps) {
   return {
     getReliefData,
     getDemTile,
+    /** Whether the regional archive over a tile is known not to exist. */
+    regionalAbsent: (tile: TileId) => {
+      const region = regionOf(tile)
+      return absent.has(regionalUrl(region.x, region.y))
+    },
     /**
      * The same tiles as `getDemTile`, without decoding or re-encoding: an overscaled tile comes
      * back as its planet parent's bytes and the window, for a reader that needs a few pixels.

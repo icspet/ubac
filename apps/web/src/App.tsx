@@ -16,6 +16,7 @@ import { ReliefLegend } from './ui/ReliefLegend'
 import { SearchBox } from './ui/SearchBox'
 import { SlopeLegend } from './ui/SlopeLegend'
 import { FilterButton, TerrainFilterPanel, useTerrainFilter } from './ui/TerrainFilter'
+import { useFilterLayer } from './ui/useFilterLayer'
 import { useViewAt } from './ui/useViewAt'
 import { ViewSwitcher } from './ui/ViewSwitcher'
 import { loadMapView, saveMapView } from './ui/viewState'
@@ -67,7 +68,8 @@ export function App() {
   // Kept across views. Not offered over the danger colours: slope figures next to a danger level
   // would read as one forecast (spec 007, FR-001).
   const filter = useTerrainFilter()
-  const filtering = filterHook !== undefined && mapView !== 'avalanche'
+  const filtering = mapView !== 'avalanche'
+  const painted = useFilterLayer(map, filtering ? filter.filter : null)
 
   const Legend = legends[mapView]
 
@@ -102,9 +104,7 @@ export function App() {
       <MapView view={mapView} onMap={setMap} />
       {/* A slope figure next to a danger level would read as one forecast (spec 007, FR-001).
           While a line is drawn a tap adds a point, not a reading. */}
-      {mapView !== 'avalanche' && !drawing && (
-        <PointReadout map={map} aspect={filterHook !== undefined} />
-      )}
+      {mapView !== 'avalanche' && !drawing && <PointReadout map={map} />}
       <header className="chrome chrome--top">
         <Brand />
         <MapViewPicker value={mapView} onChange={setMapView} />
@@ -120,7 +120,13 @@ export function App() {
         <SearchBox map={map} />
       </header>
       <Compass map={map} />
-      {filtering && <TerrainFilterPanel state={filter} map={map} tiles={filterHook?.tiles} />}
+      {filtering && (
+        <TerrainFilterPanel
+          state={filter}
+          map={map}
+          view={filterHook?.tiles ? { tiles: filterHook.tiles } : painted}
+        />
+      )}
       <Legend map={map} drawing={drawing} />
       {line?.kind === 'file' && (
         <line.code.TrackPanel

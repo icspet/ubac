@@ -105,31 +105,49 @@ describe('filterStatus', () => {
   })
 
   it('says nothing without counts, or when something matches', () => {
-    expect(filterStatus(undefined, false)).toEqual([])
-    expect(filterStatus(tiles({}), false)).toEqual([])
-    expect(filterStatus(tiles({ matched: 1, unmatched: 3 }), false)).toEqual([])
+    expect(filterStatus({}, false)).toEqual([])
+    expect(filterStatus({ tiles: tiles({}) }, false)).toEqual([])
+    expect(filterStatus({ tiles: tiles({ matched: 1, unmatched: 3 }) }, false)).toEqual([])
   })
 
   it('asks to zoom in before anything else', () => {
-    expect(filterStatus(tiles({ loading: 2 }), true)).toEqual(['Zoom in to see the filter'])
-    expect(filterStatus(undefined, true)).toEqual(['Zoom in to see the filter'])
+    expect(filterStatus({ tiles: tiles({ loading: 2 }) }, true)).toEqual([
+      'Zoom in to see the filter',
+    ])
+    expect(filterStatus({}, true)).toEqual(['Zoom in to see the filter'])
   })
 
   it('keeps loading, no data, error and no match apart', () => {
-    expect(filterStatus(tiles({ loading: 1, unmatched: 3 }), false)).toEqual(['Loading'])
-    expect(filterStatus(tiles({ noData: 4 }), false)).toEqual(['No slope data here yet'])
-    expect(filterStatus(tiles({ failed: 1, unmatched: 3 }), false)).toEqual([
+    expect(filterStatus({ tiles: tiles({ loading: 1, unmatched: 3 }) }, false)).toEqual(['Loading'])
+    expect(filterStatus({ tiles: tiles({ noData: 4 }) }, false)).toEqual(['No slope data here yet'])
+    expect(filterStatus({ tiles: tiles({ failed: 1, unmatched: 3 }) }, false)).toEqual([
       'Part of the filter could not load',
     ])
-    expect(filterStatus(tiles({ unmatched: 4 }), false)).toEqual([
+    expect(filterStatus({ tiles: tiles({ unmatched: 4 }) }, false)).toEqual([
       'Nothing in view matches this filter',
     ])
   })
 
   it('does not call a view with missing data empty without saying so', () => {
-    expect(filterStatus(tiles({ noData: 1, unmatched: 3 }), false)).toEqual([
+    expect(filterStatus({ tiles: tiles({ noData: 1, unmatched: 3 }) }, false)).toEqual([
       'No slope data for part of the view',
       'Nothing in view matches this filter',
+    ])
+  })
+
+  it('never says nothing matches of ground it does not paint', () => {
+    expect(filterStatus({ tiles: tiles({ unmatched: 4 }), distant: true }, false)).toEqual([
+      'Nothing nearby matches this filter',
+      'Distant ground is not filtered',
+    ])
+    expect(filterStatus({ tiles: tiles({ matched: 1 }), distant: true }, false)).toEqual([
+      'Distant ground is not filtered',
+    ])
+  })
+
+  it('says only that it cannot be shown when it cannot', () => {
+    expect(filterStatus({ unavailable: true, tiles: tiles({ unmatched: 4 }) }, false)).toEqual([
+      'The filter cannot be shown on this device',
     ])
   })
 })

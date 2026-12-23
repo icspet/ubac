@@ -4,7 +4,7 @@ import {
   elevationText,
   FILTER_MIN_ZOOM,
   type FilterLimit,
-  type FilterTiles,
+  type FilterView,
   filterStatus,
   slopeText,
   stepFilter,
@@ -171,12 +171,12 @@ const TABS = ['aspect', 'slope', 'elevation'] as const
 interface Props {
   state: Filter
   map: MapLibreMap | null
-  /** From the painting (T004). Undefined: the view is not counted, and nothing is said of it. */
-  tiles?: FilterTiles | undefined
+  /** From the painted layer. Empty: the view is not counted, and nothing is said of it. */
+  view: FilterView
 }
 
 /** The open panel, or what is left of it folded: always with the note and the bulletins. */
-export function TerrainFilterPanel({ state, map, tiles }: Props) {
+export function TerrainFilterPanel({ state, map, view }: Props) {
   const { filter, open, setFilter } = state
   const zoomedOut = useZoomedOut(map)
   const { source } = useViewSource(map)
@@ -194,7 +194,7 @@ export function TerrainFilterPanel({ state, map, tiles }: Props) {
   const elevation = elevationText(filter)
   const status = (
     <div className="filter-status" role="status">
-      {filterStatus(tiles, zoomedOut).map((line) => (
+      {filterStatus(view, zoomedOut).map((line) => (
         <p key={line}>{line}</p>
       ))}
     </div>

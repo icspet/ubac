@@ -25,6 +25,7 @@ export { ELEVATION_BANDS, ELEVATION_LAYER } from './layers/elevation-layer'
 export { SLOPE_LAYER, SLOPE_SOURCE } from './layers/slope-layer'
 export {
   browserPointReader,
+  filterData,
   openRelief,
   type ProtocolOptions,
   prefetchColours,
@@ -59,6 +60,7 @@ export {
   FILTER_MIN_ZOOM,
   type FilterLimit,
   type FilterTiles,
+  type FilterView,
   filterStatus,
   formatAspect,
   slopeText,

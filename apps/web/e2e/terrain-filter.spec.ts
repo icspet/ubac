@@ -2,8 +2,9 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, type Page, test } from '@playwright/test'
 import { pickView } from './map-views'
 import { ANETO_VIEW, mockDem, mockMapterhorn } from './mapterhorn-mock'
+import { at, mockSlopedDem } from './sloped-dem'
 
-// Card #156, T005: the filter panel. It is behind a test hook until the map paints it (T004).
+// Card #156: the filter panel (T005) and what the map paints for it (T004).
 
 const NOTE = 'This filter describes the shape of the ground, not the conditions.'
 const HASH = `/#14/${ANETO_VIEW[1]}/${ANETO_VIEW[0]}/0/0`
@@ -23,12 +24,15 @@ const SIZES = [
 ]
 
 async function open(page: Page, tiles?: Record<string, number>, hash = HASH) {
-  await page.addInitScript(
-    (counts) => {
-      window.__ubacFilter = counts ? { tiles: counts } : {}
-    },
-    tiles && { ...NO_TILES, ...tiles },
-  )
+  // With counts given, the panel says these and not what the map paints.
+  if (tiles) {
+    await page.addInitScript(
+      (counts) => {
+        window.__ubacFilter = { tiles: counts }
+      },
+      { ...NO_TILES, ...tiles },
+    )
+  }
   await page.goto(hash)
   await page.locator('[data-map-ready]').waitFor({ timeout: 60_000 })
 }
@@ -53,13 +57,6 @@ test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await mockMapterhorn(page)
   await mockDem(page)
-})
-
-test('is not there without the hook', async ({ page }) => {
-  await page.goto(HASH)
-  await page.locator('[data-map-ready]').waitFor({ timeout: 60_000 })
-  await expect(page.getByRole('button', { name: 'Draw' })).toBeVisible()
-  await expect(button(page)).toHaveCount(0)
 })
 
 test('opens at 30 to 45 degrees, folds, keeps the note in view and clears in one tap', async ({
@@ -171,6 +168,144 @@ test('has no accessibility violations, open and folded', async ({ page }) => {
   await scan()
   await panel(page).getByRole('button', { name: 'Close filter panel' }).click()
   await scan()
+})
+
+// A slope that falls south, 33 to 48 degrees, in the middle of one z13 tile.
+const [LNG, LAT] = at(275)
+const STEEP = `/#15/${LAT}/${LNG}/0/0`
+const status = (page: Page) => panel(page).locator('.filter-status')
+
+/** The canvas once it no longer changes. */
+async function shot(page: Page) {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        window.__ubacMap?.once('idle', () => resolve())
+        window.__ubacMap?.triggerRepaint()
+      }),
+  )
+  // The map alone: the chrome over it changes with the filter.
+  return page.locator('canvas.maplibregl-canvas').screenshot({
+    style: '.app > :not(.map), .maplibregl-control-container { display: none !important; }',
+  })
+}
+
+/** Pixels that differ by more than the dithering of a repaint. */
+async function differing(page: Page, a: Buffer, b: Buffer) {
+  return page.evaluate(
+    async (images) => {
+      const [one, two] = await Promise.all(
+        images.map(async (base64) => {
+          const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))
+          const bitmap = await createImageBitmap(new Blob([bytes]))
+          const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')
+          context?.drawImage(bitmap, 0, 0)
+          return context?.getImageData(0, 0, bitmap.width, bitmap.height).data
+        }),
+      )
+      let count = 0
+      for (let i = 0; one && two && i < one.length; i += 4) {
+        if ([0, 1, 2].some((c) => Math.abs((one[i + c] as number) - (two[i + c] as number)) > 8)) {
+          count += 1
+        }
+      }
+      return count
+    },
+    [a.toString('base64'), b.toString('base64')],
+  )
+}
+
+/** Polls until the map looks like `like`, or unlike it. */
+async function expectMap(page: Page, like: Buffer, same: boolean) {
+  const poll = expect.poll(async () => differing(page, await shot(page), like))
+  if (same) await poll.toBeLessThan(500)
+  else await poll.toBeGreaterThan(5000)
+}
+
+test.describe('on the map', () => {
+  test.beforeEach(async ({ page }) => {
+    await mockSlopedDem(page)
+  })
+
+  test('paints what matches, repaints with no download and goes when cleared', async ({ page }) => {
+    await open(page, undefined, STEEP)
+    await pickView(page, 'Slope')
+    const bare = await shot(page)
+    await button(page).click()
+    await panel(page).getByRole('button', { name: 'Close filter panel' }).click()
+    await expect(folded(page).locator('.filter-status')).toHaveText('')
+    await expectMap(page, bare, false)
+    const painted = await shot(page)
+
+    await folded(page)
+      .getByRole('button', { name: /Edit filter/ })
+      .click()
+    await showPart(page, 'Aspect')
+    const requests: string[] = []
+    page.on('request', (request) => {
+      if (/pmtiles|slope-data/.test(request.url())) requests.push(request.url())
+    })
+    // The ground here falls south: nothing faces north.
+    await panel(page).getByRole('button', { name: 'N', exact: true }).click()
+    await expect(status(page)).toHaveText('Nothing in view matches this filter')
+    await panel(page).getByRole('button', { name: 'N', exact: true }).click()
+    await panel(page).getByRole('button', { name: 'S', exact: true }).click()
+    await expect(status(page)).toHaveText('')
+    expect(requests).toEqual([])
+
+    await panel(page).getByRole('button', { name: 'Close filter panel' }).click()
+    await expectMap(page, painted, true)
+    await folded(page).getByRole('button', { name: 'Clear filter' }).click()
+    await expectMap(page, bare, true)
+    expect(await page.evaluate(() => window.__ubacMap?.getLayer('ubac-filter'))).toBeUndefined()
+  })
+
+  test('takes a new context when it is lost, and says when it gives up', async ({ page }) => {
+    await open(page, undefined, STEEP)
+    const bare = await shot(page)
+    await button(page).click()
+    await showPart(page, 'Aspect')
+    await expectMap(page, bare, false)
+    await expect(status(page)).toHaveText('')
+    const lose = () => page.evaluate(() => window.__ubacFilterLayer?.lose())
+    const workers: unknown[] = []
+    page.on('worker', (worker) => workers.push(worker))
+    await lose()
+    await expect.poll(() => workers.length).toBe(1)
+    await expect(status(page)).toHaveText('')
+    await lose()
+    await expect.poll(() => workers.length).toBe(2)
+    await expect(status(page)).toHaveText('')
+    await lose()
+    await expect(status(page)).toHaveText('The filter cannot be shown on this device')
+  })
+
+  test('says it cannot be shown with no WebGL2 in the worker', async ({ page }) => {
+    await page.route('**/assets/filter-worker-entry*.js', async (route) => {
+      const response = await route.fetch()
+      const body = `OffscreenCanvas.prototype.getContext = () => null;\n${await response.text()}`
+      await route.fulfill({ response, body })
+    })
+    await open(page, undefined, STEEP)
+    await button(page).click()
+    await expect(status(page)).toHaveText('The filter cannot be shown on this device')
+  })
+
+  test('asks to zoom in and paints nothing below zoom 13', async ({ page }) => {
+    await open(page, undefined, `/#12/${LAT}/${LNG}/0/0`)
+    const bare = await shot(page)
+    await button(page).click()
+    await expect(status(page)).toHaveText('Zoom in to see the filter')
+    await panel(page).getByRole('button', { name: 'Close filter panel' }).click()
+    await expectMap(page, bare, true)
+  })
+
+  test('does not say nothing matches of distant ground', async ({ page }) => {
+    await open(page, undefined, `/#14/${LAT}/${LNG}/0/75`)
+    await button(page).click()
+    await expect(status(page)).toContainText('Distant ground is not filtered', { timeout: 60_000 })
+    await expect(status(page)).not.toContainText('Nothing in view')
+  })
 })
 
 /** Asserts the filter covers no control and is covered by none, and all of it is on screen. */

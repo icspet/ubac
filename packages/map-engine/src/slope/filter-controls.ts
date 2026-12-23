@@ -86,8 +86,19 @@ export interface FilterTiles {
   unmatched: number
 }
 
+/** The view as the painted layer knows it. */
+export interface FilterView {
+  tiles?: FilterTiles | undefined
+  /** Part of the view is too far to be painted: a tilted view. */
+  distant?: boolean
+  /** Nothing can be painted here: no WebGL2, or its context keeps being lost. */
+  unavailable?: boolean
+}
+
 /** What the panel says about the view. Nothing without counts: no state is made up. */
-export function filterStatus(tiles: FilterTiles | undefined, zoomedOut: boolean): string[] {
+export function filterStatus(view: FilterView, zoomedOut: boolean): string[] {
+  const { tiles, distant, unavailable } = view
+  if (unavailable) return ['The filter cannot be shown on this device']
   if (zoomedOut) return ['Zoom in to see the filter']
   if (!tiles) return []
   const { loading, noData, failed, matched, unmatched } = tiles
@@ -100,7 +111,9 @@ export function filterStatus(tiles: FilterTiles | undefined, zoomedOut: boolean)
   }
   // With a tile that failed, what matches there is not known.
   if (failed === 0 && matched === 0 && unmatched > 0) {
-    said.push('Nothing in view matches this filter')
+    // Ground that is not painted may match: nothing is said of it.
+    said.push(`Nothing ${distant ? 'nearby' : 'in view'} matches this filter`)
   }
+  if (distant) said.push('Distant ground is not filtered')
   return said
 }
