@@ -1,0 +1,251 @@
+/* Avalanche view: the legend, the danger marks and the region card. */
+.legend--avalanche {
+  width: 304px;
+}
+
+.legend__day {
+  display: block;
+  margin-top: 2px;
+  color: var(--ubac-grafit-300);
+  font: 500 13px / 1.3 var(--ubac-font-mono);
+}
+
+.legend__scale {
+  grid-auto-flow: column;
+  grid-template-columns: auto auto;
+  grid-template-rows: repeat(3, auto);
+  justify-content: space-between;
+  gap: 6px 8px;
+}
+
+.danger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 400 15px / 1.3 var(--ubac-font-sans);
+  white-space: nowrap;
+}
+
+/* The one figure that is not mono: a danger level reads as a sign, not as a measure. */
+.danger__number {
+  font-weight: 700;
+}
+
+.danger__swatch {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 5px;
+  corner-shape: var(--ubac-corner);
+}
+
+.danger__swatch[data-level="1"] {
+  background: var(--ubac-perill-1);
+}
+
+.danger__swatch[data-level="2"] {
+  background: var(--ubac-perill-2);
+}
+
+.danger__swatch[data-level="3"] {
+  background: var(--ubac-perill-3);
+}
+
+.danger__swatch[data-level="4"] {
+  background: var(--ubac-perill-4);
+}
+
+.danger__swatch[data-level="5"] {
+  background:
+    conic-gradient(
+      var(--ubac-perill-negre) 25%,
+      var(--ubac-perill-5) 0 50%,
+      var(--ubac-perill-negre) 0 75%,
+      var(--ubac-perill-5) 0
+    )
+    0 0 / 8px 8px;
+}
+
+.danger__swatch[data-level="none"] {
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--ubac-grafit-200) 0 2px,
+    var(--ubac-grafit-700) 2px 5px
+  );
+}
+
+/* Today and tomorrow: the segmented control, bare on the legend's own glass. */
+.day-pick {
+  position: relative;
+  display: inline-flex;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* The legend hangs from its bottom, so what it has to say goes first and grows upward. Where the
+   legend scrolls, the other day keeps the room of today's words, or the buttons would jump. */
+.legend__notice {
+  display: grid;
+}
+
+.legend__notice > * {
+  grid-area: 1 / 1;
+}
+
+.legend__status--room {
+  display: none;
+  visibility: hidden;
+}
+
+.legend--avalanche .legend__head {
+  gap: 8px;
+  min-height: var(--ubac-touch);
+}
+
+/* Loading and Incomplete have a line of their own under the day, kept while there is no word. */
+.legend--avalanche .legend__title {
+  position: relative;
+  padding-bottom: 13px;
+}
+
+.legend--avalanche .legend__loading {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  margin: 0;
+  line-height: 13px;
+}
+
+.region-card__headline .danger {
+  font: 700 22px / 1.2 var(--ubac-font-sans);
+}
+
+.region-card__headline .danger__swatch {
+  width: 22px;
+  height: 22px;
+}
+
+@media (max-width: 720px), (max-height: 500px) {
+  /* One panel at a time on a small screen: the card carries the legend's two sentences. */
+  .legend--avalanche[data-card="true"] {
+    display: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .legend--avalanche {
+    right: max(16px, env(safe-area-inset-right));
+    width: auto;
+    padding-bottom: 0;
+  }
+
+  /* Leaves map between the panel of an open line and the legend, to frame the line and to tap. */
+  .app:has(.legend--avalanche) .track-panel {
+    max-height: max(200px, calc(100dvh - 645px));
+  }
+
+  /* On a short screen it scrolls, inside the legend's padding. */
+  .app:has(.track-panel) .legend--avalanche:not([data-card="true"]) {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100dvh - 325px - var(--track-panel-height, 0px));
+  }
+
+  .app:has(.track-panel) .legend__scroll {
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .app:has(.track-panel) .legend__status--room {
+    display: block;
+  }
+}
+
+/* This legend is wide: under this width it would reach the zone switcher. */
+@media (min-width: 721px) and (max-width: 940px) and (min-height: 501px) {
+  .legend--avalanche {
+    bottom: calc(max(24px, env(safe-area-inset-bottom)) + var(--ubac-touch) + 16px);
+  }
+}
+
+/* No room for the legend too: the card carries its two sentences. */
+@media (min-width: 721px) and (max-width: 1060px) and (min-height: 501px) {
+  .app:has(.track-panel) .legend--avalanche[data-card="true"] {
+    display: none;
+  }
+}
+
+/* A phone held sideways: legend or card on the left, the zone switcher on the right. */
+@media (max-height: 500px) {
+  .legend--avalanche {
+    right: auto;
+    bottom: max(16px, env(safe-area-inset-bottom));
+    /* 4 px over the other legends, which the wider right padding below takes back. */
+    width: calc(50vw - 44px);
+    /* Under the top row; with a message to show on a very low screen, it scrolls. */
+    max-height: calc(100dvh - max(16px, env(safe-area-inset-top)) - var(--ubac-touch) - 20px);
+    /* The right side is as wide as the corner, so the scrollbar stays off it. */
+    padding: 4px 16px 0 10px;
+    /* The notes run inline, so their line height is the box's. */
+    font-size: 13px;
+    line-height: 1.4;
+  }
+
+  .legend__status--room {
+    display: block;
+  }
+
+  .legend--avalanche:not([data-card="true"]) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .legend__scroll {
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .legend--avalanche .day-pick .segmented__item span {
+    padding: 0 6px;
+  }
+
+  .legend--avalanche .legend__head {
+    margin-bottom: 0;
+  }
+
+  .legend--avalanche .legend__title {
+    font-size: 13px;
+  }
+
+  .legend--avalanche .legend__day {
+    margin-top: 0;
+    white-space: nowrap;
+  }
+
+  .legend--avalanche .legend__scale {
+    gap: 0 6px;
+    margin-bottom: 2px;
+  }
+
+  .legend--avalanche .danger {
+    gap: 4px;
+    font-size: 13px;
+  }
+
+  .legend--avalanche .danger__swatch {
+    width: 12px;
+    height: 12px;
+  }
+
+  /* One paragraph: apart, the two notes take a line more. */
+  .legend--avalanche .legend__note {
+    display: inline;
+  }
+
+  .legend--avalanche .legend__link {
+    display: flex;
+    width: fit-content;
+  }
+}

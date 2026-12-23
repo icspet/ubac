@@ -1,0 +1,196 @@
+/* Drawing a line by hand: the button in the top row, the handles on the map and the tools. */
+.draw-line[aria-pressed="true"] {
+  border-color: var(--ubac-blau-400);
+  background: var(--ubac-grafit-700);
+}
+
+/* A 48 px target around a ring that leaves the line and its end marks to be seen. */
+.draw-point {
+  display: grid;
+  place-items: center;
+  width: var(--ubac-touch);
+  height: var(--ubac-touch);
+  cursor: grab;
+  touch-action: none;
+}
+
+.draw-point:active::after {
+  scale: 0.97;
+}
+
+.draw-point::after {
+  content: "";
+  transition: scale 100ms ease-out;
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--ubac-neu);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 2px var(--ubac-grafit-950),
+    inset 0 0 0 2px var(--ubac-grafit-950);
+}
+
+.maplibregl-canvas--drawing {
+  cursor: crosshair;
+}
+
+.draw-crosshair {
+  display: none;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 24px;
+  height: 24px;
+  translate: -50% -50%;
+  background:
+    linear-gradient(var(--ubac-neu) 0 0) center / 100% 2px no-repeat,
+    linear-gradient(var(--ubac-neu) 0 0) center / 2px 100% no-repeat;
+  filter: drop-shadow(0 0 2px var(--ubac-grafit-950));
+  pointer-events: none;
+}
+
+.app:has(.draw-tools__centre:focus-visible) .draw-crosshair {
+  display: block;
+}
+
+.draw-tools {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 4px 0 0;
+}
+
+.draw-tools__button {
+  flex: 1 0 auto;
+  min-width: var(--ubac-touch);
+  height: var(--ubac-touch);
+  padding: 0 8px;
+  border: 1px solid var(--ubac-grafit-600);
+  border-radius: var(--ubac-radius-chip);
+  corner-shape: var(--ubac-corner);
+  background: transparent;
+  color: var(--ubac-neu);
+  font: 700 15px / 1 var(--ubac-font-sans);
+  cursor: pointer;
+}
+
+.draw-tools__button:hover:enabled {
+  background: var(--ubac-grafit-700);
+}
+
+.draw-tools__button:disabled {
+  color: var(--ubac-grafit-400);
+  cursor: default;
+}
+
+/* While drawing on a phone the map needs the room: the panel drops its title (Done and Clear are
+   there) and shows its figures in one row. */
+@media (max-width: 720px), (max-height: 500px) {
+  .track-panel--drawing {
+    padding-top: 8px;
+  }
+
+  .track-panel--drawing .track-panel__head {
+    display: none;
+  }
+
+  .track-panel--drawing .profile__figures {
+    grid-template-columns: repeat(5, auto);
+    justify-content: space-between;
+    gap: 4px 6px;
+    margin-bottom: 0;
+  }
+
+  .track-panel--drawing .profile__figure dd {
+    font-size: 13px;
+  }
+
+  .track-panel--drawing .profile__figures + .profile__text {
+    display: none;
+  }
+
+  /* While the terrain is read the line that says so takes the row of the values, which are only
+     dashes then, so the panel keeps its height. */
+  .track-panel--drawing .profile__figures[data-reading="true"] dd {
+    visibility: hidden;
+  }
+
+  .track-panel--drawing .profile__figures[data-reading="true"] + .profile__text {
+    display: block;
+    height: 17px;
+    margin: -17px 0 0;
+    line-height: 17px;
+  }
+}
+
+/* Held upright, the compass and the filter button give up their row too, and the elevation legend,
+   which says nothing about safety, waits until the line is done. */
+@media (max-width: 720px) and (min-height: 501px) {
+  .track-panel--drawing {
+    top: calc(
+      max(16px, env(safe-area-inset-top)) +
+      var(--ubac-touch) +
+      8px +
+      var(--filter-row, 0px)
+    );
+  }
+
+  /* Both charts whole over the buttons, without scrolling. */
+  .track-panel--drawing .chart__plot--elevation {
+    height: 44px;
+  }
+
+  .track-panel--drawing .chart__plot--slope {
+    height: 60px;
+  }
+
+  .app:has(.track-panel--drawing) .compass,
+  .app:has(.track-panel--drawing) .filter-open,
+  .app:has(.track-panel--drawing) .legend--elevation {
+    display: none;
+  }
+
+  .app:has(.track-panel--drawing) .maplibregl-ctrl-bottom-right {
+    top: calc(
+      max(16px, env(safe-area-inset-top)) +
+      var(--ubac-touch) +
+      16px +
+      var(--track-panel-height, 0px) +
+      var(--filter-row, 0px)
+    );
+  }
+
+  /* Its note adds lines to the panel: the figures over the tools keep a row to scroll in. */
+  .app:has(.filter--folded) .track-panel.track-panel--drawing {
+    max-height: max(
+      160px,
+      calc(296px - var(--filter-row, 0px)),
+      calc(100dvh - 500px - var(--filter-row, 0px))
+    );
+  }
+
+  /* A filter in use takes the compass row, over the drawing panel. */
+  .app:has(.track-panel--drawing) .filter.filter--folded {
+    top: calc(max(16px, env(safe-area-inset-top)) + var(--ubac-touch) + 8px);
+  }
+}
+
+/* Held sideways the panel is narrow: the tools keep to one row, or the figures are pushed out. */
+@media (max-height: 500px) {
+  .draw-tools__button {
+    padding: 0 4px;
+    font-size: 13px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .draw-point::after {
+    transition: none;
+  }
+
+  .draw-point:active::after {
+    scale: none;
+  }
+}

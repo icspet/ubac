@@ -37,7 +37,7 @@ interface Props {
 const GAP = 32
 /** The least map beside the legend, or above it, that a line is framed in. */
 const BESIDE = 100
-/** The layout with the panel across the screen; matches the media queries in app.css. */
+/** The layout with the panel across the screen; matches the media queries in the styles. */
 const PORTRAIT = '(max-width: 720px) and (min-height: 501px)'
 /** Where the charts have room to be open from the start. */
 const ROOMY = '(min-width: 721px) and (min-height: 501px)'
@@ -95,7 +95,7 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn, filtered }: Pr
   const reframe = useRef<() => void>(() => {})
   const charts = useRef<HTMLDivElement>(null)
 
-  // The attribution and the phone legend make room for the panel by its height (app.css).
+  // The attribution and the phone legend make room for the panel by its height (TrackPanel.css).
   useEffect(() => {
     const element = panel.current
     if (!element) return

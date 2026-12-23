@@ -116,7 +116,7 @@ describe('bulletin layers', () => {
         .filter((f) => /\bperill\b|--ubac-perill/.test(readFileSync(`${root}/${f}`, 'utf8')))
         .map((f) => f.replaceAll('\\', '/').split('/').at(-1)),
     )
-    expect(users.sort()).toEqual(['app.css', 'layers.ts'])
+    expect(users.sort()).toEqual(['Avalanche.css', 'layers.ts'])
   })
 })
 

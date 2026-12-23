@@ -18,7 +18,6 @@ import { FILTER_NOTE, LINE_WARNING } from './filterNote'
 import { Info } from './Info'
 import { Segmented } from './Segmented'
 import { useViewSource } from './useViewSource'
-import './TerrainFilter.css'
 
 export const FILTER_BUTTON_ID = 'filter-terrain'
 const PANEL_ID = 'filter-panel'

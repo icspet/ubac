@@ -653,7 +653,7 @@
 }
 
 /* On a phone the map's credit opens from under the top row, where the folded filter is: it goes
-   under the filter. With a line open the line's panel is already between them (app.css). */
+   under the filter. With a line open the line's panel is already between them (TrackPanel.css). */
 @media (max-width: 720px), (max-height: 500px) {
   .app:has(.filter--folded):not(:has(.track-panel)) .maplibregl-ctrl-bottom-right {
     top: calc(

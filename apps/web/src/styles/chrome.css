@@ -1,0 +1,56 @@
+.chrome {
+  position: absolute;
+  left: max(16px, env(safe-area-inset-left));
+  right: max(16px, env(safe-area-inset-right));
+  display: flex;
+  pointer-events: none;
+}
+
+.chrome > * {
+  pointer-events: auto;
+}
+
+.chrome--top {
+  top: max(16px, env(safe-area-inset-top));
+}
+
+.chrome--bottom {
+  bottom: max(24px, env(safe-area-inset-bottom));
+  justify-content: center;
+}
+
+/* Glass surface: map stays legible underneath, chrome stays readable on any terrain. */
+.surface,
+.brand,
+.segmented {
+  background: color-mix(in oklab, var(--ubac-grafit-900) 78%, transparent);
+  backdrop-filter: blur(18px) saturate(1.2);
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  border: 1px solid color-mix(in oklab, var(--ubac-grafit-50) 8%, transparent);
+  box-shadow:
+    0 1px 0 0 color-mix(in oklab, var(--ubac-grafit-50) 6%, transparent) inset,
+    0 12px 32px -12px rgb(0 0 0 / 0.6);
+}
+
+/* Map views: picker in the top row, legend bottom left. */
+.chrome--top {
+  gap: 8px;
+  align-items: center;
+}
+
+/* Above the map's own controls and the compass, so the open search list covers them. */
+.chrome--top {
+  z-index: 3;
+}
+
+@media (max-height: 500px) {
+  .legend ~ .chrome--bottom {
+    justify-content: flex-end;
+  }
+}
+
+@media (max-height: 500px) {
+  .region-card ~ .chrome--bottom {
+    justify-content: flex-end;
+  }
+}

@@ -1,0 +1,66 @@
+.info__button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--ubac-touch);
+  height: var(--ubac-touch);
+  margin: -14px 0 -14px -6px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+
+.info__button svg {
+  border-radius: 50%;
+  background: var(--ubac-grafit-300);
+  fill: var(--ubac-grafit-950);
+}
+
+/* Over the map, above its legend: the title, the button and the warnings stay where they are. */
+.info__panel {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  width: 264px;
+  padding: 12px 16px;
+  border: 1px solid color-mix(in oklab, var(--ubac-grafit-50) 8%, transparent);
+  border-radius: 16px;
+  corner-shape: var(--ubac-corner);
+  background: var(--ubac-grafit-900);
+  box-shadow: 0 12px 32px -12px rgb(0 0 0 / 0.6);
+}
+
+.info__panel p + p {
+  margin-top: 6px;
+}
+
+.profile__head .info__button {
+  margin: 0;
+}
+
+.profile__head .info__panel {
+  top: 100%;
+  right: 12px;
+  bottom: auto;
+  z-index: 2;
+  width: auto;
+}
+
+/* Held upright the details take the legend's width. */
+@media (max-width: 720px) and (min-height: 501px) {
+  .legend .info__panel {
+    right: 0;
+    width: auto;
+  }
+}
+
+@media (max-height: 500px) {
+  /* Too low to open over the legend: the details go beside it, clear of the zone switcher. */
+  .legend .info__panel {
+    bottom: 56px;
+    left: calc(100% + 8px);
+    width: min(264px, calc(50vw - 8px));
+  }
+}
