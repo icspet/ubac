@@ -19,15 +19,14 @@ export function ElevationLegend({ map }: { map: MapLibreMap | null }) {
   return (
     <section className="legend legend--elevation surface" aria-label="Elevation legend">
       <div className="legend__head">
-        <h2 className="legend__title">
-          Elevation
-          <LoadingColours state={colours} />
-        </h2>
+        <h2 className="legend__title">Elevation</h2>
         <Info label="Elevation details">
           {/* The high bands are close to white, and the hillshade is over them. */}
           <p className="legend__note">{RELIEF_NOTE}</p>
           <p className="legend__note">Elevation data: Mapterhorn.</p>
         </Info>
+        {/* After the "i", so that the words never push it along. */}
+        <LoadingColours state={colours} />
       </div>
       <ul className="legend__list">
         {bands.map((band) => (

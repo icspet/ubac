@@ -51,10 +51,7 @@ export function SlopeLegend({ map }: Props) {
         <p className="legend__note">Source unknown</p>
       )}
       <div className="legend__head">
-        <h2 className="legend__title">
-          Slope
-          <LoadingColours state={unread ? 'incomplete' : colours} />
-        </h2>
+        <h2 className="legend__title">Slope</h2>
         <Info label="Slope details">
           <p className="legend__note">
             Below <span className="legend__figure">30°</span> is not painted.
@@ -76,6 +73,8 @@ export function SlopeLegend({ map }: Props) {
             <p className="legend__note">Short steep faces can read flatter than they are.</p>
           )}
         </Info>
+        {/* After the "i", so that the words never push it along. */}
+        <LoadingColours state={unread ? 'incomplete' : colours} />
       </div>
       <ul className="legend__list">
         {classes.map((c) => (

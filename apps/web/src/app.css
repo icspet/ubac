@@ -827,16 +827,11 @@ body {
 .legend__head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   margin-bottom: 8px;
 }
 
-/* The loading words run on under the button's clear edge: they never push it along. */
 .legend__head .legend__title {
-  flex: 1;
-  min-width: 0;
   margin: 0;
-  white-space: nowrap;
 }
 
 .info__button {
@@ -845,7 +840,7 @@ body {
   flex: none;
   width: var(--ubac-touch);
   height: var(--ubac-touch);
-  margin: -14px -12px -14px 0;
+  margin: -14px 0 -14px -6px;
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -887,6 +882,10 @@ body {
   position: relative;
   display: flex;
   align-items: center;
+}
+
+.legend__head .info__panel + .legend__loading {
+  margin-left: 0;
 }
 
 .profile__head .info__button {
