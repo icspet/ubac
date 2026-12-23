@@ -17,6 +17,7 @@ import { SearchBox } from './ui/SearchBox'
 import { SlopeLegend } from './ui/SlopeLegend'
 import { FilterButton, TerrainFilterPanel, useTerrainFilter } from './ui/TerrainFilter'
 import { useFilterLayer } from './ui/useFilterLayer'
+import { useMedia } from './ui/useMedia'
 import { useViewAt } from './ui/useViewAt'
 import { ViewSwitcher } from './ui/ViewSwitcher'
 import { loadMapView, saveMapView } from './ui/viewState'
@@ -68,7 +69,10 @@ export function App() {
   // Kept across views. Not offered over the danger colours: slope figures next to a danger level
   // would read as one forecast (spec 007, FR-001).
   const filter = useTerrainFilter()
-  const filtering = mapView !== 'avalanche'
+  // Held sideways and narrow, the drawing panel needs the room of the filter, its note and its
+  // hatch: the filter is put aside until the drawing ends.
+  const cramped = useMedia('(max-width: 720px) and (max-height: 500px)')
+  const filtering = mapView !== 'avalanche' && !(drawing && cramped)
   const painted = useFilterLayer(map, filtering ? filter.filter : null)
 
   const Legend = legends[mapView]
@@ -124,7 +128,10 @@ export function App() {
         <TerrainFilterPanel
           state={filter}
           map={map}
-          view={filterHook?.tiles ? { tiles: filterHook.tiles } : painted}
+          view={
+            filterHook ? { tiles: filterHook.tiles, distant: filterHook.distant === true } : painted
+          }
+          line={line !== null}
         />
       )}
       <Legend map={map} drawing={drawing} />

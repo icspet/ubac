@@ -23,14 +23,14 @@ const SIZES = [
   { width: 568, height: 320 },
 ]
 
-async function open(page: Page, tiles?: Record<string, number>, hash = HASH) {
+async function open(page: Page, tiles?: Record<string, number>, hash = HASH, distant = false) {
   // With counts given, the panel says these and not what the map paints.
   if (tiles) {
     await page.addInitScript(
-      (counts) => {
-        window.__ubacFilter = { tiles: counts }
+      (said) => {
+        window.__ubacFilter = said
       },
-      { ...NO_TILES, ...tiles },
+      { tiles: { ...NO_TILES, ...tiles }, distant },
     )
   }
   await page.goto(hash)
@@ -119,6 +119,10 @@ test('opens at 30 to 45 degrees, folds, keeps the note in view and clears in one
 })
 
 test('says each state of the view apart, and none without counts', async ({ page }) => {
+  // The map's own counts would come and go with its tiles.
+  await page.addInitScript(() => {
+    window.__ubacFilter = {}
+  })
   await open(page)
   await button(page).click()
   await expect(panel(page).locator('.filter-status')).toHaveText('')
@@ -225,6 +229,19 @@ async function expectMap(page: Page, like: Buffer, same: boolean) {
 test.describe('on the map', () => {
   test.beforeEach(async ({ page }) => {
     await mockSlopedDem(page)
+  })
+
+  test('the folded filter and its hatch match the visual baseline', async ({ page }) => {
+    await open(page, undefined, STEEP)
+    await setFilter(page)
+    await expect(folded(page).locator('.filter-status')).toHaveText('')
+    await shot(page)
+    // The credit folds on a timer: it is read as text elsewhere.
+    await page.addStyleTag({
+      content:
+        '.maplibregl-ctrl-attrib, .maplibregl-ctrl-attrib.maplibregl-compact-show { visibility: hidden; }',
+    })
+    await expect(page).toHaveScreenshot('filter-hatch.png')
   })
 
   test('paints what matches, repaints with no download and goes when cleared', async ({ page }) => {
@@ -352,6 +369,12 @@ for (const size of SIZES) {
       '.chrome--bottom .segmented',
     ]
     await clear(page, chrome, size)
+    // The button does not push the search off the row.
+    await expect(
+      page.locator(size.width > 720 ? '.search__field' : '.search__open'),
+    ).toBeInViewport({
+      ratio: 1,
+    })
     await button(page).click()
     await clear(page, [...chrome, '.filter'], size)
     const inPanel = panel(page)
@@ -369,13 +392,13 @@ for (const size of SIZES) {
   })
 }
 
-const LINE_FILE = {
+const lineFile = (degrees: number) => ({
   name: 'line.gpx',
   mimeType: 'application/gpx+xml',
   buffer: Buffer.from(
-    `<?xml version="1.0"?><gpx version="1.1" creator="test"><trk><trkseg><trkpt lat="${ANETO_VIEW[1]}" lon="${ANETO_VIEW[0]}"/><trkpt lat="${ANETO_VIEW[1] + 0.004}" lon="${ANETO_VIEW[0] + 0.004}"/></trkseg></trk></gpx>`,
+    `<?xml version="1.0"?><gpx version="1.1" creator="test"><trk><trkseg><trkpt lat="${ANETO_VIEW[1]}" lon="${ANETO_VIEW[0]}"/><trkpt lat="${ANETO_VIEW[1] + degrees}" lon="${ANETO_VIEW[0] + degrees}"/></trkseg></trk></gpx>`,
   ),
-}
+})
 
 // With a line open the phone has one row for the filter, over the line's panel.
 // Held sideways and narrow there is no room for both, and the line's panel is put away.
@@ -390,7 +413,7 @@ for (const size of SHARED) {
     await open(page, { unmatched: 4 })
     await button(page).click()
     await panel(page).getByRole('button', { name: 'Close filter panel' }).click()
-    await page.locator('input[type="file"]').setInputFiles(LINE_FILE)
+    await page.locator('input[type="file"]').setInputFiles(lineFile(0.004))
     const line = page.getByRole('region', { name: 'Open track' })
     await expect(line).toBeVisible({ timeout: 60_000 })
     await clear(page, ['.filter', '.track-panel', '.filter-open', '.compass', '.legend'], size)
@@ -431,10 +454,19 @@ for (const size of SHARED) {
 test('keeps the filter button off the open list of views', async ({ page }) => {
   await open(page)
   await page.getByRole('button', { name: /^Map view/ }).click()
-  for (const option of await page.locator('.view-picker__option').all()) {
-    // Fails if anything else is over the middle of the option.
-    await option.click({ trial: true, timeout: 5_000 })
-  }
+  await expect(page.locator('.view-picker__option')).toHaveCount(4)
+  // Nothing else is over the middle of an option. No trial click: CI draws too slowly for one.
+  await expect
+    .poll(() =>
+      page.locator('.view-picker__option').evaluateAll(
+        (options) =>
+          options.filter((option) => {
+            const { x, y, width, height } = option.getBoundingClientRect()
+            return !option.contains(document.elementFromPoint(x + width / 2, y + height / 2))
+          }).length,
+      ),
+    )
+    .toBe(0)
   // Where the button and the list cross, the list is on top.
   const onTop = await page.locator('.filter-open').evaluate((node) => {
     const a = node.getBoundingClientRect()
@@ -472,3 +504,159 @@ for (const size of SIZES.filter((s) => s.width <= 720 || s.height <= 500)) {
     await info.click({ trial: true })
   })
 }
+
+const WARNING = 'Terrain above and beside the line can avalanche too.'
+const openLine = async (page: Page, degrees = 0.004) => {
+  await page.locator('input[type="file"]').setInputFiles(lineFile(degrees))
+  await page.locator('.track-panel').waitFor({ state: 'attached', timeout: 60_000 })
+}
+const setFilter = async (page: Page) => {
+  await button(page).click()
+  await panel(page).getByRole('button', { name: 'Close filter panel' }).click()
+}
+
+// Three things said at once, the longest the folded filter has to hold.
+for (const size of SIZES.filter((s) => s.width === 320 || s.width === 390)) {
+  for (const line of [false, true]) {
+    test(`holds every status at ${size.width}x${size.height}${line ? ' with a line' : ''}`, async ({
+      page,
+      isMobile,
+    }) => {
+      test.skip(!isMobile, 'phone sizes')
+      await page.setViewportSize(size)
+      await open(page, { noData: 2, unmatched: 4 }, HASH, true)
+      await setFilter(page)
+      if (line) await openLine(page)
+      const chip = folded(page)
+      // On a short screen the framing of a line zooms out past the filter: back in, where it says.
+      await expect(async () => {
+        await page.evaluate(() => window.__ubacMap?.jumpTo({ zoom: 14 }))
+        await expect(chip.locator('.filter-status p')).toHaveCount(3, { timeout: 1_000 })
+      }).toPass({ timeout: 30_000 })
+      const overlaps = await chip.evaluate((box) => {
+        const rect = (node: Element) => node.getBoundingClientRect()
+        const outer = rect(box)
+        const others = [...box.querySelectorAll('.filter-note, .filter-link, button')].filter(
+          (node) => getComputedStyle(node).display !== 'none',
+        )
+        return [...box.querySelectorAll('.filter-status p')].flatMap((p) => {
+          const a = rect(p)
+          const out = a.top < outer.top - 1 || a.bottom > outer.bottom + 1 ? ['outside'] : []
+          const over = others.filter((node) => {
+            const b = rect(node)
+            // The words of the summary give their place to what is said, where there is no room.
+            if (
+              node.querySelector('span') &&
+              getComputedStyle(node.querySelector('span') as Element).visibility === 'hidden'
+            )
+              return false
+            return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+          })
+          return [...out, ...over.map((node) => node.className)].map(
+            (n) => `${p.textContent}: ${n}`,
+          )
+        })
+      })
+      expect(overlaps).toEqual([])
+      // The panel follows the filter's measured height, a frame behind what is said.
+      if (line) {
+        await expect
+          .poll(async () => {
+            const above = await chip.boundingBox()
+            const below = await page.locator('.track-panel').boundingBox()
+            return above && below ? below.y - above.y - above.height : -1
+          })
+          .toBeGreaterThanOrEqual(0)
+      }
+      await clear(page, ['.filter', '.track-panel', '.maplibregl-ctrl-attrib'], size)
+      if (line) {
+        await expect(page.locator('.track-panel').getByText(WARNING)).toBeInViewport({ ratio: 1 })
+      }
+      await page.screenshot({
+        path: test
+          .info()
+          .outputPath(`status-${size.width}x${size.height}${line ? '-line' : ''}.png`),
+      })
+    })
+  }
+}
+
+// Held sideways and narrow there is no room for the line's panel and the filter both.
+for (const size of [
+  { width: 667, height: 375 },
+  { width: 568, height: 320 },
+]) {
+  const name = `${size.width}x${size.height}`
+  const onMap = (page: Page) => page.evaluate(() => !!window.__ubacMap?.getSource('ubac-filter'))
+
+  test(`keeps the line's warning with the filter at ${name}`, async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'phone sizes')
+    await page.setViewportSize(size)
+    await open(page, { unmatched: 4 }, HASH, true)
+    await setFilter(page)
+    await openLine(page)
+    const chip = folded(page)
+    await expect(chip.getByText(WARNING)).toBeInViewport({ ratio: 1 })
+    await expect(chip.getByText(NOTE)).toBeInViewport({ ratio: 1 })
+    await expect(chip.getByRole('button', { name: 'Clear filter' })).toBeInViewport({ ratio: 1 })
+    await expect(chip.getByRole('link')).toBeInViewport({ ratio: 1 })
+    const credit = page.locator('.maplibregl-ctrl-attrib')
+    if (!(await credit.getAttribute('class'))?.includes('compact-show')) {
+      await page.locator('.maplibregl-ctrl-attrib-button').click()
+    }
+    await clear(page, ['.filter', '.maplibregl-ctrl-attrib'], size)
+    const info = await page.locator('.maplibregl-ctrl-attrib-button').boundingBox()
+    const zones = await page.locator('.chrome--bottom .segmented').boundingBox()
+    expect((info?.y ?? 0) + (info?.height ?? 0)).toBeLessThanOrEqual(zones?.y ?? 0)
+    await clear(
+      page,
+      [
+        '.filter',
+        '.view-picker__button',
+        '.draw-line',
+        '.search__open',
+        '.search__field',
+        '.compass',
+        '.legend',
+        '.chrome--bottom .segmented',
+      ],
+      size,
+    )
+    await page.screenshot({ path: test.info().outputPath(`gpx-${name}.png`) })
+  })
+
+  test(`puts the filter aside while drawing at ${name}`, async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'phone sizes')
+    await page.setViewportSize(size)
+    await open(page)
+    await setFilter(page)
+    await expect.poll(() => onMap(page)).toBe(true)
+    const draw = page.getByRole('button', { name: 'Draw', exact: true })
+    await draw.click()
+    const line = page.getByRole('region', { name: 'Drawn line' })
+    await expect(line.getByText(WARNING)).toBeInViewport({ ratio: 1 })
+    await expect(line.getByRole('button', { name: 'Done' })).toBeInViewport({ ratio: 1 })
+    await expect(folded(page)).toHaveCount(0)
+    await expect(button(page)).toHaveCount(0)
+    await expect.poll(() => onMap(page)).toBe(false)
+    await page.screenshot({ path: test.info().outputPath(`drawing-${name}.png`) })
+    await line.getByRole('button', { name: 'Done' }).click()
+    await expect(folded(page)).toContainText('30–45°')
+    await expect.poll(() => onMap(page)).toBe(true)
+  })
+}
+
+test('says the line warning in the open panel, which covers the line', async ({ page }) => {
+  await open(page)
+  await openLine(page)
+  await button(page).click()
+  await expect(panel(page).getByText(WARNING)).toBeInViewport({ ratio: 1 })
+  await expect(panel(page).getByText(NOTE)).toBeInViewport({ ratio: 1 })
+})
+
+test('says the filter could not be loaded when its worker does not arrive', async ({ page }) => {
+  await page.route(/filter-worker/, (route) => route.abort())
+  await open(page)
+  await button(page).click()
+  await expect(panel(page)).toContainText('The filter could not be loaded')
+})

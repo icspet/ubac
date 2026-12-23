@@ -2,8 +2,9 @@ import type { FilterTiles } from '@ubac/map-engine'
 
 declare global {
   interface Window {
-    /** Set by a test before the app loads: the panel says these tile counts, not the map's. */
-    __ubacFilter?: { tiles?: FilterTiles }
+    /** Set by a test before the app loads: the panel says these, not what the map paints:
+     * with no counts, that there are none. */
+    __ubacFilter?: { tiles?: FilterTiles; distant?: boolean }
   }
 }
 

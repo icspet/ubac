@@ -38,6 +38,8 @@ async function compare(
   sides: (DecodedImage | undefined)[],
   cell: number,
   filters: TerrainFilter[],
+  /** The part of the tile painted, as past the tile's own zoom. */
+  { corner, scale }: { corner: [number, number]; scale: number } = { corner: [0, 0], scale: 1 },
 ) {
   const size = centre.width
   const canvas = new OffscreenCanvas(size, size)
@@ -58,8 +60,8 @@ async function compare(
       centre: 'centre',
       sides: keys,
       uniforms: filterUniforms(filter, cell),
-      corner: [0, 0],
-      scale: 1,
+      corner,
+      scale,
       solid: true,
     })
     flat.clearRect(0, 0, size, size)
@@ -67,7 +69,11 @@ async function compare(
     const gpu = flat.getImageData(0, 0, size, size).data
     let different = 0
     let expected = 0
-    for (let i = 0; i < size * size; i++) {
+    for (let p = 0; p < size * size; p++) {
+      // The pixel of the tile that this one of the canvas stands for.
+      const x = corner[0] + Math.floor((p % size) / scale)
+      const y = corner[1] + Math.floor(Math.floor(p / size) / scale)
+      const i = y * size + x
       const want =
         matchTerrain(
           filter,
@@ -76,7 +82,7 @@ async function compare(
           terrain.aspect[i] as number,
         ) === 'match'
       if (want) expected += 1
-      if (want !== (gpu[i * 4 + 3] as number) > 127) different += 1
+      if (want !== (gpu[p * 4 + 3] as number) > 127) different += 1
     }
     results.push({ different, expected, matched })
   }
@@ -117,10 +123,17 @@ async function relief(url: string) {
     results.push(...(await compare(nw, [undefined, sw, undefined, ne], size, filters)))
     results.push(...(await compare(se, [ne, undefined, sw, undefined], size, filters)))
   }
+  // Past zoom 13: a quarter of the side, away from the corner, four canvas pixels to each.
+  results.push(
+    ...(await compare(nw, [undefined, sw, undefined, ne], cell / 3, BANDS, {
+      corner: [(nw.width / 4) * 3, nw.width / 4],
+      scale: 4,
+    })),
+  )
   return results
 }
 
-/** Planes a hundredth of a degree off each slope limit and each sector limit. */
+/** Planes 0.05 degrees off each slope limit and each sector limit. */
 async function limits() {
   const cell = 7
   const results = []

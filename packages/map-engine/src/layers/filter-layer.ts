@@ -134,6 +134,10 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
   let nextId = 0
   let said = ''
   let timer: ReturnType<typeof setTimeout> | undefined
+  /** Tiles being read or painted. */
+  let busy = 0
+  /** The worker has answered: its script arrived. */
+  let heard = false
   const entries = new Map<string, Entry>()
   const waiting = new Map<
     number,
@@ -148,9 +152,9 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
   const source = () => map.getSource(FILTER_LAYER) as RasterTileSource | undefined
 
   /** What the panel says of the view, told only when it changes. */
-  const tell = () => {
+  const tell = (idle = false) => {
     if (destroyed) return
-    let view: FilterView = { unavailable: true }
+    let view: FilterView = { unavailable: true, ...(heard ? {} : { notLoaded: true }) }
     if (!unavailable) {
       // With the terrain, as the map asks for them: without it a tilted view looks near all over.
       // MapLibre reads `terrain` and does not type it; the tilted e2e test holds it to that.
@@ -163,13 +167,18 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
       const near = covering
         .map((tile) => tile.canonical)
         .filter((tile) => tile.z >= FILTER_MIN_ZOOM)
-      let shown = near.flatMap((t) => entries.get(`${t.z}/${t.x}/${t.y}`) ?? [])
-      const loaded = source() !== undefined && map.isSourceLoaded(FILTER_LAYER)
-      // With terrain the map may hold other tiles than these: then every painted one counts.
-      if (loaded && shown.length === 0) shown = [...entries.values()]
+      const shown = near.flatMap((t) => entries.get(`${t.z}/${t.x}/${t.y}`) ?? [])
       const tiles: FilterTiles = { loading: 0, noData: 0, failed: 0, matched: 0, unmatched: 0 }
       for (const entry of shown) tiles[entry.state] += 1
-      if (!loaded && tiles.loading === 0 && shown.length < near.length) tiles.loading = 1
+      // Nothing is said of ground that has not been read. Once the map rests it will not ask for
+      // the tiles still missing, so nothing is loading and there is nothing to claim either.
+      if (shown.length < near.length) {
+        if (!idle) tiles.loading = Math.max(tiles.loading, 1)
+        else {
+          tiles.unmatched = 0
+          if (tiles.matched + tiles.failed === 0) tiles.noData = 0
+        }
+      }
       view = { tiles, distant: near.length < covering.length }
     }
     const next = JSON.stringify(view)
@@ -184,6 +193,9 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
     for (const entry of entries.values()) entry.missing = []
     source()?.setTiles([url()])
   }
+
+  const onIdle = () => tell(true)
+  const onMoveEnd = () => tell()
 
   const giveUp = () => {
     unavailable = true
@@ -211,8 +223,10 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
   }
 
   const start = () => {
+    heard = false
     worker = createWorker()
     worker.onmessage = ({ data: reply }) => {
+      heard = true
       if (reply.type === 'unsupported') return giveUp()
       if (reply.type === 'lost') return restart()
       const job = waiting.get(reply.id)
@@ -232,8 +246,27 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
     if (!match) throw new Error(`Not a filter tile: ${params.url}`)
     const [z, x, y] = [Number(match[1]), Number(match[2]), Number(match[3])]
     const key = `${z}/${x}/${y}`
-    const asked = revision
     const { signal } = abort
+    busy += 1
+    try {
+      // A change while it was painted does not abort the request, and the replies come back in any
+      // order: what is returned late is painted again, or the old filter would stay on the map.
+      for (;;) {
+        const asked = revision
+        try {
+          const result = await attempt({ z, x, y }, key, asked, signal)
+          if (asked === revision) return result
+          if (!(result.data instanceof ArrayBuffer)) result.data.close()
+        } catch (error) {
+          if (signal.aborted || unavailable || destroyed || asked === revision) throw error
+        }
+      }
+    } finally {
+      busy -= 1
+    }
+  }
+
+  const attempt = async (at: TileId, key: string, asked: number, signal: AbortSignal) => {
     const record = (state: State, missing: TileId[] = []) => {
       if (asked !== revision) return
       entries.set(key, { state, missing })
@@ -242,7 +275,7 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
     // A repaint keeps what is said of the tile until the new answer.
     if (!entries.has(key)) record('loading')
     try {
-      const { tile, corner, scale } = filterWindow({ z, x, y })
+      const { tile, corner, scale } = filterWindow(at)
       // The coverage is the slope archives' (FR-013), as for the slope colours.
       const covered = (await data.coverage(tile, signal)) === 'data'
       const dem = covered ? await data.getDem(tile, signal) : undefined
@@ -300,6 +333,8 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
   const schedule = () => {
     timer ??= setTimeout(() => {
       timer = undefined
+      // A repaint asks for the whole view again: it waits for what is on its way.
+      if (busy > 0) return schedule()
       const missing = new Map<string, TileId>()
       for (const entry of entries.values()) {
         for (const tile of entry.missing) missing.set(`${tile.x}/${tile.y}`, tile)
@@ -333,8 +368,8 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
   protocols.add(FILTER_LAYER, paint)
   start()
   const offRead = data.onDemRead(schedule)
-  map.on('moveend', tell)
-  map.on('idle', tell)
+  map.on('moveend', onMoveEnd)
+  map.on('idle', onIdle)
   if (map.getLayer(SLOPE_LAYER)) add()
   else map.once('style.load', add)
 
@@ -355,8 +390,8 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
       destroyed = true
       clearTimeout(timer)
       offRead()
-      map.off('moveend', tell)
-      map.off('idle', tell)
+      map.off('moveend', onMoveEnd)
+      map.off('idle', onIdle)
       map.off('style.load', add)
       // A map that has been removed has no style left to take them from.
       if (map.style) {

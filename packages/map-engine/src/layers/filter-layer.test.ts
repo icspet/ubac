@@ -15,7 +15,18 @@ type Paint = (params: { url: string }, abort: AbortController) => Promise<{ data
 const dem = (): DemData => ({ source: 'regional', dataZoom: 13, data: new ArrayBuffer(8) })
 const TILE = { z: 13, x: 4110, y: 3021 }
 
-function setup(options: { held?: Set<string>; reply?: FilterReply['type'] } = {}) {
+function setup(
+  options: {
+    held?: Set<string>
+    reply?: FilterReply['type']
+    hold?: boolean
+    broken?: boolean
+  } = {},
+) {
+  /** With `hold`, what the worker would answer, to be sent in the order a test says. */
+  const held_replies: (() => void)[] = []
+  const closed: number[] = []
+  const events = new Map<string, () => void>()
   const held = options.held ?? new Set<string>()
   const requests: FilterRequest[] = []
   const views: FilterView[] = []
@@ -43,19 +54,29 @@ function setup(options: { held?: Set<string>; reply?: FilterReply['type'] } = {}
       terminate: () => {},
       postMessage: (request) => {
         requests.push(request)
+        // The script of the worker never arrived: it fails without having said a word.
+        if (options.broken) {
+          queueMicrotask(() => worker.onerror?.(new Event('error')))
+          return
+        }
         if (request.type !== 'paint') {
           queueMicrotask(() => worker.onmessage?.({ data: { type: 'lost' } }))
           return
         }
         const type = options.reply ?? 'painted'
-        const bitmap = { close: () => {} } as ImageBitmap
+        const bitmap = {
+          sectors: request.uniforms.sectors,
+          close: () => closed.push(request.id),
+        } as unknown as ImageBitmap
         const reply: FilterReply =
           type === 'painted'
             ? { type, id: request.id, bitmap, matched: false }
             : type === 'failed'
               ? { type, id: request.id, error: 'no' }
               : { type }
-        queueMicrotask(() => worker.onmessage?.({ data: reply }))
+        const send = () => worker.onmessage?.({ data: reply })
+        if (options.hold) held_replies.push(send)
+        else queueMicrotask(send)
       },
     }
     return worker
@@ -78,7 +99,7 @@ function setup(options: { held?: Set<string>; reply?: FilterReply['type'] } = {}
     setLayoutProperty: (_: string, __: string, value: string) => visibility.push(value),
     isSourceLoaded: () => true,
     coveringTiles: () => covering.map((canonical) => ({ canonical })),
-    on: () => {},
+    on: (name: string, handler: () => void) => events.set(name, handler),
     once: () => {},
     off: () => {},
     style: {},
@@ -113,6 +134,9 @@ function setup(options: { held?: Set<string>; reply?: FilterReply['type'] } = {}
       covering = next
     },
     workers: () => workers,
+    replies: held_replies,
+    closed,
+    fire: (name: 'idle' | 'moveend') => events.get(name)?.(),
   }
 }
 
@@ -233,5 +257,89 @@ describe('createFilterLayer', () => {
     await tick()
     expect(t.workers()).toBe(3)
     expect(t.views.at(-1)).toEqual({ unavailable: true })
+  })
+
+  it('never lets a late reply leave the old filter on the map', async () => {
+    const t = setup({ hold: true })
+    const old = t.ask()
+    await tick()
+    t.layer.setFilter({ sectors: ['N'] })
+    const next = t.ask()
+    await tick()
+    // The newer job ends first.
+    t.replies[1]?.()
+    await next
+    t.replies[0]?.()
+    await tick()
+    t.replies[2]?.()
+    const late = (await old).data as { sectors: number }
+    expect(late.sectors).toBe(1)
+    expect(t.closed).toEqual([1])
+  })
+
+  it.each([
+    ['all', [{ z: 13, x: 4200, y: 3100 }]],
+    ['half', [TILE, { z: 13, x: 4200, y: 3100 }]],
+  ])('says nothing matches only of ground it has read, with %s of it new', async (_, next) => {
+    const t = setup()
+    await t.ask()
+    await tick()
+    expect(t.views.at(-1)?.tiles).toMatchObject({ loading: 0, unmatched: 1 })
+    t.cover(next)
+    t.fire('moveend')
+    expect(t.views.at(-1)?.tiles?.loading).toBeGreaterThan(0)
+    await t.ask(next.at(-1))
+    await tick()
+    expect(t.views.at(-1)?.tiles).toMatchObject({ loading: 0, unmatched: next.length })
+  })
+
+  it('stops loading when the map is idle and a tile was never asked for', async () => {
+    const t = setup()
+    t.cover([TILE, { z: 13, x: 4200, y: 3100 }])
+    await t.ask()
+    await tick()
+    t.fire('idle')
+    expect(t.views.at(-1)?.tiles).toMatchObject({ loading: 0, unmatched: 0 })
+  })
+
+  it('is not left loading by tiles with no data or that failed', async () => {
+    const none = setup()
+    vi.mocked(none.data.coverage).mockResolvedValue('no-data')
+    await none.ask()
+    await tick()
+    expect(none.views.at(-1)?.tiles).toMatchObject({ loading: 0, noData: 1 })
+    const failed = setup({ reply: 'failed' })
+    await expect(failed.ask()).rejects.toThrow()
+    await tick()
+    expect(failed.views.at(-1)?.tiles).toMatchObject({ loading: 0, failed: 1 })
+  })
+
+  it('says the filter could not be loaded when the worker never starts', async () => {
+    const t = setup({ broken: true })
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      await expect(t.ask()).rejects.toThrow()
+      await tick()
+    }
+    expect(t.views.at(-1)).toEqual({ unavailable: true, notLoaded: true })
+  })
+
+  it('waits for the tiles on their way before painting for a neighbour', async () => {
+    const t = setup({ hold: true })
+    const first = t.ask()
+    await tick()
+    t.replies[0]?.()
+    await first
+    const second = t.ask({ ...TILE, x: TILE.x + 5 })
+    await tick()
+    const url = t.url()
+    t.held.add(`${TILE.x + 1}/${TILE.y}`)
+    t.read()
+    await tick()
+    expect(t.url()).toBe(url)
+    t.replies[1]?.()
+    await second
+    await tick()
+    await tick()
+    expect(t.url()).not.toBe(url)
   })
 })

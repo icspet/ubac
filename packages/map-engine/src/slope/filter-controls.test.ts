@@ -150,4 +150,10 @@ describe('filterStatus', () => {
       'The filter cannot be shown on this device',
     ])
   })
+
+  it('blames the network when the code did not arrive', () => {
+    expect(filterStatus({ unavailable: true, notLoaded: true }, false)).toEqual([
+      'The filter could not be loaded',
+    ])
+  })
 })

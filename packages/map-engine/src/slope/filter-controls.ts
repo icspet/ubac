@@ -93,12 +93,20 @@ export interface FilterView {
   distant?: boolean
   /** Nothing can be painted here: no WebGL2, or its context keeps being lost. */
   unavailable?: boolean
+  /** With `unavailable`: the code did not arrive, which is the network and not the device. */
+  notLoaded?: boolean
 }
 
 /** What the panel says about the view. Nothing without counts: no state is made up. */
 export function filterStatus(view: FilterView, zoomedOut: boolean): string[] {
   const { tiles, distant, unavailable } = view
-  if (unavailable) return ['The filter cannot be shown on this device']
+  if (unavailable) {
+    return [
+      view.notLoaded
+        ? 'The filter could not be loaded'
+        : 'The filter cannot be shown on this device',
+    ]
+  }
   if (zoomedOut) return ['Zoom in to see the filter']
   if (!tiles) return []
   const { loading, noData, failed, matched, unmatched } = tiles

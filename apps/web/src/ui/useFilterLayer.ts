@@ -38,7 +38,7 @@ export function useFilterLayer(map: MapLibreMap | null, filter: TerrainFilter | 
       })
       .catch((error) => {
         console.error('Cannot load the terrain filter:', error)
-        if (!dropped) setView({ unavailable: true })
+        if (!dropped) setView({ unavailable: true, notLoaded: true })
       })
     return () => {
       dropped = true

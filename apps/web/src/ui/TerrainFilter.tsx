@@ -14,7 +14,7 @@ import {
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { useEffect, useRef, useState } from 'react'
 import { BULLETINS_URL } from './avalancheCopy'
-import { FILTER_NOTE } from './filterNote'
+import { FILTER_NOTE, LINE_WARNING } from './filterNote'
 import { Info } from './Info'
 import { Segmented } from './Segmented'
 import { useViewSource } from './useViewSource'
@@ -173,6 +173,8 @@ interface Props {
   map: MapLibreMap | null
   /** From the painted layer. Empty: the view is not counted, and nothing is said of it. */
   view: FilterView
+  /** A line is on the map. */
+  line: boolean
 }
 
 /** The map's credit goes under the folded filter by its height (filter.css). */
@@ -190,7 +192,7 @@ function publishHeight(element: HTMLElement | null) {
 }
 
 /** The open panel, or what is left of it folded: always with the note and the bulletins. */
-export function TerrainFilterPanel({ state, map, view }: Props) {
+export function TerrainFilterPanel({ state, map, view, line }: Props) {
   const { filter, open, setFilter } = state
   const zoomedOut = useZoomedOut(map)
   // Only the open panel names it: with no filter, nothing is read.
@@ -217,6 +219,8 @@ export function TerrainFilterPanel({ state, map, view }: Props) {
   const notes = (
     <>
       <p className="filter-note">{FILTER_NOTE}</p>
+      {/* The line's panel, which says it, is put away under this one (filter.css). */}
+      {line && <p className="filter-line-warning">{LINE_WARNING}</p>}
       <a className="filter-link" href={BULLETINS_URL} target="_blank" rel="noopener">
         <span className="filter-link__long">Avalanche bulletins</span>
         <span className="filter-link__short" aria-hidden="true">
