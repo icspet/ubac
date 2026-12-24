@@ -390,6 +390,14 @@ test.describe('on the map', { tag: '@real-map' }, () => {
     page,
   }) => {
     await open(page, undefined, STEEP)
+    // The shading is drawn once more at rest, or a dark line can stay between its tiles.
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          window.__ubacMap?.getFeatureState({ source: 'ubac-dem-hillshade', id: 0 }),
+        ),
+      )
+      .toEqual({ redrawn: true })
     const bare = await shot(page)
     await setFilter(page)
     await expect(folded(page).locator('.filter-status')).toHaveText('')
