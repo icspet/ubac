@@ -419,6 +419,8 @@
    right, and all of it in view. */
 @media (--low) {
   .filter--open {
+    /* Over the map's credit, which would show through the safety text. */
+    background: var(--ubac-surface);
     top: 8px;
     right: max(40px, env(safe-area-inset-right));
     bottom: 8px;

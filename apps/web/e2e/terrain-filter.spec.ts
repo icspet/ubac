@@ -939,7 +939,7 @@ for (const size of SIZES.filter((s) => [1440, 390, 320].includes(s.width))) {
     await open(page, { unmatched: 4 })
     const onTop = async () => {
       await page.getByRole('button', { name: /^Map view/ }).click()
-      // The five views and the Contours switch.
+      // The five views and the contour lines.
       await expect(page.locator('.view-picker__option')).toHaveCount(6)
       // Nothing else is over the middle of an option. No trial click: CI draws too slowly for one.
       await expect
