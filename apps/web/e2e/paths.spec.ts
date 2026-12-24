@@ -3,6 +3,7 @@ import { encodeLines } from '../../../packages/map-engine/src/fixtures/encode-ti
 import { lngLatOf, TILE_UNITS, toUnits } from '../../../packages/map-engine/src/paths/plane'
 import { readRoads } from '../../../packages/map-engine/src/paths/roads'
 import { writePmtiles } from '../../../packages/slope-build/src/pmtiles-writer'
+import { FORBIDDEN } from './forbidden'
 import { mockDem, mockMapterhorn, serveRanges } from './mapterhorn-mock'
 import { at, mockSlopedDem } from './sloped-dem'
 import { expect, type Page, test } from './test'
@@ -15,8 +16,6 @@ test.use({ map: 'light' })
 const NOTE = 'Paths from OpenStreetMap. In winter a path can be buried or cross avalanche terrain.'
 const NO_PATH = 'No path to follow in the map data. Straight line.'
 const UNREAD = 'Cannot load paths. Straight line.'
-const FORBIDDEN =
-  /\bsafe|segur|sense risc|risk.free|recommend|\beasy\b|good conditions|\bopen path/i
 const BASEMAP = '**/basemap-data/basemap.pmtiles'
 
 type LngLat = [number, number]

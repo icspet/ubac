@@ -1,4 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
+import { FORBIDDEN } from './forbidden'
 import { pickView, VIEWS, viewList } from './map-views'
 import { ANETO_VIEW, mockDem, mockMapterhorn } from './mapterhorn-mock'
 import { at, mockSlopedDem, VALLEY } from './sloped-dem'
@@ -279,6 +280,32 @@ test('the point readout says the aspect', { tag: '@real-map' }, async ({ page })
   await expect(readout.locator('dt', { hasText: 'Aspect' })).toBeVisible({ timeout: 60_000 })
   await expect(readout).toContainText(/Aspect(None|(N|NE|E|SE|S|SW|W|NW) \d+°)/)
   await expect(page.locator('[data-readout-status]')).toContainText(/Aspect .+\./)
+})
+
+// Spec 003, SC-007. What is read aloud counts as much as what is seen.
+test('no text of it says or implies that a place is safe', async ({ page }) => {
+  await open(page, { unmatched: 4 })
+  const words = () =>
+    page.evaluate(() => {
+      const { body } = document
+      const spoken = [...body.querySelectorAll('[aria-label], [title]')].map(
+        (e) => `${e.getAttribute('aria-label') ?? ''} ${e.getAttribute('title') ?? ''}`,
+      )
+      return [body.textContent, ...spoken].join(' ')
+    })
+  await enter(page)
+  for (const part of ['Aspect', 'Slope', 'Elevation'] as const) {
+    await showPart(page, part)
+    if (part === 'Slope') {
+      await panel(page).getByRole('button', { name: 'Flat', exact: true }).click()
+      await expect(panel(page)).toContainText('Flat ground can lie below slopes that avalanche.')
+    }
+    expect(await words()).toContain(NOTE)
+    expect(await words()).not.toMatch(FORBIDDEN)
+  }
+  await close(page)
+  expect(await words()).toContain(NOTE)
+  expect(await words()).not.toMatch(FORBIDDEN)
 })
 
 test('has no accessibility violations, open and folded', async ({ page }) => {
