@@ -195,9 +195,58 @@
 }
 
 .filter-note,
-.filter-line-warning {
+.filter-line-warning,
+.filter-flat-warning {
   color: var(--ubac-grafit-200);
   font: var(--ubac-type-note);
+}
+
+/* The warning's room, taken whether or not it is said, and the warning in the same place. */
+.filter-flat-slot {
+  display: grid;
+}
+
+.filter-flat-slot > p,
+.filter-flat-slot[data-room]::before {
+  grid-area: 1 / 1;
+}
+
+.filter-flat-slot[data-room]::before {
+  content: attr(data-room);
+  visibility: hidden;
+  font: var(--ubac-type-note);
+}
+
+/* In a folded filter laid out in columns, it takes the whole width. */
+.filter--folded .filter-flat-slot {
+  grid-column: 1 / -1;
+}
+
+/* What is said under the controls, and the two links: one column wherever the panel is. */
+.filter-said {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+}
+
+/* Three messages at most are said at once: their lines are kept, so that no button moves. */
+.filter--open .filter-status {
+  min-height: 3lh;
+}
+
+/* The flat ground preset: the frame of a step control, pressed as the Draw button is. */
+.filter .filter-flat {
+  width: 100%;
+  margin: 4px 0;
+  border: 1px solid var(--ubac-grafit-700);
+  border-radius: var(--ubac-radius-chip);
+  corner-shape: var(--ubac-corner);
+}
+
+.filter .filter-flat[aria-pressed="true"] {
+  border-color: var(--ubac-blau-400);
+  background: var(--ubac-grafit-700);
+  color: var(--ubac-neu);
 }
 
 .filter-link {
@@ -282,6 +331,22 @@
   text-align: left;
 }
 
+/* The panel in one column: the rose gives up what a 768px high screen lacks, so that the three
+   parts show with nothing cut. */
+@media (--roomy) {
+  .filter fieldset[data-part] {
+    margin: 0;
+  }
+
+  .filter legend {
+    padding: 0;
+  }
+
+  .filter-rose {
+    height: clamp(168px, calc(100dvh - 604px), 216px);
+  }
+}
+
 /* The compass takes the middle of a narrow screen: the folded filter goes under it. */
 @media (--under-799) and (--tall) {
   .filter--folded {
@@ -354,15 +419,17 @@
    right, and all of it in view. */
 @media (--low) {
   .filter--open {
+    /* Over the map's credit, which would show through the safety text. */
+    background: var(--ubac-surface);
     top: 8px;
     right: max(40px, env(safe-area-inset-right));
     bottom: 8px;
     left: auto;
     display: grid;
     grid-template-columns: minmax(0, 216px) minmax(0, 1fr);
-    grid-template-rows: auto auto auto auto auto 1fr;
+    grid-template-rows: auto auto minmax(0, 1fr);
     column-gap: 8px;
-    width: clamp(400px, 60vw, 500px);
+    width: min(clamp(480px, 60vw, 500px), calc(100vw - var(--ubac-touch)));
     max-height: none;
     padding-bottom: 4px;
     border-radius: var(--ubac-radius-panel);
@@ -383,8 +450,19 @@
     height: auto;
   }
 
-  .filter--open > :is(.filter-status, .filter-note, .filter-line-warning, .filter-foot) {
-    grid-column: 2;
+  /* A column of its own beside the controls: what it says cannot move them. */
+  .filter-said {
+    grid-area: 2 / 2 / -1 / auto;
+    min-height: 0;
+  }
+
+  /* The links stay at the bottom, whatever is said over them. */
+  .filter--open .filter-status {
+    min-height: 0;
+  }
+
+  .filter-foot {
+    margin-top: auto;
   }
 
   .filter-row {
@@ -472,9 +550,27 @@
 }
 
 @media (--smallest) and (--tall) and (--very-short) {
+  /* No room to keep three lines: the sheet keeps one height instead, and the body gives them up. */
+  .filter.filter--open {
+    height: calc(100dvh - var(--ubac-under-compass));
+  }
+
+  .filter-said {
+    margin-top: auto;
+  }
+
   .filter--open .filter-status {
     min-height: 1.3em;
     font-size: 13px;
+  }
+
+  /* What the flat ground warning takes, the tabs give up, so the whole rose stays in view. */
+  .filter-tabs.segmented {
+    margin-bottom: 2px;
+  }
+
+  .filter-tabs .segmented__item span {
+    height: var(--ubac-touch);
   }
 
   .filter-body {
@@ -526,6 +622,11 @@
 
   .app:has(.track-panel) .filter--folded .filter-note {
     display: none;
+  }
+
+  /* The flat ground warning is the filter's alone: it stays, under the row. */
+  .app:has(.track-panel) .filter--folded .filter-flat-warning {
+    padding: 0 8px 6px 0;
   }
 
   .app:has(.filter--folded) .track-panel__filter {

@@ -71,3 +71,16 @@ test('agrees on planes just either side of each slope and sector limit', async (
     ),
   )
 })
+
+// Card #174: a flat plane is marked, a 20 degree one is not, and an edge whose neighbour is not in
+// memory is left unmarked, as its slope reads too gentle.
+test('marks flat planes only, and no edge it cannot be sure of', async ({ page }) => {
+  await load(page)
+  const results = await page.evaluate(() =>
+    (window as unknown as { filterPixels: { flat: () => Promise<Results> } }).filterPixels.flat(),
+  )
+  expect(results.filter((r) => r.different > 0)).toEqual([])
+  // In pairs: no side, four sides. The 2 degree planes first.
+  expect(results.map((r) => r.expected)).toEqual([3844, 4096, 3844, 4096, 0, 0, 0, 0])
+  for (const r of results) expect(r.matched).toBe(r.expected > 0)
+})

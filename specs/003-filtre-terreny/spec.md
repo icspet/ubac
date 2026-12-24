@@ -9,9 +9,13 @@
 
 L'Alex va provar tres dibuixos en un mapa amb zoom i va decidir: el filtre és una vista més del desplegable (Relief, Slope, Avalanche, Filter; l'altitud hi continua), només n'hi ha una d'activa i el filtre no es barreja mai amb els colors de pendent. La trama costava de llegir sobre els colors i canviava d'amplada a cada nivell de zoom. Ara el terreny que compleix el filtre porta un blau suau amb una vora, sobre el relleu gris. Els apartats de sota ja ho recullen.
 
+## Canvi del 2026-12-24: les zones planes són un preset del filtre (#174)
+
+Ni capa ni worker nous. «Flat» és un botó a la part de pendent del panell del filtre: posa menys de 5°, sense mínim i sense orientacions, i es pinta amb el mateix blau del filtre. Per tant es veu a la vista «Filter» i mai alhora que el pendent.
+
 ## Context
 
-Avui Ubac pinta el pendent en quatre classes a partir de 30°. No diu cap a on mira una pala ni on el terreny és pla. Aquesta feature hi afegeix un filtre: l'usuari tria orientacions, un rang de pendent i un rang d'altitud, i el mapa marca el terreny que compleix les tres condicions. Les zones planes són una capa a part, amb les mateixes dades.
+Avui Ubac pinta el pendent en quatre classes a partir de 30°. No diu cap a on mira una pala ni on el terreny és pla. Aquesta feature hi afegeix un filtre: l'usuari tria orientacions, un rang de pendent i un rang d'altitud, i el mapa marca el terreny que compleix les tres condicions. Les zones planes són un preset del mateix filtre.
 
 FATMAP tenia el filtre i dues coses en què podem ser millors: es perdia en obrir una altra capa, i pintava el resultat de verd, que es llegeix com un permís.
 
@@ -56,17 +60,18 @@ L'esquiadora passa a la vista de pendent, mou el mapa i torna al filtre: el que 
 
 ### User Story 3 - Veure on em quedaré parat (Priority: P2)
 
-Un snowboarder mira la sortida d'una vall, activa les zones planes i veu els trams on hauria de remar.
+Un snowboarder mira la sortida d'una vall, tria la vista «Filter», prem «Flat» i veu els trams on hauria de remar.
 
 **Why this priority**: FATMAP ho tenia (#174) i fa servir les mateixes dades que la primera història.
 
-**Independent Test**: sobre l'arxiu de prova, activar la capa i comprovar que un pla conegut queda marcat i una pala de 20° no.
+**Independent Test**: sobre l'arxiu de prova, prémer «Flat» i comprovar que un pla conegut queda marcat i una pala de 20° no.
 
 **Acceptance Scenarios**:
 
-1. **Given** la capa de zones planes activa, **Then** es marca el terreny per sota del llindar de graus, amb un dibuix que no s'assembla ni al del pendent ni al del filtre.
-2. **Given** la capa activa, **Then** es veu el text «Flat ground can lie below slopes that avalanche.»
-3. **Given** un lloc sense dades, **Then** no es marca com a pla i la interfície diu que no hi ha dades.
+1. **Given** el panell del filtre, **When** premo «Flat», **Then** el pendent passa a menys de 5°, sense mínim i sense orientacions, l'altitud no canvia, i es marca el terreny per sota de 5° amb el blau del filtre.
+2. **Given** «Flat» premut, **When** el torno a prémer, **Then** el pendent torna al rang inicial (30–45°). El botó surt premut sempre que el filtre és aquest rang, també quan s'hi arriba amb els passos o amb un enllaç, i no es mou en prémer'l.
+3. **Given** un filtre que només marca terreny pla (màxim de 5° o menys), **Then** es veu el text «Flat ground can lie below slopes that avalanche.», amb el panell obert i plegat i a totes les mides de pantalla, mai darrere la «i», i un lector de pantalla l'anuncia un cop quan apareix.
+4. **Given** un lloc sense dades, **Then** no es marca com a pla i la interfície diu que no hi ha dades.
 
 ---
 
@@ -77,7 +82,9 @@ Un snowboarder mira la sortida d'una vall, activa les zones planes i veu els tra
 - **Vista allunyada**: el filtre no es pinta per sota de zoom 13. En una vista inclinada, el fons pot quedar sense filtre, i el mapa no pot fer creure que allà no hi ha terreny que el compleixi.
 - **Altres vistes**: el filtre no es pinta mai sobre el pendent, l'altitud ni els colors de perill (una xifra de pendent al costat del nivell de perill es llegiria com una sola previsió, spec 007, FR-001). El que s'havia triat es guarda.
 - **Sostre del pendent**: si el rang arriba al màxim del control, inclou tot el que és més dret. Una paret de 60° no pot desaparèixer del filtre «45° o més».
-- **Llacs**: surten com a plans. A l'hivern poden estar glaçats o no, i la capa no ho sap.
+- **Llacs**: surten com a plans. A l'hivern poden estar glaçats o no, i les dades no ho saben. Amb el filtre pla, la «i» diu «Lakes show as flat ground, frozen or not.»
+- **Vora sense veí**: on falta el relleu del costat, la finestra de Horn repeteix el píxel de la vora i el pendent surt a la meitat. Si el filtre té un màxim de pendent, aquesta vora d'un píxel no es marca, perquè un terreny dret no passi per un de més suau.
+- **Pla amb orientació**: el terreny per sota de 5° no té orientació, i no pot coincidir res. La interfície ho diu amb «Flat ground has no aspect».
 - **Glaceres**: un pla de glacera pot tenir esquerdes. No es pinta res que ho desmenteixi; les esquerdes són a #146.
 - **Tessel·la que falla**: es diu, i no es confon amb terreny que no compleix el filtre.
 - **Fora dels Pirineus i els Alps**: «No slope data here yet», com la capa de pendent.
@@ -106,8 +113,8 @@ Un snowboarder mira la sortida d'una vall, activa les zones planes i veu els tra
 
 #### Zones planes
 
-- **FR-009**: La capa de zones planes MUST poder-se activar sola o amb el pendent. Com conviu amb la vista del filtre es decideix a #174.
-- **FR-010**: Amb la capa activa, el text que un pla pot ser a sota d'una pala que descarrega MUST ser visible, també amb la llegenda del mòbil plegada.
+- **FR-009**: Les zones planes MUST ser un preset de la vista «Filter», amb la mateixa marca, mai alhora que el pendent. El llindar és un sol valor a `packages/map-engine`.
+- **FR-010**: Sempre que el filtre només marqui terreny pla, el text que un pla pot ser a sota d'una pala que descarrega MUST ser visible sencer, amb el panell obert i amb el panell plegat, a totes les mides.
 
 #### Text
 
@@ -148,7 +155,7 @@ Un snowboarder mira la sortida d'una vall, activa les zones planes i veu els tra
 
 1. **Marca** (canviada el 2026-12-24, #264): blau suau i vora, sense trama, sobre el relleu gris. La resta no s'enfosqueix, perquè les pales dretes del voltant s'han de continuar veient.
 2. **Pendent**: límits fixos a 5, 20, 25, 30, 35, 40, 45 i 50°. Són límits on tothom pot entendre el que tria. Ja no depenen de la mida de cap arxiu.
-3. **Zones planes**: menys de 5°, com a punt de partida sense cap mesura que l'avali. Es fixa a l'app amb dos o tres llocs on l'Alex sap que es queda parat.
+3. **Zones planes** (preset del filtre des del 2026-12-24, #174): menys de 5°, com a punt de partida sense cap mesura que l'avali. Es fixa a l'app amb dos o tres llocs on l'Alex sap que es queda parat.
 4. **Zoom i càlcul** (canviada el 2026-12-22): el filtre es veu des de zoom 13. Més lluny, el mapa diu «Zoom in to see the filter». Es calcula al navegador, i cada tessel·la es pinta una sola vegada, a z13: passat el zoom 13 el mapa l'estira (#264). Si això és més lent que llegir-ho d'un arxiu, es guarden arxius (l'Alex: «si calcularho al navegador implicar mes lent, gyardem arxius»). SC-008 diu com es mesura. Baixar a zoom 12 es mira més endavant.
 5. **Ordre**: primer es decideix el detall de prop (#139 i #170) i després es construeixen les dades una sola vegada. Decidit el 2026-12-22: el detall de prop no reconstrueix cap arxiu (spec 005), i per tant el filtre no l'ha d'esperar. El pla ha de resoldre com coincideixen el filtre i el pendent interpolat de prop (FR-002).
 6. **Preu**: el filtre és gratuït.

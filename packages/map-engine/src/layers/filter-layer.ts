@@ -5,8 +5,9 @@
  * Tiles are painted at zoom 13 only and the map stretches them past it, so a zoom asks for no
  * other painting: nothing on the ground changes while it moves.
  *
- * Only the elevation of the tile itself is read. A neighbour that is not in memory is left out, so
- * the edge pixel repeats, and the tiles are painted again when it arrives.
+ * Only the elevation of tiles in view is read, and a tile waits for its neighbours among them. One
+ * out of view that is not in memory is left out, so the edge pixel repeats (under a slope maximum
+ * that edge is left unmarked), and the tiles are painted again when it arrives.
  */
 import {
   addProtocol,
@@ -140,22 +141,26 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
   const url = () => `${FILTER_LAYER}://${revision}/{z}/{x}/{y}`
   const source = () => map.getSource(FILTER_LAYER) as RasterTileSource | undefined
 
+  /** The tiles under the view, and those of them near enough to be painted. */
+  const view13 = () => {
+    // With the terrain, as the map asks for them: without it a tilted view looks near all over.
+    // MapLibre reads `terrain` and does not type it; the tilted e2e test holds it to that.
+    const covering = map.coveringTiles({
+      tileSize: SIZE,
+      maxzoom: FILTER_MIN_ZOOM,
+      roundZoom: true,
+      terrain: map.terrain ?? undefined,
+    } as Parameters<MapLibreMap['coveringTiles']>[0])
+    const near = covering.map((tile) => tile.canonical).filter((tile) => tile.z >= FILTER_MIN_ZOOM)
+    return { covering, near }
+  }
+
   /** What the panel says of the view, told only when it changes. */
   const tell = (idle = false) => {
     if (destroyed) return
     let view: FilterView = { unavailable: true, ...(heard ? {} : { notLoaded: true }) }
     if (!unavailable) {
-      // With the terrain, as the map asks for them: without it a tilted view looks near all over.
-      // MapLibre reads `terrain` and does not type it; the tilted e2e test holds it to that.
-      const covering = map.coveringTiles({
-        tileSize: SIZE,
-        maxzoom: FILTER_MIN_ZOOM,
-        roundZoom: true,
-        terrain: map.terrain ?? undefined,
-      } as Parameters<MapLibreMap['coveringTiles']>[0])
-      const near = covering
-        .map((tile) => tile.canonical)
-        .filter((tile) => tile.z >= FILTER_MIN_ZOOM)
+      const { covering, near } = view13()
       const shown = near.flatMap((t) => entries.get(`${t.z}/${t.x}/${t.y}`) ?? [])
       const tiles: FilterTiles = { loading: 0, noData: 0, failed: 0, matched: 0, unmatched: 0 }
       for (const entry of shown) tiles[entry.state] += 1
@@ -273,14 +278,24 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
         return { data: new ArrayBuffer(0) }
       }
       const missing: TileId[] = []
-      const sides = SIDES.map(([dx, dy]) => {
-        const side = neighbourTile(tile, dx, dy)
-        if (!side) return undefined
-        const held = data.peekDem(side)
-        if (held) return input(side, held)
-        missing.push(side)
-        return undefined
-      })
+      // A neighbour in view is being read for its own painting: waiting for it downloads nothing
+      // more, and spares the edge between them from being left unmarked until a repaint.
+      const coming = new Set(view13().near.map((t) => `${t.z}/${t.x}/${t.y}`))
+      const sides = await Promise.all(
+        SIDES.map(async ([dx, dy]) => {
+          const side = neighbourTile(tile, dx, dy)
+          if (!side) return undefined
+          let held = data.peekDem(side)
+          if (!held && coming.has(`${side.z}/${side.x}/${side.y}`)) {
+            // A read that fails is said by that tile's own painting; here it is a missing side.
+            held = await data.getDem(side, signal).catch(() => undefined)
+          }
+          if (held) return input(side, held)
+          missing.push(side)
+          return undefined
+        }),
+      )
+      signal.throwIfAborted()
       const centre = input(tile, dem)
       const cell = metersPerPixel(tileCentreLatitude(tile.z, tile.y), tile.z)
       const painted = await new Promise<{ bitmap: ImageBitmap; matched: boolean }>(
