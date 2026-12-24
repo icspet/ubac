@@ -7,8 +7,7 @@
  */
 import { blau } from '@ubac/design-tokens'
 import { ASPECTS } from '../bulletin/read'
-import type { TerrainFilter } from './filter'
-import { isFlatOnly } from './filter-controls'
+import { isFlatOnly, type TerrainFilter } from './filter'
 import { ASPECT_MIN_SLOPE } from './slope'
 
 /**

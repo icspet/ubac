@@ -19,6 +19,18 @@ export interface TerrainFilter {
 export const DEFAULT_TERRAIN_FILTER: TerrainFilter = { sectors: [], slopeMin: 30, slopeMax: 45 }
 
 /**
+ * Ground under this many degrees is what the filter calls flat (spec 003, decision 3). It is the
+ * lowest of the slope limits (`filter-controls.ts`). This module stays free of the data readers:
+ * the worker imports it.
+ */
+export const FLAT_SLOPE = 5
+
+/** Whether the filter marks flat ground and nothing steeper, whatever else it asks. */
+export function isFlatOnly({ slopeMax }: TerrainFilter): boolean {
+  return slopeMax !== undefined && slopeMax <= FLAT_SLOPE
+}
+
+/**
  * The sector of a bearing in degrees: eight of 45, centred on N, NE and so on, so N runs from
  * 337.5 to 22.5 across zero. A bearing on a boundary belongs to the next sector clockwise: 22.5
  * is NE and 337.5 is N. NaN, ground with no aspect, has no sector.

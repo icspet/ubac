@@ -1,12 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_TERRAIN_FILTER, type TerrainFilter } from './filter'
+import { DEFAULT_TERRAIN_FILTER, FLAT_SLOPE, isFlatOnly, type TerrainFilter } from './filter'
 import {
   elevationText,
   type FilterTiles,
-  FLAT_SLOPE,
   filterStatus,
   formatAspect,
-  isFlatOnly,
   isFlatPreset,
   slopeText,
   stepFilter,

@@ -1,12 +1,10 @@
 import { ASPECTS, type Aspect } from '../bulletin/read'
 import { SLOPE_BASE_ZOOM } from './class-source'
-import { aspectSector, DEFAULT_TERRAIN_FILTER, type TerrainFilter } from './filter'
+import { aspectSector, DEFAULT_TERRAIN_FILTER, FLAT_SLOPE, type TerrainFilter } from './filter'
 
 /** Below this zoom the filter is not painted (spec 003, decision 4). */
 export const FILTER_MIN_ZOOM = SLOPE_BASE_ZOOM
 
-/** Ground under this many degrees is what the filter calls flat (spec 003, decision 3). */
-export const FLAT_SLOPE = 5
 /** The fixed slope limits of spec 003, decision 2. */
 const SLOPE_LIMITS = [FLAT_SLOPE, 20, 25, 30, 35, 40, 45, 50] as const
 /** The top of the maximum is open: one step above 45 keeps everything steeper. */
@@ -64,11 +62,6 @@ export function stepFilter(
 export function toggleSector(filter: TerrainFilter, sector: Aspect): TerrainFilter {
   const sectors = ASPECTS.filter((a) => (a === sector) !== filter.sectors.includes(a))
   return { ...filter, sectors }
-}
-
-/** Whether the filter marks flat ground and nothing steeper, whatever else it asks. */
-export function isFlatOnly({ slopeMax }: TerrainFilter): boolean {
-  return slopeMax !== undefined && slopeMax <= FLAT_SLOPE
 }
 
 /**

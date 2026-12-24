@@ -6,8 +6,11 @@ import { PMTiles } from 'pmtiles'
 import { ASPECTS } from '../../../../packages/map-engine/src/bulletin/read'
 import { decodeImage } from '../../../../packages/map-engine/src/slope/browser-image'
 import type { DecodedImage } from '../../../../packages/map-engine/src/slope/core'
-import { matchTerrain, type TerrainFilter } from '../../../../packages/map-engine/src/slope/filter'
-import { isFlatOnly } from '../../../../packages/map-engine/src/slope/filter-controls'
+import {
+  isFlatOnly,
+  matchTerrain,
+  type TerrainFilter,
+} from '../../../../packages/map-engine/src/slope/filter'
 import { createFilterPainter } from '../../../../packages/map-engine/src/slope/filter-painter'
 import { filterUniforms } from '../../../../packages/map-engine/src/slope/filter-shader'
 import { metersPerPixel } from '../../../../packages/map-engine/src/slope/slope'
