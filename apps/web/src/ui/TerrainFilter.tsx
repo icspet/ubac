@@ -27,7 +27,6 @@ import { loadFilter, saveFilter } from './viewState'
 
 const EDIT_ID = 'filter-edit'
 const PANEL_ID = 'filter-panel'
-const FLAT_ID = 'filter-flat-warning'
 
 /**
  * What is set, kept on the device, and whether the panel is open.
@@ -75,6 +74,18 @@ function useZoomedOut(map: MapLibreMap | null) {
     }
   }, [map])
   return out
+}
+
+/**
+ * The flat ground warning, in a status region that is on the page before it: a screen reader is told
+ * when it appears. `room` keeps its lines while it is not said, so that nothing moves.
+ */
+function FlatWarning({ on, room }: { on: boolean; room?: boolean }) {
+  return (
+    <div className="filter-flat-slot" role="status" data-room={room ? FLAT_WARNING : undefined}>
+      {on && <p className="filter-flat-warning">{FLAT_WARNING}</p>}
+    </div>
+  )
 }
 
 /** Eight sectors, north up. Each one is a button that keeps or drops its aspect. */
@@ -190,6 +201,9 @@ export function TerrainFilterPanel({ state, map, view, line }: Props) {
   const { source } = useViewSource(open ? map : null, { credit: false })
   const [tab, setTab] = useState<(typeof TABS)[number]>('aspect')
   const panel = useRef<HTMLElement>(null)
+  // False for one render, so that a warning a link brings is put in a region already there.
+  const [ready, setReady] = useState(false)
+  useEffect(() => setReady(true), [])
 
   useEffect(() => {
     if (open) panel.current?.focus({ preventScroll: true })
@@ -199,10 +213,11 @@ export function TerrainFilterPanel({ state, map, view, line }: Props) {
   const slope = slopeText(filter)
   const elevation = elevationText(filter)
   const flatOnly = isFlatOnly(filter)
+  const warns = ready && flatOnly
   const flat = isFlatPreset(filter)
   const status = (
     <div className="filter-status" role="status">
-      {filterStatus(view, zoomedOut).map((line) => (
+      {filterStatus(view, zoomedOut, filter).map((line) => (
         <p key={line}>{line}</p>
       ))}
     </div>
@@ -239,7 +254,7 @@ export function TerrainFilterPanel({ state, map, view, line }: Props) {
           </span>
         </button>
         <p className="filter-note">{FILTER_NOTE}</p>
-        {flatOnly && <p className="filter-flat-warning">{FLAT_WARNING}</p>}
+        <FlatWarning on={warns} />
         {lineWarning}
         {bulletins}
         {status}
@@ -335,7 +350,6 @@ export function TerrainFilterPanel({ state, map, view, line }: Props) {
             type="button"
             className="filter-text filter-flat"
             aria-pressed={flat}
-            aria-describedby={flatOnly ? FLAT_ID : undefined}
             onClick={() => setFilter(toggleFlat(filter))}
           >
             <Icon name="flat" filled={flat} />
@@ -352,17 +366,17 @@ export function TerrainFilterPanel({ state, map, view, line }: Props) {
           </div>
         </fieldset>
       </div>
-      {status}
-      <p className="filter-note">Slope is not avalanche danger.</p>
-      <p className="filter-note">{FILTER_NOTE}</p>
-      {lineWarning}
-      {/* Its room is always kept: the phone's sheet grows upwards and would move "Flat". */}
-      <p id={FLAT_ID} className="filter-flat-warning" data-off={!flatOnly || undefined}>
-        {FLAT_WARNING}
-      </p>
-      <div className="filter-foot">
-        {bulletins}
-        <CopyLink filter={filter} />
+      <div className="filter-said">
+        {status}
+        <p className="filter-note">Slope is not avalanche danger.</p>
+        <p className="filter-note">{FILTER_NOTE}</p>
+        {lineWarning}
+        {/* Its room is kept: the phone's sheet grows upwards and would move "Flat". */}
+        <FlatWarning on={warns} room />
+        <div className="filter-foot">
+          {bulletins}
+          <CopyLink filter={filter} />
+        </div>
       </div>
     </section>
   )

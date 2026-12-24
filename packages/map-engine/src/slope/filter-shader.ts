@@ -7,7 +7,7 @@
  */
 import { blau } from '@ubac/design-tokens'
 import { ASPECTS } from '../bulletin/read'
-import { isFlatOnly, type TerrainFilter } from './filter'
+import type { TerrainFilter } from './filter'
 import { ASPECT_MIN_SLOPE } from './slope'
 
 /**
@@ -36,7 +36,8 @@ export interface FilterUniforms {
   elevationMax: number
   /**
    * 1: a pixel whose window reaches a side that is not in memory does not match. The side repeats
-   * the edge pixel, which halves the slope along it, so ground there could pass for flat.
+   * the edge pixel, which halves the slope along it, so under a slope maximum steep ground there
+   * would pass for gentler ground.
    */
   wholeWindow: 0 | 1
 }
@@ -55,7 +56,7 @@ export function filterUniforms(filter: TerrainFilter, cellSize: number): FilterU
     sectors: filter.sectors.reduce((bits, a) => bits | (1 << ASPECTS.indexOf(a)), 0),
     elevationMin: rawElevation(filter.elevationMin),
     elevationMax: rawElevation(filter.elevationMax),
-    wholeWindow: isFlatOnly(filter) ? 1 : 0,
+    wholeWindow: filter.slopeMax === undefined ? 0 : 1,
   }
 }
 

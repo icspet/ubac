@@ -201,13 +201,37 @@
   font: var(--ubac-type-note);
 }
 
-.filter-flat-warning[data-off] {
+/* The warning's room, taken whether or not it is said, and the warning in the same place. */
+.filter-flat-slot {
+  display: grid;
+}
+
+.filter-flat-slot > p,
+.filter-flat-slot[data-room]::before {
+  grid-area: 1 / 1;
+}
+
+.filter-flat-slot[data-room]::before {
+  content: attr(data-room);
   visibility: hidden;
+  font: var(--ubac-type-note);
 }
 
 /* In a folded filter laid out in columns, it takes the whole width. */
-.filter--folded .filter-flat-warning {
+.filter--folded .filter-flat-slot {
   grid-column: 1 / -1;
+}
+
+/* What is said under the controls, and the two links: one column wherever the panel is. */
+.filter-said {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+}
+
+/* Three messages at most are said at once: their lines are kept, so that no button moves. */
+.filter--open .filter-status {
+  min-height: 3lh;
 }
 
 /* The flat ground preset: the frame of a step control, pressed as the Draw button is. */
@@ -319,7 +343,7 @@
   }
 
   .filter-rose {
-    height: clamp(184px, calc(100dvh - 584px), 216px);
+    height: clamp(168px, calc(100dvh - 604px), 216px);
   }
 }
 
@@ -401,9 +425,9 @@
     left: auto;
     display: grid;
     grid-template-columns: minmax(0, 216px) minmax(0, 1fr);
-    grid-template-rows: auto auto auto auto auto 1fr;
+    grid-template-rows: auto auto minmax(0, 1fr);
     column-gap: 8px;
-    width: clamp(400px, 60vw, 500px);
+    width: min(clamp(480px, 60vw, 500px), calc(100vw - var(--ubac-touch)));
     max-height: none;
     padding-bottom: 4px;
     border-radius: var(--ubac-radius-panel);
@@ -424,18 +448,23 @@
     height: auto;
   }
 
-  .filter--open
-    > :is(.filter-status, .filter-note, .filter-line-warning, .filter-flat-warning, .filter-foot) {
-    grid-column: 2;
+  /* A column of its own beside the controls: what it says cannot move them. */
+  .filter-said {
+    grid-area: 2 / 2 / -1 / auto;
+    min-height: 0;
+  }
+
+  /* The links stay at the bottom, whatever is said over them. */
+  .filter--open .filter-status {
+    min-height: 0;
+  }
+
+  .filter-foot {
+    margin-top: auto;
   }
 
   .filter-row {
     grid-template-columns: 1fr;
-  }
-
-  /* The last row takes what is left: the two links stay on one line at its top. */
-  .filter-foot {
-    align-self: start;
   }
 
   /* What the head and the tabs leave: the rose shrinks, with wedges still a finger wide. */
@@ -519,6 +548,15 @@
 }
 
 @media (--smallest) and (--tall) and (--very-short) {
+  /* No room to keep three lines: the sheet keeps one height instead, and the body gives them up. */
+  .filter.filter--open {
+    height: calc(100dvh - var(--ubac-under-compass));
+  }
+
+  .filter-said {
+    margin-top: auto;
+  }
+
   .filter--open .filter-status {
     min-height: 1.3em;
     font-size: 13px;

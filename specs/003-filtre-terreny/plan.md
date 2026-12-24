@@ -26,8 +26,9 @@ i les zones planes (#174).
    píxels amb els de la CPU a 30, 35, 40 i 45° (FR-002).
 3. **Orientació.** Surt del gradient de la mateixa finestra de Horn que el pendent, cap avall. Per sota
    de 5° no hi ha orientació.
-4. **Veïns.** No es baixen: es fan servir els que hi ha a la memòria, i la tessel·la es torna a pintar
-   quan n'arriba un. Sense això la vora d'1 px és equivocada, i amb el filtre pla no es marca (#174). Cada tessel·la es pinta només a z13, a
+4. **Veïns.** No es baixen els de fora de la vista: es fan servir els que hi ha a la memòria, i la
+   tessel·la es torna a pintar quan n'arriba un. Els que són a la vista s'esperen, perquè ja es llegeixen
+   per pintar-los, i així no es veu cap costura entre tessel·les. Sense això la vora d'1 px és equivocada, i amb un màxim de pendent no es marca (#174). Cada tessel·la es pinta només a z13, a
    1024 px, i el mapa l'estira fins a zoom 17 (#264): el zoom no demana cap pintada nova. La vora és
    d'un píxel pintat, és a dir d'una amplada fixa sobre el terreny (uns 0,5 px de pantalla a zoom 13 i
    8 a zoom 17). En un mòbil girat i estret (720 x 500 o menys) no hi ha lloc per als dos panells.

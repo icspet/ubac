@@ -176,6 +176,27 @@ describe('createFilterLayer', () => {
     expect(t.url()).toBe(settled)
   })
 
+  it('waits for a neighbour in view, so that the edge between them is painted at once', async () => {
+    const t = setup()
+    const east = { ...TILE, x: TILE.x + 1 }
+    t.cover([TILE, east])
+    await t.ask()
+    expect(t.data.getDem).toHaveBeenCalledWith(east, expect.anything())
+    expect(painted(t.requests)[0]?.sides.map(Boolean)).toEqual([false, false, false, true])
+  })
+
+  it('paints without a neighbour in view that cannot be read', async () => {
+    const t = setup()
+    const east = { ...TILE, x: TILE.x + 1 }
+    t.cover([TILE, east])
+    vi.mocked(t.data.getDem).mockImplementation(async (tile) => {
+      if (tile.x !== TILE.x) throw new Error('offline')
+      return dem()
+    })
+    await t.ask()
+    expect(painted(t.requests)[0]?.sides.map(Boolean)).toEqual([false, false, false, false])
+  })
+
   it('repaints on a filter change from the same elevation', async () => {
     const t = setup()
     await t.ask()

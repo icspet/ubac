@@ -70,7 +70,7 @@ Un snowboarder mira la sortida d'una vall, tria la vista «Filter», prem «Flat
 
 1. **Given** el panell del filtre, **When** premo «Flat», **Then** el pendent passa a menys de 5°, sense mínim i sense orientacions, l'altitud no canvia, i es marca el terreny per sota de 5° amb el blau del filtre.
 2. **Given** «Flat» premut, **When** el torno a prémer, **Then** el pendent torna al rang inicial (30–45°). El botó surt premut sempre que el filtre és aquest rang, també quan s'hi arriba amb els passos o amb un enllaç, i no es mou en prémer'l.
-3. **Given** un filtre que només marca terreny pla (màxim de 5° o menys), **Then** es veu el text «Flat ground can lie below slopes that avalanche.», amb el panell obert i plegat i a totes les mides de pantalla, mai darrere la «i».
+3. **Given** un filtre que només marca terreny pla (màxim de 5° o menys), **Then** es veu el text «Flat ground can lie below slopes that avalanche.», amb el panell obert i plegat i a totes les mides de pantalla, mai darrere la «i», i un lector de pantalla l'anuncia un cop quan apareix.
 4. **Given** un lloc sense dades, **Then** no es marca com a pla i la interfície diu que no hi ha dades.
 
 ---
@@ -83,7 +83,8 @@ Un snowboarder mira la sortida d'una vall, tria la vista «Filter», prem «Flat
 - **Altres vistes**: el filtre no es pinta mai sobre el pendent, l'altitud ni els colors de perill (una xifra de pendent al costat del nivell de perill es llegiria com una sola previsió, spec 007, FR-001). El que s'havia triat es guarda.
 - **Sostre del pendent**: si el rang arriba al màxim del control, inclou tot el que és més dret. Una paret de 60° no pot desaparèixer del filtre «45° o més».
 - **Llacs**: surten com a plans. A l'hivern poden estar glaçats o no, i les dades no ho saben. Amb el filtre pla, la «i» diu «Lakes show as flat ground, frozen or not.»
-- **Vora sense veí**: on falta el relleu del costat, la finestra de Horn repeteix el píxel de la vora i el pendent surt a la meitat. Amb el filtre pla, aquesta vora d'un píxel no es marca.
+- **Vora sense veí**: on falta el relleu del costat, la finestra de Horn repeteix el píxel de la vora i el pendent surt a la meitat. Si el filtre té un màxim de pendent, aquesta vora d'un píxel no es marca, perquè un terreny dret no passi per un de més suau.
+- **Pla amb orientació**: el terreny per sota de 5° no té orientació, i no pot coincidir res. La interfície ho diu amb «Flat ground has no aspect».
 - **Glaceres**: un pla de glacera pot tenir esquerdes. No es pinta res que ho desmenteixi; les esquerdes són a #146.
 - **Tessel·la que falla**: es diu, i no es confon amb terreny que no compleix el filtre.
 - **Fora dels Pirineus i els Alps**: «No slope data here yet», com la capa de pendent.

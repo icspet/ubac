@@ -1,6 +1,12 @@
 import { ASPECTS, type Aspect } from '../bulletin/read'
 import { SLOPE_BASE_ZOOM } from './class-source'
-import { aspectSector, DEFAULT_TERRAIN_FILTER, FLAT_SLOPE, type TerrainFilter } from './filter'
+import {
+  aspectSector,
+  DEFAULT_TERRAIN_FILTER,
+  FLAT_SLOPE,
+  isFlatOnly,
+  type TerrainFilter,
+} from './filter'
 
 /** Below this zoom the filter is not painted (spec 003, decision 4). */
 export const FILTER_MIN_ZOOM = SLOPE_BASE_ZOOM
@@ -65,8 +71,8 @@ export function toggleSector(filter: TerrainFilter, sector: Aspect): TerrainFilt
 }
 
 /**
- * Whether the filter is the "Flat" preset. It has no aspects: flat ground has no reliable one, and
- * any chosen would hide most of it.
+ * Whether the filter is the "Flat" preset. It has no aspects: ground under `FLAT_SLOPE` has none, so
+ * with one chosen nothing could match.
  */
 export function isFlatPreset(filter: TerrainFilter): boolean {
   const { sectors, slopeMin, slopeMax } = filter
@@ -122,8 +128,15 @@ export interface FilterView {
   notLoaded?: boolean
 }
 
-/** What the panel says about the view. Nothing without counts: no state is made up. */
-export function filterStatus(view: FilterView, zoomedOut: boolean): string[] {
+/**
+ * What the panel says about the view. Nothing without counts: no state is made up. With the filter,
+ * a search that cannot match is told from one that found nothing.
+ */
+export function filterStatus(
+  view: FilterView,
+  zoomedOut: boolean,
+  filter?: TerrainFilter,
+): string[] {
   const { tiles, distant, unavailable } = view
   if (unavailable) {
     return [
@@ -145,7 +158,12 @@ export function filterStatus(view: FilterView, zoomedOut: boolean): string[] {
   // With a tile that failed, what matches there is not known.
   if (failed === 0 && matched === 0 && unmatched > 0) {
     // Ground that is not painted may match: nothing is said of it.
-    said.push(`Nothing ${distant ? 'nearby' : 'in view'} matches this filter`)
+    const never = filter !== undefined && isFlatOnly(filter) && filter.sectors.length > 0
+    said.push(
+      never
+        ? 'Flat ground has no aspect'
+        : `Nothing ${distant ? 'nearby' : 'in view'} matches this filter`,
+    )
   }
   if (distant) said.push('Distant ground is not filtered')
   return said
