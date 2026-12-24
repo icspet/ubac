@@ -1,16 +1,16 @@
 # Feature Specification: Perill oficial al punt
 
 **Created**: 2026-12-24
-**Status**: Esborrany. L'Alex vol el bloc (2026-12-24). El canvi de norma de sota espera la seva aprovació, i no es construeix res abans.
-**Input**: Petició de l'Alex: «perill al punt si que ho vull», sense el text complet del butlletí
+**Status**: Aprovat per l'Alex el 2026-12-24, amb el canvi de norma. Els marges de «Decisions per confirmar» són una proposta.
+**Input**: Petició de l'Alex: «perill al punt si que ho vull», sense el text complet del butlletí. Targeta #281
 
 ## Context
 
 La fitxa d'una zona diu el perill per altitud i els problemes amb les orientacions. Qui mira una pala ha de buscar pel seu compte quina fila li toca. La targeta del punt ja en sap l'alçada i l'orientació: pot triar la fila i ensenyar-la.
 
-## Canvi de norma que cal aprovar
+## Canvi de norma aprovat
 
-La spec 007 diu avui, a la FR-001, que els graus i els problemes no s'interpreten ni es barregen amb el pendent. I a la FR-007, que amb una altra vista activa no es demana cap butlletí. Proposta:
+La spec 007 deia, a la FR-001, que els graus i els problemes no s'interpreten ni es barregen amb el pendent. I a la FR-007, que amb una altra vista activa no es demana cap butlletí. L'Alex va aprovar el 2026-12-24 aquest canvi:
 
 > **FR-001**: Els graus, els problemes i les orientacions MUST ser els que publica el servei. L'app MAY triar quines files publicades corresponen a l'alçada i l'orientació d'un punt (spec 014), i MUST NOT calcular cap grau propi ni fer servir els graus de pendent per pujar-lo o baixar-lo.
 >
@@ -70,6 +70,4 @@ El text complet del servei, la traducció, pintar el mapa per altitud o orientac
 
 ## Decisions per confirmar
 
-1. El canvi de les FR-001 i FR-007 de la spec 007, tal com surt a dalt.
-2. El perill surt a la targeta en totes les vistes, i no només en obrir un detall.
-3. Els marges de 100 m i 10 graus, que són una proposta de prudència i no una norma de cap servei.
+1. Els marges de 100 m i 10 graus, que són una proposta de prudència i no una norma de cap servei.
