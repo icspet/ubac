@@ -474,7 +474,7 @@
   .app:has(.track-panel) .filter--folded .filter-link {
     grid-area: 1 / 2;
     width: auto;
-    padding-right: 12px;
+    padding-right: 8px;
   }
 
   .app:has(.track-panel) .filter--folded .filter-status {
@@ -523,6 +523,7 @@
   .app:has(.track-panel) .filter.filter--folded {
     right: var(--ubac-edge-right);
     width: var(--ubac-low-panel-width);
+    column-gap: 0;
   }
 
   /* Two lines beside the link, or the filter reaches the zone switcher. */
