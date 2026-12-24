@@ -166,7 +166,7 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn, filtered }: Pr
     reframe.current()
   }, [open])
   // The charts just opened come into view, once: they are empty until the terrain is read.
-  const charted = profile.profile !== null || profile.broken
+  const charted = profile.broken || (profile.profile?.columns.length ?? 0) > 0
   useEffect(() => {
     if (!open || !charted || !unseen.current) return
     unseen.current = false
