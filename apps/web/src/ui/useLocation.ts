@@ -29,6 +29,26 @@ const onScreen = (map: MapLibreMap, { lng, lat }: Position) => {
   return x >= 0 && x <= clientWidth && y >= 0 && y <= clientHeight
 }
 
+/** How far from the middle of the screen the dot can be drawn after the camera goes there. */
+const DOT_REACH = 50
+
+/**
+ * A legend that reaches the middle of a small screen would cover the dot: the camera then aims
+ * between the compass and the legend. It depends on the screen only, never on the position.
+ */
+const clearOfLegend = (map: MapLibreMap): [number, number] => {
+  const { width, height } = map.getContainer().getBoundingClientRect()
+  const legend = document.querySelector('.legend')?.getBoundingClientRect()
+  const covers =
+    legend &&
+    legend.left < width / 2 &&
+    legend.right > width / 2 &&
+    legend.top < height / 2 + DOT_REACH
+  if (!covers) return [0, 0]
+  const top = document.querySelector('.compass')?.getBoundingClientRect().bottom ?? 0
+  return [0, (top + legend.top) / 2 - height / 2]
+}
+
 /**
  * "Where I am": one reading for each press, nothing before it. The position lives in this hook and
  * in the map's memory only. It is never stored, logged or sent (spec 010, FR-003).
@@ -87,11 +107,9 @@ export function useLocation(map: MapLibreMap | null) {
         const at = { lng: coords.longitude, lat: coords.latitude, accuracy: coords.accuracy }
         dot.current = { at, remove: showLocation(map, at) }
         setShown(true)
-        moveCamera(map, {
-          ...locationCamera(at),
-          pitch: map.getPitch(),
-          duration: motionQuery().matches ? 0 : FLIGHT_MS,
-        })
+        const duration = motionQuery().matches ? 0 : FLIGHT_MS
+        const target = { ...locationCamera(at), pitch: map.getPitch(), duration }
+        moveCamera(map, target, clearOfLegend(map))
       },
       (error) => end(FAILURES[error.code] ?? 'unavailable'),
       READ,

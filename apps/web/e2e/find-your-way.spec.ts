@@ -1,3 +1,4 @@
+import { mockBulletin } from './bulletin-mock'
 import { isMissingArchive, realErrors } from './known-errors'
 import { pickView } from './map-views'
 import { ANETO_VIEW, mockDem, mockMapterhorn } from './mapterhorn-mock'
@@ -52,23 +53,28 @@ const answer = (page: Page, code: 1 | 2 | 3 | 'none') =>
     }
   }, code)
 
-/** The dot is drawn on the exact point, inside the screen and with nothing over it. */
-async function dotInView(page: Page) {
+/**
+ * The dot is drawn on the exact point, inside the screen and with nothing over it. On a tilted
+ * relief a ridge can stand in front of it, and MapLibre then answers no query there: `behindRidges`
+ * asks only for the place on screen and the layer.
+ */
+async function dotInView(page: Page, position = EXACT, behindRidges = false) {
   await rest(page)
   await expect
     .poll(() =>
       page.evaluate(
-        ([lng, lat]) => {
+        ([lng, lat, behindRidges]) => {
           const map = window.__ubacMap
           if (!map) return 'no map'
-          const at = map.project([lng as number, lat as number])
+          const at = map.project([lng, lat])
           const box = map.getCanvas().getBoundingClientRect()
           const over = document.elementFromPoint(box.x + at.x, box.y + at.y)
           if (over !== map.getCanvas()) return `under ${over?.className ?? 'nothing'}`
+          if (behindRidges) return map.getLayer('ubac-location-dot') ? 'seen' : 'not drawn'
           const drawn = map.queryRenderedFeatures(at, { layers: ['ubac-location-dot'] })
           return drawn.length > 0 ? 'seen' : 'not drawn'
         },
-        [EXACT.longitude, EXACT.latitude],
+        [position.longitude, position.latitude, behindRidges] as const,
       ),
     )
     .toBe('seen')
@@ -322,6 +328,19 @@ test.describe('where I am', () => {
     await dotInView(page)
   })
 
+  test('keeps the dot clear of a legend that fills the middle of a small phone', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 568 })
+    // The corner of its cell furthest down the screen.
+    const low = { latitude: 42.6351, longitude: 0.657, accuracy: 25 }
+    await allow(page, low)
+    await open(page, '/?view=slope')
+    await expect(page.locator('.legend')).toBeVisible()
+    await locate(page).click()
+    await dotInView(page, low)
+  })
+
   test('the exact position goes nowhere', async ({ page }) => {
     const sent: string[] = []
     page.context().on('request', (request) => {
@@ -376,7 +395,9 @@ test.describe('where I am', () => {
     await allow(page)
     await open(page, '/#8/46/10/0/60')
     await locate(page).click()
-    await dotInView(page)
+    await expect.poll(async () => (await camera(page)).zoom).toBeGreaterThan(11)
+    expect((await camera(page)).pitch).toBeCloseTo(60, 1)
+    await dotInView(page, EXACT, true)
   })
 })
 
@@ -419,6 +440,7 @@ for (const size of SIZES) {
   test(`fits the screen at ${size.width}x${size.height}`, async ({ page, isMobile }) => {
     test.skip(isMobile !== size.width < 900, 'one project per size')
     await page.setViewportSize(size)
+    await mockBulletin(page)
     await allow(page)
     await open(page)
     const chrome = [
@@ -441,9 +463,6 @@ for (const size of SIZES) {
     await locate(page).click()
     await dotInView(page)
     expect(await places()).toEqual(before)
-    await page.screenshot({
-      path: test.info().outputPath(`dot-${size.width}x${size.height}.png`),
-    })
     await tilt(page).click()
     expect(await places()).toEqual(before)
 
@@ -456,15 +475,20 @@ for (const size of SIZES) {
       await page.locator('.search__back').click()
     }
 
+    // Each legend, which has its own height.
+    const views = size.height <= 500 ? (['Slope', 'Avalanche'] as const) : (['Slope'] as const)
+    for (const view of views) {
+      await pickView(page, view)
+      await expect(page.locator('.legend')).toBeVisible()
+      await clear(page, chrome)
+    }
+
     // The filter, open and then folded.
     await pickView(page, 'Filter')
     // Where the open panel puts the compass away, the buttons go with it.
     const away = size.height <= 500 || (size.width <= 720 && size.height <= 700)
     if (away) await expect(tilt(page)).toBeHidden()
     else await clear(page, chrome)
-    await page.screenshot({
-      path: test.info().outputPath(`filter-${size.width}x${size.height}.png`),
-    })
     await page.getByRole('button', { name: 'Close filter panel' }).click()
     await clear(page, chrome)
 
@@ -479,9 +503,6 @@ for (const size of SIZES) {
     })
     await expect(page.getByRole('region', { name: 'Open track' })).toBeVisible()
     await clear(page, chrome)
-    await page.screenshot({
-      path: test.info().outputPath(`line-${size.width}x${size.height}.png`),
-    })
   })
 
   test(`its message covers no button at ${size.width}x${size.height}`, async ({
@@ -507,8 +528,5 @@ for (const size of SIZES) {
         b.y + b.height <= a.y
       expect(apart, JSON.stringify([a, b])).toBe(true)
     }
-    await page.screenshot({
-      path: test.info().outputPath(`message-${size.width}x${size.height}.png`),
-    })
   })
 }

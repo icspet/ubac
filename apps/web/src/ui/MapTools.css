@@ -117,10 +117,12 @@
   }
 }
 
-@media (--phone-low) {
+/* A phone held sideways: the legends reach the compass row, so the top row, beside the search. */
+@media (--sideways) {
   .map-tools {
+    top: var(--ubac-edge-top);
     left: auto;
-    right: calc(50% + var(--ubac-touch) / 2 + 8px);
+    right: calc(var(--ubac-edge-right) + var(--ubac-touch) + 8px);
   }
 
   .map-tools__status {
