@@ -221,19 +221,25 @@
   flex: none;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 4px;
 }
 
-/* Both words share one cell, so the button is as wide as the longer one and nothing moves. */
+/* No padding on the left: held sideways, the row has no width to spare. */
 .filter .copy-link {
-  display: grid;
-  justify-items: end;
-  align-content: center;
+  flex: none;
   margin-right: -10px;
+  padding-left: 0;
   white-space: nowrap;
 }
 
-.copy-link span {
+/* Both words share one cell, so the button is as wide as the longer one and nothing moves. */
+.copy-link__words {
+  display: grid;
+  /* Beside the icon, not centred in the room of the longer word. */
+  text-align: left;
+}
+
+.copy-link__words span {
   grid-area: 1 / 1;
 }
 

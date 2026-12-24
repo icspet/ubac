@@ -1,5 +1,6 @@
 import { shareLink, type TerrainFilter } from '@ubac/map-engine'
 import { useEffect, useState } from 'react'
+import { Icon } from './Icon'
 
 const COPIED = 'Link copied'
 /** How long the button says it has copied. */
@@ -33,8 +34,11 @@ export function CopyLink({ filter }: { filter: TerrainFilter }) {
   return (
     <>
       <button type="button" className="filter-text copy-link" onClick={copy}>
-        <span style={{ visibility: copied ? 'hidden' : 'visible' }}>Copy link</span>
-        <span style={{ visibility: copied ? 'visible' : 'hidden' }}>{COPIED}</span>
+        <Icon name="link" />
+        <span className="copy-link__words">
+          <span style={{ visibility: copied ? 'hidden' : 'visible' }}>Copy link</span>
+          <span style={{ visibility: copied ? 'visible' : 'hidden' }}>{COPIED}</span>
+        </span>
       </button>
       <span className="visually-hidden" role="status">
         {copied ? COPIED : ''}

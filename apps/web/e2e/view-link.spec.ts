@@ -181,8 +181,13 @@ for (const size of [
   { width: 320, height: 568 },
   { width: 844, height: 390 },
 ]) {
-  test(`fits the copy button at ${size.width}x${size.height}`, async ({ page, isMobile }) => {
+  test(`fits the copy button at ${size.width}x${size.height}`, async ({
+    page,
+    context,
+    isMobile,
+  }) => {
     test.skip(!isMobile, 'phone sizes')
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
     await page.setViewportSize(size)
     await open(page, LINK)
     await unfold(page)
@@ -197,6 +202,25 @@ for (const size of [
     // One row, beside the bulletins.
     expect(a.x).toBeGreaterThanOrEqual(b.x + b.width)
     expect(a.y).toBe(b.y)
+    // Within the panel, with its icon, and the same once it says it has copied.
+    const outer = await panel(page).boundingBox()
+    if (!outer) throw new Error('no panel')
+    expect(a.x + a.width).toBeLessThanOrEqual(outer.x + outer.width)
+    await expect(button.locator('svg[data-icon="link"]')).toBeVisible()
+    const parts = async () => [
+      await panel(page).boundingBox(),
+      await link.boundingBox(),
+      await button.boundingBox(),
+      await button.locator('svg').boundingBox(),
+    ]
+    const before = await parts()
+    await button.click()
+    await expect(panel(page).getByRole('button', { name: 'Link copied' })).toBeVisible()
+    expect(await parts()).toEqual(before)
+    await page.screenshot({
+      path: test.info().outputPath(`copied-${size.width}x${size.height}.png`),
+    })
+    await expect(panel(page).getByRole('button', { name: 'Copy link' })).toBeVisible()
     await page.screenshot({
       path: test.info().outputPath(`copy-${size.width}x${size.height}.png`),
     })
