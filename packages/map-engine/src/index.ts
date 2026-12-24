@@ -24,7 +24,8 @@ export {
   type SourceInfo,
   type ViewSource,
 } from './coverage'
-export { setViewCredit } from './credit'
+export { setCredit, setViewCredit } from './credit'
+export * from './forecast'
 export * from './geocode'
 export { isMissingLabelArchive, PEAK_LAYERS } from './labels/label-layers'
 export { addPeakIcon } from './labels/peak-icon'

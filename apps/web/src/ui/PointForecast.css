@@ -1,0 +1,171 @@
+/*
+ * One fixed size from the start, loading or not, so that the answer moves neither the figures nor
+ * the close button (spec 012, FR-009).
+ */
+.forecast {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex: none;
+  width: 248px;
+  min-width: 100%;
+  /* Three lines of 16, 18 and 16 px, the room over them and the divider. */
+  height: calc(51px + var(--readout-pad));
+  margin-top: var(--readout-gap);
+  padding-top: var(--readout-pad);
+  border-top: var(--ubac-hairline);
+}
+
+/* Beside the coordinates on a low screen. */
+@media (--low) {
+  .forecast {
+    gap: 4px;
+    width: 240px;
+    min-width: 240px;
+  }
+}
+
+.forecast__text {
+  display: flex;
+  flex-direction: column;
+  white-space: nowrap;
+}
+
+/* Tight lines, so that the card stays under the top row on the smallest phone. */
+.forecast__label,
+.forecast__note {
+  color: var(--ubac-grafit-300);
+  font: var(--ubac-type-label);
+  line-height: 16px;
+}
+
+.forecast__value {
+  font: var(--ubac-type-figure);
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+}
+
+.forecast__value--words {
+  font: var(--ubac-type-text);
+  line-height: 18px;
+}
+
+/* Only there to hold the focus: the button and its details lay out as children of the line. */
+.forecast__more {
+  display: contents;
+}
+
+.forecast .info__button {
+  margin: 0;
+}
+
+/* The details open above the other layers of the map. */
+.readout:has(.forecast .info__button[aria-expanded="true"]) {
+  z-index: 4;
+}
+
+/* Placed by placeDetail.ts, from the card's corner. */
+.forecast .info__panel {
+  bottom: auto;
+  box-sizing: border-box;
+  width: min(288px, calc(100vw - 16px));
+  overflow-y: auto;
+}
+
+.forecast__table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: right;
+}
+
+.forecast__table th {
+  color: var(--ubac-grafit-300);
+  font: var(--ubac-type-label);
+}
+
+.forecast__table th[scope="row"] {
+  text-align: left;
+}
+
+.forecast__table tbody th {
+  vertical-align: baseline;
+}
+
+.forecast__table th,
+.forecast__table td {
+  padding: 2px 0 2px 8px;
+  vertical-align: top;
+}
+
+.forecast__table th:first-child {
+  padding-left: 0;
+}
+
+.forecast__table td {
+  font: var(--ubac-type-figure);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.forecast__table small {
+  color: var(--ubac-grafit-300);
+  font: var(--ubac-type-label);
+}
+
+.forecast__table small {
+  display: block;
+}
+
+.forecast__facts {
+  margin: 8px 0;
+  padding-top: 6px;
+  border-top: var(--ubac-hairline);
+}
+
+.forecast__facts div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.forecast__facts dt {
+  color: var(--ubac-grafit-300);
+  font: var(--ubac-type-label);
+}
+
+.forecast__facts dd {
+  margin: 0;
+  font: var(--ubac-type-figure-small);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* Wider where the screen is low, so that the text is not so tall. */
+@media (--low) {
+  .forecast .info__panel {
+    width: min(var(--ubac-panel-width), calc(100vw - 16px));
+  }
+}
+
+.forecast__none {
+  color: var(--ubac-grafit-300);
+  font: var(--ubac-type-label);
+}
+
+.forecast__small {
+  color: var(--ubac-grafit-300);
+  font: var(--ubac-type-note);
+}
+
+.forecast__small a {
+  color: var(--ubac-neu);
+  text-underline-offset: 3px;
+}
+
+.forecast__small a:focus-visible {
+  outline: var(--ubac-focus-ring);
+  outline-offset: var(--ubac-focus-offset);
+}

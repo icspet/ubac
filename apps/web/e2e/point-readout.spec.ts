@@ -566,14 +566,15 @@ test.describe('a marked point', { tag: '@light-map' }, () => {
       expect(zoom).toBeCloseTo(12, 1)
       await page.screenshot({ path: test.info().outputPath(`link-${size.width}.png`) })
       const at = await drawn(page)
+      // The map's credit lies over part of the card, and on the smallest phone over the point, until
+      // it folds by itself.
+      await expect(page.locator('.maplibregl-ctrl-attrib')).not.toHaveClass(/compact-show/)
       // Nothing lies over the point.
       const over = await page.evaluate(
         ({ x, y }) => document.elementFromPoint(x, y)?.outerHTML.slice(0, 120),
         at,
       )
       expect(over).toMatch(/^<canvas/)
-      // The map's credit lies over part of the card on a small screen until it folds by itself.
-      await expect(page.locator('.maplibregl-ctrl-attrib')).not.toHaveClass(/compact-show/)
       await expectCardClearOf(card(page), at)
       const box = await card(page).boundingBox()
       if (!box) throw new Error('card has no box')

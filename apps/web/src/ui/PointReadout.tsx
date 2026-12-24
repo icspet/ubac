@@ -15,6 +15,8 @@ import type { Map as MapLibreMap, MapMouseEvent } from 'maplibre-gl'
 import { useEffect, useRef, useState } from 'react'
 import { CopyButton } from './CopyButton'
 import { Icon } from './Icon'
+import { PointForecast } from './PointForecast'
+import { EDGE } from './placeDetail'
 import { SlopeSwatch } from './SlopeSwatch'
 import { useEscape } from './useEscape'
 
@@ -41,7 +43,6 @@ interface Shown {
 const HOVER_INTERVAL_MS = 80
 /** Gap between the point and the card, so the card never covers it. */
 const GAP = 20
-const EDGE = 8
 
 // Always the z13 DEM, whatever the map zoom, so the degrees fall in the class painted there.
 const readPoint = browserPointReader()
@@ -186,7 +187,14 @@ export function PointReadout({ map, pinned, onPin }: Props) {
     }
     place()
     map.on('render', place)
+    // The card grows when its fonts arrive, and then it is no longer centred on the point.
+    const resized = new ResizeObserver(() => {
+      placed = ''
+      place()
+    })
+    if (card.current) resized.observe(card.current)
     return () => {
+      resized.disconnect()
       map.off('render', place)
     }
   }, [map, shown])
@@ -258,22 +266,33 @@ export function PointReadout({ map, pinned, onPin }: Props) {
               )}
             </div>
             {at.pinned && (
-              <div className="readout__coords">
-                <span className="readout__coordinates">{coordinates}</span>
-                <CopyButton
-                  className="readout__copy"
-                  icon="copy"
-                  label={
-                    <>
-                      Copy<span className="visually-hidden"> coordinates</span>
-                    </>
-                  }
-                  done="Copied"
-                  said="Coordinates copied"
-                  ask="Copy these coordinates"
-                  about={coordinates}
-                  text={() => coordinates}
-                />
+              <div className="readout__more">
+                {/* Without an elevation the answer would be of another height (spec 012). */}
+                {reading && (
+                  <PointForecast
+                    map={map}
+                    point={at}
+                    elevation={reading.elevation}
+                    onFocusLost={() => closeButton.current?.focus()}
+                  />
+                )}
+                <div className="readout__coords">
+                  <span className="readout__coordinates">{coordinates}</span>
+                  <CopyButton
+                    className="readout__copy"
+                    icon="copy"
+                    label={
+                      <>
+                        Copy<span className="visually-hidden"> coordinates</span>
+                      </>
+                    }
+                    done="Copied"
+                    said="Coordinates copied"
+                    ask="Copy these coordinates"
+                    about={coordinates}
+                    text={() => coordinates}
+                  />
+                </div>
               </div>
             )}
           </section>

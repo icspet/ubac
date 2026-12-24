@@ -1,4 +1,5 @@
 import { test as base } from '@playwright/test'
+import { mockForecast } from './forecast-mock'
 
 export * from '@playwright/test'
 
@@ -23,6 +24,8 @@ export const test = base.extend<{ map: MapKind }>({
         window.__ubacLightMap = true
       })
     }
+    // For every spec, so that none asks the real Open-Meteo. A later route of a spec wins.
+    await mockForecast(page)
     await use(page)
   },
 })
