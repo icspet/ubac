@@ -1,20 +1,15 @@
-import { SLOPE_BASE_ZOOM } from './class-source'
 import { type DecodedImage, neighbourTile, type TileId, tileCentreLatitude } from './core'
 import { type DemData, type OverscaleWindow, overscaledElevation } from './dem-source'
 import { metersPerPixel, slopeDegreesPadded } from './slope'
 import { decodeTerrarium } from './terrarium'
+import { READOUT_ZOOM } from './zooms'
 
 const TILE_SIZE = 512
 const MAX_LATITUDE = 85.0511
 /** Decoded images kept: a tap on a corner needs the tile and two side neighbours. */
 const CACHE_SIZE = 6
 
-/**
- * The DEM zoom the readout reads, whatever the map zoom: z13, the zoom the class tiles are built
- * at, so the degrees shown fall in the class the map paints there (SC-009). Below z13 the map
- * paints the steepest class of the pixels under each pixel, which is never lower.
- */
-export const READOUT_ZOOM = SLOPE_BASE_ZOOM
+export { READOUT_ZOOM }
 
 export interface PointReading {
   /** Metres above sea level at the DEM pixel under the point. */

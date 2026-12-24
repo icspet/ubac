@@ -43,6 +43,14 @@ export const icons = {
   filter: nodes('M4 7.5h8M18 7.5h2M4 16.5h2M12 16.5h8', circle(15, 7.5, 3) + circle(9, 16.5, 3)),
   // A slope running out onto flat ground.
   flat: solid('M3 6l7 10h11v3H3Z'),
+  // Contour lines round a summit; filled, the summit is.
+  contours: {
+    line: 'M3.5 12.5c0-5 4-8.5 9-8.5s8 3 8 7.5-3.5 8.5-9 8.5-8-2.5-8-7.5ZM8 12.2c0-2.5 2-4.2 4.5-4.2s3.8 1.5 3.8 3.7-1.8 4.3-4.5 4.3S8 14.4 8 12.2Z',
+    filled: {
+      solid: 'M8 12.2c0-2.5 2-4.2 4.5-4.2s3.8 1.5 3.8 3.7-1.8 4.3-4.5 4.3S8 14.4 8 12.2Z',
+      stroke: 'M3.5 12.5c0-5 4-8.5 9-8.5s8 3 8 7.5-3.5 8.5-9 8.5-8-2.5-8-7.5Z',
+    },
+  },
   // A pencil. Filled, the cap comes off the body, or the line between them would be lost.
   draw: {
     line: 'M4 20l1-4.5L16 4.5a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L8.5 19ZM14 6.5 17.5 10',

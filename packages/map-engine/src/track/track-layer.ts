@@ -1,6 +1,6 @@
 import { blau, grafit } from '@ubac/design-tokens'
 import type { GeoJSONSource, LayerSpecification, Map as MapLibreMap } from 'maplibre-gl'
-import { SLOPE_LAYER } from '../layers/slope-layer'
+import { firstAboveSlope } from '../layers/slope-layer'
 
 export const TRACK_SOURCE = 'ubac-track'
 export const TRACK_ENDS_SOURCE = 'ubac-track-ends'
@@ -94,9 +94,7 @@ export function trackEnds(lines: TrackLines) {
 }
 
 /** The layer the track goes under: the first one above the slope, so names stay on top. */
-export function trackBeforeId(layerIds: string[]): string | undefined {
-  return layerIds.slice(layerIds.indexOf(SLOPE_LAYER) + 1).find((id) => !id.startsWith('ubac-'))
-}
+export const trackBeforeId = firstAboveSlope
 
 async function addEndIcons(map: MapLibreMap, signal: AbortSignal): Promise<void> {
   for (const end of ['start', 'end'] as const) {

@@ -5,6 +5,8 @@ export interface TileResponse {
   expires?: string | null
   /** False: the requests waiting get it, and the next one reads again. */
   keep?: boolean
+  /** Set by the relief loader: the tile was upsampled from a coarser one. */
+  coarse?: boolean
 }
 
 export type TileLoader = (url: string, signal: AbortSignal) => Promise<TileResponse>

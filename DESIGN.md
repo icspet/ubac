@@ -121,6 +121,8 @@ panel grows upward (the avalanche legend, #247).
   ground with `blau-600` at 38 % and a `blau-900` edge over the grey relief, with no pattern
   (spec 003). Elevation bands: `altitud` tokens, blau to 2500 m and grafit
   above. Under 950 px the brand chip shows the symbol only. `apps/web/src/ui/MapViewPicker.tsx`.
+  Under the views, apart from them, the list has the "Contour lines" switch (spec 011): a knob
+  in the accent colour when on. It goes with any view.
 - Brand chip (top left), view switcher (segmented control, bottom centre), MapLibre controls
   restyled to the glass surface. See `apps/web/src/ui/`.
 - Compass: a round 48 px glass button, top centre. The N, E, S and W letters stay still and only

@@ -1,6 +1,13 @@
 import { DEFAULT_TERRAIN_FILTER } from '@ubac/map-engine'
 import { describe, expect, it } from 'vitest'
-import { loadFilter, loadMapView, saveFilter, saveMapView } from './viewState'
+import {
+  loadContours,
+  loadFilter,
+  loadMapView,
+  saveContours,
+  saveFilter,
+  saveMapView,
+} from './viewState'
 
 function memoryStore(initial: Record<string, string> = {}) {
   const data = new Map(Object.entries(initial))
@@ -101,5 +108,25 @@ describe('view and filter at opening', () => {
   it('is the default and does not throw when storage is blocked', () => {
     expect(loadFilter(throwing, '')).toBe(DEFAULT_TERRAIN_FILTER)
     expect(() => saveFilter(DEFAULT_TERRAIN_FILTER, throwing)).not.toThrow()
+  })
+})
+
+describe('contour lines', () => {
+  it('are off until they are switched on, and with a blocked store', () => {
+    const store = new Map<string, string>()
+    const storage = {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => void store.set(key, value),
+    }
+    expect(loadContours(storage)).toBe(false)
+    saveContours(true, storage)
+    expect(loadContours(storage)).toBe(true)
+    saveContours(false, storage)
+    expect(loadContours(storage)).toBe(false)
+    const blocked = () => {
+      throw new Error('blocked')
+    }
+    expect(loadContours({ getItem: blocked })).toBe(false)
+    expect(() => saveContours(true, { setItem: blocked })).not.toThrow()
   })
 })

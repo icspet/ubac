@@ -1,13 +1,12 @@
 import { EtagMismatch, findTile, PMTiles, zxyToTileId } from 'pmtiles'
 import type { TileId } from './core'
 import { isNotFound } from './not-found'
-import { SLOPE_PYRAMID_ZOOM } from './zooms'
+import { SLOPE_BASE_ZOOM, SLOPE_PYRAMID_ZOOM } from './zooms'
 
 /** Zoom of the tile that names a region archive, `slope-6-X-Y.pmtiles` (as Mapterhorn's). */
 export const SLOPE_REGION_ZOOM = 6
 
-/** Deepest level of the archives (slope computed on z13 DEM tiles); MapLibre overzooms above. */
-export const SLOPE_BASE_ZOOM = 13
+export { SLOPE_BASE_ZOOM }
 
 /** Where the dev and preview servers serve `UBAC_SLOPE_DIR` (vite-plugin-slope-data). */
 export const DEFAULT_SLOPE_BASE_URL = '/slope-data/'

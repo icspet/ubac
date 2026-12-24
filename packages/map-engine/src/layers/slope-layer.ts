@@ -30,3 +30,8 @@ export function slopeLayer(visible = false): LayerSpecification {
     paint: { 'raster-resampling': 'nearest', 'raster-fade-duration': 0 },
   }
 }
+
+/** The first layer above the slope that is not one of the app's own: a line or a name of the map. */
+export function firstAboveSlope(layerIds: string[]): string | undefined {
+  return layerIds.slice(layerIds.indexOf(SLOPE_LAYER) + 1).find((id) => !id.startsWith('ubac-'))
+}
