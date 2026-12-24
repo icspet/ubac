@@ -20,9 +20,22 @@ export interface BulletinMock {
 }
 
 export async function mockBulletin(page: Page, { files = {}, now = NOW }: BulletinMock = {}) {
-  const asked: string[] = []
   await page.clock.setFixedTime(new Date(now))
   await mockDem(page)
+  return mockBulletinFiles(page, files)
+}
+
+/**
+ * The files alone, with no clock of its own. A day that was not recorded is a 404, unless `quiet`:
+ * then it answers with no bulletin, so that specs about something else get no error in the console
+ * whatever the day of the run (`test.ts`).
+ */
+export async function mockBulletinFiles(
+  page: Page,
+  files: Record<string, unknown> = {},
+  { quiet = false } = {},
+) {
+  const asked: string[] = []
   await page.route('https://static.avalanche.report/**', async (route: Route) => {
     const name = new URL(route.request().url()).pathname.split('/').at(-1) ?? ''
     asked.push(name)
@@ -48,7 +61,9 @@ export async function mockBulletin(page: Page, { files = {}, now = NOW }: Bullet
         body: file(name),
       })
     } catch {
-      return route.fulfill({ status: 404, headers: CORS })
+      if (!quiet) return route.fulfill({ status: 404, headers: CORS })
+      const none = name.endsWith('.ratings.json') ? { maxDangerRatings: {} } : { bulletins: [] }
+      return route.fulfill({ headers: CORS, json: none })
     }
   })
   return asked

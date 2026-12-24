@@ -8,5 +8,8 @@ export const ROOMY = '(min-width: 721px) and (min-height: 501px)'
 /** Where the top row has no room for the full logo. */
 export const SYMBOL_ONLY = '(max-width: 949px)'
 
+/** Where a pinned point's card is docked at the bottom. */
+export const DOCKED = '(max-width: 720px) and (max-height: 799px), (max-height: 500px)'
+
 /** Asked at the time of the call: `.matches` for now, `change` to follow it. */
 export const motionQuery = () => window.matchMedia('(prefers-reduced-motion: reduce)')

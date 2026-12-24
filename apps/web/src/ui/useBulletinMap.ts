@@ -27,7 +27,7 @@ interface State {
   loading: boolean
 }
 
-const CREDIT =
+export const BULLETIN_CREDIT =
   'Avalanche bulletins: <a href="https://avalanche.report/">avalanche.report</a> and each service. ' +
   'Regions: <a href="https://gitlab.com/eaws/eaws-regions">EAWS</a>'
 
@@ -61,7 +61,7 @@ export function useBulletinMap(
         map.addSource(BULLETIN_SOURCE, {
           type: 'vector',
           url: `pmtiles://${REGIONS_URL}`,
-          attribution: CREDIT,
+          attribution: BULLETIN_CREDIT,
         })
       }
       for (const [name, image] of Object.entries(bulletinImages())) {

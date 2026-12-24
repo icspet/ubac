@@ -16,6 +16,12 @@
 @custom-media --roomy (--wide) and (--tall);
 @custom-media --symbol-only (max-width: 949px);
 
+/* Room on a pinned point's card for the problems and the link of its bulletin, and for the point. */
+@custom-media --card-room (min-width: 380px) and (min-height: 800px);
+
+/* A short screen, phones held sideways included: a pinned point's card is docked at the bottom. */
+@custom-media --docked (max-width: 720px) and (max-height: 799px), (max-height: 500px);
+
 /* The top row, narrowing. The full logo goes first (950, above). Then less room between and inside
    its buttons (1199), the verb of "Open GPX" (--under-1060, below), and the text of Draw and GPX
    where their icons say it: a narrow phone, a phone held sideways, and a narrow wide layout, whose

@@ -60,13 +60,42 @@ El text complet del servei, la traducció, pintar el mapa per altitud o orientac
 - **FR-005**: El grau de pendent i el perill MUST anar separats a la targeta, sense cap valor que els combini.
 - **FR-006**: El servei, la validesa i l'enllaç oficial MUST ser visibles.
 - **FR-007**: MUST NOT enviar-se enlloc el punt exacte: es demanen els mateixos fitxers públics de zona que ara.
-- **FR-008**: La línia MUST NOT moure els graus ni el botó de tancar en arribar, també a 390 px.
+- **FR-008**: La línia MUST NOT moure els graus ni el botó de tancar en arribar, també a 390 px. A les pantalles baixes (menys de 800 px d'alt al mòbil, o 500 o menys a qualsevol aparell) la targeta d'un punt fixat MUST anar fixada a baix, a tot l'ample, des que es fixa el punt: MUST NOT moure's quan arriben les dades, MUST quedar dins de la pantalla i MUST NOT tapar la fila de dalt. Si el contingut no hi cap, es desplaça per dins amb els graus i el botó de tancar fixos.
 
 ## Success Criteria _(mandatory)_
 
 - **SC-001**: En 20 punts de butlletins reals, de quatre serveis o més, la fila triada és la que tria una persona amb el butlletí oficial al davant.
 - **SC-002**: Una prova recorre totes les orientacions i alçades d'un butlletí gravat i comprova que el grau no surt mai per sota del publicat per a aquella franja.
 - **SC-003**: Una prova comprova que cap estat deixa la targeta sense grau i sense explicació.
+
+## Com queda (decidit en construir-ho)
+
+**Dubtes sobre el grau**. Sempre surt el més alt i la targeta ho marca amb «Highest»:
+
+- Dues files amb graus diferents i un límit a 100 m o menys del punt.
+- Dues files amb graus diferents sense cap alçada (passa a Andorra i a l’ICGC).
+- Un límit del bosc: no se situa a cap alçada, així que compten totes dues files.
+- Cap fila del període cobreix l'alçada: compten totes les files del període i les que cobreixen l'alçada en un altre.
+- El resum del dia i les files del butlletí no coincideixen: mai per sota del resum.
+- Les files no es poden llegir, no arriben o no hi són: surt el grau més alt del dia a la zona, i ho diu.
+
+**Aspectes propensos de Météo-France** (de tota la zona, sense alçada): surten tal com es publiquen, iguals per a qualsevol punt («Prone aspects, whole region: N NE E.»), amb la rosa al detall. No es marca si el punt hi és o no, perquè un punt fora no sembli millor.
+
+**Zona del punt**: es llegeix la tessel·la z10 del punt. A 100 m o menys d'una frontera compten les dues zones, la del grau més alt primer. Dues zones del mateix servei que diuen el mateix surten un sol cop. El servidor del butlletí veu quina tessel·la de 30 km es demana, com quan es mou el mapa amb la vista d'allaus. No rep el punt.
+
+**Què es veu** (FR-006, a totes les mides i sense obrir la «i»): grau (número, paraula i color), «Whole region, not this slope», fins quan val, el servei i l'enllaç oficial. Cada grau és ell mateix l'enllaç, amb la validesa i el servei a sota, en un objectiu de com a mínim 48 px. Amb dos graus (matí i tarda, o dos serveis) van un sota l'altre a tota l'amplada, i cada un porta la seva validesa, el seu «Expired», el seu «Highest» i, si el servei es repeteix, el nom de la zona. Res es talla: el text passa a la línia següent. Amb dos graus, els problemes són darrere de la «i» a totes les mides. A les pantalles altes (380 px d'ample i 800 d'alt o més) també es veuen el nom de la zona i els problemes; a les petites, els problemes i les files són darrere de la «i». La franja o el dubte surten en una línia sota el «Whole region». Si hi ha més de dos butlletins, diu quants en queden al detall.
+
+**Data d'un grau sense validesa** (Suïssa, Liechtenstein, o quan només hi ha el resum del dia, o el butlletí no dona zona horària): «Highest of Thu 24 Dec», i a partir de les 16:00 «May have expired» amb el dia i, si no hi ha butlletí, el motiu.
+
+**Butlletí caducat**: quan el d'avui ja ha acabat, es demana el de demà i es fa servir només si ja és vigent (`validFrom <= ara < validTo`); un que comença a les 00:00 no s'avança. Si no n'hi ha cap de vigent, el grau continua a la vista amb «Expired» i l'hora, i «A newer one may be out». El de demà també es mira quan el d'avui no carrega o no porta la zona. Amb la targeta oberta passa el mateix quan el butlletí s'acaba, i es torna a demanar cada 5 minuts durant la primera hora i després cada 30.
+
+**Sense alçada** (el relleu no es pot llegir): surt el grau més alt del dia, amb «Highest» i «Elevation unknown, highest shown».
+
+**«No distinct avalanche problem»** porta sempre «The danger level still applies.»
+
+**Matí i tarda amb dos serveis alhora**: la targeta diu el més alt de cada servei i el detall els dos períodes.
+
+**Targeta a baix a les pantalles baixes** (FR-008): la targeta té una sola alçada des del principi (320 px més la zona segura, 208 de costat), amb límit perquè la fila de dalt i el punt quedin a la vista. Tapa la llegenda, el canvi de zona, el crèdit plegat i el panell del traç, i mentre és oberta no s'hi pot arribar amb el dit ni amb el teclat. El filtre del terreny es plega quan es fixa un punt, i si s'obre després passa per sobre de la targeta. Si el punt quedava a sota, el mapa es mou el just per veure'l, només en fixar-lo i sense animació si es demana menys moviment. Quan hi ha contingut per sota, ho diu «More below». A les pantalles altes i a l'escriptori la targeta continua al costat del punt.
 
 ## Decisions per confirmar
 

@@ -19,7 +19,7 @@ const card = (page: Page) => page.getByRole('region', { name: 'Point readout' })
 const line = (page: Page) => card(page).locator('.forecast')
 const value = (page: Page) => card(page).locator('.forecast__value')
 const details = (page: Page) => card(page).getByRole('button', { name: 'Forecast details' })
-const panel = (page: Page) => card(page).locator('.info__panel')
+const panel = (page: Page) => line(page).locator('.info__panel')
 const retry = (page: Page) => card(page).getByRole('button', { name: 'Try again' })
 const close = (page: Page) => page.getByRole('button', { name: 'Close point readout' })
 

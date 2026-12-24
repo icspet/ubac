@@ -12,8 +12,9 @@ import {
   setCredit,
 } from '@ubac/map-engine'
 import type { Map as MapLibreMap } from 'maplibre-gl'
-import { type ReactNode, useEffect, useLayoutEffect, useRef } from 'react'
+import { useEffect } from 'react'
 import { BULLETINS_URL } from './avalancheCopy'
+import { FocusKept } from './FocusKept'
 import { Info } from './Info'
 import { placeDetail } from './placeDetail'
 import { type Forecast, useForecast } from './useForecast'
@@ -80,24 +81,6 @@ export function PointForecast({ map, point, elevation, onFocusLost }: Props) {
         </FocusKept>
       )}
     </div>
-  )
-}
-
-/** Tells when what it holds is taken away with the focus inside, as an answer too old is. */
-function FocusKept({ onLost, children }: { onLost: () => void; children: ReactNode }) {
-  const held = useRef<HTMLSpanElement>(null)
-  const lost = useRef(onLost)
-  lost.current = onLost
-  useLayoutEffect(() => {
-    const element = held.current
-    return () => {
-      if (element?.contains(document.activeElement)) lost.current()
-    }
-  }, [])
-  return (
-    <span className="forecast__more" ref={held}>
-      {children}
-    </span>
   )
 }
 

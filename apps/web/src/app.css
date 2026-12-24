@@ -16,6 +16,7 @@
 @import "./ui/Info.css";
 @import "./ui/PointReadout.css";
 @import "./ui/PointForecast.css";
+@import "./ui/PointDanger.css";
 @import "./ui/SearchBox.css";
 @import "./ui/Compass.css";
 @import "./ui/MapTools.css";

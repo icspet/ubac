@@ -13,12 +13,16 @@ import {
 import { slopeClass } from '@ubac/map-engine/slope-class'
 import type { Map as MapLibreMap, MapMouseEvent } from 'maplibre-gl'
 import { useEffect, useRef, useState } from 'react'
+import { showOverSheet } from '../map/inset'
+import { DOCKED } from '../media'
 import { CopyButton } from './CopyButton'
 import { Icon } from './Icon'
+import { PointDanger } from './PointDanger'
 import { PointForecast } from './PointForecast'
 import { EDGE } from './placeDetail'
 import { SlopeSwatch } from './SlopeSwatch'
 import { useEscape } from './useEscape'
+import { useMoreBelow } from './useMoreBelow'
 
 interface Props {
   map: MapLibreMap | null
@@ -58,6 +62,7 @@ export function PointReadout({ map, pinned, onPin }: Props) {
   // the terrain under it has loaded in detail.
   const tapped = useRef<{ x: number; y: number } | null>(null)
   const focusOnShow = useRef(false)
+  const body = useMoreBelow()
 
   // A hover preview is not a marked point.
   const marked = target?.pinned ? target : null
@@ -169,20 +174,23 @@ export function PointReadout({ map, pinned, onPin }: Props) {
     const place = () => {
       const a = anchor.current
       const c = card.current
-      if (!a || !c) return
+      const mark = a?.querySelector<HTMLElement>('.readout__mark')
+      if (!a || !c || !mark) return
+      // Docked at the bottom by the stylesheet, wherever the point is.
+      const docked = shown.target.pinned && window.matchMedia(DOCKED).matches
       const p = map.project([lng, lat])
       // The relief of a linked point arrives after its card, and moves it with no move of the map.
-      if (`${p.x},${p.y}` === placed) return
-      placed = `${p.x},${p.y}`
+      if (`${p.x},${p.y},${docked}` === placed) return
+      placed = `${p.x},${p.y},${docked}`
       const { clientWidth: w, clientHeight: h } = map.getContainer()
       const cw = c.offsetWidth
       const ch = c.offsetHeight
       const below = p.y - GAP - ch < EDGE
       const left = Math.min(Math.max(p.x - cw / 2, EDGE), Math.max(EDGE, w - cw - EDGE))
       const top = below ? p.y + GAP : p.y - GAP - ch
-      a.style.transform = `translate(${p.x}px, ${p.y}px)`
+      mark.style.transform = `translate(${p.x}px, ${p.y}px)`
       a.dataset.visible = p.x >= 0 && p.x <= w && p.y >= 0 && p.y <= h ? 'true' : 'false'
-      c.style.transform = `translate(${left - p.x}px, ${top - p.y}px)`
+      c.style.transform = docked ? '' : `translate(${left}px, ${top}px)`
       c.style.setProperty('--readout-origin', `${p.x - left}px ${below ? '0' : '100%'}`)
     }
     place()
@@ -198,6 +206,27 @@ export function PointReadout({ map, pinned, onPin }: Props) {
       map.off('render', place)
     }
   }, [map, shown])
+
+  // Once for each pinned point, and not as its data arrives: a docked card must not hide it.
+  const pinnedAt = shown?.target.pinned ? shown.target : null
+  useEffect(() => {
+    if (!map || !pinnedAt || !window.matchMedia(DOCKED).matches) return
+    const show = () => {
+      if (card.current) showOverSheet(map, pinnedAt, card.current.offsetHeight)
+    }
+    show()
+    // The relief of a linked point arrives after its card and moves it: looked at once more,
+    // unless the user has moved the map by then.
+    map.once('idle', show)
+    const leave = (e: { originalEvent?: unknown }) => {
+      if (e.originalEvent) map.off('idle', show)
+    }
+    map.on('movestart', leave)
+    return () => {
+      map.off('idle', show)
+      map.off('movestart', leave)
+    }
+  }, [map, pinnedAt])
 
   // A pinned point moves focus to the close button once its figures are there.
   useEffect(() => {
@@ -266,34 +295,49 @@ export function PointReadout({ map, pinned, onPin }: Props) {
               )}
             </div>
             {at.pinned && (
-              <div className="readout__more">
-                {/* Without an elevation the answer would be of another height (spec 012). */}
-                {reading && (
-                  <PointForecast
+              <div className="readout__body" ref={body.ref}>
+                <div className="readout__more">
+                  {/* Without an elevation the answer would be of another height (spec 012). */}
+                  {reading && (
+                    <PointForecast
+                      map={map}
+                      point={at}
+                      elevation={reading.elevation}
+                      onFocusLost={() => closeButton.current?.focus()}
+                    />
+                  )}
+                  {/* With no elevation too: the level is never dropped (spec 014, SC-003). */}
+                  <PointDanger
                     map={map}
                     point={at}
-                    elevation={reading.elevation}
+                    elevation={reading?.elevation ?? Number.NaN}
+                    aspect={reading?.aspect ?? Number.NaN}
                     onFocusLost={() => closeButton.current?.focus()}
                   />
-                )}
-                <div className="readout__coords">
-                  <span className="readout__coordinates">{coordinates}</span>
-                  <CopyButton
-                    className="readout__copy"
-                    icon="copy"
-                    label={
-                      <>
-                        Copy<span className="visually-hidden"> coordinates</span>
-                      </>
-                    }
-                    done="Copied"
-                    said="Coordinates copied"
-                    ask="Copy these coordinates"
-                    about={coordinates}
-                    text={() => coordinates}
-                  />
+                  <div className="readout__coords">
+                    <span className="readout__coordinates">{coordinates}</span>
+                    <CopyButton
+                      className="readout__copy"
+                      icon="copy"
+                      label={
+                        <>
+                          Copy<span className="visually-hidden"> coordinates</span>
+                        </>
+                      }
+                      done="Copied"
+                      said="Coordinates copied"
+                      ask="Copy these coordinates"
+                      about={coordinates}
+                      text={() => coordinates}
+                    />
+                  </div>
                 </div>
               </div>
+            )}
+            {at.pinned && body.more && (
+              <span className="readout__hint" aria-hidden="true">
+                More below
+              </span>
             )}
           </section>
         </div>
