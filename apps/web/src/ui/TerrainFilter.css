@@ -278,18 +278,6 @@
   flex: none;
   margin-right: -10px;
   padding-left: 0;
-  white-space: nowrap;
-}
-
-/* Both words share one cell, so the button is as wide as the longer one and nothing moves. */
-.copy-link__words {
-  display: grid;
-  /* Beside the icon, not centred in the room of the longer word. */
-  text-align: left;
-}
-
-.copy-link__words span {
-  grid-area: 1 / 1;
 }
 
 .filter button:focus-visible,

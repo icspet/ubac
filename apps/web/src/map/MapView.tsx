@@ -5,9 +5,11 @@ import {
   followSharpRelief,
   formatCamera,
   isMissingLabelArchive,
+  type LinkedPoint,
   MAP_MAX_PITCH,
   MAP_MIN_ZOOM,
   type MapViewId,
+  pointHash,
   type RevealMap,
   type Risc,
   readAheadRelief,
@@ -21,16 +23,25 @@ import {
   watchFailedTiles,
 } from '@ubac/map-engine'
 import { Map as MapLibreMap } from 'maplibre-gl'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { PHONE } from '../media'
 import { isHashHeld } from '../track/holdHash'
 import { loadCamera, saveCamera } from '../ui/viewState'
 import { cameraOf } from './cameraOf'
 import { clampLocationHash, openAt, removeKeepingHash } from './hash'
+import { clearOfPanels } from './inset'
 import { configureWorker } from './worker'
+
+/**
+ * The room the card of a linked point takes, above it and half its width to each side. Below, a
+ * line that a legend may still add once it knows what the view has.
+ */
+const CARD_ROOM = { top: 140, bottom: 40, left: 180, right: 180 }
 
 interface Props {
   view: MapViewId
+  /** The marked point, as it is when the map is made: a link that says no place opens on it. */
+  point: LinkedPoint | null
   onMap?: (map: MapLibreMap | null) => void
 }
 
@@ -44,7 +55,7 @@ declare global {
   }
 }
 
-export function MapView({ view, onMap }: Props) {
+export function MapView({ view, point, onMap }: Props) {
   const container = useRef<HTMLElement>(null)
   const map = useRef<MapLibreMap | null>(null)
   const viewRef = useRef(view)
@@ -52,6 +63,8 @@ export function MapView({ view, onMap }: Props) {
   const onMapRef = useRef(onMap)
   onMapRef.current = onMap
   const styleReady = useRef(false)
+  // Read on the first render, before anything has written the address.
+  const [opensOn] = useState(() => (window.location.hash ? null : point))
 
   useEffect(() => {
     if (!container.current) return
@@ -61,8 +74,9 @@ export function MapView({ view, onMap }: Props) {
       // Test builds only (the e2e server sets the flag); read once, here. Never set in production.
       slopeColours: import.meta.env.VITE_TEST_HOOKS ? window.__ubacSlopeColours : undefined,
     })
-    // An address that says no place opens where the map was left, as if it were a link there.
-    openAt(loadCamera())
+    // An address that says no place opens on its marked point, or else where the map was left,
+    // as if it were a link there.
+    openAt(opensOn ? pointHash(opensOn) : loadCamera())
     // Registered before the map so it runs before MapLibre's own hashchange listener.
     clampLocationHash()
     const onHashChange = () => clampLocationHash()
@@ -89,6 +103,11 @@ export function MapView({ view, onMap }: Props) {
       hash: true,
     })
     setViewCredit(instance)
+    // A legend may lie over the middle of a small screen, where the linked point would be.
+    if (opensOn) {
+      const offset = clearOfPanels(instance, 0, CARD_ROOM)
+      if (offset[0] || offset[1]) instance.easeTo({ center: opensOn, offset, duration: 0 })
+    }
     // Where the map rests, for the next visit: nothing until it is somewhere else than where it
     // opened, as a resize ends a move too. Not while the link must not record it: an opened line's
     // place stays off the device. After the other listeners, one of which ends the hold.
@@ -142,7 +161,7 @@ export function MapView({ view, onMap }: Props) {
       removeKeepingHash(instance)
       map.current = null
     }
-  }, [])
+  }, [opensOn])
 
   useEffect(() => {
     const instance = map.current

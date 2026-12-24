@@ -138,7 +138,7 @@ test.describe('point readout', () => {
     const readout = card(page)
     await expect(readout).toContainText('No data', { timeout: 45_000 })
     await expect(readout.locator('dd')).toHaveCount(0)
-    await expect(readout).not.toContainText(/\d/)
+    await expect(readout.locator('.readout__row')).not.toContainText(/\d/)
     await expectCardClearOf(readout, at)
   })
 
@@ -209,6 +209,26 @@ test.describe('point readout', () => {
     await page.keyboard.press('ArrowRight')
     await page.keyboard.press('Enter')
     await expect(readout).toBeVisible({ timeout: 45_000 })
+  })
+
+  test('the card of a link sits by its point once the relief has loaded', async ({ page }) => {
+    // Tilted, so that the relief moves the point on the screen after the card is made.
+    await page.goto('/?point=42.63140,0.65630#12/42.6314/0.6563/0/60')
+    await expect(card(page).locator('dd').first()).toBeVisible({ timeout: 45_000 })
+    await page.waitForFunction(() => {
+      const map = window.__ubacMap
+      return Boolean(map?.loaded() && (map.queryTerrainElevation([0.6563, 42.6314]) ?? 0) > 3250)
+    })
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const p = window.__ubacMap?.project([0.6563, 42.6314])
+          const mark = document.querySelector('.readout__mark')?.getBoundingClientRect()
+          if (!p || !mark) return Number.POSITIVE_INFINITY
+          return Math.hypot(mark.x + mark.width / 2 - p.x, mark.y + mark.height / 2 - p.y)
+        }),
+      )
+      .toBeLessThan(1)
   })
 
   test('card matches the visual baseline', async ({ page }) => {
@@ -310,7 +330,7 @@ test.describe('a marked point', { tag: '@light-map' }, () => {
   const HASH = '#12/42.6314/0.6563'
 
   const query = (page: Page) => new URL(page.url()).search
-  const coords = (page: Page) => card(page).locator('.readout__coords output')
+  const coords = (page: Page) => card(page).locator('.readout__coordinates')
   const copy = (page: Page) => card(page).getByRole('button', { name: /Cop/ })
   const close = (page: Page) => page.getByRole('button', { name: 'Close point readout' })
 
@@ -483,11 +503,16 @@ test.describe('a marked point', { tag: '@light-map' }, () => {
       await card(page).evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
       const zoom = await page.evaluate(() => window.__ubacMap?.getZoom())
       expect(zoom).toBeCloseTo(12, 1)
+      await page.screenshot({ path: test.info().outputPath(`link-${size.width}.png`) })
       const at = await drawn(page)
       // Nothing lies over the point.
-      expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.tagName, at)).toBe(
-        'CANVAS',
+      const over = await page.evaluate(
+        ({ x, y }) => document.elementFromPoint(x, y)?.outerHTML.slice(0, 120),
+        at,
       )
+      expect(over).toMatch(/^<canvas/)
+      // The map's credit lies over part of the card on a small screen until it folds by itself.
+      await expect(page.locator('.maplibregl-ctrl-attrib')).not.toHaveClass(/compact-show/)
       await expectCardClearOf(card(page), at)
       const box = await card(page).boundingBox()
       if (!box) throw new Error('card has no box')
@@ -500,13 +525,13 @@ test.describe('a marked point', { tag: '@light-map' }, () => {
         if (!b) throw new Error('no button')
         expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(48)
         // And nothing lies over the button.
-        const free = await button.evaluate((el) => {
+        const over = await button.evaluate((el) => {
           const r = el.getBoundingClientRect()
-          return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+          const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+          return el.contains(top) ? '' : (top?.outerHTML.slice(0, 120) ?? 'nothing')
         })
-        expect(free).toBe(true)
+        expect(over, `over ${await button.getAttribute('class')}`).toBe('')
       }
-      await page.screenshot({ path: test.info().outputPath(`link-${size.width}.png`) })
     })
   }
 })

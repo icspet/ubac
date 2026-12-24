@@ -1,4 +1,4 @@
-import { type MapViewId, type TerrainFilter, viewAddress } from '@ubac/map-engine'
+import { type LinkedPoint, type MapViewId, type TerrainFilter, viewAddress } from '@ubac/map-engine'
 import { useEffect, useRef } from 'react'
 
 /**
@@ -11,12 +11,12 @@ const BURST = { writes: 10, ms: 3000 }
  * Keeps the page's address saying the view, so that copying it is sharing. It adds no history
  * entry. MapLibre keeps the hash after it, and this leaves the hash as it is.
  */
-export function useAddress(view: MapViewId, filter: TerrainFilter) {
+export function useAddress(view: MapViewId, filter: TerrainFilter, point: LinkedPoint | null) {
   /** When the last writes were made, oldest first. */
   const written = useRef<number[]>([])
   useEffect(() => {
     const write = () => {
-      const next = viewAddress(window.location.href, view, filter)
+      const next = viewAddress(window.location.href, view, filter, point)
       if (next === window.location.href) return
       written.current = [...written.current, performance.now()].slice(-BURST.writes)
       window.history.replaceState(window.history.state, '', next)
@@ -36,5 +36,5 @@ export function useAddress(view: MapViewId, filter: TerrainFilter) {
       clearTimeout(timer)
       window.removeEventListener('popstate', schedule)
     }
-  }, [view, filter])
+  }, [view, filter, point])
 }

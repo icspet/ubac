@@ -1,4 +1,4 @@
-import type { MapViewId } from '@ubac/map-engine'
+import { type LinkedPoint, type MapViewId, readLinkedPoint } from '@ubac/map-engine'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { type ComponentType, useCallback, useEffect, useRef, useState } from 'react'
 import { MapView } from './map/MapView'
@@ -97,8 +97,16 @@ export function App() {
     setMapView(next)
     if (next === 'filter') filter.show()
   }
+  // A slope figure next to a danger level would read as one forecast (spec 007, FR-001).
+  // While a line is drawn a tap adds a point, not a reading.
+  const readout = shownView !== 'avalanche' && !drawing
+  // The marked point: the one the link came with, then the one pinned on the map (spec 010).
+  const [pinned, setPinned] = useState<LinkedPoint | null>(() =>
+    mapView === 'avalanche' ? null : readLinkedPoint(window.location.search),
+  )
+  const point = readout ? pinned : null
   // The picked view, not the one put aside.
-  useAddress(mapView, filter.filter)
+  useAddress(mapView, filter.filter, point)
   const filtering = shownView === 'filter'
   // Every view but these two paints the ground with colours.
   useContourLayer(map, contours, shownView !== 'relief' && !filtering)
@@ -134,10 +142,7 @@ export function App() {
 
   return (
     <main className="app" data-theme="dark">
-      <MapView view={shownView} onMap={setMap} />
-      {/* A slope figure next to a danger level would read as one forecast (spec 007, FR-001).
-          While a line is drawn a tap adds a point, not a reading. */}
-      {shownView !== 'avalanche' && !drawing && <PointReadout map={map} />}
+      <MapView view={shownView} point={point} onMap={setMap} />
       <header className="chrome chrome--top">
         <Brand />
         <MapViewPicker
@@ -161,10 +166,14 @@ export function App() {
       </header>
       <Compass map={map} />
       <MapTools map={map} />
+      {/* After the compass and the buttons by it, which its card may cover on a small screen; before
+          the panels and legends, which cover it. */}
+      {readout && <PointReadout map={map} pinned={pinned} onPin={setPinned} />}
       {filtering && (
         <TerrainFilterPanel
           state={filter}
           map={map}
+          point={point}
           view={
             filterHook ? { tiles: filterHook.tiles, distant: filterHook.distant === true } : painted
           }

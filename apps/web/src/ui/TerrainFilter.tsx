@@ -8,6 +8,7 @@ import {
   filterStatus,
   isFlatOnly,
   isFlatPreset,
+  type LinkedPoint,
   slopeText,
   stepFilter,
   type TerrainFilter,
@@ -175,6 +176,8 @@ interface Props {
   map: MapLibreMap | null
   /** From the painted layer. Empty: the view is not counted, and nothing is said of it. */
   view: FilterView
+  /** The marked point, which a copied link carries. */
+  point: LinkedPoint | null
   /** A line is on the map. */
   line: boolean
 }
@@ -194,7 +197,7 @@ function publishHeight(element: HTMLElement | null) {
 }
 
 /** The open panel, or what is left of it folded: always with the note and the bulletins. */
-export function TerrainFilterPanel({ state, map, view, line }: Props) {
+export function TerrainFilterPanel({ state, map, view, point, line }: Props) {
   const { filter, open, setFilter } = state
   const zoomedOut = useZoomedOut(map)
   // Only the open panel names it: with no filter, nothing is read.
@@ -375,7 +378,7 @@ export function TerrainFilterPanel({ state, map, view, line }: Props) {
         <FlatWarning on={warns} room />
         <div className="filter-foot">
           {bulletins}
-          <CopyLink filter={filter} />
+          <CopyLink filter={filter} point={point} />
         </div>
       </div>
     </section>

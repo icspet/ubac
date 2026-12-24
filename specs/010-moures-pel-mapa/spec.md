@@ -73,7 +73,7 @@ Un esquiador toca una pala, copia l'enllaç o les coordenades i les envia al com
 - **Posició vella**: el punt és d'un moment concret. Si em moc, no em segueix.
 - **Precisió dolenta**: amb un cercle de quilòmetres, el mapa no s'acosta com si sabés on soc.
 - **Fora de la zona amb dades**: el punt surt igual.
-- **Enllaç amb punt i sense hash**: el mapa s'obre pla, a zoom 12, sobre el punt. Si una llegenda el taparia, la càmera apunta al costat.
+- **Enllaç amb punt i sense hash**: el mapa s'obre pla, a zoom 12, sobre el punt. Si una llegenda el taparia o la targeta no hi cabria a sobre, la càmera apunta al costat, tan poc com cal.
 - **Enllaç amb punt i hash**: el hash mana. Si el punt queda fora de la pantalla, la targeta surt en moure el mapa cap a ell.
 - **Punt d'un enllaç i relleu**: el punt és exacte i no es mou quan carrega el relleu. Un punt tocat sí que es torna a resoldre, i l'adreça el segueix.
 
@@ -94,7 +94,9 @@ Un esquiador toca una pala, copia l'enllaç o les coordenades i les envia al com
 **Límits**:
 
 - Un punt fixat a prop d'on ets, o sobre una línia GPX oberta, va a l'adreça perquè l'has tocat: l'adreça, l'historial del navegador i l'enllaç copiat en diran el lloc amb detall de metres. FR-003 parla de la posició llegida del dispositiu, que continua sense escriure's enlloc.
-- La targeta queda per sota de les llegendes i els panells: un punt tocat a la seva vora pot quedar mig tapat, com abans.
+- La targeta passa per davant de la brúixola i dels botons «3D» i «on soc», que tornen en tancar-la. Queda per sota de la fila de dalt, les llegendes i els panells: un punt tocat a la seva vora pot quedar mig tapat, com abans, i ara la targeta és més alta.
+- En obrir un enllaç en un telèfon petit o de costat, els crèdits del mapa poden tapar part de la targeta fins que es pleguen sols (5 s) o es toca el mapa.
+- Per sota de 390 px d'ample, les xifres de la targeta passen a dues línies.
 - L'arrodoniment de FR-004 només val per al moviment del botó. Si després t'acostes al punt, l'adreça, l'enllaç copiat i la càmera desada diuen aquell centre amb detall de metres: l'enllaç comparteix aquell lloc, com amb qualsevol altre.
 - «No s'envia enlloc» val per a Ubac. El navegador o el sistema poden consultar el seu propi servei d'ubicació per trobar la posició.
 - El mapa demana les tessel·les de la zona que es mira als servidors de dades, com amb qualsevol moviment. El relleu es demana fins a z15, on una tessel·la fa uns 900 m de costat en aquestes latituds: aquests servidors poden deduir una zona d'aquesta mida, no el punt.
