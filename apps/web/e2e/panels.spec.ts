@@ -266,6 +266,33 @@ test.describe('details behind an "i"', () => {
     }
   })
 
+  test('390x844: charts opened before the terrain is read come into view with it', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'phone layout')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await mockSlopedDem(page)
+    await open(page, '/')
+    // Held back until the charts have been opened without it.
+    let release = () => {}
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    await page.route(/mapterhorn/, async (route) => {
+      await held
+      await route.fallback()
+    })
+    await page.locator('input[type=file]').setInputFiles(gpx())
+    await line(page).getByRole('button', { name: 'Charts and trim' }).click()
+    await expect(line(page).locator('.profile')).toBeAttached()
+    await expect(line(page).locator('.chart__plot--elevation')).toHaveCount(0)
+    release()
+    for (const part of ['.chart__plot--elevation', '.chart__plot--slope', '.chart__axis']) {
+      await expect(line(page).locator(part)).toBeInViewport({ ratio: 1 })
+    }
+  })
+
   test('Escape in the search leaves the "i" and the focus alone', async ({ page }) => {
     await mockSearch(page)
     await open(page)
