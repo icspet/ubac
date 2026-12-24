@@ -115,7 +115,20 @@
   text-underline-offset: 3px;
 }
 
+.legend__retry {
+  min-height: var(--ubac-touch);
+  margin-bottom: 8px;
+  padding: 0 16px;
+  border: var(--ubac-hairline);
+  border-radius: var(--ubac-radius-chip);
+  corner-shape: var(--ubac-corner);
+  color: var(--ubac-neu);
+  font: var(--ubac-type-control);
+  cursor: pointer;
+}
+
 .legend__link:focus-visible,
+.legend__retry:focus-visible,
 .info__button:focus-visible {
   outline: var(--ubac-focus-ring);
   outline-offset: var(--ubac-focus-offset);

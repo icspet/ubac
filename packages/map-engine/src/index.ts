@@ -1,3 +1,11 @@
+export { servicesIn, viewFootprint } from './aerial/area'
+export type { FetchPhoto } from './aerial/load'
+export {
+  AERIAL_MIN_ZOOM,
+  AERIAL_SERVICES,
+  type AerialService,
+  type AerialServiceId,
+} from './aerial/services'
 export * from './bulletin'
 export { ASPECTS, type Aspect } from './bulletin/read'
 export {
@@ -29,6 +37,7 @@ export * from './forecast'
 export * from './geocode'
 export { isMissingLabelArchive, PEAK_LAYERS } from './labels/label-layers'
 export { addPeakIcon } from './labels/peak-icon'
+export { aerialSource, createAerialLayer } from './layers/aerial-layer'
 export { ELEVATION_BANDS, ELEVATION_LAYER } from './layers/elevation-layer'
 export { SLOPE_LAYER, SLOPE_SOURCE } from './layers/slope-layer'
 export { locationCamera, locationReach, type Position, showLocation } from './location/location'

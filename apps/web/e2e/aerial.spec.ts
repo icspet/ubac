@@ -12,7 +12,6 @@ const FORBIDDEN = /\bsafe|segur|sense risc|risk.free|recommended|\beasy\b|good c
 const NOTE = "Photo from a past flight, not today's snow. Dates vary by place."
 
 const ANETO = '#13/42.6314/0.6564'
-const COMAPEDROSA = '#13/42.5793/1.4449'
 /** On the border by Vignemale: Spain to the south, France to the north. */
 const VIGNEMALE = '#12/42.774/-0.147'
 const CHAMONIX = '#12/45.88/6.87'
@@ -80,7 +79,8 @@ test.describe('aerial view', () => {
     await expect(credit(page)).not.toContainText(/ICGC|IGN France/)
     expect(await legend(page).innerText()).not.toMatch(FORBIDDEN)
 
-    await jump(page, 1.4449, 42.5793, 13)
+    // The middle of Andorra, near enough for no border to be in view.
+    await jump(page, 1.55, 42.55, 14)
     await expect(legend(page)).toContainText('Photo: ICGC (Andorra).')
     await expect(credit(page)).toContainText('ICGC base map')
     await expect(credit(page)).not.toContainText('PNOA')
@@ -125,14 +125,19 @@ test.describe('aerial view', () => {
     await expect(words).toHaveText('Loading photo')
     const boxes = () =>
       Promise.all(
-        ['.legend', '.legend__title', '.segmented', '.compass'].map((selector) =>
-          page.locator(selector).first().boundingBox(),
-        ),
+        ['.legend', '.legend__title', '.segmented', '.compass'].map(async (selector) => {
+          const box = await page.locator(selector).first().boundingBox()
+          return Object.values(box ?? {})
+        }),
       )
+    // Past the slide in of the legend, which is not the wait moving it.
+    await legend(page).evaluate((box) => Promise.all(box.getAnimations().map((a) => a.finished)))
     const before = await boxes()
     release()
     await expect(words).toHaveText('')
-    expect(await boxes()).toEqual(before)
+    // Within half a pixel: the same box reads a fraction apart between two layouts.
+    const moved = (await boxes()).flat().map((v, i) => Math.abs(v - (before.flat()[i] ?? 0)))
+    expect(Math.max(...moved)).toBeLessThan(0.5)
     await expect(legend(page).getByRole('status')).toHaveText('')
   })
 
@@ -163,6 +168,53 @@ test.describe('aerial view', () => {
     const { violations } = await new AxeBuilder({ page }).include('.legend').analyze()
     expect(violations).toEqual([])
   })
+
+  // The tallest the legend gets: every service failed, with its names and the button.
+  for (const [width, height] of [
+    [390, 844],
+    [360, 640],
+    [750, 342],
+    [568, 320],
+  ] as const) {
+    test(`no control covers another at ${width}x${height}`, async ({ page, isMobile }) => {
+      test.skip(!isMobile, 'phone layout')
+      await page.setViewportSize({ width, height })
+      const mock = await mockAerial(page)
+      mock.down.add('pnoa').add('ign').add('icgc')
+      await open(page, '#10/42.6/1.5')
+      await pickView(page, 'Aerial')
+      await expect(legend(page).getByRole('status')).toContainText('ICGC (Andorra)')
+      await legend(page).evaluate((box) => Promise.all(box.getAnimations().map((a) => a.finished)))
+      const controls = [
+        '.brand',
+        '.view-picker__button',
+        '.open-track',
+        width > 720 ? '.search__field' : '.search__open',
+        '.compass',
+        '.segmented',
+        '.maplibregl-ctrl-attrib',
+        '.legend',
+      ]
+      const boxes = await Promise.all(
+        controls.map(async (selector) => {
+          const found = await page.locator(selector).boundingBox()
+          if (!found) throw new Error(`${selector} is not on screen`)
+          return { selector, ...found }
+        }),
+      )
+      await expect(legend(page)).toBeInViewport({ ratio: 1 })
+      for (const [i, a] of boxes.entries()) {
+        for (const b of boxes.slice(i + 1)) {
+          const covered =
+            a.x < b.x + b.width &&
+            b.x < a.x + a.width &&
+            a.y < b.y + b.height &&
+            b.y < a.y + a.height
+          expect(covered, JSON.stringify([a, b])).toBe(false)
+        }
+      }
+    })
+  }
 
   // SC-002: no service's tile covers another's side of the border.
   test('paints each side of the border with its own service', { tag: '@real-map' }, async ({
