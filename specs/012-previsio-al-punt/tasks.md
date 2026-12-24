@@ -6,4 +6,4 @@ One PR that closes #276. Starts once #275 is merged.
 - [x] T002 [US1] One line and its detail on the point card, with cancel and reuse (`apps/web/src/ui/`)
 - [x] T003 [US2] Missing, loading, failed and zero as four states, with retry
 - [x] T004 Privacy, layout at 390 px, credits and safety copy in `apps/web/e2e/point-forecast.spec.ts`
-- [x] T005 Compare three points with the Open-Meteo site on a day with snow
+- [ ] T005 Compare three points with the Open-Meteo site on a day with snow

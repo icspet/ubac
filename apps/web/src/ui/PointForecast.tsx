@@ -1,5 +1,6 @@
 import {
   amountText,
+  FORECAST_CREDIT,
   FORECAST_MODELS,
   FREEZING_MODEL,
   forecastPlace,
@@ -8,33 +9,44 @@ import {
   formatReadingElevation,
   type ModelValue,
   onlyModel,
+  setCredit,
 } from '@ubac/map-engine'
+import type { Map as MapLibreMap } from 'maplibre-gl'
+import { type ReactNode, useEffect, useLayoutEffect, useRef } from 'react'
 import { BULLETINS_URL } from './avalancheCopy'
 import { Info } from './Info'
 import { placeDetail } from './placeDetail'
 import { type Forecast, useForecast } from './useForecast'
 
 interface Props {
+  map: MapLibreMap | null
   point: { lat: number; lng: number }
   elevation: number
-  /** The retry button goes away when pressed, so the focus has to go somewhere. */
-  onRetry: () => void
+  /** A button of the line goes away with the focus on it: the focus has to go somewhere. */
+  onFocusLost: () => void
 }
 
 type Ready = Extract<Forecast, { status: 'ready' }>
 
 /** New snow of the next 24 hours on the point card, with the rest behind an "i" (spec 012). */
-export function PointForecast({ point, elevation, onRetry }: Props) {
+export function PointForecast({ map, point, elevation, onFocusLost }: Props) {
   const url = forecastUrl(forecastPlace(point, elevation))
   const [forecast, retry] = useForecast(url)
   const ready = forecast.status === 'ready' ? forecast : null
   const snow = ready && amountText(ready.summary.snow24, 'cm')
   const only = ready && onlyModel(ready.summary.snow24)
+  // Its sources are in the map attribution too, for as long as it is on the card.
+  const credited = ready !== null
+  useEffect(() => {
+    if (!map || !credited) return
+    setCredit(map, 'forecast', FORECAST_CREDIT)
+    return () => setCredit(map, 'forecast')
+  }, [map, credited])
   // Loading, failed, nothing to say and a real zero never read alike (FR-004).
   const words = {
     loading: 'Loading forecast',
     failed: 'Forecast did not load',
-    ready: 'No new snow forecast here',
+    ready: 'No data for this place',
   }[forecast.status]
 
   return (
@@ -53,7 +65,7 @@ export function PointForecast({ point, elevation, onRetry }: Props) {
           type="button"
           className="forecast__retry"
           onClick={() => {
-            onRetry()
+            onFocusLost()
             retry()
           }}
         >
@@ -61,11 +73,31 @@ export function PointForecast({ point, elevation, onRetry }: Props) {
         </button>
       )}
       {ready && (
-        <Info key={url} label="Forecast details" place={placeDetail}>
-          <Detail forecast={ready} />
-        </Info>
+        <FocusKept key={url} onLost={onFocusLost}>
+          <Info label="Forecast details" place={placeDetail}>
+            <Detail forecast={ready} />
+          </Info>
+        </FocusKept>
       )}
     </div>
+  )
+}
+
+/** Tells when what it holds is taken away with the focus inside, as an answer too old is. */
+function FocusKept({ onLost, children }: { onLost: () => void; children: ReactNode }) {
+  const held = useRef<HTMLSpanElement>(null)
+  const lost = useRef(onLost)
+  lost.current = onLost
+  useLayoutEffect(() => {
+    const element = held.current
+    return () => {
+      if (element?.contains(document.activeElement)) lost.current()
+    }
+  }, [])
+  return (
+    <span className="forecast__more" ref={held}>
+      {children}
+    </span>
   )
 }
 
@@ -111,21 +143,23 @@ function Detail({ forecast: { summary, runs, askedAt } }: { forecast: Ready }) {
         <tbody>
           <Amounts name="New snow" unit="cm" day={summary.snow24} threeDays={summary.snow72} />
           <Amounts name="Rain" unit="mm" day={summary.rain24} threeDays={summary.rain72} />
+          <tr>
+            <th scope="row">Highest 0 °C level</th>
+            <td>
+              {summary.freezing === null ? (
+                noData
+              ) : (
+                <>
+                  {formatReadingElevation(summary.freezing)}
+                  <small>{FREEZING_MODEL.name}</small>
+                </>
+              )}
+            </td>
+            <td />
+          </tr>
         </tbody>
       </table>
       <dl className="forecast__facts">
-        <div>
-          <dt>Highest 0 °C level, next 24 h</dt>
-          <dd>
-            {summary.freezing === null ? (
-              noData
-            ) : (
-              <>
-                {formatReadingElevation(summary.freezing)} <small>{FREEZING_MODEL.name}</small>
-              </>
-            )}
-          </dd>
-        </div>
         {FORECAST_MODELS.map((model, i) => (
           <div key={model.id}>
             <dt>{runs[i] === undefined ? `${model.name}, asked` : `${model.name} run`}</dt>

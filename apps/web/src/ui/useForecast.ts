@@ -9,6 +9,7 @@ import {
 } from '@ubac/map-engine'
 import { useEffect, useState } from 'react'
 import { privateFetch } from './privateFetch'
+import { whileVisible } from './whileVisible'
 
 export type Forecast =
   | { status: 'loading' | 'failed' }
@@ -29,34 +30,44 @@ const KEEP_MS = 30 * 60_000
 interface Answer {
   at: number
   series: ForecastSeries
-  runs: (number | undefined)[]
+  /** Arrives on its own: the forecast does not wait for it. */
+  runs: Promise<(number | undefined)[]>
 }
 
 /** By request. In memory only: nothing of the place is stored on the device. */
 const kept = new Map<string, Answer>()
 
 async function getJson(url: string, signal: AbortSignal, timeoutMs: number): Promise<unknown> {
-  const response = await privateFetch(url, signal, timeoutMs)
+  // `no-store`: the browser's cache on disk would keep the address, with the place in it.
+  const response = await privateFetch(url, signal, timeoutMs, { cache: 'no-store' })
   // Not the address: it says where the point is.
   if (!response.ok) throw new Error(`Open-Meteo answered HTTP ${response.status}`)
   return response.json()
 }
 
-async function ask(url: string, signal: AbortSignal): Promise<Answer> {
-  const [series, ...runs] = await Promise.all([
-    getJson(url, signal, TIMEOUT_MS).then(parseForecast),
-    ...FORECAST_MODELS.map((model) =>
-      getJson(runTimeUrl(model), signal, RUN_TIMEOUT_MS)
+/** Not cancelled with the card: the request says no place, and the kept answer needs it. */
+const runTimes = () =>
+  Promise.all(
+    FORECAST_MODELS.map((model) =>
+      getJson(runTimeUrl(model), new AbortController().signal, RUN_TIMEOUT_MS)
         .then((json) => parseRunTime(json, Date.now()))
         .catch((error): undefined => {
-          if (!signal.aborted) console.warn(`Run time of ${model.name}:`, error)
+          console.warn(`Run time of ${model.name}:`, error)
         }),
     ),
-  ])
+  )
+
+async function ask(url: string, signal: AbortSignal): Promise<Answer> {
+  const runs = runTimes()
+  const series = parseForecast(await getJson(url, signal, TIMEOUT_MS))
   return { at: Date.now(), series, runs }
 }
 
-/** The forecast of a request, and a way to ask again after a failure. A newer request cancels. */
+/**
+ * The forecast of a request, and a way to ask again after a failure. A newer request cancels. An
+ * answer too old is taken off the card while it is asked for again, so that a card left open does
+ * not keep calling old hours "the next 24".
+ */
 export function useForecast(url: string): [Forecast, () => void] {
   const [loaded, setLoaded] = useState<{ url: string; forecast: Forecast }>()
   const [attempt, setAttempt] = useState(0)
@@ -64,12 +75,19 @@ export function useForecast(url: string): [Forecast, () => void] {
   useEffect(() => {
     void attempt
     const abort = new AbortController()
-    let expiry: number | undefined
+    let stop: (() => void) | undefined
     const show = ({ at, series, runs }: Answer) => {
       const summary = summarise(series, Date.now())
-      setLoaded({ url, forecast: { status: 'ready', summary, runs, askedAt: at } })
-      // A card left open does not keep calling old hours "the next 24".
-      expiry = window.setTimeout(() => setAttempt((n) => n + 1), at + KEEP_MS - Date.now())
+      const forecast: Forecast = { status: 'ready', summary, runs: [], askedAt: at }
+      setLoaded({ url, forecast })
+      runs.then((times) => {
+        if (!abort.signal.aborted) setLoaded({ url, forecast: { ...forecast, runs: times } })
+      })
+      stop = whileVisible(() => {
+        if (Date.now() - at < KEEP_MS) return
+        setLoaded(undefined)
+        setAttempt((n) => n + 1)
+      })
     }
     const held = kept.get(url)
     if (held && Date.now() - held.at < KEEP_MS) show(held)
@@ -88,7 +106,7 @@ export function useForecast(url: string): [Forecast, () => void] {
     }
     return () => {
       abort.abort()
-      window.clearTimeout(expiry)
+      stop?.()
     }
   }, [url, attempt])
 

@@ -26,16 +26,16 @@ function response(fields: Record<string, Series> = {}, n = 74) {
   const hourly_units: Record<string, string> = { time: 'unixtime' }
   const all: Record<string, Series> = {
     snowfall_icon_eu: hours(0, n),
-    rain_icon_eu: hours(0, n),
+    precipitation_icon_eu: hours(0, n),
     freezing_level_height_icon_eu: hours(2000, n),
     snowfall_ecmwf_ifs: hours(0, n),
-    rain_ecmwf_ifs: hours(0, n),
+    precipitation_ecmwf_ifs: hours(0, n),
     freezing_level_height_ecmwf_ifs: hours(null, n),
     ...fields,
   }
   for (const [name, series] of Object.entries(all)) {
     hourly[name] = series
-    hourly_units[name] = name.startsWith('snow') ? 'cm' : name.startsWith('rain') ? 'mm' : 'm'
+    hourly_units[name] = name.startsWith('snow') ? 'cm' : name.startsWith('freezing') ? 'm' : 'mm'
   }
   return { hourly, hourly_units }
 }
@@ -66,7 +66,7 @@ describe('the request', () => {
       latitude: '45.88',
       longitude: '6.89',
       elevation: '3600',
-      hourly: 'snowfall,rain,freezing_level_height',
+      hourly: 'snowfall,precipitation,freezing_level_height',
       models: 'icon_eu,ecmwf_ifs',
       timeformat: 'unixtime',
       forecast_hours: '74',
@@ -113,20 +113,55 @@ describe('the hours summed', () => {
   })
 })
 
-describe('missing data', () => {
-  const names = (list: { model: string }[]) => list.map((v) => v.model)
+const names = (list: { model: string }[]) => list.map((v) => v.model)
 
+describe('rain', () => {
+  const rain = (fields: Record<string, Series>) => values(summary(fields).rain24)[0]
+
+  it('counts showers, which the large-scale `rain` field leaves at 0', () => {
+    const json = response({ precipitation_icon_eu: hours(2) })
+    json.hourly.rain_icon_eu = hours(0)
+    expect(values(summarise(parseForecast(json), NOW).rain24)[0]).toBe(48)
+  })
+
+  it('takes the water of the snow out of the precipitation: 0.7 cm of snow is 1 mm', () => {
+    expect(rain({ snowfall_icon_eu: at(3, 0.7), precipitation_icon_eu: at(3, 3) })).toBeCloseTo(2)
+  })
+
+  it.each([
+    ['0.1 mm over', 1.1],
+    ['0.1 mm under', 0.9],
+    ['nothing over', 1],
+  ])('counts no rain in an hour of snow alone with %s of rounding noise', (_, precipitation) => {
+    const fields = { snowfall_icon_eu: hours(0.7), precipitation_icon_eu: hours(precipitation) }
+    expect(rain(fields)).toBe(0)
+  })
+
+  it('keeps 0.1 mm in an hour with no snow', () => {
+    expect(rain({ precipitation_icon_eu: at(3, 0.1) })).toBeCloseTo(0.1)
+  })
+
+  it.each([['snowfall_icon_eu'], ['precipitation_icon_eu']])(
+    'is missing for the hour with a null in %s',
+    (field) => {
+      expect(names(summary({ [field]: at(3, null) }).rain24)).toEqual(['ECMWF IFS'])
+    },
+  )
+})
+
+describe('missing data', () => {
   it('leaves out a sum with any hour of its window missing, and never reads it as 0', () => {
-    const s = summary({ snowfall_icon_eu: at(30, null), rain_icon_eu: hours(1) })
+    const s = summary({ snowfall_icon_eu: at(30, null), precipitation_icon_eu: hours(1) })
     expect(names(s.snow24)).toEqual(['ICON-EU', 'ECMWF IFS'])
     expect(names(s.snow72)).toEqual(['ECMWF IFS'])
     expect(values(s.rain24)).toEqual([24, 0])
   })
 
   it('leaves out a model with nulls where the other has precipitation', () => {
-    const s = summary({ snowfall_ecmwf_ifs: hours(null), rain_ecmwf_ifs: hours(1) })
+    const s = summary({ snowfall_ecmwf_ifs: hours(null), precipitation_ecmwf_ifs: hours(1) })
     expect(names(s.snow24)).toEqual(['ICON-EU'])
-    expect(values(s.rain24)).toEqual([0, 24])
+    // Without its snow, what part of the precipitation fell as rain is not known.
+    expect(names(s.rain24)).toEqual(['ICON-EU'])
   })
 
   it('has nothing when no model gives a value', () => {
@@ -163,11 +198,23 @@ describe('missing data', () => {
   })
 
   it('takes a field in another unit, or of another length, as missing', () => {
-    const json = response({ rain_icon_eu: hours(0, 10) })
+    const json = response({ precipitation_icon_eu: hours(0, 10) })
     json.hourly_units.snowfall_icon_eu = 'inch'
     const s = summarise(parseForecast(json), NOW)
     expect(s.snow24.map((v) => v.model)).toEqual(['ECMWF IFS'])
     expect(s.rain24.map((v) => v.model)).toEqual(['ECMWF IFS'])
+  })
+
+  it.each([
+    ['snowfall_icon_eu', 51, 'snow24'],
+    ['snowfall_icon_eu', 1e300, 'snow24'],
+    ['precipitation_icon_eu', 351, 'rain24'],
+    ['freezing_level_height_icon_eu', 10_001, 'freezing'],
+    ['freezing_level_height_icon_eu', -501, 'freezing'],
+  ] as const)('takes an impossible %s of %f as missing', (field, bad, shown) => {
+    const s = summary({ [field]: at(3, bad) })
+    if (shown === 'freezing') expect(s.freezing).toBeNull()
+    else expect(names(s[shown])).toEqual(['ECMWF IFS'])
   })
 
   it.each([

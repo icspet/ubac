@@ -1,5 +1,5 @@
-/** Gap kept to the card, the button and the edges of the screen. */
-const EDGE = 8
+/** The least gap the card and its forecast detail keep to each other and to the screen's edges. */
+export const EDGE = 8
 
 /**
  * Puts the forecast detail where it fits on the screen and leaves its "i" to press: first on the

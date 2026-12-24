@@ -10,6 +10,7 @@ import {
 } from '@ubac/map-engine'
 import { useEffect, useState } from 'react'
 import { privateFetch } from './privateFetch'
+import { whileVisible } from './whileVisible'
 
 /** `none`: the day is not published (a 404). */
 export type Summary =
@@ -17,7 +18,6 @@ export type Summary =
   | { status: 'ready'; regions: ReadonlyMap<string, RegionRating> }
 
 const TIMEOUT_MS = 15_000
-const CHECK_MS = 60_000
 /** A tab left open asks again when it is looked at, once its answer is this old. */
 const STALE_MS = 30 * 60_000
 
@@ -51,20 +51,15 @@ export function useSummaries() {
   const [now, setNow] = useState(() => new Date())
   const [loaded, setLoaded] = useState<{ day: string; today: Summary; tomorrow: Summary }>()
 
-  useEffect(() => {
-    const check = () => {
-      if (document.visibilityState !== 'visible') return
-      setNow(new Date())
-      setToday(bulletinDay(new Date()))
-      setAsked((at) => (Date.now() - at > STALE_MS ? Date.now() : at))
-    }
-    const timer = window.setInterval(check, CHECK_MS)
-    document.addEventListener('visibilitychange', check)
-    return () => {
-      window.clearInterval(timer)
-      document.removeEventListener('visibilitychange', check)
-    }
-  }, [])
+  useEffect(
+    () =>
+      whileVisible(() => {
+        setNow(new Date())
+        setToday(bulletinDay(new Date()))
+        setAsked((at) => (Date.now() - at > STALE_MS ? Date.now() : at))
+      }),
+    [],
+  )
 
   useEffect(() => {
     void asked

@@ -72,9 +72,10 @@ test('says the new snow of the next 24 hours, with the rest in its detail', asyn
   await expect(panel(page)).toBeVisible()
   const row = (name: string) => panel(page).getByRole('row', { name })
   await expect(row('New snow').getByRole('cell')).toHaveText(['1–4 cm', '5–11 cm'])
-  // ICON-EU says no rain at all, ECMWF IFS 0.24 mm in a day and 0.72 mm in three.
-  await expect(row('Rain').getByRole('cell')).toHaveText(['under 1 mm', '0–1 mm'])
-  await expect(panel(page)).toContainText(/Highest 0 °C level, next 24 h\s*2450 m\s*ICON-EU/)
+  // ICON-EU says no rain at all, ECMWF IFS 6.9 mm in a day and 20.6 mm in three.
+  await expect(row('Rain').getByRole('cell')).toHaveText(['0–7 mm', '0–21 mm'])
+  // Under the 24 h column, with its model; there is none for 72 h.
+  await expect(row('Highest 0 °C level').getByRole('cell')).toHaveText([/^2450 m\s*ICON-EU$/, ''])
   await expect(panel(page)).toContainText(/ICON-EU run\s*\d{1,2} \w{3,4}, \d\d:\d\d/)
   await expect(panel(page)).toContainText(/ECMWF IFS run\s*\d{1,2} \w{3,4}, \d\d:\d\d/)
   await expect(
@@ -109,7 +110,7 @@ test('keeps a real zero, under 1 cm, one model and no model apart', async ({ pag
 
   await mockForecast(page, { snowfall_icon_eu: null, snowfall_ecmwf_ifs: null })
   await page.reload()
-  await expect(value(page)).toHaveText('No new snow forecast here')
+  await expect(value(page)).toHaveText('No data for this place')
   await expect(line(page)).not.toContainText(/\d\s*cm/)
   await details(page).click()
   await expect(panel(page).getByRole('row', { name: 'New snow' }).getByRole('cell')).toHaveText([
@@ -165,6 +166,89 @@ test('stops waiting for an answer that does not come', async ({ page }, info) =>
   await holdForecast(page)
   await open(page)
   await expect(value(page)).toHaveText('Forecast did not load', { timeout: 30_000 })
+})
+
+test('shows the forecast without waiting for the run times', async ({ page }) => {
+  const held: Route[] = []
+  await page.route('https://api.open-meteo.com/data/**', (route) => {
+    held.push(route)
+  })
+  await open(page)
+  await expect(value(page)).toHaveText('1–4 cm')
+  await details(page).click()
+  await expect(panel(page)).toContainText(/ICON-EU, asked/)
+  const before = await box(panel(page))
+  await expect.poll(() => held.length).toBe(2)
+  for (const route of held) {
+    const json = { last_run_initialisation_time: Math.floor(Date.now() / 1000) - 3600 }
+    await route.fulfill({ json })
+  }
+  await expect(panel(page)).toContainText(/ICON-EU run/)
+  await expect(panel(page)).toContainText(/ECMWF IFS run/)
+  expect(await box(panel(page))).toEqual(before)
+})
+
+/** As after a night asleep: the time has passed and no timer has run. */
+const sleep = (page: Page) => page.clock.setSystemTime(Date.now() + 31 * 60_000)
+
+const look = (page: Page, state: 'visible' | 'hidden') =>
+  page.evaluate((state) => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state })
+    document.dispatchEvent(new Event('visibilitychange'))
+  }, state)
+
+test('asks again for an old forecast when the page is looked at, and not before', async ({
+  page,
+}) => {
+  await page.clock.install()
+  const { held, release } = await holdForecast(page)
+  await open(page)
+  await expect.poll(() => held.length).toBe(1)
+  await release()
+  await expect(value(page)).toHaveText('1–4 cm')
+
+  await look(page, 'hidden')
+  await page.clock.fastForward('31:00')
+  expect(held).toHaveLength(1)
+
+  await look(page, 'visible')
+  // The old figure is not shown as the next 24 hours while the new one is on its way.
+  await expect(value(page)).toHaveText('Loading forecast')
+  await expect.poll(() => held.length).toBe(2)
+  await release({ snowfall_icon_eu: 1, snowfall_ecmwf_ifs: 1 })
+  await expect(value(page)).toHaveText('24 cm')
+})
+
+test('keeps the focus on the card when an old forecast cannot be asked again', async ({ page }) => {
+  await page.clock.install()
+  const { held, release } = await holdForecast(page)
+  await open(page)
+  await expect.poll(() => held.length).toBe(1)
+  await release()
+  await details(page).focus()
+  await sleep(page)
+  await look(page, 'visible')
+  await expect.poll(() => held.length).toBe(2)
+  await expect(close(page)).toBeFocused()
+  await held[1]?.route.abort('internetdisconnected')
+  await expect(value(page)).toHaveText('Forecast did not load')
+  await expect(close(page)).toBeFocused()
+})
+
+test('credits its sources on the map while it is on the card, beside those of the view', async ({
+  page,
+}) => {
+  const credit = page.locator('.maplibregl-ctrl-attrib-inner')
+  await open(page, `/?view=slope&point=42.63678,0.65712#12/42.6314/0.6563`)
+  // The elevation source of the slope view.
+  await expect(credit).toContainText('MDT02')
+  await expect(value(page)).toHaveText('1–4 cm')
+  for (const source of ['Open-Meteo', 'DWD', 'ECMWF', 'MDT02', 'OpenStreetMap']) {
+    await expect(credit).toContainText(source)
+  }
+  await close(page).click()
+  await expect(credit).not.toContainText('Open-Meteo')
+  await expect(credit).toContainText('MDT02')
 })
 
 test('only the newest point counts, and a place is asked for once', async ({ page }) => {
@@ -297,6 +381,12 @@ for (const size of [
     const [x, y] = [point.x + point.width / 2, point.y + point.height / 2]
     const [c] = before
     if (!c) throw new Error('no card')
+    // Held upright, the card is centred on its point, with the same room at both sides.
+    if (size.width === 390) {
+      const margins = [c.x, size.width - c.x - c.width]
+      expect(Math.min(...margins)).toBeGreaterThanOrEqual(8)
+      expect(Math.abs((margins[0] ?? 0) - (margins[1] ?? 0))).toBeLessThanOrEqual(1)
+    }
     expect(x >= c.x && x <= c.x + c.width && y >= c.y && y <= c.y + c.height).toBe(false)
     expect(c.x).toBeGreaterThanOrEqual(0)
     expect(c.x + c.width).toBeLessThanOrEqual(size.width)

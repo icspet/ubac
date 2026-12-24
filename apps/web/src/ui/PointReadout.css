@@ -34,11 +34,14 @@
 }
 
 .readout__card {
+  /* Room over and under a row of the card, and between two of them. */
+  --readout-pad: 8px;
+  --readout-gap: 6px;
   display: flex;
   flex-direction: column;
   justify-content: center;
   min-height: var(--ubac-touch);
-  padding: 8px 16px;
+  padding: var(--readout-pad) 16px;
   border-radius: var(--ubac-radius-panel);
   corner-shape: var(--ubac-corner);
   color: var(--ubac-neu);
@@ -98,7 +101,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-top: 6px;
+  margin-top: var(--readout-gap);
   border-top: var(--ubac-hairline);
 }
 
@@ -164,6 +167,15 @@
   .readout__figures dd {
     gap: 4px;
   }
+}
+
+/*
+ * The map's credit, folded, lies under a pinned card: over it, its "i" would cover the card's own
+ * buttons. Unfolded it stays on top, so that it is read.
+ */
+.app:has(.readout__card[data-pinned="true"])
+  .maplibregl-ctrl-bottom-right:has(.maplibregl-ctrl-attrib:not(.maplibregl-compact-show)) {
+  z-index: auto;
 }
 
 /*

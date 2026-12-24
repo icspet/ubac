@@ -20,7 +20,21 @@ const ELEVATION_STEP = 50
 /** 72 hours ahead, the hour that has just ended, and one more for an answer kept past the hour. */
 const HOURS_ASKED = 74
 const HOUR_MS = 3_600_000
-const UNITS = { snowfall: 'cm', rain: 'mm', freezing_level_height: 'm' } as const
+/** What is asked for. `precipitation` and not `rain`, which leaves out showers. */
+const UNITS = { snowfall: 'cm', precipitation: 'mm', freezing_level_height: 'm' } as const
+/**
+ * The least and the most an hour can hold, in the unit of the field: anything outside is a broken
+ * answer and counts as missing. The tops are a little over the heaviest hours ever measured.
+ */
+const POSSIBLE = {
+  snowfall: [0, 50],
+  precipitation: [0, 350],
+  freezing_level_height: [-500, 10_000],
+} as const
+/** Open-Meteo's own rate (its forecast docs): 7 cm of snow are 10 mm of water. */
+const SNOW_CM_PER_WATER_MM = 0.7
+/** Its values come rounded, so an hour of snow alone can seem to leave this much rain. */
+const ROUNDING_NOISE_MM = 0.1
 
 type Variable = keyof typeof UNITS
 
@@ -58,7 +72,10 @@ export const runTimeUrl = (model: Model) => `${API}/data/${model.runs}/static/me
 export interface ForecastSeries {
   /** Unix seconds. Each value is of the hour that ends then. */
   time: number[]
-  /** By field name, as `snowfall_icon_eu`; `null` is a missing value. */
+  /**
+   * By field name, as `snowfall_icon_eu`; `null` is a missing value. `rain_` fields are worked out
+   * here, from the precipitation and the snow, and hold all the liquid water.
+   */
   fields: Map<string, (number | null)[]>
 }
 
@@ -68,8 +85,15 @@ const record = (value: unknown): Record<string, unknown> | undefined =>
     : undefined
 
 function checked(value: unknown, variable: Variable): number | null {
-  if (typeof value !== 'number' || !Number.isFinite(value)) return null
-  return variable !== 'freezing_level_height' && value < 0 ? null : value
+  const [least, most] = POSSIBLE[variable]
+  return typeof value === 'number' && value >= least && value <= most ? value : null
+}
+
+/** The part of an hour's precipitation that did not fall as snow, in mm. */
+function liquid(precipitation: number | null, snowfall: number | null): number | null {
+  if (precipitation === null || snowfall === null) return null
+  const rain = exact(Math.max(0, precipitation - snowfall / SNOW_CM_PER_WATER_MM))
+  return snowfall > 0 && rain <= ROUNDING_NOISE_MM ? 0 : rain
 }
 
 /** Throws when the answer is no forecast at all. A field that is wrong is only missing. */
@@ -92,6 +116,15 @@ export function parseForecast(json: unknown): ForecastSeries {
         series.map((value) => checked(value, variable)),
       )
     }
+  }
+  for (const { id } of FORECAST_MODELS) {
+    const precipitation = fields.get(`precipitation_${id}`)
+    const snowfall = fields.get(`snowfall_${id}`)
+    if (!precipitation || !snowfall) continue
+    fields.set(
+      `rain_${id}`,
+      precipitation.map((value, i) => liquid(value, snowfall[i] ?? null)),
+    )
   }
   return { time: time as number[], fields }
 }
@@ -128,7 +161,7 @@ function window(series: ForecastSeries, field: string, now: number, hours: numbe
 }
 
 export function summarise(series: ForecastSeries, now: number): ForecastSummary {
-  const sums = (variable: Variable, hours: number) =>
+  const sums = (variable: 'snowfall' | 'rain', hours: number) =>
     FORECAST_MODELS.flatMap(({ id, name }) => {
       const values = window(series, `${variable}_${id}`, now, hours)
       return values ? [{ model: name, value: values.reduce((a, b) => a + b, 0) }] : []
@@ -163,6 +196,13 @@ export function amountText(values: readonly ModelValue[], unit: 'cm' | 'mm'): st
 /** The name of the model when it is the only one with a value. */
 export const onlyModel = (values: readonly ModelValue[]): string | undefined =>
   values.length === 1 ? values[0]?.model : undefined
+
+/**
+ * For the map's attribution, while a forecast is on screen (constitution VI). Short, or the unfolded
+ * credit of a small phone would grow over the point; the licence is with the forecast itself.
+ */
+export const FORECAST_CREDIT =
+  '<a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, DWD, ECMWF'
 
 /** When a model's run started, in milliseconds, or nothing if the file does not say. */
 export function parseRunTime(json: unknown, now: number): number | undefined {

@@ -11,10 +11,10 @@ const RUN_AGE_HOURS = { dwd_icon_eu: 3, ecmwf_ifs: 9 }
 export type Hours = Partial<
   Record<
     | 'snowfall_icon_eu'
-    | 'rain_icon_eu'
+    | 'precipitation_icon_eu'
     | 'freezing_level_height_icon_eu'
     | 'snowfall_ecmwf_ifs'
-    | 'rain_ecmwf_ifs',
+    | 'precipitation_ecmwf_ifs',
     number | null
   >
 >
@@ -25,17 +25,19 @@ export function forecastResponse(values: Hours = {}) {
   const all = {
     // 24 h: 1.92 and 3.6 cm, so "1–4 cm". 72 h: 5.76 and 10.8 cm, so "5–11 cm".
     snowfall_icon_eu: 0.08,
-    rain_icon_eu: 0,
+    // The water of its snow and nothing more: no rain.
+    precipitation_icon_eu: 0.11,
     freezing_level_height_icon_eu: 2450,
     snowfall_ecmwf_ifs: 0.15,
-    rain_ecmwf_ifs: 0.01,
+    // 0.5 mm, of which 0.29 mm are not snow: 6.9 mm in a day and 20.6 mm in three.
+    precipitation_ecmwf_ifs: 0.5,
     ...values,
   }
   const hourly: Record<string, unknown> = { time }
   const hourly_units: Record<string, string> = { time: 'unixtime' }
   for (const [name, value] of Object.entries({ ...all, freezing_level_height_ecmwf_ifs: null })) {
     hourly[name] = time.map(() => value)
-    hourly_units[name] = name.startsWith('snow') ? 'cm' : name.startsWith('rain') ? 'mm' : 'm'
+    hourly_units[name] = name.startsWith('snow') ? 'cm' : name.startsWith('freezing') ? 'm' : 'mm'
   }
   return { hourly, hourly_units }
 }

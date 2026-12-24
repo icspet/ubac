@@ -16,6 +16,7 @@ import { useEffect, useRef, useState } from 'react'
 import { CopyButton } from './CopyButton'
 import { Icon } from './Icon'
 import { PointForecast } from './PointForecast'
+import { EDGE } from './placeDetail'
 import { SlopeSwatch } from './SlopeSwatch'
 import { useEscape } from './useEscape'
 
@@ -42,7 +43,6 @@ interface Shown {
 const HOVER_INTERVAL_MS = 80
 /** Gap between the point and the card, so the card never covers it. */
 const GAP = 20
-const EDGE = 8
 
 // Always the z13 DEM, whatever the map zoom, so the degrees fall in the class painted there.
 const readPoint = browserPointReader()
@@ -178,18 +178,8 @@ export function PointReadout({ map, pinned, onPin }: Props) {
       const cw = c.offsetWidth
       const ch = c.offsetHeight
       const below = p.y - GAP - ch < EDGE
+      const left = Math.min(Math.max(p.x - cw / 2, EDGE), Math.max(EDGE, w - cw - EDGE))
       const top = below ? p.y + GAP : p.y - GAP - ch
-      // The credit's "i" lies over the map at mid height on a low screen: the card keeps beside it,
-      // or it would cover the buttons of the card.
-      let right = w - EDGE
-      const credit = map.getContainer().querySelector<HTMLElement>('.maplibregl-ctrl-attrib-button')
-      if (credit) {
-        const button = credit.getBoundingClientRect()
-        const area = map.getContainer().getBoundingClientRect()
-        const level = top < button.bottom - area.top && top + ch > button.top - area.top
-        if (level) right = Math.min(right, button.left - area.left - EDGE)
-      }
-      const left = Math.min(Math.max(p.x - cw / 2, EDGE), Math.max(EDGE, right - cw))
       a.style.transform = `translate(${p.x}px, ${p.y}px)`
       a.dataset.visible = p.x >= 0 && p.x <= w && p.y >= 0 && p.y <= h ? 'true' : 'false'
       c.style.transform = `translate(${left - p.x}px, ${top - p.y}px)`
@@ -197,7 +187,14 @@ export function PointReadout({ map, pinned, onPin }: Props) {
     }
     place()
     map.on('render', place)
+    // The card grows when its fonts arrive, and then it is no longer centred on the point.
+    const resized = new ResizeObserver(() => {
+      placed = ''
+      place()
+    })
+    if (card.current) resized.observe(card.current)
     return () => {
+      resized.disconnect()
       map.off('render', place)
     }
   }, [map, shown])
@@ -273,9 +270,10 @@ export function PointReadout({ map, pinned, onPin }: Props) {
                 {/* Without an elevation the answer would be of another height (spec 012). */}
                 {reading && (
                   <PointForecast
+                    map={map}
                     point={at}
                     elevation={reading.elevation}
-                    onRetry={() => closeButton.current?.focus()}
+                    onFocusLost={() => closeButton.current?.focus()}
                   />
                 )}
                 <div className="readout__coords">

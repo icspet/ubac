@@ -13,22 +13,30 @@ const seen = new WeakSet<MapLibreMap>()
  */
 const CREDIT_SHOWN_MS = 5000
 
+/** What each part of the app has added to a map's attribution, by the name it uses. */
+const credits = new WeakMap<MapLibreMap, Map<string, string>>()
+
 /**
- * Sets the map's attribution: what its sources declare, plus `credit` (HTML, escaped by the
- * caller) for the elevation source in view. The control is replaced, not edited, because
- * MapLibre reads custom attribution only when the control is made. Call without `credit` for the
- * generic attribution.
+ * Sets the map's attribution: what its sources declare, plus what each `name` has set here (HTML,
+ * escaped by the caller), so one credit never takes the place of another. No `credit` takes the
+ * name's own away. The control is replaced, not edited, because MapLibre reads custom attribution
+ * only when the control is made.
  *
  * The text shows in full at first, then folds behind the "i"; hovering, tapping or Enter on the
  * "i" shows it again. A new source in view does not unfold it.
  */
-export function setViewCredit(map: MapLibreMap, credit?: string): void {
+export function setCredit(map: MapLibreMap, name: string, credit?: string): void {
+  const held = credits.get(map) ?? new Map<string, string>()
+  if (credit) held.set(name, credit)
+  else held.delete(name)
+  credits.set(map, held)
+
   const previous = controls.get(map)
   const open = previous ? isOpen(creditElement(map)) : true
   if (previous) map.removeControl(previous)
   const control = new AttributionControl({
     compact: true,
-    ...(credit ? { customAttribution: credit } : {}),
+    ...(held.size ? { customAttribution: [...held.values()] } : {}),
   })
   map.addControl(control)
   controls.set(map, control)
@@ -41,6 +49,12 @@ export function setViewCredit(map: MapLibreMap, credit?: string): void {
   openOnHover(map, element)
   if (!previous) foldWhenSeen(map)
 }
+
+/**
+ * The credit of the elevation source in view. Call without `credit` for the generic attribution.
+ */
+export const setViewCredit = (map: MapLibreMap, credit?: string): void =>
+  setCredit(map, 'view', credit)
 
 function creditElement(map: MapLibreMap): HTMLElement | null {
   return map.getContainer().querySelector<HTMLElement>('.maplibregl-ctrl-attrib')
