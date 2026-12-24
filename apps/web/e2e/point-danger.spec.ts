@@ -92,6 +92,10 @@ async function open(
   return asked
 }
 
+/** A short screen, where the pinned card is docked at the bottom (spec 012, FR-008). */
+const short = (size: { width: number; height: number }) =>
+  size.height <= 500 || (size.width <= 720 && size.height < 800)
+
 /** Whether the card has room for the region's name and the problems. */
 const roomy = (page: Page) => {
   const size = page.viewportSize()
@@ -548,26 +552,30 @@ for (const { size, levels, answer, day } of [
     await held[0]?.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: answer })
     await expect(level(page)).toHaveText(levels)
     await expect(details(page)).toBeVisible()
-    // Two levels are taller than one. A tall screen has the room from the start; on a phone the
-    // card grows, and may then run off the bottom (spec 014, "Com queda").
-    const grows = levels.length > 1 && !roomy(page)
-    if (!grows) expect(await boxes()).toEqual(before)
+    expect(await boxes()).toEqual(before)
 
-    // A card that grew is placed again: wait until it is clear of the point.
+    // The point stays in sight, clear of the card.
     const point = await box(page.locator('.readout__mark'))
     const [x, y] = [point.x + point.width / 2, point.y + point.height / 2]
-    await expect
-      .poll(async () => {
-        const c = await box(card(page))
-        return x >= c.x && x <= c.x + c.width && y >= c.y && y <= c.y + c.height
-      })
-      .toBe(false)
     const c = await box(card(page))
+    expect(x >= c.x && x <= c.x + c.width && y >= c.y && y <= c.y + c.height).toBe(false)
+    if (short(size)) {
+      // Docked at the bottom, at full width, under the top row.
+      expect(c).toMatchObject({ x: 0, width: size.width })
+      expect(c.y + c.height).toBeCloseTo(size.height, 0)
+      const row = await box(page.locator('.chrome--top'))
+      expect(c.y).toBeGreaterThanOrEqual(row.y + row.height)
+      expect(y).toBeGreaterThan(row.y + row.height)
+      expect(y).toBeLessThan(c.y)
+      // What it covers cannot be reached.
+      await expect(page.locator('.chrome--bottom')).toBeHidden()
+      await expect(page.locator('.legend')).toBeHidden()
+    }
     expect(c.x).toBeGreaterThanOrEqual(0)
     expect(c.x + c.width).toBeLessThanOrEqual(size.width)
     expect(c.y).toBeGreaterThanOrEqual(0)
-    if (!grows) expect(c.y + c.height).toBeLessThanOrEqual(size.height)
-    // Every level is on the screen, whatever else runs off it.
+    expect(c.y + c.height).toBeLessThanOrEqual(size.height)
+    // Every level is in view without scrolling.
     for (const each of await level(page).all()) {
       const found = await box(each)
       expect(found.y + found.height).toBeLessThanOrEqual(size.height)
@@ -589,10 +597,7 @@ for (const { size, levels, answer, day } of [
     // The credit folds a few seconds after the map loads, and then nothing lies over the card.
     await expect(page.locator('.maplibregl-ctrl-attrib')).not.toHaveClass(/compact-show/)
     // Every level, with its validity and its link, without opening anything.
-    for (const each of await entry(page).all()) {
-      if (!grows) await uncovered(each, 48)
-      else expect((await box(each)).height).toBeGreaterThanOrEqual(48)
-    }
+    for (const each of await entry(page).all()) await uncovered(each, 48)
     for (const each of await level(page).all()) await uncovered(each)
     await uncovered(card(page).locator('dt').first())
     await uncovered(details(page), 48)
@@ -603,8 +608,7 @@ for (const { size, levels, answer, day } of [
       '.point-danger__text > span:visible, .point-danger__entry > span:not(.visually-hidden)',
     )
     for (const text of await lines.all()) {
-      const off = (await box(text)).y + (await box(text)).height > size.height
-      if ((await text.textContent()) !== '' && !(grows && off)) await uncovered(text)
+      if ((await text.textContent()) !== '') await uncovered(text)
     }
     // No level, validity or scope is ever cut.
     const whole = line(page).locator(
@@ -630,6 +634,60 @@ for (const { size, levels, answer, day } of [
     await uncovered(details(page), 48)
   })
 }
+
+test('on a short screen moves the map for a point under the card, once', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'a phone size')
+  await page.setViewportSize({ width: 390, height: 664 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const held: Route[] = []
+  await mockBulletin(page, { files: FILES })
+  await page.route(`https://static.avalanche.report/**/${FILE}`, (route) => {
+    held.push(route)
+  })
+  await mockSlopedDem(page, { bands: BANDS })
+  await page.goto(`/#12/${NORTH[1].toFixed(4)}/${NORTH[0].toFixed(4)}`)
+  await page.locator('[data-map-ready]').waitFor({ timeout: 60_000 })
+  const map = await box(page.locator('.map'))
+  // Low on the screen, where the card is about to be.
+  await page.mouse.click(map.x + map.width - 60, map.y + map.height - 150)
+  await expect(line(page)).toBeVisible()
+  const clear = async () => {
+    const point = await box(page.locator('.readout__mark'))
+    return (await box(card(page))).y - (point.y + point.height / 2)
+  }
+  await expect.poll(clear).toBeGreaterThan(0)
+  const where = () => page.evaluate(() => window.__ubacMap?.getCenter().toArray())
+  const before = await where()
+  await expect.poll(() => held.length).toBe(1)
+  await held[0]?.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: bulletin() })
+  await expect(level(page)).toHaveText(['3 Considerable'])
+  expect(await where()).toEqual(before)
+})
+
+test('says there is more below where the card cannot hold it all', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'a phone size')
+  // Shorter than any phone, so that it must scroll.
+  await page.setViewportSize({ width: 320, height: 480 })
+  await open(page, SOUTH, { [FILE]: SPLIT, [RATINGS]: ratings(4) })
+  await expect(level(page)).toHaveCount(2)
+  const more = card(page).getByText('More below')
+  await expect(more).toBeVisible()
+  const fixed = async () => [
+    await box(card(page).locator('.readout__figures')),
+    await box(close(page)),
+  ]
+  await atRest(page)
+  const before = await fixed()
+  // The first level is in view from the start.
+  const first = await box(level(page).first())
+  expect(first.y + first.height).toBeLessThanOrEqual(480)
+  await card(page).getByRole('button', { name: 'Copy coordinates' }).scrollIntoViewIfNeeded()
+  await expect(more).toBeHidden()
+  expect(await fixed()).toEqual(before)
+})
 
 test('matches the visual baseline', async ({ page }) => {
   await open(page, SOUTH)

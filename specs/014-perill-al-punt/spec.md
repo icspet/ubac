@@ -60,7 +60,7 @@ El text complet del servei, la traducció, pintar el mapa per altitud o orientac
 - **FR-005**: El grau de pendent i el perill MUST anar separats a la targeta, sense cap valor que els combini.
 - **FR-006**: El servei, la validesa i l'enllaç oficial MUST ser visibles.
 - **FR-007**: MUST NOT enviar-se enlloc el punt exacte: es demanen els mateixos fitxers públics de zona que ara.
-- **FR-008**: La línia MUST NOT moure els graus ni el botó de tancar en arribar, també a 390 px.
+- **FR-008**: La línia MUST NOT moure els graus ni el botó de tancar en arribar, també a 390 px. A les pantalles baixes (menys de 800 px d'alt al mòbil, o 500 o menys a qualsevol aparell) la targeta d'un punt fixat MUST anar fixada a baix, a tot l'ample, des que es fixa el punt: MUST NOT moure's quan arriben les dades, MUST quedar dins de la pantalla i MUST NOT tapar la fila de dalt. Si el contingut no hi cap, es desplaça per dins amb els graus i el botó de tancar fixos.
 
 ## Success Criteria _(mandatory)_
 
@@ -95,12 +95,8 @@ El text complet del servei, la traducció, pintar el mapa per altitud o orientac
 
 **Matí i tarda amb dos serveis alhora**: la targeta diu el més alt de cada servei i el detall els dos períodes.
 
-**Telèfons baixos** (700 px d'alt o menys, drets o de costat, com l'iPhone 13 amb Safari): amb un punt al mig de la pantalla la targeta arriba a la fila de dalt i hi passa per sobre fins que es tanca.
-
-**La targeta amb dos graus és 48 px més alta** (FR-008). A les pantalles altes (800 px o més) no es mou res, perquè els problemes deixen el lloc. A les altres, quan arriben dos graus la targeta creix i es pot moure: a 390 × 664 i a 844 × 390, amb un punt al mig, salta de sobre a sota del punt, i la part de baix queda fora de la pantalla (7 px i 24 px; a 320 × 568, 46 px). Els dos graus queden a la pantalla, però a 844 × 390 la línia de zona del segon no hi cap sencera.
+**Targeta a baix a les pantalles baixes** (FR-008): la targeta té una sola alçada des del principi (320 px més la zona segura, 208 de costat), amb límit perquè la fila de dalt i el punt quedin a la vista. Tapa la llegenda, el canvi de zona, el crèdit plegat i el panell del traç, i mentre és oberta no s'hi pot arribar amb el dit ni amb el teclat. El filtre del terreny es plega quan es fixa un punt, i si s'obre després passa per sobre de la targeta. Si el punt quedava a sota, el mapa es mou el just per veure'l, només en fixar-lo i sense animació si es demana menys moviment. Quan hi ha contingut per sota, ho diu «More below». A les pantalles altes i a l'escriptori la targeta continua al costat del punt.
 
 ## Decisions per confirmar
 
 1. Els marges de 100 m i 10 graus, que són una proposta de prudència i no una norma de cap servei.
-2. Als telèfons baixos, la targeta passa per sobre de la fila de dalt. És el preu de tenir la validesa i l'enllaç sempre a la vista.
-3. On se situa la targeta amb dos graus a les pantalles baixes, on avui es mou en arribar i no hi cap sencera (FR-008).

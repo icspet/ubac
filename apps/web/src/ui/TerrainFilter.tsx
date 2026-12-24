@@ -16,7 +16,7 @@ import {
   toggleSector,
 } from '@ubac/map-engine'
 import type { Map as MapLibreMap } from 'maplibre-gl'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { BULLETINS_URL } from './avalancheCopy'
 import { CopyLink } from './CopyLink'
 import { FILTER_NOTE, FLAT_WARNING, LAKES_NOTE, LINE_WARNING } from './filterNote'
@@ -40,6 +40,7 @@ export function useTerrainFilter(putAside: boolean) {
     if (filter !== DEFAULT_TERRAIN_FILTER) saveFilter(filter)
   }, [filter])
   const [open, setOpen] = useState(false)
+  const putAway = useCallback(() => setOpen(false), [])
   if (putAside && open) setOpen(false)
   // Focused after the render, which is when the folded filter is there.
   const toFolded = useRef(false)
@@ -53,6 +54,8 @@ export function useTerrainFilter(putAside: boolean) {
     open,
     setFilter,
     show: () => setOpen(true),
+    /** Folds it without moving the focus. */
+    putAway,
     fold: () => {
       setOpen(false)
       toFolded.current = true

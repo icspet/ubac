@@ -1,6 +1,6 @@
 import type { Inset } from '@ubac/map-engine/track'
 import type { Map as MapLibreMap } from 'maplibre-gl'
-import { PHONE_UPRIGHT } from '../media'
+import { motionQuery, PHONE_UPRIGHT } from '../media'
 
 /** Room between what is framed and the controls, for the relief and the marks on it. */
 const GAP = 32
@@ -72,4 +72,25 @@ export function clearOfPanels(
   const inset = measureInset(panel?.getBoundingClientRect(), width, height)
   for (const side of ['top', 'bottom', 'left', 'right'] as const) inset[side] += room[side] ?? 0
   return clearOffset(inset, width, height, reach)
+}
+
+/** Room around a mark that is brought into sight, and how long the map takes to do it. */
+const MARK_ROOM = 24
+const SHOW_MS = 300
+
+/**
+ * Moves the map just enough for a point to be seen over a card of `sheet` pixels docked at the
+ * bottom: under the compass where there is room for that, and under the top row otherwise.
+ */
+export function showOverSheet(map: MapLibreMap, at: { lng: number; lat: number }, sheet: number) {
+  const { clientWidth: width, clientHeight: height } = map.getContainer()
+  const bottom = height - sheet - MARK_ROOM
+  const under = (selector: string) =>
+    (document.querySelector(selector)?.getBoundingClientRect().bottom ?? 0) + MARK_ROOM
+  const top = under('.compass') <= bottom ? under('.compass') : under('.chrome--top')
+  const p = map.project([at.lng, at.lat])
+  const x = Math.min(Math.max(p.x, MARK_ROOM), width - MARK_ROOM)
+  const y = Math.min(Math.max(p.y, top), bottom)
+  if (Math.hypot(p.x - x, p.y - y) < 1) return
+  map.panBy([p.x - x, p.y - y], { duration: motionQuery().matches ? 0 : SHOW_MS })
 }
