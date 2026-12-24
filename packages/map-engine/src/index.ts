@@ -103,4 +103,15 @@ export {
   TERRAIN_SOURCE,
 } from './style'
 export { type MapViewId, mapViews, setMapView } from './views'
-export { filterQuery, readFilter, readView, shareLink, viewAddress } from './views/address'
+export {
+  filterQuery,
+  formatCoordinates,
+  type LinkedPoint,
+  pointHash,
+  readFilter,
+  readLinkedPoint,
+  readView,
+  roundPoint,
+  shareLink,
+  viewAddress,
+} from './views/address'

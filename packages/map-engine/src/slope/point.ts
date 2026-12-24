@@ -1,11 +1,16 @@
-import { type DecodedImage, neighbourTile, type TileId, tileCentreLatitude } from './core'
+import {
+  type DecodedImage,
+  MAX_LATITUDE,
+  neighbourTile,
+  type TileId,
+  tileCentreLatitude,
+} from './core'
 import { type DemData, type OverscaleWindow, overscaledElevation } from './dem-source'
 import { metersPerPixel, slopeDegreesPadded } from './slope'
 import { decodeTerrarium } from './terrarium'
 import { READOUT_ZOOM } from './zooms'
 
 const TILE_SIZE = 512
-const MAX_LATITUDE = 85.0511
 /** Decoded images kept: a tap on a corner needs the tile and two side neighbours. */
 const CACHE_SIZE = 6
 

@@ -2,20 +2,70 @@
  * The view as text, the one home of the format (spec 003, FR-006). It is the query of the page's
  * address, beside MapLibre's `#zoom/lat/lng/bearing/pitch` hash, which is not touched:
  *
- *   ?view=filter&slope=30-45&aspect=N,NE&elevation=2200-
+ *   ?view=filter&slope=30-45&aspect=N,NE&elevation=2200-&point=42.63140,0.65630
  *
- * `view` is a map view's id. The other three are written in the Filter view only. A range is
+ * `view` is a map view's id. `point` is the marked point as latitude, longitude, while one is on
+ * screen (spec 010, FR-008). The other three are written in the Filter view only. A range is
  * `from-to` with either end left open, or `any`. No `aspect` is every aspect, no `elevation` any
  * elevation, no `slope` the default. The device stores the filter in the same words.
  */
 import { ASPECTS } from '../bulletin/read'
+import { formatCamera } from '../camera'
+import { MAX_LATITUDE } from '../slope/core'
 import { DEFAULT_TERRAIN_FILTER, type TerrainFilter } from '../slope/filter'
 import { allowsLimit, type FilterLimit } from '../slope/filter-controls'
 import { type MapViewId, mapViews } from './index'
 
 const VIEW = 'view'
+const POINT = 'point'
 /** Every parameter that is ours; any other one in the address is left as it is. */
-const OURS = [VIEW, 'slope', 'aspect', 'elevation']
+const OURS = [VIEW, 'slope', 'aspect', 'elevation', POINT]
+
+export interface LinkedPoint {
+  lat: number
+  lng: number
+}
+
+/** About a metre. */
+const POINT_DECIMALS = 5
+/** Near enough to read the ground around the point. */
+const POINT_ZOOM = 12
+const PAIR = /^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/
+
+/** Latitude and longitude as they are written, in one world and with no "-0.00000". */
+function written({ lat, lng }: LinkedPoint): [string, string] {
+  const fixed = (degrees: number) =>
+    (Number(degrees.toFixed(POINT_DECIMALS)) + 0).toFixed(POINT_DECIMALS)
+  return [fixed(lat), fixed(((((lng + 180) % 360) + 360) % 360) - 180)]
+}
+
+/**
+ * The place the written figures name, some metre from the one given. A pinned point is this one,
+ * so that its card, its coordinates and its link all read the same pixel of the elevation data.
+ */
+export function roundPoint(point: LinkedPoint): LinkedPoint {
+  const [lat, lng] = written(point).map(Number) as [number, number]
+  return { lat, lng }
+}
+
+/** The point as it is shown and copied: "42.63140, 0.65630", latitude first, WGS84. */
+export function formatCoordinates(point: LinkedPoint): string {
+  return written(point).join(', ')
+}
+
+/** The point a query marks, or null where it marks none that can be on the map. */
+export function readLinkedPoint(query: string): LinkedPoint | null {
+  const match = PAIR.exec(new URLSearchParams(query).get(POINT) ?? '')
+  if (!match) return null
+  const [lat, lng] = [Number(match[1]), Number(match[2])]
+  const onMap = Math.abs(lat) <= MAX_LATITUDE && Math.abs(lng) <= 180
+  return onMap ? roundPoint({ lat, lng }) : null
+}
+
+/** Where a link with a point and no place opens: the hash of the map on it, flat and north up. */
+export function pointHash({ lat, lng }: LinkedPoint): string {
+  return formatCamera({ zoom: POINT_ZOOM, lat, lng, bearing: 0, pitch: 0 })
+}
 
 /** One end of a range: a number the panel's buttons can reach, or nothing. */
 function readEnd(text: string, limit: FilterLimit): number | undefined | null {
@@ -78,7 +128,12 @@ export function readView(query: string): MapViewId | null {
 }
 
 /** The address `href` as it reads with this view. Nothing else of it changes. */
-export function viewAddress(href: string, view: MapViewId, filter: TerrainFilter): string {
+export function viewAddress(
+  href: string,
+  view: MapViewId,
+  filter: TerrainFilter,
+  point: LinkedPoint | null = null,
+): string {
   const url = new URL(href)
   const others = url.search
     .slice(1)
@@ -86,12 +141,18 @@ export function viewAddress(href: string, view: MapViewId, filter: TerrainFilter
     .filter((part) => part !== '' && !OURS.some((key) => new URLSearchParams(part).has(key)))
   const ours = [`${VIEW}=${view}`]
   if (view === 'filter') ours.push(filterQuery(filter))
+  if (point) ours.push(`${POINT}=${written(point).join(',')}`)
   return `${url.origin}${url.pathname}?${[...ours, ...others].join('&')}${url.hash}`
 }
 
-/** The address to give to someone else: the view and the hash, no parameter that is not ours. */
-export function shareLink(href: string, view: MapViewId, filter: TerrainFilter): string {
+/** The address to give to someone else: the view, the point and the hash, nothing not ours. */
+export function shareLink(
+  href: string,
+  view: MapViewId,
+  filter: TerrainFilter,
+  point: LinkedPoint | null = null,
+): string {
   const url = new URL(href)
   url.search = ''
-  return viewAddress(url.href, view, filter)
+  return viewAddress(url.href, view, filter, point)
 }

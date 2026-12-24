@@ -7,7 +7,7 @@ import {
 } from '@ubac/map-engine'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { clearOffset, measureInset } from '../map/inset'
+import { clearOfPanels } from '../map/inset'
 import { addSearchMarker, moveCamera } from '../map/searchTarget'
 import { motionQuery } from '../media'
 
@@ -34,17 +34,6 @@ const onScreen = (map: MapLibreMap, { lng, lat }: Position) => {
   const { x, y } = map.project([lng, lat])
   const { clientWidth, clientHeight } = map.getContainer()
   return x >= 0 && x <= clientWidth && y >= 0 && y <= clientHeight
-}
-
-/**
- * An open panel or a legend would cover the dot: the camera then aims beside it. It depends on the
- * screen and on the rounded place only, never on the exact one.
- */
-const clearOfPanels = (map: MapLibreMap, reach: number) => {
-  const { width, height } = map.getContainer().getBoundingClientRect()
-  const panel = document.querySelector('.filter--open') ?? document.querySelector('.track-panel')
-  const inset = measureInset(panel?.getBoundingClientRect(), width, height)
-  return clearOffset(inset, width, height, reach)
 }
 
 /**
@@ -119,6 +108,7 @@ export function useLocation(map: MapLibreMap | null) {
         setShown(true)
         const duration = motionQuery().matches ? 0 : FLIGHT_MS
         const camera = locationCamera(at)
+        // It depends on the screen and on the rounded place only, never on the exact one.
         const offset = clearOfPanels(map, locationReach(camera))
         moveCamera(map, { ...camera, pitch: map.getPitch(), duration }, offset)
       },

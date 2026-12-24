@@ -1,0 +1,14 @@
+.copy-button {
+  white-space: nowrap;
+}
+
+/* Both words share one cell, so the button is as wide as the longer one and nothing moves. */
+.copy-button__words {
+  display: grid;
+  /* Beside the icon, not centred in the room of the longer word. */
+  text-align: left;
+}
+
+.copy-button__words > span {
+  grid-area: 1 / 1;
+}

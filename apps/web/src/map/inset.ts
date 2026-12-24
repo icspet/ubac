@@ -1,4 +1,5 @@
 import type { Inset } from '@ubac/map-engine/track'
+import type { Map as MapLibreMap } from 'maplibre-gl'
 import { PHONE_UPRIGHT } from '../media'
 
 /** Room between what is framed and the controls, for the relief and the marks on it. */
@@ -54,4 +55,21 @@ export function clearOffset(
       ? (low + high) / 2 - middle
       : Math.min(Math.max(middle, low + reach), high - reach) - middle
   return [along(left, width - right, width / 2), along(top, height - bottom, height / 2)]
+}
+
+/**
+ * An open panel or a legend would cover a mark in the middle of the screen: the camera then aims
+ * beside it. `reach` is the room the mark needs on each side, `room` what it needs on one side
+ * only.
+ */
+export function clearOfPanels(
+  map: MapLibreMap,
+  reach: number,
+  room: Partial<Inset> = {},
+): [number, number] {
+  const { width, height } = map.getContainer().getBoundingClientRect()
+  const panel = document.querySelector('.filter--open') ?? document.querySelector('.track-panel')
+  const inset = measureInset(panel?.getBoundingClientRect(), width, height)
+  for (const side of ['top', 'bottom', 'left', 'right'] as const) inset[side] += room[side] ?? 0
+  return clearOffset(inset, width, height, reach)
 }

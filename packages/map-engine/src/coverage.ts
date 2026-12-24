@@ -10,6 +10,8 @@
  * Nothing in here may block the slope layer: every failure reads as "unknown" with a reason.
  */
 
+import { MAX_LATITUDE } from './slope/core'
+
 export const COVERAGE_URL = 'https://download.mapterhorn.com/coverage.pmtiles'
 export const ATTRIBUTION_URL = 'https://download.mapterhorn.com/attribution.json'
 
@@ -39,7 +41,7 @@ const CAUSE = (err: unknown) => (err instanceof Error ? err.message : String(err
 export function tilePosition(lng: number, lat: number, zoom: number) {
   const n = 2 ** zoom
   const wrapped = ((((lng + 180) % 360) + 360) % 360) - 180
-  const clamped = Math.max(-85.0511, Math.min(85.0511, lat))
+  const clamped = Math.max(-MAX_LATITUDE, Math.min(MAX_LATITUDE, lat))
   const fx = ((wrapped + 180) / 360) * n
   const fy = ((1 - Math.asinh(Math.tan((clamped * Math.PI) / 180)) / Math.PI) / 2) * n
   const x = Math.min(n - 1, Math.floor(fx))
