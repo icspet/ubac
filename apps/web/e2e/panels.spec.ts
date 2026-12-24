@@ -502,6 +502,14 @@ test.describe('no scrollbar on a rounded corner', () => {
       await expectClearCorners(page, 'track-panel__body')
     })
 
+    test(`the filter panel at ${at}`, async ({ page, isMobile }) => {
+      test.skip(isMobile !== size.width < 900, 'one project per size')
+      await page.setViewportSize(size)
+      await open(page, '/')
+      await pickView(page, 'Filter')
+      await expectClearCorners(page, 'filter-body')
+    })
+
     test(`the avalanche legend and the region card at ${at}`, async ({ page, isMobile }) => {
       test.skip(isMobile !== size.width < 900, 'one project per size')
       await page.setViewportSize(size)
