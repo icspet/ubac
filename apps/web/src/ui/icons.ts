@@ -41,6 +41,8 @@ export const icons = {
   },
   avalanche: solid(`M3 10.5 20 20.5H3Z${circle(9, 6.5, 2.5)}${circle(17, 10.5, 3)}`),
   filter: nodes('M4 7.5h8M18 7.5h2M4 16.5h2M12 16.5h8', circle(15, 7.5, 3) + circle(9, 16.5, 3)),
+  // A slope running out onto flat ground.
+  flat: solid('M3 6l7 10h11v3H3Z'),
   // A pencil. Filled, the cap comes off the body, or the line between them would be lost.
   draw: {
     line: 'M4 20l1-4.5L16 4.5a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L8.5 19ZM14 6.5 17.5 10',

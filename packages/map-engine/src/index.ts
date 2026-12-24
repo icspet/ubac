@@ -65,8 +65,11 @@ export {
   type FilterView,
   filterStatus,
   formatAspect,
+  isFlatOnly,
+  isFlatPreset,
   slopeText,
   stepFilter,
+  toggleFlat,
   toggleSector,
 } from './slope/filter-controls'
 export type { Risc } from './slope/palette'

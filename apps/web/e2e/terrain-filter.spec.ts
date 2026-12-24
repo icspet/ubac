@@ -15,6 +15,7 @@ const HASH = `/#14/${ANETO_VIEW[1]}/${ANETO_VIEW[0]}/0/0`
 const NO_TILES = { loading: 0, noData: 0, failed: 0, matched: 0, unmatched: 0 }
 const SIZES = [
   { width: 1440, height: 900 },
+  { width: 1280, height: 800 },
   { width: 1024, height: 768 },
   { width: 740, height: 900 },
   { width: 390, height: 844 },
@@ -140,7 +141,8 @@ const folded = (page: Page) => page.getByRole('region', { name: 'Terrain filter'
 
 /** A small screen shows one condition at a time, behind tabs. */
 async function showPart(page: Page, part: 'Aspect' | 'Slope' | 'Elevation') {
-  if ((page.viewportSize()?.width ?? 0) > 720) return
+  const { width = 0, height = 0 } = page.viewportSize() ?? {}
+  if (width > 720 && height > 500) return
   const name = new RegExp(`^${part}`)
   // The radio is under its label, which is what a finger presses.
   await panel(page)
@@ -614,6 +616,11 @@ for (const size of SIZES) {
     await expect(flat).toHaveAttribute('aria-pressed', 'true')
     expect(await flat.boundingBox()).toEqual(before)
     await expect(flat).toBeInViewport({ ratio: 1 })
+    // A wide and tall screen shows the three parts with nothing cut.
+    if (size.width > 720 && size.height > 700) {
+      const cut = () => p.locator('.filter-body').evaluate((b) => b.scrollHeight - b.clientHeight)
+      await expect.poll(cut).toBeLessThanOrEqual(0)
+    }
     const chrome = ['.brand', '.view-picker__button', '.compass', '.legend']
     await clear(page, [...chrome, '.filter'], size)
     await expect(p.getByText(FLAT)).toBeInViewport({ ratio: 1 })

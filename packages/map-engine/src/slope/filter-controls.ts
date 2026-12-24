@@ -1,12 +1,14 @@
 import { ASPECTS, type Aspect } from '../bulletin/read'
 import { SLOPE_BASE_ZOOM } from './class-source'
-import { aspectSector, type TerrainFilter } from './filter'
+import { aspectSector, DEFAULT_TERRAIN_FILTER, type TerrainFilter } from './filter'
 
 /** Below this zoom the filter is not painted (spec 003, decision 4). */
 export const FILTER_MIN_ZOOM = SLOPE_BASE_ZOOM
 
+/** Ground under this many degrees is what the filter calls flat (spec 003, decision 3). */
+export const FLAT_SLOPE = 5
 /** The fixed slope limits of spec 003, decision 2. */
-const SLOPE_LIMITS = [5, 20, 25, 30, 35, 40, 45, 50] as const
+const SLOPE_LIMITS = [FLAT_SLOPE, 20, 25, 30, 35, 40, 45, 50] as const
 /** The top of the maximum is open: one step above 45 keeps everything steeper. */
 const SLOPE_CHOICES: Record<'slopeMin' | 'slopeMax', readonly (number | undefined)[]> = {
   slopeMin: [undefined, ...SLOPE_LIMITS],
@@ -62,6 +64,29 @@ export function stepFilter(
 export function toggleSector(filter: TerrainFilter, sector: Aspect): TerrainFilter {
   const sectors = ASPECTS.filter((a) => (a === sector) !== filter.sectors.includes(a))
   return { ...filter, sectors }
+}
+
+/** Whether the filter marks flat ground and nothing steeper, whatever else it asks. */
+export function isFlatOnly({ slopeMax }: TerrainFilter): boolean {
+  return slopeMax !== undefined && slopeMax <= FLAT_SLOPE
+}
+
+/**
+ * Whether the filter is the "Flat" preset. It has no aspects: flat ground has no reliable one, and
+ * any chosen would hide most of it.
+ */
+export function isFlatPreset(filter: TerrainFilter): boolean {
+  const { sectors, slopeMin, slopeMax } = filter
+  return slopeMax === FLAT_SLOPE && slopeMin === undefined && sectors.length === 0
+}
+
+/** The preset on, or back to the default slope range. The elevation stays as set. */
+export function toggleFlat(filter: TerrainFilter): TerrainFilter {
+  if (!isFlatPreset(filter)) {
+    return { ...filter, sectors: [], slopeMin: undefined, slopeMax: FLAT_SLOPE }
+  }
+  const { slopeMin, slopeMax } = DEFAULT_TERRAIN_FILTER
+  return { ...filter, slopeMin, slopeMax }
 }
 
 export function slopeText({ slopeMin, slopeMax }: TerrainFilter): string {

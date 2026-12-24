@@ -28,10 +28,20 @@ function terrarium(size: number, metres: (x: number, y: number) => number): Deco
 }
 
 /** A plane of `slope` degrees falling towards `bearing`. */
-function plane(size: number, cell: number, slope: number, bearing: number): DecodedImage {
+function plane(
+  size: number,
+  cell: number,
+  slope: number,
+  bearing: number,
+  /** Tiles east and south of the first one, so that neighbours carry the same plane on. */
+  [east, south]: readonly [number, number] = [0, 0],
+): DecodedImage {
   const rise = Math.tan((slope * Math.PI) / 180) * cell
   const a = (bearing * Math.PI) / 180
-  return terrarium(size, (x, y) => 2000 - rise * (x * Math.sin(a) - y * Math.cos(a)))
+  return terrarium(
+    size,
+    (x, y) => 2000 - rise * ((x + east * size) * Math.sin(a) - (y + south * size) * Math.cos(a)),
+  )
 }
 
 async function compare(
@@ -109,8 +119,15 @@ async function flat() {
   for (const slope of [2, 20]) {
     for (const bearing of [0, 90]) {
       const tile = plane(64, cell, slope, bearing)
+      // North, south, west and east, as `compare` takes them.
+      const sides = [
+        [0, -1],
+        [0, 1],
+        [-1, 0],
+        [1, 0],
+      ].map((at) => plane(64, cell, slope, bearing, at as [number, number]))
       results.push(...(await compare(tile, [], cell, filters)))
-      results.push(...(await compare(tile, [tile, tile, tile, tile], cell, filters)))
+      results.push(...(await compare(tile, sides, cell, filters)))
     }
   }
   return results

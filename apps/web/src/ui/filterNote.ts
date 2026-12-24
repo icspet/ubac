@@ -2,3 +2,7 @@
 export const FILTER_NOTE = 'This filter describes the shape of the ground, not the conditions.'
 /** Said wherever a line is on the map (constitution I). */
 export const LINE_WARNING = 'Terrain above and beside the line can avalanche too.'
+/** Said wherever the filter marks flat ground alone (spec 003, FR-010; constitution I). */
+export const FLAT_WARNING = 'Flat ground can lie below slopes that avalanche.'
+/** Behind the "i" of the filter while it marks flat ground: the data cannot tell a lake apart. */
+export const LAKES_NOTE = 'Lakes show as flat ground, frozen or not.'

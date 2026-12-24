@@ -195,9 +195,34 @@
 }
 
 .filter-note,
-.filter-line-warning {
+.filter-line-warning,
+.filter-flat-warning {
   color: var(--ubac-grafit-200);
   font: var(--ubac-type-note);
+}
+
+.filter-flat-warning[data-off] {
+  visibility: hidden;
+}
+
+/* In a folded filter laid out in columns, it takes the whole width. */
+.filter--folded .filter-flat-warning {
+  grid-column: 1 / -1;
+}
+
+/* The flat ground preset: the frame of a step control, pressed as the Draw button is. */
+.filter .filter-flat {
+  width: 100%;
+  margin: 4px 0;
+  border: 1px solid var(--ubac-grafit-700);
+  border-radius: var(--ubac-radius-chip);
+  corner-shape: var(--ubac-corner);
+}
+
+.filter .filter-flat[aria-pressed="true"] {
+  border-color: var(--ubac-blau-400);
+  background: var(--ubac-grafit-700);
+  color: var(--ubac-neu);
 }
 
 .filter-link {
@@ -280,6 +305,18 @@
   color: var(--ubac-neu);
   font: var(--ubac-type-figure-small-loose);
   text-align: left;
+}
+
+/* The panel in one column: the rose gives up what a 768px high screen lacks, so that the three
+   parts show with nothing cut. */
+@media (--roomy) {
+  .filter fieldset[data-part] {
+    margin: 0;
+  }
+
+  .filter-rose {
+    height: clamp(184px, calc(100dvh - 584px), 216px);
+  }
 }
 
 /* The compass takes the middle of a narrow screen: the folded filter goes under it. */
@@ -383,7 +420,8 @@
     height: auto;
   }
 
-  .filter--open > :is(.filter-status, .filter-note, .filter-line-warning, .filter-foot) {
+  .filter--open
+    > :is(.filter-status, .filter-note, .filter-line-warning, .filter-flat-warning, .filter-foot) {
     grid-column: 2;
   }
 
@@ -526,6 +564,11 @@
 
   .app:has(.track-panel) .filter--folded .filter-note {
     display: none;
+  }
+
+  /* The flat ground warning is the filter's alone: it stays, under the row. */
+  .app:has(.track-panel) .filter--folded .filter-flat-warning {
+    padding: 0 8px 6px 0;
   }
 
   .app:has(.filter--folded) .track-panel__filter {

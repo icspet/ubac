@@ -6,16 +6,19 @@ import {
   type FilterLimit,
   type FilterView,
   filterStatus,
+  isFlatOnly,
+  isFlatPreset,
   slopeText,
   stepFilter,
   type TerrainFilter,
+  toggleFlat,
   toggleSector,
 } from '@ubac/map-engine'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { useEffect, useRef, useState } from 'react'
 import { BULLETINS_URL } from './avalancheCopy'
 import { CopyLink } from './CopyLink'
-import { FILTER_NOTE, LINE_WARNING } from './filterNote'
+import { FILTER_NOTE, FLAT_WARNING, LAKES_NOTE, LINE_WARNING } from './filterNote'
 import { Icon } from './Icon'
 import { Info } from './Info'
 import { Segmented } from './Segmented'
@@ -24,6 +27,7 @@ import { loadFilter, saveFilter } from './viewState'
 
 const EDIT_ID = 'filter-edit'
 const PANEL_ID = 'filter-panel'
+const FLAT_ID = 'filter-flat-warning'
 
 /**
  * What is set, kept on the device, and whether the panel is open.
@@ -194,6 +198,8 @@ export function TerrainFilterPanel({ state, map, view, line }: Props) {
   const aspects = filter.sectors.join(', ') || 'All aspects'
   const slope = slopeText(filter)
   const elevation = elevationText(filter)
+  const flatOnly = isFlatOnly(filter)
+  const flat = isFlatPreset(filter)
   const status = (
     <div className="filter-status" role="status">
       {filterStatus(view, zoomedOut).map((line) => (
@@ -233,6 +239,7 @@ export function TerrainFilterPanel({ state, map, view, line }: Props) {
           </span>
         </button>
         <p className="filter-note">{FILTER_NOTE}</p>
+        {flatOnly && <p className="filter-flat-warning">{FLAT_WARNING}</p>}
         {lineWarning}
         {bulletins}
         {status}
@@ -277,6 +284,7 @@ export function TerrainFilterPanel({ state, map, view, line }: Props) {
           {source?.status === 'unknown' && <p className="legend__note">Source unknown</p>}
           <p className="legend__note">Elevation data: Mapterhorn.</p>
           <p className="legend__note">Short steep faces can read flatter than they are.</p>
+          {flatOnly && <p className="legend__note">{LAKES_NOTE}</p>}
         </Info>
         <button
           type="button"
@@ -323,6 +331,16 @@ export function TerrainFilterPanel({ state, map, view, line }: Props) {
             {step('slopeMin', 'slope from', value('slopeMin', '°', 'Any'))}
             {step('slopeMax', 'slope to', value('slopeMax', '°', 'No limit'))}
           </div>
+          <button
+            type="button"
+            className="filter-text filter-flat"
+            aria-pressed={flat}
+            aria-describedby={flatOnly ? FLAT_ID : undefined}
+            onClick={() => setFilter(toggleFlat(filter))}
+          >
+            <Icon name="flat" filled={flat} />
+            Flat
+          </button>
         </fieldset>
         <fieldset data-part="elevation">
           <legend>
@@ -338,6 +356,10 @@ export function TerrainFilterPanel({ state, map, view, line }: Props) {
       <p className="filter-note">Slope is not avalanche danger.</p>
       <p className="filter-note">{FILTER_NOTE}</p>
       {lineWarning}
+      {/* Its room is always kept: the phone's sheet grows upwards and would move "Flat". */}
+      <p id={FLAT_ID} className="filter-flat-warning" data-off={!flatOnly || undefined}>
+        {FLAT_WARNING}
+      </p>
       <div className="filter-foot">
         {bulletins}
         <CopyLink filter={filter} />
