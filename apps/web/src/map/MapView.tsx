@@ -2,6 +2,7 @@ import {
   addPeakIcon,
   baseStyle,
   followSharpRelief,
+  formatCamera,
   isMissingLabelArchive,
   MAP_MAX_PITCH,
   MAP_MIN_ZOOM,
@@ -86,11 +87,18 @@ export function MapView({ view, onMap }: Props) {
       hash: true,
     })
     setViewCredit(instance)
-    // Where the map rests, for the next visit. Not while the link must not record it: an opened
-    // line's place stays off the device too. After the other listeners, one of which ends the hold.
+    // Where the map rests, for the next visit: nothing until it is somewhere else than where it
+    // opened, as a resize ends a move too. Not while the link must not record it: an opened line's
+    // place stays off the device. After the other listeners, one of which ends the hold.
+    let rested = formatCamera(cameraOf(instance))
     instance.on('moveend', () => {
       queueMicrotask(() => {
-        if (!isHashHeld(instance)) saveCamera(cameraOf(instance))
+        if (isHashHeld(instance)) return
+        const camera = cameraOf(instance)
+        const written = formatCamera(camera)
+        if (written === rested) return
+        rested = written
+        saveCamera(camera)
       })
     })
     watchFailedTiles(instance as unknown as RevealMap)

@@ -159,6 +159,17 @@ test.describe('reopening', () => {
   })
 })
 
+test('stores no camera until the map is somewhere else', async ({ page }) => {
+  const saved = () => page.evaluate(() => localStorage.getItem('ubac:camera'))
+  await open(page)
+  // A resize ends a move without going anywhere.
+  await page.setViewportSize({ width: 900, height: 700 })
+  await rest(page)
+  expect(await saved()).toBeNull()
+  await page.evaluate(() => window.__ubacMap?.jumpTo({ zoom: 7 }))
+  await expect.poll(saved).not.toBeNull()
+})
+
 test.describe('the 3D button', () => {
   test('tilts and flattens without moving, and follows any other tilt', async ({ page }) => {
     await open(page, '/#11/42.6/1.5/-30')
@@ -343,13 +354,17 @@ test.describe('where I am', () => {
     // The address has been written, and it says the rounded centre.
     await expect.poll(() => new URL(page.url()).hash).toContain('/42.64/0.66')
     await check()
-    // Nor after the map moves on, a view with a copied link, a search and a reload.
+    // Nor after the map moves on, a search, a view with a copied link and a reload.
     await tilt(page).click()
-    await pickView(page, 'Filter')
-    const search = page.getByRole('combobox')
-    if (!(await search.isVisible())) await page.getByRole('button', { name: 'Search' }).click()
+    const search = page.getByRole('combobox', { name: 'Search places' })
+    // The key opens it on every screen.
+    await page.keyboard.press('/')
+    await expect(search).toBeFocused()
     await search.fill('Aneto')
     await expect.poll(() => sent.some((line) => line.includes('photon'))).toBe(true)
+    await search.press('Escape')
+    await search.press('Escape')
+    await pickView(page, 'Filter')
     await check()
     await page.reload()
     await ready(page)
@@ -368,6 +383,7 @@ test.describe('where I am', () => {
 const SIZES = [
   { width: 1280, height: 800 },
   { width: 1024, height: 768 },
+  { width: 768, height: 1024 },
   { width: 844, height: 390 },
   { width: 390, height: 844 },
   { width: 320, height: 568 },
@@ -433,16 +449,19 @@ for (const size of SIZES) {
 
     // The search open: on a phone it covers the row, and the buttons with it.
     if (size.width <= 720) {
-      await page.getByRole('button', { name: 'Search' }).click()
+      // By its key: a tap on the button can close the field again when a frame is slow.
+      await page.keyboard.press('/')
+      await expect(page.getByRole('combobox', { name: 'Search places' })).toBeFocused()
       await expect(tilt(page)).toBeHidden()
-      await page.keyboard.press('Escape')
+      await page.locator('.search__back').click()
     }
 
     // The filter, open and then folded.
     await pickView(page, 'Filter')
-    const low = size.height <= 500
-    if (low) await expect(tilt(page)).toBeHidden()
-    else if (size.width <= 720) await clear(page, chrome)
+    // Where the open panel puts the compass away, the buttons go with it.
+    const away = size.height <= 500 || (size.width <= 720 && size.height <= 700)
+    if (away) await expect(tilt(page)).toBeHidden()
+    else await clear(page, chrome)
     await page.screenshot({
       path: test.info().outputPath(`filter-${size.width}x${size.height}.png`),
     })

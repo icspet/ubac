@@ -83,6 +83,26 @@
   }
 }
 
+/* A panel on the right reaches past the middle of a narrow screen: the buttons keep clear of it. */
+@media (--narrow-wide) {
+  .app:has(.track-panel, .filter--open) .map-tools {
+    left: min(
+      50%,
+      calc(100% - var(--ubac-edge-right) - var(--ubac-panel-width) - 8px - var(--ubac-touch) / 2)
+    );
+  }
+}
+
+/* Narrower still, a row beside the panel: a column would reach the folded filter. */
+@media (--narrow-wide) and (--under-799) {
+  .app:has(.track-panel, .filter--open) .map-tools {
+    left: auto;
+    right: calc(var(--ubac-edge-right) + var(--ubac-panel-width) + 8px);
+    translate: none;
+    flex-direction: row;
+  }
+}
+
 /* Held sideways the middle of the map is close to the top: a row that ends at the compass, so
    that the dot, which lies near the middle, stays clear of it. */
 @media (--low) and (--wide) {
@@ -111,8 +131,9 @@
   }
 }
 
-/* A sheet over the whole of a low screen puts the compass away, and these with it. */
-@media (--low) {
+/* Where the open filter puts the compass away (TerrainFilter.css), these go with it: a low screen,
+   and a short phone, where the map's credit takes the row. */
+@media (--low), (--phone) and (--tall) and (--short) {
   .app:has(.filter--open) .map-tools {
     visibility: hidden;
   }
