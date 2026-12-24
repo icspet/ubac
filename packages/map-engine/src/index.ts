@@ -86,8 +86,10 @@ export type { Risc } from './slope/palette'
 export {
   createPointReader,
   formatSlope,
+  type LinkedPoint,
   type PointReading,
   READOUT_ZOOM,
+  roundPoint,
 } from './slope/point'
 export {
   formatReadingElevation,
@@ -107,12 +109,10 @@ export { type MapViewId, mapViews, setMapView } from './views'
 export {
   filterQuery,
   formatCoordinates,
-  type LinkedPoint,
   pointHash,
   readFilter,
   readLinkedPoint,
   readView,
-  roundPoint,
   shareLink,
   viewAddress,
 } from './views/address'

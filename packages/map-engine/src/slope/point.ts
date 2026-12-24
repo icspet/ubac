@@ -47,6 +47,30 @@ export interface SideGrids {
   east?: ElevationGrid | undefined
 }
 
+export interface LinkedPoint {
+  lat: number
+  lng: number
+}
+
+/** About a metre. */
+const POINT_DECIMALS = 5
+
+/** Latitude and longitude as they are written, in one world and with no "-0.00000". */
+export function pointFigures({ lat, lng }: LinkedPoint): [string, string] {
+  const fixed = (degrees: number) =>
+    (Number(degrees.toFixed(POINT_DECIMALS)) + 0).toFixed(POINT_DECIMALS)
+  return [fixed(lat), fixed(((((lng + 180) % 360) + 360) % 360) - 180)]
+}
+
+/**
+ * The place the written figures name, some metre from the one given. The reader below reads this
+ * one, so that a card, its link and the chart of a line agree at the edge of a DEM pixel too.
+ */
+export function roundPoint(point: LinkedPoint): LinkedPoint {
+  const [lat, lng] = pointFigures(point).map(Number) as [number, number]
+  return { lat, lng }
+}
+
 /** Which DEM pixel a longitude and latitude fall in at a zoom. Undefined beyond Web Mercator. */
 export function lngLatToTilePixel(lng: number, lat: number, zoom: number): TilePixel | undefined {
   if (!Number.isFinite(lng) || !Number.isFinite(lat) || Math.abs(lat) > MAX_LATITUDE) {
@@ -221,7 +245,8 @@ export function createPointReader(deps: PointReaderDeps, zoom: number = READOUT_
     lat: number,
     signal?: AbortSignal,
   ): Promise<PointReading | undefined> {
-    const at = lngLatToTilePixel(lng, lat, zoom)
+    const place = roundPoint({ lng, lat })
+    const at = lngLatToTilePixel(place.lng, place.lat, zoom)
     if (!at) return undefined
     try {
       const centre = await load(at.tile)

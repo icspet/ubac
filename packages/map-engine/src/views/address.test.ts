@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_TERRAIN_FILTER, type TerrainFilter } from '../slope/filter'
 import { stepFilter } from '../slope/filter-controls'
-import { lngLatToTilePixel, READOUT_ZOOM } from '../slope/point'
+import { lngLatToTilePixel, READOUT_ZOOM, roundPoint } from '../slope/point'
 import {
   filterQuery,
   formatCoordinates,
@@ -9,7 +9,6 @@ import {
   readFilter,
   readLinkedPoint,
   readView,
-  roundPoint,
   shareLink,
   viewAddress,
 } from './address'

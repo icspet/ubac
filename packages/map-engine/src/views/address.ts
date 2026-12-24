@@ -14,6 +14,7 @@ import { formatCamera } from '../camera'
 import { MAX_LATITUDE } from '../slope/core'
 import { DEFAULT_TERRAIN_FILTER, type TerrainFilter } from '../slope/filter'
 import { allowsLimit, type FilterLimit } from '../slope/filter-controls'
+import { type LinkedPoint, pointFigures, roundPoint } from '../slope/point'
 import { type MapViewId, mapViews } from './index'
 
 const VIEW = 'view'
@@ -21,36 +22,13 @@ const POINT = 'point'
 /** Every parameter that is ours; any other one in the address is left as it is. */
 const OURS = [VIEW, 'slope', 'aspect', 'elevation', POINT]
 
-export interface LinkedPoint {
-  lat: number
-  lng: number
-}
-
-/** About a metre. */
-const POINT_DECIMALS = 5
 /** Near enough to read the ground around the point. */
 const POINT_ZOOM = 12
 const PAIR = /^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/
 
-/** Latitude and longitude as they are written, in one world and with no "-0.00000". */
-function written({ lat, lng }: LinkedPoint): [string, string] {
-  const fixed = (degrees: number) =>
-    (Number(degrees.toFixed(POINT_DECIMALS)) + 0).toFixed(POINT_DECIMALS)
-  return [fixed(lat), fixed(((((lng + 180) % 360) + 360) % 360) - 180)]
-}
-
-/**
- * The place the written figures name, some metre from the one given. A pinned point is this one,
- * so that its card, its coordinates and its link all read the same pixel of the elevation data.
- */
-export function roundPoint(point: LinkedPoint): LinkedPoint {
-  const [lat, lng] = written(point).map(Number) as [number, number]
-  return { lat, lng }
-}
-
 /** The point as it is shown and copied: "42.63140, 0.65630", latitude first, WGS84. */
 export function formatCoordinates(point: LinkedPoint): string {
-  return written(point).join(', ')
+  return pointFigures(point).join(', ')
 }
 
 /** The point a query marks, or null where it marks none that can be on the map. */
@@ -141,7 +119,7 @@ export function viewAddress(
     .filter((part) => part !== '' && !OURS.some((key) => new URLSearchParams(part).has(key)))
   const ours = [`${VIEW}=${view}`]
   if (view === 'filter') ours.push(filterQuery(filter))
-  if (point) ours.push(`${POINT}=${written(point).join(',')}`)
+  if (point) ours.push(`${POINT}=${pointFigures(point).join(',')}`)
   return `${url.origin}${url.pathname}?${[...ours, ...others].join('&')}${url.hash}`
 }
 
