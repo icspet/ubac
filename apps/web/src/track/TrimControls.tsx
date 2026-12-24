@@ -1,6 +1,7 @@
 import type { Trim } from '@ubac/map-engine/profile'
 import { clampTrim, TRIM_STEP } from '@ubac/map-engine/track'
 import type { PointerEvent } from 'react'
+import { Icon } from '../ui/Icon'
 import { formatDistance } from './format'
 
 /**
@@ -61,6 +62,7 @@ export function TrimControls({ length, trim, onChange }: Props) {
         disabled={trim.start === 0 && trim.end === 0}
         onClick={() => onChange({ start: 0, end: 0 })}
       >
+        <Icon name="undo" />
         Undo trim
       </button>
     </fieldset>

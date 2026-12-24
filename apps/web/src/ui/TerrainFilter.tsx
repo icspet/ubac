@@ -16,6 +16,7 @@ import { useEffect, useRef, useState } from 'react'
 import { BULLETINS_URL } from './avalancheCopy'
 import { CopyLink } from './CopyLink'
 import { FILTER_NOTE, LINE_WARNING } from './filterNote'
+import { Icon } from './Icon'
 import { Info } from './Info'
 import { Segmented } from './Segmented'
 import { useViewSource } from './useViewSource'
@@ -136,7 +137,7 @@ function Step({ filter, limit, name, value, onChange }: StepProps) {
         aria-disabled={next === null}
         onClick={() => next && onChange(next)}
       >
-        {by === 1 ? '+' : '−'}
+        <Icon name={by === 1 ? 'plus' : 'minus'} />
       </button>
     )
   }
@@ -283,6 +284,7 @@ export function TerrainFilterPanel({ state, map, view, line }: Props) {
           aria-label="Close filter panel"
           onClick={state.fold}
         >
+          <Icon name="close" />
           Close
         </button>
       </div>

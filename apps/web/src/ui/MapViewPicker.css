@@ -20,20 +20,28 @@
   color: var(--ubac-neu);
 }
 
-/* A small chevron: the button opens a list. */
-.view-picker__button::after {
-  content: "";
-  width: 7px;
-  height: 7px;
-  margin-top: -4px;
-  border: solid var(--ubac-grafit-300);
-  border-width: 0 2px 2px 0;
-  rotate: 45deg;
+.view-picker__names {
+  display: grid;
+  text-align: left;
 }
 
-.view-picker__button[aria-expanded="true"]::after {
-  margin-top: 3px;
-  rotate: 225deg;
+.view-picker__names > span {
+  grid-area: 1 / 1;
+}
+
+.view-picker__names > [data-other]::before {
+  content: attr(data-other);
+  visibility: hidden;
+}
+
+/* The chevron says that the button opens a list. It takes less room than an icon beside a name. */
+.view-picker__button [data-icon="chevron"] {
+  margin: 0 -4px;
+  color: var(--ubac-grafit-300);
+}
+
+.view-picker__button[aria-expanded="true"] [data-icon="chevron"] {
+  rotate: 180deg;
 }
 
 .view-picker__list {
@@ -47,6 +55,8 @@
   min-width: 184px;
   margin: 0;
   padding: 4px;
+  /* Opaque: it lies over the names on the map and, on a phone, the open credit. */
+  background: var(--ubac-grafit-900);
   border-radius: var(--ubac-radius-panel);
   corner-shape: var(--ubac-corner);
   animation: search-in var(--ubac-time-menu) var(--ubac-ease);
@@ -79,11 +89,4 @@
 .view-picker__option:focus-visible {
   outline: var(--ubac-focus-ring);
   outline-offset: var(--ubac-focus-offset);
-}
-
-.view-picker__swatch {
-  flex: none;
-  width: 20px;
-  height: 8px;
-  border-radius: var(--ubac-radius-full);
 }

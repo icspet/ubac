@@ -9,6 +9,7 @@ import {
 } from '@ubac/map-engine'
 import type { Map as MapLibreMap, MapMouseEvent } from 'maplibre-gl'
 import { useEffect, useRef, useState } from 'react'
+import { Icon } from './Icon'
 import { useEscape } from './useEscape'
 
 interface Props {
@@ -223,20 +224,12 @@ export function PointReadout({ map }: Props) {
             {at.pinned && (
               <button
                 type="button"
-                className="readout__close"
+                className="readout__close icon-button"
                 ref={closeButton}
                 aria-label="Close point readout"
                 onClick={dismiss}
               >
-                <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-                  <path
-                    d="M3 3l10 10M13 3L3 13"
-                    stroke="currentColor"
-                    strokeWidth="1.75"
-                    fill="none"
-                    strokeLinecap="round"
-                  />
-                </svg>
+                <Icon name="close" />
               </button>
             )}
           </section>

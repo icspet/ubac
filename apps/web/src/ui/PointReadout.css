@@ -74,17 +74,8 @@
 }
 
 .readout__close {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: var(--ubac-touch);
-  height: var(--ubac-touch);
   margin: -8px 0;
-  padding: 0;
-  border-radius: var(--ubac-radius-chip);
-  corner-shape: var(--ubac-corner);
   color: var(--ubac-grafit-300);
-  cursor: pointer;
   transition:
     background-color var(--ubac-time-state) var(--ubac-ease),
     color var(--ubac-time-state) var(--ubac-ease),

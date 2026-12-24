@@ -6,14 +6,7 @@
 
 .search__open {
   display: none;
-  place-items: center;
-  width: var(--ubac-touch);
-  height: var(--ubac-touch);
-  padding: 0;
-  border-radius: var(--ubac-radius-chip);
-  corner-shape: var(--ubac-corner);
   color: var(--ubac-neu);
-  cursor: pointer;
 }
 
 .search__field {

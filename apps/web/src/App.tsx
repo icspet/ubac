@@ -139,6 +139,7 @@ export function App() {
           failure={failure}
           onFailure={setFailure}
           drawn={line?.kind === 'drawn'}
+          opened={line?.kind === 'file'}
           hasDrawnLine={hasDrawnLine}
         />
         <SearchBox map={map} />

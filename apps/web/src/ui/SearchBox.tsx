@@ -13,6 +13,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { addSearchMarker, goToResult } from '../map/searchTarget'
 import { PHONE } from '../media'
 import { highlightParts } from './highlight'
+import { Icon } from './Icon'
 
 const MIN_CHARS = 2
 const DEBOUNCE_MS = 250
@@ -58,26 +59,6 @@ function announcement(shown: Shown | null): string {
   }
   return MESSAGES[shown.kind]
 }
-
-const Icon = ({ d }: { d: string }) => (
-  <svg
-    viewBox="0 0 24 24"
-    width="20"
-    height="20"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden="true"
-    focusable="false"
-  >
-    <path d={d} />
-  </svg>
-)
-const SEARCH = 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM21 21l-5-5'
-const CLOSE = 'M6 6l12 12M18 6 6 18'
-const BACK = 'M15 5l-7 7 7 7'
 
 export function SearchBox({ map }: Props) {
   const id = useId()
@@ -288,15 +269,15 @@ export function SearchBox({ map }: Props) {
     <div ref={root} className="search" data-expanded={expanded}>
       <button
         type="button"
-        className="search__open surface"
+        className="search__open icon-button surface"
         aria-label="Search"
         onClick={focusInput}
       >
-        <Icon d={SEARCH} />
+        <Icon name="search" />
       </button>
       <div className="search__field surface">
         <span className="search__icon" aria-hidden="true">
-          <Icon d={SEARCH} />
+          <Icon name="search" />
         </span>
         <button
           type="button"
@@ -307,7 +288,7 @@ export function SearchBox({ map }: Props) {
             setExpanded(false)
           }}
         >
-          <Icon d={BACK} />
+          <Icon name="back" />
         </button>
         <input
           ref={input}
@@ -350,7 +331,7 @@ export function SearchBox({ map }: Props) {
               input.current?.focus()
             }}
           >
-            <Icon d={CLOSE} />
+            <Icon name="close" />
           </button>
         )}
       </div>

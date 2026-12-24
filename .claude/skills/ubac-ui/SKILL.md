@@ -22,5 +22,7 @@ slop checks. These rules win over any of them. The rules that matter most in cod
 - Copy: English, sentence case, a calm expert guide. Data before adjectives. No emoji, no
   exclamation marks, never "safe" or "segur" about terrain.
 - Avoid: default component-library looks, decorative gradients, purple-blue AI gradients, card
-  grids, centred hero layouts, generic icons where a number would say more.
+  grids, centred hero layouts.
+- Buttons carry an icon from the app's one set (`apps/web/src/ui/icons.ts`, DESIGN.md "Icons").
+  No icon library. An icon never takes the place of a number.
 - Every UI change keeps or updates a Playwright visual baseline and works at 390 px wide.

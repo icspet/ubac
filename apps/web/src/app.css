@@ -5,6 +5,7 @@
 @import "./styles/base.css";
 @import "./styles/motion.css";
 @import "./styles/chrome.css";
+@import "./ui/Icon.css";
 @import "./ui/Brand.css";
 @import "./ui/Segmented.css";
 @import "./map/MapView.css";
