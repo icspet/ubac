@@ -89,6 +89,8 @@
   /* A pressed control shrinks at once. */
   --ubac-press: scale 100ms ease-out;
   --ubac-press-scale: 0.97;
+  /* A control that cannot be used now. */
+  --ubac-disabled-opacity: 0.45;
   /* The app has only a dark theme: resolve light-dark() as dark whatever the system says (#105). */
   color-scheme: dark;
   --ubac-bg: light-dark(var(--ubac-grafit-50), var(--ubac-grafit-950));

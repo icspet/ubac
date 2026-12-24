@@ -4,6 +4,8 @@ import {
   cameraForTrack,
   curveLines,
   GPX_MAX_DEVIATION,
+  gpxFileName,
+  hasElevation,
   type Inset,
   removeTrack,
   showTrack,
@@ -13,15 +15,17 @@ import {
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { motionQuery, PHONE_UPRIGHT, ROOMY } from '../media'
-import { FILTER_NOTE, LINE_WARNING } from '../ui/filterNote'
+import { FILTER_NOTE, LINE_WARNING, SKETCH_NOTE } from '../ui/filterNote'
 import { Icon } from '../ui/Icon'
 import { Info } from '../ui/Info'
+import { ExportButton } from './ExportButton'
 import { holdHash } from './holdHash'
 import { LineFigures } from './LineFigures'
 import { LineProfileView } from './LineProfileView'
 import { TrimControls } from './TrimControls'
 import type { OpenedTrack } from './trackCode'
 import { useLineProfile } from './useLineProfile'
+import { writeInWorker } from './writeInWorker'
 
 interface Props {
   /** A terrain filter is set: on a phone its note is said here, where its panel has no room. */
@@ -40,6 +44,8 @@ const GAP = 32
 /** The least map beside the legend, or above it, that a line is framed in. */
 const BESIDE = 100
 const UNTRIMMED: Trim = { start: 0, end: 0 }
+const TERRAIN_PARTLY = 'Some terrain data could not be loaded: the GPX has no elevation there.'
+const TERRAIN_UNREAD = 'The terrain data could not be read: the GPX has no elevation.'
 
 /** What the controls cover, measured, so the camera can frame the line clear of them. */
 function measureInset(panel: DOMRect, width: number, height: number): Inset {
@@ -191,6 +197,20 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn, filtered }: Pr
   }, [open])
 
   const measured = !drawn || drawn.points > 1
+  const title = drawn ? 'Drawn line' : (track.name ?? 'Unnamed line')
+  // A line with its own elevations is written as it stands. One without waits for the terrain,
+  // and if that cannot be read at all it is written without elevation, and said so.
+  const own = useMemo(() => hasElevation(track.lines), [track])
+  const exportable = own || profile.broken || (profile.profile !== null && !stale)
+  const makeGpx = async () => {
+    const gpx = { name: title, description: drawn ? SKETCH_NOTE : undefined }
+    if (!own && !profile.broken) return profile.exportGpx({ gpx, trim })
+    return { text: await writeInWorker({ ...gpx, segments: lines }), partial: !own }
+  }
+  // What the last export has to say, until the line or the trim changes.
+  const [exportNote, setExportNote] = useState('')
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a change of either is what clears it
+  useEffect(() => setExportNote(''), [lines])
   return (
     <section
       ref={panel}
@@ -201,8 +221,18 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn, filtered }: Pr
         <div className="track-panel__head">
           {/* Text from the file: React writes it as text, never as HTML. */}
           <h2 className="track-panel__name" dir="auto">
-            {drawn ? 'Drawn line' : (track.name ?? 'Unnamed line')}
+            {title}
           </h2>
+          {/* A drawn line is exported once it is finished, not while its tools are up. */}
+          {measured && !drawn?.tools && (
+            <ExportButton
+              disabled={!exportable}
+              fileName={gpxFileName(drawn ? null : track.name)}
+              make={makeGpx}
+              partialNote={profile.broken ? TERRAIN_UNREAD : TERRAIN_PARTLY}
+              onNote={setExportNote}
+            />
+          )}
           <button
             type="button"
             className="track-panel__remove icon-button"
@@ -212,13 +242,12 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn, filtered }: Pr
             <Icon name="close" />
           </button>
         </div>
-        {drawn && (
-          <p className="profile__status" role="status">
-            {drawn.points === 0 && 'Tap the map to add points.'}
-            {drawn.points === 1 && 'Add another point to measure the line.'}
-            {drawn.undrawn && ' The line could not be drawn on the map.'}
-          </p>
-        )}
+        <p className="profile__status" role="status">
+          {drawn?.points === 0 && 'Tap the map to add points.'}
+          {drawn?.points === 1 && 'Add another point to measure the line.'}
+          {drawn?.undrawn && ' The line could not be drawn on the map.'}
+          {exportNote}
+        </p>
         {measured && (
           <>
             <LineFigures profile={profile.profile} stale={stale} />
@@ -261,7 +290,7 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn, filtered }: Pr
       <p className="track-panel__note">
         <span>
           {drawn
-            ? 'A sketch, not checked on the ground.'
+            ? SKETCH_NOTE
             : 'A recorded track says where someone went, not that it can be skied today.'}
         </span>{' '}
         <span>{LINE_WARNING}</span>

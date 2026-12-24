@@ -1,0 +1,21 @@
+import type { writeGpx } from '@ubac/map-engine/write-gpx'
+// Inline: its code comes with the panel's, so an export asks the network for nothing.
+import GpxWorker from './gpx.worker.ts?worker&inline'
+
+/** The text of a GPX that needs no terrain, written off the main thread. Null when it fails. */
+export function writeInWorker(gpx: Parameters<typeof writeGpx>[0]): Promise<string | null> {
+  return new Promise((resolve) => {
+    const worker = new GpxWorker()
+    const done = (text: string | null) => {
+      worker.terminate()
+      resolve(text)
+    }
+    worker.onmessage = ({ data }: MessageEvent<string>) => done(data)
+    worker.onerror = (event) => {
+      // Not logged: the error may quote the line.
+      event.preventDefault()
+      done(null)
+    }
+    worker.postMessage(gpx)
+  })
+}
