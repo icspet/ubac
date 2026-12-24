@@ -4,6 +4,8 @@ import {
   clampHashZoom,
   compassLabel,
   compassRotation,
+  formatCamera,
+  isTilted,
   MAP_MIN_ZOOM,
   sameCamera,
   views,
@@ -163,5 +165,21 @@ describe('sameCamera', () => {
     expect(sameCamera(camera, { ...camera, zoom: 11 })).toBe(false)
     expect(sameCamera(camera, { ...camera, pitch: 40 })).toBe(false)
     expect(sameCamera(camera, { ...camera, bearing: 0 })).toBe(false)
+  })
+})
+
+describe('formatCamera', () => {
+  it('writes the camera in the order of the address', () => {
+    const camera = { lng: 0.6571, lat: 42.6368, zoom: 12.34, pitch: 55, bearing: -18 }
+    expect(formatCamera(camera)).toBe('#12.34/42.6368/0.6571/-18/55')
+  })
+})
+
+describe('isTilted', () => {
+  it('is false for a flat map, give or take rounding', () => {
+    expect(isTilted(0)).toBe(false)
+    expect(isTilted(0.3)).toBe(false)
+    expect(isTilted(2)).toBe(true)
+    expect(isTilted(60)).toBe(true)
   })
 })

@@ -1,9 +1,11 @@
 import { DEFAULT_TERRAIN_FILTER } from '@ubac/map-engine'
 import { describe, expect, it } from 'vitest'
 import {
+  loadCamera,
   loadContours,
   loadFilter,
   loadMapView,
+  saveCamera,
   saveContours,
   saveFilter,
   saveMapView,
@@ -128,5 +130,29 @@ describe('contour lines', () => {
     }
     expect(loadContours({ getItem: blocked })).toBe(false)
     expect(() => saveContours(true, { setItem: blocked })).not.toThrow()
+  })
+})
+
+describe('saved camera', () => {
+  const camera = { lng: 0.65, lat: 42.64, zoom: 12, pitch: 60, bearing: 10 }
+
+  it('gives back the camera that was saved, as an address says it', () => {
+    const store = memoryStore()
+    saveCamera(camera, store)
+    expect(loadCamera(store)).toBe('#12/42.64/0.65/10/60')
+  })
+
+  it('has nothing to give without a saved one', () => {
+    expect(loadCamera(memoryStore())).toBeNull()
+  })
+
+  // A hash with bad numbers is turned down by the map: see find-your-way.spec.ts.
+  it.each(['', 'nonsense', '{"lat":1}'])('ignores the bad value %j', (value) => {
+    expect(loadCamera(memoryStore({ 'ubac:camera': value }))).toBeNull()
+  })
+
+  it('survives a blocked store', () => {
+    expect(loadCamera(throwing)).toBeNull()
+    expect(() => saveCamera(camera, throwing)).not.toThrow()
   })
 })

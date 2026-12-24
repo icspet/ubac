@@ -1,0 +1,57 @@
+import type { Inset } from '@ubac/map-engine/track'
+import { PHONE_UPRIGHT } from '../media'
+
+/** Room between what is framed and the controls, for the relief and the marks on it. */
+const GAP = 32
+/** The least map beside the legend, or above it, that a line is framed in. */
+const BESIDE = 100
+
+/**
+ * What the controls and an open panel cover, measured, so the camera can keep what it shows clear
+ * of them. The panel is one on the right, over the top of an upright phone or a sheet from its
+ * bottom.
+ */
+export function measureInset(panel: DOMRect | undefined, width: number, height: number): Inset {
+  const rect = (selector: string) => document.querySelector(selector)?.getBoundingClientRect()
+  const row = rect('.chrome--top')?.bottom ?? 0
+  const legend = rect('.legend')
+  const switcher = rect('.chrome--bottom .segmented')?.top ?? height
+  if (window.matchMedia(PHONE_UPRIGHT).matches) {
+    const sheet = panel && panel.bottom >= height - 1
+    const under = Math.min(legend?.top ?? switcher, switcher, sheet ? panel.top : height)
+    return {
+      top: (panel && !sheet ? panel.bottom : row) + GAP,
+      bottom: height - under + GAP,
+      left: GAP,
+      right: GAP,
+    }
+  }
+  const side = panel?.left ?? width
+  // With hardly any map between the legend and the panel, what is framed goes above the legend.
+  const above =
+    legend !== undefined && side - legend.right < BESIDE && legend.top - row > 2 * GAP + BESIDE
+  return {
+    top: row + GAP,
+    bottom: height - (above ? Math.min(legend.top, switcher) : switcher) + GAP,
+    left: (above ? 0 : (legend?.right ?? 0)) + GAP,
+    right: width - side + GAP,
+  }
+}
+
+/**
+ * How far from the middle of the screen the camera has to aim so that a mark, which may land
+ * `reach` pixels from there, stays clear of what is covered. No more than it takes; with too
+ * little room, the middle of what is left.
+ */
+export function clearOffset(
+  { top, bottom, left, right }: Inset,
+  width: number,
+  height: number,
+  reach: number,
+): [number, number] {
+  const along = (low: number, high: number, middle: number) =>
+    low + reach > high - reach
+      ? (low + high) / 2 - middle
+      : Math.min(Math.max(middle, low + reach), high - reach) - middle
+  return [along(left, width - right, width / 2), along(top, height - bottom, height / 2)]
+}

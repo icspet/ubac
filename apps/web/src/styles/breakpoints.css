@@ -33,6 +33,12 @@
 @custom-media --short (max-height: 700px);
 @custom-media --very-short (max-height: 640px);
 
+/* The top row has no room for the 2D/3D and location buttons beside the compass. */
+@custom-media --narrow-wide (min-width: 721px) and (max-width: 1023px) and (min-height: 501px);
+
+/* A phone held sideways: its top row has room left of the search button. */
+@custom-media --sideways (min-width: 480px) and (max-width: 720px) and (max-height: 500px);
+
 /* The avalanche legend is wide: below these it would reach the zone switcher, or have no room
    beside the panel of a line. */
 @custom-media --under-940 (max-width: 940px);

@@ -10,6 +10,7 @@ import { Compass } from './ui/Compass'
 import { DRAW_ID, DrawButton } from './ui/DrawButton'
 import { ElevationLegend } from './ui/ElevationLegend'
 import { filterHook } from './ui/filterHook'
+import { MapTools } from './ui/MapTools'
 import { MapViewPicker } from './ui/MapViewPicker'
 import { OPEN_TRACK_ID, OpenTrack, type TrackCode } from './ui/OpenTrack'
 import { PointReadout } from './ui/PointReadout'
@@ -159,6 +160,7 @@ export function App() {
         <SearchBox map={map} />
       </header>
       <Compass map={map} />
+      <MapTools map={map} />
       {filtering && (
         <TerrainFilterPanel
           state={filter}

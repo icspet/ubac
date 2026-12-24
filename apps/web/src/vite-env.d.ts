@@ -5,6 +5,6 @@ interface ImportMetaEnv {
   readonly VITE_BASEMAP_BASE_URL?: string
   /** Folder URL of the elevation archives, ending in a slash. Unset means Mapterhorn's server. */
   readonly VITE_DEM_BASE_URL?: string
-  /** Set to 1 only by the e2e server: lets a test set `window.__ubacSlopeColours`. */
+  /** Set to 1 only by the e2e server and `pnpm perf`: the test hooks, `window.__ubacMap`. */
   readonly VITE_TEST_HOOKS?: string
 }

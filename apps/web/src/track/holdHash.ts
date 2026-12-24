@@ -13,23 +13,29 @@ interface HashedMap {
   isMoving: () => boolean
   getCenter?: () => { lng: number; lat: number }
   getZoom?: () => number
-  getBearing?: () => number
-  getPitch?: () => number
 }
 
-/** Where the camera looks, coarse enough that a resize, which moves nothing, reads the same. */
-const camera = (map: HashedMap) =>
-  [
-    map.getCenter?.().lng.toFixed(5),
-    map.getCenter?.().lat.toFixed(5),
-    map.getZoom?.().toFixed(2),
-    map.getBearing?.().toFixed(1),
-    map.getPitch?.().toFixed(1),
-  ].join()
+/**
+ * How far the centre (degrees, some 10 m) and the zoom may shift and still be the same place: a
+ * resize moves nothing, and tilting or turning over the relief can change them by a hair.
+ */
+const SAME = [1e-4, 1e-4, 0.05]
+
+/** The place the camera looks at. Not how it is tilted or turned: that goes to no other place. */
+const place = (map: HashedMap) => [
+  map.getCenter?.().lng ?? 0,
+  map.getCenter?.().lat ?? 0,
+  map.getZoom?.() ?? 0,
+]
 
 const INPUTS = ['pointerdown', 'wheel', 'keydown'] as const
 /** For each map held, takes away what waits to turn the writing back on. */
 const waiting = new WeakMap<object, () => void>()
+
+const heldMaps = new WeakSet<object>()
+
+/** Whether the map is where the link must not record: between a hold and the user's next move. */
+export const isHashHeld = (map: object) => heldMaps.has(map)
 
 /**
  * Stops the map writing its view to the link, for a move the app makes to somewhere the link
@@ -43,6 +49,7 @@ export function holdHash(
   const target = map as HashedMap
   const hash = target._hash
   if (!hash) return () => {}
+  heldMaps.add(target)
   // An earlier hold must not end this one.
   waiting.get(target)?.()
   target.off('moveend', hash._updateHash)
@@ -52,12 +59,15 @@ export function holdHash(
     const left = hash.getHashString()
     hash.getHashString = () => left
   }
-  let held = ''
-  // Turning the phone ends a "move" too: nothing is written until the view is another one.
+  let held: number[] = []
+  // Turning the phone ends a "move" too, and so do the 3D button and the compass: nothing is
+  // written until the map is at another place or zoom.
   const wait = () => {
-    if (camera(target) === held) return
+    if (place(target).every((value, i) => Math.abs(value - (held[i] ?? 0)) <= (SAME[i] ?? 0)))
+      return
     target.off('moveend', wait)
     delete hash.getHashString
+    heldMaps.delete(target)
     target.on('moveend', hash._updateHash)
     hash._updateHash()
   }
@@ -71,7 +81,7 @@ export function holdHash(
     target.on('moveend', wait)
   }
   const arm = () => {
-    held = camera(target)
+    held = place(target)
     for (const type of INPUTS) win.addEventListener(type, resume, true)
   }
   waiting.set(target, cancel)

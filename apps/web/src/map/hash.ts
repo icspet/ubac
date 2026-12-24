@@ -9,6 +9,11 @@ export interface HashWindow {
   }
 }
 
+/** Gives an address that says no place this one. One that says a place is left as it is. */
+export function openAt(hash: string | null, win: HashWindow = window) {
+  if (hash && !win.location.hash) win.history.replaceState(win.history.state, '', hash)
+}
+
 /** A deep link below the minimum zoom opens at the minimum instead of being ignored. */
 export function clampLocationHash(win: HashWindow = window) {
   const hash = clampHashZoom(win.location.hash)

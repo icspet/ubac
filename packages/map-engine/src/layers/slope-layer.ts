@@ -35,3 +35,14 @@ export function slopeLayer(visible = false): LayerSpecification {
 export function firstAboveSlope(layerIds: string[]): string | undefined {
   return layerIds.slice(layerIds.indexOf(SLOPE_LAYER) + 1).find((id) => !id.startsWith('ubac-'))
 }
+
+/** The first of the basemap's symbols: what lies on the ground goes right under it. */
+export function firstName(map: {
+  getLayersOrder: () => string[]
+  getLayer: (id: string) => { type: string } | undefined
+}): string | undefined {
+  const ids = map.getLayersOrder()
+  return ids
+    .slice(ids.indexOf(SLOPE_LAYER) + 1)
+    .find((id) => !id.startsWith('ubac-') && map.getLayer(id)?.type === 'symbol')
+}

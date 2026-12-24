@@ -1,6 +1,7 @@
 /* Drawing a line by hand: the button in the top row, the handles on the map and the tools. */
 .draw-line[aria-pressed="true"],
-.open-track[data-open] {
+.open-track[data-open],
+.map-tools button[aria-pressed="true"] {
   border-color: var(--ubac-blau-400);
   background: var(--ubac-grafit-700);
 }

@@ -14,7 +14,7 @@ import { ELEVATION_FONT } from '../labels/fonts'
 import { PEAK_ELEVATION_SIZE } from '../labels/peak-label'
 import type { TileId } from '../slope/core'
 import { workerJobs } from '../worker-jobs'
-import { firstAboveSlope, SLOPE_LAYER } from './slope-layer'
+import { firstAboveSlope, firstName, SLOPE_LAYER } from './slope-layer'
 
 export const CONTOUR_SOURCE = 'ubac-contour'
 export const CONTOUR_LINE_LAYER = 'ubac-contour-line'
@@ -90,13 +90,10 @@ export function createContourLayer(map: MapLibreMap, options: ContourLayerOption
       maxzoom: CONTOUR_MAX_ZOOM,
     })
     const ids = map.getLayersOrder()
-    const overSlope = ids.slice(ids.indexOf(SLOPE_LAYER) + 1)
     // The lines go under the user's line, or else under those of the basemap. The figures go with
     // the other symbols, under the names: one among the lines would make the terrain be drawn twice.
     const under = ids.includes('ubac-track-casing') ? 'ubac-track-casing' : firstAboveSlope(ids)
-    const names = overSlope.find(
-      (id) => !id.startsWith('ubac-') && map.getLayer(id)?.type === 'symbol',
-    )
+    const names = firstName(map)
     const shared = { source: CONTOUR_SOURCE, 'source-layer': CONTOUR_SOURCE_LAYER } as const
     map.addLayer(
       {

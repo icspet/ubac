@@ -6,7 +6,6 @@ import {
   GPX_MAX_DEVIATION,
   gpxFileName,
   hasElevation,
-  type Inset,
   removeTrack,
   showTrack,
   TRACK_SOURCE,
@@ -14,7 +13,8 @@ import {
 } from '@ubac/map-engine/track'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
-import { motionQuery, PHONE_UPRIGHT, ROOMY } from '../media'
+import { measureInset } from '../map/inset'
+import { motionQuery, ROOMY } from '../media'
 import { FILTER_NOTE, LINE_WARNING, SKETCH_NOTE } from '../ui/filterNote'
 import { Icon } from '../ui/Icon'
 import { Info } from '../ui/Info'
@@ -39,40 +39,9 @@ interface Props {
   drawn?: { points: number; tools: ReactNode; undrawn: boolean; moving: boolean }
 }
 
-/** Room between the line and the controls, for the relief and the marks at its ends. */
-const GAP = 32
-/** The least map beside the legend, or above it, that a line is framed in. */
-const BESIDE = 100
 const UNTRIMMED: Trim = { start: 0, end: 0 }
 const TERRAIN_PARTLY = 'Some terrain data could not be loaded: the GPX has no elevation there.'
 const TERRAIN_UNREAD = 'The terrain data could not be read: the GPX has no elevation.'
-
-/** What the controls cover, measured, so the camera can frame the line clear of them. */
-function measureInset(panel: DOMRect, width: number, height: number): Inset {
-  const rect = (selector: string) => document.querySelector(selector)?.getBoundingClientRect()
-  const row = rect('.chrome--top')?.bottom ?? 0
-  const legend = rect('.legend')
-  const switcher = rect('.chrome--bottom .segmented')?.top ?? height
-  if (window.matchMedia(PHONE_UPRIGHT).matches) {
-    return {
-      top: panel.bottom + GAP,
-      bottom: height - Math.min(legend?.top ?? switcher, switcher) + GAP,
-      left: GAP,
-      right: GAP,
-    }
-  }
-  // With hardly any map between the legend and the panel, the line goes above the legend.
-  const above =
-    legend !== undefined &&
-    panel.left - legend.right < BESIDE &&
-    legend.top - row > 2 * GAP + BESIDE
-  return {
-    top: row + GAP,
-    bottom: height - (above ? Math.min(legend.top, switcher) : switcher) + GAP,
-    left: (above ? 0 : (legend?.right ?? 0)) + GAP,
-    right: width - panel.left + GAP,
-  }
-}
 
 export function TrackPanel({ map, track, onRemove, onFail, drawn, filtered }: Props) {
   const isDrawn = drawn !== undefined

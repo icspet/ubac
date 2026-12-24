@@ -1,11 +1,7 @@
 import { type CameraState, FLIGHT, sameCamera, type ViewName, views } from '@ubac/map-engine'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { useCallback, useEffect, useRef, useState } from 'react'
-
-const cameraOf = (map: MapLibreMap): CameraState => {
-  const { lng, lat } = map.getCenter()
-  return { lng, lat, zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() }
-}
+import { cameraOf } from '../map/cameraOf'
 
 const cameraOfView = (name: ViewName): CameraState => {
   const { center, zoom, pitch, bearing } = views[name]
