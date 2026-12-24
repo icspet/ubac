@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import AxeBuilder from '@axe-core/playwright'
 import { ANDORRA_SOUTH, BORDER, type Line } from '../../../packages/map-engine/src/aerial/outline'
-import { COLOURS, type MockedService, mockAerial, PHOTO_URL } from './aerial-mock'
+import { COLOURS, type MockedService, mockAerial, PHOTO_URL, type Rgb } from './aerial-mock'
 import { pickView } from './map-views'
 import { mockDem, mockMapterhorn } from './mapterhorn-mock'
 import { expect, type Page, test } from './test'
@@ -47,7 +47,8 @@ async function photoOnly(page: Page) {
  * The pixel in the middle of the screen is the colour of the service, or with two, of a mix of
  * them, as on the line where they meet.
  */
-async function expectPainted(page: Page, one: MockedService, other = one) {
+async function expectPainted(page: Page, one: MockedService | Rgb, other = one) {
+  const colour = (of: MockedService | Rgb) => (typeof of === 'string' ? COLOURS[of] : of)
   // What the renderer is off by.
   const slack = 6
   await expect
@@ -64,7 +65,7 @@ async function expectPainted(page: Page, one: MockedService, other = one) {
         return [...(data ?? [])].slice(0, 3)
       }, png)
       const between = pixel.every((value, i) => {
-        const [a, b] = [COLOURS[one][i] as number, COLOURS[other][i] as number]
+        const [a, b] = [colour(one)[i] as number, colour(other)[i] as number]
         return value >= Math.min(a, b) - slack && value <= Math.max(a, b) + slack
       })
       return between ? 'painted' : pixel.join()
@@ -148,6 +149,24 @@ test.describe('aerial view', () => {
     await pickView(page, 'Relief')
     expect(await order()).toEqual(without)
     await expect(credit(page)).not.toContainText(/PNOA|IGN France|ICGC base|EOxCloudless/)
+  })
+
+  // FR-011: the Spanish photo starts at level 14, and level 13 is made from it.
+  test('asks for the photo at full sharpness, near and far', async ({ page }) => {
+    const mock = await mockAerial(page)
+    await open(page, `?view=aerial${ANETO}`)
+    await loaded(page)
+    await expect.poll(() => mock.asked.length).toBeGreaterThan(0)
+    expect(new Set(mock.asked.map((a) => a.level))).toEqual(new Set([15]))
+
+    mock.asked.length = 0
+    await open(page, '?view=aerial#12.6/42.66/0.657/180/65')
+    await loaded(page)
+    await expect.poll(() => mock.asked.length).toBeGreaterThan(0)
+    const levels = mock.asked.map((a) => a.level)
+    expect(Math.max(...levels)).toBeGreaterThanOrEqual(15)
+    expect(Math.min(...levels)).toBeGreaterThanOrEqual(12)
+    expect(levels).not.toContain(13)
   })
 
   test('is in the address of the page', async ({ page }) => {
@@ -334,6 +353,9 @@ test.describe('aerial view', () => {
       // Either side of the Spanish and French border, then of Andorra's two.
       { at: [-0.147, 42.755], zoom: 12, by: 'pnoa' },
       { at: [-0.147, 42.805], zoom: 12, by: 'ign' },
+      // At zoom 11 the Spanish side is level 13, drawn from its level 14 photo.
+      { at: [-0.147, 42.755], zoom: 11, by: 'pnoa' },
+      { at: [-0.147, 42.805], zoom: 11, by: 'ign' },
       { at: [1.6, 42.55], zoom: 10, by: 'icgc' },
       { at: [1.3, 42.55], zoom: 10, by: 'pnoa' },
       { at: [1.6, 42.7], zoom: 10, by: 'ign' },
@@ -354,6 +376,34 @@ test.describe('aerial view', () => {
     for (const { at, zoom, by } of points) {
       await jump(page, at[0], at[1], zoom)
       await expectPainted(page, by)
+    }
+  })
+
+  test('puts each photo of level 14 in its quarter of level 13', { tag: '@real-map' }, async ({
+    page,
+  }) => {
+    await mockDem(page)
+    const mock = await mockAerial(page)
+    const quarters: Rgb[] = [
+      [200, 40, 40],
+      [40, 200, 40],
+      [40, 40, 200],
+      [200, 200, 40],
+    ]
+    mock.paint = (_, url) => {
+      const [, row, col] = /tilematrix=14&tilerow=(\d+)&tilecol=(\d+)/i.exec(url) ?? []
+      return row ? quarters[(Number(row) % 2) * 2 + (Number(col) % 2)] : undefined
+    }
+    await open(page, '#11/42.6314/0.6564')
+    await pickView(page, 'Aerial')
+    await photoOnly(page)
+    // The middle of each level 14 tile under 13/4110/3021, by Aneto.
+    const n = 2 ** 14
+    for (const [i, quarter] of quarters.entries()) {
+      const [x, y] = [8220 + (i % 2) + 0.5, 6042 + (i >> 1) + 0.5]
+      const lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / n))) * 180) / Math.PI
+      await jump(page, (x / n) * 360 - 180, lat, 11)
+      await expectPainted(page, quarter)
     }
   })
 

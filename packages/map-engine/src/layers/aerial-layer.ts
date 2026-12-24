@@ -6,12 +6,8 @@
 import { addProtocol, type Map as MapLibreMap, removeProtocol } from 'maplibre-gl'
 import { coverageOf } from '../aerial/area'
 import { clipClient } from '../aerial/clip-worker'
-import {
-  AERIAL_PROTOCOL,
-  AERIAL_TILE_SIZE,
-  createAerialLoader,
-  type FetchPhoto,
-} from '../aerial/load'
+import { AERIAL_IMAGE_SIZE } from '../aerial/image'
+import { AERIAL_PROTOCOL, createAerialLoader, type FetchPhoto } from '../aerial/load'
 import {
   AERIAL_MIN_ZOOM,
   AERIAL_SERVICES,
@@ -28,6 +24,19 @@ export const aerialSource = (id: AerialServiceId) => `ubac-aerial-${id}`
 const FULL_ZOOM = AERIAL_MIN_ZOOM + 0.5
 
 /**
+ * Two photo pixels for each screen point, which is all the relief's textures can hold: finer tiles
+ * are three times the download for the same picture. Coarser ones blur, and
+ * bring nearer the satellite images that the services give from afar (`photoFrom`).
+ */
+const TILE_SIZE = AERIAL_IMAGE_SIZE / 2
+
+/**
+ * How fast the photo gets coarser towards the horizon of a tilted map (MapLibre's own is 9.314 and
+ * 3). Slower, so that the ridges behind the one in the middle are photo and not satellite.
+ */
+const DISTANCE_DETAIL = { maxZoomLevelsOnScreen: 7, tileCountMaxMinRatio: 3 }
+
+/**
  * The basemap's water is a dark wash that would hide the lake it marks. It goes under the photo,
  * so that it is hidden where there is photo and nowhere else.
  */
@@ -38,7 +47,7 @@ function addSource(map: MapLibreMap, id: AerialServiceId, maxzoom: number) {
   map.addSource(source, {
     type: 'raster',
     tiles: [`${AERIAL_PROTOCOL}://${id}/{z}/{x}/{y}`],
-    tileSize: AERIAL_TILE_SIZE,
+    tileSize: TILE_SIZE,
     minzoom: AERIAL_MIN_ZOOM,
     maxzoom,
   })
@@ -54,6 +63,8 @@ function addSource(map: MapLibreMap, id: AerialServiceId, maxzoom: number) {
     },
     SLOPE_LAYER,
   )
+  const { maxZoomLevelsOnScreen, tileCountMaxMinRatio } = DISTANCE_DETAIL
+  map.setSourceTileLodParams(maxZoomLevelsOnScreen, tileCountMaxMinRatio, source)
 }
 
 /** MapLibre's tile manager of a source: not public API, so every part may be missing. */
@@ -76,7 +87,7 @@ export function createAerialLayer(map: MapLibreMap, fetchPhoto: FetchPhoto) {
         type: 'module',
       }) as unknown as ReturnType<Parameters<typeof clipClient>[0]>,
   )
-  const load = createAerialLoader({ fetchPhoto, cut: worker.cut })
+  const load = createAerialLoader({ fetchPhoto, draw: worker.draw })
   addProtocol(AERIAL_PROTOCOL, async (params, abort) => ({
     data: await load(params.url, abort.signal),
   }))

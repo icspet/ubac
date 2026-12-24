@@ -15,6 +15,8 @@ export interface AerialService {
   id: AerialServiceId
   /** As the legend names it. */
   name: string
+  /** The first level with the photo itself. Under it the service gives blurry satellite images. */
+  photoFrom: number
   /** The last level with detail. Nearer than that, the map enlarges it. */
   maxzoom: number
   url: (tile: TileId) => string
@@ -56,6 +58,7 @@ export const AERIAL_SERVICES: readonly AerialService[] = [
   {
     id: 'pnoa',
     name: 'PNOA (Spain)',
+    photoFrom: 14,
     maxzoom: 19,
     url: ({ z, x, y }) =>
       'https://www.ign.es/wmts/pnoa-ma?service=WMTS&request=GetTile&version=1.0.0' +
@@ -67,6 +70,7 @@ export const AERIAL_SERVICES: readonly AerialService[] = [
   {
     id: 'ign',
     name: 'IGN (France)',
+    photoFrom: 13,
     maxzoom: 19,
     url: ({ z, x, y }) =>
       'https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0' +
@@ -81,6 +85,7 @@ export const AERIAL_SERVICES: readonly AerialService[] = [
   {
     id: 'icgc',
     name: 'ICGC (Andorra)',
+    photoFrom: 14,
     // Its detail ends between z15 and z18, by the place; at z18 parts of Andorra are blank.
     maxzoom: 17,
     url: ({ z, x, y }) =>
