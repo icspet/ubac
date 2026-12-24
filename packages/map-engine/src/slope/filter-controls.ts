@@ -8,7 +8,7 @@ export const FILTER_MIN_ZOOM = SLOPE_BASE_ZOOM
 /** The fixed slope limits of spec 003, decision 2. */
 const SLOPE_LIMITS = [5, 20, 25, 30, 35, 40, 45, 50] as const
 /** The top of the maximum is open: one step above 45 keeps everything steeper. */
-const SLOPE_CHOICES = {
+const SLOPE_CHOICES: Record<'slopeMin' | 'slopeMax', readonly (number | undefined)[]> = {
   slopeMin: [undefined, ...SLOPE_LIMITS],
   slopeMax: [...SLOPE_LIMITS.slice(0, -1), undefined],
 }
@@ -19,6 +19,13 @@ const ELEVATION_START = { elevationMin: 2000, elevationMax: 3000 }
 
 export type FilterLimit = 'slopeMin' | 'slopeMax' | 'elevationMin' | 'elevationMax'
 
+/** Whether the buttons can set a limit to this number: a link may ask for no other. */
+export function allowsLimit(limit: FilterLimit, value: number): boolean {
+  if (limit === 'slopeMin' || limit === 'slopeMax') return SLOPE_CHOICES[limit].includes(value)
+  const { step, lowest, highest } = ELEVATION
+  return value % step === 0 && value >= lowest && value <= highest
+}
+
 /** The filter with one limit moved one step, or null where it cannot move that way. */
 export function stepFilter(
   filter: TerrainFilter,
@@ -28,7 +35,7 @@ export function stepFilter(
   const now = filter[limit]
   let next: number | undefined
   if (limit === 'slopeMin' || limit === 'slopeMax') {
-    const choices: readonly (number | undefined)[] = SLOPE_CHOICES[limit]
+    const choices = SLOPE_CHOICES[limit]
     const at = choices.indexOf(now) + by
     if (at < 0 || at >= choices.length) return null
     next = choices[at]

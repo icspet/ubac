@@ -14,21 +14,27 @@ import {
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { useEffect, useRef, useState } from 'react'
 import { BULLETINS_URL } from './avalancheCopy'
+import { CopyLink } from './CopyLink'
 import { FILTER_NOTE, LINE_WARNING } from './filterNote'
 import { Icon } from './Icon'
 import { Info } from './Info'
 import { Segmented } from './Segmented'
 import { useViewSource } from './useViewSource'
+import { loadFilter, saveFilter } from './viewState'
 
 const EDIT_ID = 'filter-edit'
 const PANEL_ID = 'filter-panel'
 
 /**
- * What is set, and whether the panel is open. Kept in memory while other views are picked.
+ * What is set, kept on the device, and whether the panel is open.
  * `putAside`: there is no room for the filter; it comes back folded.
  */
 export function useTerrainFilter(putAside: boolean) {
-  const [filter, setFilter] = useState<TerrainFilter>(DEFAULT_TERRAIN_FILTER)
+  const [filter, setFilter] = useState<TerrainFilter>(() => loadFilter())
+  // The untouched default is not written: nothing is kept of a filter never set.
+  useEffect(() => {
+    if (filter !== DEFAULT_TERRAIN_FILTER) saveFilter(filter)
+  }, [filter])
   const [open, setOpen] = useState(false)
   if (putAside && open) setOpen(false)
   // Focused after the render, which is when the folded filter is there.
@@ -195,18 +201,15 @@ export function TerrainFilterPanel({ state, map, view, line }: Props) {
       ))}
     </div>
   )
-  const notes = (
-    <>
-      <p className="filter-note">{FILTER_NOTE}</p>
-      {/* The line's panel, which says it, is put away under this one (TerrainFilter.css). */}
-      {line && <p className="filter-line-warning">{LINE_WARNING}</p>}
-      <a className="filter-link" href={BULLETINS_URL} target="_blank" rel="noopener">
-        <span className="filter-link__long">Avalanche bulletins</span>
-        <span className="filter-link__short" aria-hidden="true">
-          Bulletins
-        </span>
-      </a>
-    </>
+  // The line's panel, which says it, is put away under this one (TerrainFilter.css).
+  const lineWarning = line && <p className="filter-line-warning">{LINE_WARNING}</p>
+  const bulletins = (
+    <a className="filter-link" href={BULLETINS_URL} target="_blank" rel="noopener">
+      <span className="filter-link__long">Avalanche bulletins</span>
+      <span className="filter-link__short" aria-hidden="true">
+        Bulletins
+      </span>
+    </a>
   )
 
   if (!open) {
@@ -229,7 +232,9 @@ export function TerrainFilterPanel({ state, map, view, line }: Props) {
             {elevation}
           </span>
         </button>
-        {notes}
+        <p className="filter-note">{FILTER_NOTE}</p>
+        {lineWarning}
+        {bulletins}
         {status}
       </section>
     )
@@ -331,7 +336,12 @@ export function TerrainFilterPanel({ state, map, view, line }: Props) {
       </div>
       {status}
       <p className="filter-note">Slope is not avalanche danger.</p>
-      {notes}
+      <p className="filter-note">{FILTER_NOTE}</p>
+      {lineWarning}
+      <div className="filter-foot">
+        {bulletins}
+        <CopyLink filter={filter} />
+      </div>
     </section>
   )
 }

@@ -14,6 +14,7 @@ const ACTIONS = [
   'clear',
   'done',
   'centre',
+  'link',
 ] as const
 
 describe('the icon set', () => {
