@@ -90,6 +90,23 @@ test('the address follows the view, keeping the hash, other parameters and histo
   expect(query(page)).toBe('?view=elevation&ref=abc')
 })
 
+test('the address says what is painted after going back', async ({ page }) => {
+  await open(page, `/?view=filter&slope=30-45${HASH}`)
+  // The hash alone changes, as when the address bar is edited: a new history entry.
+  await page.evaluate(() => {
+    window.location.hash = window.location.hash.replace('#14/', '#13/')
+  })
+  await unfold(page)
+  const tab = panel(page).locator('.filter-tabs label', { hasText: /^Slope/ })
+  if (await tab.isVisible()) await tab.click()
+  await panel(page).getByRole('button', { name: 'Raise slope from' }).click()
+  await expect.poll(() => query(page)).toBe('?view=filter&slope=35-45')
+  await page.goBack()
+  await expect.poll(() => new URL(page.url()).hash).toContain('#14/')
+  await expect.poll(() => query(page)).toBe('?view=filter&slope=35-45')
+  await expect(panel(page).getByRole('status', { name: 'slope from' })).toContainText('35°')
+})
+
 test('the address keeps the picked view while the filter is put aside', async ({ page }) => {
   await page.setViewportSize({ width: 667, height: 375 })
   await open(page)
@@ -118,6 +135,28 @@ test('copies the link and says so without moving anything', async ({ page, conte
   expect(await boxes()).toEqual(before)
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(page.url())
   await expect(button).toBeVisible()
+})
+
+test('copies what is set, not what the address still says', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await open(page, LINK)
+  await unfold(page)
+  // Both presses before the address can be written: React renders between them, the timer waits.
+  const bar = await panel(page).evaluate(async (root) => {
+    const press = (selector: string) =>
+      root.querySelector(selector)?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    press('.filter-rose [aria-label="E"]')
+    await Promise.resolve()
+    press('.copy-link')
+    return window.location.search
+  })
+  expect(bar).toContain('aspect=N,NE&')
+  await expect(panel(page).getByRole('button', { name: 'Link copied' })).toBeVisible()
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('aspect=N,NE,E&')
+  // What was copied is no longer what is set.
+  await panel(page).getByRole('button', { name: 'W', exact: true }).click()
+  await expect(panel(page).getByRole('button', { name: 'Copy link' })).toBeVisible()
+  await expect(panel(page).getByRole('button', { name: 'Link copied' })).toHaveCount(0)
 })
 
 test('shows the link to copy by hand when the clipboard refuses', async ({ page }) => {

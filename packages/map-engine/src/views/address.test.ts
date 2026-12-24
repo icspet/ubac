@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_TERRAIN_FILTER, type TerrainFilter } from '../slope/filter'
 import { stepFilter } from '../slope/filter-controls'
-import { filterQuery, readFilter, readView, viewAddress } from './address'
+import { filterQuery, readFilter, readView, shareLink, viewAddress } from './address'
 
 const FILTER: TerrainFilter = {
   sectors: ['N', 'NE'],
@@ -117,5 +117,15 @@ describe('address of a view', () => {
     expect(viewAddress('https://x.test/', 'elevation', FILTER)).toBe(
       'https://x.test/?view=elevation',
     )
+  })
+})
+
+describe('link to share', () => {
+  it('carries our parameters and the map hash, and nothing else of the query', () => {
+    const was = 'https://x.test/app?fbclid=abc&view=slope&utm_source=chat#14/42.63/0.65'
+    expect(shareLink(was, 'filter', FILTER)).toBe(
+      'https://x.test/app?view=filter&slope=30-45&aspect=N,NE&elevation=2200-#14/42.63/0.65',
+    )
+    expect(shareLink('https://x.test/?q=1', 'relief', FILTER)).toBe('https://x.test/?view=relief')
   })
 })

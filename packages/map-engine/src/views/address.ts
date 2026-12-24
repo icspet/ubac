@@ -88,3 +88,10 @@ export function viewAddress(href: string, view: MapViewId, filter: TerrainFilter
   if (view === 'filter') ours.push(filterQuery(filter))
   return `${url.origin}${url.pathname}?${[...ours, ...others].join('&')}${url.hash}`
 }
+
+/** The address to give to someone else: the view and the hash, no parameter that is not ours. */
+export function shareLink(href: string, view: MapViewId, filter: TerrainFilter): string {
+  const url = new URL(href)
+  url.search = ''
+  return viewAddress(url.href, view, filter)
+}

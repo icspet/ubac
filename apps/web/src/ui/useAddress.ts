@@ -17,8 +17,18 @@ export function useAddress(view: MapViewId, filter: TerrainFilter) {
       written.current = performance.now()
       window.history.replaceState(window.history.state, '', next)
     }
-    const wait = written.current + WRITE_GAP_MS - performance.now()
-    const timer = setTimeout(write, Math.max(0, wait))
-    return () => clearTimeout(timer)
+    let timer: ReturnType<typeof setTimeout>
+    const schedule = () => {
+      clearTimeout(timer)
+      const wait = written.current + WRITE_GAP_MS - performance.now()
+      timer = setTimeout(write, Math.max(0, wait))
+    }
+    schedule()
+    // Back and Forward bring an entry with its old query: what is painted has not changed.
+    window.addEventListener('popstate', schedule)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('popstate', schedule)
+    }
   }, [view, filter])
 }

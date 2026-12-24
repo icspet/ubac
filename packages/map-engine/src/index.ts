@@ -91,4 +91,4 @@ export {
   TERRAIN_SOURCE,
 } from './style'
 export { type MapViewId, mapViews, setMapView } from './views'
-export { filterQuery, readFilter, readView, viewAddress } from './views/address'
+export { filterQuery, readFilter, readView, shareLink, viewAddress } from './views/address'
