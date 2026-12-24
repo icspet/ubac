@@ -1,0 +1,126 @@
+/* 2D/3D and "where I am": one group that goes where the compass goes (Compass.css). Right of it in
+   the top row; on a phone held upright, right of it under the row. */
+.map-tools {
+  position: absolute;
+  top: var(--ubac-edge-top);
+  left: calc(50% + var(--ubac-touch) / 2 + 8px);
+  display: flex;
+  gap: 4px;
+}
+
+.map-tools button {
+  color: var(--ubac-grafit-300);
+}
+
+.map-tools button:hover,
+.map-tools button[aria-pressed="true"] {
+  color: var(--ubac-neu);
+}
+
+.map-tools button:focus-visible {
+  outline: var(--ubac-focus-ring);
+  outline-offset: var(--ubac-focus-offset);
+}
+
+/* "3D" under its icon. */
+.map-tools .tilt-button {
+  align-content: center;
+  font: var(--ubac-type-caption);
+  line-height: 1;
+}
+
+/* What is said lies over the map and panels for a moment, and moves nothing. */
+.map-tools__status {
+  position: absolute;
+  z-index: 4;
+  top: var(--ubac-under-top);
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  justify-content: center;
+  width: max-content;
+  max-width: calc(100vw - 2 * var(--ubac-edge));
+  pointer-events: none;
+}
+
+.map-tools__status p {
+  padding: 8px 12px;
+  font: var(--ubac-type-note);
+}
+
+@media (--phone) {
+  .map-tools {
+    top: var(--ubac-under-top);
+  }
+
+  /* The other side of the compass, which is free. */
+  .map-tools__status {
+    left: var(--ubac-edge-left);
+    right: calc(50% + var(--ubac-touch) / 2 + 8px);
+    translate: none;
+    justify-content: flex-end;
+    width: auto;
+    text-align: right;
+  }
+
+  /* The open search covers the top of the screen, as for the compass. */
+  .chrome--top:has(.search[data-expanded="true"]) ~ .map-tools {
+    visibility: hidden;
+  }
+}
+
+/* The row has no room beside the compass: a column under it. */
+@media (--narrow-wide) {
+  .map-tools {
+    top: var(--ubac-under-top);
+    left: 50%;
+    translate: -50% 0;
+    flex-direction: column;
+  }
+
+  .map-tools__status {
+    top: calc(var(--ubac-under-top) + 2 * var(--ubac-touch) + 12px);
+  }
+}
+
+/* Held sideways the middle of the map is close to the top: a row that ends at the compass, so
+   that the dot, which lies near the middle, stays clear of it. */
+@media (--low) and (--wide) {
+  .map-tools {
+    top: var(--ubac-under-top);
+    left: auto;
+    right: calc(50% - var(--ubac-touch) / 2);
+  }
+
+  .map-tools__status {
+    top: var(--ubac-under-compass);
+  }
+}
+
+@media (--phone-low) {
+  .map-tools {
+    left: auto;
+    right: calc(50% + var(--ubac-touch) / 2 + 8px);
+  }
+
+  .map-tools__status {
+    left: calc(50% + var(--ubac-touch) / 2 + 8px);
+    right: var(--ubac-edge-right);
+    justify-content: flex-start;
+    text-align: left;
+  }
+}
+
+/* A sheet over the whole of a low screen puts the compass away, and these with it. */
+@media (--low) {
+  .app:has(.filter--open) .map-tools {
+    visibility: hidden;
+  }
+}
+
+/* While drawing on an upright phone the line's panel takes the compass row. */
+@media (--phone) and (--tall) {
+  .app:has(.track-panel--drawing) .map-tools {
+    display: none;
+  }
+}

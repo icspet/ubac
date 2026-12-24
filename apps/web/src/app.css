@@ -16,6 +16,7 @@
 @import "./ui/PointReadout.css";
 @import "./ui/SearchBox.css";
 @import "./ui/Compass.css";
+@import "./ui/MapTools.css";
 @import "./ui/TopRow.css";
 @import "./track/TrackPanel.css";
 @import "./track/Profile.css";

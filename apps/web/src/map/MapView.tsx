@@ -3,6 +3,7 @@ import {
   baseStyle,
   followSharpRelief,
   isMissingLabelArchive,
+  MAP_MAX_PITCH,
   MAP_MIN_ZOOM,
   type MapViewId,
   type RevealMap,
@@ -19,7 +20,10 @@ import {
 import { Map as MapLibreMap } from 'maplibre-gl'
 import { useEffect, useRef } from 'react'
 import { PHONE } from '../media'
-import { clampLocationHash, removeKeepingHash } from './hash'
+import { isHashHeld } from '../track/holdHash'
+import { loadCamera, saveCamera } from '../ui/viewState'
+import { cameraOf } from './cameraOf'
+import { clampLocationHash, openAt, removeKeepingHash } from './hash'
 import { configureWorker } from './worker'
 
 interface Props {
@@ -54,6 +58,8 @@ export function MapView({ view, onMap }: Props) {
       // Test builds only (the e2e server sets the flag); read once, here. Never set in production.
       slopeColours: import.meta.env.VITE_TEST_HOOKS ? window.__ubacSlopeColours : undefined,
     })
+    // An address that says no place opens where the map was left, as if it were a link there.
+    openAt(loadCamera())
     // Registered before the map so it runs before MapLibre's own hashchange listener.
     clampLocationHash()
     const onHashChange = () => clampLocationHash()
@@ -74,12 +80,19 @@ export function MapView({ view, onMap }: Props) {
       style,
       ...views.europe,
       minZoom: MAP_MIN_ZOOM,
-      maxPitch: 80,
+      maxPitch: MAP_MAX_PITCH,
       // Added through `setViewCredit`, so the legend can add the credit of the source in view.
       attributionControl: false,
       hash: true,
     })
     setViewCredit(instance)
+    // Where the map rests, for the next visit. Not while the link must not record it: an opened
+    // line's place stays off the device too. After the other listeners, one of which ends the hold.
+    instance.on('moveend', () => {
+      queueMicrotask(() => {
+        if (!isHashHeld(instance)) saveCamera(cameraOf(instance))
+      })
+    })
     watchFailedTiles(instance as unknown as RevealMap)
     // A missing label archive (a 404) leaves the map without names there (FR-011) and is not an
     // error. Having a listener stops MapLibre from logging, so every other error is logged here.

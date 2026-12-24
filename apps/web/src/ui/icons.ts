@@ -58,6 +58,16 @@ export const icons = {
     },
   },
   gpx: nodes('M9 18h6a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6', circle(6, 18, 3) + circle(18, 6, 3)),
+  // A block of ground seen from above and aside: filled, its top is.
+  tilt: {
+    line: 'M12 4.5 21 10l-9 5.5L3 10ZM3 10v4l9 5.5 9-5.5v-4M12 15.5v4',
+    filled: {
+      solid: 'M12 4.5 21 10l-9 5.5L3 10Z',
+      stroke: 'M3 10v4l9 5.5 9-5.5v-4M12 15.5v4',
+    },
+  },
+  // The arrow of "where I am".
+  location: solid('M20 4 4 10.5l7 2.5 2.5 7Z'),
   // Actions and the "i" are always line.
   search: { line: `${circle(10.5, 10.5, 6.5)}M15.2 15.2 20 20` },
   info: { line: `${circle(12, 12, 9)}M12 11v5.5M12 7.75v.01` },

@@ -128,6 +128,10 @@ panel grows upward (the avalanche legend, #247).
 - Compass: a round 48 px glass button, top centre. The N, E, S and W letters stay still and only
   the needle turns with the bearing. A tap turns the map back to north in 250 ms and keeps the
   pitch; with reduced motion it jumps. `apps/web/src/ui/Compass.tsx`.
+- 2D/3D and "where I am": two 48 px glass buttons that go where the compass goes. "3D" under its
+  icon, `aria-pressed` while the map is tilted. The location arrow is filled while the dot is on the
+  map: a blue disc with a light rim and a ring of its accuracy, no fill, under the names.
+  `apps/web/src/ui/MapTools.tsx` (spec 010).
 - Search box: a 360 px glass field on the right of the top row, body type (17 px), `blau-400`
   border on focus, a `/` key hint in 13 px mono. On a phone it is a 48 px button that opens the
   field full width. Results are a WAI-ARIA combobox list; the picked place gets a 22 px marker

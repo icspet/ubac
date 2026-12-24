@@ -1,4 +1,4 @@
-import { cameraForResult, FLIGHT, type SearchResult } from '@ubac/map-engine'
+import { type CameraTarget, cameraForResult, FLIGHT, type SearchResult } from '@ubac/map-engine'
 import { type Map as MapLibreMap, Marker } from 'maplibre-gl'
 import { motionQuery } from '../media'
 
@@ -10,16 +10,26 @@ export function addSearchMarker(map: MapLibreMap, point: [number, number]): Mark
   return new Marker({ element }).setLngLat(point).addTo(map)
 }
 
-/** Moves the camera to a result by the rule for its type. The bearing is kept. */
-export function goToResult(map: MapLibreMap, result: SearchResult): void {
-  const container = map.getContainer()
-  const reduced = motionQuery().matches
-  const { center, zoom, pitch, duration } = cameraForResult(
-    result,
-    { width: container.clientWidth, height: container.clientHeight },
-    reduced,
-  )
+/** Flies, or jumps when the target says no time, telling the colours where the flight ends. The
+    bearing is kept. */
+export function moveCamera(
+  map: MapLibreMap,
+  { center, zoom, pitch, duration }: CameraTarget,
+): void {
   const data = { [FLIGHT]: { center, zoom, pitch, bearing: map.getBearing() } }
   if (duration === 0) map.jumpTo({ center, zoom, pitch }, data)
   else map.flyTo({ center, zoom, pitch, duration, essential: true }, data)
+}
+
+/** Moves the camera to a result by the rule for its type. */
+export function goToResult(map: MapLibreMap, result: SearchResult): void {
+  const container = map.getContainer()
+  moveCamera(
+    map,
+    cameraForResult(
+      result,
+      { width: container.clientWidth, height: container.clientHeight },
+      motionQuery().matches,
+    ),
+  )
 }

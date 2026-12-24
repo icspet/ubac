@@ -1,4 +1,4 @@
-import { compassLabel, compassRotation } from '@ubac/map-engine'
+import { compassLabel, compassRotation, TURN_MS } from '@ubac/map-engine'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { useEffect, useRef } from 'react'
 import { motionQuery } from '../media'
@@ -44,7 +44,7 @@ export function Compass({ map }: Props) {
     if (!map) return
     // resetNorth keeps the pitch, and it does not animate when the user asks for less motion.
     const reduce = motionQuery().matches
-    map.resetNorth(reduce ? { duration: 0 } : { duration: 250 })
+    map.resetNorth(reduce ? { duration: 0 } : { duration: TURN_MS })
   }
 
   return (

@@ -3,7 +3,14 @@ import { describe, expect, it } from 'vitest'
 import { icons, iconUrl } from './icons'
 
 /** What can be selected or active, so it has a filled drawing too (#265). */
-const SELECTABLE = [...mapViews.map((view) => view.id), 'draw', 'gpx', 'contours'] as const
+const SELECTABLE = [
+  ...mapViews.map((view) => view.id),
+  'draw',
+  'gpx',
+  'contours',
+  'tilt',
+  'location',
+] as const
 const ACTIONS = [
   'search',
   'info',
@@ -22,7 +29,7 @@ describe('the icon set', () => {
     for (const drawing of Object.values(icons)) expect(drawing.line).toMatch(/^M/)
   })
 
-  it('has a filled drawing for each view, Draw, GPX and the contour lines', () => {
+  it('has a filled drawing for each view, Draw, GPX, the contour lines, 3D and the location', () => {
     for (const name of SELECTABLE) expect(icons[name]).toHaveProperty('filled')
   })
 

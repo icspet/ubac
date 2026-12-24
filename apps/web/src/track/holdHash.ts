@@ -31,6 +31,11 @@ const INPUTS = ['pointerdown', 'wheel', 'keydown'] as const
 /** For each map held, takes away what waits to turn the writing back on. */
 const waiting = new WeakMap<object, () => void>()
 
+const heldMaps = new WeakSet<object>()
+
+/** Whether the map is where the link must not record: between a hold and the user's next move. */
+export const isHashHeld = (map: object) => heldMaps.has(map)
+
 /**
  * Stops the map writing its view to the link, for a move the app makes to somewhere the link
  * must not record. Call the returned function once that move has started: from the end of the
@@ -43,6 +48,7 @@ export function holdHash(
   const target = map as HashedMap
   const hash = target._hash
   if (!hash) return () => {}
+  heldMaps.add(target)
   // An earlier hold must not end this one.
   waiting.get(target)?.()
   target.off('moveend', hash._updateHash)
@@ -58,6 +64,7 @@ export function holdHash(
     if (camera(target) === held) return
     target.off('moveend', wait)
     delete hash.getHashString
+    heldMaps.delete(target)
     target.on('moveend', hash._updateHash)
     hash._updateHash()
   }

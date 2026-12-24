@@ -1,8 +1,11 @@
 import {
+  type CameraState,
   DEFAULT_TERRAIN_FILTER,
   filterQuery,
+  formatCamera,
   type MapViewId,
   mapViews,
+  parseCamera,
   readFilter,
   readView,
   type TerrainFilter,
@@ -13,6 +16,8 @@ const VIEW_KEY = 'ubac:view'
 const FILTER_KEY = 'ubac:filter'
 /** '1' while the contour lines are on. */
 const CONTOURS_KEY = 'ubac:contours'
+/** The camera where the map last rested, as an address says it: `formatCamera`. */
+const CAMERA_KEY = 'ubac:camera'
 /** What the slope toggle saved before there were views. */
 const OLD_SLOPE_KEY = 'ubac:layer:slope'
 
@@ -89,5 +94,27 @@ export function saveContours(on: boolean, storage?: Pick<Storage, 'setItem'>): v
     ;(storage ?? window.localStorage).setItem(CONTOURS_KEY, on ? '1' : '0')
   } catch {
     // Not persisted; the switch still works for this session.
+  }
+}
+
+/**
+ * The saved camera, written as the hash of an address, or null: nothing saved, a value that is not
+ * a camera, or a blocked store.
+ */
+export function loadCamera(storage?: Pick<Storage, 'getItem'>): string | null {
+  try {
+    const saved = (storage ?? window.localStorage).getItem(CAMERA_KEY)
+    const camera = saved === null ? null : parseCamera(saved)
+    return camera && formatCamera(camera)
+  } catch {
+    return null
+  }
+}
+
+export function saveCamera(camera: CameraState, storage?: Pick<Storage, 'setItem'>): void {
+  try {
+    ;(storage ?? window.localStorage).setItem(CAMERA_KEY, formatCamera(camera))
+  } catch {
+    // Not persisted: the next bare address opens on Europe.
   }
 }

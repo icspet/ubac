@@ -98,6 +98,20 @@ export function cameraForResult(
   return { center: result.point, zoom: rule.zoom, pitch: rule.pitch, duration }
 }
 
+/** How long a small turn or tilt of the camera takes, from a button. */
+export const TURN_MS = 250
+/** The tilt of the 3D button. */
+export const TILT_PITCH = 60
+/** The most the camera can tilt. */
+export const MAP_MAX_PITCH = 80
+/** MapLibre's own limit, when none is set. */
+const MAX_ZOOM = 22
+
+/** Whether the map reads as 3D. A pitch below this is rounding, not a tilt. */
+export function isTilted(pitch: number): boolean {
+  return pitch > 0.5
+}
+
 /** Degrees to rotate the compass needle for a map bearing, so its tip keeps pointing at north. */
 export function compassRotation(bearing: number): number {
   return bearing === 0 ? 0 : -bearing
@@ -137,4 +151,30 @@ export function sameCamera(a: CameraState, b: CameraState): boolean {
     Math.abs(a.pitch - b.pitch) <= SAME_DEGREES &&
     turn <= SAME_DEGREES
   )
+}
+
+/** A camera as the address says it: `#zoom/lat/lng/bearing/pitch`. */
+export function formatCamera({ zoom, lat, lng, bearing, pitch }: CameraState): string {
+  const to = (value: number, places: number) => Number(value.toFixed(places))
+  return `#${[to(zoom, 2), to(lat, 5), to(lng, 5), to(bearing, 1), to(pitch, 1)].join('/')}`
+}
+
+/**
+ * Reads such a text, with the limits of a link: a zoom below the minimum is raised, and anything
+ * else out of range means there is no camera in it.
+ */
+export function parseCamera(text: string): CameraState | null {
+  const hash = clampHashZoom(text) ?? text
+  if (!/^#[^/]+(\/[^/]+){2,4}$/.test(hash)) return null
+  const parts = hash
+    .slice(1)
+    .split('/')
+    .map((part) => (part.trim() === '' ? Number.NaN : Number(part)))
+  if (!parts.every(Number.isFinite)) return null
+  const [zoom = 0, lat = 0, lng = 0, bearing = 0, pitch = 0] = parts
+  if (zoom > MAX_ZOOM || Math.abs(lat) > 90 || Math.abs(bearing) > 180) return null
+  if (pitch < 0 || pitch > MAP_MAX_PITCH) return null
+  // A map panned round the world has a longitude past 180. One within it is left to the digit.
+  const east = Math.abs(lng) <= 180 ? lng : ((((lng + 180) % 360) + 360) % 360) - 180
+  return { zoom, lat, lng: east, bearing, pitch }
 }

@@ -46,7 +46,8 @@ Una esquiadora mira una vall, tanca la pàgina i l'endemà la torna a obrir a la
 1. **Given** que no he premut el botó, **Then** la pàgina no demana cap permís ni llegeix la posició.
 2. **When** el premo i dono permís, **Then** surt un punt on soc, amb un cercle de la precisió, i el mapa hi va.
 3. **Given** permís denegat, cap senyal o massa espera, **Then** un missatge curt ho diu i el mapa no es mou.
-4. **When** el torno a prémer, **Then** es llegeix una posició nova.
+4. **Given** que el punt ha quedat fora de la pantalla, **When** el torno a prémer, **Then** es llegeix una posició nova.
+5. **Given** que el punt és a la vista, **When** el torno a prémer, **Then** el punt desapareix.
 
 ### Edge Cases
 
@@ -77,3 +78,8 @@ Una esquiadora mira una vall, tanca la pàgina i l'endemà la torna a obrir a la
 1. Els dos botons van al costat de la brúixola.
 2. «On soc» fa una lectura per toc i no segueix la persona.
 3. El 3D del botó són 60°.
+4. Prémer «on soc» amb el punt a la vista el treu (`aria-pressed` diu si n'hi ha). Amb el punt fora de la vista, llegeix de nou.
+5. El zoom és 12, o menys si el cercle no hi cap en 240 px. No depèn de la posició exacta.
+6. Els botons van on va la brúixola: a la seva dreta; en columna a sota entre 721 i 1023 px d'ample; a l'esquerra amb la pantalla baixa, perquè el punt, que cau prop del centre, no quedi tapat.
+7. El cercle de precisió és només una línia, sense farciment, per no canviar com es llegeixen els colors del pendent.
+8. La ubicació d'una línia oberta tampoc es desa com a càmera: mentre l'adreça no la diu, no es desa res.

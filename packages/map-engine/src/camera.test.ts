@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest'
 import {
   cameraForResult,
   clampHashZoom,
-  formatCamera,
-  isTilted,
-  parseCamera,
   compassLabel,
   compassRotation,
+  formatCamera,
+  isTilted,
   MAP_MIN_ZOOM,
+  parseCamera,
   sameCamera,
   views,
 } from './camera'

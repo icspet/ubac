@@ -200,7 +200,7 @@ test.describe('the 3D button', () => {
     const moving = await page.evaluate(() => {
       document.querySelector<HTMLButtonElement>('.tilt-button')?.click()
       const map = window.__ubacMap
-      const eased = map?.isEasing()
+      const eased = map?.isMoving()
       map?.stop()
       return eased
     })
