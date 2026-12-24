@@ -3,10 +3,14 @@ import { DEFAULT_TERRAIN_FILTER, type TerrainFilter } from './filter'
 import {
   elevationText,
   type FilterTiles,
+  FLAT_SLOPE,
   filterStatus,
   formatAspect,
+  isFlatOnly,
+  isFlatPreset,
   slopeText,
   stepFilter,
+  toggleFlat,
   toggleSector,
 } from './filter-controls'
 
@@ -155,5 +159,50 @@ describe('filterStatus', () => {
     expect(filterStatus({ unavailable: true, notLoaded: true }, false)).toEqual([
       'The filter could not be loaded',
     ])
+  })
+})
+
+describe('flat ground', () => {
+  const flat: TerrainFilter = { sectors: [], slopeMax: 5 }
+  const aspects: TerrainFilter = { sectors: ['N'], slopeMin: 35, elevationMin: 2200 }
+
+  it('is under 5 degrees, a limit the buttons and a link can set', () => {
+    expect(FLAT_SLOPE).toBe(5)
+    expect(slopeText(flat)).toBe('under 5°')
+    expect(walk(DEFAULT_TERRAIN_FILTER, 'slopeMin', -1)).toContain(FLAT_SLOPE)
+  })
+
+  it('takes the slope and drops the aspects, keeping the elevation', () => {
+    expect(toggleFlat(aspects)).toEqual({ sectors: [], slopeMax: 5, elevationMin: 2200 })
+  })
+
+  it('goes back to the default slope range on a second press', () => {
+    expect(toggleFlat(toggleFlat(aspects))).toEqual({
+      sectors: [],
+      slopeMin: 30,
+      slopeMax: 45,
+      elevationMin: 2200,
+    })
+  })
+
+  it('is pressed exactly when the filter is the flat range, however it was reached', () => {
+    expect(isFlatPreset(flat)).toBe(true)
+    expect(isFlatPreset({ ...flat, elevationMax: 2500 })).toBe(true)
+    let stepped: TerrainFilter = { sectors: [], slopeMax: 25 }
+    stepped = stepFilter(stepped, 'slopeMax', -1) as TerrainFilter
+    stepped = stepFilter(stepped, 'slopeMax', -1) as TerrainFilter
+    expect(isFlatPreset(stepped)).toBe(true)
+    expect(isFlatPreset({ ...flat, sectors: ['N'] })).toBe(false)
+    expect(isFlatPreset({ sectors: [], slopeMax: 20 })).toBe(false)
+    expect(isFlatPreset({ sectors: [] })).toBe(false)
+    expect(isFlatPreset(DEFAULT_TERRAIN_FILTER)).toBe(false)
+  })
+
+  it('marks flat ground only when the maximum is at most 5, whatever the rest', () => {
+    expect(isFlatOnly(flat)).toBe(true)
+    expect(isFlatOnly({ sectors: ['S'], slopeMax: 5, elevationMin: 2000 })).toBe(true)
+    expect(isFlatOnly({ sectors: [], slopeMax: 20 })).toBe(false)
+    expect(isFlatOnly({ sectors: [] })).toBe(false)
+    expect(isFlatOnly({ sectors: [], slopeMin: 5 })).toBe(false)
   })
 })

@@ -203,6 +203,16 @@ describe('createFilterLayer', () => {
     expect(t.views.at(-1)?.tiles).toMatchObject({ noData: 1, unmatched: 0 })
   })
 
+  it('paints nothing and counts no match where flat ground is asked and there is no data', async () => {
+    const t = setup()
+    t.layer.setFilter({ sectors: [], slopeMax: 5 })
+    vi.mocked(t.data.getDem).mockResolvedValue(undefined as never)
+    expect((await t.ask()).data).toEqual(new ArrayBuffer(0))
+    await tick()
+    expect(painted(t.requests)).toHaveLength(0)
+    expect(t.views.at(-1)?.tiles).toMatchObject({ noData: 1, matched: 0, unmatched: 0 })
+  })
+
   it('counts a tile that fails', async () => {
     const t = setup({ reply: 'failed' })
     await expect(t.ask()).rejects.toThrow('no')

@@ -1,14 +1,16 @@
 import AxeBuilder from '@axe-core/playwright'
 import { pickView, viewList } from './map-views'
 import { ANETO_VIEW, mockDem, mockMapterhorn } from './mapterhorn-mock'
-import { at, mockSlopedDem } from './sloped-dem'
-import { expect, type Page, test } from './test'
+import { at, mockSlopedDem, VALLEY } from './sloped-dem'
+import { expect, type Locator, type Page, test } from './test'
 
 test.use({ map: 'light' })
 
 // Cards #156 and #264: the filter view, its panel and what the map paints for it.
 
 const NOTE = 'This filter describes the shape of the ground, not the conditions.'
+const FLAT = 'Flat ground can lie below slopes that avalanche.'
+const LAKES = 'Lakes show as flat ground, frozen or not.'
 const HASH = `/#14/${ANETO_VIEW[1]}/${ANETO_VIEW[0]}/0/0`
 const NO_TILES = { loading: 0, noData: 0, failed: 0, matched: 0, unmatched: 0 }
 const SIZES = [
@@ -24,6 +26,10 @@ const SIZES = [
   { width: 667, height: 375 },
   { width: 568, height: 320 },
 ]
+
+// With a line open the phone has one row for the filter, over the line's panel.
+// Held sideways and narrow there is no room for both, and the line's panel is put away.
+const SHARED = SIZES.filter((s) => (s.height <= 500 ? s.width > 720 : s.width <= 720))
 
 const lineFile = (degrees: number) => ({
   name: 'line.gpx',
@@ -333,6 +339,25 @@ async function differing(page: Page, a: Buffer, b: Buffer) {
   )
 }
 
+/** A band a fifth of the picture high, centred `down` of the way down it. */
+async function crop(page: Page, picture: Buffer, down: number) {
+  const base64 = await page.evaluate(
+    async ([source, at]) => {
+      const bytes = Uint8Array.from(atob(source as string), (c) => c.charCodeAt(0))
+      const bitmap = await createImageBitmap(new Blob([bytes]))
+      const height = Math.round(bitmap.height / 5)
+      const canvas = new OffscreenCanvas(bitmap.width, height)
+      const top = Math.round(bitmap.height * (at as number) - height / 2)
+      canvas.getContext('2d')?.drawImage(bitmap, 0, -top)
+      const png = await canvas.convertToBlob({ type: 'image/png' })
+      const data = new Uint8Array(await png.arrayBuffer())
+      return btoa(Array.from(data, (b) => String.fromCharCode(b)).join(''))
+    },
+    [picture.toString('base64'), down] as const,
+  )
+  return Buffer.from(base64, 'base64')
+}
+
 /** Polls until the map looks like `like`, or unlike it. */
 async function expectMap(page: Page, like: Buffer, same: boolean) {
   // One picture of the map can take twelve seconds on a CI runner, which draws it in software.
@@ -388,6 +413,38 @@ test.describe('on the map', { tag: '@real-map' }, () => {
     await pickView(page, 'Relief')
     await expectMap(page, bare, true)
     expect(await onMap(page)).toBe(false)
+  })
+
+  test('marks a valley floor as flat, not the slope over it, nor where there is no data', async ({
+    page,
+  }) => {
+    await mockSlopedDem(page, { bands: VALLEY })
+    const changed = async (down: number, a: Buffer, b: Buffer) =>
+      differing(page, await crop(page, a, down), await crop(page, b, down))
+    // Row 256: 20 degrees above the middle, the floor under it. Row 512: the floor, then no data.
+    for (const [row, marked, left] of [
+      [256, 0.7, 0.3],
+      [512, 0.3, 0.7],
+    ] as const) {
+      const [lng, lat] = at(row)
+      await open(page, undefined, `/#15.5/${lat}/${lng}/0/0`)
+      await pickView(page, 'Relief')
+      const bare = await shot(page)
+      await enter(page)
+      await showPart(page, 'Slope')
+      await panel(page).getByRole('button', { name: 'Flat', exact: true }).click()
+      await close(page)
+      await expectMap(page, bare, false)
+      const flat = await shot(page)
+      expect(await changed(marked, flat, bare)).toBeGreaterThan(2000)
+      expect(await changed(left, flat, bare)).toBeLessThan(200)
+      if (row === 512) {
+        await expect(folded(page).locator('.filter-status')).toHaveText(
+          'No slope data for part of the view',
+        )
+      }
+      await page.evaluate(() => localStorage.clear())
+    }
   })
 
   test('paints nothing new while zooming, and is never off the map', async ({ page }) => {
@@ -475,6 +532,151 @@ test.describe('on the map', { tag: '@real-map' }, () => {
   })
 })
 
+test('Flat is a toggle of the slope range, and says what flat ground does not mean', async ({
+  page,
+}) => {
+  await open(page, { unmatched: 4 })
+  await enter(page)
+  const p = panel(page)
+  await showPart(page, 'Aspect')
+  await p.getByRole('button', { name: 'N', exact: true }).click()
+  await showPart(page, 'Elevation')
+  await p.getByRole('button', { name: 'Raise elevation from' }).click()
+  await showPart(page, 'Slope')
+  const flat = p.getByRole('button', { name: 'Flat', exact: true })
+  await expect(flat).toHaveAttribute('aria-pressed', 'false')
+  await expect(p.getByText(FLAT)).toBeHidden()
+
+  await flat.click()
+  await expect(flat).toHaveAttribute('aria-pressed', 'true')
+  await expect(flat.locator('svg[data-filled="true"]')).toHaveCount(1)
+  await expect(p.getByRole('status', { name: 'slope from' })).toContainText('Any')
+  await expect(p.getByRole('status', { name: 'slope to' })).toContainText('5°')
+  await expect(p.getByText(FLAT)).toBeInViewport({ ratio: 1 })
+  // Behind the "i", and the warning never is.
+  await expect(p.getByText(LAKES)).toBeHidden()
+  await p.getByRole('button', { name: 'Filter details' }).click()
+  await expect(p.getByText(LAKES)).toBeVisible()
+  await p.getByRole('button', { name: 'Filter details' }).click()
+  await close(page)
+  await expect(folded(page)).toContainText('All aspects, under 5°')
+  await expect(folded(page)).toContainText('from 2000 m')
+  await expect(folded(page).getByText(FLAT)).toBeInViewport({ ratio: 1 })
+
+  await edit(page).click()
+  await showPart(page, 'Slope')
+  await flat.press('Enter')
+  await expect(flat).toHaveAttribute('aria-pressed', 'false')
+  await expect(p.getByRole('status', { name: 'slope from' })).toContainText('30°')
+  await expect(p.getByRole('status', { name: 'slope to' })).toContainText('45°')
+  await expect(p.getByText(FLAT)).toBeHidden()
+  await close(page)
+  await expect(folded(page).getByText(FLAT)).toHaveCount(0)
+})
+
+test('Flat is pressed by a link, and the warning stays with aspects and steps', async ({
+  page,
+}) => {
+  await open(page, { unmatched: 4 }, `/?view=filter&slope=-5${HASH.slice(1)}`)
+  await edit(page).click()
+  await showPart(page, 'Slope')
+  const flat = panel(page).getByRole('button', { name: 'Flat', exact: true })
+  await expect(flat).toHaveAttribute('aria-pressed', 'true')
+  await showPart(page, 'Aspect')
+  await panel(page).getByRole('button', { name: 'S', exact: true }).click()
+  await showPart(page, 'Slope')
+  await expect(flat).toHaveAttribute('aria-pressed', 'false')
+  // Still under 5 degrees only.
+  await expect(panel(page).getByText(FLAT)).toBeInViewport({ ratio: 1 })
+  await panel(page).getByRole('button', { name: 'Raise slope to' }).click()
+  await expect(panel(page).getByText(FLAT)).toBeHidden()
+  await panel(page).getByRole('button', { name: 'Lower slope to' }).click()
+  await expect(panel(page).getByText(FLAT)).toBeVisible()
+})
+
+// The button stays under the finger, and the warning is whole, at every size.
+for (const size of SIZES) {
+  test(`keeps Flat still and the warning in view at ${size.width}x${size.height}`, async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile !== size.width < 1000, 'one project per size')
+    await page.setViewportSize(size)
+    await open(page, { unmatched: 4 })
+    await enter(page)
+    await showPart(page, 'Slope')
+    const p = panel(page)
+    const flat = p.getByRole('button', { name: 'Flat', exact: true })
+    await flat.scrollIntoViewIfNeeded()
+    const before = await flat.boundingBox()
+    expect(before?.height).toBeGreaterThanOrEqual(48)
+    await flat.click()
+    await expect(flat).toHaveAttribute('aria-pressed', 'true')
+    expect(await flat.boundingBox()).toEqual(before)
+    await expect(flat).toBeInViewport({ ratio: 1 })
+    const chrome = ['.brand', '.view-picker__button', '.compass', '.legend']
+    await clear(page, [...chrome, '.filter'], size)
+    await expect(p.getByText(FLAT)).toBeInViewport({ ratio: 1 })
+    await expect(p.getByText(NOTE)).toBeInViewport({ ratio: 1 })
+    await expect(p.getByRole('link')).toBeInViewport({ ratio: 1 })
+    await uncovered(p.getByText(FLAT))
+    await page.screenshot({
+      path: test.info().outputPath(`flat-open-${size.width}x${size.height}.png`),
+    })
+    await close(page)
+    await clear(page, [...chrome, '.filter'], size)
+    await expect(folded(page).getByText(FLAT)).toBeInViewport({ ratio: 1 })
+    await expect(folded(page).getByText(NOTE)).toBeInViewport({ ratio: 1 })
+    await uncovered(folded(page).getByText(FLAT))
+    await page.screenshot({
+      path: test.info().outputPath(`flat-folded-${size.width}x${size.height}.png`),
+    })
+  })
+}
+
+for (const size of SHARED) {
+  for (const drawn of [false, true]) {
+    test(`warns on flat ground with a ${drawn ? 'drawn' : 'opened'} line at ${size.width}x${size.height}`, async ({
+      page,
+      isMobile,
+    }) => {
+      test.skip(isMobile !== size.width < 1000, 'one project per size')
+      await page.setViewportSize(size)
+      await open(page, { unmatched: 4 }, `/?view=filter&slope=-5${HASH.slice(1)}`)
+      if (drawn) await page.getByRole('button', { name: 'Draw', exact: true }).click()
+      else await openLine(page)
+      const line = page.getByRole('region', { name: drawn ? 'Drawn line' : 'Open track' })
+      await expect(line).toBeAttached()
+      const warning = folded(page).getByText(FLAT)
+      await expect(warning).toBeInViewport({ ratio: 1 })
+      await uncovered(warning)
+      await clear(page, ['.filter', '.track-panel', '.compass'], size)
+      if (await line.isVisible()) {
+        await expect(line.getByText(NOTE)).toBeInViewport({ ratio: 1 })
+      }
+      await page.screenshot({
+        path: test.info().outputPath(`flat-line-${size.width}x${size.height}-${drawn}.png`),
+      })
+    })
+  }
+}
+
+/** The text is not under something else, at its first and last line. */
+async function uncovered(text: Locator) {
+  await expect
+    .poll(() =>
+      text.evaluate((element) => {
+        const { left, right, top, bottom } = element.getBoundingClientRect()
+        return [
+          [left + 2, top + 4],
+          [(left + right) / 2, (top + bottom) / 2],
+          [left + 2, bottom - 4],
+        ].every(([x, y]) => element.contains(document.elementFromPoint(x as number, y as number)))
+      }),
+    )
+    .toBe(true)
+}
+
 /** Asserts the filter covers no control and is covered by none, and all of it is on screen. */
 async function clear(page: Page, selectors: string[], size: { width: number; height: number }) {
   const found = []
@@ -532,9 +734,6 @@ for (const size of SIZES) {
   })
 }
 
-// With a line open the phone has one row for the filter, over the line's panel.
-// Held sideways and narrow there is no room for both, and the line's panel is put away.
-const SHARED = SIZES.filter((s) => (s.height <= 500 ? s.width > 720 : s.width <= 720))
 for (const size of SHARED) {
   test(`shares the screen with a line at ${size.width}x${size.height}`, async ({
     page,

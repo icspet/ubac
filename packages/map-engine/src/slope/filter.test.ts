@@ -118,3 +118,20 @@ describe('matchTerrain', () => {
     }
   })
 })
+
+describe('matchTerrain on flat ground', () => {
+  const flat: TerrainFilter = { sectors: [], slopeMax: 5 }
+
+  it('marks a flat place and not a 20 degree slope', () => {
+    expect(matchTerrain(flat, 2000, 0, Number.NaN)).toBe('match')
+    expect(matchTerrain(flat, 2000, 4.9, Number.NaN)).toBe('match')
+    expect(matchTerrain(flat, 2000, 5, 180)).toBe('no-match')
+    expect(matchTerrain(flat, 2000, 20, 180)).toBe('no-match')
+  })
+
+  it('never counts no data as flat', () => {
+    expect(matchTerrain(flat, Number.NaN, 0, Number.NaN)).toBe('no-data')
+    expect(matchTerrain(flat, 2000, Number.NaN, Number.NaN)).toBe('no-data')
+    expect(matchTerrain(flat, Number.NaN, Number.NaN, Number.NaN)).toBe('no-data')
+  })
+})

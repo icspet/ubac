@@ -7,10 +7,11 @@ import { ASPECTS } from '../../../../packages/map-engine/src/bulletin/read'
 import { decodeImage } from '../../../../packages/map-engine/src/slope/browser-image'
 import type { DecodedImage } from '../../../../packages/map-engine/src/slope/core'
 import { matchTerrain, type TerrainFilter } from '../../../../packages/map-engine/src/slope/filter'
+import { isFlatOnly } from '../../../../packages/map-engine/src/slope/filter-controls'
 import { createFilterPainter } from '../../../../packages/map-engine/src/slope/filter-painter'
 import { filterUniforms } from '../../../../packages/map-engine/src/slope/filter-shader'
 import { metersPerPixel } from '../../../../packages/map-engine/src/slope/slope'
-import { tileTerrain } from '../../../../packages/map-engine/src/slope/terrain'
+import { isPendingPixel, tileTerrain } from '../../../../packages/map-engine/src/slope/terrain'
 
 const rawOf = (metres: number) => Math.round((metres + 32768) * 256)
 
@@ -76,7 +77,10 @@ async function compare(
       const x = Math.floor((p % out) / scale)
       const y = Math.floor(Math.floor(p / out) / scale)
       const i = y * size + x
+      // Flat ground is not claimed where the window reaches a side that is not in memory.
+      const unsure = isFlatOnly(filter) && isPendingPixel(terrain, x, y)
       const want =
+        !unsure &&
         matchTerrain(
           filter,
           terrain.elevation[i] as number,
@@ -96,6 +100,21 @@ const BANDS: TerrainFilter[] = [
   ...LIMITS.map((slopeMin) => ({ sectors: [], slopeMin })),
   ...LIMITS.map((slopeMax) => ({ sectors: [], slopeMax })),
 ]
+
+/** A 2 and a 20 degree plane under the flat filter, with no side in memory and with all four. */
+async function flat() {
+  const cell = 7
+  const filters: TerrainFilter[] = [{ sectors: [], slopeMax: 5 }]
+  const results = []
+  for (const slope of [2, 20]) {
+    for (const bearing of [0, 90]) {
+      const tile = plane(64, cell, slope, bearing)
+      results.push(...(await compare(tile, [], cell, filters)))
+      results.push(...(await compare(tile, [tile, tile, tile, tile], cell, filters)))
+    }
+  }
+  return results
+}
 
 /** The four real z10 tiles around the Aneto, read at cell sizes that put slopes on every limit. */
 async function relief(url: string) {
@@ -156,4 +175,4 @@ async function limits() {
   return results
 }
 
-Object.assign(window, { filterPixels: { relief, limits } })
+Object.assign(window, { filterPixels: { relief, limits, flat } })

@@ -20,6 +20,13 @@ describe('filterUniforms', () => {
     expect(u.elevationMax).toBe(-1)
   })
 
+  it('asks for the whole window only where the filter marks flat ground alone', () => {
+    // A side not in memory repeats the edge pixel, which halves the slope along it.
+    expect(filterUniforms({ sectors: [], slopeMax: 5 }, 7).wholeWindow).toBe(1)
+    expect(filterUniforms({ sectors: [], slopeMax: 20 }, 7).wholeWindow).toBe(0)
+    expect(filterUniforms({ sectors: [] }, 7).wholeWindow).toBe(0)
+  })
+
   it('leaves a condition that is not set out', () => {
     const u = filterUniforms({ sectors: [] }, 7)
     expect([u.slopeMin2, u.slopeMax2, u.sectors, u.elevationMin, u.elevationMax]).toEqual([
