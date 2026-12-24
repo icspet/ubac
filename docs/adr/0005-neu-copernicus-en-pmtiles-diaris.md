@@ -2,7 +2,7 @@
 
 ## Estat
 
-Proposat, 2026-12-24. L'Alex ha de triar abans d'escriure la spec (#176).
+Acceptat per l'Alex, 2026-12-24 (#176). La prova amb dos dies reals encara la pot fer canviar: vegeu «Què hem de comprovar abans del pla».
 
 ## Context
 
@@ -17,7 +17,7 @@ El que ha de complir:
 
 No hem trobat cap font oberta de gruix de neu que cobreixi les dues serralades. Aquesta decisió és sobre on hi ha neu, no quanta n'hi ha.
 
-## Decisió proposada
+## Decisió
 
 Fem servir la [coberta de neu diària de Copernicus amb els forats omplerts](https://land.copernicus.eu/en/products/snow/high-resolution-gap-filled-fractional-snow-cover) (GFSC, 60 m). Un programa la baixa un cop al dia, en fa un arxiu PMTiles per regió i el navegador només en llegeix trossos, com ja fa amb el pendent (ADR-0002).
 
@@ -91,12 +91,12 @@ En contra:
 
 Si més d'una quarta part del terreny per sobre de 1.500 m queda sense dades de 7 dies o menys, tornem a mirar la decisió. El llindar és una proposta.
 
-## Per decidir (Alex)
+## Què ha triat l'Alex (2026-12-24)
 
-1. **Què fem primer?** Proposta: on hi ha neu. La previsió per punt, després i a part.
-2. **Quina edat màxima pintem?** Proposta: 7 dies, i més fluix a partir de 3.
-3. **Com hi entra?** Proposta: una vista més del desplegable, «Snow», sense barrejar-la amb els colors del pendent.
-4. **Quan automatitzem?** Proposta: primer a mà, per veure si serveix. La feina diària, quan hi hagi allotjament (#66).
+1. Primer, on hi ha neu. La previsió per punt, després i a part.
+2. Es pinten dades de fins a 7 dies, i més fluixes a partir de 3.
+3. És una vista més del desplegable, «Snow», sense barrejar-la amb els colors del pendent.
+4. Al principi s'actualitza a mà. La feina diària arriba quan hi hagi allotjament (#66).
 
 ## Referències
 
