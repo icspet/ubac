@@ -208,6 +208,28 @@
   display: none;
 }
 
+/* The bulletins and "Copy link", one row of one height. */
+.filter-foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* Both words share one cell, so the button is as wide as the longer one and nothing moves. */
+.filter .copy-link {
+  display: grid;
+  justify-items: end;
+  align-content: center;
+  margin-right: -10px;
+  white-space: nowrap;
+}
+
+.copy-link span {
+  grid-area: 1 / 1;
+}
+
 .filter button:focus-visible,
 .filter-link:focus-visible {
   outline: var(--ubac-focus-ring);
@@ -348,7 +370,7 @@
     height: auto;
   }
 
-  .filter--open > :is(.filter-status, .filter-note, .filter-line-warning, .filter-link) {
+  .filter--open > :is(.filter-status, .filter-note, .filter-line-warning, .filter-foot) {
     grid-column: 2;
   }
 

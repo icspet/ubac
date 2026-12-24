@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
 import { DEFAULT_TERRAIN_FILTER } from '@ubac/map-engine'
+import { describe, expect, it } from 'vitest'
 import { loadFilter, loadMapView, saveFilter, saveMapView } from './viewState'
 
 function memoryStore(initial: Record<string, string> = {}) {

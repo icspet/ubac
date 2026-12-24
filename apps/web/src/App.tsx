@@ -17,6 +17,7 @@ import { ReliefLegend } from './ui/ReliefLegend'
 import { SearchBox } from './ui/SearchBox'
 import { SlopeLegend } from './ui/SlopeLegend'
 import { TerrainFilterPanel, useTerrainFilter } from './ui/TerrainFilter'
+import { useAddress } from './ui/useAddress'
 import { useFilterLayer } from './ui/useFilterLayer'
 import { useMedia } from './ui/useMedia'
 import { useViewAt } from './ui/useViewAt'
@@ -86,6 +87,8 @@ export function App() {
     setMapView(next)
     if (next === 'filter') filter.show()
   }
+  // The picked view, not the one put aside.
+  useAddress(mapView, filter.filter)
   const filtering = shownView === 'filter'
   const painted = useFilterLayer(map, filtering ? filter.filter : null)
 

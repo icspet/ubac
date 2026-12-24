@@ -6,7 +6,8 @@ test.use({ map: 'light' })
 
 // Card #218: the filter kept on the device, and the address that says the view (spec 003, FR-006).
 
-const HASH = `#14/${ANETO_VIEW[1]}/${ANETO_VIEW[0]}`
+// Rounded as MapLibre writes it, so that the map rewriting its hash changes nothing.
+const HASH = `#14/${ANETO_VIEW[1].toFixed(5)}/${ANETO_VIEW[0].toFixed(5)}`
 const LINK = `/?view=filter&slope=35-&aspect=N,NE&elevation=2200-${HASH}`
 const SAID = 'N, NE, 35° and over'
 
@@ -94,7 +95,7 @@ test('the address keeps the picked view while the filter is put aside', async ({
   await open(page)
   await pickView(page, 'Filter')
   await panel(page).getByRole('button', { name: 'Close filter panel' }).click()
-  await page.getByRole('button', { name: 'Draw a line' }).click()
+  await page.getByRole('button', { name: 'Draw', exact: true }).click()
   await expect(viewPicker(page)).toHaveAccessibleName('Map view: Relief')
   await expect.poll(() => query(page)).toBe('?view=filter&slope=30-45')
 })

@@ -3,7 +3,12 @@ import { DEFAULT_TERRAIN_FILTER, type TerrainFilter } from '../slope/filter'
 import { stepFilter } from '../slope/filter-controls'
 import { filterQuery, readFilter, readView, viewAddress } from './address'
 
-const FILTER: TerrainFilter = { sectors: ['N', 'NE'], slopeMin: 30, slopeMax: 45, elevationMin: 2200 }
+const FILTER: TerrainFilter = {
+  sectors: ['N', 'NE'],
+  slopeMin: 30,
+  slopeMax: 45,
+  elevationMin: 2200,
+}
 
 describe('filter in the query', () => {
   it('writes it short and readable', () => {
@@ -22,7 +27,6 @@ describe('filter in the query', () => {
       if (!next) continue
       filter = next
       seen++
-      expect(readFilter(filterQuery(filter))).toStrictEqual(readFilter(filterQuery(filter)))
       expect(filterQuery(readFilter(filterQuery(filter)))).toBe(filterQuery(filter))
       expect(readFilter(filterQuery(filter))).toEqual(filter)
     }
@@ -35,7 +39,10 @@ describe('filter in the query', () => {
 
   it('takes the default for a part that is missing', () => {
     expect(readFilter('')).toEqual(DEFAULT_TERRAIN_FILTER)
-    expect(readFilter('view=filter&aspect=S')).toEqual({ ...DEFAULT_TERRAIN_FILTER, sectors: ['S'] })
+    expect(readFilter('view=filter&aspect=S')).toEqual({
+      ...DEFAULT_TERRAIN_FILTER,
+      sectors: ['S'],
+    })
   })
 
   it.each([
@@ -63,9 +70,12 @@ describe('filter in the query', () => {
     expect(readFilter(`${bad}&slope=35-`)).toEqual({ sectors: [], slopeMin: 35 })
   })
 
-  it.each(['aspect=N,X', 'aspect=n', 'aspect=,', 'aspect=NNE'])('keeps all aspects for %s', (bad) => {
-    expect(readFilter(bad)).toEqual(DEFAULT_TERRAIN_FILTER)
-  })
+  it.each(['aspect=N,X', 'aspect=n', 'aspect=,', 'aspect=NNE'])(
+    'keeps all aspects for %s',
+    (bad) => {
+      expect(readFilter(bad)).toEqual(DEFAULT_TERRAIN_FILTER)
+    },
+  )
 
   it('puts the aspects in compass order, once each', () => {
     expect(readFilter('aspect=NE,N,NE').sectors).toEqual(['N', 'NE'])

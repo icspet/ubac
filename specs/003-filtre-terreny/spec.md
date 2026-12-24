@@ -39,17 +39,17 @@ Una esquiadora ha llegit al butlletí que el problema és a les cares N i NE per
 
 ### User Story 2 - No perdre el filtre i poder-lo enviar (Priority: P2)
 
-L'esquiadora passa a la vista de pendent, mou el mapa i torna al filtre: el que havia triat hi és. Recarregar i enviar l'enllaç són a #218.
+L'esquiadora passa a la vista de pendent, mou el mapa i torna al filtre: el que havia triat hi és. També hi és en recarregar, i pot enviar l'enllaç (#218).
 
 **Why this priority**: perdre el filtre en canviar de capa era la queixa que hem trobat sobre el de FATMAP.
 
-**Independent Test**: posar un filtre, passar per les altres vistes i tornar; el filtre és el mateix. Amb #218, també recarregant i obrint l'enllaç en un navegador net.
+**Independent Test**: posar un filtre, passar per les altres vistes i tornar; el filtre és el mateix. També recarregant i obrint l'enllaç en un navegador net.
 
 **Acceptance Scenarios**:
 
 1. **Given** un filtre posat, **When** trio una altra vista i hi torno, **Then** el filtre no ha canviat.
 2. **Given** un filtre actiu, **When** obro l'enllaç en un altre navegador, **Then** veig la mateixa vista i el mateix filtre.
-3. **Given** un enllaç amb un filtre mal format, **Then** el mapa s'obre sense filtre i sense errors de consola.
+3. **Given** un enllaç amb un filtre mal format, **Then** el mapa s'obre amb el valor per defecte a la part que falla, el panell diu el mateix que es marca i no hi ha errors de consola.
 4. **Given** la vista «Filter» amb el panell plegat, **Then** es continua veient quin filtre hi ha, i se'n surt triant una altra vista.
 
 ---
@@ -94,7 +94,13 @@ Un snowboarder mira la sortida d'una vall, activa les zones planes i veu els tra
 - **FR-003**: L'orientació MUST ser la direcció cap on baixa la pala, calculada amb la mateixa finestra que el pendent.
 - **FR-004**: El terreny marcat porta un blau suau amb una vora més fosca, sense trama, sobre el relleu gris. MUST NOT ser verd ni fer servir cap color càlid, i MUST NOT dur cap símbol d'aprovació. El color surt de `packages/design-tokens`.
 - **FR-005**: El filtre MUST ser una vista del mapa (spec 006): mai alhora que el pendent. En fer zoom la marca MUST NOT saltar: ni el color canvia ni es torna a demanar cap pintada.
-- **FR-006**: El filtre MUST mantenir-se en canviar de vista i en moure el mapa. En recarregar i a l'enllaç de la vista: #218, amb el format que es decideixi amb #155.
+- **FR-006**: El filtre MUST mantenir-se en canviar de vista, en moure el mapa i en recarregar, i l'adreça de la pàgina MUST descriure sempre la vista, de manera que copiar-la és compartir-la (#218).
+  - **Format**: el hash `#zoom/lat/lng/bearing/pitch` de MapLibre no es toca. La resta va a la consulta: `?view=filter&slope=30-45&aspect=N,NE&elevation=2200-`. `view` és la vista (`relief`, `slope`, `elevation`, `avalanche` o `filter`). Les altres tres només hi són a la vista «Filter». Un rang és `des-de-fins` amb qualsevol extrem obert, o `any`. Sense `aspect` són totes les orientacions, sense `elevation` qualsevol altitud i sense `slope` el valor per defecte (30–45°). Només s'accepten els valors que els botons poden posar. El codi és a `packages/map-engine/src/views/address.ts`.
+  - **Obrir**: l'adreça guanya al que hi ha desat. Amb `view=filter`, el filtre surt sencer de l'adreça, i una part que falta o falla pren el valor per defecte. Una vista desconeguda obre «Relief». Sense `view`, s'obre el que hi ha desat al dispositiu. El que s'obre queda desat.
+  - **Desat**: el filtre es guarda al dispositiu amb les mateixes paraules. Qualsevol altra cosa vol dir 30–45°.
+  - **Escriure**: sense entrades noves a l'historial, conservant els paràmetres que no són nostres. Si el filtre està apartat (spec 008), l'adreça guarda la vista triada. L'enllaç no porta mai la línia, cap GPX ni la posició de l'usuari.
+  - **Copiar**: el panell té «Copy link», que confirma amb «Link copied». Si el porta-retalls es nega, l'enllaç surt en un quadre per copiar-lo a mà.
+  - #155 hi pot afegir paràmetres nous; els que no coneix aquesta versió es conserven.
 - **FR-007**: La lectura del punt MUST afegir-hi l'orientació, en lletres i en graus.
 - **FR-008**: «Encara carrega», «no hi ha dades», «ha fallat» i «res no compleix el filtre» MUST ser quatre estats diferents a la pantalla.
 
