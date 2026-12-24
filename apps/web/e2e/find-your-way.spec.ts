@@ -1,0 +1,495 @@
+import { isMissingArchive, realErrors } from './known-errors'
+import { pickView } from './map-views'
+import { ANETO_VIEW, mockDem, mockMapterhorn } from './mapterhorn-mock'
+import { expect, type Locator, type Page, test } from './test'
+
+test.use({ map: 'light' })
+
+// Spec 010: reopen where you left, the 2D/3D button and "where I am".
+
+/** Digits that no rounded value and no tile address can show by chance. */
+const EXACT = { latitude: 42.636789, longitude: 0.657123, accuracy: 25 }
+/** The exact position to 4 decimals, cut and rounded. */
+const LEAKS = [/42[.,]636[78]/, /0[.,]657[12]/]
+
+const tilt = (page: Page) => page.getByRole('button', { name: '3D', exact: true })
+const locate = (page: Page) => page.getByRole('button', { name: 'Show my location' })
+const said = (page: Page) => page.locator('[data-location-status]')
+const ready = (page: Page) => page.locator('[data-map-ready]').waitFor({ timeout: 60_000 })
+
+async function open(page: Page, url = '/') {
+  await page.goto(url)
+  await ready(page)
+}
+
+const camera = (page: Page) =>
+  page.evaluate(() => {
+    const map = window.__ubacMap
+    if (!map) throw new Error('map is not exposed')
+    const { lng, lat } = map.getCenter()
+    return {
+      lng,
+      lat,
+      zoom: map.getZoom(),
+      pitch: map.getPitch(),
+      bearing: map.getBearing(),
+      moving: map.isMoving(),
+    }
+  })
+
+const rest = (page: Page) => expect.poll(async () => (await camera(page)).moving).toBe(false)
+
+async function allow(page: Page, position = EXACT) {
+  await page.context().grantPermissions(['geolocation'])
+  await page.context().setGeolocation(position)
+}
+
+/** Stands in for the browser's answer. */
+const answer = (page: Page, code: 1 | 2 | 3 | 'none') =>
+  page.addInitScript((code) => {
+    navigator.geolocation.getCurrentPosition = (_ok, fail) => {
+      if (code !== 'none') fail?.({ code } as GeolocationPositionError)
+    }
+  }, code)
+
+/** The dot is drawn on the exact point, inside the screen and with nothing over it. */
+async function dotInView(page: Page) {
+  await rest(page)
+  await expect
+    .poll(() =>
+      page.evaluate(
+        ([lng, lat]) => {
+          const map = window.__ubacMap
+          if (!map) return 'no map'
+          const at = map.project([lng as number, lat as number])
+          const box = map.getCanvas().getBoundingClientRect()
+          const over = document.elementFromPoint(box.x + at.x, box.y + at.y)
+          if (over !== map.getCanvas()) return `under ${over?.className ?? 'nothing'}`
+          const drawn = map.queryRenderedFeatures(at, { layers: ['ubac-location-dot'] })
+          return drawn.length > 0 ? 'seen' : 'not drawn'
+        },
+        [EXACT.longitude, EXACT.latitude],
+      ),
+    )
+    .toBe('seen')
+}
+
+const hasDot = (page: Page) =>
+  page.evaluate(() => Boolean(window.__ubacMap?.getSource('ubac-location')))
+
+test.beforeEach(async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await mockMapterhorn(page)
+  await mockDem(page)
+})
+
+test.describe('reopening', () => {
+  const HASH = `#12/${ANETO_VIEW[1].toFixed(4)}/${ANETO_VIEW[0].toFixed(4)}/-20/40`
+
+  test('opens the bare address where the map was left', async ({ page }) => {
+    await open(page, `/${HASH}`)
+    await page.evaluate(() => window.__ubacMap?.jumpTo({ center: [1.5, 42.6], zoom: 11.5 }))
+    await expect
+      .poll(() => page.evaluate(() => localStorage.getItem('ubac:camera')))
+      .toBe('#11.5/42.6/1.5/-20/40')
+    await open(page)
+    const view = await camera(page)
+    expect(view.moving).toBe(false)
+    expect(view.lng).toBeCloseTo(1.5, 4)
+    expect(view.lat).toBeCloseTo(42.6, 4)
+    expect(view.zoom).toBeCloseTo(11.5, 2)
+    expect(view.bearing).toBeCloseTo(-20, 1)
+    expect(view.pitch).toBeCloseTo(40, 1)
+    // So that a link copied now says what is on screen.
+    expect(new URL(page.url()).hash).toBe('#11.5/42.6/1.5/-20/40')
+    // Somewhere else than the named views.
+    await expect(page.getByRole('radio', { name: 'Europe' })).not.toBeChecked()
+  })
+
+  test('lets a link win over what is saved', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('ubac:camera', '#8/46/10'))
+    await open(page, `/${HASH}`)
+    expect((await camera(page)).lat).toBeCloseTo(ANETO_VIEW[1], 3)
+  })
+
+  for (const [name, script] of [
+    ['nothing saved', () => {}],
+    ['data that cannot be read', () => localStorage.setItem('ubac:camera', '#8/999/1')],
+    [
+      'a blocked store',
+      () => {
+        Object.defineProperty(window, 'localStorage', {
+          get() {
+            throw new DOMException('blocked', 'SecurityError')
+          },
+        })
+      },
+    ],
+  ] as const) {
+    test(`opens Europe with ${name}`, async ({ page }) => {
+      const errors: string[] = []
+      page.on('pageerror', (error) => errors.push(error.message))
+      page.on('console', (message) => {
+        if (message.type() === 'error' && !isMissingArchive(message)) errors.push(message.text())
+      })
+      await page.addInitScript(script)
+      await open(page)
+      const view = await camera(page)
+      expect(view.zoom).toBeCloseTo(5.2, 2)
+      expect(view.lat).toBeCloseTo(46.2, 2)
+      await expect(page.getByRole('radio', { name: 'Europe' })).toBeChecked()
+      expect(realErrors(errors)).toEqual([])
+    })
+  }
+
+  test('does not save the place of an opened line', async ({ page }) => {
+    await open(page, '/#8/46/10')
+    await page.locator('input[type="file"]').setInputFiles({
+      name: 'line.gpx',
+      mimeType: 'application/gpx+xml',
+      buffer: Buffer.from(
+        '<gpx version="1.1" creator="t"><trk><trkseg><trkpt lat="42.63" lon="0.65"/><trkpt lat="42.64" lon="0.66"/></trkseg></trk></gpx>',
+      ),
+    })
+    await expect.poll(async () => (await camera(page)).lat).toBeLessThan(43)
+    await rest(page)
+    expect((await page.evaluate(() => localStorage.getItem('ubac:camera'))) ?? '').not.toContain(
+      '/42.',
+    )
+  })
+})
+
+test.describe('the 3D button', () => {
+  test('tilts and flattens without moving, and follows any other tilt', async ({ page }) => {
+    await open(page, '/#11/42.6/1.5/-30')
+    const before = await camera(page)
+    await expect(tilt(page)).toHaveAttribute('aria-pressed', 'false')
+    await tilt(page).click()
+    await expect.poll(async () => (await camera(page)).pitch).toBeCloseTo(60, 1)
+    await expect(tilt(page)).toHaveAttribute('aria-pressed', 'true')
+    await expect(tilt(page).locator('svg')).toHaveAttribute('data-filled', 'true')
+    const tilted = await camera(page)
+    expect(tilted.lng).toBeCloseTo(before.lng, 4)
+    expect(tilted.lat).toBeCloseTo(before.lat, 4)
+    expect(tilted.zoom).toBeCloseTo(before.zoom, 2)
+    expect(tilted.bearing).toBeCloseTo(-30, 1)
+    await tilt(page).click()
+    await expect.poll(async () => (await camera(page)).pitch).toBeCloseTo(0, 1)
+    await expect(tilt(page)).toHaveAttribute('aria-pressed', 'false')
+    // A tilt by gesture or keyboard.
+    await page.evaluate(() => window.__ubacMap?.jumpTo({ pitch: 25 }))
+    await expect(tilt(page)).toHaveAttribute('aria-pressed', 'true')
+    await page.evaluate(() => window.__ubacMap?.jumpTo({ pitch: 0.2 }))
+    await expect(tilt(page)).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  test('is already pressed on a tilted link', async ({ page }) => {
+    await open(page, '/#11/42.6/1.5/0/45')
+    await expect(tilt(page)).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  test('jumps under reduced motion', async ({ page }) => {
+    await open(page)
+    await tilt(page).click()
+    expect((await camera(page)).pitch).toBe(60)
+  })
+
+  test('moves there otherwise, and a move of the user takes over', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await open(page, '/#11/42.6/1.5')
+    const moving = await page.evaluate(() => {
+      document.querySelector<HTMLButtonElement>('.tilt-button')?.click()
+      const map = window.__ubacMap
+      const eased = map?.isEasing()
+      map?.stop()
+      return eased
+    })
+    expect(moving).toBe(true)
+    expect((await camera(page)).pitch).toBeLessThan(60)
+  })
+})
+
+test.describe('where I am', () => {
+  test('asks for nothing before the press, and reads once for each', async ({ page }) => {
+    await allow(page)
+    await page.addInitScript(() => {
+      const w = window as unknown as { reads: number }
+      w.reads = 0
+      const read = navigator.geolocation.getCurrentPosition.bind(navigator.geolocation)
+      navigator.geolocation.getCurrentPosition = (...args) => {
+        w.reads++
+        read(...args)
+      }
+      navigator.geolocation.watchPosition = () => {
+        throw new Error('the position is not to be followed')
+      }
+    })
+    const reads = () => page.evaluate(() => (window as unknown as { reads: number }).reads)
+    await open(page, '/#8/46/10')
+    expect(await reads()).toBe(0)
+    expect(await hasDot(page)).toBe(false)
+    await locate(page).click()
+    await dotInView(page)
+    expect(await reads()).toBe(1)
+    await expect(locate(page)).toHaveAttribute('aria-pressed', 'true')
+    await expect(locate(page).locator('svg')).toHaveAttribute('data-filled', 'true')
+    await expect(said(page)).toHaveText('Location shown')
+
+    // The map is elsewhere: a press reads again.
+    await page.evaluate(() => window.__ubacMap?.jumpTo({ center: [10, 46], zoom: 8 }))
+    await locate(page).click()
+    await dotInView(page)
+    expect(await reads()).toBe(2)
+
+    // The dot is in view: a press takes it away.
+    await locate(page).click()
+    await expect(locate(page)).toHaveAttribute('aria-pressed', 'false')
+    expect(await hasDot(page)).toBe(false)
+    expect(await reads()).toBe(2)
+  })
+
+  test('does not stack presses while it reads', async ({ page }) => {
+    await page.addInitScript(() => {
+      const w = window as unknown as { reads: number }
+      w.reads = 0
+      navigator.geolocation.getCurrentPosition = () => {
+        w.reads++
+      }
+    })
+    await open(page)
+    await locate(page).click()
+    await locate(page).click()
+    await expect(said(page)).toHaveText('Finding your location')
+    await expect(said(page)).toBeVisible()
+    expect(await page.evaluate(() => (window as unknown as { reads: number }).reads)).toBe(1)
+  })
+
+  for (const [code, message] of [
+    [1, 'Location permission denied'],
+    [2, 'Location not available'],
+    [3, 'Location request timed out'],
+  ] as const) {
+    test(`says "${message}" and leaves the map`, async ({ page }) => {
+      await answer(page, code)
+      await open(page)
+      const before = await camera(page)
+      await locate(page).click()
+      await expect(page.getByRole('status').filter({ hasText: message })).toBeVisible()
+      expect(await camera(page)).toEqual(before)
+      expect(await hasDot(page)).toBe(false)
+      await expect(locate(page)).toHaveAttribute('aria-pressed', 'false')
+    })
+  }
+
+  test('gives up when nothing ever answers, and can be pressed again', async ({ page }) => {
+    await page.clock.install()
+    await answer(page, 'none')
+    await open(page)
+    await locate(page).click()
+    await page.clock.fastForward(61_000)
+    await expect(said(page)).toHaveText('Location request timed out')
+    await locate(page).click()
+    await expect(said(page)).toHaveText('Finding your location')
+  })
+
+  test('says it is not available on a page that is not secure', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(window, 'isSecureContext', { value: false })
+    })
+    await allow(page)
+    await open(page)
+    await locate(page).click()
+    await expect(said(page)).toHaveText('Location not available')
+    expect(await hasDot(page)).toBe(false)
+  })
+
+  test('stays further out with a poor accuracy', async ({ page }) => {
+    await allow(page, { ...EXACT, accuracy: 8000 })
+    await open(page)
+    await locate(page).click()
+    await expect.poll(async () => (await camera(page)).zoom).toBeLessThan(11)
+    await dotInView(page)
+  })
+
+  test('the exact position goes nowhere', async ({ page }) => {
+    const sent: string[] = []
+    page.context().on('request', (request) => {
+      sent.push(`${request.url()} ${request.postData() ?? ''}`)
+    })
+    page.on('console', (message) => sent.push(message.text()))
+    await page.route('https://photon.komoot.io/**', (route) =>
+      route.fulfill({ json: { type: 'FeatureCollection', features: [] } }),
+    )
+    await allow(page)
+    await open(page)
+    await locate(page).click()
+    await dotInView(page)
+
+    const check = async () => {
+      const kept = await page.evaluate(() =>
+        JSON.stringify([
+          location.href,
+          { ...localStorage },
+          { ...sessionStorage },
+          document.cookie,
+          history.state,
+        ]),
+      )
+      for (const leak of LEAKS) {
+        expect(kept).not.toMatch(leak)
+        expect(sent.filter((line) => leak.test(line))).toEqual([])
+      }
+    }
+    // The address has been written, and it says the rounded centre.
+    await expect.poll(() => new URL(page.url()).hash).toContain('/42.64/0.66')
+    await check()
+    // Nor after the map moves on, a view with a copied link, a search and a reload.
+    await tilt(page).click()
+    await pickView(page, 'Filter')
+    const search = page.getByRole('combobox')
+    if (!(await search.isVisible())) await page.getByRole('button', { name: 'Search' }).click()
+    await search.fill('Aneto')
+    await expect.poll(() => sent.some((line) => line.includes('photon'))).toBe(true)
+    await check()
+    await page.reload()
+    await ready(page)
+    expect(await hasDot(page)).toBe(false)
+    await check()
+  })
+
+  test('@real-map the dot lies on the relief and stays in view', async ({ page }) => {
+    await allow(page)
+    await open(page, '/#8/46/10/0/60')
+    await locate(page).click()
+    await dotInView(page)
+  })
+})
+
+const SIZES = [
+  { width: 1280, height: 800 },
+  { width: 1024, height: 768 },
+  { width: 844, height: 390 },
+  { width: 390, height: 844 },
+  { width: 320, height: 568 },
+  { width: 568, height: 320 },
+]
+
+async function box(locator: Locator) {
+  const found = await locator.boundingBox()
+  if (!found) throw new Error(`not on the page: ${locator}`)
+  return found
+}
+
+/** Neither of the two buttons overlaps anything of the chrome that is on screen. */
+async function clear(page: Page, others: string[]) {
+  for (const button of [tilt(page), locate(page)]) {
+    const a = await box(button)
+    expect(Math.min(a.width, a.height)).toBeGreaterThanOrEqual(48)
+    for (const selector of others) {
+      const other = page.locator(selector).first()
+      if (!(await other.isVisible())) continue
+      const b = await box(other)
+      const apart =
+        a.x + a.width <= b.x ||
+        b.x + b.width <= a.x ||
+        a.y + a.height <= b.y ||
+        b.y + b.height <= a.y
+      expect.soft(apart, `${selector} ${JSON.stringify([a, b])}`).toBe(true)
+    }
+  }
+}
+
+for (const size of SIZES) {
+  test(`fits the screen at ${size.width}x${size.height}`, async ({ page, isMobile }) => {
+    test.skip(isMobile !== size.width < 900, 'one project per size')
+    await page.setViewportSize(size)
+    await allow(page)
+    await open(page)
+    const chrome = [
+      '.brand',
+      '.view-picker__button',
+      '.draw-line',
+      '.open-track',
+      size.width > 720 ? '.search__field' : '.search__open',
+      '.compass',
+      '.maplibregl-ctrl-attrib-button',
+      '.legend',
+      '.chrome--bottom .segmented',
+      '.filter',
+      '.track-panel',
+    ]
+    await clear(page, chrome)
+    const places = async () =>
+      Promise.all([tilt(page), locate(page), page.locator('.compass')].map(box))
+    const before = await places()
+    await locate(page).click()
+    await dotInView(page)
+    expect(await places()).toEqual(before)
+    await page.screenshot({
+      path: test.info().outputPath(`dot-${size.width}x${size.height}.png`),
+    })
+    await tilt(page).click()
+    expect(await places()).toEqual(before)
+
+    // The search open: on a phone it covers the row, and the buttons with it.
+    if (size.width <= 720) {
+      await page.getByRole('button', { name: 'Search' }).click()
+      await expect(tilt(page)).toBeHidden()
+      await page.keyboard.press('Escape')
+    }
+
+    // The filter, open and then folded.
+    await pickView(page, 'Filter')
+    const low = size.height <= 500
+    if (low) await expect(tilt(page)).toBeHidden()
+    else if (size.width <= 720) await clear(page, chrome)
+    await page.screenshot({
+      path: test.info().outputPath(`filter-${size.width}x${size.height}.png`),
+    })
+    await page.getByRole('button', { name: 'Close filter panel' }).click()
+    await clear(page, chrome)
+
+    // A line's panel.
+    await pickView(page, 'Relief')
+    await page.locator('input[type="file"]').setInputFiles({
+      name: 'line.gpx',
+      mimeType: 'application/gpx+xml',
+      buffer: Buffer.from(
+        '<gpx version="1.1" creator="t"><trk><trkseg><trkpt lat="42.63" lon="0.65"/><trkpt lat="42.64" lon="0.66"/></trkseg></trk></gpx>',
+      ),
+    })
+    await expect(page.getByRole('region', { name: 'Open track' })).toBeVisible()
+    await clear(page, chrome)
+    await page.screenshot({
+      path: test.info().outputPath(`line-${size.width}x${size.height}.png`),
+    })
+  })
+
+  test(`its message covers no button at ${size.width}x${size.height}`, async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile !== size.width < 900, 'one project per size')
+    await page.setViewportSize(size)
+    await answer(page, 1)
+    await open(page)
+    await locate(page).click()
+    const message = said(page).locator('p')
+    await expect(message).toBeVisible()
+    const a = await box(message)
+    expect(a.x).toBeGreaterThanOrEqual(0)
+    expect(a.x + a.width).toBeLessThanOrEqual(size.width)
+    for (const other of [tilt(page), locate(page), page.locator('.compass')]) {
+      const b = await box(other)
+      const apart =
+        a.x + a.width <= b.x ||
+        b.x + b.width <= a.x ||
+        a.y + a.height <= b.y ||
+        b.y + b.height <= a.y
+      expect(apart, JSON.stringify([a, b])).toBe(true)
+    }
+    await page.screenshot({
+      path: test.info().outputPath(`message-${size.width}x${size.height}.png`),
+    })
+  })
+}

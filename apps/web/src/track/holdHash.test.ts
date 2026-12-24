@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { holdHash } from './holdHash'
+import { holdHash, isHashHeld } from './holdHash'
 
 /** A map with MapLibre's events and its private hash handler, and a window that takes a key. */
 function setup() {
@@ -53,6 +53,7 @@ function setup() {
     release()
   }
   return {
+    map,
     fly,
     moveEnd,
     key: () => {
@@ -120,5 +121,19 @@ describe('holdHash', () => {
     t.key()
     t.moveEnd()
     expect(t.link()).toBe('#13')
+  })
+})
+
+describe('isHashHeld', () => {
+  it('says so from the hold until the user has moved the map', () => {
+    const t = setup()
+    expect(isHashHeld(t.map)).toBe(false)
+    t.fly()
+    t.moveEnd()
+    expect(isHashHeld(t.map)).toBe(true)
+    t.key()
+    expect(isHashHeld(t.map)).toBe(true)
+    t.moveEnd()
+    expect(isHashHeld(t.map)).toBe(false)
   })
 })
