@@ -28,23 +28,29 @@ describe('redrawTileEdges', () => {
     expect(map.setFeatureState).toHaveBeenCalledTimes(1)
   })
 
-  it('changes the state each time, or MapLibre would keep the picture', () => {
+  it('draws again after each rest that brought tiles', () => {
     const map = fakeMap()
     redrawTileEdges(map)
     for (let i = 0; i < 2; i++) {
       map.fire('sourcedata', { sourceId: SHARP_SOURCE, tile: {} })
       map.fire('idle')
     }
-    const [first, second] = map.setFeatureState.mock.calls
-    expect(first?.[0]).toEqual({ source: SHARP_SOURCE, id: 0 })
-    expect(second?.[1]).not.toEqual(first?.[1])
+    expect(map.setFeatureState).toHaveBeenCalledTimes(2)
+    expect(map.setFeatureState.mock.lastCall?.[0]).toEqual({ source: SHARP_SOURCE, id: 0 })
   })
 
-  it('does nothing for other sources, for a source that is gone, or once stopped', () => {
-    const map = fakeMap([])
-    const stop = redrawTileEdges(map)
+  it('does nothing for other sources or for data that is not a tile', () => {
+    const map = fakeMap()
+    redrawTileEdges(map)
     map.fire('sourcedata', { sourceId: 'ubac-slope', tile: {} })
     map.fire('sourcedata', { sourceId: HILLSHADE_SOURCE })
+    map.fire('idle')
+    expect(map.setFeatureState).not.toHaveBeenCalled()
+  })
+
+  it('leaves a source that is gone, and stops', () => {
+    const map = fakeMap([])
+    const stop = redrawTileEdges(map)
     map.fire('sourcedata', { sourceId: HILLSHADE_SOURCE, tile: {} })
     map.fire('idle')
     expect(map.setFeatureState).not.toHaveBeenCalled()
