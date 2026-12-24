@@ -13,16 +13,22 @@ export const snapReach = (pixelsM: number) => Math.min(SNAP_CAP_M, Math.max(SNAP
 export type Reach = readonly [from: number, to: number]
 /** The farthest apart two points can be, in a straight line. */
 export const MAX_STRAIGHT_M = 10_000
-/** A way longer than this many times the straight distance is not followed. */
+/** A way this many times longer than the straight distance, its two leads included, is not followed. */
 export const MAX_DETOUR = 4
+
+/** Two points that meet the paths at the same place have none to follow between them. */
+const LEAST_PATH_M = 1
+/** Metres in a straight line from each of the two points to the path. */
+export type Leads = readonly [from: number, to: number]
 
 export type Route =
   | {
       ok: true
       /** From the first point to the path, along it and to the second point. */
       points: Point[]
-      /** Metres along the paths, without the two stretches to the tapped points. */
+      /** Metres along the paths, without the two leads. */
       pathM: number
+      leads: Leads
     }
   | { ok: false; reason: 'no-path' | 'not-connected' | 'too-far' }
   | { ok: false; reason: 'detour'; pathM: number }
@@ -126,11 +132,13 @@ export function findPath(
   if (!start || !end) return { ok: false, reason: 'no-path' }
   const found = shortest(network, start, end)
   if (!found) return { ok: false, reason: 'not-connected' }
-  if (found.metres > MAX_DETOUR * straight) {
+  if (found.metres < LEAST_PATH_M) return { ok: false, reason: 'no-path' }
+  const leads: Leads = [start.metres, end.metres]
+  if (leads[0] + found.metres + leads[1] > MAX_DETOUR * straight) {
     return { ok: false, reason: 'detour', pathM: found.metres }
   }
   const all = [from, ...found.points, to]
   // A tap on the path, or on a corner of it, gives the same point twice.
   const points = all.filter((p, i) => i === 0 || distance(p, all[i - 1] as Point) > 0)
-  return { ok: true, points, pathM: found.metres }
+  return { ok: true, points, pathM: found.metres, leads }
 }

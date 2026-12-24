@@ -24,12 +24,15 @@ const D: TrackPosition = [0.68, 42.62]
 /** A path from A to B that goes round a corner. */
 const AB: TrackPosition[] = [A, [0.65, 42.62], B]
 
+/** Both points beside the path. */
+const NEAR = [5, 0] as const
+
 const two = () => addPoint(addPoint(EMPTY_DRAWING, A), B)
 const followed = () => addPoint(addPoint(EMPTY_DRAWING, A, true), B, true)
 const stretchOf = (drawing: Drawing, i = 0) => drawing.stretches[i] as NonNullable<Stretch>
 const found = () => {
   const drawing = followed()
-  return answerStretch(drawing, stretchOf(drawing), { line: AB })
+  return answerStretch(drawing, stretchOf(drawing), { line: AB, leads: NEAR })
 }
 const line = (drawing: Drawing) => drawnLine(drawing).lines[0]
 
@@ -109,6 +112,22 @@ describe('stretches that follow paths', () => {
     expect(pendingStretches(found())).toEqual([])
   })
 
+  it('dashes a long way in a straight line to the path, at either end', () => {
+    const drawing = followed()
+    const corner = AB[1] as TrackPosition
+    const line = [A, corner, [0.655, 42.62], B] as TrackPosition[]
+    const shown = (leads: [number, number]) =>
+      drawnLine(answerStretch(drawing, stretchOf(drawing), { line, leads }))
+    expect(shown([31, 5])).toEqual({
+      lines: [line],
+      dashes: { solid: [line.slice(1)], straight: [[A, corner]] },
+    })
+    expect(shown([30, 200]).dashes).toEqual({
+      solid: [line.slice(0, 3)],
+      straight: [line.slice(2)],
+    })
+  })
+
   it('stays straight with no path, and says why', () => {
     const drawing = followed()
     const none = answerStretch(drawing, stretchOf(drawing), { reason: 'no-path' })
@@ -136,7 +155,7 @@ describe('stretches that follow paths', () => {
 
   it('searches again for the stretches of a moved point, and undo needs no search', () => {
     let drawing = addPoint(found(), C, true)
-    drawing = answerStretch(drawing, stretchOf(drawing, 1), { line: [B, C] })
+    drawing = answerStretch(drawing, stretchOf(drawing, 1), { line: [B, C], leads: NEAR })
     const moved = movePoint(drawing, 0, D, true)
     expect(pendingStretches(moved).map((p) => [p.from, p.to])).toEqual([[D, B]])
     expect(moved.stretches[1]).toBe(drawing.stretches[1])
@@ -153,7 +172,7 @@ describe('stretches that follow paths', () => {
   it('gives a late answer only to the stretch it was asked for', () => {
     const drawing = followed()
     const moved = movePoint(drawing, 1, C, true)
-    const late = answerStretch(moved, stretchOf(drawing), { line: AB })
+    const late = answerStretch(moved, stretchOf(drawing), { line: AB, leads: NEAR })
     expect(late.stretches[0]).toBe(moved.stretches[0])
     expect(drawnLine(late).lines).toEqual([[A, C]])
     // The line it was asked for has it, and undo brings it back.
@@ -162,7 +181,7 @@ describe('stretches that follow paths', () => {
 
   it('takes a cleared line back as it was, answers that came meanwhile included', () => {
     const drawing = followed()
-    const cleared = answerStretch(clear(drawing), stretchOf(drawing), { line: AB })
+    const cleared = answerStretch(clear(drawing), stretchOf(drawing), { line: AB, leads: NEAR })
     expect(cleared.points).toEqual([])
     expect(drawnLine(undo(cleared))).toEqual({ lines: [AB] })
   })

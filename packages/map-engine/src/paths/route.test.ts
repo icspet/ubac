@@ -22,6 +22,7 @@ describe('findPath', () => {
         [95, 90],
       ],
       pathM: 180,
+      leads: [5, 5],
     })
   })
 
@@ -60,6 +61,33 @@ describe('findPath', () => {
     const off: Point = [50, -200]
     expect(findPath(network(corner), off, [100, 90], [250, SNAP_M])).toMatchObject({ ok: true })
     expect(findPath(network(corner), [100, 90], off, [250, SNAP_M])).toMatchObject({ ok: false })
+  })
+
+  describe('with points far from the path', () => {
+    const path = network([
+      [0, 0],
+      [1000, 0],
+    ])
+    const far = [300, 300] as const
+
+    it('has no path between two points on either side of one', () => {
+      expect(findPath(path, [500, 250], [500, -250], far)).toEqual({ ok: false, reason: 'no-path' })
+    })
+
+    it('counts the way to the path and back in the detour', () => {
+      expect(findPath(path, [500, 250], [505, 250], far)).toMatchObject({
+        ok: false,
+        reason: 'detour',
+      })
+    })
+
+    it('says how far each point is from it', () => {
+      expect(findPath(path, [100, 250], [900, 10], far)).toMatchObject({
+        ok: true,
+        pathM: 800,
+        leads: [250, 10],
+      })
+    })
   })
 
   it('reaches the larger of its metres and the pixels of a finger, up to the cap', () => {

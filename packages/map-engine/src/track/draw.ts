@@ -3,12 +3,13 @@
  * lives in the page's memory only: nothing here stores or sends it (spec 008, FR-006).
  */
 import type { Followed } from '../paths/follow'
+import { type Leads, SNAP_M } from '../paths/route'
 import { curveLines } from './curve'
 import type { TrackLines, TrackPosition } from './track-layer'
 
 /** Why a stretch that was to follow paths is straight: none found, or they could not be read. */
 export type StraightReason = Extract<Followed, { ok: false }>['reason'] | 'failed'
-export type Answer = { line: TrackPosition[] } | { reason: StraightReason }
+export type Answer = { line: TrackPosition[]; leads: Leads } | { reason: StraightReason }
 
 /**
  * A stretch that follows paths, without an answer while it is searched. Each is its own object, so
@@ -135,7 +136,10 @@ export const undo = (drawing: Drawing): Drawing => {
   return line ? { ...line, past: drawing.past.slice(0, -1) } : drawing
 }
 
-/** Which of a line is solid and which dashed: the stretches that found no path to follow. */
+/**
+ * Which of a line is solid and which dashed: what was to follow a path and does not. That is a
+ * stretch that found none, and a lead to the path longer than `SNAP_M`.
+ */
 export interface Dashing {
   solid: TrackLines
   straight: TrackLines
@@ -172,10 +176,18 @@ export function drawnLine({ points, stretches }: Line): DrawnShape {
     free = i + 1
     const from = points[i] as TrackPosition
     const to = points[i + 1] as TrackPosition
-    const found = stretch.answer && 'line' in stretch.answer ? stretch.answer.line : undefined
+    const found = stretch.answer && 'line' in stretch.answer ? stretch.answer : undefined
+    if (!found) {
+      add([from, to], straight)
+      return
+    }
     // The line's own ends are the points themselves.
-    if (found) add([from, ...found.slice(1, -1), to], solid)
-    else add([from, to], straight)
+    const line = [from, ...found.line.slice(1, -1), to]
+    const begins = found.leads[0] > SNAP_M ? 1 : 0
+    const ends = line.length - (found.leads[1] > SNAP_M ? 1 : 0)
+    if (begins) add(line.slice(0, 2), straight)
+    add(line.slice(begins, ends), solid)
+    if (ends < line.length) add(line.slice(-2), straight)
   })
   curve(points.length - 1)
   return straight.length > 0 ? { lines: [out], dashes: { solid, straight } } : { lines: [out] }

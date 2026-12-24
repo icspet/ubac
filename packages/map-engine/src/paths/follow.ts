@@ -4,10 +4,10 @@ import type { TrackPosition } from '../track/track-layer'
 import { buildNetwork, type Point } from './network'
 import { lngLatOf, TILE_UNITS, toUnits } from './plane'
 import { type PathTile, readRoads } from './roads'
-import { findPath, type Reach, type Route } from './route'
+import { findPath, type Leads, type Reach, type Route } from './route'
 
 export type Followed =
-  { ok: true; line: TrackPosition[]; pathM: number } | Exclude<Route, { ok: true }>
+  { ok: true; line: TrackPosition[]; pathM: number; leads: Leads } | Exclude<Route, { ok: true }>
 
 /** Metres across one unit of the grid at a place. */
 function unitMetres(at: TrackPosition): number {
@@ -46,5 +46,5 @@ export function followPaths(
   const along = route.points
     .slice(1, -1)
     .map(([x, y]) => lngLatOf([x0 + x / scale, y0 + y / scale]))
-  return { ok: true, line: [from, ...along, to], pathM: route.pathM }
+  return { ok: true, line: [from, ...along, to], pathM: route.pathM, leads: route.leads }
 }

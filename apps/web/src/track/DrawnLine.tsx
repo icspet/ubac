@@ -35,14 +35,19 @@ const HANDLE = 'draw-point'
 /** Said while following is on and wherever a stretch was made with it (spec 015, FR-007). */
 const PATHS_NOTE =
   'Paths from OpenStreetMap. In winter a path can be buried or cross avalanche terrain.'
-const NO_PATH = 'No path between these points. Straight line.'
+const NO_PATH = 'No path to follow in the map data. Straight line.'
+const SEARCHING = 'Looking for a path.'
 const PATHS_UNREAD = 'Cannot load paths. Straight line.'
 
 /** How far from a point of the screen a path is looked for, in metres. */
 function reachAt(map: MapLibreMap, { x, y }: { x: number; y: number }): number {
   const at = map.unproject([x, y])
-  const beside = map.unproject([x + SNAP_PX, y])
-  return snapReach(metresBetween([at.lng, at.lat], [beside.lng, beside.lat]))
+  // The nearer of the two sides: past a ridge, the pixel beside is on another slope far behind.
+  const sides = [-SNAP_PX, SNAP_PX].map((dx) => {
+    const beside = map.unproject([x + dx, y])
+    return metresBetween([at.lng, at.lat], [beside.lng, beside.lat])
+  })
+  return snapReach(Math.min(...sides))
 }
 
 /** Draws the line of the points, its straight stretches dashed. */
@@ -128,7 +133,8 @@ export function DrawnLine({ map, drawing, onDone, onRemove, onCount, filtered }:
       finder
         .find(from, to, abort.signal, reach)
         .then(
-          (found): Answer => (found.ok ? { line: found.line } : { reason: found.reason }),
+          (found): Answer =>
+            found.ok ? { line: found.line, leads: found.leads } : { reason: found.reason },
           // Said in the panel. Not logged: the error may quote the places of the line.
           (): Answer => ({ reason: 'failed' }),
         )
@@ -354,17 +360,23 @@ export function DrawnLine({ map, drawing, onDone, onRemove, onCount, filtered }:
 
   const reasons = straightReasons(shape)
   const unread = reasons.includes('failed')
-  const notice = [reasons.some((reason) => reason !== 'failed') && NO_PATH, unread && PATHS_UNREAD]
+  const searching = pendingStretches(shape).length > 0
+  const notice = [
+    // A dragged point is searched once it is let go.
+    searching && !preview && SEARCHING,
+    reasons.some((reason) => reason !== 'failed') && NO_PATH,
+    unread && PATHS_UNREAD,
+  ]
     .filter(Boolean)
     .join(' ')
   const drawn = {
     points: points.length,
     tools,
     undrawn,
-    moving: moving || pendingStretches(shape).length > 0,
+    moving: moving || searching,
     notice,
     onRetry: unread ? () => setLine(retryStretches) : undefined,
-    warning: follow || shape.stretches.some(Boolean) ? PATHS_NOTE : undefined,
+    warning: (drawing && follow) || shape.stretches.some(Boolean) ? PATHS_NOTE : undefined,
   }
 
   return (

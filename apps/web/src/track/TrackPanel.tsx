@@ -188,8 +188,10 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn, filtered }: Pr
   // and if that cannot be read at all it is written without elevation, and said so.
   const own = useMemo(() => hasElevation(track.lines), [track])
   const exportable = own || profile.broken || (profile.profile !== null && !stale)
+  // The file says of the paths what the panel does: it goes where the panel is not.
+  const description = drawn && [SKETCH_NOTE, drawn.warning].filter(Boolean).join(' ')
   const makeGpx = async () => {
-    const gpx = { name: title, description: drawn ? SKETCH_NOTE : undefined }
+    const gpx = { name: title, description }
     if (!own && !profile.broken) return profile.exportGpx({ gpx, trim })
     return { text: await writeInWorker({ ...gpx, segments: lines }), partial: !own }
   }

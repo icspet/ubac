@@ -13,7 +13,7 @@ test.use({ map: 'light' })
 // read on the page and searched by the real worker.
 
 const NOTE = 'Paths from OpenStreetMap. In winter a path can be buried or cross avalanche terrain.'
-const NO_PATH = 'No path between these points. Straight line.'
+const NO_PATH = 'No path to follow in the map data. Straight line.'
 const UNREAD = 'Cannot load paths. Straight line.'
 const FORBIDDEN =
   /\bsafe|segur|sense risc|risk.free|recommend|\beasy\b|good conditions|\bopen path/i
@@ -197,6 +197,7 @@ test.describe('follow paths', () => {
       ([, lat, lng]): LngLat => [Number(lng), Number(lat)],
     )
     for (const corner of CORNERS) expect(through([written], corner)).toBe(true)
+    expect(gpx).toContain(NOTE)
   })
 
   test('switching it changes no stretch already made; moving and undo', async ({

@@ -1,6 +1,7 @@
 # Validació: la línia segueix els camins
 
-Feta el 2026-12-24 amb l'app construïda i l'arxiu del mapa base real, en local.
+Feta el 2026-12-24, abans de les correccions de la revisió (trossos fins al camí discontinus i
+comptats en la volta), amb l'app construïda i l'arxiu del mapa base real, en local.
 
 ## Deu parells (SC-001)
 
@@ -27,7 +28,7 @@ rastres visibles, però els tapa i no és una comprovació neta. A Chamonix no h
 ## Casos que no van bé
 
 - **Sense els tocs al damunt del camí.** Amb coordenades posades a ull a 71 m del camí, amb un abast
-  de 53 m, surt «No path between these points. Straight line.». És el que demana la decisió 4.
+  de 53 m, surt «No path to follow in the map data. Straight line.». És el que demana la decisió 4.
 - **Trosset de camí aïllat.** En un primer intent cap a Franz-Senn, el toc queia sobre un tros de
   14 punts que no connecta amb res, amb la xarxa gran a 24 m. La cerca projecta al camí més proper i
   diu que no hi ha camí. Queda per a una targeta a part.
@@ -62,7 +63,7 @@ programari (SwiftShader).
 | CPU 4 vegades més lenta, la pitjor | 140 ms | 154 ms |
 | CPU 4 vegades més lenta, més de 4 ms | 13 | 19 |
 
-El «cap tasca passa de 4 ms» no es compleix, ni tampoc amb l'opció apagada: són el pintat del mapa,
+El primer criteri, «cap tasca passa de 4 ms», no es compleix, ni tampoc amb l'opció apagada: són el pintat del mapa,
 el panell i els gràfics. La comparació no és exacta, perquè la línia que segueix el camí és més
 llarga que la recta (5,8 contra 3,5 km). La primera cerca, que llegeix tessel·les, no s'ha mesurat al
 fil principal.

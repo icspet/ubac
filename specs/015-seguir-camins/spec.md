@@ -33,14 +33,14 @@ Encén «Follow paths», toca l'aparcament i el refugi, i la línia puja pel cam
 
 **Acceptance Scenarios**:
 
-1. **Given** un punt sense cap camí a prop, o dos punts sense connexió, **Then** el tram va recte, es dibuixa diferent dels que segueixen un camí i es llegeix «No path between these points. Straight line.»
+1. **Given** un punt sense cap camí a prop, o dos punts sense connexió, **Then** el tram va recte, es dibuixa diferent dels que segueixen un camí i es llegeix «No path to follow in the map data. Straight line.»
 2. **Given** que els camins no s'han pogut carregar, **Then** es llegeix «Cannot load paths. Straight line.» i es pot tornar a provar.
 
 ### Edge Cases
 
 - **Punts molt separats**: la cerca té un límit de distància amb un sol nom al codi. Passat el límit, el tram va recte i es diu.
-- **Volta molt llarga**: si el camí fa més de quatre vegades la distància recta, el tram va recte i es diu. Un pont o una vall pel mig no han de donar una sorpresa de quilòmetres.
-- **El punt cau al costat del camí**: la línia comença al punt tocat i va recta fins al camí.
+- **Volta molt llarga**: si el camí, amb els dos trossos rectes per arribar-hi, fa més de quatre vegades la distància recta, el tram va recte i es diu. Un pont o una vall pel mig no han de donar una sorpresa de quilòmetres.
+- **El punt cau al costat del camí**: la línia comença al punt tocat i va recta fins al camí. Si aquest tros fa més de 30 m, es dibuixa discontinu, com els trams rectes.
 - **Dos camins que es creuen a diferent alçada**: les dades no sempre ho distingeixen. La línia es veu i es pot corregir amb un punt més.
 - **Un punt nou abans que arribi la resposta de l'anterior**: cada tram rep la seva, i una resposta vella no canvia res.
 
@@ -59,7 +59,9 @@ Encén «Follow paths», toca l'aparcament i el refugi, i la línia puja pel cam
 
 - **SC-001**: En deu parells de punts reals, cinc als Pirineus i cinc als Alps, la línia segueix el camí que es veu al mapa. Es comproven mirant captures.
 - **SC-002**: Un tram de 5 km surt en 1 s o menys amb els camins ja baixats, també en mòbil simulat.
-- **SC-003**: Cap tasca passa de 4 ms al fil principal, i el JS es queda dins del límit de 450 KB sense cap dependència nova.
+- **SC-003**: Seguir camins no allarga la pitjor tasca del fil principal més d'un 10 % o 1 ms, el que sigui més gran, respecte de dibuixar sense l'opció, i el JS es queda dins del límit de 450 KB sense cap dependència nova.
+
+SC-003 canviat el 2026-12-25, pendent que l'Alex ho confirmi: deia «cap tasca passa de 4 ms», i dibuixar sense l'opció ja en té de 7 ms pel pintat del mapa, el panell i els gràfics ([validation.md](validation.md)). La primera cerca, que llegeix tessel·les, no s'ha mesurat al fil principal.
 
 ## Fora d'abast
 
