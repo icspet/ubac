@@ -1,5 +1,6 @@
-import { type MapViewId, mapViews } from '@ubac/map-engine'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { CONTOUR_MIN_ZOOM, type MapViewId, mapViews } from '@ubac/map-engine'
+import type { Map as MapLibreMap } from 'maplibre-gl'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Icon } from './Icon'
 import { useEscape } from './useEscape'
 
@@ -11,11 +12,14 @@ interface Props {
   /** Not a view: it goes with any of them. */
   contours: boolean
   onContours: (on: boolean) => void
+  map: MapLibreMap | null
 }
 
 /** The button shows the view that is on; it opens the list of views. */
-export function MapViewPicker({ value, onChange, unavailable, contours, onContours }: Props) {
+export function MapViewPicker({ value, onChange, unavailable, contours, onContours, map }: Props) {
   const [open, setOpen] = useState(false)
+  // Too far out for the contour lines to be drawn: the switch says what to do.
+  const [far, setFar] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
   const active = mapViews.find((view) => view.id === value) ?? mapViews[0]
@@ -24,6 +28,16 @@ export function MapViewPicker({ value, onChange, unavailable, contours, onContou
     setOpen(false)
     button.current?.focus()
   }, [])
+
+  useLayoutEffect(() => {
+    if (!map || !open) return
+    const read = () => setFar(map.getZoom() < CONTOUR_MIN_ZOOM)
+    read()
+    map.on('zoomend', read)
+    return () => {
+      map.off('zoomend', read)
+    }
+  }, [map, open])
 
   useEffect(() => {
     if (!open) return
@@ -101,7 +115,10 @@ export function MapViewPicker({ value, onChange, unavailable, contours, onContou
           onClick={() => onContours(!contours)}
         >
           <Icon name="contours" filled={contours} />
-          Contour lines
+          <span className="view-picker__label">
+            Contour lines
+            {far && <small>Zoom in</small>}
+          </span>
           <span className="view-picker__knob" aria-hidden="true" />
         </button>
       </div>

@@ -1,7 +1,6 @@
 import { blau, grafit } from '@ubac/design-tokens'
 import type { GeoJSONSource, LayerSpecification, Map as MapLibreMap } from 'maplibre-gl'
-import { CONTOUR_LABEL_LAYER } from '../layers/contour-ids'
-import { SLOPE_LAYER } from '../layers/slope-layer'
+import { firstAboveSlope } from '../layers/slope-layer'
 
 export const TRACK_SOURCE = 'ubac-track'
 export const TRACK_ENDS_SOURCE = 'ubac-track-ends'
@@ -94,15 +93,8 @@ export function trackEnds(lines: TrackLines) {
   }
 }
 
-/**
- * The layer the track goes under: the first one above the slope, so names stay on top. With the
- * contour lines on, the one above their figures, so that they stay under the track.
- */
-export function trackBeforeId(layerIds: string[]): string | undefined {
-  const contours = layerIds.indexOf(CONTOUR_LABEL_LAYER)
-  if (contours >= 0) return layerIds[contours + 1]
-  return layerIds.slice(layerIds.indexOf(SLOPE_LAYER) + 1).find((id) => !id.startsWith('ubac-'))
-}
+/** The layer the track goes under: the first one above the slope, so names stay on top. */
+export const trackBeforeId = firstAboveSlope
 
 async function addEndIcons(map: MapLibreMap, signal: AbortSignal): Promise<void> {
   for (const end of ['start', 'end'] as const) {

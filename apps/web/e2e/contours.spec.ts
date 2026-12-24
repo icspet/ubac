@@ -46,6 +46,8 @@ test('is a switch under the views, off at first, that moves nothing and is kept'
     .locator('#view-picker-list')
     .evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)))
   const before = await boxes()
+  // Europe is too far out for the lines.
+  await expect(contours(page)).toContainText('Zoom in')
   expect((await contours(page).boundingBox())?.height).toBeGreaterThan(47.99)
 
   // From the keyboard: past the five views.
@@ -147,7 +149,7 @@ test('stays under the line the user draws, whichever comes first', async ({ page
     page.evaluate(() => {
       const order = window.__ubacMap?.getLayersOrder() ?? []
       const at = (id: string) => order.indexOf(id)
-      return at('ubac-track-casing') > at('ubac-contour-label') && at('ubac-contour-label') >= 0
+      return at('ubac-track-casing') > at('ubac-contour-line') && at('ubac-contour-line') >= 0
     })
   await page.getByRole('button', { name: 'Draw', exact: true }).click()
   const { width, height } = page.viewportSize() ?? { width: 0, height: 0 }
@@ -159,6 +161,18 @@ test('stays under the line the user draws, whichever comes first', async ({ page
   // The line first, then the contours.
   await toggle()
   await expect.poll(over).toBe(true)
+  const others = () =>
+    page.evaluate(() =>
+      (window.__ubacMap?.getLayersOrder() ?? []).filter((id) => !id.startsWith('ubac-contour')),
+    )
+  const order = await others()
+  // Off and on again: nothing else changes place.
+  await toggle()
+  await expect.poll(() => layers(page)).toEqual([])
+  expect(await others()).toEqual(order)
+  await toggle()
+  await expect.poll(over).toBe(true)
+  expect(await others()).toEqual(order)
   await toggle()
   await expect.poll(() => layers(page)).toEqual([])
   // The contours first, then a new line.
@@ -170,4 +184,23 @@ test('stays under the line the user draws, whichever comes first', async ({ page
   await page.mouse.click(width * 0.4, height * 0.45)
   await page.mouse.click(width * 0.6, height * 0.5)
   await expect.poll(over).toBe(true)
+})
+
+test('takes its colour from the view, and says nothing of zoom close up', async ({ page }) => {
+  await open(page, '#13/42.63/0.65')
+  await viewPicker(page).click()
+  await contours(page).click()
+  await expect(contours(page)).not.toContainText('Zoom in')
+  const colour = () =>
+    page.evaluate(() => {
+      const map = window.__ubacMap
+      if (!map?.getLayer('ubac-contour-line')) return undefined
+      return map.getPaintProperty('ubac-contour-line', 'line-color')
+    })
+  await expect.poll(colour).toBeTruthy()
+  const light = await colour()
+  await viewList(page).getByRole('button', { name: 'Slope' }).click()
+  await expect.poll(colour).not.toBe(light)
+  await pickView(page, 'Relief')
+  await expect.poll(colour).toBe(light)
 })

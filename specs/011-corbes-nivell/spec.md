@@ -27,9 +27,9 @@ A la llista de vistes hi ha, a sota i a part, l'interruptor «Contour lines».
 
 **Acceptance Scenarios**:
 
-1. **Given** un zoom de 14 o més, **Then** hi ha una corba cada 20 m i, cada 100 m, una de més gruixuda amb l'altitud escrita.
+1. **Given** un zoom de 14 o més on hi ha dada fina (zoom 13 d'elevació), **Then** hi ha una corba cada 20 m i, cada 100 m, una de més gruixuda amb l'altitud escrita. **Given** dada gruixuda reescalada, **Then** només les de cada 100 m.
 2. **Given** un zoom de 12 o 13, **Then** hi ha una corba cada 100 m i, cada 500 m, una de més gruixuda amb l'altitud escrita.
-3. **Given** un zoom per sota de 12, **Then** no n'hi ha cap.
+3. **Given** un zoom per sota de 12, **Then** no n'hi ha cap, i la fila de l'interruptor diu «Zoom in» sense moure res.
 4. **Given** que m'acosto, **Then** les corbes de 100 m es queden on eren i les de 20 m hi apareixen al mig.
 
 ### Edge Cases
@@ -44,24 +44,23 @@ A la llista de vistes hi ha, a sota i a part, l'interruptor «Contour lines».
 
 - **FR-001**: L'interruptor MUST ser a la llista de vistes, separat de les vistes, amb rol `switch`, zona de 48 px i icona del joc de l'app (línia, i plena quan és encès). La llista MUST cabre sense barra de desplaçament a 390x844, 320x568 i 844x390.
 - **FR-002**: Apagat per defecte. Es desa al dispositiu. No va a l'enllaç compartit.
-- **FR-003**: Les línies MUST sortir del mateix model d'elevació que l'app ja llegeix (Mapterhorn, fins al zoom 13), per la mateixa memòria cau. Cap font de dades nova i cap crèdit nou: el de Mapterhorn ja surt al mapa.
+- **FR-003**: Les línies MUST sortir del mateix model d'elevació que l'app ja llegeix (Mapterhorn), per la mateixa memòria cau. Cada tessel·la de corbes llegeix l'elevació un zoom per sota del seu (fins al 13), que és més o menys el que el relleu ja ha carregat. Cap font de dades nova i cap crèdit nou: el de Mapterhorn ja surt al mapa.
 - **FR-004**: El càlcul MUST anar fora del fil principal. El codi es carrega la primera vegada que s'encén.
-- **FR-005**: Color neutre dels tokens, línies d'amplada fixa, sota els noms i la línia de l'usuari. No han de tapar el color de les classes de pendent. Sobre el relleu gris (Relief i Filter) són clares (`grafit-400`); sobre el terreny pintat (Slope, Elevation i Avalanche), fosques (`grafit-950`).
+- **FR-005**: Color neutre dels tokens, línies d'amplada fixa, sota els noms i la línia de l'usuari. No han de tapar el color de les classes de pendent. Sobre el relleu gris (Relief i Filter) són clares (`grafit-400`); sobre el terreny pintat (Slope, Elevation i Avalanche), fosques (`grafit-950`). La línia de l'usuari MUST quedar sobre les corbes, i l'ordre de les altres capes no canvia. Una xifra pot caure sobre la línia.
 - **FR-006**: L'altitud s'escriu en metres, com la dels cims («2400 m»), en Mono.
 
 ## Success Criteria _(mandatory)_
 
 - **SC-001**: amb l'interruptor apagat, cap petició ni cap codi nou.
 - **SC-002**: moure el mapa amb les corbes enceses no afegeix tasques llargues al fil principal.
-- **SC-003**: el JavaScript creix menys de 4 KB comprimit i el pressupost no puja.
+- **SC-003**: el JavaScript creix 4,2 KB comprimits (l'objectiu eren menys de 4) i el pressupost no puja.
 
 ## Decisions per confirmar
 
 - **Dos colors segons la vista.** Cap gris sol es llegeix a la vegada sobre el relleu fosc i sobre el groc o el blanc. Amb tot, les línies clares es veuen poc als vessants més il·luminats, i les fosques poc al terreny sense pintar de la vista de pendent.
 - **Zoom mínim 12 i canvi a 20 m al zoom 14.** Amb 20 m al zoom 13 les línies es toquen als pendents drets.
-- **Cap avís quan el zoom és massa lluny.** Qui encén l'interruptor per sota del zoom 12 no veu res fins que s'acosta.
 - **La llista es queda oberta** en prémer l'interruptor, perquè es vegi l'estat i no salti res.
-- **Suavitzat.** Al zoom 12 i 13 l'altitud es fa la mitjana de cada 2x2 píxels, per evitar soroll. Un cim pot quedar uns metres per sota.
+- **Resolució.** Les corbes llegeixen una elevació d'un zoom menys que la tessel·la, per no afegir descàrrega. Un cim o una canal estreta poden quedar suavitzats.
 
 ## Fora d'abast
 

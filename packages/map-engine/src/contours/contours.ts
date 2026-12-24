@@ -7,10 +7,15 @@
 export const CONTOUR_MIN_ZOOM = 12
 const CLOSE_ZOOM = 14
 
-/** Metres between lines at a tile zoom, and between the thicker ones that carry the altitude. */
-export function contourInterval(z: number) {
+/**
+ * Metres between lines at a tile zoom, and between the thicker ones that carry the altitude. Where
+ * the elevation is `coarse`, upsampled from a coarser tile, 20 m lines would show a detail the
+ * data does not have: only the 100 m ones are drawn.
+ */
+export function contourInterval(z: number, coarse = false) {
   if (z < CONTOUR_MIN_ZOOM) return undefined
-  return z < CLOSE_ZOOM ? { interval: 100, index: 500 } : { interval: 20, index: 100 }
+  if (z < CLOSE_ZOOM) return { interval: 100, index: 500 }
+  return { interval: coarse ? 100 : 20, index: 100 }
 }
 
 export type Point = [x: number, y: number]
@@ -135,12 +140,25 @@ function join(level: number, { at, next }: Level): Contour[] {
   return lines
 }
 
-/** Drops the points less than `tolerance` off the line they leave (Douglas-Peucker). */
-export function simplify(points: Point[], tolerance: number): Point[] {
+/**
+ * Drops the points less than `tolerance` off the line they leave (Douglas-Peucker). Those `held`
+ * are never dropped.
+ */
+export function simplify(
+  points: Point[],
+  tolerance: number,
+  held: (point: Point) => boolean = () => false,
+): Point[] {
   const keep = new Uint8Array(points.length)
+  const spans: [number, number][] = []
+  let from = 0
   keep[0] = 1
-  keep[points.length - 1] = 1
-  const spans: [number, number][] = [[0, points.length - 1]]
+  for (let i = 1; i < points.length; i++) {
+    if (i < points.length - 1 && !held(points[i] as Point)) continue
+    keep[i] = 1
+    spans.push([from, i])
+    from = i
+  }
   for (let span = spans.pop(); span; span = spans.pop()) {
     const [first, last] = span
     const [ax, ay] = points[first] as Point

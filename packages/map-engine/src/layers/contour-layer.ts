@@ -13,28 +13,24 @@ import { CONTOUR_MAX_ZOOM, demTilesFor } from '../contours/tile'
 import { ELEVATION_FONT } from '../labels/fonts'
 import { PEAK_ELEVATION_SIZE } from '../labels/peak-label'
 import type { TileId } from '../slope/core'
-import { trackBeforeId } from '../track/track-layer'
-import { CONTOUR_LABEL_LAYER, CONTOUR_LINE_LAYER, CONTOUR_SOURCE } from './contour-ids'
-import { SLOPE_LAYER } from './slope-layer'
+import { workerJobs } from '../worker-jobs'
+import { firstAboveSlope, SLOPE_LAYER } from './slope-layer'
 
-export interface DemInput extends TileId {
-  /** A Terrarium image of the tile. */
+export const CONTOUR_SOURCE = 'ubac-contour'
+export const CONTOUR_LINE_LAYER = 'ubac-contour-line'
+export const CONTOUR_LABEL_LAYER = 'ubac-contour-label'
+
+/** An elevation tile as the relief has it: a Terrarium image, `coarse` when it was upsampled. */
+export interface ReliefImage {
   data: ArrayBuffer
+  coarse: boolean
 }
 
-export interface ContourRequest {
-  id: number
+export interface TraceJob {
   tile: TileId
-  dems: DemInput[]
-}
-
-export type ContourReply = { id: number; data: ArrayBuffer } | { id: number; error: string }
-
-export interface ContourWorker {
-  postMessage: (request: ContourRequest, transfer: Transferable[]) => void
-  onmessage: ((event: { data: ContourReply }) => void) | null
-  onerror: ((event: { message?: string }) => void) | null
-  terminate: () => void
+  dems: (TileId & ReliefImage)[]
+  /** The elevation of the tile itself, not of a neighbour, was upsampled. */
+  coarse: boolean
 }
 
 /**
@@ -47,43 +43,19 @@ export interface ContourLayerOptions {
   /** The view paints the ground: slope, elevation or danger colours. */
   painted: boolean
   /** The relief's own tile, so the lines lie on the ground the map draws. Null: there is none. */
-  readDem: (tile: TileId, signal: AbortSignal) => Promise<ArrayBuffer | null>
-}
-
-interface Waiting {
-  resolve: (data: ArrayBuffer) => void
-  reject: (error: Error) => void
+  readDem: (tile: TileId, signal: AbortSignal) => Promise<ReliefImage | null>
 }
 
 export function createContourLayer(map: MapLibreMap, options: ContourLayerOptions) {
   const { readDem } = options
   let { painted } = options
-  const waiting = new Map<number, Waiting>()
-  let worker: ContourWorker | undefined
-  let nextId = 0
-
-  const stop = (reason: string) => {
-    worker?.terminate()
-    worker = undefined
-    for (const { reject } of waiting.values()) reject(new Error(reason))
-    waiting.clear()
-  }
-
-  const start = () => {
-    const port = new Worker(new URL('../contours/contour-worker-entry.ts', import.meta.url), {
-      type: 'module',
-    }) as unknown as ContourWorker
-    port.onmessage = ({ data: reply }) => {
-      const job = waiting.get(reply.id)
-      waiting.delete(reply.id)
-      if ('error' in reply) job?.reject(new Error(`Cannot trace contours: ${reply.error}`))
-      else job?.resolve(reply.data)
-    }
-    // The next tile makes a new one.
-    port.onerror = (event) => stop(`The contour worker failed: ${event.message ?? 'no message'}`)
-    return port
-  }
-
+  const trace = workerJobs<TraceJob>(
+    () =>
+      new Worker(new URL('../contours/contour-worker-entry.ts', import.meta.url), {
+        type: 'module',
+      }) as unknown as ReturnType<Parameters<typeof workerJobs<TraceJob>>[0]>,
+    { cannot: 'Cannot trace contours', failed: 'The contour worker failed' },
+  )
   addProtocol(CONTOUR_SOURCE, async (params, abort) => {
     const match = /:\/\/(\d+)\/(\d+)\/(\d+)$/.exec(params.url)
     if (!match) throw new Error(`Not a contour tile: ${params.url}`)
@@ -93,23 +65,20 @@ export function createContourLayer(map: MapLibreMap, options: ContourLayerOption
     const dems = (
       await Promise.all(
         demTilesFor(tile).map(async (at) => {
-          const data = await readDem(at, signal)
-          return data ? [{ ...at, data }] : []
+          const image = await readDem(at, signal)
+          return image ? [{ ...at, ...image }] : []
         }),
       )
     ).flat()
     signal.throwIfAborted()
     if (dems.length === 0) return { data: new ArrayBuffer(0) }
-    worker ??= start()
-    const port = worker
-    const data = await new Promise<ArrayBuffer>((resolve, reject) => {
-      const id = ++nextId
-      waiting.set(id, { resolve, reject })
-      port.postMessage(
-        { id, tile, dems },
-        dems.map((dem) => dem.data),
-      )
-    })
+    // The quarter of this elevation tile is the tile itself; the others only lend their edges.
+    const coarse = dems.some((dem) => dem.x === tile.x >> 1 && dem.y === tile.y >> 1 && dem.coarse)
+    const data = await trace(
+      { tile, dems, coarse },
+      signal,
+      dems.map((dem) => dem.data),
+    )
     return { data }
   })
 
@@ -122,9 +91,9 @@ export function createContourLayer(map: MapLibreMap, options: ContourLayerOption
     })
     const ids = map.getLayersOrder()
     const overSlope = ids.slice(ids.indexOf(SLOPE_LAYER) + 1)
-    const track = ids.filter((id) => id === 'ubac-track-casing' || id === 'ubac-track-line')
-    // Under the lines of the basemap, and under the names. The labels go with the other symbols:
-    // one among the lines would make the terrain be drawn twice.
+    // The lines go under the user's line, or else under those of the basemap. The figures go with
+    // the other symbols, under the names: one among the lines would make the terrain be drawn twice.
+    const under = ids.includes('ubac-track-casing') ? 'ubac-track-casing' : firstAboveSlope(ids)
     const names = overSlope.find(
       (id) => !id.startsWith('ubac-') && map.getLayer(id)?.type === 'symbol',
     )
@@ -144,7 +113,7 @@ export function createContourLayer(map: MapLibreMap, options: ContourLayerOption
           'line-width': ['case', ['==', ['get', 'index'], 1], 1.4, 0.7],
         },
       },
-      track[0] ?? trackBeforeId(ids),
+      under,
     )
     map.addLayer(
       {
@@ -173,8 +142,6 @@ export function createContourLayer(map: MapLibreMap, options: ContourLayerOption
       },
       names,
     )
-    // The user's line stays over the contours and their figures.
-    for (const id of track) map.moveLayer(id, names)
   }
 
   if (map.getLayer(SLOPE_LAYER)) add()
@@ -197,7 +164,7 @@ export function createContourLayer(map: MapLibreMap, options: ContourLayerOption
         if (map.getSource(CONTOUR_SOURCE)) map.removeSource(CONTOUR_SOURCE)
       }
       removeProtocol(CONTOUR_SOURCE)
-      stop('The contours were switched off')
+      trace.stop('The contours were switched off')
     },
   }
 }

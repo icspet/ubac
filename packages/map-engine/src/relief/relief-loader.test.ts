@@ -30,7 +30,11 @@ describe('relief tiles', () => {
 
   it('resamples a parent in the worker', async () => {
     const { load, resample, log } = setup({ data: bytes(13), dataZoom: 13, window })
-    expect(await load(url, signal)).toMatchObject({ data: new Uint8Array([99]), keep: true })
+    expect(await load(url, signal)).toMatchObject({
+      data: new Uint8Array([99]),
+      keep: true,
+      coarse: true,
+    })
     expect(resample).toHaveBeenCalledWith(bytes(13), window, signal)
     expect(log).not.toHaveBeenCalled()
   })

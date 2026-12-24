@@ -87,6 +87,17 @@
   border-top: var(--ubac-hairline);
 }
 
+.view-picker__label {
+  display: grid;
+  gap: 2px;
+  text-align: left;
+}
+
+.view-picker__label small {
+  font: var(--ubac-type-mark);
+  color: var(--ubac-grafit-400);
+}
+
 .view-picker__knob {
   position: relative;
   width: 32px;

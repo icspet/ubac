@@ -12,6 +12,7 @@ export {
   type ViewName,
   views,
 } from './camera'
+export { CONTOUR_MIN_ZOOM } from './contours/contours'
 export {
   creditHtml,
   type SourceInfo,

@@ -17,3 +17,16 @@ export const SLOPE_MIN_ZOOM = 10
  * checks it.
  */
 export const SLOPE_PYRAMID_ZOOM = 8
+
+/**
+ * Deepest level of the class archives (slope computed on z13 DEM tiles); MapLibre overzooms above.
+ * Here, with no imports, so that a worker can take a zoom without the archive reader.
+ */
+export const SLOPE_BASE_ZOOM = 13
+
+/**
+ * The DEM zoom the readout reads, whatever the map zoom: z13, the zoom the class tiles are built
+ * at, so the degrees shown fall in the class the map paints there (SC-009). Below z13 the map
+ * paints the steepest class of the pixels under each pixel, which is never lower.
+ */
+export const READOUT_ZOOM = SLOPE_BASE_ZOOM

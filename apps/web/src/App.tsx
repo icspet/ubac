@@ -141,6 +141,7 @@ export function App() {
           unavailable={putAside ? 'filter' : undefined}
           contours={contours}
           onContours={setContours}
+          map={map}
         />
         <DrawButton pressed={drawing} replaces={line?.kind === 'file'} onDraw={toggleDrawing} />
         <OpenTrack
