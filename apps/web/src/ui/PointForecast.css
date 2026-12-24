@@ -15,10 +15,12 @@
   border-top: var(--ubac-hairline);
 }
 
-/* Beside the coordinates on a low screen, not as wide as the row. */
+/* Beside the coordinates on a low screen. */
 @media (--low) {
   .forecast {
-    min-width: 248px;
+    gap: 4px;
+    width: 240px;
+    min-width: 240px;
   }
 }
 

@@ -338,6 +338,19 @@ for (const size of [
     await uncovered(details(page))
     await details(page).click()
     await expect(panel(page)).toBeHidden()
+
+    // The longest label, of one model alone, stays inside its row and clear of the "i".
+    await page.reload()
+    await expect.poll(() => held.length).toBe(2)
+    await release({ snowfall_icon_eu: null })
+    await expect(line(page)).toContainText('ECMWF IFS only')
+    await atRest(page)
+    const label = await box(card(page).locator('.forecast__label'))
+    const button = await box(details(page))
+    const row = await box(line(page))
+    expect(label.x + label.width).toBeLessThanOrEqual(button.x)
+    expect(button.x + button.width).toBeLessThanOrEqual(row.x + row.width + 0.5)
+    await page.screenshot({ path: test.info().outputPath(`one-model-${size.width}.png`) })
   })
 }
 

@@ -166,12 +166,36 @@
   }
 }
 
-/* Too low for one more row: the forecast goes beside the coordinates. */
+/*
+ * Too low for one more row: the coordinates go beside the forecast, in two lines, with the word of
+ * their button under its icon, so that the card stays about as narrow as its figures.
+ */
 @media (--low) {
   .readout__more {
-    flex-flow: row wrap;
-    align-items: stretch;
-    column-gap: 16px;
+    flex-direction: row;
+    gap: 8px;
+  }
+
+  .readout__coords {
+    gap: 4px;
+  }
+
+  .readout__coordinates {
+    width: min-content;
+    white-space: normal;
+  }
+
+  .readout__copy {
+    flex-direction: column;
+    gap: 2px;
+    padding: 0 4px;
+  }
+}
+
+/* The three figures on one line, so that the card with its forecast still fits above the point. */
+@media (--smallest) {
+  .readout__figures dd {
+    font: var(--ubac-type-metric-s);
   }
 }
 

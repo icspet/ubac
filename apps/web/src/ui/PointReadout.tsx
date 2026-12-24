@@ -178,8 +178,18 @@ export function PointReadout({ map, pinned, onPin }: Props) {
       const cw = c.offsetWidth
       const ch = c.offsetHeight
       const below = p.y - GAP - ch < EDGE
-      const left = Math.min(Math.max(p.x - cw / 2, EDGE), Math.max(EDGE, w - cw - EDGE))
       const top = below ? p.y + GAP : p.y - GAP - ch
+      // The credit's "i" lies over the map at mid height on a low screen: the card keeps beside it,
+      // or it would cover the buttons of the card.
+      let right = w - EDGE
+      const credit = map.getContainer().querySelector<HTMLElement>('.maplibregl-ctrl-attrib-button')
+      if (credit) {
+        const button = credit.getBoundingClientRect()
+        const area = map.getContainer().getBoundingClientRect()
+        const level = top < button.bottom - area.top && top + ch > button.top - area.top
+        if (level) right = Math.min(right, button.left - area.left - EDGE)
+      }
+      const left = Math.min(Math.max(p.x - cw / 2, EDGE), Math.max(EDGE, right - cw))
       a.style.transform = `translate(${p.x}px, ${p.y}px)`
       a.dataset.visible = p.x >= 0 && p.x <= w && p.y >= 0 && p.y <= h ? 'true' : 'false'
       c.style.transform = `translate(${left - p.x}px, ${top - p.y}px)`

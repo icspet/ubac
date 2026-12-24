@@ -41,7 +41,7 @@ export function PointForecast({ point, elevation, onRetry }: Props) {
     <div className="forecast">
       <div className="forecast__text">
         <span className="forecast__label">
-          {only ? `New snow, 24 h, ${only} only` : 'New snow, next 24 h'}
+          {only ? `Snow 24 h, ${only} only` : 'New snow, next 24 h'}
         </span>
         <span className={snow ? 'forecast__value' : 'forecast__value forecast__value--words'}>
           {snow ?? words}
