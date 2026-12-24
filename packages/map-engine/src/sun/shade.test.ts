@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { type HeightGrid, SHADE, SHADE_REACH_M, SUN, shadeGrid, UNKNOWN } from './shade'
+import {
+  type HeightGrid,
+  SHADE,
+  SHADE_REACH_M,
+  SUN,
+  shadeGrid,
+  shadeWithin,
+  UNKNOWN,
+} from './shade'
 
 const SIZE = 121
 const CELL = 20
@@ -138,6 +146,54 @@ describe('shadeGrid', () => {
       const shade = shadeGrid(hole(20), { altitude: -5, azimuth: 180 })
       expect(shade[102 * SIZE + MIDDLE]).toBe(UNKNOWN)
       expect(shade[60 * SIZE + MIDDLE]).toBe(SHADE)
+    })
+  })
+
+  describe('with a coarser grid around it', () => {
+    const RATIO = 4
+    const BIG = 480
+    /** Smooth ground, so that what is left to differ is how the shadow is handed over. */
+    const ground = (x: number, y: number) =>
+      1500 + 700 * Math.sin(x / 60) * Math.cos(y / 45) + 300 * Math.sin((x + 2 * y) / 80)
+    const whole = grid(ground, BIG)
+    const margin = {
+      ...grid((x, y) => ground((x + 0.5) * RATIO - 0.5, (y + 0.5) * RATIO - 0.5), BIG / RATIO),
+      cellM: CELL * RATIO,
+      ratio: RATIO,
+      x: 180,
+      y: 180,
+    }
+    const view = grid((x, y) => ground(x + 180, y + 180))
+
+    it.each([95, 128, 150, 180, 215, 233, 265, 20])(
+      'agrees with one fine grid over everything, sun at %i degrees',
+      (azimuth) => {
+        const sun = { altitude: 12, azimuth }
+        const all = shadeGrid(whole, sun)
+        const shade = shadeWithin(view, margin, sun)
+        const alone = shadeGrid(view, sun)
+        let differ = 0
+        let differAlone = 0
+        for (let y = 0; y < SIZE; y++) {
+          for (let x = 0; x < SIZE; x++) {
+            const right = all[(y + 180) * BIG + x + 180]
+            if (shade[y * SIZE + x] !== right) differ++
+            if (alone[y * SIZE + x] !== right) differAlone++
+          }
+        }
+        expect(differ / SIZE ** 2).toBeLessThan(0.01)
+        // Without the margin the shadows from outside are missing.
+        expect(differAlone).toBeGreaterThan(5 * differ)
+      },
+    )
+
+    it('does not call sunny what may be shaded by unknown ground outside', () => {
+      const heights = margin.heights.map((h, i) =>
+        Math.floor(i / margin.width) >= 80 ? Number.NaN : h,
+      )
+      const shade = shadeWithin(view, { ...margin, heights }, { altitude: 12, azimuth: 180 })
+      expect(shade).not.toContain(SUN)
+      expect(shade).toContain(UNKNOWN)
     })
   })
 

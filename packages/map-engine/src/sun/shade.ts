@@ -14,6 +14,11 @@ export const UNKNOWN = 0
 export const SHADE = 1
 export const SUN = 2
 
+export interface Sun {
+  altitude: number
+  azimuth: number
+}
+
 export interface HeightGrid {
   /** Metres, by rows from the north. NaN where the height is not known. */
   heights: Float32Array
@@ -24,22 +29,34 @@ export interface HeightGrid {
 }
 
 /**
+ * The height of the shadow that reaches a place outside the grid, in its cells, fractional. NaN
+ * where the ground towards the sun is not known.
+ */
+export type Incoming = (x: number, y: number) => number
+
+/**
  * One pass over the grid, from the side of the sun. Parallel rays, one cell apart, carry down the
  * height of the shadow under them, and each cell reads the two rays beside it.
  *
- * What lies outside the grid is not counted, so the caller gives `SHADE_REACH_M` more towards the
- * sun than it shows. Unknown ground inside it leaves a cell `UNKNOWN` when it could be high enough
+ * What lies outside the grid only counts through `incoming`: see `shadeWithin`. Unknown ground inside it leaves a cell `UNKNOWN` when it could be high enough
  * to shade it: a gap in the data never reads as sun (FR-005).
  */
 export function shadeGrid(
   { heights, width, height, cellM }: HeightGrid,
-  sun: { altitude: number; azimuth: number },
+  sun: Sun,
+  incoming?: Incoming,
+  /**
+   * Filled with the height of the shadow over each cell, its own ground included. NaN where ground
+   * that is not known could cast a higher one, in the shade too: what comes after would lose it.
+   */
+  field?: Float32Array,
 ): Uint8Array {
   if (heights.length !== width * height) {
     throw new Error(`The grid has ${heights.length} heights, expected ${width * height}`)
   }
   const out = new Uint8Array(heights.length)
   if (sun.altitude <= 0) {
+    field?.fill(Number.POSITIVE_INFINITY)
     for (let i = 0; i < out.length; i++) out[i] = Number.isNaN(heights[i]) ? UNKNOWN : SHADE
     return out
   }
@@ -68,6 +85,17 @@ export function shadeGrid(
   const gapEnds = Math.min(SHADE_REACH_M, (HIGHEST_M / drop) * stepM)
   const perMetre = drop / stepM
 
+  /** Gives ray r the shadow that comes from outside, at cell `at` of line k. */
+  const enter = (r: number, at: number, k: number) => {
+    if (!incoming) return
+    const line = along > 0 ? lines - 1 - k : k
+    const from = byRows ? incoming(at, line) : incoming(line, at)
+    shadow[r] = Number.isNaN(from) ? LOWEST_M : from
+    gap[r] = Number.isNaN(from) ? 0 : Number.POSITIVE_INFINITY
+  }
+  // The rays of the first line, one line before it.
+  for (let c = 0; c <= cells; c++) enter(offset + c, c + slant, -1)
+
   for (let k = 0; k < lines; k++) {
     const line = first + k * next
     const start = slant * k + offset
@@ -76,16 +104,21 @@ export function shadeGrid(
     for (let c = 0; c < cells; c++) {
       const i = line + c * cellStep
       const h = heights[i] as number
-      if (Number.isNaN(h)) continue
+      if (Number.isNaN(h)) {
+        if (field) field[i] = h
+        continue
+      }
       const r = whole + c
       const a = shadow[r] as number
       const under = a + ((shadow[r + 1] as number) - a) * part - drop
-      if (under > h) {
-        out[i] = SHADE
-        continue
-      }
       const since = Math.min(gap[r] as number, gap[r + 1] as number) + stepM
-      out[i] = since <= gapEnds && HIGHEST_M - since * perMetre > h ? UNKNOWN : SUN
+      /** The highest shadow that ground not known could cast here. */
+      const doubt = since <= gapEnds ? HIGHEST_M - since * perMetre : LOWEST_M
+      if (field) {
+        const top = Math.max(under, h)
+        field[i] = doubt > top ? Number.NaN : top
+      }
+      out[i] = under > h ? SHADE : doubt > h ? UNKNOWN : SUN
     }
     // Ray r is over cell r - start: between cell c, at `1 - part` of the way back, and the next.
     for (let c = -1; c < cells; c++) {
@@ -103,6 +136,44 @@ export function shadeGrid(
         gap[r] = (gap[r] as number) + stepM
       }
     }
+    // The next line may take in one ray more, by the side of the sun.
+    if (slant !== 0) {
+      const r = slant > 0 ? whole + cells + 1 : whole - 1
+      enter(r, r - start, k)
+    }
   }
   return out
+}
+
+/** A coarse grid under a finer one, with `SHADE_REACH_M` around it. */
+export interface Margin extends HeightGrid {
+  /** Cells of the finer grid across one of this one. */
+  ratio: number
+  /** Cells of the finer grid from the corner of this one to its own. */
+  x: number
+  y: number
+}
+
+/**
+ * `shadeGrid` of a view, with the terrain around it read from a coarser grid: ground far away needs
+ * less detail, and the pass over it costs little.
+ */
+export function shadeWithin(view: HeightGrid, margin: Margin, sun: Sun): Uint8Array {
+  if (sun.altitude <= 0) return shadeGrid(view, sun)
+  const { width, height, ratio, x: left, y: top } = margin
+  const field = new Float32Array(margin.heights.length)
+  shadeGrid(margin, sun, undefined, field)
+  const at = (x: number, y: number) => field[y * width + x] as number
+  return shadeGrid(view, sun, (x, y) => {
+    // From the middle of a fine cell to the middles of the coarse ones.
+    const cx = (x + left + 0.5) / ratio - 0.5
+    const cy = (y + top + 0.5) / ratio - 0.5
+    const x0 = Math.floor(cx)
+    const y0 = Math.floor(cy)
+    if (x0 < 0 || y0 < 0 || x0 + 1 >= width || y0 + 1 >= height) return Number.NaN
+    const [px, py] = [cx - x0, cy - y0]
+    const north = at(x0, y0) * (1 - px) + at(x0 + 1, y0) * px
+    const south = at(x0, y0 + 1) * (1 - px) + at(x0 + 1, y0 + 1) * px
+    return north * (1 - py) + south * py
+  })
 }

@@ -48,7 +48,18 @@ Relleu real de la prova anterior (3.584 x 3.584 a z11). Un quadre central de 1.5
 
 - **Proposta: marge a z9.** Són poques tessel·les, es llegeixen un sol cop per a totes les direccions del sol, i moure l'hora no baixa res.
 - L'error és a la vora del quadre. En una vista més petita la part que canvia és més gran.
-- La passada sobre tota la graella (12,8 milions de punts) va trigar de 141 a 275 ms a l'ordinador. A z12 el marge ocuparia més punts que la vista: per al mòbil convé una passada sobre el marge a z9 i una altra sobre la vista, que comenci amb l'ombra que li arriba de la primera. Encara no està fet.
+- La passada sobre tota la graella (12,8 milions de punts) va trigar de 141 a 275 ms a l'ordinador, massa per a un mòbil.
+
+### Dues graelles: el marge a z9 i la vista
+
+`shadeWithin` passa primer pel marge a z9 i després per la vista, que comença amb l'ombra que li arriba. Vista de 1.024 x 1.024 a z11, relleu real, sis moments per lloc, contra una sola graella fina:
+
+| Lloc | Part que canvia | Temps (mediana de 7) |
+| --- | ---: | ---: |
+| Aneto | 0,15 a 0,74 % | 27 a 62 ms |
+| Chamonix | 0,24 a 0,57 % | 25 a 31 ms |
+
+A Node i a l'ordinador, sense llegir ni descodificar tessel·les. Falta el worker (T003) i la mesura al mòbil.
 
 ## Peces
 
