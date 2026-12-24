@@ -1,19 +1,29 @@
 import {
   browserPointReader,
   formatAspect,
+  formatCoordinates,
   formatReadingElevation,
   formatSlope,
+  type LinkedPoint,
   type PointReading,
   pointMoved,
   readoutAnnouncement,
+  roundPoint,
 } from '@ubac/map-engine'
+import { slopeClass } from '@ubac/map-engine/slope-class'
 import type { Map as MapLibreMap, MapMouseEvent } from 'maplibre-gl'
 import { useEffect, useRef, useState } from 'react'
+import { CopyButton } from './CopyButton'
 import { Icon } from './Icon'
+import { SlopeSwatch } from './SlopeSwatch'
 import { useEscape } from './useEscape'
 
 interface Props {
   map: MapLibreMap | null
+  /** Pinned when the card is made: the point of a link. It takes no focus. */
+  pinned: LinkedPoint | null
+  /** Told the pinned point, and null once there is none or the card is gone. */
+  onPin: (point: LinkedPoint | null) => void
 }
 
 interface Target {
@@ -37,8 +47,8 @@ const EDGE = 8
 const readPoint = browserPointReader()
 const canHover = () => window.matchMedia('(hover: hover) and (pointer: fine)').matches
 
-export function PointReadout({ map }: Props) {
-  const [target, setTarget] = useState<Target | null>(null)
+export function PointReadout({ map, pinned, onPin }: Props) {
+  const [target, setTarget] = useState<Target | null>(() => pinned && { ...pinned, pinned: true })
   const [shown, setShown] = useState<Shown | null>(null)
   const anchor = useRef<HTMLDivElement>(null)
   const card = useRef<HTMLDivElement>(null)
@@ -47,6 +57,13 @@ export function PointReadout({ map }: Props) {
   // the terrain under it has loaded in detail.
   const tapped = useRef<{ x: number; y: number } | null>(null)
   const focusOnShow = useRef(false)
+
+  // A hover preview is not a marked point.
+  const marked = target?.pinned ? target : null
+  useEffect(() => {
+    onPin(marked && { lat: marked.lat, lng: marked.lng })
+    return () => onPin(null)
+  }, [marked, onPin])
 
   const dismiss = () => {
     // Give focus back to the map if it sat in the card, or it would fall to the page.
@@ -87,7 +104,7 @@ export function PointReadout({ map }: Props) {
       clearHover()
       tapped.current = map.isMoving() ? null : { x: e.point.x, y: e.point.y }
       focusOnShow.current = true
-      setTarget({ lng: e.lngLat.lng, lat: e.lngLat.lat, pinned: true })
+      setTarget({ ...roundPoint(e.lngLat), pinned: true })
     }
 
     // Enter on the focused map pins its centre, so the keyboard can read a point too.
@@ -98,7 +115,7 @@ export function PointReadout({ map }: Props) {
       tapped.current = null
       focusOnShow.current = true
       const c = map.getCenter()
-      setTarget({ lng: c.lng, lat: c.lat, pinned: true })
+      setTarget({ ...roundPoint(c), pinned: true })
     }
     // With coarse relief the tap may have landed on the wrong ground. When the view settles,
     // resolve the same pixel again and move the point if it differs.
@@ -106,9 +123,7 @@ export function PointReadout({ map }: Props) {
       const px = tapped.current
       if (!px) return
       const p = map.unproject([px.x, px.y])
-      setTarget((t) =>
-        t?.pinned && pointMoved(t, p) ? { lng: p.lng, lat: p.lat, pinned: true } : t,
-      )
+      setTarget((t) => (t?.pinned && pointMoved(t, p) ? { ...roundPoint(p), pinned: true } : t))
     }
 
     map.on('click', onClick)
@@ -149,11 +164,15 @@ export function PointReadout({ map }: Props) {
   useEffect(() => {
     if (!map || !shown) return
     const { lng, lat } = shown.target
+    let placed = ''
     const place = () => {
       const a = anchor.current
       const c = card.current
       if (!a || !c) return
       const p = map.project([lng, lat])
+      // The relief of a linked point arrives after its card, and moves it with no move of the map.
+      if (`${p.x},${p.y}` === placed) return
+      placed = `${p.x},${p.y}`
       const { clientWidth: w, clientHeight: h } = map.getContainer()
       const cw = c.offsetWidth
       const ch = c.offsetHeight
@@ -166,9 +185,9 @@ export function PointReadout({ map }: Props) {
       c.style.setProperty('--readout-origin', `${p.x - left}px ${below ? '0' : '100%'}`)
     }
     place()
-    map.on('move', place)
+    map.on('render', place)
     return () => {
-      map.off('move', place)
+      map.off('render', place)
     }
   }, [map, shown])
 
@@ -191,6 +210,8 @@ export function PointReadout({ map }: Props) {
 
   if (!shown) return live
   const { reading, target: at } = shown
+  const coordinates = formatCoordinates(at)
+  const cls = reading ? slopeClass(reading.slope) : null
 
   return (
     <>
@@ -203,34 +224,57 @@ export function PointReadout({ map }: Props) {
             data-pinned={at.pinned}
             aria-label="Point readout"
           >
-            {reading ? (
-              <dl className="readout__figures">
-                <div>
-                  <dt>Elevation</dt>
-                  <dd>{formatReadingElevation(reading.elevation)}</dd>
-                </div>
-                <div>
-                  <dt>Slope</dt>
-                  <dd>{formatSlope(reading.slope)}°</dd>
-                </div>
-                <div>
-                  <dt>Aspect</dt>
-                  <dd>{formatAspect(reading.aspect)}</dd>
-                </div>
-              </dl>
-            ) : (
-              <p className="readout__empty">No data</p>
-            )}
+            <div className="readout__row">
+              {reading ? (
+                <dl className="readout__figures">
+                  <div>
+                    <dt>Elevation</dt>
+                    <dd>{formatReadingElevation(reading.elevation)}</dd>
+                  </div>
+                  <div>
+                    <dt>Slope</dt>
+                    <dd>
+                      {formatSlope(reading.slope)}°{cls !== null && <SlopeSwatch cls={cls} />}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Aspect</dt>
+                    <dd>{formatAspect(reading.aspect)}</dd>
+                  </div>
+                </dl>
+              ) : (
+                <p className="readout__empty">No data</p>
+              )}
+              {at.pinned && (
+                <button
+                  type="button"
+                  className="readout__close icon-button"
+                  ref={closeButton}
+                  aria-label="Close point readout"
+                  onClick={dismiss}
+                >
+                  <Icon name="close" />
+                </button>
+              )}
+            </div>
             {at.pinned && (
-              <button
-                type="button"
-                className="readout__close icon-button"
-                ref={closeButton}
-                aria-label="Close point readout"
-                onClick={dismiss}
-              >
-                <Icon name="close" />
-              </button>
+              <div className="readout__coords">
+                <span className="readout__coordinates">{coordinates}</span>
+                <CopyButton
+                  className="readout__copy"
+                  icon="copy"
+                  label={
+                    <>
+                      Copy<span className="visually-hidden"> coordinates</span>
+                    </>
+                  }
+                  done="Copied"
+                  said="Coordinates copied"
+                  ask="Copy these coordinates"
+                  about={coordinates}
+                  text={() => coordinates}
+                />
+              </div>
             )}
           </section>
         </div>

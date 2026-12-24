@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_TERRAIN_FILTER, type TerrainFilter } from '../slope/filter'
 import { stepFilter } from '../slope/filter-controls'
-import { filterQuery, readFilter, readView, shareLink, viewAddress } from './address'
+import { lngLatToTilePixel, READOUT_ZOOM, roundPoint } from '../slope/point'
+import {
+  filterQuery,
+  formatCoordinates,
+  pointHash,
+  readFilter,
+  readLinkedPoint,
+  readView,
+  shareLink,
+  viewAddress,
+} from './address'
 
 const FILTER: TerrainFilter = {
   sectors: ['N', 'NE'],
@@ -127,5 +137,75 @@ describe('link to share', () => {
       'https://x.test/app?view=filter&slope=30-45&aspect=N,NE&elevation=2200-#14/42.63/0.65',
     )
     expect(shareLink('https://x.test/?q=1', 'relief', FILTER)).toBe('https://x.test/?view=relief')
+  })
+})
+
+describe('marked point in the link (spec 010, FR-008)', () => {
+  const ANETO = { lat: 42.6314, lng: 0.6563 }
+  const HASH = '#12/42.63/0.65'
+
+  it('writes it with 5 decimals after the view, and takes it away without one', () => {
+    const marked = viewAddress(`https://x.test/?q=1${HASH}`, 'slope', FILTER, ANETO)
+    expect(marked).toBe(`https://x.test/?view=slope&point=42.63140,0.65630&q=1${HASH}`)
+    expect(viewAddress(marked, 'slope', FILTER)).toBe(`https://x.test/?view=slope&q=1${HASH}`)
+  })
+
+  it('goes with a link to share, in place of the one in the address', () => {
+    const was = `https://x.test/?point=1,2&utm_source=chat${HASH}`
+    expect(shareLink(was, 'relief', FILTER, ANETO)).toBe(
+      `https://x.test/?view=relief&point=42.63140,0.65630${HASH}`,
+    )
+    expect(shareLink(was, 'relief', FILTER)).toBe(`https://x.test/?view=relief${HASH}`)
+  })
+
+  it('reads back what it writes, the comma encoded or not', () => {
+    expect(readLinkedPoint('?point=42.63140,0.65630')).toEqual(ANETO)
+    expect(readLinkedPoint('?view=slope&point=42.63140%2C0.65630')).toEqual(ANETO)
+    expect(readLinkedPoint('?point=-33.5,-70')).toEqual({ lat: -33.5, lng: -70 })
+  })
+
+  it.each([
+    '',
+    '?view=slope',
+    '?point=',
+    '?point=aneto',
+    '?point=42.6',
+    '?point=42.6,',
+    '?point=,0.6',
+    '?point=42.6,0.6,3',
+    '?point=42.6%200.6',
+    '?point=1e1,0',
+    '?point=0x10,0',
+    '?point=NaN,0',
+    '?point=85.06,0',
+    '?point=-86,0',
+    '?point=0,180.5',
+    '?point=0,-181',
+  ])('ignores %j', (query) => {
+    expect(readLinkedPoint(query)).toBeNull()
+  })
+
+  it('pins a tap where its link reads it, on the same pixel of the elevation data', () => {
+    // Just west of the border between two pixels of the Aneto's z13 tile, which 5 decimals cross.
+    const edge = ((4110 + 271 / 512) / 2 ** READOUT_ZOOM) * 360 - 180
+    const rounded = Number(edge.toFixed(5))
+    const tapped = { lat: 42.6314, lng: rounded > edge ? edge - 1e-7 : edge + 1e-7 }
+    const pixel = ({ lng, lat }: typeof tapped) => lngLatToTilePixel(lng, lat, READOUT_ZOOM)
+    const pinned = roundPoint(tapped)
+    const link = viewAddress('https://x.test/', 'relief', FILTER, pinned)
+    expect(pixel(pinned)).not.toEqual(pixel(tapped))
+    expect(readLinkedPoint(new URL(link).search)).toEqual(pinned)
+    expect(roundPoint(pinned)).toEqual(pinned)
+  })
+
+  it('says latitude then longitude, wrapped to one world and with no minus zero', () => {
+    expect(formatCoordinates(ANETO)).toBe('42.63140, 0.65630')
+    expect(formatCoordinates({ lat: -0.000001, lng: 360.5 })).toBe('0.00000, 0.50000')
+    expect(formatCoordinates({ lat: 10, lng: -190 })).toBe('10.00000, 170.00000')
+    expect(formatCoordinates({ lat: 10, lng: 180 })).toBe('10.00000, -180.00000')
+  })
+
+  it('opens a link that says no place on the point, flat and north up', () => {
+    expect(pointHash(ANETO)).toBe('#12/42.6314/0.6563/0/0')
   })
 })

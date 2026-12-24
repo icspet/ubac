@@ -12,6 +12,7 @@ import {
   overscaledGrid,
   READOUT_ZOOM,
   readPixel,
+  roundPoint,
 } from './point'
 import { metersPerPixel, slopeDegrees } from './slope'
 
@@ -247,6 +248,20 @@ describe('createPointReader', () => {
     expect(r?.elevation).toBe(2000 + 5 * (at?.px ?? 0))
     expect(r?.slope).toBeCloseTo((Math.atan(5 / cell) * 180) / Math.PI, 4)
     expect(dem.getDemData.mock.calls[0]?.[0]).toEqual(ANETO_TILE)
+  })
+
+  it('reads a place where its written figures say, across a pixel edge too', async () => {
+    const { dem, decodeImage } = fakeDem({ [key]: ramp })
+    const read = createPointReader({ dem, decodeImage })
+    const edge = ((ANETO_TILE.x + 271 / 512) / 2 ** 13) * 360 - 180
+    const given = {
+      lat: ANETO.lat,
+      lng: Number(edge.toFixed(5)) > edge ? edge - 1e-7 : edge + 1e-7,
+    }
+    const written = roundPoint(given)
+    const px = (lng: number) => lngLatToTilePixel(lng, ANETO.lat, 13)?.px
+    expect(px(given.lng)).not.toBe(px(written.lng))
+    expect(await read(given.lng, given.lat)).toEqual(await read(written.lng, written.lat))
   })
 
   it('reads the overscaled planet tile where there is no regional tile, without encoding it', async () => {

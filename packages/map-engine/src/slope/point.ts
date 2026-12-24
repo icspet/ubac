@@ -1,11 +1,16 @@
-import { type DecodedImage, neighbourTile, type TileId, tileCentreLatitude } from './core'
+import {
+  type DecodedImage,
+  MAX_LATITUDE,
+  neighbourTile,
+  type TileId,
+  tileCentreLatitude,
+} from './core'
 import { type DemData, type OverscaleWindow, overscaledElevation } from './dem-source'
 import { metersPerPixel, slopeDegreesPadded } from './slope'
 import { decodeTerrarium } from './terrarium'
 import { READOUT_ZOOM } from './zooms'
 
 const TILE_SIZE = 512
-const MAX_LATITUDE = 85.0511
 /** Decoded images kept: a tap on a corner needs the tile and two side neighbours. */
 const CACHE_SIZE = 6
 
@@ -40,6 +45,30 @@ export interface SideGrids {
   south?: ElevationGrid | undefined
   west?: ElevationGrid | undefined
   east?: ElevationGrid | undefined
+}
+
+export interface LinkedPoint {
+  lat: number
+  lng: number
+}
+
+/** About a metre. */
+const POINT_DECIMALS = 5
+
+/** Latitude and longitude as they are written, in one world and with no "-0.00000". */
+export function pointFigures({ lat, lng }: LinkedPoint): [string, string] {
+  const fixed = (degrees: number) =>
+    (Number(degrees.toFixed(POINT_DECIMALS)) + 0).toFixed(POINT_DECIMALS)
+  return [fixed(lat), fixed(((((lng + 180) % 360) + 360) % 360) - 180)]
+}
+
+/**
+ * The place the written figures name, some metre from the one given. The reader below reads this
+ * one, so that a card, its link and the chart of a line agree at the edge of a DEM pixel too.
+ */
+export function roundPoint(point: LinkedPoint): LinkedPoint {
+  const [lat, lng] = pointFigures(point).map(Number) as [number, number]
+  return { lat, lng }
 }
 
 /** Which DEM pixel a longitude and latitude fall in at a zoom. Undefined beyond Web Mercator. */
@@ -216,7 +245,8 @@ export function createPointReader(deps: PointReaderDeps, zoom: number = READOUT_
     lat: number,
     signal?: AbortSignal,
   ): Promise<PointReading | undefined> {
-    const at = lngLatToTilePixel(lng, lat, zoom)
+    const place = roundPoint({ lng, lat })
+    const at = lngLatToTilePixel(place.lng, place.lat, zoom)
     if (!at) return undefined
     try {
       const centre = await load(at.tile)

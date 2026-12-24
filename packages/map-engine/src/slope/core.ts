@@ -1,4 +1,5 @@
-const MAX_LATITUDE = 85.0511
+/** The edge of the map (Web Mercator), in degrees. */
+export const MAX_LATITUDE = 85.0511
 
 export interface TileId {
   z: number

@@ -3,6 +3,7 @@ import type { Map as MapLibreMap } from 'maplibre-gl'
 import { BULLETINS_URL } from './avalancheCopy'
 import { Info } from './Info'
 import { LoadingColours } from './LoadingColours'
+import { SlopeSwatch } from './SlopeSwatch'
 import { useReveal } from './useReveal'
 import { useSlopeCoverage } from './useSlopeCoverage'
 import { useViewSource } from './useViewSource'
@@ -79,7 +80,7 @@ export function SlopeLegend({ map }: Props) {
       <ul className="legend__list">
         {classes.map((c) => (
           <li key={c.id} className="legend__row">
-            <span className="legend__swatch" style={{ background: `var(--ubac-risc-${c.id})` }} />
+            <SlopeSwatch cls={c.id} />
             <span className="legend__figure">{c.label}</span>
           </li>
         ))}

@@ -1,7 +1,5 @@
 import { type ClassSource, SLOPE_BASE_ZOOM, type SlopeCoverage } from './class-source'
-import type { TileId } from './core'
-
-const MAX_LATITUDE = 85.0511
+import { MAX_LATITUDE, type TileId } from './core'
 
 /**
  * `covered`: every point checked has a class tile. `outside`: at least one has none. `unknown`:
