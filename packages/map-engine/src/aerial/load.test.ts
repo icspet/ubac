@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
+import { coverageOf } from './area'
 import { createAerialLoader, type PlacedImage } from './load'
+import { aerialService } from './services'
 
 const bytes = () => new Response(new Uint8Array([1, 2, 3]))
 const signal = () => new AbortController().signal
@@ -57,6 +59,50 @@ describe('a photo tile', () => {
       [128, 128, 128],
     ])
     expect(rings).toEqual([])
+  })
+
+  it('asks only for the parts of that photo its country has', async () => {
+    const { load, fetchPhoto, draw } = loader()
+    const { area } = aerialService('pnoa')
+    // Spanish tiles of level 13 along the border by Vignemale and Aneto.
+    const tiles = []
+    for (let x = 4080; x < 4130; x++) {
+      for (let y = 3005; y < 3025; y++) {
+        const kept = [0, 1, 2, 3].filter(
+          (i) => coverageOf(area, { z: 14, x: 2 * x + (i % 2), y: 2 * y + (i >> 1) }) !== 'outside',
+        )
+        if (kept.length > 0 && kept.length < 4) tiles.push({ x, y, kept })
+      }
+    }
+    const { x, y, kept } = tiles[0] as (typeof tiles)[number]
+    await load(`ubac-aerial://pnoa/13/${x}/${y}`, signal())
+    expect(fetchPhoto).toHaveBeenCalledTimes(kept.length)
+    const [images, rings] = draw.mock.calls[0] ?? []
+    expect(images?.map((image) => [image.x, image.y])).toEqual(
+      kept.map((i) => [(i % 2) * 128, (i >> 1) * 128]),
+    )
+    expect(rings).not.toEqual([])
+  })
+
+  it('comes as it is from level 13 in France, whose photo starts there', async () => {
+    const { load, fetchPhoto, draw } = loader()
+    // North of Vignemale.
+    await load('ubac-aerial://ign/13/4096/3012', signal())
+    expect(fetchPhoto).toHaveBeenCalledOnce()
+    expect(draw).not.toHaveBeenCalled()
+  })
+
+  it('stops the other parts when one fails, and reports that failure over a 404', async () => {
+    const signals: AbortSignal[] = []
+    const fetchPhoto = vi.fn(async (_url: string, signal: AbortSignal) => {
+      signals.push(signal)
+      return new Response('no', { status: signals.length === 1 ? 404 : 503 })
+    })
+    const load = createAerialLoader({ fetchPhoto, draw: vi.fn() })
+    await expect(load('ubac-aerial://pnoa/13/4110/3021', signal())).rejects.toMatchObject({
+      status: 503,
+    })
+    expect(signals.every((s) => s.aborted)).toBe(true)
   })
 
   // MapLibre enlarges the parent tile for an error that says 404, and reports no error.

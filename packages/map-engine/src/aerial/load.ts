@@ -5,7 +5,7 @@
  */
 import type { TileId } from '../slope/core'
 import { coverageOf, tileRings } from './area'
-import { type AerialServiceId, aerialService } from './services'
+import { type AerialService, type AerialServiceId, aerialService } from './services'
 
 export const AERIAL_PROTOCOL = 'ubac-aerial'
 /** The pixels on a side of the image the services give. */
@@ -57,6 +57,31 @@ export function createAerialLoader({
     return response.arrayBuffer()
   }
 
+  /** The photo of each child, in its quarter of the tile. The first failure stops the others. */
+  async function imagesOf(service: AerialService, children: TileId[], signal: AbortSignal) {
+    const size = AERIAL_IMAGE_SIZE / 2
+    const stop = new AbortController()
+    const either = AbortSignal.any([signal, stop.signal])
+    let missing: unknown
+    const images = await Promise.all(
+      children.map(async (child): Promise<PlacedImage | undefined> => {
+        try {
+          const image = await imageOf(service.url(child), either)
+          return { image, x: (child.x % 2) * size, y: (child.y % 2) * size, size }
+        } catch (error) {
+          // A 404 is silent, so it waits: another child may have a failure to report.
+          if ((error as { status?: number }).status === 404) missing ??= error
+          else {
+            stop.abort()
+            throw error
+          }
+        }
+      }),
+    )
+    if (missing) throw missing
+    return images.filter((image) => image !== undefined)
+  }
+
   return async (url: string, signal: AbortSignal): Promise<ArrayBuffer | ImageBitmap> => {
     const match = /:\/\/(\w+)\/(\d+)\/(\d+)\/(\d+)$/.exec(url)
     if (!match) throw new Error(`Not an aerial tile: ${url}`)
@@ -66,18 +91,8 @@ export function createAerialLoader({
     if (coverage === 'outside') return nothing()
     const rings = coverage === 'border' ? tileRings(service.area, tile, AERIAL_IMAGE_SIZE) : []
     if (tile.z === service.photoFrom - 1) {
-      const size = AERIAL_IMAGE_SIZE / 2
-      const images = await Promise.all(
-        childrenOf(tile)
-          .filter((child) => coverageOf(service.area, child) !== 'outside')
-          .map(async (child) => ({
-            image: await imageOf(service.url(child), signal),
-            x: (child.x % 2) * size,
-            y: (child.y % 2) * size,
-            size,
-          })),
-      )
-      return draw(images, rings, signal)
+      const children = childrenOf(tile).filter((c) => coverageOf(service.area, c) !== 'outside')
+      return draw(await imagesOf(service, children, signal), rings, signal)
     }
     const image = await imageOf(service.url(tile), signal)
     if (coverage === 'inside') return image

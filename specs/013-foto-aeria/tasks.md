@@ -8,3 +8,4 @@ One PR that closes #171. Starts once #278 is merged.
 - [x] T004 [US2] Legend, credits and the three states: no photo, loading, failed with retry
 - [x] T005 Browser tests with recorded tiles, no request in other views, baselines at 390 and 1440
 - [x] T006 Real captures at Aneto, Vignemale, Comapedrosa, Pas de la Casa and five border points, looked at before the merge
+- [x] T007 [US1] Photo at the full sharpness of its sources, near and far (FR-011), with its cost measured

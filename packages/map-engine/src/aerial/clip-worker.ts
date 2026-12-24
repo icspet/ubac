@@ -18,12 +18,12 @@ export type ClipReply = JobReply<ImageBitmap>
 
 /** Exported to measure its cost. */
 export async function clip({ images, rings }: Clipping): Promise<ImageBitmap> {
-  const bitmaps = await Promise.all(images.map(({ image }) => createImageBitmap(new Blob([image]))))
   const canvas = new OffscreenCanvas(AERIAL_IMAGE_SIZE, AERIAL_IMAGE_SIZE)
   const context = canvas.getContext('2d')
   if (!context) throw new Error('2D canvas is not available')
-  for (const [i, bitmap] of bitmaps.entries()) {
-    const { x, y, size } = images[i] as PlacedImage
+  // One at a time, so that a broken image leaves no other bitmap open.
+  for (const { image, x, y, size } of images) {
+    const bitmap = await createImageBitmap(new Blob([image]))
     context.drawImage(bitmap, x, y, size, size)
     bitmap.close()
   }

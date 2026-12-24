@@ -7,7 +7,9 @@ import type { Page } from '@playwright/test'
 
 export type MockedService = 'pnoa' | 'ign' | 'icgc'
 
-export const COLOURS: Record<MockedService, [number, number, number]> = {
+export type Rgb = [number, number, number]
+
+export const COLOURS: Record<MockedService, Rgb> = {
   pnoa: [96, 128, 64],
   ign: [64, 96, 160],
   icgc: [160, 96, 64],
@@ -25,7 +27,7 @@ export const PHOTO_URL = /www\.ign\.es|data\.geopf\.fr|geoserveis\.icgc\.cat/
 const LEVEL = /tilematrix=(\d+)|\/(\d+)\/\d+\/\d+\.\w+$/i
 
 /** A 256 px tile of one colour. */
-function tile([r, g, b]: [number, number, number]): Buffer {
+function tile([r, g, b]: Rgb): Buffer {
   const chunk = (type: string, data: Buffer) => {
     const body = Buffer.concat([Buffer.from(type), data])
     const out = Buffer.alloc(body.length + 8)
@@ -54,6 +56,8 @@ export interface AerialMock {
   down: Set<MockedService>
   /** A tile it says yes to answers this status instead. */
   answer?: (service: MockedService, url: string) => number | undefined
+  /** A colour of its own for a tile, in place of its service's. */
+  paint?: (service: MockedService, url: string) => Rgb | undefined
   /** Holds every answer until called. */
   hold: () => () => void
 }
@@ -79,9 +83,15 @@ export async function mockAerial(page: Page): Promise<AerialMock> {
       mock.asked.push({ service, level, headers: await request.allHeaders() })
       await gate
       const headers = { 'access-control-allow-origin': '*' }
-      const failed = mock.down.has(service) ? 503 : mock.answer?.(service, route.request().url())
+      const failed = mock.down.has(service) ? 503 : mock.answer?.(service, request.url())
       if (failed) return route.fulfill({ status: failed, headers, body: 'down' })
-      await route.fulfill({ status: 200, headers, contentType: 'image/png', body })
+      const own = mock.paint?.(service, request.url())
+      await route.fulfill({
+        status: 200,
+        headers,
+        contentType: 'image/png',
+        body: own ? tile(own) : body,
+      })
     })
   }
   return mock

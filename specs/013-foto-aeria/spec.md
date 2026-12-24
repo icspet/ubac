@@ -59,7 +59,7 @@ Una esquiadora tria «Aerial» i reconeix la canal, el bosc i la tartera de l'en
 - **Més a prop del que dona la foto**: s'amplia l'última que hi ha, sense forats.
 - **Un servei falla i els altres no**: només falta el seu tros.
 - **Neu a la foto**: és la del dia del vol. La llegenda ho cobreix.
-- **Satèl·lit al fons**: amb el mapa per sota del zoom 10,5, i a l'horitzó d'un mapa inclinat, Espanya i Andorra surten amb la imatge de satèl·lit del servei. Fer-ho amb foto demanaria 16 tessel·les o més per cada una d'ara.
+- **Satèl·lit al fons**: amb el mapa per sota del zoom 10,5, i a l'horitzó d'un mapa inclinat, Espanya i Andorra surten amb la imatge de satèl·lit del servei. A França passa per sota del zoom 9,5. Fer-ho amb foto demanaria 16 tessel·les o més per cada una d'ara.
 - **Andorra de prop**: l'ICGC només hi té foto a l'oest. A la resta la imatge és de satèl·lit a tots els nivells, amb una ratlla negra d'origen on s'ajunten.
 - **De lluny**: a escala d'Europa surt el relleu, no un requadre de foto solt.
 
@@ -76,7 +76,7 @@ Una esquiadora tria «Aerial» i reconeix la canal, el bosc i la tartera de l'en
 - **FR-009**: A Andorra, la vista MUST fer servir l'ICGC i no ampliar-la més enllà del nivell on encara aporta detall. El servei andorrà la substituirà si respon i dona permís.
 - **FR-010**: Abans de publicar l'app cal confirmar el permís de cada font. Fins aleshores és per a proves privades.
 
-- **FR-011**: La foto MUST demanar-se amb dos píxels per punt de pantalla, el màxim que admet la textura del relleu, i les muntanyes de darrere de la que es mira MUST sortir amb foto. El PNOA i l'ICGC només donen la foto a partir del nivell 14, i l'IGN francès a partir del 13. Per sota donen imatges de satèl·lit borroses. El nivell 13 d'Espanya i Andorra MUST muntar-se amb les quatre fotos del 14.
+- **FR-011**: La foto MUST demanar-se amb dos píxels per punt de pantalla, el màxim que admet la textura del relleu, i les muntanyes de darrere de la que es mira MUST sortir amb foto. El PNOA i l'ICGC només donen la foto a partir del nivell 14, i l'IGN francès a partir del 13. Per sota donen imatges de satèl·lit borroses. El nivell just anterior MUST muntar-se amb les quatre fotos del següent: el 13 d'Espanya i Andorra i el 12 de França.
 
 **Privacitat**: cada servei veu la IP i la zona que es mira. El relleu ja ve avui d'un servidor extern, i amb aquesta vista s'hi afegeixen tres serveis públics.
 
