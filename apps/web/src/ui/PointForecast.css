@@ -136,7 +136,7 @@
 /* Wider where the screen is low, so that the text is not so tall. */
 @media (--low) {
   .forecast .info__panel {
-    width: min(360px, calc(100vw - 16px));
+    width: min(var(--ubac-panel-width), calc(100vw - 16px));
   }
 }
 
