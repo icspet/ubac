@@ -105,7 +105,7 @@ Un snowboarder mira la sortida d'una vall, activa les zones planes i veu els tra
 
 #### Text
 
-- **FR-011**: Cap text MUST dir o suggerir que el terreny marcat és recomanable, ni que el que no ho està és pitjor o millor (constitució I). El botó diu «Filter terrain», mai «Find good slopes».
+- **FR-011**: Cap text MUST dir o suggerir que el terreny marcat és recomanable, ni que el que no ho està és pitjor o millor (constitució I). La vista es diu «Filter» i el panell «Filter terrain», mai «Find good slopes».
 - **FR-012**: El filtre MUST mostrar la font i la resolució de les dades, com la capa de pendent.
 
 #### Dades
