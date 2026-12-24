@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import AxeBuilder from '@axe-core/playwright'
-import { COLOURS, mockAerial, PHOTO_URL } from './aerial-mock'
+import { ANDORRA_SOUTH, BORDER, type Line } from '../../../packages/map-engine/src/aerial/outline'
+import { COLOURS, type MockedService, mockAerial, PHOTO_URL } from './aerial-mock'
 import { pickView } from './map-views'
 import { mockDem, mockMapterhorn } from './mapterhorn-mock'
 import { expect, type Page, test } from './test'
@@ -25,6 +26,51 @@ const jump = (page: Page, lng: number, lat: number, zoom: number) =>
     zoom,
   })
 const loaded = (page: Page) => page.waitForFunction(() => window.__ubacMap?.loaded())
+
+/** Only the photo, flat: a pixel says which service painted it. */
+async function photoOnly(page: Page) {
+  await page.evaluate(() => {
+    const map = window.__ubacMap
+    map?.setTerrain(null)
+    for (const { id } of map?.getStyle().layers ?? []) {
+      if (!id.startsWith('ubac-aerial') && id !== 'background') {
+        map?.setLayoutProperty(id, 'visibility', 'none')
+      }
+    }
+  })
+  await page.addStyleTag({
+    content: '.map ~ *, .maplibregl-control-container { visibility: hidden }',
+  })
+}
+
+/**
+ * The pixel in the middle of the screen is the colour of the service, or with two, of a mix of
+ * them, as on the line where they meet.
+ */
+async function expectPainted(page: Page, one: MockedService, other = one) {
+  // What the renderer is off by.
+  const slack = 6
+  await expect
+    .poll(async () => {
+      const png = (await page.screenshot({ scale: 'css' })).toString('base64')
+      const pixel = await page.evaluate(async (png) => {
+        const image = await createImageBitmap(
+          await (await fetch(`data:image/png;base64,${png}`)).blob(),
+        )
+        const canvas = new OffscreenCanvas(image.width, image.height)
+        const context = canvas.getContext('2d')
+        context?.drawImage(image, 0, 0)
+        const { data } = context?.getImageData(image.width / 2, image.height / 2, 1, 1) ?? {}
+        return [...(data ?? [])].slice(0, 3)
+      }, png)
+      const between = pixel.every((value, i) => {
+        const [a, b] = [COLOURS[one][i] as number, COLOURS[other][i] as number]
+        return value >= Math.min(a, b) - slack && value <= Math.max(a, b) + slack
+      })
+      return between ? 'painted' : pixel.join()
+    })
+    .toBe('painted')
+}
 
 async function open(page: Page, hash = ANETO) {
   await page.goto(`/${hash}`)
@@ -72,7 +118,14 @@ test.describe('aerial view', () => {
   test('says what the photo is, and credits only the services in view', async ({ page }) => {
     await mockAerial(page)
     await open(page)
+    const order = () => page.evaluate(() => window.__ubacMap?.getLayersOrder() ?? [])
+    const without = await order()
     await pickView(page, 'Aerial')
+    // Water under the photo: hidden where there is photo, and only there.
+    const withPhoto = await order()
+    for (const water of ['basemap-water', 'basemap-rivers']) {
+      expect(withPhoto.indexOf(water)).toBeLessThan(withPhoto.indexOf('ubac-aerial-pnoa'))
+    }
     await expect(legend(page)).toContainText(NOTE)
     await expect(legend(page)).toContainText('Photo: PNOA (Spain).')
     await expect(credit(page)).toContainText('PNOA CC BY 4.0 scne.es')
@@ -83,14 +136,18 @@ test.describe('aerial view', () => {
     await jump(page, 1.55, 42.55, 14)
     await expect(legend(page)).toContainText('Photo: ICGC (Andorra).')
     await expect(credit(page)).toContainText('ICGC base map')
-    await expect(credit(page)).not.toContainText('PNOA')
+    await expect(credit(page)).toContainText('EOxCloudless https://cloudless.eox.at by EOX')
+    await expect(credit(page)).toContainText('Copernicus Sentinel data 2024')
+    // The ICGC serves the Spanish photo for part of Andorra.
+    await expect(credit(page)).toContainText('PNOA CC BY 4.0 scne.es')
 
     await jump(page, -0.147, 42.774, 12)
     await expect(legend(page)).toContainText('Photo: PNOA (Spain), IGN (France).')
     await expect(credit(page)).toContainText('IGN France, ORTHOPHOTOS')
 
     await pickView(page, 'Relief')
-    await expect(credit(page)).not.toContainText(/PNOA|IGN France|ICGC base/)
+    expect(await order()).toEqual(without)
+    await expect(credit(page)).not.toContainText(/PNOA|IGN France|ICGC base|EOxCloudless/)
   })
 
   test('is in the address of the page', async ({ page }) => {
@@ -159,6 +216,37 @@ test.describe('aerial view', () => {
     await expect(legend(page).getByRole('status')).toHaveText('')
     await expect(retry(page)).toHaveCount(0)
     expect(mock.asked.slice(failed).map((a) => a.service)).toContain('ign')
+
+    // A failure left behind with the view is not there on coming back.
+    mock.down.add('ign')
+    await jump(page, 0.2, 42.95, 12)
+    await expect(legend(page).getByRole('status')).toContainText('Cannot load')
+    await pickView(page, 'Relief')
+    mock.down.clear()
+    await pickView(page, 'Aerial')
+    await loaded(page)
+    await expect(legend(page).getByRole('status')).toHaveText('')
+  })
+
+  test('keeps the name and credit of a photo with one failed tile', async ({ page }) => {
+    const mock = await mockAerial(page)
+    let failed = 0
+    mock.answer = (service) => (service === 'ign' && failed++ === 0 ? 503 : undefined)
+    await open(page, VIGNEMALE)
+    await pickView(page, 'Aerial')
+    await expect(legend(page).getByRole('status')).toHaveText(
+      'Cannot load the photo from IGN (France).',
+    )
+    await loaded(page)
+    expect(mock.asked.filter((a) => a.service === 'ign').length).toBeGreaterThan(1)
+    await expect(legend(page)).toContainText('Photo: PNOA (Spain), IGN (France).')
+    await expect(credit(page)).toContainText('IGN France, ORTHOPHOTOS')
+
+    // Away to where all of it loads: the failed tile is out of the view.
+    await jump(page, 0.2, 42.95, 12)
+    await expect(legend(page).getByRole('status')).toHaveText('')
+    await expect(legend(page)).toContainText('Photo: IGN (France).')
+    await expect(retry(page)).toHaveCount(0)
   })
 
   test('axe finds nothing in the legend', async ({ page }) => {
@@ -219,6 +307,20 @@ test.describe('aerial view', () => {
     })
   }
 
+  test('enlarges the tile above where a service has none, and says nothing', {
+    tag: '@real-map',
+  }, async ({ page }) => {
+    await mockDem(page)
+    const mock = await mockAerial(page)
+    mock.answer = (_, url) => (/tilematrix=1[4-9]&/i.test(url) ? 404 : undefined)
+    await open(page, '#14/42.6314/0.6564')
+    await pickView(page, 'Aerial')
+    await loaded(page)
+    await expect(legend(page).getByRole('status')).toHaveText('')
+    await photoOnly(page)
+    await expectPainted(page, 'pnoa')
+  })
+
   // SC-002: no service's tile covers another's side of the border.
   test('paints each side of the border with its own service', { tag: '@real-map' }, async ({
     page,
@@ -227,18 +329,7 @@ test.describe('aerial view', () => {
     await mockAerial(page)
     await open(page, VIGNEMALE)
     await pickView(page, 'Aerial')
-    await page.evaluate(() => {
-      const map = window.__ubacMap
-      map?.setTerrain(null)
-      for (const { id } of map?.getStyle().layers ?? []) {
-        if (!id.startsWith('ubac-aerial') && id !== 'background') {
-          map?.setLayoutProperty(id, 'visibility', 'none')
-        }
-      }
-    })
-    await page.addStyleTag({
-      content: '.map ~ *, .maplibregl-control-container { visibility: hidden }',
-    })
+    await photoOnly(page)
     const points = [
       // Either side of the Spanish and French border, then of Andorra's two.
       { at: [-0.147, 42.755], zoom: 12, by: 'pnoa' },
@@ -247,24 +338,22 @@ test.describe('aerial view', () => {
       { at: [1.3, 42.55], zoom: 10, by: 'pnoa' },
       { at: [1.6, 42.7], zoom: 10, by: 'ign' },
     ] as const
+    // On Andorra's two borders themselves: no seam lets the background through.
+    const middle = (line: Line, i: number) => {
+      const [a, b] = [line[i] as Line[number], line[i + 1] as Line[number]]
+      return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] as const
+    }
+    const north = BORDER.findIndex(([lng]) => lng > 1.6)
+    for (const [at, sides] of [
+      [middle(ANDORRA_SOUTH, 20), ['pnoa', 'icgc']],
+      [middle(BORDER, north), ['ign', 'icgc']],
+    ] as const) {
+      await jump(page, at[0], at[1], 15)
+      await expectPainted(page, sides[0], sides[1])
+    }
     for (const { at, zoom, by } of points) {
       await jump(page, at[0], at[1], zoom)
-      await expect
-        .poll(async () => {
-          const png = (await page.screenshot({ scale: 'css' })).toString('base64')
-          return page.evaluate(async (png) => {
-            const image = await createImageBitmap(
-              await (await fetch(`data:image/png;base64,${png}`)).blob(),
-            )
-            const canvas = new OffscreenCanvas(image.width, image.height)
-            const context = canvas.getContext('2d')
-            context?.drawImage(image, 0, 0)
-            return [...(context?.getImageData(image.width / 2, image.height / 2, 1, 1).data ?? [])]
-              .slice(0, 3)
-              .map((v) => Math.round(v / 8))
-          }, png)
-        })
-        .toEqual(COLOURS[by].map((v) => Math.round(v / 8)))
+      await expectPainted(page, by)
     }
   })
 

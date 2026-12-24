@@ -34,4 +34,37 @@ describe('jobs in a worker', () => {
     await kept
     expect(done).toEqual(['kept'])
   })
+
+  // An ImageBitmap holds memory until it is closed.
+  it('closes a result nobody waits for any more, at either end', async () => {
+    const closed: string[] = []
+    const result = (name: string) => ({ close: () => closed.push(name) }) as unknown as ImageBitmap
+    const page: JobPort<(Job & { id: number }) | Cancel, JobReply<ImageBitmap>> = {
+      onmessage: null,
+      onerror: null,
+      postMessage: () => {},
+    }
+    const run = workerJobs<Job, ImageBitmap>(() => page, { cannot: 'Cannot', failed: 'Failed' })
+    const abort = new AbortController()
+    const dropped = run({ name: 'late' }, abort.signal)
+    abort.abort()
+    // The reply had left the worker before the cancel reached it.
+    page.onmessage?.({ data: { id: 0, data: result('on the page') } })
+    await expect(dropped).rejects.toThrow(/abort/i)
+
+    const worker: JobPort<JobReply<ImageBitmap>, (Job & { id: number }) | Cancel> = {
+      onmessage: null,
+      onerror: null,
+      postMessage: () => {},
+    }
+    serveJobs<Job, ImageBitmap>(worker, async ({ name }) => {
+      await later()
+      return result(name)
+    })
+    worker.onmessage?.({ data: { id: 1, name: 'in the worker' } })
+    worker.onmessage?.({ data: { type: 'cancel', id: 1 } })
+    await later()
+    await later()
+    expect(closed).toEqual(['on the page', 'in the worker'])
+  })
 })

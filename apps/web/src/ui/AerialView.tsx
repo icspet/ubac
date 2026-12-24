@@ -22,11 +22,14 @@ const fetchPhoto = (url: string, signal: AbortSignal) => privateFetch(url, signa
 interface Photo {
   far: boolean
   inView: AerialServiceId[]
+  /** With a blank tile in view. */
   failed: AerialServiceId[]
+  /** Of those, the ones with no photo on the map at all. */
+  lost: AerialServiceId[]
   loading: boolean
 }
 
-const START: Photo = { far: false, inView: [], failed: [], loading: false }
+const START: Photo = { far: false, inView: [], failed: [], lost: [], loading: false }
 
 const named = (ids: readonly AerialServiceId[]) =>
   AERIAL_SERVICES.filter((service) => ids.includes(service.id))
@@ -44,7 +47,6 @@ function useAerialLayer(map: MapLibreMap | null) {
   useEffect(() => {
     if (!map) return
     const layer = createAerialLayer(map, fetchPhoto)
-    const failed = new Set<AerialServiceId>()
     let inView: AerialServiceId[] = []
 
     const read = () => {
@@ -53,7 +55,9 @@ function useAerialLayer(map: MapLibreMap | null) {
         const source = aerialSource(id)
         return map.getSource(source) !== undefined && !map.isSourceLoaded(source)
       })
-      const next: Photo = { far, inView, failed: inView.filter((id) => failed.has(id)), loading }
+      const failed = inView.filter(layer.failed)
+      const lost = failed.filter((id) => !layer.hasPhoto(id))
+      const next: Photo = { far, inView, failed, lost, loading }
       // The same answer keeps the state, so the legend and the credit are not redone.
       setPhoto((now) => (JSON.stringify(now) === JSON.stringify(next) ? now : next))
     }
@@ -71,16 +75,9 @@ function useAerialLayer(map: MapLibreMap | null) {
       inView = map.getZoom() < AERIAL_MIN_ZOOM ? [] : servicesIn(outline).map((s) => s.id)
       read()
     }
-    const onError = (event: object) => {
-      const { sourceId } = event as { sourceId?: unknown }
-      const service = AERIAL_SERVICES.find((s) => aerialSource(s.id) === sourceId)
-      if (!service) return
-      failed.add(service.id)
-      read()
-    }
+    // The failed tiles are read from the watch the map was made with, which hears of them first.
     retry.current = () => {
-      for (const id of failed) layer.retry(id)
-      failed.clear()
+      for (const { id } of AERIAL_SERVICES) layer.retry(id)
       read()
     }
 
@@ -90,13 +87,13 @@ function useAerialLayer(map: MapLibreMap | null) {
     map.on('idle', look)
     map.on('sourcedataloading', read)
     map.on('sourcedata', read)
-    map.on('error', onError)
+    map.on('error', read)
     return () => {
       map.off('moveend', look)
       map.off('idle', look)
       map.off('sourcedataloading', read)
       map.off('sourcedata', read)
-      map.off('error', onError)
+      map.off('error', read)
       layer.destroy()
     }
   }, [map])
@@ -106,14 +103,15 @@ function useAerialLayer(map: MapLibreMap | null) {
 
 /** The legend of the aerial view. Nothing is asked of a photo service while it is not mounted. */
 export function AerialView({ map }: { map: MapLibreMap | null }) {
-  const { far, inView, failed, loading, retry } = useAerialLayer(map)
-  // A service that failed has no photo to be seen: it is neither named nor credited.
-  const shown = inView.filter((id) => !failed.includes(id))
+  const { far, inView, failed, lost, loading, retry } = useAerialLayer(map)
+  // Named and credited while any of its photo is on the map, even with a tile missing.
+  const shown = inView.filter((id) => !lost.includes(id))
   const names = named(shown)
 
-  const credit = AERIAL_SERVICES.filter((s) => shown.includes(s.id))
-    .map((s) => s.credit)
-    .join(', ')
+  // Two services may show the same source: it is credited once.
+  const credit = [
+    ...new Set(AERIAL_SERVICES.filter((s) => shown.includes(s.id)).flatMap((s) => s.credit)),
+  ].join(', ')
   useEffect(() => {
     if (!map || !credit) return
     setCredit(map, 'aerial', `Photo: ${credit}`)
@@ -140,7 +138,7 @@ export function AerialView({ map }: { map: MapLibreMap | null }) {
           {status}
         </p>
         {failed.length > 0 && (
-          <button type="button" className="legend__retry" onClick={retry}>
+          <button type="button" className="retry-button legend__retry" onClick={retry}>
             Try again
           </button>
         )}

@@ -49,6 +49,8 @@ export interface AerialMock {
   asked: { service: MockedService; headers: Record<string, string> }[]
   /** While a service is down it answers 503. */
   down: Set<MockedService>
+  /** A tile it says yes to answers this status instead. */
+  answer?: (service: MockedService, url: string) => number | undefined
   /** Holds every answer until called. */
   hold: () => () => void
 }
@@ -72,7 +74,8 @@ export async function mockAerial(page: Page): Promise<AerialMock> {
       mock.asked.push({ service, headers: await route.request().allHeaders() })
       await gate
       const headers = { 'access-control-allow-origin': '*' }
-      if (mock.down.has(service)) return route.fulfill({ status: 503, headers, body: 'down' })
+      const failed = mock.down.has(service) ? 503 : mock.answer?.(service, route.request().url())
+      if (failed) return route.fulfill({ status: failed, headers, body: 'down' })
       await route.fulfill({ status: 200, headers, contentType: 'image/png', body })
     })
   }

@@ -18,8 +18,8 @@ export interface AerialService {
   /** The last level with detail. Nearer than that, the map enlarges it. */
   maxzoom: number
   url: (tile: TileId) => string
-  /** HTML, in the words the licence asks for. */
-  credit: string
+  /** HTML, in the words the licence asks for: one for each source of what the service shows. */
+  credit: readonly string[]
   area: Area
 }
 
@@ -29,15 +29,27 @@ export const AERIAL_MIN_ZOOM = 9
 const link = (href: string, text: string) => `<a href="${href}">${text}</a>`
 
 /** The two ends of Andorra's border with Spain are points of `BORDER`. */
-const onBorder = ([lng, lat]: readonly [number, number]) =>
+const onBorder = ([lng, lat]: Line[number]) =>
   BORDER.findIndex((point) => point[0] === lng && point[1] === lat)
-const andorra: Line = [
-  ...BORDER.slice(
-    onBorder(ANDORRA_SOUTH[0] as Line[number]),
-    onBorder(ANDORRA_SOUTH.at(-1) as Line[number]) + 1,
-  ),
-  ...ANDORRA_SOUTH.toReversed(),
+const WEST_END = onBorder(ANDORRA_SOUTH[0] as Line[number])
+const EAST_END = onBorder(ANDORRA_SOUTH.at(-1) as Line[number])
+
+const andorra: Line = [...BORDER.slice(WEST_END, EAST_END + 1), ...ANDORRA_SOUTH.toReversed()]
+
+/**
+ * One ring, round the south of Andorra. A hole in a ring along the French border would leave the
+ * two edges together there, and count Spain where it has no ground.
+ */
+const spain: Line = [
+  ...BORDER.slice(0, WEST_END),
+  ...ANDORRA_SOUTH,
+  ...BORDER.slice(EAST_END + 1),
+  ...SPAIN_SOUTH.toReversed(),
 ]
+
+const PNOA_CREDIT =
+  // The words of the service's own AccessConstraints.
+  link('https://www.scne.es/', 'PNOA CC BY 4.0 scne.es')
 
 /** The order is the order of the map, bottom to top. */
 export const AERIAL_SERVICES: readonly AerialService[] = [
@@ -49,9 +61,8 @@ export const AERIAL_SERVICES: readonly AerialService[] = [
       'https://www.ign.es/wmts/pnoa-ma?service=WMTS&request=GetTile&version=1.0.0' +
       '&layer=OI.OrthoimageCoverage&style=default&format=image/jpeg' +
       `&tilematrixset=GoogleMapsCompatible&tilematrix=${z}&tilerow=${y}&tilecol=${x}`,
-    // The words of the service's own AccessConstraints.
-    credit: link('https://www.scne.es/', 'PNOA CC BY 4.0 scne.es'),
-    area: [[...BORDER, ...SPAIN_SOUTH.toReversed()], andorra],
+    credit: [PNOA_CREDIT],
+    area: [spain],
   },
   {
     id: 'ign',
@@ -61,9 +72,10 @@ export const AERIAL_SERVICES: readonly AerialService[] = [
       'https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0' +
       '&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&FORMAT=image/jpeg&TILEMATRIXSET=PM' +
       `&TILEMATRIX=${z}&TILEROW=${y}&TILECOL=${x}`,
-    credit:
+    credit: [
       `${link('https://geoservices.ign.fr/', 'IGN France, ORTHOPHOTOS')}, ` +
-      link('https://www.etalab.gouv.fr/licence-ouverte-open-licence/', 'Licence Ouverte 2.0'),
+        link('https://www.etalab.gouv.fr/licence-ouverte-open-licence/', 'Licence Ouverte 2.0'),
+    ],
     area: [[...BORDER, ...FRANCE_NORTH.toReversed()]],
   },
   {
@@ -73,11 +85,15 @@ export const AERIAL_SERVICES: readonly AerialService[] = [
     maxzoom: 17,
     url: ({ z, x, y }) =>
       `https://geoserveis.icgc.cat/servei/catalunya/mapa-base/wmts/orto/MON3857NW/${z}/${x}/${y}.png`,
-    // No licence named: that of its imagery outside Catalonia is not confirmed (spec 013).
-    credit: link(
-      'https://www.icgc.cat/ca/Geoinformacio-i-mapes/Servei-de-Mapa-Base',
-      'ICGC base map',
-    ),
+    // Its base map is several sources in Andorra: EOxCloudless where there is nothing finer, whose
+    // licence is non-commercial (spec 013), and in part the Spanish photo.
+    credit: [
+      link('https://www.icgc.cat/ca/Geoinformacio-i-mapes/Servei-de-Mapa-Base', 'ICGC base map'),
+      `EOxCloudless ${link('https://cloudless.eox.at', 'https://cloudless.eox.at')} by EOX IT ` +
+        'Services GmbH (Contains modified Copernicus Sentinel data 2024), ' +
+        link('https://cloudless.eox.at/license-non-commercial', 'CC BY-NC-SA 4.0'),
+      PNOA_CREDIT,
+    ],
     area: [andorra],
   },
 ]

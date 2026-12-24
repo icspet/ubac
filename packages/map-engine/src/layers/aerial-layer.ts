@@ -4,6 +4,7 @@
  * when it is left, so that nothing is asked of the services in any other view.
  */
 import { addProtocol, type Map as MapLibreMap, removeProtocol } from 'maplibre-gl'
+import { coverageOf } from '../aerial/area'
 import { clipClient } from '../aerial/clip-worker'
 import {
   AERIAL_PROTOCOL,
@@ -11,7 +12,14 @@ import {
   createAerialLoader,
   type FetchPhoto,
 } from '../aerial/load'
-import { AERIAL_MIN_ZOOM, AERIAL_SERVICES, type AerialServiceId } from '../aerial/services'
+import {
+  AERIAL_MIN_ZOOM,
+  AERIAL_SERVICES,
+  type AerialServiceId,
+  aerialService,
+} from '../aerial/services'
+import { type RevealMap, retryFailedTiles, watchFailedTiles } from '../reveal/reveal'
+import type { TileId } from '../slope/core'
 import { SLOPE_LAYER } from './slope-layer'
 
 export const aerialSource = (id: AerialServiceId) => `ubac-aerial-${id}`
@@ -19,8 +27,11 @@ export const aerialSource = (id: AerialServiceId) => `ubac-aerial-${id}`
 /** The zoom at which the photo has faded in. */
 const FULL_ZOOM = AERIAL_MIN_ZOOM + 0.5
 
-/** The basemap's water is a dark wash: over the photo it would hide the lake it marks. */
-const HIDDEN_OVER_PHOTO = ['basemap-water', 'basemap-rivers']
+/**
+ * The basemap's water is a dark wash that would hide the lake it marks. It goes under the photo,
+ * so that it is hidden where there is photo and nowhere else.
+ */
+const UNDER_PHOTO = ['basemap-water', 'basemap-rivers']
 
 function addSource(map: MapLibreMap, id: AerialServiceId, maxzoom: number) {
   const source = aerialSource(id)
@@ -31,9 +42,6 @@ function addSource(map: MapLibreMap, id: AerialServiceId, maxzoom: number) {
     minzoom: AERIAL_MIN_ZOOM,
     maxzoom,
   })
-  // Under the slope, and under the photo of any service listed after this one.
-  const after = AERIAL_SERVICES.slice(AERIAL_SERVICES.findIndex((s) => s.id === id) + 1)
-  const before = after.map((s) => aerialSource(s.id)).find((layer) => map.getLayer(layer))
   map.addLayer(
     {
       id: source,
@@ -44,20 +52,21 @@ function addSource(map: MapLibreMap, id: AerialServiceId, maxzoom: number) {
         'raster-opacity': ['interpolate', ['linear'], ['zoom'], AERIAL_MIN_ZOOM, 0, FULL_ZOOM, 1],
       },
     },
-    before ?? SLOPE_LAYER,
+    SLOPE_LAYER,
   )
 }
 
-function removeSource(map: MapLibreMap, id: AerialServiceId) {
-  const source = aerialSource(id)
-  if (map.getLayer(source)) map.removeLayer(source)
-  if (map.getSource(source)) map.removeSource(source)
+/** MapLibre's tile manager of a source: not public API, so every part may be missing. */
+interface TileManager {
+  getVisibleCoordinates?: () => { canonical: TileId }[]
 }
 
-function showWater(map: MapLibreMap, visible: boolean) {
-  for (const layer of HIDDEN_OVER_PHOTO) {
-    map.setLayoutProperty(layer, 'visibility', visible ? 'visible' : 'none')
-  }
+/** Whether a tile with ground of the service is on the map. In doubt, it is. */
+function hasPhoto(map: MapLibreMap, id: AerialServiceId): boolean {
+  const style = map.style as unknown as { tileManagers?: Record<string, TileManager> }
+  const shown = style.tileManagers?.[aerialSource(id)]?.getVisibleCoordinates?.()
+  const { area } = aerialService(id)
+  return shown?.some(({ canonical }) => coverageOf(area, canonical) !== 'outside') ?? true
 }
 
 export function createAerialLayer(map: MapLibreMap, fetchPhoto: FetchPhoto) {
@@ -71,28 +80,35 @@ export function createAerialLayer(map: MapLibreMap, fetchPhoto: FetchPhoto) {
   addProtocol(AERIAL_PROTOCOL, async (params, abort) => ({
     data: await load(params.url, abort.signal),
   }))
+  const revealMap = map as unknown as RevealMap
+  const failedTiles = watchFailedTiles(revealMap)
+  /** The layer that was over the water, to put it back under it. */
+  let overWater: string | undefined
   const add = () => {
     for (const { id, maxzoom } of AERIAL_SERVICES) addSource(map, id, maxzoom)
-    showWater(map, false)
+    const order = map.getLayersOrder()
+    overWater = order[order.indexOf(UNDER_PHOTO.at(-1) as string) + 1]
+    const photo = aerialSource((AERIAL_SERVICES[0] as (typeof AERIAL_SERVICES)[number]).id)
+    for (const layer of UNDER_PHOTO) map.moveLayer(layer, photo)
   }
   if (map.getLayer(SLOPE_LAYER)) add()
   else map.once('style.load', add)
 
   return {
-    /** Asks a service again for the tiles in view, after a failure. */
-    retry(id: AerialServiceId) {
-      const service = AERIAL_SERVICES.find((s) => s.id === id)
-      if (!service || !map.getSource(aerialSource(id))) return
-      // MapLibre keeps a failed tile: only a new source reads it again.
-      removeSource(map, id)
-      addSource(map, id, service.maxzoom)
-    },
+    /** A tile of the service in view failed and is still blank. */
+    failed: (id: AerialServiceId) => failedTiles(aerialSource(id)).length > 0,
+    hasPhoto: (id: AerialServiceId) => hasPhoto(map, id),
+    /** Asks a service again for the tiles that failed, leaving the others as they are. */
+    retry: (id: AerialServiceId) => retryFailedTiles(revealMap, aerialSource(id)),
     destroy() {
       map.off('style.load', add)
       // A map that has been removed has no style left to take them from.
-      if (map.style && map.getLayer(SLOPE_LAYER)) {
-        for (const { id } of AERIAL_SERVICES) removeSource(map, id)
-        showWater(map, true)
+      if (map.style && map.getSource(aerialSource('pnoa'))) {
+        for (const layer of UNDER_PHOTO) map.moveLayer(layer, overWater)
+        for (const { id } of AERIAL_SERVICES) {
+          map.removeLayer(aerialSource(id))
+          map.removeSource(aerialSource(id))
+        }
       }
       removeProtocol(AERIAL_PROTOCOL)
       worker.stop()

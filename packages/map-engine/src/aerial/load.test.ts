@@ -35,9 +35,11 @@ describe('a photo tile', () => {
     expect(cut).toHaveBeenCalledOnce()
   })
 
-  it('is empty where the service has none (404)', async () => {
+  // MapLibre enlarges the parent tile for an error that says 404, and reports no error.
+  it('says 404 where the service has no tile inside its area', async () => {
     const { load } = loader(() => new Response('no', { status: 404 }))
-    expect((await load(ANETO, signal())) as ArrayBuffer).toHaveProperty('byteLength', 0)
+    await expect(load(ANETO, signal())).rejects.toMatchObject({ status: 404 })
+    await expect(load(BORDER, signal())).rejects.toMatchObject({ status: 404 })
   })
 
   it('fails with the address and the status on a server error', async () => {

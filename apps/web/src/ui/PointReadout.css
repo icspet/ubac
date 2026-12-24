@@ -111,8 +111,7 @@
   white-space: nowrap;
 }
 
-.readout__copy,
-.forecast__retry {
+.readout__copy {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -131,8 +130,7 @@
 }
 
 .readout__close,
-.readout__copy,
-.forecast__retry {
+.readout__copy {
   color: var(--ubac-grafit-300);
   transition:
     background-color var(--ubac-time-state) var(--ubac-ease),
@@ -141,15 +139,13 @@
 }
 
 .readout__close:hover,
-.readout__copy:hover,
-.forecast__retry:hover {
+.readout__copy:hover {
   background: var(--ubac-grafit-700);
   color: var(--ubac-neu);
 }
 
 .readout__close:focus-visible,
-.readout__copy:focus-visible,
-.forecast__retry:focus-visible {
+.readout__copy:focus-visible {
   outline: var(--ubac-focus-ring);
   outline-offset: var(--ubac-focus-offset);
 }
@@ -224,8 +220,7 @@
   }
 
   .readout__close,
-  .readout__copy,
-  .forecast__retry {
+  .readout__copy {
     transition: none;
   }
 }

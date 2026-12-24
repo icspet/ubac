@@ -18,6 +18,9 @@ export interface JobPort<Out, In> {
   terminate?: () => void
 }
 
+/** Frees at once what holds memory until it is closed, as an ImageBitmap. */
+const discard = (data: unknown) => (data as { close?: () => void }).close?.()
+
 interface Waiting<Result> {
   resolve: (data: Result) => void
   reject: (error: unknown) => void
@@ -46,7 +49,10 @@ export function workerJobs<Job extends object, Result extends Transferable = Arr
     const port = createWorker()
     port.onmessage = ({ data: reply }) => {
       const request = waiting.get(reply.id)
-      if (!request) return
+      if (!request) {
+        if ('data' in reply) discard(reply.data)
+        return
+      }
       waiting.delete(reply.id)
       if ('error' in reply) request.reject(new Error(`${cannot}: ${reply.error}`))
       else request.resolve(reply.data)
@@ -97,7 +103,9 @@ export function serveJobs<Job extends object, Result extends Transferable = Arra
     live.add(id)
     try {
       const data = await work(job, () => !live.has(id))
-      if (data && live.has(id)) port.postMessage({ id, data }, { transfer: [data] })
+      if (!data) return
+      if (live.has(id)) port.postMessage({ id, data }, { transfer: [data] })
+      else discard(data)
     } catch (error) {
       if (live.has(id)) {
         port.postMessage({ id, error: error instanceof Error ? error.message : String(error) })

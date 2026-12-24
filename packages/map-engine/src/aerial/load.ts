@@ -32,9 +32,12 @@ export function createAerialLoader({ fetchPhoto, cut }: { fetchPhoto: FetchPhoto
     if (coverage === 'outside') return nothing()
     const from = service.url(tile)
     const response = await fetchPhoto(from, signal)
-    // The service has no tile there: the relief shows.
-    if (response.status === 404) return nothing()
-    if (!response.ok) throw new Error(`Cannot load ${from}: HTTP ${response.status}`)
+    // With the status, MapLibre enlarges the tile above for a 404 and reports no failure.
+    if (!response.ok) {
+      throw Object.assign(new Error(`Cannot load ${from}: HTTP ${response.status}`), {
+        status: response.status,
+      })
+    }
     const image = await response.arrayBuffer()
     if (coverage === 'inside') return image
     return cut(image, tileRings(service.area, tile, AERIAL_TILE_SIZE), signal)

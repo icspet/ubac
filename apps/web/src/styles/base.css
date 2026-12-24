@@ -85,6 +85,42 @@ summary:active,
   background: transparent;
 }
 
+/* "Try again" after something failed to load. */
+.retry-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: var(--ubac-touch);
+  height: var(--ubac-touch);
+  padding: 0 10px;
+  border-radius: var(--ubac-radius-chip);
+  corner-shape: var(--ubac-corner);
+  color: var(--ubac-grafit-300);
+  font: var(--ubac-type-control);
+  cursor: pointer;
+  transition:
+    background-color var(--ubac-time-state) var(--ubac-ease),
+    color var(--ubac-time-state) var(--ubac-ease),
+    var(--ubac-press);
+}
+
+.retry-button:hover {
+  background: var(--ubac-grafit-700);
+  color: var(--ubac-neu);
+}
+
+.retry-button:focus-visible {
+  outline: var(--ubac-focus-ring);
+  outline-offset: var(--ubac-focus-offset);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .retry-button {
+    transition: none;
+  }
+}
+
 /* A square button that holds an icon alone. Its colour and its place are its component's. */
 .icon-button {
   display: grid;

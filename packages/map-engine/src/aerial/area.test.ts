@@ -35,6 +35,20 @@ describe('which service has a place', () => {
     expect(seen(2.038, 42.505)).toEqual(['ign'])
   })
 
+  // About 1 km round the town: the nearest Spanish ground is 4 km off.
+  it('does not give Spain the border of Andorra and France', () => {
+    const view: [number, number][] = [
+      [1.7276, 42.5374],
+      [1.7396, 42.5374],
+      [1.7396, 42.5474],
+      [1.7276, 42.5474],
+    ]
+    expect(servicesIn(view).map((s) => s.id)).toEqual(['ign', 'icgc'])
+    for (const z of [13, 14, 15]) expect(at('pnoa', 1.7336, 42.5424, z)).toBe('outside')
+    // La Seu d'Urgell.
+    expect(seen(1.457, 42.358)).toEqual(['pnoa'])
+  })
+
   it('has no photo beyond the Pyrenees', () => {
     for (const [lng, lat] of [
       [6.87, 45.88],
@@ -95,9 +109,21 @@ describe('the services', () => {
     )
   })
 
-  it('claims no licence for the ICGC imagery of Andorra', () => {
-    expect(aerialService('icgc').credit).not.toMatch(/CC.?BY/i)
-    expect(aerialService('pnoa').credit).toContain('CC BY 4.0 scne.es')
-    expect(aerialService('ign').credit).toContain('Licence Ouverte 2.0')
+  it('credits each source of what is seen in Andorra, in the words its licence asks', () => {
+    const credit = aerialService('icgc').credit.join(', ')
+    const words = credit.replace(/<[^>]+>/g, '')
+    expect(words).toContain(
+      'EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH ' +
+        '(Contains modified Copernicus Sentinel data 2024)',
+    )
+    expect(credit).toContain('href="https://cloudless.eox.at/license-non-commercial"')
+    expect(words).toContain('CC BY-NC-SA 4.0')
+    expect(words).toContain('ICGC base map')
+    // Part of Andorra is the Spanish photo, served by the ICGC.
+    expect(aerialService('icgc').credit).toEqual(
+      expect.arrayContaining([...aerialService('pnoa').credit]),
+    )
+    expect(aerialService('pnoa').credit.join()).toContain('CC BY 4.0 scne.es')
+    expect(aerialService('ign').credit.join()).toContain('Licence Ouverte 2.0')
   })
 })

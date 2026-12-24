@@ -63,7 +63,7 @@ export function PointForecast({ map, point, elevation, onFocusLost }: Props) {
       {forecast.status === 'failed' && (
         <button
           type="button"
-          className="forecast__retry"
+          className="retry-button"
           onClick={() => {
             onFocusLost()
             retry()
