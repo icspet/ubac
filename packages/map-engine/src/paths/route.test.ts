@@ -1,0 +1,91 @@
+import { describe, expect, it } from 'vitest'
+import { buildNetwork, type Line } from './network'
+import { findPath, MAX_STRAIGHT_M, SNAP_M } from './route'
+
+const network = (...lines: Line[]) => buildNetwork(lines)
+/** A path along the x axis with a corner up at 100. */
+const corner: Line = [
+  [0, 0],
+  [100, 0],
+  [100, 100],
+]
+
+describe('findPath', () => {
+  it('goes from the tapped point to the path, along it and to the second point', () => {
+    expect(findPath(network(corner), [10, 5], [95, 90])).toEqual({
+      ok: true,
+      points: [
+        [10, 5],
+        [10, 0],
+        [100, 0],
+        [100, 90],
+        [95, 90],
+      ],
+      pathM: 180,
+    })
+  })
+
+  it('follows one stretch between two points on it, either way', () => {
+    const there = findPath(network(corner), [20, 0], [70, 0])
+    expect(there).toMatchObject({ ok: true, pathM: 50 })
+    expect(findPath(network(corner), [70, 0], [20, 0])).toMatchObject({ ok: true, pathM: 50 })
+  })
+
+  it('takes the shortest of two ways', () => {
+    const ways = network(
+      [
+        [0, 0],
+        [0, 100],
+        [100, 100],
+        [100, 0],
+      ],
+      [
+        [0, 0],
+        [50, -20],
+        [100, 0],
+      ],
+    )
+    const found = findPath(ways, [0, 0], [100, 0])
+    expect(found.ok && found.points).toContainEqual([50, -20])
+  })
+
+  it('says there is no path near either point', () => {
+    const no = { ok: false, reason: 'no-path' }
+    expect(findPath(network(corner), [10, SNAP_M + 1], [90, 0])).toEqual(no)
+    expect(findPath(network(corner), [10, 0], [50, 50])).toEqual(no)
+    expect(findPath(network(), [0, 0], [1, 1])).toEqual(no)
+  })
+
+  it('says two paths that do not touch are not connected', () => {
+    const apart = network(corner, [
+      [0, 60],
+      [60, 60],
+    ])
+    expect(findPath(apart, [10, 0], [10, 60])).toEqual({ ok: false, reason: 'not-connected' })
+  })
+
+  it('says the points are too far apart', () => {
+    const long = network([
+      [0, 0],
+      [MAX_STRAIGHT_M + 100, 0],
+    ])
+    expect(findPath(long, [0, 0], [MAX_STRAIGHT_M + 1, 0])).toEqual({
+      ok: false,
+      reason: 'too-far',
+    })
+  })
+
+  it('says a way over four times the straight distance is too long a detour', () => {
+    const horseshoe = network([
+      [0, 0],
+      [500, 0],
+      [500, 100],
+      [0, 100],
+    ])
+    expect(findPath(horseshoe, [0, 0], [0, 100])).toEqual({
+      ok: false,
+      reason: 'detour',
+      pathM: 1100,
+    })
+  })
+})
