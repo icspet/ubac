@@ -1,7 +1,9 @@
 import { fileURLToPath } from 'node:url'
 import { slopeClass } from '@ubac/map-engine/slope'
 import { committedFixtureClasses } from '../../../packages/slope-build/src/fixture'
+import { mockBulletin } from './bulletin-mock'
 import { isMissingLabelArchive, realErrors } from './known-errors'
+import { pickView } from './map-views'
 import { expect, type Locator, type Page, test } from './test'
 
 test.use({ map: 'real' })
@@ -277,6 +279,14 @@ test.describe('point readout matches the class tile', () => {
       const painted = classes[py * 512 + px]
       expect(classIndex(degrees), `${label}: card says ${degrees}°`).toBe(painted)
 
+      // Spec 010, FR-009: the swatch is that class, and below 30° there is none.
+      const swatch = card(page).locator('.legend__swatch')
+      const cls = slopeClass(degrees)
+      await expect(swatch, label).toHaveCount(cls === null ? 0 : 1)
+      if (cls !== null) {
+        await expect(swatch).toHaveAttribute('style', new RegExp(`--ubac-risc-${cls}\\)`))
+      }
+
       // SC-009 d: zoomed out, the map paints the steepest class of the pixels under each
       // pixel, so it is never lower than the card's.
       for (let z = 12; z >= 8; z--) {
@@ -291,4 +301,212 @@ test.describe('point readout matches the class tile', () => {
       }
     }
   })
+})
+
+// Spec 010, user story 4: the point in the link, its class colour and its coordinates.
+test.describe('a marked point', { tag: '@light-map' }, () => {
+  const AT = '42.63140, 0.65630'
+  const POINT = 'point=42.63140,0.65630'
+  const HASH = '#12/42.6314/0.6563'
+
+  const query = (page: Page) => new URL(page.url()).search
+  const coords = (page: Page) => card(page).locator('.readout__coords output')
+  const copy = (page: Page) => card(page).getByRole('button', { name: /Cop/ })
+  const close = (page: Page) => page.getByRole('button', { name: 'Close point readout' })
+
+  async function open(page: Page, url: string) {
+    await page.goto(url)
+    await page.locator('[data-map-ready]').waitFor({ timeout: 60_000 })
+  }
+
+  const idle = (page: Page) =>
+    page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          window.__ubacMap?.once('idle', () => resolve())
+          window.__ubacMap?.triggerRepaint()
+        }),
+    )
+
+  /** Where the point is drawn on the screen. */
+  async function drawn(page: Page, lng = 0.6563, lat = 42.6314) {
+    const box = await page.locator('.map').boundingBox()
+    if (!box) throw new Error('map has no box')
+    const p = await page.evaluate((c) => window.__ubacMap?.project(c), [lng, lat] as [
+      number,
+      number,
+    ])
+    if (!p) throw new Error('map is not exposed')
+    return { x: box.x + p.x, y: box.y + p.y }
+  }
+
+  test('a tap writes it in the address, and closing takes it away', async ({ page }, info) => {
+    await open(page, `/${HASH}`)
+    await idle(page)
+    if (info.project.name === 'desktop') {
+      const at = await mapCentre(page)
+      await page.mouse.move(at.x, at.y)
+      await page.mouse.move(at.x + 3, at.y + 3)
+      await expect(card(page)).toBeVisible()
+      // A preview is not a marked point, and has no coordinates to copy.
+      await expect(coords(page)).toHaveCount(0)
+      expect(query(page)).not.toContain('point=')
+    }
+    await tap(page, await mapCentre(page))
+    await expect(coords(page)).toHaveText(/^42\.63\d{3}, 0\.65\d{3}$/)
+    const shown = await coords(page).innerText()
+    await expect.poll(() => query(page)).toContain(`point=${shown.replace(' ', '')}`)
+    const stored = await page.evaluate(() => JSON.stringify({ ...localStorage }))
+    expect(stored).not.toContain(shown.split(',')[0])
+    await close(page).click()
+    await expect.poll(() => query(page)).not.toContain('point=')
+  })
+
+  test('a link opens its point pinned, exact and without taking the focus', async ({ page }) => {
+    await open(page, `/?${POINT}${HASH}`)
+    await expect(coords(page)).toHaveText(AT)
+    await expect(close(page)).toBeVisible()
+    await idle(page)
+    await expect(coords(page)).toHaveText(AT)
+    expect(query(page)).toContain(POINT)
+    expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true)
+    await expect(page.locator('[data-readout-status]')).toHaveText(/^Elevation \d+ m\./)
+  })
+
+  test('a bad point is ignored with no error', async ({ page }) => {
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    for (const bad of ['aneto', '91,0', '']) {
+      await open(page, `/?point=${bad}${HASH}`)
+      await idle(page)
+      await expect(card(page)).toHaveCount(0)
+      await expect.poll(() => query(page)).toBe('?view=relief')
+    }
+    expect(errors).toEqual([])
+  })
+
+  test('the avalanche view shows no card and keeps no point', async ({ page }) => {
+    await mockBulletin(page)
+    await open(page, `/?view=avalanche&${POINT}${HASH}`)
+    await expect.poll(() => query(page)).toBe('?view=avalanche')
+    await expect(card(page)).toHaveCount(0)
+    // Nor does it come back with another view.
+    await pickView(page, 'Relief')
+    await idle(page)
+    await expect(card(page)).toHaveCount(0)
+    expect(query(page)).toBe('?view=relief')
+  })
+
+  test('drawing takes the point out of the address', async ({ page }) => {
+    await open(page, `/?${POINT}${HASH}`)
+    await expect(card(page)).toBeVisible()
+    await page.getByRole('button', { name: 'Draw', exact: true }).click()
+    await expect(card(page)).toHaveCount(0)
+    await expect.poll(() => query(page)).not.toContain('point=')
+  })
+
+  test('the filter link carries the point', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+    await open(page, `/?view=filter&slope=30-45&${POINT}${HASH}`)
+    await expect(card(page)).toBeVisible()
+    const edit = page.getByRole('button', { name: /^Edit filter/ })
+    if (await edit.isVisible()) await edit.click()
+    await page.getByRole('button', { name: 'Copy link' }).click()
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
+      `?view=filter&slope=30-45&${POINT}#`,
+    )
+  })
+
+  test('copies the coordinates and says so without moving anything', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+    await open(page, `/?${POINT}${HASH}`)
+    await expect(coords(page)).toHaveText(AT)
+    await idle(page)
+    await expect(copy(page)).toHaveAccessibleName('Copy coordinates')
+    const boxes = async () => {
+      const found = []
+      for (const part of [card(page), coords(page), copy(page), close(page)]) {
+        found.push(await part.boundingBox())
+      }
+      return found
+    }
+    // The card scales in: wait for it to rest.
+    await card(page).evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
+    const before = await boxes()
+    await copy(page).click()
+    await expect(copy(page)).toHaveAccessibleName('Copied')
+    await expect(card(page).getByRole('status')).toHaveText('Coordinates copied')
+    expect(await boxes()).toEqual(before)
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(AT)
+    await expect(copy(page)).toHaveAccessibleName('Copy coordinates')
+  })
+
+  test('shows the coordinates to copy by hand when the clipboard refuses', async ({ page }) => {
+    await page.addInitScript(() => {
+      navigator.clipboard.writeText = () => Promise.reject(new DOMException('denied'))
+    })
+    await open(page, `/?${POINT}${HASH}`)
+    const asked = new Promise<string>((resolve) => {
+      page.once('dialog', (dialog) => {
+        resolve(dialog.defaultValue())
+        void dialog.dismiss()
+      })
+    })
+    await copy(page).click()
+    expect(await asked).toBe(AT)
+    await expect(copy(page)).toHaveAccessibleName('Copy coordinates')
+  })
+
+  test('with no data the coordinates are there, and no swatch', async ({ page }) => {
+    await open(page, '/?point=3.00000,-150.00000#8/3/-150')
+    await expect(card(page)).toContainText('No data')
+    await expect(coords(page)).toHaveText('3.00000, -150.00000')
+    await expect(card(page).locator('.legend__swatch')).toHaveCount(0)
+    await expect(copy(page)).toBeVisible()
+  })
+
+  for (const size of [
+    { width: 1440, height: 900 },
+    { width: 390, height: 844 },
+    { width: 320, height: 568 },
+    { width: 844, height: 390 },
+  ]) {
+    test(`a link with no place opens with the point and its card in sight at ${size.width}x${size.height}`, async ({
+      page,
+      isMobile,
+    }) => {
+      test.skip(isMobile !== size.width < 900, 'one project per size')
+      await page.setViewportSize(size)
+      await open(page, `/?view=slope&${POINT}`)
+      await expect(coords(page)).toHaveText(AT)
+      await idle(page)
+      await card(page).evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
+      const zoom = await page.evaluate(() => window.__ubacMap?.getZoom())
+      expect(zoom).toBeCloseTo(12, 1)
+      const at = await drawn(page)
+      // Nothing lies over the point.
+      expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.tagName, at)).toBe(
+        'CANVAS',
+      )
+      await expectCardClearOf(card(page), at)
+      const box = await card(page).boundingBox()
+      if (!box) throw new Error('card has no box')
+      expect(box.x).toBeGreaterThanOrEqual(0)
+      expect(box.x + box.width).toBeLessThanOrEqual(size.width)
+      expect(box.y).toBeGreaterThanOrEqual(0)
+      expect(box.y + box.height).toBeLessThanOrEqual(size.height)
+      for (const button of [copy(page), close(page)]) {
+        const b = await button.boundingBox()
+        if (!b) throw new Error('no button')
+        expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(48)
+        // And nothing lies over the button.
+        const free = await button.evaluate((el) => {
+          const r = el.getBoundingClientRect()
+          return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+        })
+        expect(free).toBe(true)
+      }
+      await page.screenshot({ path: test.info().outputPath(`link-${size.width}.png`) })
+    })
+  }
 })

@@ -107,7 +107,7 @@ Un snowboarder mira la sortida d'una vall, tria la vista «Filter», prem «Flat
   - **Desat**: el filtre es guarda al dispositiu amb les mateixes paraules. Qualsevol altra cosa vol dir 30–45°.
   - **Escriure**: sense entrades noves a l'historial, conservant els paràmetres que no són nostres. En anar enrere o endavant es torna a escriure, perquè digui el que es pinta. Si el filtre està apartat (spec 008), l'adreça guarda la vista triada. L'enllaç no porta mai la línia, cap GPX ni la posició de l'usuari.
   - **Copiar**: el panell té «Copy link», que confirma amb «Link copied» fins que el filtre canvia. L'enllaç copiat només porta els nostres paràmetres i el hash del mapa. Si el porta-retalls es nega, l'enllaç surt en un quadre per copiar-lo a mà.
-  - #155 hi pot afegir paràmetres nous; els que no coneix aquesta versió es conserven.
+  - #155 hi afegeix `point=lat,lng`, el punt fixat (spec 010, FR-008), també a l'enllaç copiat. Els paràmetres que no coneix aquesta versió es conserven.
 - **FR-007**: La lectura del punt MUST afegir-hi l'orientació, en lletres i en graus.
 - **FR-008**: «Encara carrega», «no hi ha dades», «ha fallat» i «res no compleix el filtre» MUST ser quatre estats diferents a la pantalla.
 
