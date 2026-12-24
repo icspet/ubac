@@ -2,7 +2,7 @@
 
 ## Estat
 
-Acceptat per l'Alex, 2026-12-24 (#176). La prova amb dos dies reals encara la pot fer canviar: vegeu «Què hem de comprovar abans del pla».
+Aparcat, 2026-12-24. L'Alex l'havia acceptat el mateix dia, i la prova amb dades reals no ha passat el límit del 25 % sense dades: als Pirineus, 7 dies de 10 de l'hivern passat; als Alps, 2 de 5 ([mesures](https://github.com/icspet/ubac/issues/176#issuecomment-8028101257)). A més, en ple hivern gairebé tot el que es veu per sobre de 2.000 m té neu. El primer bloc és ara la previsió al punt (ADR-0006). La capa pot tornar per ensenyar on comença la neu a la tardor i a la primavera.
 
 ## Context
 
