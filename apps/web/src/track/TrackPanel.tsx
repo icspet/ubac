@@ -165,14 +165,22 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn, filtered }: Pr
   }, [map, shape, isDrawn, track.dashes])
 
   const toggle = () => setOpen((was) => !was)
-  // The panel changed height: the line is framed in what is left, and the charts come into view.
+  // The panel changed height: the line is framed in what is left.
   const toggled = useRef(open)
+  const unseen = useRef(false)
   useEffect(() => {
     if (toggled.current === open) return
     toggled.current = open
+    unseen.current = open
     reframe.current()
-    if (open) charts.current?.scrollIntoView({ block: 'nearest' })
   }, [open])
+  // The charts just opened come into view, once: they are empty until the terrain is read.
+  const charted = profile.broken || (profile.profile?.columns.length ?? 0) > 0
+  useEffect(() => {
+    if (!open || !charted || !unseen.current) return
+    unseen.current = false
+    charts.current?.scrollIntoView({ block: 'nearest' })
+  }, [open, charted])
 
   const measured = !drawn || drawn.points > 1
   const title = drawn ? 'Drawn line' : (track.name ?? 'Unnamed line')

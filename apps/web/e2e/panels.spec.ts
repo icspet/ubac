@@ -55,6 +55,19 @@ async function openLine(page: Page) {
   })
 }
 
+/** Terrain asked for from now on waits until the returned function is called. */
+async function holdTerrain(page: Page) {
+  let release = () => {}
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route(/mapterhorn/, async (route) => {
+    await held
+    await route.fallback()
+  })
+  return release
+}
+
 /** Where every visible button is, once the page holds still. */
 async function boxes(page: Page) {
   const read = () =>
@@ -264,6 +277,52 @@ test.describe('details behind an "i"', () => {
       // A strip of map between them, for the mark on the line.
       expect(legend.y - (panel.y + panel.height)).toBeGreaterThan(32)
     }
+  })
+
+  test('390x844: charts opened before the terrain is read come into view with it', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'phone layout')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await mockSlopedDem(page)
+    await open(page, '/')
+    const release = await holdTerrain(page)
+    await page.locator('input[type=file]').setInputFiles(gpx())
+    await line(page).getByRole('button', { name: 'Charts and trim' }).click()
+    await expect(line(page).locator('.profile')).toBeAttached()
+    await expect(line(page).locator('.chart__plot--elevation')).toHaveCount(0)
+    release()
+    for (const part of ['.chart__plot--elevation', '.chart__plot--slope', '.chart__axis']) {
+      await expect(line(page).locator(part)).toBeInViewport({ ratio: 1 })
+    }
+  })
+
+  test('390x844: so do the charts of a drawn line', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'phone layout')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await mockSlopedDem(page)
+    await open(page)
+    await page.getByRole('button', { name: 'Draw', exact: true }).click()
+    const drawn = page.getByRole('region', { name: 'Drawn line' })
+    await expect(drawn).toBeVisible()
+    // A tap on a map still loading is lost.
+    await page.waitForFunction(
+      () => window.__ubacMap?.areTilesLoaded() && !window.__ubacMap.isMoving(),
+    )
+    const release = await holdTerrain(page)
+    for (const [i, x] of [60, 320].entries()) {
+      await page.touchscreen.tap(x, 480)
+      await expect(page.locator('.draw-point')).toHaveCount(i + 1)
+    }
+    await drawn.getByRole('button', { name: 'Charts', exact: true }).click()
+    await expect(drawn.locator('.chart__plot--elevation')).toHaveCount(0)
+    release()
+    await expect(drawn.locator('.chart__plot--elevation')).toBeInViewport({ ratio: 1 })
+    // On this panel that chart can fit without scrolling: the scroll itself is what tells.
+    await expect
+      .poll(() => drawn.locator('.track-panel__body').evaluate((body) => body.scrollTop))
+      .toBeGreaterThan(0)
   })
 
   test('Escape in the search leaves the "i" and the focus alone', async ({ page }) => {
