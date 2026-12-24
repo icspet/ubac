@@ -395,7 +395,8 @@ test.describe('a marked point', { tag: '@light-map' }, () => {
       },
       { lng, lat: 42.6314 },
     )
-    const figures = card(page).locator('dd')
+    // Only the terrain figures: the forecast's hour and the danger can change between the two.
+    const figures = card(page).locator('.readout__row dd')
     await expect(figures.first()).toBeVisible()
     const tapped = await figures.allInnerTexts()
     await expect.poll(() => query(page)).toContain('point=')
