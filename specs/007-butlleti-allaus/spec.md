@@ -48,13 +48,13 @@ Toca la zona i llegeix el perill per altitud, els problemes, les orientacions i 
 
 ## Requirements _(mandatory)_
 
-- **FR-001**: Els graus, els problemes i les orientacions MUST ser els que publica el servei, sense interpretar-los ni barrejar-los amb el pendent.
+- **FR-001**: Els graus, els problemes i les orientacions MUST ser els que publica el servei. L'app MAY triar quines files publicades corresponen a l'alçada i l'orientació d'un punt (spec 014, aprovat per l'Alex el 2026-12-24), i MUST NOT calcular cap grau propi ni fer servir els graus de pendent per pujar-lo o baixar-lo.
 - **FR-002**: Cada zona MUST pintar-se amb el perill més alt del dia. La llegenda MUST dir «Highest danger of the day in each region. It can change with elevation and aspect.»
 - **FR-003**: El color MUST anar sempre amb el número, i la llegenda i la fitxa MUST dir la paraula oficial. Els colors oficials van als tokens i només els fa servir aquesta vista.
 - **FR-004**: «No bulletin», «Loading», «Expired» i error MUST ser estats diferents.
 - **FR-005**: El servei, la validesa i l'enllaç al butlletí oficial MUST ser visibles a la fitxa, i el dia a la llegenda.
 - **FR-006**: Cap text MUST dir ni suggerir que una zona o una pala és segura, tampoc amb perill 1 (constitució I). La llegenda diu «Danger 1 is not zero danger.»
-- **FR-007**: La vista MUST ser una entrada del selector de la spec 006. Amb una altra vista activa no es demana cap butlletí.
+- **FR-007**: La vista MUST ser una entrada del selector de la spec 006. Amb una altra vista activa no es demana cap butlletí, tret del de la zona d'un punt fixat (spec 014).
 - **FR-008**: El crèdit MUST nomenar `avalanche.report` i el servei de cada zona.
 - **FR-009**: Els butlletins MUST demanar-se directament a la font pública. Cap dada de l'usuari s'hi envia.
 - **FR-010**: Abans de publicar l'app, cal el permís o la llicència de cada font (#221). Fins aleshores és per a proves privades.
