@@ -29,6 +29,11 @@ describe('track layers', () => {
     ])
   })
 
+  it('goes over the figures of the contour lines while they are on', () => {
+    const ids = ['slope', 'ubac-contour-line', 'basemap-water', 'ubac-contour-label', 'name']
+    expect(trackBeforeId(ids)).toBe('name')
+  })
+
   it('draws a dark casing under a blue line, from the tokens', () => {
     const [casing, line] = trackLayers()
     expect(casing?.paint).toMatchObject({ 'line-color': grafit[950] })

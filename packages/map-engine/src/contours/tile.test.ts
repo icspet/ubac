@@ -92,20 +92,25 @@ describe('contourTile', () => {
       const at = plane(0.7, 1.9, x * scale, y * scale)
       const left = read(contourTile({ z, x, y }, at))
       const right = read(contourTile({ z, x: x + 1, y }, at))
+      /** Where each line crosses a vertical border of its tile. */
       const crossing = (lines: ReturnType<typeof read>, edge: number) =>
         lines
-          .flatMap(({ ele, points }) => {
-            const found = points.slice(1).flatMap(([bx, by], i) => {
+          .flatMap(({ ele, points }) =>
+            points.slice(1).flatMap(([bx, by], i) => {
               const [ax, ay] = points[i] as [number, number]
               if ((ax - edge) * (bx - edge) > 0 || ax === bx) return []
-              return [ay + ((by - ay) * (edge - ax)) / (bx - ax)]
-            })
-            return found.slice(0, 1).map((at) => [ele, Math.round(at / 4)])
-          })
-          .filter(([, at]) => (at as number) > 0 && (at as number) < 1024)
-          .sort()
-      expect(crossing(left, 4096).length).toBeGreaterThan(2)
-      expect(crossing(left, 4096)).toEqual(crossing(right, 0))
+              const at = ay + ((by - ay) * (edge - ax)) / (bx - ax)
+              return at > 0 && at < 4096 ? [[ele as number, at] as const] : []
+            }),
+          )
+          .sort(([a], [b]) => a - b)
+      const [here, there] = [crossing(left, 4096), crossing(right, 0)]
+      expect(here.length).toBeGreaterThan(2)
+      expect(here.map(([ele]) => ele)).toEqual(there.map(([ele]) => ele))
+      // Within the rounding to whole tile units, a quarter of a screen pixel.
+      for (const [i, [, at]] of here.entries()) {
+        expect(Math.abs(at - (there[i]?.[1] ?? 0))).toBeLessThan(2)
+      }
     }
   })
 

@@ -1,5 +1,6 @@
+import { writePmtiles } from '../../../packages/slope-build/src/pmtiles-writer'
 import { pickView, viewList, viewPicker } from './map-views'
-import { mockDem, mockMapterhorn } from './mapterhorn-mock'
+import { mockMapterhorn, serveRanges } from './mapterhorn-mock'
 import { at, mockSlopedDem } from './sloped-dem'
 import { expect, type Page, test } from './test'
 
@@ -40,6 +41,10 @@ test('is a switch under the views, off at first, that moves nothing and is kept'
     page
       .locator('.view-picker__option')
       .evaluateAll((all) => all.map((el) => JSON.stringify(el.getBoundingClientRect())))
+  // Once the list has finished growing in.
+  await page
+    .locator('#view-picker-list')
+    .evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)))
   const before = await boxes()
   expect((await contours(page).boundingBox())?.height).toBeGreaterThan(47.99)
 
@@ -51,11 +56,11 @@ test('is a switch under the views, off at first, that moves nothing and is kept'
   await expect(contours(page)).toBeVisible()
   expect(await boxes()).toEqual(before)
   await expect(viewPicker(page)).toHaveAccessibleName('Map view: Relief')
-  await expect.poll(() => layers(page)).toHaveLength(3)
+  await expect.poll(() => layers(page)).toHaveLength(2)
 
   await page.reload()
   await page.locator('[data-map-ready]').waitFor()
-  await expect.poll(() => layers(page)).toHaveLength(3)
+  await expect.poll(() => layers(page)).toHaveLength(2)
   expect(page.url()).not.toContain('contour')
   await pickView(page, 'Slope')
   await viewPicker(page).click()
@@ -86,8 +91,13 @@ test('leaves the list whole on small screens', async ({ page, isMobile }) => {
 test('draws the lines of the elevation data, under the names', { tag: '@real-map' }, async ({
   page,
 }) => {
-  // One tile of invented relief at z13 and nothing around it.
-  await mockDem(page)
+  // One tile of invented relief at z13 and nothing around it: the planet has another place only.
+  const elsewhere = writePmtiles([{ z: 12, x: 0, y: 0, data: new Uint8Array(1) }], {
+    metadata: { name: 'Elsewhere' },
+  })
+  await page.route('https://download.mapterhorn.com/planet.pmtiles', (route) =>
+    serveRanges(route, elsewhere),
+  )
   await mockSlopedDem(page)
   const [lng, lat] = at(256)
   await open(page, `#14.5/${lat}/${lng}`)
@@ -106,25 +116,58 @@ test('draws the lines of the elevation data, under the names', { tag: '@real-map
     expect(ele).toBeGreaterThan(0)
   }
   // No data south of the tile: no line there.
-  const south = await page.evaluate(
-    ([lng, lat]) => {
-      const map = window.__ubacMap
-      if (!map) return -1
-      const top = map.project([lng as number, lat as number]).y + 8
-      const { width, height } = map.getCanvas().getBoundingClientRect()
-      return map.queryRenderedFeatures(
-        [
-          [0, top],
-          [width, height],
-        ],
-        { layers: ['ubac-contour-line'] },
-      ).length
-    },
-    at(512),
-  )
+  const south = await page.evaluate(([lng, lat]) => {
+    const map = window.__ubacMap
+    if (!map) return -1
+    const top = map.project([lng as number, lat as number]).y + 8
+    const { width, height } = map.getCanvas().getBoundingClientRect()
+    return map.queryRenderedFeatures(
+      [
+        [0, top],
+        [width, height],
+      ],
+      { layers: ['ubac-contour-line'] },
+    ).length
+  }, at(512))
   expect(south).toBe(0)
   const order = await page.evaluate(() => window.__ubacMap?.getLayersOrder() ?? [])
-  const firstName = order.findIndex((id) => id.startsWith('mountain-') || id.includes('place'))
+  const firstName = order.findIndex((id) => /^mountain-(valley|range|peak)/.test(id))
   expect(order.indexOf('ubac-contour-label')).toBeLessThan(firstName)
   expect(order.indexOf('ubac-contour-line')).toBeGreaterThan(order.indexOf('slope'))
+})
+
+test('stays under the line the user draws, whichever comes first', async ({ page }) => {
+  await open(page, '#13/42.63/0.65')
+  const toggle = async () => {
+    await viewPicker(page).click()
+    await contours(page).click()
+    await page.keyboard.press('Escape')
+  }
+  const over = () =>
+    page.evaluate(() => {
+      const order = window.__ubacMap?.getLayersOrder() ?? []
+      const at = (id: string) => order.indexOf(id)
+      return at('ubac-track-casing') > at('ubac-contour-label') && at('ubac-contour-label') >= 0
+    })
+  await page.getByRole('button', { name: 'Draw', exact: true }).click()
+  const { width, height } = page.viewportSize() ?? { width: 0, height: 0 }
+  await page.mouse.click(width * 0.4, height * 0.45)
+  await page.mouse.click(width * 0.6, height * 0.5)
+  await expect
+    .poll(() => page.evaluate(() => Boolean(window.__ubacMap?.getLayer('ubac-track-line'))))
+    .toBe(true)
+  // The line first, then the contours.
+  await toggle()
+  await expect.poll(over).toBe(true)
+  await toggle()
+  await expect.poll(() => layers(page)).toEqual([])
+  // The contours first, then a new line.
+  await page.reload()
+  await page.locator('[data-map-ready]').waitFor()
+  await toggle()
+  await expect.poll(() => layers(page)).toHaveLength(2)
+  await page.getByRole('button', { name: 'Draw', exact: true }).click()
+  await page.mouse.click(width * 0.4, height * 0.45)
+  await page.mouse.click(width * 0.6, height * 0.5)
+  await expect.poll(over).toBe(true)
 })

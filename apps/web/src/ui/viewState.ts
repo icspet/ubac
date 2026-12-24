@@ -11,6 +11,8 @@ import {
 const VIEW_KEY = 'ubac:view'
 /** Holds the words of the address: `filterQuery`. */
 const FILTER_KEY = 'ubac:filter'
+/** '1' while the contour lines are on. */
+const CONTOURS_KEY = 'ubac:contours'
 /** What the slope toggle saved before there were views. */
 const OLD_SLOPE_KEY = 'ubac:layer:slope'
 
@@ -70,5 +72,22 @@ export function saveFilter(filter: TerrainFilter, storage?: Pick<Storage, 'setIt
     ;(storage ?? window.localStorage).setItem(FILTER_KEY, filterQuery(filter))
   } catch {
     // Not persisted; the panel still works for this session.
+  }
+}
+
+/** Whether the contour lines were left on. Off by default, and with a blocked store. */
+export function loadContours(storage?: Pick<Storage, 'getItem'>): boolean {
+  try {
+    return (storage ?? window.localStorage).getItem(CONTOURS_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+export function saveContours(on: boolean, storage?: Pick<Storage, 'setItem'>): void {
+  try {
+    ;(storage ?? window.localStorage).setItem(CONTOURS_KEY, on ? '1' : '0')
+  } catch {
+    // Not persisted; the switch still works for this session.
   }
 }

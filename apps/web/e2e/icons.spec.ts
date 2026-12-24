@@ -248,7 +248,8 @@ test('the open view list is above the open credit on a phone', async ({ page, is
   await creditButton(page).click()
   await expect(page.locator('.maplibregl-ctrl-attrib-inner')).toBeVisible()
   await viewPicker(page).click()
-  const under = await viewList(page).evaluate((list) => {
+  // The whole list, with the switch under the views.
+  const under = await page.locator('.view-picker__list').evaluate((list) => {
     const { left, top, width, height } = list.getBoundingClientRect()
     let outside = 0
     for (let x = left + 8; x < left + width - 8; x += 8) {

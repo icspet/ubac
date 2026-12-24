@@ -46,7 +46,7 @@ A la llista de vistes hi ha, a sota i a part, l'interruptor «Contour lines».
 - **FR-002**: Apagat per defecte. Es desa al dispositiu. No va a l'enllaç compartit.
 - **FR-003**: Les línies MUST sortir del mateix model d'elevació que l'app ja llegeix (Mapterhorn, fins al zoom 13), per la mateixa memòria cau. Cap font de dades nova i cap crèdit nou: el de Mapterhorn ja surt al mapa.
 - **FR-004**: El càlcul MUST anar fora del fil principal. El codi es carrega la primera vegada que s'encén.
-- **FR-005**: Color neutre dels tokens, línies d'amplada fixa, sota els noms i la línia de l'usuari. No han de tapar el color de les classes de pendent.
+- **FR-005**: Color neutre dels tokens, línies d'amplada fixa, sota els noms i la línia de l'usuari. No han de tapar el color de les classes de pendent. Sobre el relleu gris (Relief i Filter) són clares (`grafit-400`); sobre el terreny pintat (Slope, Elevation i Avalanche), fosques (`grafit-950`).
 - **FR-006**: L'altitud s'escriu en metres, com la dels cims («2400 m»), en Mono.
 
 ## Success Criteria _(mandatory)_
@@ -57,6 +57,7 @@ A la llista de vistes hi ha, a sota i a part, l'interruptor «Contour lines».
 
 ## Decisions per confirmar
 
+- **Dos colors segons la vista.** Cap gris sol es llegeix a la vegada sobre el relleu fosc i sobre el groc o el blanc. Amb tot, les línies clares es veuen poc als vessants més il·luminats, i les fosques poc al terreny sense pintar de la vista de pendent.
 - **Zoom mínim 12 i canvi a 20 m al zoom 14.** Amb 20 m al zoom 13 les línies es toquen als pendents drets.
 - **Cap avís quan el zoom és massa lluny.** Qui encén l'interruptor per sota del zoom 12 no veu res fins que s'acosta.
 - **La llista es queda oberta** en prémer l'interruptor, perquè es vegi l'estat i no salti res.

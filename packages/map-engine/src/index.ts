@@ -31,6 +31,7 @@ export {
   prefetchColours,
   readAheadRelief,
   registerProtocols,
+  reliefImage,
   slopeClassSource,
   slopeViewCoverage,
   viewSource,

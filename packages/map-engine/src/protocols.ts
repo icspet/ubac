@@ -137,6 +137,16 @@ export function registerProtocols(options: ProtocolOptions = {}): void {
 }
 
 /**
+ * The Terrarium image `ubac-relief://` gives the map for a tile, through the same reads and the
+ * same resampling, or null where there is no elevation. For the contour lines.
+ */
+export async function reliefImage(tile: TileId, signal: AbortSignal): Promise<ArrayBuffer | null> {
+  if (!loaders) throw new Error('registerProtocols has not run')
+  const { data } = await loaders.elevation(`ubac-relief://${tile.z}/${tile.x}/${tile.y}`, signal)
+  return (data?.buffer as ArrayBuffer | undefined) ?? null
+}
+
+/**
  * Starts reading the colours of a view at a destination. What is read is kept for when the map
  * asks for it. A failure is not reported here: the map's own request finds it again.
  */

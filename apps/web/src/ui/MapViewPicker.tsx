@@ -8,10 +8,13 @@ interface Props {
   onChange: (view: MapViewId) => void
   /** A view that cannot be picked for now. */
   unavailable?: MapViewId | undefined
+  /** Not a view: it goes with any of them. */
+  contours: boolean
+  onContours: (on: boolean) => void
 }
 
 /** The button shows the view that is on; it opens the list of views. */
-export function MapViewPicker({ value, onChange, unavailable }: Props) {
+export function MapViewPicker({ value, onChange, unavailable, contours, onContours }: Props) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
@@ -68,27 +71,40 @@ export function MapViewPicker({ value, onChange, unavailable }: Props) {
         </span>
         <Icon name="chevron" />
       </button>
-      <fieldset id="view-picker-list" className="view-picker__list surface" hidden={!open}>
-        <legend className="visually-hidden">Map view</legend>
-        {mapViews.map((view) => (
-          <button
-            key={view.id}
-            type="button"
-            className="view-picker__option"
-            aria-pressed={view.id === value}
-            // Not `disabled`, which would take it out of the keyboard's way unsaid.
-            aria-disabled={view.id === unavailable || undefined}
-            onClick={() => {
-              if (view.id === unavailable) return
-              onChange(view.id)
-              close()
-            }}
-          >
-            <Icon name={view.id} filled={view.id === value} />
-            {view.label}
-          </button>
-        ))}
-      </fieldset>
+      <div id="view-picker-list" className="view-picker__list surface" hidden={!open}>
+        <fieldset className="view-picker__views">
+          <legend className="visually-hidden">Map view</legend>
+          {mapViews.map((view) => (
+            <button
+              key={view.id}
+              type="button"
+              className="view-picker__option"
+              aria-pressed={view.id === value}
+              // Not `disabled`, which would take it out of the keyboard's way unsaid.
+              aria-disabled={view.id === unavailable || undefined}
+              onClick={() => {
+                if (view.id === unavailable) return
+                onChange(view.id)
+                close()
+              }}
+            >
+              <Icon name={view.id} filled={view.id === value} />
+              {view.label}
+            </button>
+          ))}
+        </fieldset>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={contours}
+          className="view-picker__option view-picker__switch"
+          onClick={() => onContours(!contours)}
+        >
+          <Icon name="contours" filled={contours} />
+          Contour lines
+          <span className="view-picker__knob" aria-hidden="true" />
+        </button>
+      </div>
     </div>
   )
 }
