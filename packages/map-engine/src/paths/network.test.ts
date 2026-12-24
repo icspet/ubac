@@ -46,6 +46,17 @@ describe('buildNetwork', () => {
     expect(network.paths).toHaveLength(3)
   })
 
+  it('joins an end that lies on a path with no point there', () => {
+    const network = buildNetwork([
+      main,
+      [
+        [40, 0],
+        [40, 90],
+      ],
+    ])
+    expect(connected(network, [0, 0], [40, 90])).toBe(true)
+  })
+
   it('leaves an end farther than the limit', () => {
     const network = buildNetwork([
       main,

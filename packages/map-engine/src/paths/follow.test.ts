@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { encodeLines } from '../fixtures/encode-tile'
 import { metresBetween } from '../track/line'
-import { followPaths, straightMetres, tilesBetween } from './follow'
+import { followPaths, tilesBetween } from './follow'
 import { lngLatOf, toUnits } from './plane'
 import { readRoads } from './roads'
 
@@ -116,7 +116,6 @@ describe('followPaths', () => {
     expect(found.line.at(0)).toBe(from)
     expect(found.line.at(-1)).toBe(to)
     expect(found.pathM).toBeCloseTo(metresBetween(from, to), 0)
-    expect(straightMetres(from, to)).toBeCloseTo(metresBetween(from, to), 6)
   })
 
   it('follows a path of a recorded tile', () => {

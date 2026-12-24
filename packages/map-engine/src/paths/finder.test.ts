@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 import { encodeLines } from '../fixtures/encode-tile'
+import { metresBetween } from '../track/line'
 import type { JobPort } from '../worker-jobs'
+import { type Archive, pathFinder } from './finder'
 import { lngLatOf } from './plane'
 import { MAX_STRAIGHT_M } from './route'
-import { type Archive, type PathsReply, type PathsRequest, pathFinder, servePaths } from './worker'
+import { type PathsReply, type PathsRequest, servePaths } from './worker'
 
 const X = 8251
 const Y = 6050
@@ -11,9 +13,12 @@ const at = (x: number, y: number) => lngLatOf([X * 4096 + x, Y * 4096 + y])
 const FROM = at(1000, 1000)
 const TO = at(3000, 1000)
 
-const path = (...points: [number, number][]) =>
-  encodeLines('roads', [{ tags: { kind: 'path' }, parts: [points] }])
-const straight = path([1000, 1000], [3000, 1000])
+const roads = (...parts: [number, number][][]) =>
+  encodeLines('roads', [{ tags: { kind: 'path' }, parts }])
+const straight = roads([
+  [1000, 1000],
+  [3000, 1000],
+])
 
 /** An archive with one tile of paths, at (X, Y), and nothing around it. */
 function archive(data: () => Promise<Uint8Array> = async () => straight) {
@@ -69,52 +74,57 @@ describe('pathFinder', () => {
     expect(tiles.getZxy).not.toHaveBeenCalled()
   })
 
-  it('reads wider when the way leaves what was read', async () => {
-    // The only way goes round through the tile to the north, outside the first tiles read.
-    const north = encodeLines('roads', [
-      {
-        tags: { kind: 'path' },
-        parts: [
-          [
-            [1000, 4096],
-            [1000, 2000],
-            [3000, 2000],
-            [3000, 4096],
-          ],
+  /**
+   * Two points on stubs that go north out of their tile, more than the first margin away, and join
+   * beyond the border. `here` adds paths to the tile of the points.
+   */
+  function goingNorth(...here: [number, number][][]) {
+    const tiles: Record<string, Uint8Array> = {
+      [`${X}/${Y}`]: roads(
+        [
+          [1000, 1600],
+          [1000, 0],
         ],
-      },
-    ])
-    const south = path([1000, 100], [1000, 0])
-    const east = encodeLines('roads', [
-      {
-        tags: { kind: 'path' },
-        parts: [
-          [
-            [3000, 100],
-            [3000, 0],
-          ],
+        [
+          [3000, 1600],
+          [3000, 0],
         ],
-      },
-      {
-        tags: { kind: 'path' },
-        parts: [
-          [
-            [1000, 100],
-            [1000, 0],
-          ],
-        ],
-      },
-    ])
-    expect(south.length).toBeGreaterThan(0)
-    const tiles = {
+        ...here,
+      ),
+      [`${X}/${Y - 1}`]: roads([
+        [1000, 4096],
+        [1000, 3996],
+        [3000, 3996],
+        [3000, 4096],
+      ]),
+    }
+    return {
       getZxy: vi.fn(async (_z: number, x: number, y: number) => {
-        const data = x === X && y === Y ? east : x === X && y === Y - 1 ? north : undefined
+        const data = tiles[`${x}/${y}`]
         return data && { data: data.slice().buffer as ArrayBuffer }
       }),
     }
-    const found = await finder(() => tiles).find(at(1000, 100), at(3000, 100), signal())
+  }
+  /** Metres across one unit of the tile. */
+  const unit = metresBetween(at(0, 1600), at(4096, 1600)) / 4096
+
+  it('reads wider when the way leaves what was read', async () => {
+    const tiles = goingNorth()
+    const found = await finder(() => tiles).find(at(1000, 1600), at(3000, 1600), signal())
     expect(found).toMatchObject({ ok: true })
     expect(tiles.getZxy.mock.calls.some(([, , y]) => y === Y - 1)).toBe(true)
+  })
+
+  it('reads wider when a shorter way may leave what was read', async () => {
+    // A way round to the south, inside the tile, longer than the one through the north.
+    const tiles = goingNorth([
+      [1000, 1600],
+      [1000, 4000],
+      [3000, 4000],
+      [3000, 1600],
+    ])
+    const found = await finder(() => tiles).find(at(1000, 1600), at(3000, 1600), signal())
+    expect(found.ok && found.pathM / unit).toBeCloseTo(2 * 1700 + 2000, -2)
   })
 
   it('rejects when a tile cannot be read, and opens the archive again next time', async () => {
