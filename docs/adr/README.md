@@ -7,4 +7,5 @@ One file per decision: `NNNN-short-title.md`, using the template in
 - [0002: Pendent precalculat en arxius PMTiles estàtics](0002-pendent-precalculat-en-pmtiles.md)
 - [0003: Noms de Protomaps i de la nostra capa ubac-muntanya](0003-noms-protomaps-i-ubac-muntanya.md)
 - [0004: Cerca amb el servei públic de Photon](0004-cerca-amb-photon.md)
-- [0005: Neu de Copernicus en arxius PMTiles diaris](0005-neu-copernicus-en-pmtiles-diaris.md)
+- [0005: Neu de Copernicus en arxius PMTiles diaris (aparcat)](0005-neu-copernicus-en-pmtiles-diaris.md)
+- [0006: Previsió de neu al punt amb Open-Meteo](0006-previsio-al-punt-amb-open-meteo.md)
