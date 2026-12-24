@@ -70,4 +70,4 @@ Pistes d'esquí i remuntadors, triar entre pujada i baixada, evitar terreny dret
 1. L'opció es diu «Follow paths».
 2. També segueix pistes i carreteres petites, però no carreteres grans.
 3. El camí triat és el més curt.
-4. Es busca un camí a 30 m o menys del punt tocat. De lluny, com a molt a 24 px, perquè un dit no és més precís.
+4. Es busca un camí a 30 m del punt tocat o a 24 px de la pantalla, el que sigui més gran, i mai a més de 300 m. De lluny un dit no és més precís, però un camí a més de 300 m ja és un altre lloc.
