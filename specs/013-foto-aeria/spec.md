@@ -49,6 +49,13 @@ Una esquiadora tria «Aerial» i reconeix la canal, el bosc i la tartera de l'en
 
 ### Edge Cases
 
+- **Límits de la zona** (vist en construir): la frontera surt de les zones d'`eaws-regions`, que van d'1,31° O a 2,68° E. Els extrems atlàntic i mediterrani no tenen foto. El límit sud, a Espanya, és una línia posada a mà.
+- **Per sota del zoom 9**: es veu el relleu i la llegenda diu «Zoom in to see the photo».
+- **Un servei amb tessel·les fallides**: la llegenda ho diu i deixa tornar-ho a provar. Es continua anomenant i acreditant mentre se'n vegi alguna foto.
+- **404 dins la zona d'un servei**: s'amplia la tessel·la de sobre, sense avís.
+- **Aigua del mapa base**: es dibuixa sota la foto. Queda amagada on hi ha foto i es veu a la resta, també per sota del zoom 9.
+- **Llista de vistes amb la pantalla baixa** (mòbil de costat): dues columnes, perquè les sis vistes hi càpiguen.
+- **ICGC**: es demana fins al nivell 17. Al nivell 18 hi ha tessel·les en blanc.
 - **Més a prop del que dona la foto**: s'amplia l'última que hi ha, sense forats.
 - **Un servei falla i els altres no**: només falta el seu tros.
 - **Neu a la foto**: és la del dia del vol. La llegenda ho cobreix.
@@ -75,7 +82,7 @@ Una esquiadora tria «Aerial» i reconeix la canal, el bosc i la tartera de l'en
 |---|---|---|
 | PNOA | [CC BY 4.0 amb citació](https://www.ign.es/resources/licencia/Condiciones_licenciaUso_IGN.pdf) | Si hi ha un límit de peticions |
 | IGN francès | Servei gratuït, també per a apps comercials segons les [condicions](https://cartes.gouv.fr/cgu). Pot limitar un ús abusiu | El límit de peticions |
-| ICGC | La informació pròpia és [CC BY 4.0](https://www.icgc.cat/conditions), i el [mapa base](https://www.icgc.cat/ca/Geoinformacio-i-mapes/Servei-de-Mapa-Base) es presenta com una base mundial i gratuïta | D'on surt la imatge de fora de Catalunya i si la mateixa llicència hi val |
+| ICGC | La informació pròpia és [CC BY 4.0](https://www.icgc.cat/conditions). Al seu [mapa base](https://www.icgc.cat/ca/Geoinformacio-i-mapes/Servei-de-Mapa-Base), a Andorra, fora de la foto espanyola la imatge és EOxCloudless 2024 (tessel·les comparades, correlació 0,999), amb [CC BY-NC-SA 4.0](https://cloudless.eox.at/license-non-commercial) i el text «EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2024)». Una part, com el Comapedrosa, és la foto PNOA servida per l'ICGC, i s'acredita també | **Només és gratuït mentre Ubac no sigui comercial.** Abans de qualsevol subscripció o anunci cal una llicència de pagament d'EOX o la foto del Govern d'Andorra |
 | Govern d'Andorra | Té [ortofoto de 2025](https://www.cartografia.ad/serveis-ogc) | Que el servei respongui, i l'autorització |
 
 ## Success Criteria _(mandatory)_

@@ -40,6 +40,14 @@ export const icons = {
     filled: { solid: 'M3.5 19.5 20.5 4.5v15Z' },
   },
   avalanche: solid(`M3 10.5 20 20.5H3Z${circle(9, 6.5, 2.5)}${circle(17, 10.5, 3)}`),
+  // A picture of a ridge; filled, the ground in it is.
+  aerial: {
+    line: 'M3.5 5h17v14h-17ZM3.5 17 9 11l4 4.5 2.5-2.5 5 5',
+    filled: {
+      solid: 'M3.5 17 9 11l4 4.5 2.5-2.5 5 5v1h-17Z',
+      stroke: 'M3.5 17V5h17v13',
+    },
+  },
   filter: nodes('M4 7.5h8M18 7.5h2M4 16.5h2M12 16.5h8', circle(15, 7.5, 3) + circle(9, 16.5, 3)),
   // A slope running out onto flat ground.
   flat: solid('M3 6l7 10h11v3H3Z'),

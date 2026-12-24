@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import AxeBuilder from '@axe-core/playwright'
+import { mockAerial } from './aerial-mock'
 import { card, HASH, legend, mockBulletin, tapRegion } from './bulletin-mock'
 import { pickView } from './map-views'
 import { mockDem, mockMapterhorn } from './mapterhorn-mock'
@@ -906,6 +907,9 @@ test.describe('draw a line', () => {
       test.skip(isMobile !== width < 721, 'one project for each layout')
       await page.setViewportSize({ width, height })
       await mockBulletin(page)
+      const aerial = await mockAerial(page)
+      // Down, for the tallest legend of the aerial view.
+      for (const service of ['pnoa', 'ign', 'icgc'] as const) aerial.down.add(service)
       await start(page)
       await button(page, 'Add centre').click()
       await page.locator('canvas.maplibregl-canvas').press('ArrowRight')
@@ -953,7 +957,7 @@ test.describe('draw a line', () => {
           }
         }
       }
-      for (const view of ['Relief', 'Slope', 'Elevation', 'Avalanche'] as const) {
+      for (const view of ['Relief', 'Slope', 'Elevation', 'Avalanche', 'Aerial'] as const) {
         await pickView(page, view)
         await expect(page.locator('.maplibregl-ctrl-attrib-inner')).toBeHidden()
         // The elevation legend says nothing about safety: it waits on a phone held upright.

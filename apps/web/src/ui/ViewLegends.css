@@ -33,6 +33,24 @@
 }
 
 @media (--low) {
+  /* As wide as half the screen, with the button beside what it is about, to fit under the top row. */
+  .legend--aerial {
+    right: auto;
+    bottom: var(--ubac-edge-bottom-tight);
+    width: var(--ubac-half-width);
+    padding-block: 6px;
+  }
+
+  .legend--aerial .legend__trouble {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .legend--aerial .legend__head {
+    margin-bottom: 2px;
+  }
+
   .legend--slope,
   .legend--elevation {
     right: auto;

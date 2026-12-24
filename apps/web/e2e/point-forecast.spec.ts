@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url'
+import AxeBuilder from '@axe-core/playwright'
 import type { Route } from '@playwright/test'
 import { mockBulletin } from './bulletin-mock'
 import { forecastResponse, type Hours, mockForecast } from './forecast-mock'
@@ -140,6 +141,10 @@ test('says it is loading, and then that it failed, with a way to try again', asy
   // The terrain stays in view.
   await expect(card(page).locator('dd')).toHaveCount(3)
   await expect(card(page).locator('.readout__coordinates')).toBeVisible()
+  // Its fill, too: left to the browser, the button is a light grey the text cannot be read on.
+  await expect(retry(page)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  const { violations } = await new AxeBuilder({ page }).include('.forecast').analyze()
+  expect(violations).toEqual([])
 
   await retry(page).click()
   await expect(value(page)).toHaveText('Loading forecast')

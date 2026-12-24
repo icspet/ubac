@@ -115,6 +115,11 @@
   text-underline-offset: 3px;
 }
 
+.legend__retry {
+  flex: none;
+  margin-bottom: 8px;
+}
+
 .legend__link:focus-visible,
 .info__button:focus-visible {
   outline: var(--ubac-focus-ring);

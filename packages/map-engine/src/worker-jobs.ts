@@ -6,19 +6,23 @@
 
 export type Cancel = { type: 'cancel'; id: number }
 
-export type JobReply = { id: number; data: ArrayBuffer } | { id: number; error: string }
+export type JobReply<Result = ArrayBuffer> =
+  { id: number; data: Result } | { id: number; error: string }
 
 /** The part of a `Worker`, or of a worker's own scope, that the messages use. */
 export interface JobPort<Out, In> {
-  postMessage: (message: Out, options?: { transfer: ArrayBuffer[] }) => void
+  postMessage: (message: Out, options?: { transfer: Transferable[] }) => void
   onmessage: ((event: { data: In }) => void) | null
   onerror: ((event: { message?: string }) => void) | null
   /** Only the page's end has it. */
   terminate?: () => void
 }
 
-interface Waiting {
-  resolve: (data: ArrayBuffer) => void
+/** Frees at once what holds memory until it is closed, as an ImageBitmap. */
+const discard = (data: unknown) => (data as { close?: () => void }).close?.()
+
+interface Waiting<Result> {
+  resolve: (data: Result) => void
   reject: (error: unknown) => void
 }
 
@@ -26,11 +30,11 @@ interface Waiting {
  * Makes the worker on the first job, and a new one after a worker error. `cannot` and `failed`
  * begin the messages of a job that fails and of a worker that does.
  */
-export function workerJobs<Job extends object>(
-  createWorker: () => JobPort<(Job & { id: number }) | Cancel, JobReply>,
+export function workerJobs<Job extends object, Result extends Transferable = ArrayBuffer>(
+  createWorker: () => JobPort<(Job & { id: number }) | Cancel, JobReply<Result>>,
   { cannot, failed }: { cannot: string; failed: string },
 ) {
-  const waiting = new Map<number, Waiting>()
+  const waiting = new Map<number, Waiting<Result>>()
   let worker: ReturnType<typeof createWorker> | undefined
   let nextId = 0
 
@@ -45,7 +49,10 @@ export function workerJobs<Job extends object>(
     const port = createWorker()
     port.onmessage = ({ data: reply }) => {
       const request = waiting.get(reply.id)
-      if (!request) return
+      if (!request) {
+        if ('data' in reply) discard(reply.data)
+        return
+      }
       waiting.delete(reply.id)
       if ('error' in reply) request.reject(new Error(`${cannot}: ${reply.error}`))
       else request.resolve(reply.data)
@@ -55,7 +62,7 @@ export function workerJobs<Job extends object>(
   }
 
   const run = (job: Job, signal: AbortSignal, transfer: ArrayBuffer[] = []) =>
-    new Promise<ArrayBuffer>((resolve, reject) => {
+    new Promise<Result>((resolve, reject) => {
       signal.throwIfAborted()
       worker ??= start()
       const port = worker
@@ -80,9 +87,9 @@ export function workerJobs<Job extends object>(
 }
 
 /** `work` returns nothing when `cancelled` says that the job is no longer wanted. */
-export function serveJobs<Job extends object>(
-  port: JobPort<JobReply, (Job & { id: number }) | Cancel>,
-  work: (job: Job, cancelled: () => boolean) => Promise<ArrayBuffer | undefined>,
+export function serveJobs<Job extends object, Result extends Transferable = ArrayBuffer>(
+  port: JobPort<JobReply<Result>, (Job & { id: number }) | Cancel>,
+  work: (job: Job, cancelled: () => boolean) => Promise<Result | undefined>,
 ): void {
   /** Jobs being worked on, less the cancelled ones. */
   const live = new Set<number>()
@@ -96,7 +103,9 @@ export function serveJobs<Job extends object>(
     live.add(id)
     try {
       const data = await work(job, () => !live.has(id))
-      if (data && live.has(id)) port.postMessage({ id, data }, { transfer: [data] })
+      if (!data) return
+      if (live.has(id)) port.postMessage({ id, data }, { transfer: [data] })
+      else discard(data)
     } catch (error) {
       if (live.has(id)) {
         port.postMessage({ id, error: error instanceof Error ? error.message : String(error) })

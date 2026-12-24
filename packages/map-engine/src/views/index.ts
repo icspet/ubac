@@ -12,6 +12,8 @@ export const mapViews = [
   // No style layers: the avalanche view adds its own when it is picked, so that nothing of the
   // bulletins is asked for in any other view (spec 007, FR-007).
   { id: 'avalanche', label: 'Avalanche', layers: [] },
+  // Its layers are added when it is picked too: the photo services are asked in no other view.
+  { id: 'aerial', label: 'Aerial', layers: [] },
   // No style layers either: what it marks is painted by its own layer, added while it is picked.
   { id: 'filter', label: 'Filter', layers: [] },
 ] as const satisfies readonly {

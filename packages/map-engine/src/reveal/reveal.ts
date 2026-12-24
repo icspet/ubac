@@ -100,6 +100,11 @@ export function watchFailedTiles(map: Pick<RevealMap, 'on'>): (source: string) =
   return list
 }
 
+/** Asks again for the tiles of a source that failed and are still in view, each on its own. */
+export function retryFailedTiles(map: Pick<RevealMap, 'on' | 'style'>, source: string): void {
+  for (const tile of watchFailedTiles(map)(source)) retryTile(map.style, source, tile)
+}
+
 export interface Colours {
   /** The source whose tiles carry the colours. */
   source: string
@@ -226,9 +231,7 @@ export function createReveal(map: RevealMap, options: RevealOptions) {
     map.triggerRepaint()
   }
 
-  const retry = () => {
-    for (const tile of failedTiles(source)) retryTile(map.style, source, tile)
-  }
+  const retry = () => retryFailedTiles(map, source)
 
   const listeners: [string, (event: object) => void][] = [
     [

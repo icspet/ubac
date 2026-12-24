@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
-import { pickView, viewList } from './map-views'
+import { pickView, VIEWS, viewList } from './map-views'
 import { ANETO_VIEW, mockDem, mockMapterhorn } from './mapterhorn-mock'
 import { at, mockSlopedDem, VALLEY } from './sloped-dem'
 import { expect, type Locator, type Page, test } from './test'
@@ -947,8 +947,8 @@ for (const size of SIZES.filter((s) => [1440, 390, 320].includes(s.width))) {
     await open(page, { unmatched: 4 })
     const onTop = async () => {
       await page.getByRole('button', { name: /^Map view/ }).click()
-      // The five views and the contour lines.
-      await expect(page.locator('.view-picker__option')).toHaveCount(6)
+      // The views and the contour lines.
+      await expect(page.locator('.view-picker__option')).toHaveCount(VIEWS.length + 1)
       // Nothing else is over the middle of an option. No trial click: CI draws too slowly for one.
       await expect
         .poll(() =>

@@ -5,6 +5,7 @@ import { MapView } from './map/MapView'
 import { PHONE_LOW } from './media'
 import { isHashHeld } from './track/holdHash'
 import type { OpenedTrack, ReadFailure } from './track/trackCode'
+import { AerialView } from './ui/AerialView'
 import { AvalancheView } from './ui/AvalancheView'
 import { Brand } from './ui/Brand'
 import { Compass } from './ui/Compass'
@@ -40,6 +41,7 @@ const legends: Record<MapViewId, Legend | null> = {
   slope: SlopeLegend,
   elevation: ElevationLegend,
   avalanche: AvalancheView,
+  aerial: AerialView,
   filter: null,
 }
 

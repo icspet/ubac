@@ -50,6 +50,7 @@ test.describe('view picker', { tag: '@light-map' }, () => {
       'Slope',
       'Elevation',
       'Avalanche',
+      'Aerial',
       'Filter',
     ])
     await expect(viewList(page).getByRole('button', { name: 'Relief' })).toHaveAttribute(
@@ -87,6 +88,21 @@ test.describe('view picker', { tag: '@light-map' }, () => {
       // One of the longest names.
       await pickView(page, 'Elevation')
       await expect(page.getByRole('button', { name: 'Search' })).toBeInViewport({ ratio: 1 })
+    }
+  })
+
+  test('keeps every view on screen on a phone held sideways', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'phone layout')
+    for (const [width, height] of [
+      [750, 342],
+      [568, 320],
+    ] as const) {
+      await page.setViewportSize({ width, height })
+      await open(page)
+      await viewPicker(page).click()
+      for (const option of await viewList(page).locator('button').all()) {
+        await expect(option).toBeInViewport({ ratio: 1 })
+      }
     }
   })
 
