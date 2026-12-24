@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url'
 import AxeBuilder from '@axe-core/playwright'
 import { ANDORRA_SOUTH, BORDER, type Line } from '../../../packages/map-engine/src/aerial/outline'
 import { COLOURS, type MockedService, mockAerial, PHOTO_URL, type Rgb } from './aerial-mock'
+import { FORBIDDEN } from './forbidden'
 import { pickView } from './map-views'
 import { mockDem, mockMapterhorn } from './mapterhorn-mock'
 import { expect, type Page, test } from './test'
@@ -9,7 +10,6 @@ import { expect, type Page, test } from './test'
 test.use({ map: 'light' })
 
 const screenshotCss = fileURLToPath(new URL('./screenshot.css', import.meta.url))
-const FORBIDDEN = /\bsafe|segur|sense risc|risk.free|recommended|\beasy\b|good conditions/i
 const NOTE = "Photo from a past flight, not today's snow. Dates vary by place."
 
 const ANETO = '#13/42.6314/0.6564'
