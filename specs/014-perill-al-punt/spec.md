@@ -68,6 +68,31 @@ El text complet del servei, la traducció, pintar el mapa per altitud o orientac
 - **SC-002**: Una prova recorre totes les orientacions i alçades d'un butlletí gravat i comprova que el grau no surt mai per sota del publicat per a aquella franja.
 - **SC-003**: Una prova comprova que cap estat deixa la targeta sense grau i sense explicació.
 
+## Com queda (decidit en construir-ho)
+
+**Dubtes sobre el grau**. Sempre surt el més alt i la targeta ho marca amb «Highest»:
+
+- Dues files amb graus diferents i un límit a 100 m o menys del punt.
+- Dues files amb graus diferents sense cap alçada (passa a Andorra i a l’ICGC).
+- Un límit del bosc: no se situa a cap alçada, així que compten totes dues files.
+- Cap fila del període cobreix l'alçada: compten totes les files del període i les que cobreixen l'alçada en un altre.
+- El resum del dia i les files del butlletí no coincideixen: mai per sota del resum.
+- Les files no es poden llegir, no arriben o no hi són: surt el grau més alt del dia a la zona, i ho diu.
+
+**Aspectes propensos de Météo-France** (de tota la zona, sense alçada): surten tal com es publiquen, iguals per a qualsevol punt («Prone aspects, whole region: N NE E.»), amb la rosa al detall. No es marca si el punt hi és o no, perquè un punt fora no sembli millor.
+
+**Zona del punt**: es llegeix la tessel·la z10 del punt. A 100 m o menys d'una frontera compten les dues zones, la del grau més alt primer. Dues zones del mateix servei que diuen el mateix surten un sol cop. El servidor del butlletí veu quina tessel·la de 30 km es demana, com quan es mou el mapa amb la vista d'allaus. No rep el punt.
+
+**Què es veu**. A totes les mides: grau (número, paraula i color), «Whole region, not this slope», validesa i servei. Amb dos graus (matí i tarda, o dos serveis) a les pantalles petites la validesa és al detall, i «Expired» continua a la primera línia. A les pantalles altes (380 px d'ample i 800 d'alt o més) també: nom de la zona, franja, problemes i l'enllaç oficial. A les petites, tot això és darrere de la «i». Sense grau, l'enllaç és sempre a la vista.
+
+**Butlletí caducat**: el grau continua a la vista, amb «Expired» i l'hora.
+
+**Matí i tarda amb dos serveis alhora**: la targeta diu el més alt de cada servei i el detall els dos períodes.
+
+**Telèfons més petits** (380 px d'ample i 640 d'alt, o menys): amb un punt al mig de la pantalla la targeta arriba a la fila de dalt i hi passa per sobre fins que es tanca.
+
 ## Decisions per confirmar
 
 1. Els marges de 100 m i 10 graus, que són una proposta de prudència i no una norma de cap servei.
+2. A les pantalles petites, els problemes i l'enllaç són darrere de la «i» (FR-006 demanava l'enllaç a la vista).
+3. Als telèfons més petits, la targeta passa per sobre de la fila de dalt.

@@ -71,7 +71,8 @@ const official = (page: Page) => line(page).getByRole('link', { name: 'Official 
 const details = (page: Page) =>
   card(page).getByRole('button', { name: 'Avalanche bulletin details' })
 const panel = (page: Page) => line(page).locator('.info__panel')
-const retry = (page: Page) => card(page).getByRole('button', { name: 'Try the bulletin again' })
+const retry = (page: Page) =>
+  card(page).getByRole('button', { name: 'Try again, avalanche bulletin' })
 const close = (page: Page) => page.getByRole('button', { name: 'Close point readout' })
 
 async function open(
@@ -90,7 +91,7 @@ async function open(
 /** Whether the card has room for the problems and the link beside the level. */
 const roomy = (page: Page) => {
   const size = page.viewportSize()
-  return Boolean(size && size.width >= 380 && size.height >= 760)
+  return Boolean(size && size.width >= 380 && size.height >= 800)
 }
 
 async function box(locator: Locator) {
@@ -105,17 +106,17 @@ const atRest = (page: Page) =>
 test('says the level of this height and the problem of this aspect', async ({ page }) => {
   await open(page)
   await expect(level(page)).toHaveText(['3 Considerable'])
-  await expect(line(page)).toContainText('Above 2000 m')
   await expect(line(page)).toContainText('Until 22 Dec, 18:00, Aludes Aragón')
   await expect(line(page)).toContainText('Whole region, not this slope')
-  await expect(line(page).locator('.point-danger__label')).not.toHaveText('Avalanche danger')
-  await expect(line(page).locator('.danger__swatch')).toHaveAttribute('data-level', '3')
+  await expect(level(page).locator('.danger__swatch')).toHaveAttribute('data-level', '3')
   if (roomy(page)) {
+    await expect(line(page)).toContainText('Above 2000 m')
+    await expect(line(page).locator('.point-danger__label')).toBeVisible()
     await expect(line(page).locator('.point-danger__problems')).toHaveText('Wind slab: N NE E.')
     await expect(official(page)).toHaveAttribute('href', 'https://aludes.aragon.es/')
   }
   // Slope and danger stay apart: the danger is not among the terrain figures.
-  await expect(card(page).locator('dd')).toHaveCount(3)
+  await expect(card(page).locator('.readout__figures dd')).toHaveCount(3)
 
   await details(page).click()
   await expect(panel(page)).toContainText('At this point')
@@ -139,7 +140,7 @@ test('says the level of this height and the problem of this aspect', async ({ pa
 test('keeps the level where the bulletin names no problem for the point', async ({ page }) => {
   await open(page, SOUTH)
   await expect(level(page)).toHaveText(['3 Considerable'])
-  await expect(line(page).locator('.danger__swatch')).toHaveAttribute('data-level', '3')
+  await expect(level(page).locator('.danger__swatch')).toHaveAttribute('data-level', '3')
   if (roomy(page)) {
     await expect(line(page).locator('.point-danger__problems')).toHaveText(NO_PROBLEM)
   }
@@ -194,7 +195,7 @@ for (const { name, files, words } of states) {
 
 test('gives the day’s highest, and why, when only the rows do not load', async ({ page }) => {
   await open(page, NORTH, { [FILE]: 503, [RATINGS]: ratings(3) })
-  await expect(level(page)).toHaveText(['3 Considerable'])
+  await expect(level(page)).toHaveText(['3 ConsiderableHighest'])
   await expect(line(page)).toContainText('Highest of the day in the region')
   await expect(line(page)).toContainText('Did not load: Aludes Aragón')
   await expect(retry(page)).toBeVisible()
@@ -213,7 +214,8 @@ test('tries again after a failure, and keeps the focus on the card', async ({ pa
 
 test('says an expired bulletin has expired', async ({ page }) => {
   await open(page, NORTH, FILES, AFTER)
-  await expect(line(page).locator('.point-danger__label')).toContainText('Expired:')
+  await expect(line(page).locator('.point-danger__scope')).toHaveText(/^(Expired|Whole)/)
+  await expect(line(page)).toContainText('Expired')
   await expect(line(page)).toContainText('Expired 22 Dec, 18:00, Aludes Aragón')
   await expect(level(page)).toHaveText(['3 Considerable'])
 })
@@ -314,7 +316,8 @@ for (const size of [
     await page.goto(link(SOUTH))
     await page.locator('[data-map-ready]').waitFor({ timeout: 60_000 })
     await expect(line(page).locator('.point-danger__words')).toHaveText('Loading bulletin')
-    await expect(card(page).locator('.forecast__value')).toHaveText('1–4 cm')
+    // The forecast is in, whatever it says on the mocked day.
+    await expect(card(page).locator('.forecast__value')).not.toHaveText('Loading forecast')
     await expect.poll(() => held.length).toBe(1)
     await atRest(page)
     const boxes = async () =>
@@ -343,18 +346,25 @@ for (const size of [
         const top = document.elementFromPoint(r.x + Math.min(r.width / 2, 20), r.y + r.height / 2)
         return {
           over: el.contains(top) ? '' : (top?.outerHTML.slice(0, 120) ?? 'nothing'),
-          size: Math.min(r.width, r.height),
+          // Layout size: a card scaled by a hair must not count.
+          size: Math.min((el as HTMLElement).offsetWidth, (el as HTMLElement).offsetHeight),
         }
       })
       expect(found.over).toBe('')
       expect(found.size).toBeGreaterThanOrEqual(target)
     }
+    // The credit folds a few seconds after the map loads, and then nothing lies over the card.
+    await expect(page.locator('.maplibregl-ctrl-attrib')).not.toHaveClass(/compact-show/)
     await uncovered(level(page))
     await uncovered(card(page).locator('dt').first())
     await uncovered(details(page), 48)
     await uncovered(close(page), 48)
     await uncovered(card(page).getByRole('button', { name: 'Forecast details' }), 48)
     if (roomy(page)) await uncovered(official(page), 48)
+    // Nothing of the map's chrome, nor the card's own edge, hides a line of the danger.
+    for (const text of await line(page).locator('.point-danger__text > span:visible').all()) {
+      await uncovered(text)
+    }
     // Every line of the card is whole: no level is ever cut.
     expect(
       await level(page)

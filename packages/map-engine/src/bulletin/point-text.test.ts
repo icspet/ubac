@@ -59,9 +59,9 @@ describe('what the card says of the problems', () => {
       NO_PROBLEM_HERE,
       says(bulletin({ problems: [] }), []),
       says(bulletin({ problems: null }), null),
-      ...(['treeline', 'near-bound', 'gap', 'differs', 'day-highest', 'unrated'] as const).map(
-        doubtText,
-      ),
+      ...(
+        ['treeline', 'near-bound', 'no-bounds', 'gap', 'differs', 'day-highest', 'unrated'] as const
+      ).map(doubtText),
     ]
     for (const text of texts) {
       expect(text).not.toMatch(/\b(safe|safer|good|great|stable|fine|ok|easy|recommended|only)\b/i)

@@ -159,6 +159,13 @@ describe('in doubt, the highest that could apply', () => {
     ])
   })
 
+  // Andorra and ICGC publish two levels and leave out which height each is for.
+  it('takes the higher of two rows that give no elevation, and says so', () => {
+    const rows = [row(3), row(2)]
+    expect(at(rows, 2178)).toMatchObject([{ level: 3, doubts: ['no-bounds'] }])
+    expect(at([row(3), row(3)], 2178)).toMatchObject([{ level: 3, doubts: [] }])
+  })
+
   it('says when one of the rows at that height has no rating', () => {
     const rows = [row(undefined, undefined, 1800), row(2, 1800)]
     expect(at(rows, 1750)).toMatchObject([{ level: 2, doubts: ['near-bound', 'unrated'] }])

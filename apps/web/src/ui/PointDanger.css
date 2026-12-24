@@ -1,0 +1,183 @@
+/*
+ * The official danger on a pinned point's card (spec 014). One fixed size from the start, loading
+ * or not, so that the answer moves neither the figures nor the close button. Three lines, as the
+ * forecast has, so that the card fits the smallest screens: the rest is behind the "i". A tall
+ * screen has room for two lines more, the problems and the link.
+ */
+.point-danger {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  /* Lines of 16, 18 and 16 px. */
+  grid-template-rows: 50px;
+  column-gap: 4px;
+  flex: none;
+  box-sizing: content-box;
+  width: 248px;
+  min-width: 100%;
+  margin-top: var(--readout-gap);
+  padding-top: var(--readout-pad);
+  border-top: var(--ubac-hairline);
+}
+
+.point-danger__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.point-danger__text > span {
+  flex: none;
+  overflow: hidden;
+  height: 16px;
+  color: var(--ubac-grafit-300);
+  font: var(--ubac-type-label);
+  line-height: 16px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.point-danger__text > .point-danger__level,
+.point-danger__text > .point-danger__words {
+  height: 18px;
+  color: var(--ubac-neu);
+  line-height: 18px;
+}
+
+.point-danger__text > .point-danger__words {
+  font: var(--ubac-type-text);
+  line-height: 18px;
+}
+
+.point-danger__level {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.point-danger__level .danger {
+  font: 700 15px / 18px var(--ubac-font-sans);
+}
+
+.point-danger__level .point-danger__words {
+  font: var(--ubac-type-text);
+}
+
+.point-danger__when {
+  overflow: hidden;
+  color: var(--ubac-grafit-300);
+  text-overflow: ellipsis;
+}
+
+.point-danger__actions {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+}
+
+.point-danger__actions .retry-button {
+  padding: 0 8px;
+}
+
+.point-danger__link {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: max-content;
+  min-width: var(--ubac-touch);
+  height: var(--ubac-touch);
+  border-radius: var(--ubac-radius-chip);
+  corner-shape: var(--ubac-corner);
+  color: var(--ubac-grafit-300);
+  font: var(--ubac-type-label);
+  text-decoration: none;
+}
+
+.point-danger__link:hover {
+  background: var(--ubac-grafit-700);
+  color: var(--ubac-neu);
+}
+
+.point-danger__link:focus-visible {
+  outline: var(--ubac-focus-ring);
+  outline-offset: var(--ubac-focus-offset);
+}
+
+/* Without the room, the scope comes first, then the level, and one line more. */
+.point-danger[data-rows]:not([data-rows="0"]) {
+  .point-danger__label,
+  .point-danger__sub {
+    display: none;
+  }
+
+  .point-danger__scope {
+    order: -1;
+  }
+}
+
+.point-danger[data-rows="2"] .point-danger__meta,
+.point-danger__link--extra,
+.point-danger__problems {
+  display: none;
+}
+
+@media (--card-room) {
+  .point-danger {
+    grid-template-rows: 96px 48px;
+  }
+
+  .point-danger[data-rows]:not([data-rows="0"]) {
+    .point-danger__label,
+    .point-danger__sub {
+      display: block;
+    }
+
+    .point-danger__scope {
+      order: 0;
+    }
+  }
+
+  .point-danger[data-rows="2"] .point-danger__meta {
+    display: block;
+  }
+
+  .point-danger__actions {
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: flex-start;
+  }
+
+  .point-danger__link--extra {
+    display: flex;
+  }
+
+  /* Three lines, and scrolled rather than cut if a font makes them more. */
+  .point-danger__problems {
+    display: block;
+    grid-column: 1 / -1;
+    margin: 0;
+    overflow-y: auto;
+    font: var(--ubac-type-label);
+    line-height: 16px;
+    text-wrap: pretty;
+  }
+}
+
+/* Beside the forecast on a low screen. */
+@media (--low) {
+  .point-danger {
+    width: 240px;
+    min-width: 240px;
+  }
+}
+
+.point-danger__group + .point-danger__group {
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: var(--ubac-hairline);
+}
+
+.point-danger__region {
+  margin: 0;
+  font: var(--ubac-type-title);
+}

@@ -21,6 +21,7 @@ const ACTIONS = [
   'clear',
   'done',
   'centre',
+  'open',
   'link',
 ] as const
 

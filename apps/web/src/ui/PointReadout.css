@@ -165,6 +165,35 @@
   }
 }
 
+/* Only there to hold the focus: the button and its details lay out as children of the line. */
+.focus-kept {
+  display: contents;
+}
+
+.readout__more .info__button {
+  margin: 0;
+}
+
+/* The details open above the other layers of the map. */
+.readout:has(.readout__more .info__button[aria-expanded="true"]) {
+  z-index: 4;
+}
+
+/* Placed by placeDetail.ts, from the card's corner. */
+.readout__more .info__panel {
+  bottom: auto;
+  box-sizing: border-box;
+  width: min(288px, calc(100vw - 16px));
+  overflow-y: auto;
+}
+
+/* Wider where the screen is low, so that the text is not so tall. */
+@media (--low) {
+  .readout__more .info__panel {
+    width: min(var(--ubac-panel-width), calc(100vw - 16px));
+  }
+}
+
 /*
  * The map's credit, folded, lies under a pinned card: over it, its "i" would cover the card's own
  * buttons. Unfolded it stays on top, so that it is read.
@@ -172,6 +201,16 @@
 .app:has(.readout__card[data-pinned="true"])
   .maplibregl-ctrl-bottom-right:has(.maplibregl-ctrl-attrib:not(.maplibregl-compact-show)) {
   z-index: auto;
+}
+
+/*
+ * On the smallest phones a pinned card with its two lines reaches the top row. It goes over it, so
+ * that the figures, the danger level and the close button stay in sight with the point.
+ */
+@media (--smallest) and (--very-short) {
+  .app:has(.readout__card[data-pinned="true"]) .readout {
+    z-index: 4;
+  }
 }
 
 /*

@@ -1,11 +1,17 @@
 import {
   type Bulletin,
   bulletinDay,
+  hasReadableFile,
   nextDay,
+  openRegions,
   parseBulletin,
   parseSummary,
+  REGIONS_URL,
+  type RegionArchive,
   type RegionRating,
+  regionsAt,
   serviceFileUrl,
+  serviceOf,
   summaryUrl,
 } from '@ubac/map-engine'
 import { useEffect, useState } from 'react'
@@ -29,27 +35,26 @@ async function getJson(url: string, signal: AbortSignal): Promise<unknown> {
   return response.json()
 }
 
-async function loadSummary(day: string, signal: AbortSignal): Promise<Summary> {
+async function loadSummary(day: string, file: Promise<unknown>, signal?: AbortSignal) {
   try {
-    const file = await getJson(summaryUrl(day), signal)
-    return file === undefined
-      ? { status: 'none' }
-      : { status: 'ready', regions: parseSummary(file) }
+    const found = await file
+    return (
+      found === undefined ? { status: 'none' } : { status: 'ready', regions: parseSummary(found) }
+    ) as Summary
   } catch (error) {
-    if (!signal.aborted) console.warn(`Avalanche ratings of ${day}:`, error)
-    return { status: 'error' }
+    if (!signal?.aborted) console.warn(`Avalanche ratings of ${day}:`, error)
+    return { status: 'error' } as Summary
   }
 }
 
 /**
- * The ratings of today and tomorrow, asked for while the view is on. Asks again when the day
- * changes with the app open, or when the tab comes back after a while.
+ * The day, and when its files were asked for: again when the day changes with the app open, or
+ * when the tab comes back after a while.
  */
-export function useSummaries() {
+function useBulletinClock() {
   const [today, setToday] = useState(() => bulletinDay(new Date()))
   const [asked, setAsked] = useState(() => Date.now())
   const [now, setNow] = useState(() => new Date())
-  const [loaded, setLoaded] = useState<{ day: string; today: Summary; tomorrow: Summary }>()
 
   useEffect(
     () =>
@@ -61,14 +66,24 @@ export function useSummaries() {
     [],
   )
 
+  // Later than the last time even on a clock that has not moved, so that it does ask.
+  const askAgain = () => setAsked((at) => Math.max(Date.now(), at + 1))
+  return { today, asked, now, askAgain }
+}
+
+/** The ratings of today and tomorrow, asked for while the view is on. */
+export function useSummaries() {
+  const { today, asked, now } = useBulletinClock()
+  const [loaded, setLoaded] = useState<{ day: string; today: Summary; tomorrow: Summary }>()
+
   useEffect(() => {
     void asked
     const abort = new AbortController()
-    Promise.all([loadSummary(today, abort.signal), loadSummary(nextDay(today), abort.signal)]).then(
-      ([now, next]) => {
-        if (!abort.signal.aborted) setLoaded({ day: today, today: now, tomorrow: next })
-      },
-    )
+    const load = (day: string) =>
+      loadSummary(day, getJson(summaryUrl(day), abort.signal), abort.signal)
+    Promise.all([load(today), load(nextDay(today))]).then(([now, next]) => {
+      if (!abort.signal.aborted) setLoaded({ day: today, today: now, tomorrow: next })
+    })
     return () => abort.abort()
   }, [today, asked])
 
@@ -87,13 +102,15 @@ export function useSummaries() {
 
 /** `missing`: the service's file is not there, or does not name the region. */
 export type Detail =
-  { status: 'loading' | 'missing' | 'error' } | { status: 'ready'; bulletin: Bulletin }
+  | { status: 'loading' | 'missing' }
+  /** `unreadable`: it arrived and cannot be read. Otherwise it did not arrive. */
+  | { status: 'error'; unreadable: boolean }
+  | { status: 'ready'; bulletin: Bulletin }
 
-/** One service's file is asked for once and shared between its regions. */
+/** A day's file is asked for once and shared between its regions. */
 const files = new Map<string, { at: number; file: Promise<unknown> }>()
 
-function serviceFile(day: string, service: string, since: number): Promise<unknown> {
-  const url = serviceFileUrl(day, service)
+function dayFile(url: string, since: number): Promise<unknown> {
   const kept = files.get(url)
   if (kept && kept.at >= since) return kept.file
   const entry = { at: Date.now(), file: getJson(url, new AbortController().signal) }
@@ -104,6 +121,31 @@ function serviceFile(day: string, service: string, since: number): Promise<unkno
   }
   entry.file.then((found) => found === undefined && forget(), forget)
   return entry.file
+}
+
+async function loadDetail(
+  day: string,
+  region: string,
+  service: string,
+  since: number,
+): Promise<Detail> {
+  const failed = (error: unknown, unreadable: boolean): Detail => {
+    console.warn(`Avalanche bulletin of ${region}:`, error)
+    return { status: 'error', unreadable }
+  }
+  let file: unknown
+  try {
+    file = await dayFile(serviceFileUrl(day, service), since)
+  } catch (error) {
+    // A SyntaxError is a file that arrived and is not JSON.
+    return failed(error, error instanceof SyntaxError)
+  }
+  try {
+    const bulletin = file === undefined ? undefined : parseBulletin(file, region, day)
+    return bulletin ? { status: 'ready', bulletin } : { status: 'missing' }
+  } catch (error) {
+    return failed(error, true)
+  }
 }
 
 /**
@@ -117,22 +159,98 @@ export function useDetail(day: string, region: string, service: string | undefin
   useEffect(() => {
     if (!service) return
     let live = true
-    serviceFile(day, service, since)
-      .then((file): Detail => {
-        const bulletin = file === undefined ? undefined : parseBulletin(file, region, day)
-        return bulletin ? { status: 'ready', bulletin } : { status: 'missing' }
-      })
-      .catch((error): Detail => {
-        console.warn(`Avalanche bulletin of ${region}:`, error)
-        return { status: 'error' }
-      })
-      .then((detail) => {
-        if (live) setLoaded({ key, detail })
-      })
+    loadDetail(day, region, service, since).then((detail) => {
+      if (live) setLoaded({ key, detail })
+    })
     return () => {
       live = false
     }
   }, [day, region, service, key, since])
 
   return loaded?.key === key ? loaded.detail : ({ status: 'loading' } as Detail)
+}
+
+export interface PointRegion {
+  region: string
+  service: string | undefined
+  /** Undefined: its file is not read (Switzerland, Liechtenstein): the day summary only. */
+  detail: Detail | undefined
+}
+
+export type PointBulletin =
+  | { status: 'loading' | 'failed' | 'outside' }
+  | { status: 'ready'; summary: Summary; regions: PointRegion[] }
+
+/** The shapes of the regions, opened on the first point and again once old or after a failure. */
+let shapes: { at: number; archive: RegionArchive } | undefined
+
+async function regionsOfPoint(lng: number, lat: number, day: string, signal: AbortSignal) {
+  if (!shapes || Date.now() - shapes.at > STALE_MS) {
+    const request = (url: string, signal: AbortSignal, init: RequestInit) =>
+      privateFetch(url, signal, TIMEOUT_MS, init)
+    shapes = { at: Date.now(), archive: openRegions(REGIONS_URL, request) }
+  }
+  const { archive } = shapes
+  try {
+    return await regionsAt(archive, lng, lat, day, signal)
+  } catch (error) {
+    if (!signal.aborted && shapes?.archive === archive) shapes = undefined
+    throw error
+  }
+}
+
+async function loadPoint(
+  { lat, lng }: { lat: number; lng: number },
+  day: string,
+  since: number,
+  signal: AbortSignal,
+): Promise<PointBulletin> {
+  const found = await regionsOfPoint(lng, lat, day, signal)
+  if (found.length === 0) return { status: 'outside' }
+  const [summary, regions] = await Promise.all([
+    loadSummary(day, dayFile(summaryUrl(day), since), signal),
+    Promise.all(
+      found.map(async (region): Promise<PointRegion> => {
+        const service = serviceOf(region)
+        const detail =
+          service && hasReadableFile(service)
+            ? await loadDetail(day, region, service, since)
+            : undefined
+        return { region, service, detail }
+      }),
+    ),
+  ])
+  return { status: 'ready', summary, regions }
+}
+
+/**
+ * Today's bulletin where a point is (spec 014), with the time of the last check and a way to ask
+ * again. The point goes nowhere: what is asked for is the tile of the shapes that holds it, and
+ * the same public files as the avalanche view reads.
+ */
+export function usePointBulletin(point: { lat: number; lng: number }) {
+  const { today, asked, now, askAgain } = useBulletinClock()
+  const [loaded, setLoaded] = useState<{ key: string; bulletin: PointBulletin }>()
+  const { lat, lng } = point
+  const key = `${today} ${lat},${lng}`
+
+  useEffect(() => {
+    const abort = new AbortController()
+    loadPoint({ lat, lng }, today, asked, abort.signal)
+      .catch((error): PointBulletin => {
+        if (!abort.signal.aborted) console.warn('Avalanche bulletin of the point:', error)
+        return { status: 'failed' }
+      })
+      .then((bulletin) => {
+        if (!abort.signal.aborted) setLoaded({ key, bulletin })
+      })
+    return () => abort.abort()
+  }, [lat, lng, today, asked, key])
+
+  const retry = () => {
+    setLoaded(undefined)
+    askAgain()
+  }
+  const bulletin = loaded?.key === key ? loaded.bulletin : ({ status: 'loading' } as PointBulletin)
+  return { key, bulletin, now, retry }
 }

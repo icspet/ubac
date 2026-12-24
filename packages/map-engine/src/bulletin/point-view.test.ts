@@ -114,7 +114,7 @@ describe('what the point card shows', () => {
     const swiss = source({ service: 'SLF', status: 'level-only', rating: rated(4) })
     delete swiss.bulletin
     expect(view({ sources: [swiss] })).toMatchObject({
-      rows: [{ level: 4 }],
+      rows: [{ level: 4, label: 'Highest' }],
       detail: 'Highest of the day in the region',
       meta: 'Regional level only, SLF',
     })
@@ -155,7 +155,7 @@ describe('no state leaves the card without a level and without an explanation (S
       const bare = source({ status, rating: rated(3) })
       delete bare.bulletin
       const shown = view({ sources: [bare] })
-      expect(shown.rows).toEqual([{ level: 3, label: '' }])
+      expect(shown.rows).toEqual([{ level: 3, label: 'Highest' }])
       expect(shown.meta).toMatch(/Did not load|Cannot be read|No bulletin/)
     }
   })

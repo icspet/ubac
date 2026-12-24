@@ -28,7 +28,7 @@ export const test = base.extend<{ map: MapKind }>({
     // For every spec, so that none asks the real Open-Meteo. A later route of a spec wins.
     await mockForecast(page)
     // A pinned point asks for its bulletin too (spec 014): none asks the real avalanche.report.
-    await mockBulletinFiles(page)
+    await mockBulletinFiles(page, {}, { quiet: true })
     await use(page)
   },
 })

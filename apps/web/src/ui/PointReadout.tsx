@@ -15,6 +15,7 @@ import type { Map as MapLibreMap, MapMouseEvent } from 'maplibre-gl'
 import { useEffect, useRef, useState } from 'react'
 import { CopyButton } from './CopyButton'
 import { Icon } from './Icon'
+import { PointDanger } from './PointDanger'
 import { PointForecast } from './PointForecast'
 import { EDGE } from './placeDetail'
 import { SlopeSwatch } from './SlopeSwatch'
@@ -273,6 +274,15 @@ export function PointReadout({ map, pinned, onPin }: Props) {
                     map={map}
                     point={at}
                     elevation={reading.elevation}
+                    onFocusLost={() => closeButton.current?.focus()}
+                  />
+                )}
+                {reading && (
+                  <PointDanger
+                    map={map}
+                    point={at}
+                    elevation={reading.elevation}
+                    aspect={reading.aspect}
                     onFocusLost={() => closeButton.current?.focus()}
                   />
                 )}
