@@ -1,6 +1,7 @@
 import {
   addPeakIcon,
   baseStyle,
+  type EdgesMap,
   followSharpRelief,
   isMissingLabelArchive,
   MAP_MIN_ZOOM,
@@ -8,6 +9,7 @@ import {
   type RevealMap,
   type Risc,
   readAheadRelief,
+  redrawTileEdges,
   registerProtocols,
   type SharpMap,
   setMapView,
@@ -91,6 +93,7 @@ export function MapView({ view, onMap }: Props) {
       const { lng, lat } = instance.getCenter()
       readAheadRelief({ lng, lat, zoom: instance.getZoom() })
     })
+    const stopEdges = redrawTileEdges(instance as unknown as EdgesMap)
     const stopSharp = sharp ? followSharpRelief(instance as unknown as SharpMap) : undefined
     const icons = new AbortController()
     // Marks the moment the style is parsed and sources are declared. Tests and perf
@@ -109,6 +112,7 @@ export function MapView({ view, onMap }: Props) {
     onMapRef.current?.(instance)
     return () => {
       window.removeEventListener('hashchange', onHashChange)
+      stopEdges()
       stopSharp?.()
       icons.abort()
       styleReady.current = false

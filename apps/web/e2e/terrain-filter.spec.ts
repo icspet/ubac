@@ -390,12 +390,6 @@ test.describe('on the map', { tag: '@real-map' }, () => {
     page,
   }) => {
     await open(page, undefined, STEEP)
-    // The shading first drawn can keep a dark line where a tile's neighbour came late, until
-    // something draws it again. Another view and back does, so the picture is of the relief whole.
-    await shot(page)
-    await pickView(page, 'Elevation')
-    await shot(page)
-    await pickView(page, 'Relief')
     const bare = await shot(page)
     await setFilter(page)
     await expect(folded(page).locator('.filter-status')).toHaveText('')
