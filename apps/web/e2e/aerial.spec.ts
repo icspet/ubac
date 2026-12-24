@@ -150,6 +150,24 @@ test.describe('aerial view', () => {
     await expect(credit(page)).not.toContainText(/PNOA|IGN France|ICGC base|EOxCloudless/)
   })
 
+  // FR-011: the Spanish photo starts at level 14, and level 13 is made from it.
+  test('asks for the photo at full sharpness, near and far', async ({ page }) => {
+    const mock = await mockAerial(page)
+    await open(page, `?view=aerial${ANETO}`)
+    await loaded(page)
+    await expect.poll(() => mock.asked.length).toBeGreaterThan(0)
+    expect(new Set(mock.asked.map((a) => a.level))).toEqual(new Set([15]))
+
+    mock.asked.length = 0
+    await open(page, '?view=aerial#12.6/42.66/0.657/180/65')
+    await loaded(page)
+    await expect.poll(() => mock.asked.length).toBeGreaterThan(0)
+    const levels = mock.asked.map((a) => a.level)
+    expect(Math.max(...levels)).toBeGreaterThanOrEqual(15)
+    expect(Math.min(...levels)).toBeGreaterThanOrEqual(12)
+    expect(levels).not.toContain(13)
+  })
+
   test('is in the address of the page', async ({ page }) => {
     await mockAerial(page)
     await open(page, `?view=aerial${ANETO}`)

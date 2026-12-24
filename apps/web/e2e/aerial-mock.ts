@@ -21,6 +21,9 @@ const HOSTS: Record<MockedService, string> = {
 
 export const PHOTO_URL = /www\.ign\.es|data\.geopf\.fr|geoserveis\.icgc\.cat/
 
+/** The zoom level in the address of a tile, by name or in the path. */
+const LEVEL = /tilematrix=(\d+)|\/(\d+)\/\d+\/\d+\.\w+$/i
+
 /** A 256 px tile of one colour. */
 function tile([r, g, b]: [number, number, number]): Buffer {
   const chunk = (type: string, data: Buffer) => {
@@ -45,8 +48,8 @@ function tile([r, g, b]: [number, number, number]): Buffer {
 }
 
 export interface AerialMock {
-  /** Requests seen, with their headers. */
-  asked: { service: MockedService; headers: Record<string, string> }[]
+  /** Requests seen, with their zoom level and headers. */
+  asked: { service: MockedService; level: number; headers: Record<string, string> }[]
   /** While a service is down it answers 503. */
   down: Set<MockedService>
   /** A tile it says yes to answers this status instead. */
@@ -71,7 +74,9 @@ export async function mockAerial(page: Page): Promise<AerialMock> {
   for (const service of Object.keys(HOSTS) as MockedService[]) {
     const body = tile(COLOURS[service])
     await page.route(HOSTS[service], async (route) => {
-      mock.asked.push({ service, headers: await route.request().allHeaders() })
+      const request = route.request()
+      const level = Number(LEVEL.exec(request.url())?.slice(1).find(Boolean))
+      mock.asked.push({ service, level, headers: await request.allHeaders() })
       await gate
       const headers = { 'access-control-allow-origin': '*' }
       const failed = mock.down.has(service) ? 503 : mock.answer?.(service, route.request().url())
