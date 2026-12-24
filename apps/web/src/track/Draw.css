@@ -93,6 +93,12 @@
   width: min-content;
 }
 
+/* Two lines and the icon have to fit in the height of the button. */
+.draw-tools__button--words svg {
+  width: 16px;
+  height: 16px;
+}
+
 .draw-tools__button:hover:enabled {
   background: var(--ubac-grafit-700);
 }
@@ -191,6 +197,10 @@
 /* Held sideways, or on a small phone, the panel is narrow: the tools keep to one row, or the
    figures are pushed out. The others say their words with the icon. */
 @media (--low), (--smallest) {
+  .draw-tools {
+    gap: 2px;
+  }
+
   .draw-tools__button {
     padding: 0 2px;
   }
