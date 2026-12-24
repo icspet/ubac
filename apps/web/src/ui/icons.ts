@@ -92,6 +92,7 @@ export const icons = {
   link: {
     line: 'M10 14a4 4 0 0 0 5.7 0l3.5-3.5a4 4 0 0 0-5.7-5.7L12 6.3M14 10a4 4 0 0 0-5.7 0l-3.5 3.5a4 4 0 0 0 5.7 5.7L12 17.7',
   },
+  open: { line: 'M14 5h5v5M19 5l-8 8M17 13.5V19H5V7h5.5' },
   centre: { line: `${circle(12, 12, 5.5)}M12 3v3.5M12 17.5V21M3 12h3.5M17.5 12H21` },
   plus: { line: 'M12 5v14M5 12h14' },
   minus: { line: 'M5 12h14' },

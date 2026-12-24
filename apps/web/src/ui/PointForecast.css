@@ -51,28 +51,6 @@
   line-height: 18px;
 }
 
-/* Only there to hold the focus: the button and its details lay out as children of the line. */
-.forecast__more {
-  display: contents;
-}
-
-.forecast .info__button {
-  margin: 0;
-}
-
-/* The details open above the other layers of the map. */
-.readout:has(.forecast .info__button[aria-expanded="true"]) {
-  z-index: 4;
-}
-
-/* Placed by placeDetail.ts, from the card's corner. */
-.forecast .info__panel {
-  bottom: auto;
-  box-sizing: border-box;
-  width: min(288px, calc(100vw - 16px));
-  overflow-y: auto;
-}
-
 .forecast__table {
   width: 100%;
   border-collapse: collapse;
@@ -141,13 +119,6 @@
   font-variant-numeric: tabular-nums;
   text-align: right;
   white-space: nowrap;
-}
-
-/* Wider where the screen is low, so that the text is not so tall. */
-@media (--low) {
-  .forecast .info__panel {
-    width: min(var(--ubac-panel-width), calc(100vw - 16px));
-  }
 }
 
 .forecast__none {

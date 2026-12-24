@@ -1,21 +1,20 @@
 import {
-  bandLabel,
   DANGER_WORDS,
   type DangerLevel,
   formatDay,
   formatValidity,
   hasReadableFile,
-  PERIOD_LABELS,
   paintedRating,
   type RegionRating,
   SERVICES,
   secondRegions,
   serviceOf,
 } from '@ubac/map-engine'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { AspectRose } from './AspectRose'
 import { DangerMark } from './AvalancheScale'
 import { BULLETINS_URL, NOTES } from './avalancheCopy'
+import { DangerRows, ProblemList, RoseKey, useRegionNames } from './BulletinParts'
 import { Icon } from './Icon'
 import { type Detail, type Summary, useDetail } from './useBulletin'
 import type { Tapped } from './useBulletinMap'
@@ -35,18 +34,6 @@ const variantLabel = (key: string) =>
     .split(':')
     .map((part, i) => (i === 0 ? VARIANTS[part] : VARIANTS[part]?.toLowerCase()))
     .join(', ')
-
-/** The names of eaws-regions (CC0), fetched with the card's code the first time it opens. */
-function useRegionName(region: string) {
-  const [names, setNames] = useState<Record<string, string>>()
-  useEffect(() => {
-    import('@ubac/map-engine/region-names').then(
-      (module) => setNames(module.default as Record<string, string>),
-      (error) => console.warn('Cannot load the region names:', error),
-    )
-  }, [])
-  return names?.[region] ?? region
-}
 
 function serviceName(region: string) {
   const service = serviceOf(region)
@@ -71,7 +58,7 @@ export function RegionCard({ tapped, day, now, asked, summary, onClose }: Props)
   const info = service ? SERVICES[service] : undefined
   const readable = service !== undefined && hasReadableFile(service)
   const detail = useDetail(day, region, readable ? service : undefined, asked)
-  const name = useRegionName(region)
+  const name = useRegionNames()(region)
   const rating = summary.status === 'ready' ? summary.regions.get(region) : undefined
   const painted = summary.status === 'ready' ? paintedRating(summary.regions, region) : undefined
   const paintedBy = painted && painted.from !== region ? serviceName(painted.from) : undefined
@@ -168,20 +155,7 @@ export function RegionCard({ tapped, day, now, asked, summary, onClose }: Props)
           <>
             <h3 className="region-card__label">Danger by elevation</h3>
             {bulletin.danger ? (
-              <ul className="region-card__rows">
-                {bulletin.danger.map((row, i) => (
-                  // biome-ignore lint/suspicious/noArrayIndexKey: the rows never reorder
-                  <li key={i}>
-                    <span className="region-card__band">
-                      {bandLabel(row.lower, row.upper)}
-                      {PERIOD_LABELS[row.period] && (
-                        <span className="region-card__when">{PERIOD_LABELS[row.period]}</span>
-                      )}
-                    </span>
-                    <DangerMark level={row.level} />
-                  </li>
-                ))}
-              </ul>
+              <DangerRows rows={bulletin.danger} />
             ) : (
               <>
                 <p className="region-card__text">
@@ -202,24 +176,7 @@ export function RegionCard({ tapped, day, now, asked, summary, onClose }: Props)
                 No avalanche problems listed here. Read the official bulletin.
               </p>
             ) : (
-              <ul className="region-card__problems">
-                {bulletin.problems.map((problem, i) => (
-                  // biome-ignore lint/suspicious/noArrayIndexKey: the rows never reorder
-                  <li key={i}>
-                    <strong>{problem.name}</strong>
-                    {problem.aspects ? (
-                      <AspectRose aspects={problem.aspects} />
-                    ) : (
-                      <span>Aspects not given</span>
-                    )}
-                    <span>
-                      {bandLabel(problem.lower, problem.upper)}
-                      {PERIOD_LABELS[problem.period] &&
-                        `, ${PERIOD_LABELS[problem.period].toLowerCase()}`}
-                    </span>
-                  </li>
-                ))}
-              </ul>
+              <ProblemList problems={bulletin.problems} />
             )}
             {bulletin.aspects === null && (
               <p className="region-card__text">
@@ -257,11 +214,6 @@ export function RegionCard({ tapped, day, now, asked, summary, onClose }: Props)
       </a>
     </section>
   )
-}
-
-/** What a rose means, once per card: a full light disc must not read as an empty one. */
-function RoseKey() {
-  return <p className="region-card__key">Light sectors: aspects named in the bulletin.</p>
 }
 
 function Headline({
@@ -336,7 +288,7 @@ function Unread({ detail, rating }: { detail: Detail; rating: RegionRating | und
 }
 
 function SecondService({ region, summary }: { region: string; summary: Summary }) {
-  const name = useRegionName(region)
+  const name = useRegionNames()(region)
   const service = serviceOf(region)
   const info = service ? SERVICES[service] : undefined
   const level = summary.status === 'ready' ? summary.regions.get(region)?.level : undefined

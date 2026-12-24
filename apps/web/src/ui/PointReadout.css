@@ -95,6 +95,10 @@
   flex-direction: column;
 }
 
+.readout__body {
+  display: contents;
+}
+
 .readout__coords {
   flex: 1 0 auto;
   display: flex;
@@ -165,6 +169,35 @@
   }
 }
 
+/* Only there to hold the focus: the button and its details lay out as children of the line. */
+.focus-kept {
+  display: contents;
+}
+
+.readout__more .info__button {
+  margin: 0;
+}
+
+/* The details open above the other layers of the map. */
+.readout:has(.readout__more .info__button[aria-expanded="true"]) {
+  z-index: 4;
+}
+
+/* Placed by placeDetail.ts, from the card's corner. */
+.readout__more .info__panel {
+  bottom: auto;
+  box-sizing: border-box;
+  width: min(288px, calc(100vw - 16px));
+  overflow-y: auto;
+}
+
+/* Wider where the screen is low, so that the text is not so tall. */
+@media (--low) {
+  .readout__more .info__panel {
+    width: min(var(--ubac-panel-width), calc(100vw - 16px));
+  }
+}
+
 /*
  * The map's credit, folded, lies under a pinned card: over it, its "i" would cover the card's own
  * buttons. Unfolded it stays on top, so that it is read.
@@ -172,6 +205,13 @@
 .app:has(.readout__card[data-pinned="true"])
   .maplibregl-ctrl-bottom-right:has(.maplibregl-ctrl-attrib:not(.maplibregl-compact-show)) {
   z-index: auto;
+}
+
+/* The same on any phone for the taller card of two danger levels. */
+@media (--small) {
+  .app:has(.point-danger[data-rows="2"]) .readout {
+    z-index: 4;
+  }
 }
 
 /*
@@ -204,6 +244,118 @@
 @media (--smallest) {
   .readout__figures dd {
     font: var(--ubac-type-metric-s);
+  }
+}
+
+/*
+ * On a short screen a pinned card is docked at the bottom, at full width, with one height from the
+ * start: nothing that arrives moves it or its buttons (spec 012, FR-008). The figures and the close
+ * button stay, the rest scrolls, and the point stays over it.
+ */
+@media (--docked) {
+  .app:has(.readout__card[data-pinned="true"]) .readout {
+    z-index: 3;
+  }
+
+  /* An open filter is what was asked for last: it goes over the card. */
+  .app:has(.filter--open):has(.readout__card[data-pinned="true"]) .readout {
+    z-index: auto;
+  }
+
+  /* The lists of the top row and the open credit open over the card. */
+  .app:has(.readout__card[data-pinned="true"])
+    :is(.chrome--top, .maplibregl-ctrl-bottom-right:has(.maplibregl-compact-show)) {
+    z-index: 5;
+  }
+
+  /* What the card covers is put away, so that nothing under it can be reached. */
+  .app:has(.readout__card[data-pinned="true"]):not(:has(.filter--open))
+    :is(.legend, .chrome--bottom, .track-panel) {
+    visibility: hidden;
+  }
+
+  .readout__place:has(> .readout__card[data-pinned="true"]) {
+    position: fixed;
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: auto;
+    max-width: none;
+  }
+
+  .readout[data-visible="false"] .readout__place:has(> .readout__card[data-pinned="true"]) {
+    visibility: visible;
+  }
+
+  .readout__card[data-pinned="true"] {
+    /* Holds two danger levels without scrolling. */
+    --readout-dock: 320px;
+    --readout-dock-top: var(--ubac-under-compass);
+    position: relative;
+    justify-content: flex-start;
+    height: calc(var(--readout-dock) + env(safe-area-inset-bottom));
+    max-height: calc(100dvh - var(--readout-dock-top) - var(--ubac-touch));
+    padding-right: var(--ubac-edge-right);
+    padding-bottom: env(safe-area-inset-bottom);
+    padding-left: var(--ubac-edge-left);
+    border-width: 1px 0 0;
+    border-radius: var(--ubac-radius-sheet) var(--ubac-radius-sheet) 0 0;
+    animation-name: readout-sheet;
+  }
+
+  .readout__card[data-pinned="true"] .readout__row {
+    flex: none;
+  }
+
+  .readout__body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-right: 8px;
+  }
+
+  .readout__more {
+    flex: 1 0 auto;
+  }
+
+  .readout__hint {
+    position: absolute;
+    right: 0;
+    bottom: env(safe-area-inset-bottom);
+    left: 0;
+    padding-top: 24px;
+    background: linear-gradient(transparent, var(--ubac-grafit-900) 70%);
+    color: var(--ubac-neu);
+    font: var(--ubac-type-label);
+    text-align: center;
+    pointer-events: none;
+  }
+}
+
+/* Sideways: the forecast, the danger and the coordinates side by side, under the top row. */
+@media (--low) {
+  .readout__card[data-pinned="true"] {
+    --readout-dock: 208px;
+    --readout-dock-top: var(--ubac-under-top);
+  }
+
+  .readout__card[data-pinned="true"] .readout__more {
+    flex-wrap: wrap;
+  }
+
+  .readout__coords {
+    margin-left: auto;
+  }
+}
+
+@keyframes readout-sheet {
+  from {
+    opacity: 0;
+    translate: 0 var(--ubac-touch);
   }
 }
 

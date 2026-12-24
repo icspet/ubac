@@ -1,4 +1,21 @@
-export { bulletinDay, isLateInDay, nextDay, serviceFileUrl, summaryUrl } from './day'
+export {
+  ASPECT_MARGIN_DEG,
+  type AtPoint,
+  atPoint,
+  type Band,
+  type Doubt,
+  ELEVATION_MARGIN_M,
+  type PointPeriod,
+} from './at-point'
+export {
+  bulletinDay,
+  inForce,
+  isLateInDay,
+  nextDay,
+  serviceFileUrl,
+  shouldAskAfterEnd,
+  summaryUrl,
+} from './day'
 export { bandLabel, formatDay, formatValidity, PERIOD_LABELS } from './format'
 export {
   BULLETIN_FILL,
@@ -12,6 +29,20 @@ export {
   VERY_HIGH_IMAGE,
 } from './layers'
 export { paintedLevels, paintedRating, secondRegions } from './overlaps'
+export { doubtText, NO_PROBLEM_HERE, problemsText, quietProblem, STILL } from './point-text'
+export {
+  NEWER_MAY_BE_OUT,
+  NOT_ZERO_DANGER,
+  type PointGroup,
+  type PointRow,
+  type PointSource,
+  type PointStatus,
+  type PointView,
+  type PointViewInput,
+  pointView,
+  statusWords,
+  validityText,
+} from './point-view'
 export {
   type Aspect,
   type Bound,
@@ -25,6 +56,7 @@ export {
   parseSummary,
   type RegionRating,
 } from './read'
+export { BORDER_MARGIN_M, openRegions, type RegionArchive, regionsAt } from './region-at'
 export { type RoseSector, roseSectors } from './rose'
 export { hasReadableFile, SERVICES, serviceOf } from './services'
 export { type BulletinMap, hideBulletinLayers, showBulletinLayers } from './show'
