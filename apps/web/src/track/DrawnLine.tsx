@@ -1,12 +1,21 @@
 import { pointMoved } from '@ubac/map-engine'
+import { pathFinder, SNAP_M, SNAP_PX, snapReach } from '@ubac/map-engine/paths'
 import {
+  type Answer,
   addPoint,
+  answerStretch,
   clear,
   correctPoint,
-  drawnLines,
+  drawnLine,
   EMPTY_DRAWING,
+  type Line,
+  metresBetween,
   movePoint,
+  type PathStretch,
+  pendingStretches,
+  retryStretches,
   showTrack,
+  straightReasons,
   type TrackPosition,
   undo,
 } from '@ubac/map-engine/track'
@@ -23,6 +32,24 @@ import { TrackPanel } from './TrackPanel'
 /** A dragged point held still for this long gets its figures and charts. */
 const REST_MS = 150
 const HANDLE = 'draw-point'
+/** Said while following is on and wherever a stretch was made with it (spec 015, FR-007). */
+const PATHS_NOTE =
+  'Paths from OpenStreetMap. In winter a path can be buried or cross avalanche terrain.'
+const NO_PATH = 'No path between these points. Straight line.'
+const PATHS_UNREAD = 'Cannot load paths. Straight line.'
+
+/** How far from a point of the screen a path is looked for, in metres. */
+function reachAt(map: MapLibreMap, { x, y }: { x: number; y: number }): number {
+  const at = map.unproject([x, y])
+  const beside = map.unproject([x + SNAP_PX, y])
+  return snapReach(metresBetween([at.lng, at.lat], [beside.lng, beside.lat]))
+}
+
+/** Draws the line of the points, its straight stretches dashed. */
+function show(map: MapLibreMap, line: Line, signal: AbortSignal) {
+  const { lines, dashes } = drawnLine(line)
+  return showTrack(map, lines, signal, dashes)
+}
 
 interface Props {
   map: MapLibreMap | null
@@ -41,9 +68,17 @@ interface Props {
  */
 export function DrawnLine({ map, drawing, onDone, onRemove, onCount, filtered }: Props) {
   const [line, setLine] = useState(EMPTY_DRAWING)
+  // Kept for the handles, which are not made again when a search answers.
+  const latest = useRef(line)
+  latest.current = line
+  // Off when the page opens, and not remembered (spec 015, FR-001).
+  const [follow, setFollow] = useState(false)
   // Where the points are while one is being dragged.
-  const [preview, setPreview] = useState<TrackPosition[] | null>(null)
-  const points = preview ?? line.points
+  const [preview, setPreview] = useState<Line | null>(null)
+  const shape = preview ?? line
+  const { points } = shape
+  // How far each point reaches for a path, from the zoom it was put at.
+  const reaches = useRef(new WeakMap<TrackPosition, number>())
   // The dragged point has gone on since the figures were asked for.
   const [moving, setMoving] = useState(false)
   // Points tapped before the terrain under them was all there, with the pixel of each tap.
@@ -55,9 +90,53 @@ export function DrawnLine({ map, drawing, onDone, onRemove, onCount, filtered }:
   const onFail = useCallback(() => setUndrawn(true), [])
   // Changed to put the handles back where the line has its points.
   const [placed, setPlaced] = useState(0)
-  const track = useMemo(() => ({ name: null, lines: drawnLines(points), uphill: null }), [points])
+  const track = useMemo(() => ({ name: null, ...drawnLine(shape), uphill: null }), [shape])
 
-  const add = useCallback((at: TrackPosition) => setLine((now) => addPoint(now, at)), [])
+  const add = useCallback(
+    (at: TrackPosition, reach: number) => {
+      reaches.current.set(at, reach)
+      setLine((now) => addPoint(now, at, follow))
+    },
+    [follow],
+  )
+
+  // The search for paths lives as long as the line: what it was asked is dropped with it.
+  const search = useRef<{
+    finder: ReturnType<typeof pathFinder>
+    abort: AbortController
+    asked: WeakSet<PathStretch>
+  } | null>(null)
+  useEffect(() => {
+    const finder = pathFinder({ baseUrl: import.meta.env.VITE_BASEMAP_BASE_URL })
+    const abort = new AbortController()
+    search.current = { finder, abort, asked: new WeakSet() }
+    return () => {
+      abort.abort()
+      finder.stop()
+    }
+  }, [])
+
+  // Each stretch that waits for a path is searched once. A search is not stopped when its stretch
+  // leaves the line: undo brings the stretch back, and its answer with it.
+  useEffect(() => {
+    if (!search.current) return
+    const { finder, abort, asked } = search.current
+    for (const { stretch, from, to } of pendingStretches(line)) {
+      if (asked.has(stretch)) continue
+      asked.add(stretch)
+      const reach = [from, to].map((p) => reaches.current.get(p) ?? SNAP_M) as [number, number]
+      finder
+        .find(from, to, abort.signal, reach)
+        .then(
+          (found): Answer => (found.ok ? { line: found.line } : { reason: found.reason }),
+          // Said in the panel. Not logged: the error may quote the places of the line.
+          (): Answer => ({ reason: 'failed' }),
+        )
+        .then((answer) => {
+          if (!abort.signal.aborted) setLine((now) => answerStretch(now, stretch, answer))
+        })
+    }
+  }, [line])
 
   // Each new line is drawn anew, and may work.
   // biome-ignore lint/correctness/useExhaustiveDependencies: `line` is what makes it stale
@@ -80,7 +159,9 @@ export function DrawnLine({ map, drawing, onDone, onRemove, onCount, filtered }:
       for (const { point, x, y } of tapped.current) {
         const to = map.unproject([x, y])
         if (!pointMoved({ lng: point[0], lat: point[1] }, to)) continue
-        setLine((now) => correctPoint(now, point, [to.lng, to.lat]))
+        const corrected: TrackPosition = [to.lng, to.lat]
+        reaches.current.set(corrected, reaches.current.get(point) ?? SNAP_M)
+        setLine((now) => correctPoint(now, point, corrected))
       }
       forget()
     }
@@ -106,7 +187,7 @@ export function DrawnLine({ map, drawing, onDone, onRemove, onCount, filtered }:
       const point: TrackPosition = [event.lngLat.lng, event.lngLat.lat]
       // While the camera moves, the pixel is on its way to another place.
       if (!map.isMoving()) tapped.current.push({ point, x: event.point.x, y: event.point.y })
-      add(point)
+      add(point, reachAt(map, event.point))
     }
     // Two quick taps are two points, not a zoom.
     const zooms = map.doubleClickZoom.isEnabled()
@@ -161,7 +242,8 @@ export function DrawnLine({ map, drawing, onDone, onRemove, onCount, filtered }:
         const to = moved()
         settle()
         setPreview(null)
-        setLine((now) => movePoint(now, index, to))
+        reaches.current.set(to, reachAt(map, map.project([to[0], to[1]])))
+        setLine((now) => movePoint(now, index, to, follow))
       }
       marker.on('drag', () => {
         if (cut) return
@@ -169,9 +251,9 @@ export function DrawnLine({ map, drawing, onDone, onRemove, onCount, filtered }:
         dragging.current = true
         // This point is where the user puts it now; the others still wait for the relief.
         tapped.current = tapped.current.filter((tap) => tap.point !== point)
-        const next = line.points.with(index, moved())
+        const next = movePoint(latest.current, index, moved(), follow)
         // Not logged: the error may quote the places of the line.
-        showTrack(map, drawnLines(next), abort.signal).catch(() => {
+        show(map, next, abort.signal).catch(() => {
           if (!abort.signal.aborted) onFail()
         })
         if (!behind) {
@@ -197,7 +279,7 @@ export function DrawnLine({ map, drawing, onDone, onRemove, onCount, filtered }:
       for (const marker of markers) marker.remove()
       // Not with the handles' signal: the state set above has React abort it before the line is
       // written back.
-      showTrack(map, drawnLines(line.points), new AbortController().signal).catch(onFail)
+      show(map, latest.current, new AbortController().signal).catch(onFail)
       setPreview(null)
       setPlaced((n) => n + 1)
     }
@@ -216,19 +298,32 @@ export function DrawnLine({ map, drawing, onDone, onRemove, onCount, filtered }:
       settle()
       setPreview(null)
     }
-  }, [map, drawing, line, placed, onFail])
+  }, [map, drawing, line.points, placed, follow, onFail])
 
   const addCentre = () => {
     if (!map) return
-    const { lng, lat } = map.getCenter()
-    add([lng, lat])
+    const centre = map.getCenter()
+    add([centre.lng, centre.lat], reachAt(map, map.project(centre)))
   }
 
   const tools = drawing && (
     <div className="draw-tools">
-      <button type="button" className="draw-tools__button draw-tools__centre" onClick={addCentre}>
+      <button
+        type="button"
+        className="draw-tools__button draw-tools__button--words draw-tools__centre"
+        onClick={addCentre}
+      >
         <Icon name="centre" />
         Add centre
+      </button>
+      <button
+        type="button"
+        className="draw-tools__button draw-tools__button--words"
+        aria-pressed={follow}
+        onClick={() => setFollow((on) => !on)}
+      >
+        <Icon name="paths" filled={follow} />
+        Follow paths
       </button>
       <button
         type="button"
@@ -257,6 +352,21 @@ export function DrawnLine({ map, drawing, onDone, onRemove, onCount, filtered }:
     </div>
   )
 
+  const reasons = straightReasons(shape)
+  const unread = reasons.includes('failed')
+  const notice = [reasons.some((reason) => reason !== 'failed') && NO_PATH, unread && PATHS_UNREAD]
+    .filter(Boolean)
+    .join(' ')
+  const drawn = {
+    points: points.length,
+    tools,
+    undrawn,
+    moving: moving || pendingStretches(shape).length > 0,
+    notice,
+    onRetry: unread ? () => setLine(retryStretches) : undefined,
+    warning: follow || shape.stretches.some(Boolean) ? PATHS_NOTE : undefined,
+  }
+
   return (
     <>
       {/* Where "Add centre" puts its point, shown to who reaches the button by keyboard. */}
@@ -267,7 +377,7 @@ export function DrawnLine({ map, drawing, onDone, onRemove, onCount, filtered }:
         onRemove={onRemove}
         onFail={onFail}
         filtered={filtered}
-        drawn={{ points: points.length, tools, undrawn, moving }}
+        drawn={drawn}
       />
     </>
   )

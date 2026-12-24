@@ -36,7 +36,16 @@ interface Props {
   onFail: () => void
   /** Set for a line drawn by hand: no file to frame, trim or quote. */
   /** `moving`: a point is being dragged, and the line on the map is ahead of the figures. */
-  drawn?: { points: number; tools: ReactNode; undrawn: boolean; moving: boolean }
+  drawn?: {
+    points: number
+    tools: ReactNode
+    undrawn: boolean
+    moving: boolean
+    /** What is said of the paths, and how to ask for them again when they could not be read. */
+    notice: string
+    onRetry: (() => void) | undefined
+    warning: string | undefined
+  }
 }
 
 const UNTRIMMED: Trim = { start: 0, end: 0 }
@@ -143,7 +152,7 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn, filtered }: Pr
     if (!map || (!isDrawn && !map.getSource(TRACK_SOURCE))) return
     const abort = new AbortController()
     const show = () => {
-      showTrack(map, shape, abort.signal).catch(() => {
+      showTrack(map, shape, abort.signal, track.dashes).catch(() => {
         if (!abort.signal.aborted) failed.current()
       })
     }
@@ -153,7 +162,7 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn, filtered }: Pr
       abort.abort()
       map.off('style.load', show)
     }
-  }, [map, shape, isDrawn])
+  }, [map, shape, isDrawn, track.dashes])
 
   const toggle = () => setOpen((was) => !was)
   // The panel changed height: the line is framed in what is left, and the charts come into view.
@@ -215,8 +224,14 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn, filtered }: Pr
           {drawn?.points === 0 && 'Tap the map to add points.'}
           {drawn?.points === 1 && 'Add another point to measure the line.'}
           {drawn?.undrawn && ' The line could not be drawn on the map.'}
+          {drawn?.notice && ` ${drawn.notice}`}
           {exportNote}
         </p>
+        {drawn?.onRetry && (
+          <button type="button" className="profile__button" onClick={drawn.onRetry}>
+            Try again
+          </button>
+        )}
         {measured && (
           <>
             <LineFigures profile={profile.profile} stale={stale} />
@@ -263,6 +278,7 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn, filtered }: Pr
             : 'A recorded track says where someone went, not that it can be skied today.'}
         </span>{' '}
         <span>{LINE_WARNING}</span>
+        {drawn?.warning && <span> {drawn.warning}</span>}
         {filtered && <span className="track-panel__filter"> {FILTER_NOTE}</span>}
       </p>
     </section>

@@ -1,8 +1,16 @@
 /** The shortest way along the paths between two points, or why there is none. */
 import { distance, type Network, type Point, project, type Stretch } from './network'
 
-/** How far from a tapped point a path is looked for. */
+/** How far from a tapped point a path is looked for, at least. */
 export const SNAP_M = 30
+/** Seen from far, this many pixels of the screen: a finger is no more precise (spec 015). */
+export const SNAP_PX = 24
+/** And never farther than this: a path that far away is another place. */
+export const SNAP_CAP_M = 300
+/** The reach of a point tapped where `SNAP_PX` pixels are this many metres. */
+export const snapReach = (pixelsM: number) => Math.min(SNAP_CAP_M, Math.max(SNAP_M, pixelsM))
+/** How far a path is looked for from each of the two points. */
+export type Reach = readonly [from: number, to: number]
 /** The farthest apart two points can be, in a straight line. */
 export const MAX_STRAIGHT_M = 10_000
 /** A way longer than this many times the straight distance is not followed. */
@@ -20,11 +28,11 @@ export type Route =
   | { ok: false; reason: 'detour'; pathM: number }
 
 /** The stretch of path nearest to a point, within reach of it. */
-function nearest({ points, paths }: Network, p: Point) {
+function nearest({ points, paths }: Network, p: Point, reach: number) {
   let best: { stretch: Stretch; point: Point; metres: number } | undefined
   for (const stretch of paths) {
     const near = project(p, points[stretch[0]] as Point, points[stretch[1]] as Point)
-    if (near.metres <= SNAP_M && (!best || near.metres < best.metres)) {
+    if (near.metres <= reach && (!best || near.metres < best.metres)) {
       best = { stretch, point: near.point, metres: near.metres }
     }
   }
@@ -105,11 +113,16 @@ function shortest({ points, neighbours }: Network, from: End, to: End) {
   return { metres: best, points: [from.point, ...along.reverse(), to.point] }
 }
 
-export function findPath(network: Network, from: Point, to: Point): Route {
+export function findPath(
+  network: Network,
+  from: Point,
+  to: Point,
+  reach: Reach = [SNAP_M, SNAP_M],
+): Route {
   const straight = distance(from, to)
   if (straight > MAX_STRAIGHT_M) return { ok: false, reason: 'too-far' }
-  const start = nearest(network, from)
-  const end = start && nearest(network, to)
+  const start = nearest(network, from, reach[0])
+  const end = start && nearest(network, to, reach[1])
   if (!start || !end) return { ok: false, reason: 'no-path' }
   const found = shortest(network, start, end)
   if (!found) return { ok: false, reason: 'not-connected' }

@@ -4,7 +4,7 @@ import type { TrackPosition } from '../track/track-layer'
 import { buildNetwork, type Point } from './network'
 import { lngLatOf, TILE_UNITS, toUnits } from './plane'
 import { type PathTile, readRoads } from './roads'
-import { findPath, type Route } from './route'
+import { findPath, type Reach, type Route } from './route'
 
 export type Followed =
   { ok: true; line: TrackPosition[]; pathM: number } | Exclude<Route, { ok: true }>
@@ -34,13 +34,14 @@ export function followPaths(
   tiles: readonly PathTile[],
   from: TrackPosition,
   to: TrackPosition,
+  reach?: Reach,
 ): Followed {
   // A flat plane in metres around the first point: at these distances the scale barely changes.
   const [x0, y0] = toUnits(from)
   const scale = unitMetres(from)
   const metres = ([x, y]: Point): Point => [(x - x0) * scale, (y - y0) * scale]
   const lines = tiles.flatMap(readRoads).map((line) => line.map(metres))
-  const route = findPath(buildNetwork(lines), [0, 0], metres(toUnits(to)))
+  const route = findPath(buildNetwork(lines), [0, 0], metres(toUnits(to)), reach)
   if (!route.ok) return route
   const along = route.points
     .slice(1, -1)

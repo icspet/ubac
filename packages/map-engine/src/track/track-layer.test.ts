@@ -1,7 +1,14 @@
 import { blau, grafit, risc } from '@ubac/design-tokens'
 import { describe, expect, it } from 'vitest'
 import { baseStyle } from '../style'
-import { trackBeforeId, trackData, trackEndIconSvg, trackEnds, trackLayers } from './track-layer'
+import {
+  dashedTrackData,
+  trackBeforeId,
+  trackData,
+  trackEndIconSvg,
+  trackEnds,
+  trackLayers,
+} from './track-layer'
 
 const lines: [number, number][][] = [
   [
@@ -25,6 +32,7 @@ describe('track layers', () => {
     expect(trackLayers().map((l) => [l.id, l.type])).toEqual([
       ['ubac-track-casing', 'line'],
       ['ubac-track-line', 'line'],
+      ['ubac-track-straight', 'line'],
       ['ubac-track-ends', 'symbol'],
     ])
   })
@@ -50,6 +58,13 @@ describe('track layers', () => {
   it('tells the start from the end by shape, not only by colour', () => {
     expect(trackEndIconSvg('start')).toContain('<circle')
     expect(trackEndIconSvg('end')).toContain('<rect')
+  })
+
+  it('dashes the stretches without a path, told apart by more than colour', () => {
+    const data = dashedTrackData({ solid: [lines[0] ?? []], straight: [lines[1] ?? []] })
+    expect(data.features.map((f) => f.properties)).toEqual([{}, { straight: true }])
+    const straight = trackLayers().find((l) => l.id === 'ubac-track-straight')
+    expect(straight?.paint).toHaveProperty('line-dasharray')
   })
 
   it('keeps every segment apart and marks the first and the last point', () => {

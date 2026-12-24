@@ -916,7 +916,14 @@ test.describe('draw a line', () => {
       await button(page, 'Add centre').click()
       const phone = width < 721
       const untitled = phone || height <= 500
-      const names = ['Add centre', 'Undo', 'Clear', 'Done', ...(untitled ? [] : ['Remove line'])]
+      const names = [
+        'Add centre',
+        'Follow paths',
+        'Undo',
+        'Clear',
+        'Done',
+        ...(untitled ? [] : ['Remove line']),
+      ]
       for (const name of names) {
         const box = await middle(panel(page).getByRole('button', { name, exact: true }))
         expect(Math.min(box.width, box.height), name).toBeGreaterThanOrEqual(48)

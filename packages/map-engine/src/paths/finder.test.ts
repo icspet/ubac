@@ -149,6 +149,13 @@ describe('pathFinder', () => {
     await expect(paths.find(FROM, TO, signal())).rejects.toThrow('Cannot find a path')
   })
 
+  it('looks as far as it is told', async () => {
+    const paths = finder(() => archive())
+    const off = [at(1000, 1400), at(3000, 1400)] as const
+    expect(await paths.find(...off, signal())).toMatchObject({ reason: 'no-path' })
+    expect(await paths.find(...off, signal(), [300, 300])).toMatchObject({ ok: true })
+  })
+
   it('stops the reads of a cancelled search', async () => {
     const reads: AbortSignal[] = []
     const tiles = {

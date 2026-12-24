@@ -10,6 +10,10 @@ Spec: [spec.md](spec.md). Cap dependència nova ni cap font de dades nova.
    - Per a T004: la distància de cerca és la més gran de `SNAP_M` i 24 px, amb un màxim de 300 m (decisió 4 de la spec).
 4. **Dibuix**, `track/draw.ts`: cada tram desa, a més dels dos punts, la geometria del camí si en té. Desfer torna a l'estat desat i no torna a buscar res. `drawnLines` aplica la corba només als trams lliures.
 5. **Pantalla**: un control a `DrawnLine.tsx`, l'avís al mateix lloc que els altres del dibuix, i els trams rectes amb línia discontínua.
+   - La cerca es talla als 20 s i llavors es llegeix «Cannot load paths. Straight line.».
+   - «No path between these points. Straight line.» val també per a massa lluny i massa volta: la spec només dona aquests dos textos.
+   - Els trams rectes són una capa pròpia, amb traç discontinu. «Add centre» i «Follow paths» porten la icona sobre el text perquè les cinc eines capiguen en una fila a 390 px i a 844x390.
+   - Resultats i límits trobats: [validation.md](validation.md).
 
 **Proves**: les unitàries primer, amb xarxes petites fetes a mà (cruïlla, extrem solt, dues tessel·les, dos trossos que no es toquen) i una tessel·la real gravada. Al navegador, amb el mapa `light` i una tessel·la gravada.
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { buildNetwork, type Line } from './network'
-import { findPath, MAX_STRAIGHT_M, SNAP_M } from './route'
+import { buildNetwork, type Line, type Point } from './network'
+import { findPath, MAX_STRAIGHT_M, SNAP_CAP_M, SNAP_M, SNAP_PX, snapReach } from './route'
 
 const network = (...lines: Line[]) => buildNetwork(lines)
 /** A path along the x axis with a corner up at 100. */
@@ -54,6 +54,19 @@ describe('findPath', () => {
     expect(findPath(network(corner), [10, SNAP_M + 1], [90, 0])).toEqual(no)
     expect(findPath(network(corner), [10, 0], [50, 50])).toEqual(no)
     expect(findPath(network(), [0, 0], [1, 1])).toEqual(no)
+  })
+
+  it('looks as far as each point reaches', () => {
+    const off: Point = [50, -200]
+    expect(findPath(network(corner), off, [100, 90], [250, SNAP_M])).toMatchObject({ ok: true })
+    expect(findPath(network(corner), [100, 90], off, [250, SNAP_M])).toMatchObject({ ok: false })
+  })
+
+  it('reaches the larger of its metres and the pixels of a finger, up to the cap', () => {
+    expect(SNAP_PX).toBe(24)
+    expect(snapReach(2)).toBe(SNAP_M)
+    expect(snapReach(120)).toBe(120)
+    expect(snapReach(5000)).toBe(SNAP_CAP_M)
   })
 
   it('says two paths that do not touch are not connected', () => {
