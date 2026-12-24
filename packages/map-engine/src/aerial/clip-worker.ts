@@ -3,7 +3,8 @@
  * V). This file holds both ends: `serveClip` runs in the worker, `clipClient` on the page.
  */
 import { type Cancel, type JobPort, type JobReply, serveJobs, workerJobs } from '../worker-jobs'
-import { AERIAL_IMAGE_SIZE, type DrawPhoto, type PlacedImage } from './load'
+import { AERIAL_IMAGE_SIZE, type PlacedImage } from './image'
+import type { DrawPhoto } from './load'
 
 /** How far past the border a cut tile keeps its photo, so that two services leave no seam. */
 const OVERLAP_PX = 1.5

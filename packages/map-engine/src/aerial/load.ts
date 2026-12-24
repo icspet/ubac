@@ -5,22 +5,13 @@
  */
 import type { TileId } from '../slope/core'
 import { coverageOf, tileRings } from './area'
+import { AERIAL_IMAGE_SIZE, type PlacedImage } from './image'
 import { type AerialService, type AerialServiceId, aerialService } from './services'
 
 export const AERIAL_PROTOCOL = 'ubac-aerial'
-/** The pixels on a side of the image the services give. */
-export const AERIAL_IMAGE_SIZE = 256
 
 /** A request that says nothing about the user: the app's `privateFetch` (FR-003). */
 export type FetchPhoto = (url: string, signal: AbortSignal) => Promise<Response>
-
-/** An image and the square of the tile it fills, in the tile's pixels. */
-export interface PlacedImage {
-  image: ArrayBuffer
-  x: number
-  y: number
-  size: number
-}
 
 /**
  * Draws a tile from its images, cut to the rings, given in its pixels. With no rings it is whole.

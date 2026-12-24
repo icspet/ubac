@@ -6,12 +6,8 @@
 import { addProtocol, type Map as MapLibreMap, removeProtocol } from 'maplibre-gl'
 import { coverageOf } from '../aerial/area'
 import { clipClient } from '../aerial/clip-worker'
-import {
-  AERIAL_IMAGE_SIZE,
-  AERIAL_PROTOCOL,
-  createAerialLoader,
-  type FetchPhoto,
-} from '../aerial/load'
+import { AERIAL_IMAGE_SIZE } from '../aerial/image'
+import { AERIAL_PROTOCOL, createAerialLoader, type FetchPhoto } from '../aerial/load'
 import {
   AERIAL_MIN_ZOOM,
   AERIAL_SERVICES,

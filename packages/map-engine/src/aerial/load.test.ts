@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { coverageOf } from './area'
-import { createAerialLoader, type PlacedImage } from './load'
+import type { PlacedImage } from './image'
+import { createAerialLoader } from './load'
 import { aerialService } from './services'
 
 const bytes = () => new Response(new Uint8Array([1, 2, 3]))
