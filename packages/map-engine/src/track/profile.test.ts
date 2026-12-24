@@ -3,6 +3,7 @@ import type { PointReading } from '../slope/point'
 import {
   buildProfile,
   CHART_COLUMNS,
+  exportSegments,
   type ProfileColumn,
   SAMPLE_STEP,
   sampleLines,
@@ -211,5 +212,64 @@ describe('the gradient of the line', () => {
       ],
     ])
     expect(profile.columns.every((c) => c.gradient === null)).toBe(true)
+  })
+})
+
+describe('exportSegments', () => {
+  const whole = { start: 0, end: 0 }
+  const write = (lines: TrackLines, trim = whole) => exportSegments(lines, trim, read, signal)
+
+  it('keeps the points of a line with its own elevations, gaps and all, and adds none', async () => {
+    const lines: TrackLines = [
+      [
+        [...north(0), 100],
+        north(200),
+        [...north(400), 140],
+      ],
+      [north(600), north(800)],
+    ]
+    const out = await write(lines)
+    expect(out.partial).toBe(false)
+    expect(out.segments).toEqual(lines)
+  })
+
+  it('gives a line without elevations a point every few metres, with the terrain under it', async () => {
+    const [segment] = (await write([[north(0), north(100), north(130)]])).segments
+    if (!segment) throw new Error('no segment')
+    // The points of the line are all there, in order.
+    expect(segment).toContainEqual([...north(100), 2900])
+    expect(segment[0]).toEqual([...north(0), 3000])
+    expect(segment.at(-1)?.[2]).toBeCloseTo(2870, 3)
+    for (let i = 1; i < segment.length; i++) {
+      const gap = metresNorth(segment[i]?.[1] ?? 0) - metresNorth(segment[i - 1]?.[1] ?? 0)
+      expect(gap).toBeGreaterThan(0)
+      expect(gap).toBeLessThanOrEqual(SAMPLE_STEP + 0.01)
+    }
+  })
+
+  it('writes no elevation where the terrain has none, never a zero', async () => {
+    const [segment] = (await write([[north(1100), north(1600)]])).segments
+    const at = (metres: number) =>
+      segment?.find((p) => Math.abs(metresNorth(p[1]) - metres) < 3)
+    expect(at(1100)).toHaveLength(3)
+    expect(at(1350)).toHaveLength(2)
+    expect(at(1600)).toHaveLength(3)
+  })
+
+  it('exports what is left of a trimmed line', async () => {
+    const lines: TrackLines = [[[...north(0), 100], [...north(1000), 200]]]
+    const [segment] = (await write(lines, { start: 100, end: 300 })).segments
+    expect(metresNorth(segment?.[0]?.[1] ?? 0)).toBeCloseTo(100, 0)
+    expect(metresNorth(segment?.at(-1)?.[1] ?? 0)).toBeCloseTo(700, 0)
+    expect(segment?.[0]?.[2]).toBeCloseTo(110, 0)
+    expect(segment).toHaveLength(2)
+  })
+
+  it('stops when the signal aborts', async () => {
+    const abort = new AbortController()
+    abort.abort()
+    await expect(
+      exportSegments([[north(0), north(100)]], whole, read, abort.signal),
+    ).rejects.toThrow()
   })
 })
