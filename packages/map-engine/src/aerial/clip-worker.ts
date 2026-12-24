@@ -16,7 +16,8 @@ interface Clipping {
 export type ClipRequest = (Clipping & { id: number }) | Cancel
 export type ClipReply = JobReply<ImageBitmap>
 
-async function clip({ image, rings }: Clipping): Promise<ImageBitmap> {
+/** Exported to measure its cost. */
+export async function clip({ image, rings }: Clipping): Promise<ImageBitmap> {
   const bitmap = await createImageBitmap(new Blob([image]))
   const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
   const context = canvas.getContext('2d')
@@ -39,13 +40,7 @@ async function clip({ image, rings }: Clipping): Promise<ImageBitmap> {
 }
 
 export function serveClip(port: JobPort<ClipReply, ClipRequest>): void {
-  serveJobs<Clipping, ImageBitmap>(port, async (job) => {
-    const start = performance.now()
-    const cut = await clip(job)
-    // Read by the measurements of the cost of a border tile (spec 013).
-    performance.measure('ubac:aerial-clip', { start })
-    return cut
-  })
+  serveJobs<Clipping, ImageBitmap>(port, clip)
 }
 
 /** Makes the worker on the first border tile, and a new one after a worker error. */

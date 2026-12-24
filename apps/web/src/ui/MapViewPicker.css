@@ -74,6 +74,13 @@
   border: 0;
 }
 
+/* A phone held sideways has no height for six views in one column. */
+@media (--low) {
+  .view-picker__views {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
 /* Apart from the views: it goes with any of them. */
 .view-picker__switch {
   position: relative;

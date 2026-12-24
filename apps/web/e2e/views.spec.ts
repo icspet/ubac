@@ -91,6 +91,21 @@ test.describe('view picker', { tag: '@light-map' }, () => {
     }
   })
 
+  test('keeps every view on screen on a phone held sideways', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'phone layout')
+    for (const [width, height] of [
+      [750, 342],
+      [568, 320],
+    ] as const) {
+      await page.setViewportSize({ width, height })
+      await open(page)
+      await viewPicker(page).click()
+      for (const option of await viewList(page).locator('button').all()) {
+        await expect(option).toBeInViewport({ ratio: 1 })
+      }
+    }
+  })
+
   test('works from the keyboard, and Escape or a click outside closes it', async ({ page }) => {
     await open(page)
     await viewPicker(page).focus()
