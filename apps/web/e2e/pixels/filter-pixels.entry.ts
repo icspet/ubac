@@ -6,11 +6,7 @@ import { PMTiles } from 'pmtiles'
 import { ASPECTS } from '../../../../packages/map-engine/src/bulletin/read'
 import { decodeImage } from '../../../../packages/map-engine/src/slope/browser-image'
 import type { DecodedImage } from '../../../../packages/map-engine/src/slope/core'
-import {
-  isFlatOnly,
-  matchTerrain,
-  type TerrainFilter,
-} from '../../../../packages/map-engine/src/slope/filter'
+import { matchTerrain, type TerrainFilter } from '../../../../packages/map-engine/src/slope/filter'
 import { createFilterPainter } from '../../../../packages/map-engine/src/slope/filter-painter'
 import { filterUniforms } from '../../../../packages/map-engine/src/slope/filter-shader'
 import { metersPerPixel } from '../../../../packages/map-engine/src/slope/slope'
@@ -90,8 +86,8 @@ async function compare(
       const x = Math.floor((p % out) / scale)
       const y = Math.floor(Math.floor(p / out) / scale)
       const i = y * size + x
-      // Flat ground is not claimed where the window reaches a side that is not in memory.
-      const unsure = isFlatOnly(filter) && isPendingPixel(terrain, x, y)
+      // Under a slope maximum, nothing is claimed where the window reaches a missing side.
+      const unsure = filter.slopeMax !== undefined && isPendingPixel(terrain, x, y)
       const want =
         !unsure &&
         matchTerrain(
@@ -158,6 +154,8 @@ async function relief(url: string) {
       ...BANDS,
       { sectors: ['N', 'NE'], slopeMin: 30, slopeMax: 45, elevationMin: 2200 },
       { sectors: ['S', 'W'], elevationMin: 2000, elevationMax: 2800 },
+      // Gentle ground, where the repeated edge of a missing side would pass for it.
+      { sectors: [], slopeMax: 5 },
       ...ASPECTS.map((a) => ({ sectors: [a] })),
     ]
     // All four neighbours' worth: each tile with the two it has, so two edges repeat.

@@ -588,6 +588,8 @@ test('Flat is pressed by a link, and the warning stays with aspects and steps', 
   await panel(page).getByRole('button', { name: 'S', exact: true }).click()
   await showPart(page, 'Slope')
   await expect(flat).toHaveAttribute('aria-pressed', 'false')
+  // Flat ground has no aspect, so nothing can match: said so, not as a search with no result.
+  await expect(panel(page).locator('.filter-status')).toHaveText('Flat ground has no aspect')
   // Still under 5 degrees only.
   await expect(panel(page).getByText(FLAT)).toBeInViewport({ ratio: 1 })
   await panel(page).getByRole('button', { name: 'Raise slope to' }).click()
@@ -609,7 +611,6 @@ for (const size of SIZES) {
     await showPart(page, 'Slope')
     const p = panel(page)
     const flat = p.getByRole('button', { name: 'Flat', exact: true })
-    await flat.scrollIntoViewIfNeeded()
     const before = await flat.boundingBox()
     expect(before?.height).toBeGreaterThanOrEqual(48)
     await flat.click()
@@ -621,6 +622,7 @@ for (const size of SIZES) {
       const cut = () => p.locator('.filter-body').evaluate((b) => b.scrollHeight - b.clientHeight)
       await expect.poll(cut).toBeLessThanOrEqual(0)
     }
+    await expect.poll(() => spilled(page)).toEqual([])
     const chrome = ['.brand', '.view-picker__button', '.compass', '.legend']
     await clear(page, [...chrome, '.filter'], size)
     await expect(p.getByText(FLAT)).toBeInViewport({ ratio: 1 })
@@ -640,6 +642,142 @@ for (const size of SIZES) {
     })
   })
 }
+
+/**
+ * What the open panel says or links to that does not fit whole inside it and the screen, and what
+ * is printed over something else. Read where it is: nothing is scrolled into view first.
+ */
+function spilled(page: Page) {
+  return page.locator('.filter--open').evaluate((panel) => {
+    const outer = panel.getBoundingClientRect()
+    const said = [
+      ...panel.querySelectorAll(
+        '.filter-status p, .filter-note, .filter-line-warning, .filter-flat-warning, .filter-foot a, .filter-foot button',
+      ),
+    ].map((element) => ({
+      text: element.textContent ?? '',
+      box: element.getBoundingClientRect(),
+    }))
+    const found: string[] = []
+    if (document.querySelector('.app')?.scrollTop) found.push('the app is scrolled')
+    for (const [i, { text, box }] of said.entries()) {
+      if (box.bottom > Math.min(outer.bottom, innerHeight) + 0.5 || box.top < outer.top) {
+        found.push(`${text} is cut`)
+      }
+      for (const other of said.slice(i + 1)) {
+        const over =
+          box.left < other.box.right - 0.5 &&
+          other.box.left < box.right - 0.5 &&
+          box.top < other.box.bottom - 0.5 &&
+          other.box.top < box.bottom - 0.5
+        if (over) found.push(`${text} is over ${other.text}`)
+      }
+    }
+    return found
+  })
+}
+
+const THREE = { noData: 2, unmatched: 4 }
+/** Counts the map has from now on: the next press shows them. */
+const say = (page: Page, counts: Record<string, number>, distant = false) =>
+  page.evaluate((said) => Object.assign(window.__ubacFilter ?? {}, said), {
+    tiles: { ...NO_TILES, ...counts },
+    distant,
+  })
+
+// A phone held sideways, with all the panel can say at once.
+for (const size of SIZES.filter((s) => s.height <= 500 && [568, 667, 721, 844].includes(s.width))) {
+  test(`keeps three messages off the notes at ${size.width}x${size.height}`, async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'phone sizes')
+    await page.setViewportSize(size)
+    await open(page, THREE, HASH, true)
+    await enter(page)
+    await showPart(page, 'Slope')
+    await expect(panel(page).locator('.filter-status p')).toHaveCount(3)
+    await expect.poll(() => spilled(page)).toEqual([])
+    await panel(page).getByRole('button', { name: 'Flat', exact: true }).click()
+    await expect(panel(page).getByText(FLAT)).toBeVisible()
+    await expect.poll(() => spilled(page)).toEqual([])
+    await page.screenshot({
+      path: test.info().outputPath(`three-${size.width}x${size.height}.png`),
+    })
+  })
+}
+
+// Buttons never move when pressed, however many messages there were and are.
+for (const size of SIZES.filter((s) => [1440, 1024, 390, 320, 667, 568].includes(s.width))) {
+  for (const [name, counts, distant] of [
+    ['three', THREE, true],
+    ['two', { noData: 1, unmatched: 3 }, false],
+  ] as const) {
+    test(`moves no button from ${name} messages to one at ${size.width}x${size.height}`, async ({
+      page,
+      isMobile,
+    }) => {
+      test.skip(isMobile !== size.width < 1000, 'one project per size')
+      await page.setViewportSize(size)
+      await open(page, counts, HASH, distant)
+      await enter(page)
+      await showPart(page, 'Slope')
+      const p = panel(page)
+      const buttons = [
+        p.getByRole('button', { name: 'Flat', exact: true }),
+        p.getByRole('button', { name: 'Lower slope to' }),
+        p.getByRole('button', { name: /Copy link|Link copied/ }),
+        p.getByRole('link'),
+        p.getByRole('button', { name: 'Close filter panel' }),
+      ]
+      const boxes = () => Promise.all(buttons.map((button) => button.boundingBox()))
+      const before = await boxes()
+      await say(page, { loading: 1 })
+      await buttons[0]?.click()
+      await expect(p.locator('.filter-status')).toHaveText('Loading')
+      expect(await boxes()).toEqual(before)
+    })
+  }
+}
+
+test('announces the flat warning once, from a link and from the steps', async ({ page }) => {
+  // What a screen reader is told: text put into a status region that is already on the page.
+  await page.addInitScript((warning) => {
+    const told: string[] = []
+    Object.assign(window, { told })
+    new MutationObserver((changes) => {
+      for (const { target, addedNodes } of changes) {
+        if (!(target instanceof Element) || !target.closest('[role="status"]')) continue
+        for (const node of addedNodes) if (node.textContent === warning) told.push(warning)
+      }
+    }).observe(document, { childList: true, subtree: true })
+  }, FLAT)
+  const told = () => page.evaluate(() => (window as unknown as { told: string[] }).told.length)
+  await open(page, { unmatched: 4 }, `/?view=filter&slope=-5${HASH.slice(1)}`)
+  await expect.poll(told).toBe(1)
+  // Opening the panel shows it, and does not say it again.
+  await edit(page).click()
+  await showPart(page, 'Slope')
+  await expect(panel(page).getByText(FLAT)).toBeVisible()
+  expect(await told()).toBe(1)
+  await panel(page).getByRole('button', { name: 'Raise slope to' }).click()
+  await expect(panel(page).getByText(FLAT)).toBeHidden()
+  await panel(page).getByRole('button', { name: 'Lower slope to' }).click()
+  await expect.poll(told).toBe(2)
+  // The button has no description of its own to read on top.
+  const flat = panel(page).getByRole('button', { name: 'Flat', exact: true })
+  await expect(flat).not.toHaveAttribute('aria-describedby', /./)
+})
+
+test('the open filter panel on flat ground matches the visual baseline', async ({ page }) => {
+  await open(page, { matched: 1 })
+  await enter(page)
+  await showPart(page, 'Slope')
+  await panel(page).getByRole('button', { name: 'Flat', exact: true }).click()
+  await expect(panel(page).getByText(FLAT)).toBeVisible()
+  await shot(page)
+  await expect(panel(page)).toHaveScreenshot('filter-flat-panel.png')
+})
 
 // The narrowest and the lowest of the phones that share the screen with a line.
 for (const size of SHARED.filter((s) => [320, 390, 721, 844].includes(s.width))) {

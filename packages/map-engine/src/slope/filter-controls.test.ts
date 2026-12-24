@@ -112,6 +112,23 @@ describe('filterStatus', () => {
     expect(filterStatus({ tiles: tiles({ matched: 1, unmatched: 3 }) }, false)).toEqual([])
   })
 
+  it('says why the flat filter matches nothing once an aspect is chosen', () => {
+    const north: TerrainFilter = { sectors: ['N'], slopeMax: 5 }
+    const nothing = { tiles: tiles({ unmatched: 4 }) }
+    expect(filterStatus(nothing, false, north)).toEqual(['Flat ground has no aspect'])
+    expect(filterStatus({ ...nothing, distant: true }, false, north)).toEqual([
+      'Flat ground has no aspect',
+      'Distant ground is not filtered',
+    ])
+    expect(filterStatus(nothing, false, { sectors: [], slopeMax: 5 })).toEqual([
+      'Nothing in view matches this filter',
+    ])
+    expect(filterStatus(nothing, false, { sectors: ['N'], slopeMax: 20 })).toEqual([
+      'Nothing in view matches this filter',
+    ])
+    expect(filterStatus({ tiles: tiles({ loading: 1 }) }, false, north)).toEqual(['Loading'])
+  })
+
   it('asks to zoom in before anything else', () => {
     expect(filterStatus({ tiles: tiles({ loading: 2 }) }, true)).toEqual([
       'Zoom in to see the filter',
