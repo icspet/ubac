@@ -44,7 +44,7 @@ const createPathsWorker = (): JobPort<PathsRequest, PathsReply> =>
  * found stays within half the short side of an ellipse around the two points.
  */
 function marginFor(found: Followed, straight: number): number {
-  if (found.ok) return Math.sqrt(Math.max(0, found.pathM ** 2 - straight ** 2)) / 2
+  if ('pathM' in found) return Math.sqrt(Math.max(0, found.pathM ** 2 - straight ** 2)) / 2
   return found.reason === 'no-path' ? 0 : MAX_MARGIN_M
 }
 

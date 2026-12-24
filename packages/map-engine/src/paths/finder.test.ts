@@ -127,6 +127,15 @@ describe('pathFinder', () => {
     expect(found.ok && found.pathM / unit).toBeCloseTo(2 * 1700 + 2000, -2)
   })
 
+  it('reads no wider for a detour that is only the way to the path and back', async () => {
+    const tiles = archive()
+    const off = [at(2000, 1060), at(2010, 1060)] as const
+    expect(await finder(() => tiles).find(...off, signal())).toMatchObject({ reason: 'detour' })
+    const reads = tiles.getZxy.mock.calls.length
+    await finder(() => tiles).find(at(2000, 1000), at(2010, 1000), signal())
+    expect(tiles.getZxy.mock.calls).toHaveLength(2 * reads)
+  })
+
   it('rejects when a tile cannot be read, and opens the archive again next time', async () => {
     let down = true
     const open = vi.fn(() =>
