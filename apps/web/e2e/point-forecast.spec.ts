@@ -190,9 +190,7 @@ test('only the newest point counts, and a place is asked for once', async ({ pag
   expect(urls).toHaveLength(2)
 })
 
-test('sends the rounded place alone, with no page address and nothing stored', async ({
-  page,
-}) => {
+test('sends the rounded place alone, with no page address and nothing stored', async ({ page }) => {
   const sent: { url: string; headers: Record<string, string> }[] = []
   const pending: Promise<void>[] = []
   page.context().on('request', (request) => {

@@ -15,6 +15,7 @@ import type { Map as MapLibreMap, MapMouseEvent } from 'maplibre-gl'
 import { useEffect, useRef, useState } from 'react'
 import { CopyButton } from './CopyButton'
 import { Icon } from './Icon'
+import { PointForecast } from './PointForecast'
 import { SlopeSwatch } from './SlopeSwatch'
 import { useEscape } from './useEscape'
 
@@ -258,22 +259,32 @@ export function PointReadout({ map, pinned, onPin }: Props) {
               )}
             </div>
             {at.pinned && (
-              <div className="readout__coords">
-                <span className="readout__coordinates">{coordinates}</span>
-                <CopyButton
-                  className="readout__copy"
-                  icon="copy"
-                  label={
-                    <>
-                      Copy<span className="visually-hidden"> coordinates</span>
-                    </>
-                  }
-                  done="Copied"
-                  said="Coordinates copied"
-                  ask="Copy these coordinates"
-                  about={coordinates}
-                  text={() => coordinates}
-                />
+              <div className="readout__more">
+                {/* Without an elevation the answer would be of another height (spec 012). */}
+                {reading && (
+                  <PointForecast
+                    point={at}
+                    elevation={reading.elevation}
+                    onRetry={() => closeButton.current?.focus()}
+                  />
+                )}
+                <div className="readout__coords">
+                  <span className="readout__coordinates">{coordinates}</span>
+                  <CopyButton
+                    className="readout__copy"
+                    icon="copy"
+                    label={
+                      <>
+                        Copy<span className="visually-hidden"> coordinates</span>
+                      </>
+                    }
+                    done="Copied"
+                    said="Coordinates copied"
+                    ask="Copy these coordinates"
+                    about={coordinates}
+                    text={() => coordinates}
+                  />
+                </div>
               </div>
             )}
           </section>

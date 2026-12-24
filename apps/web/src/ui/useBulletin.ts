@@ -9,6 +9,7 @@ import {
   summaryUrl,
 } from '@ubac/map-engine'
 import { useEffect, useState } from 'react'
+import { privateFetch } from './privateFetch'
 
 /** `none`: the day is not published (a 404). */
 export type Summary =
@@ -20,14 +21,9 @@ const CHECK_MS = 60_000
 /** A tab left open asks again when it is looked at, once its answer is this old. */
 const STALE_MS = 30 * 60_000
 
-/** Nothing about the user is sent: no cookies, no referrer. Undefined: not published. */
+/** Undefined: not published. */
 async function getJson(url: string, signal: AbortSignal): Promise<unknown> {
-  const response = await fetch(url, {
-    signal: AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)]),
-    credentials: 'omit',
-    referrerPolicy: 'no-referrer',
-    cache: 'no-cache',
-  })
+  const response = await privateFetch(url, signal, TIMEOUT_MS, { cache: 'no-cache' })
   if (response.status === 404) return undefined
   if (!response.ok) throw new Error(`Cannot load ${url}: HTTP ${response.status}`)
   return response.json()

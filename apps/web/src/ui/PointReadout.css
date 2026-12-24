@@ -87,7 +87,13 @@
   font: var(--ubac-type-text);
 }
 
+.readout__more {
+  display: flex;
+  flex-direction: column;
+}
+
 .readout__coords {
+  flex: 1 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -102,7 +108,8 @@
   white-space: nowrap;
 }
 
-.readout__copy {
+.readout__copy,
+.forecast__retry {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -121,7 +128,8 @@
 }
 
 .readout__close,
-.readout__copy {
+.readout__copy,
+.forecast__retry {
   color: var(--ubac-grafit-300);
   transition:
     background-color var(--ubac-time-state) var(--ubac-ease),
@@ -130,13 +138,15 @@
 }
 
 .readout__close:hover,
-.readout__copy:hover {
+.readout__copy:hover,
+.forecast__retry:hover {
   background: var(--ubac-grafit-700);
   color: var(--ubac-neu);
 }
 
 .readout__close:focus-visible,
-.readout__copy:focus-visible {
+.readout__copy:focus-visible,
+.forecast__retry:focus-visible {
   outline: var(--ubac-focus-ring);
   outline-offset: var(--ubac-focus-offset);
 }
@@ -156,6 +166,15 @@
   }
 }
 
+/* Too low for one more row: the forecast goes beside the coordinates. */
+@media (--low) {
+  .readout__more {
+    flex-flow: row wrap;
+    align-items: stretch;
+    column-gap: 16px;
+  }
+}
+
 @keyframes readout-in {
   from {
     opacity: 0;
@@ -169,7 +188,8 @@
   }
 
   .readout__close,
-  .readout__copy {
+  .readout__copy,
+  .forecast__retry {
     transition: none;
   }
 }
