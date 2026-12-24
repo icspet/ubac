@@ -70,20 +70,26 @@ export function App() {
 
   useEffect(() => saveMapView(mapView), [mapView])
 
+  // Held sideways and narrow, the drawing panel needs the room of the filter and its note: the
+  // filter is put aside until the drawing ends.
+  const cramped = useMedia(PHONE_LOW)
+  const putAside = drawing && cramped
+  // What the map shows, which the picker, the layers, the panel and the legend all go by. With the
+  // filter put aside that is Relief: a picker reading "Filter" over unmarked ground would say
+  // nothing there matches (constitution I).
+  const shownView: MapViewId = putAside && mapView === 'filter' ? 'relief' : mapView
+
   // What is set is kept while other views are picked. One view at a time, so it is never painted
   // over the slope colours, nor offered over the danger ones (spec 007, FR-001).
-  const filter = useTerrainFilter()
+  const filter = useTerrainFilter(putAside)
   const pickMapView = (next: MapViewId) => {
     setMapView(next)
     if (next === 'filter') filter.show()
   }
-  // Held sideways and narrow, the drawing panel needs the room of the filter and its note: what
-  // the filter marks is put aside until the drawing ends.
-  const cramped = useMedia(PHONE_LOW)
-  const filtering = mapView === 'filter' && !(drawing && cramped)
+  const filtering = shownView === 'filter'
   const painted = useFilterLayer(map, filtering ? filter.filter : null)
 
-  const Legend = legends[mapView]
+  const Legend = legends[shownView]
 
   const removeLine = useCallback((from: string) => {
     setLine(null)
@@ -113,13 +119,17 @@ export function App() {
 
   return (
     <main className="app" data-theme="dark">
-      <MapView view={mapView} onMap={setMap} />
+      <MapView view={shownView} onMap={setMap} />
       {/* A slope figure next to a danger level would read as one forecast (spec 007, FR-001).
           While a line is drawn a tap adds a point, not a reading. */}
-      {mapView !== 'avalanche' && !drawing && <PointReadout map={map} />}
+      {shownView !== 'avalanche' && !drawing && <PointReadout map={map} />}
       <header className="chrome chrome--top">
         <Brand />
-        <MapViewPicker value={mapView} onChange={pickMapView} />
+        <MapViewPicker
+          value={shownView}
+          onChange={pickMapView}
+          unavailable={putAside ? 'filter' : undefined}
+        />
         <DrawButton pressed={drawing} replaces={line?.kind === 'file'} onDraw={toggleDrawing} />
         <OpenTrack
           onOpen={openTrack}

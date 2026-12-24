@@ -70,6 +70,11 @@
   background: var(--ubac-grafit-700);
 }
 
+.view-picker__option[aria-disabled="true"] {
+  color: var(--ubac-grafit-600);
+  cursor: default;
+}
+
 .view-picker__button:focus-visible,
 .view-picker__option:focus-visible {
   outline: var(--ubac-focus-ring);

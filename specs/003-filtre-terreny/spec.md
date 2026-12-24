@@ -7,7 +7,7 @@
 
 ## Canvi del 2026-12-24: el filtre és una vista (#264)
 
-L'Alex va provar tres dibuixos en un mapa amb zoom i va decidir: el filtre és la quarta vista del desplegable (Relief, Slope, Avalanche, Filter; l'altitud hi continua), només n'hi ha una d'activa i el filtre no es barreja mai amb els colors de pendent. La trama costava de llegir sobre els colors i canviava d'amplada a cada nivell de zoom. Ara el terreny que compleix el filtre porta un blau suau amb una vora, sobre el relleu gris. Els apartats de sota ja ho recullen.
+L'Alex va provar tres dibuixos en un mapa amb zoom i va decidir: el filtre és una vista més del desplegable (Relief, Slope, Avalanche, Filter; l'altitud hi continua), només n'hi ha una d'activa i el filtre no es barreja mai amb els colors de pendent. La trama costava de llegir sobre els colors i canviava d'amplada a cada nivell de zoom. Ara el terreny que compleix el filtre porta un blau suau amb una vora, sobre el relleu gris. Els apartats de sota ja ho recullen.
 
 ## Context
 

@@ -1,4 +1,4 @@
-/* Terrain filter, the fourth map view: the panel on the right, folded on the left. */
+/* Terrain filter, a map view: the panel on the right, folded on the left. */
 .filter {
   position: absolute;
   z-index: 2;
@@ -452,8 +452,9 @@
   }
 }
 
-/* On a phone with a line open there is room for one row: the summary and the bulletins. What is said of the view takes the summary's place, and the row grows with it. The line's
-   panel goes under the filter and says its note. */
+/* On a phone with a line open there is room for one row: the summary and the bulletins. What is
+   said of the view takes the summary's place, and the row grows with it. The line's panel goes
+   under the filter and says its note. */
 @media (--small) {
   .app:has(.track-panel):has(.filter--folded) {
     --filter-row: calc(var(--filter-height, var(--ubac-touch)) + 8px);

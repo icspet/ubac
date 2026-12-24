@@ -14,7 +14,7 @@
 
 ## Phase 1b: the filter as a view, card #264
 
-- [x] T009 [US1] Filter as the fourth map view, kept settings, soft blue fill and edge painted once at z13; hatch, top bar button and the mix with Slope removed (`apps/web/src/`, `packages/map-engine/src/`)
+- [x] T009 [US1] Filter as a map view, kept settings, soft blue fill and edge painted once at z13; hatch, top bar button and the mix with Slope removed (`apps/web/src/`, `packages/map-engine/src/`)
 
 ## Phase 2: User Story 3 - Zones planes (P2), card #174
 

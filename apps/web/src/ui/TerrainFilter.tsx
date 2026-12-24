@@ -22,10 +22,14 @@ import { useViewSource } from './useViewSource'
 const EDIT_ID = 'filter-edit'
 const PANEL_ID = 'filter-panel'
 
-/** What is set, and whether the panel is open. Kept in memory while other views are picked. */
-export function useTerrainFilter() {
+/**
+ * What is set, and whether the panel is open. Kept in memory while other views are picked.
+ * `putAside`: there is no room for the filter; it comes back folded.
+ */
+export function useTerrainFilter(putAside: boolean) {
   const [filter, setFilter] = useState<TerrainFilter>(DEFAULT_TERRAIN_FILTER)
   const [open, setOpen] = useState(false)
+  if (putAside && open) setOpen(false)
   // Focused after the render, which is when the folded filter is there.
   const toFolded = useRef(false)
   useEffect(() => {

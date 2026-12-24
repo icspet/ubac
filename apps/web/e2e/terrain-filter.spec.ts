@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
-import { pickView } from './map-views'
+import { pickView, viewList } from './map-views'
 import { ANETO_VIEW, mockDem, mockMapterhorn } from './mapterhorn-mock'
 import { at, mockSlopedDem } from './sloped-dem'
 import { expect, type Page, test } from './test'
@@ -149,7 +149,7 @@ test.beforeEach(async ({ page }) => {
   await mockDem(page)
 })
 
-test('is the fourth view, starts at 30 to 45 degrees and keeps what is set', async ({ page }) => {
+test('is a view of its own, starts at 30 to 45 degrees and keeps what is set', async ({ page }) => {
   await open(page)
   // No button of its own in the top row.
   await expect(page.getByRole('button', { name: 'Filter terrain' })).toHaveCount(0)
@@ -691,12 +691,47 @@ for (const size of [
     const line = page.getByRole('region', { name: 'Drawn line' })
     await expect(line.getByText(WARNING)).toBeInViewport({ ratio: 1 })
     await expect(line.getByRole('button', { name: 'Done' })).toBeInViewport({ ratio: 1 })
-    await expect(folded(page)).toHaveCount(0)
-    await expect.poll(() => onMap(page)).toBe(false)
+
+    /** Grey relief with nothing marked: nothing may say that the filter is what is shown. */
+    const aside = async () => {
+      await expect(page.getByRole('button', { name: 'Map view: Relief' })).toBeVisible()
+      await expect(folded(page)).toHaveCount(0)
+      await expect(panel(page)).toHaveCount(0)
+      await expect.poll(() => onMap(page)).toBe(false)
+    }
+    await aside()
+    await page.getByRole('button', { name: /^Map view/ }).click()
+    const option = viewList(page).getByRole('button', { name: 'Filter', exact: true })
+    await expect(option).toHaveAttribute('aria-disabled', 'true')
+    // Playwright does not press what says it is disabled; a finger does.
+    await option.click({ force: true })
+    await page.keyboard.press('Escape')
+    await aside()
     await page.screenshot({ path: test.info().outputPath(`drawing-${name}.png`) })
+
+    const back = async () => {
+      await expect(page.getByRole('button', { name: 'Map view: Filter' })).toBeVisible()
+      await expect(folded(page)).toContainText('30–45°')
+      await expect(panel(page)).toHaveCount(0)
+      await expect.poll(() => onMap(page)).toBe(true)
+    }
     await line.getByRole('button', { name: 'Done' }).click()
-    await expect(folded(page)).toContainText('30–45°')
-    await expect.poll(() => onMap(page)).toBe(true)
+    await back()
+    await expect(draw).toBeFocused()
+
+    // Turned upright while drawing there is room again, and turned back there is not. A panel
+    // open upright does not come back by itself.
+    await draw.click()
+    await aside()
+    await page.setViewportSize({ width: size.height, height: size.width })
+    await back()
+    await edit(page).click()
+    await expect(panel(page)).toBeVisible()
+    await page.setViewportSize(size)
+    await aside()
+    await line.getByRole('button', { name: 'Done' }).click()
+    await back()
+    await expect(draw).toBeFocused()
   })
 }
 

@@ -31,7 +31,9 @@ i les zones planes (#174).
    1024 px, i el mapa l'estira fins a zoom 17 (#264): el zoom no demana cap pintada nova. La vora és
    d'un píxel pintat, és a dir d'una amplada fixa sobre el terreny (uns 0,5 px de pantalla a zoom 13 i
    8 a zoom 17). En un mòbil girat i estret (720 x 500 o menys) no hi ha lloc per als dos panells.
-   Mentre es dibuixa, el filtre queda en suspens (ni marca ni fila, el valor es guarda). Amb una línia
+   Mentre es dibuixa, el filtre queda en suspens (ni marca ni fila, el valor es guarda): el
+   desplegable diu «Relief», que és el que es pinta, i «Filter» no es pot triar. En acabar torna
+   plegat. Amb una línia
    acabada o un GPX, el panell de la línia s'amaga i el filtre plegat diu l'avís de la línia al costat
    de la seva nota. Amb #170, els graus del filtre han de ser els interpolats de la spec 005.
 5. **Altitud.** Surt del mateix relleu z13.
