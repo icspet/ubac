@@ -3,13 +3,17 @@ import {
   bandLabel,
   doubtText,
   ELEVATION_MARGIN_M,
+  NEWER_MAY_BE_OUT,
   NOT_ZERO_DANGER,
   type PointGroup,
+  type PointRow,
   type PointSource,
   type PointView,
   pointView,
   problemsText,
+  quietProblem,
   SERVICES,
+  STILL,
   serviceOf,
   setCredit,
   validityText,
@@ -28,8 +32,6 @@ import { type PointBulletin, usePointBulletin } from './useBulletin'
 import { BULLETIN_CREDIT } from './useBulletinMap'
 
 const SCOPE = 'Whole region, not this slope'
-/** Short enough to stay whole on the smallest phone, where it is the first line. */
-const EXPIRED_SCOPE = 'Expired. Region, not this slope'
 const LINK = 'Official bulletin'
 
 interface Props {
@@ -49,16 +51,19 @@ const summaryOf = ({ summary }: Ready): Summary =>
   summary.status === 'loading' ? 'error' : summary.status
 
 const sourcesOf = ({ summary, regions }: Ready): PointSource[] =>
-  regions.map(({ region, service, detail }) => ({
-    region,
-    service: (service && SERVICES[service]?.name) || region,
-    rating: summary.status === 'ready' ? summary.regions.get(region) : undefined,
-    ...(detail?.status === 'ready'
-      ? { status: 'ready', bulletin: detail.bulletin }
-      : detail?.status === 'error'
-        ? { status: detail.unreadable ? 'unreadable' : 'failed' }
-        : { status: detail ? 'missing' : 'level-only' }),
-  }))
+  regions.map(({ region, service, detail, summary: ofNextDay }) => {
+    const ratings = ofNextDay ?? summary
+    return {
+      region,
+      service: (service && SERVICES[service]?.name) || region,
+      rating: ratings.status === 'ready' ? ratings.regions.get(region) : undefined,
+      ...(detail?.status === 'ready'
+        ? { status: 'ready', bulletin: detail.bulletin }
+        : detail?.status === 'error'
+          ? { status: detail.unreadable ? 'unreadable' : 'failed' }
+          : { status: detail ? 'missing' : 'level-only' }),
+    }
+  })
 
 function urlOf(group: PointGroup) {
   const service = serviceOf(group.regions[0] ?? '')
@@ -66,16 +71,18 @@ function urlOf(group: PointGroup) {
 }
 
 /**
- * The official avalanche danger where a point is, with the rest behind an "i" (spec 014). The line
- * keeps one size from the start, so that its arrival moves nothing.
+ * The official avalanche danger where a point is, with the rest behind an "i" (spec 014). Each
+ * level is the way to its official bulletin, with its validity and service (spec 007, FR-006).
+ * The line keeps one size from the start, so that its arrival moves nothing.
  */
 export function PointDanger({ map, point, elevation, aspect, onFocusLost }: Props) {
-  const { key, bulletin, now, retry } = usePointBulletin(point)
+  const { key, today, bulletin, now, retry } = usePointBulletin(point)
   const nameOf = useRegionNames()
   const ready = bulletin.status === 'ready' ? bulletin : null
   const summary = ready ? summaryOf(ready) : 'error'
+  const dated = { day: today, now }
   const view = ready
-    ? pointView({ sources: sourcesOf(ready), summary, elevation, aspect, now })
+    ? pointView({ sources: sourcesOf(ready), summary, elevation, aspect, ...dated })
     : null
   // Its sources are in the map attribution too, for as long as it is on the card.
   const credited = view !== null
@@ -101,6 +108,19 @@ export function PointDanger({ map, point, elevation, aspect, onFocusLost }: Prop
   const rows = view?.rows ?? []
   const url = first ? urlOf(first) : BULLETINS_URL
   const canRetry = bulletin.status === 'failed' || view?.canRetry === true
+  const retryButton = canRetry && (
+    <button
+      type="button"
+      className="retry-button"
+      aria-label="Try again, avalanche bulletin"
+      onClick={() => {
+        onFocusLost()
+        retry()
+      }}
+    >
+      Try again
+    </button>
+  )
 
   return (
     <div className="point-danger" data-rows={rows.length}>
@@ -108,63 +128,50 @@ export function PointDanger({ map, point, elevation, aspect, onFocusLost }: Prop
         <span className="point-danger__label">{title}</span>
         {rows.length > 0 ? (
           <>
-            {rows.map((row, i) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: the rows never reorder
-              <span key={i} className="point-danger__level">
-                {row.words ? (
-                  <span className="point-danger__words">{row.words}</span>
-                ) : (
-                  <DangerMark level={row.level} />
-                )}
-                <span className="point-danger__when">{row.label}</span>
-              </span>
-            ))}
-            {rows.length === 1 && <span className="point-danger__sub">{view?.detail}</span>}
-            <span className="point-danger__meta">{view?.meta}</span>
-            <span className="point-danger__scope">{view?.expired ? EXPIRED_SCOPE : SCOPE}</span>
+            <span>{SCOPE}</span>
+            <span>{view?.note}</span>
           </>
         ) : (
           <>
             <span className="point-danger__words">{words}</span>
-            <span className="point-danger__meta">
+            <span>
               {bulletin.status === 'outside'
                 ? 'That does not mean no danger.'
-                : view?.expired
-                  ? view.groups[0] && validityText(view.groups[0], summary)
+                : view?.expired && first
+                  ? validityText(first, dated)
                   : ''}
             </span>
+            <span>{view?.note}</span>
           </>
         )}
       </div>
-      <div className="point-danger__actions">
-        {canRetry && (
-          <button
-            type="button"
-            className="retry-button"
-            aria-label="Try again, avalanche bulletin"
-            onClick={() => {
-              onFocusLost()
-              retry()
-            }}
-          >
-            Try again
-          </button>
-        )}
-        {ready && view && rows.length > 0 && (
-          <FocusKept key={key} onLost={onFocusLost}>
-            <Info label="Avalanche bulletin details" place={placeDetail}>
-              <Detail view={view} summary={summary} names={names} />
-            </Info>
-          </FocusKept>
-        )}
-        {/* With a level the details hold it too; with none it is the way to the bulletin. */}
-        {!(rows.length > 0 && canRetry) && (
+      {rows.length > 0 && view && (
+        <>
+          <div className="point-danger__actions">
+            {retryButton}
+            <FocusKept key={key} onLost={onFocusLost}>
+              <Info label="Avalanche bulletin details" place={placeDetail}>
+                <Detail view={view} dated={dated} names={names} />
+              </Info>
+            </FocusKept>
+          </div>
+          <div className="point-danger__entries">
+            {rows.map((row, i) => (
+              <Entry
+                // biome-ignore lint/suspicious/noArrayIndexKey: the rows never reorder
+                key={i}
+                row={row}
+                region={row.repeated ? names(row.group) : ''}
+              />
+            ))}
+          </div>
+          <p className="point-danger__problems">{view.problems}</p>
+        </>
+      )}
+      {rows.length === 0 && (
+        <div className="point-danger__entries point-danger__entries--none">
           <a
-            className={
-              rows.length > 0
-                ? 'point-danger__link point-danger__link--extra'
-                : 'point-danger__link'
-            }
+            className="point-danger__link"
             href={url}
             target="_blank"
             rel="noopener"
@@ -173,10 +180,26 @@ export function PointDanger({ map, point, elevation, aspect, onFocusLost }: Prop
             <Icon name="open" />
             Bulletin
           </a>
-        )}
-      </div>
-      {rows.length > 0 && <p className="point-danger__problems">{view?.problems}</p>}
+          {retryButton}
+        </div>
+      )}
     </div>
+  )
+}
+
+/** One level with its validity and service, all of it the link to the official bulletin. */
+function Entry({ row, region }: { row: PointRow; region: string }) {
+  const who = region ? `${region}, ${row.who}` : row.who
+  return (
+    <a className="point-danger__entry" href={urlOf(row.group)} target="_blank" rel="noopener">
+      <span className="point-danger__level">{row.words ?? <DangerMark level={row.level} />}</span>
+      <span className="point-danger__when">
+        {row.when}
+        <Icon name="open" />
+      </span>
+      <span className="point-danger__who">{row.mark ? `${row.mark}, ${who}` : who}</span>
+      <span className="visually-hidden">{LINK}</span>
+    </a>
   )
 }
 
@@ -184,16 +207,16 @@ const PERIODS = { all_day: 'All day', earlier: 'Earlier in the day', later: 'Lat
 
 interface DetailProps {
   view: PointView
-  summary: Summary
+  dated: { day: string; now: Date }
   names: (group: PointGroup) => string
 }
 
 /** Every published row and problem of the regions of the point, with those of the point first. */
-function Detail({ view, summary, names }: DetailProps) {
+function Detail({ view, dated, names }: DetailProps) {
   return (
     <>
       {view.groups.map((group) => (
-        <Group key={group.regions[0]} group={group} summary={summary} name={names(group)} />
+        <Group key={group.regions[0]} group={group} dated={dated} name={names(group)} />
       ))}
       <p className="region-card__note">
         The bulletin is for a whole region, not for this slope. Rows within {ELEVATION_MARGIN_M} m
@@ -204,12 +227,17 @@ function Detail({ view, summary, names }: DetailProps) {
   )
 }
 
-function Group({ group, summary, name }: { group: PointGroup; summary: Summary; name: string }) {
+function Group({
+  group,
+  dated,
+  name,
+}: Pick<DetailProps, 'dated'> & { group: PointGroup; name: string }) {
   const { bulletin, periods, problems, status } = group
   return (
     <section className="point-danger__group">
       <h2 className="point-danger__region">{name}</h2>
-      <p className="region-card__text">{validityText(group, summary)}</p>
+      <p className="region-card__text">{validityText(group, dated)}</p>
+      {group.expired && <p className="region-card__alert">{NEWER_MAY_BE_OUT}</p>}
       {periods.length > 0 && (
         <>
           <h3 className="region-card__label">At this point</h3>
@@ -242,6 +270,7 @@ function Group({ group, summary, name }: { group: PointGroup; summary: Summary; 
             <>
               <RoseKey />
               <ProblemList problems={problems} />
+              {quietProblem(problems) && <p className="region-card__text">{STILL}</p>}
             </>
           ) : (
             <p className="region-card__text">{problemsText(bulletin, problems)}</p>

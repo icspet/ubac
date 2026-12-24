@@ -277,15 +277,14 @@ export function PointReadout({ map, pinned, onPin }: Props) {
                     onFocusLost={() => closeButton.current?.focus()}
                   />
                 )}
-                {reading && (
-                  <PointDanger
-                    map={map}
-                    point={at}
-                    elevation={reading.elevation}
-                    aspect={reading.aspect}
-                    onFocusLost={() => closeButton.current?.focus()}
-                  />
-                )}
+                {/* With no elevation too: the level is never dropped (spec 014, SC-003). */}
+                <PointDanger
+                  map={map}
+                  point={at}
+                  elevation={reading?.elevation ?? Number.NaN}
+                  aspect={reading?.aspect ?? Number.NaN}
+                  onFocusLost={() => closeButton.current?.focus()}
+                />
                 <div className="readout__coords">
                   <span className="readout__coordinates">{coordinates}</span>
                   <CopyButton

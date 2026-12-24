@@ -2,6 +2,7 @@ import {
   type Bulletin,
   bulletinDay,
   hasReadableFile,
+  inForce,
   nextDay,
   openRegions,
   parseBulletin,
@@ -14,7 +15,7 @@ import {
   serviceOf,
   summaryUrl,
 } from '@ubac/map-engine'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { privateFetch } from './privateFetch'
 import { whileVisible } from './whileVisible'
 
@@ -67,7 +68,7 @@ function useBulletinClock() {
   )
 
   // Later than the last time even on a clock that has not moved, so that it does ask.
-  const askAgain = () => setAsked((at) => Math.max(Date.now(), at + 1))
+  const askAgain = useCallback(() => setAsked((at) => Math.max(Date.now(), at + 1)), [])
   return { today, asked, now, askAgain }
 }
 
@@ -175,6 +176,8 @@ export interface PointRegion {
   service: string | undefined
   /** Undefined: its file is not read (Switzerland, Liechtenstein): the day summary only. */
   detail: Detail | undefined
+  /** The summary of the next day, where its bulletin is the one in force. */
+  summary?: Summary
 }
 
 export type PointBulletin =
@@ -194,9 +197,34 @@ async function regionsOfPoint(lng: number, lat: number, day: string, signal: Abo
   try {
     return await regionsAt(archive, lng, lat, day, signal)
   } catch (error) {
-    if (!signal.aborted && shapes?.archive === archive) shapes = undefined
+    // Also when the card was closed: PMTiles would keep the aborted header as a failure.
+    if (shapes?.archive === archive) shapes = undefined
     throw error
   }
+}
+
+/**
+ * The bulletin of a region at a point: today's, or once it has expired the next day's if that one
+ * is in force by now. Many services publish it in the afternoon, to start when today's ends.
+ */
+async function loadRegion(
+  region: string,
+  day: string,
+  since: number,
+  signal: AbortSignal,
+): Promise<PointRegion> {
+  const service = serviceOf(region)
+  if (!service || !hasReadableFile(service)) return { region, service, detail: undefined }
+  const detail = await loadDetail(day, region, service, since)
+  const until = detail.status === 'ready' ? detail.bulletin.validTo : undefined
+  if (!until || until > new Date()) return { region, service, detail }
+  const next = nextDay(day)
+  const newer = await loadDetail(next, region, service, since)
+  if (newer.status !== 'ready' || !inForce(newer.bulletin, new Date())) {
+    return { region, service, detail }
+  }
+  const summary = await loadSummary(next, dayFile(summaryUrl(next), since), signal)
+  return { region, service, detail: newer, summary }
 }
 
 async function loadPoint(
@@ -209,48 +237,56 @@ async function loadPoint(
   if (found.length === 0) return { status: 'outside' }
   const [summary, regions] = await Promise.all([
     loadSummary(day, dayFile(summaryUrl(day), since), signal),
-    Promise.all(
-      found.map(async (region): Promise<PointRegion> => {
-        const service = serviceOf(region)
-        const detail =
-          service && hasReadableFile(service)
-            ? await loadDetail(day, region, service, since)
-            : undefined
-        return { region, service, detail }
-      }),
-    ),
+    Promise.all(found.map((region) => loadRegion(region, day, since, signal))),
   ])
   return { status: 'ready', summary, regions }
 }
 
+/** When the first bulletin that was in force at `from` has ended by `now`, or 0. */
+function lapse(bulletin: PointBulletin, from: number, now: Date): number {
+  if (bulletin.status !== 'ready') return 0
+  const ends = bulletin.regions.flatMap(({ detail }) => {
+    const until = detail?.status === 'ready' ? detail.bulletin.validTo?.getTime() : undefined
+    return until && until > from && until <= now.getTime() ? [until] : []
+  })
+  return ends.length > 0 ? Math.min(...ends) : 0
+}
+
 /**
- * Today's bulletin where a point is (spec 014), with the time of the last check and a way to ask
- * again. The point goes nowhere: what is asked for is the tile of the shapes that holds it, and
- * the same public files as the avalanche view reads.
+ * The bulletin in force where a point is (spec 014), with the time of the last check and a way to
+ * ask again. The point goes nowhere: what is asked for is the tile of the shapes that holds it,
+ * and the same public files as the avalanche view reads.
  */
 export function usePointBulletin(point: { lat: number; lng: number }) {
   const { today, asked, now, askAgain } = useBulletinClock()
-  const [loaded, setLoaded] = useState<{ key: string; bulletin: PointBulletin }>()
+  const [loaded, setLoaded] = useState<{ key: string; at: number; bulletin: PointBulletin }>()
   const { lat, lng } = point
   const key = `${today} ${lat},${lng}`
 
   useEffect(() => {
     const abort = new AbortController()
+    const at = Date.now()
     loadPoint({ lat, lng }, today, asked, abort.signal)
       .catch((error): PointBulletin => {
         if (!abort.signal.aborted) console.warn('Avalanche bulletin of the point:', error)
         return { status: 'failed' }
       })
       .then((bulletin) => {
-        if (!abort.signal.aborted) setLoaded({ key, bulletin })
+        if (!abort.signal.aborted) setLoaded({ key, at, bulletin })
       })
     return () => abort.abort()
   }, [lat, lng, today, asked, key])
+
+  // One that ends with the card open is asked for again: the next one may be in force.
+  const lapsed = loaded?.key === key ? lapse(loaded.bulletin, loaded.at, now) : 0
+  useEffect(() => {
+    if (lapsed) askAgain()
+  }, [lapsed, askAgain])
 
   const retry = () => {
     setLoaded(undefined)
     askAgain()
   }
   const bulletin = loaded?.key === key ? loaded.bulletin : ({ status: 'loading' } as PointBulletin)
-  return { key, bulletin, now, retry }
+  return { key, today, bulletin, now, retry }
 }

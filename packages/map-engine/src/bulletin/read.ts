@@ -24,6 +24,8 @@ const CAAML_LEVELS: Record<string, DangerLevel | 'none'> = {
   no_snow: 'none',
 }
 
+export const NO_DISTINCT_PROBLEM = 'No distinct avalanche problem'
+
 /** EAWS problem names. CAAML's older `favourable_situation` is what EAWS now calls the last one. */
 const PROBLEMS: Record<string, string> = {
   new_snow: 'New snow',
@@ -32,8 +34,8 @@ const PROBLEMS: Record<string, string> = {
   wet_snow: 'Wet snow',
   gliding_snow: 'Gliding snow',
   cornices: 'Cornices',
-  no_distinct_avalanche_problem: 'No distinct avalanche problem',
-  favourable_situation: 'No distinct avalanche problem',
+  no_distinct_avalanche_problem: NO_DISTINCT_PROBLEM,
+  favourable_situation: NO_DISTINCT_PROBLEM,
 }
 
 export const ASPECTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] as const

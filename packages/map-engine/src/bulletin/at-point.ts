@@ -22,11 +22,19 @@ export const ASPECT_MARGIN_DEG = 10
 
 /**
  * Why the level shown may not be the only reading: a treeline bound that no height can place, a
- * band limit within the margin, rows of different levels with no elevation, a height no row of the period covers, a day summary that differs
- * from the rows, rows that cannot be read (the day's highest is given), or a row with no rating.
+ * band limit within the margin, rows of different levels with no elevation, a height no row of the
+ * period covers, a point whose own height is not known, a day summary that differs from the rows,
+ * rows that cannot be read (the day's highest is given), or a row with no rating.
  */
 export type Doubt =
-  'treeline' | 'near-bound' | 'no-bounds' | 'gap' | 'differs' | 'day-highest' | 'unrated'
+  | 'no-height'
+  | 'treeline'
+  | 'near-bound'
+  | 'no-bounds'
+  | 'gap'
+  | 'differs'
+  | 'day-highest'
+  | 'unrated'
 
 export interface Band {
   lower: Bound | undefined
@@ -90,13 +98,18 @@ function periodAt(
     if (new Set(open.map((r) => r.level)).size > 1) doubts.push('no-bounds')
   }
   if (found.some((r) => r.lower === 'treeline' || r.upper === 'treeline')) doubts.push('treeline')
+  // With no height every row covers the point, so that the highest of them all is the level.
+  if (Number.isNaN(elevation)) doubts.unshift('no-height')
 
   let level = highest(found) || undefined
   if (level !== undefined && found.some((r) => r.level === undefined)) doubts.push('unrated')
   const atLevel = level === undefined ? [] : found.filter((r) => r.level === level)
   const [first] = atLevel
   const one = atLevel.every((r) => r.lower === first?.lower && r.upper === first?.upper)
-  let band = first && one ? { lower: first.lower, upper: first.upper } : undefined
+  let band =
+    first && one && !Number.isNaN(elevation)
+      ? { lower: first.lower, upper: first.upper }
+      : undefined
 
   // The summary gives the highest of the day. If it and the rows disagree, nothing lower than it.
   if (dayMax !== undefined && dayMax !== highest(rows)) {
@@ -126,7 +139,10 @@ const faces = (aspects: readonly Aspect[] | undefined, bearing: number) =>
 export const problemsAt = (problems: readonly Problem[], elevation: number, bearing: number) =>
   problems.filter((p) => covers(p, elevation, ELEVATION_MARGIN_M) && faces(p.aspects, bearing))
 
-/** `aspect`: the bearing the ground falls towards, NaN where it has none. */
+/**
+ * `elevation` is NaN where the height of the point is not known. `aspect`: the bearing the ground
+ * falls towards, NaN where it has none.
+ */
 export function atPoint(
   { bulletin, rating }: PointInput,
   elevation: number,

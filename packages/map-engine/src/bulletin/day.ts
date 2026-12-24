@@ -1,3 +1,5 @@
+import type { Bulletin } from './read'
+
 const FILES = 'https://static.avalanche.report/eaws_bulletins'
 
 const parisDate = new Intl.DateTimeFormat('en-CA', {
@@ -18,6 +20,15 @@ const parisHour = new Intl.DateTimeFormat('en-GB', {
 
 /** Many services end the day's bulletin at 16:00 or 17:00. */
 export const isLateInDay = (now: Date) => Number(parisHour.format(now)) >= 16
+
+/**
+ * From its first moment until its last. One that does not give both is never said to be in force,
+ * and tomorrow's is never shown before it starts.
+ */
+export const inForce = (
+  { validFrom, validTo }: Pick<Bulletin, 'validFrom' | 'validTo'>,
+  now: Date,
+) => validFrom !== undefined && validTo !== undefined && validFrom <= now && now < validTo
 
 export function nextDay(day: string): string {
   const date = new Date(`${day}T12:00:00Z`)

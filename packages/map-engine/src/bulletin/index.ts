@@ -7,7 +7,7 @@ export {
   ELEVATION_MARGIN_M,
   type PointPeriod,
 } from './at-point'
-export { bulletinDay, isLateInDay, nextDay, serviceFileUrl, summaryUrl } from './day'
+export { bulletinDay, inForce, isLateInDay, nextDay, serviceFileUrl, summaryUrl } from './day'
 export { bandLabel, formatDay, formatValidity, PERIOD_LABELS } from './format'
 export {
   BULLETIN_FILL,
@@ -21,8 +21,9 @@ export {
   VERY_HIGH_IMAGE,
 } from './layers'
 export { paintedLevels, paintedRating, secondRegions } from './overlaps'
-export { doubtText, NO_PROBLEM_HERE, problemsText } from './point-text'
+export { doubtText, NO_PROBLEM_HERE, problemsText, quietProblem, STILL } from './point-text'
 export {
+  NEWER_MAY_BE_OUT,
   NOT_ZERO_DANGER,
   type PointGroup,
   type PointRow,
