@@ -4,6 +4,7 @@ import {
   cameraForTrack,
   curveLines,
   GPX_MAX_DEVIATION,
+  gpxFileName,
   type Inset,
   removeTrack,
   showTrack,
@@ -13,9 +14,10 @@ import {
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { motionQuery, PHONE_UPRIGHT, ROOMY } from '../media'
-import { FILTER_NOTE, LINE_WARNING } from '../ui/filterNote'
+import { FILTER_NOTE, LINE_WARNING, SKETCH_NOTE } from '../ui/filterNote'
 import { Icon } from '../ui/Icon'
 import { Info } from '../ui/Info'
+import { ExportButton } from './ExportButton'
 import { holdHash } from './holdHash'
 import { LineFigures } from './LineFigures'
 import { LineProfileView } from './LineProfileView'
@@ -191,6 +193,11 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn, filtered }: Pr
   }, [open])
 
   const measured = !drawn || drawn.points > 1
+  const title = drawn ? 'Drawn line' : (track.name ?? 'Unnamed line')
+  // What the last export has to say, until the line or the trim changes.
+  const [exportNote, setExportNote] = useState('')
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a change of either is what clears it
+  useEffect(() => setExportNote(''), [lines])
   return (
     <section
       ref={panel}
@@ -201,8 +208,22 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn, filtered }: Pr
         <div className="track-panel__head">
           {/* Text from the file: React writes it as text, never as HTML. */}
           <h2 className="track-panel__name" dir="auto">
-            {drawn ? 'Drawn line' : (track.name ?? 'Unnamed line')}
+            {title}
           </h2>
+          {/* A drawn line is exported once it is finished, not while its tools are up. */}
+          {measured && !drawn?.tools && (
+            <ExportButton
+              disabled={!profile.profile || stale}
+              fileName={gpxFileName(drawn ? null : track.name)}
+              make={() =>
+                profile.exportGpx({
+                  gpx: { name: title, description: drawn ? SKETCH_NOTE : undefined },
+                  trim,
+                })
+              }
+              onNote={setExportNote}
+            />
+          )}
           <button
             type="button"
             className="track-panel__remove icon-button"
@@ -212,13 +233,12 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn, filtered }: Pr
             <Icon name="close" />
           </button>
         </div>
-        {drawn && (
-          <p className="profile__status" role="status">
-            {drawn.points === 0 && 'Tap the map to add points.'}
-            {drawn.points === 1 && 'Add another point to measure the line.'}
-            {drawn.undrawn && ' The line could not be drawn on the map.'}
-          </p>
-        )}
+        <p className="profile__status" role="status">
+          {drawn?.points === 0 && 'Tap the map to add points.'}
+          {drawn?.points === 1 && 'Add another point to measure the line.'}
+          {drawn?.undrawn && ' The line could not be drawn on the map.'}
+          {exportNote}
+        </p>
         {measured && (
           <>
             <LineFigures profile={profile.profile} stale={stale} />
@@ -261,7 +281,7 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn, filtered }: Pr
       <p className="track-panel__note">
         <span>
           {drawn
-            ? 'A sketch, not checked on the ground.'
+            ? SKETCH_NOTE
             : 'A recorded track says where someone went, not that it can be skied today.'}
         </span>{' '}
         <span>{LINE_WARNING}</span>

@@ -59,6 +59,7 @@ Amb un GPX obert, retallo l'inici i el final (spec 004, història 3).
 - **FR-004**: Quan el gràfic resumeix diversos punts en un, MUST quedar-se amb el pendent més alt.
 - **FR-005**: Cap text MUST dir ni suggerir que una línia és segura, recomanada o fàcil, i no hi ha puntuacions (constitució I). Sempre es veu «Terrain above and beside the line can avalanche too.»
 - **FR-006**: La línia es queda al navegador. MUST NOT enviar-se enlloc ni guardar-se en tancar la pestanya.
+- **FR-011**: Una línia acabada es pot exportar com a GPX (spec 004, FR-013).
 - **FR-007**: Les decisions 9 a 11 del pla de la spec 004 (desnivell, altitud i retall) valen aquí.
 
 La decisió 4 de la spec 004 deia de no mostrar el pendent màxim d'un GPX, perquè un sol número convida a comparar. El gràfic de pendent, que l'Alex ha demanat, el deixa veure tram a tram; el número sol continua sense sortir.
@@ -72,4 +73,4 @@ La decisió 4 de la spec 004 deia de no mostrar el pendent màxim d'un GPX, perq
 
 ## Fora d'abast
 
-Enganxar la línia als camins, desar i compartir rutes, exportar (#134), calcular temps i proposar rutes.
+Enganxar la línia als camins, desar i compartir rutes, calcular temps i proposar rutes.

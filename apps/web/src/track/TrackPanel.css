@@ -45,8 +45,14 @@
   -webkit-line-clamp: 2;
 }
 
-.track-panel__remove {
+.track-panel__remove,
+.track-panel__export {
   color: var(--ubac-grafit-300);
+}
+
+.track-panel__export:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 
 /* Always shown while a line is open (constitution I). */
@@ -112,12 +118,14 @@
 .draw-line:focus-visible,
 .draw-tools__button:focus-visible,
 .track-panel__remove:focus-visible,
+.track-panel__export:focus-visible,
 .track-message__dismiss:focus-visible {
   outline: var(--ubac-focus-ring);
   outline-offset: var(--ubac-focus-offset);
 }
 
 .track-panel__remove:hover,
+.track-panel__export:hover:enabled,
 .track-message__dismiss:hover {
   background: var(--ubac-grafit-700);
   color: var(--ubac-neu);

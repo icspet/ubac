@@ -21,3 +21,4 @@ export {
   type TrackPosition,
 } from './track-layer'
 export { clampTrim, MIN_TRIMMED, TRIM_STEP, trimLines } from './trim'
+export { GPX_TYPE, gpxFileName } from './write-gpx'

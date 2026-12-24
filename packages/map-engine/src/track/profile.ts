@@ -93,6 +93,10 @@ export interface LineSummary extends Climb {
 
 export type ElevationSource = 'file' | 'terrain'
 
+/** Decided on the whole line, so trimming never changes where the elevation comes from. */
+const elevationSourceOf = (lines: TrackLines): ElevationSource =>
+  lines.some((line) => line.some((p) => p[2] !== undefined)) ? 'file' : 'terrain'
+
 export interface LineProfile {
   /** Length of the whole line, the range of the trim. */
   fullLength: number
@@ -234,10 +238,7 @@ export async function buildProfile(
   read: ReadPoint,
   signal: AbortSignal,
 ): Promise<LineProfile> {
-  // Decided on the whole line, so trimming never changes where the elevation comes from.
-  const elevationSource: ElevationSource = original.some((l) => l.some((p) => p[2] !== undefined))
-    ? 'file'
-    : 'terrain'
+  const elevationSource = elevationSourceOf(original)
   const filled = elevationSource === 'file' ? interpolateElevations(original) : original
   const lines = trimLines(filled, trim.start, trim.end)
   const { samples, length, step } = sampleLines(lines)
@@ -268,4 +269,46 @@ export async function buildProfile(
     missingTerrain: readings.includes(undefined),
     missingElevation: samples.some((_, i) => elevationOf(i) === undefined),
   }
+}
+
+/** The line with points added between its own, none further than `step` metres from the next. */
+function densify(line: TrackPosition[], step: number): TrackPosition[] {
+  const out = line.slice(0, 1)
+  for (let i = 1; i < line.length; i++) {
+    const a = line[i - 1] as TrackPosition
+    const b = line[i] as TrackPosition
+    const pieces = Math.ceil(metresBetween(a, b) / step)
+    for (let k = 1; k < pieces; k++) out.push(between(a, b, k / pieces))
+    out.push(b)
+  }
+  return out
+}
+
+/**
+ * The points of the trimmed line that the figures describe, for a file to take away. A line with
+ * its own elevations keeps its points and those elevations. One without is read as the profile
+ * reads it: its points, which stay, and more between them, each with the terrain under it where
+ * that is known.
+ */
+export async function exportSegments(
+  original: TrackLines,
+  trim: Trim,
+  read: ReadPoint,
+  signal: AbortSignal,
+): Promise<TrackLines> {
+  const lines = trimLines(original, trim.start, trim.end)
+  if (elevationSourceOf(original) === 'file') return lines
+  const step = Math.max(SAMPLE_STEP, lineLength(lines) / MAX_SAMPLES)
+  const segments = lines.map((line) => densify(line, step))
+  const points = segments.flatMap((line, segment) =>
+    line.map(([lng, lat]): Sample => ({ distance: 0, lng, lat, ele: undefined, segment })),
+  )
+  const readings = await readSamples(points, read, signal)
+  let next = 0
+  return segments.map((line) =>
+    line.map(([lng, lat]): TrackPosition => {
+      const elevation = readings[next++]?.elevation
+      return elevation === undefined ? [lng, lat] : [lng, lat, elevation]
+    }),
+  )
 }

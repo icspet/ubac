@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
-import { parseGpx } from '../../../packages/map-engine/src/track/parse-gpx'
 import { lineLength } from '../../../packages/map-engine/src/track/line'
+import { parseGpx } from '../../../packages/map-engine/src/track/parse-gpx'
 import type { TrackLines } from '../../../packages/map-engine/src/track/track-layer'
 import { mockDem, mockMapterhorn } from './mapterhorn-mock'
 import { at, mockSlopedDem } from './sloped-dem'
@@ -149,12 +149,10 @@ test('says when the file cannot be made', async ({ page }) => {
   await expect(panel.getByText('The GPX could not be saved.')).toBeVisible()
 })
 
-test('fits the row of the charts at every size, clear of its neighbours', async ({
-  page,
-  isMobile,
-}) => {
+test('is beside the close button at every size, without scrolling', async ({ page, isMobile }) => {
   test.skip(isMobile, 'it sets its own sizes')
   const panel = await openFile(page)
+  await expect(exportButton(panel)).toBeEnabled()
   for (const [width, height] of [
     [320, 568],
     [390, 844],
@@ -162,15 +160,13 @@ test('fits the row of the charts at every size, clear of its neighbours', async 
     [1440, 900],
   ] as const) {
     await page.setViewportSize({ width, height })
+    const size = `${width}x${height}`
+    await expect(exportButton(panel), size).toBeInViewport({ ratio: 1 })
     const button = await exportButton(panel).boundingBox()
-    const around = await panel.boundingBox()
-    const toggle = await panel.getByRole('button', { name: 'Charts and trim' }).boundingBox()
-    if (!button || !around || !toggle) throw new Error('element has no box')
-    const at = `${width}x${height}`
-    expect(Math.min(button.width, button.height), at).toBeGreaterThanOrEqual(48)
-    expect(button.x + button.width, at).toBeLessThanOrEqual(around.x + around.width)
-    expect(button.y, at).toBeCloseTo(toggle.y, 0)
-    // Room for the "i" between them.
-    expect(button.x - (toggle.x + toggle.width), at).toBeGreaterThanOrEqual(48)
+    const close = await panel.getByRole('button', { name: 'Remove line' }).boundingBox()
+    if (!button || !close) throw new Error('element has no box')
+    expect(Math.min(button.width, button.height), size).toBeGreaterThanOrEqual(48)
+    expect(button.y, size).toBeCloseTo(close.y, 0)
+    expect(button.x + button.width, size).toBeLessThanOrEqual(close.x)
   }
 })
