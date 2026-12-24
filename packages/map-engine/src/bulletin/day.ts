@@ -30,6 +30,26 @@ export const inForce = (
   now: Date,
 ) => validFrom !== undefined && validTo !== undefined && validFrom <= now && now < validTo
 
+/** How often an ended bulletin is asked for again, and for how long after its end. */
+export const ENDED_ASK_EVERY_MS = 5 * 60_000
+export const ENDED_ASK_FOR_MS = 60 * 60_000
+
+/**
+ * Whether to ask again with a card open: at once when a bulletin has ended since the last time,
+ * and every few minutes for a while after, as the next one can be out late.
+ */
+export function shouldAskAfterEnd(ends: readonly Date[], askedAt: number, now: Date): boolean {
+  const time = now.getTime()
+  return ends.some((end) => {
+    const since = time - end.getTime()
+    return (
+      since >= 0 &&
+      (end.getTime() > askedAt ||
+        (since < ENDED_ASK_FOR_MS && time - askedAt >= ENDED_ASK_EVERY_MS))
+    )
+  })
+}
+
 export function nextDay(day: string): string {
   const date = new Date(`${day}T12:00:00Z`)
   date.setUTCDate(date.getUTCDate() + 1)

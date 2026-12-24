@@ -13,6 +13,7 @@ import {
   regionsAt,
   serviceFileUrl,
   serviceOf,
+  shouldAskAfterEnd,
   summaryUrl,
 } from '@ubac/map-engine'
 import { useCallback, useEffect, useState } from 'react'
@@ -204,8 +205,8 @@ async function regionsOfPoint(lng: number, lat: number, day: string, signal: Abo
 }
 
 /**
- * The bulletin of a region at a point: today's, or once it has expired the next day's if that one
- * is in force by now. Many services publish it in the afternoon, to start when today's ends.
+ * The bulletin of a region at a point: today's, or once it has expired, or where it is not to be
+ * had, the next day's if that one is in force by now. Many services publish it in the afternoon, to start when today's ends.
  */
 async function loadRegion(
   region: string,
@@ -217,7 +218,10 @@ async function loadRegion(
   if (!service || !hasReadableFile(service)) return { region, service, detail: undefined }
   const detail = await loadDetail(day, region, service, since)
   const until = detail.status === 'ready' ? detail.bulletin.validTo : undefined
-  if (!until || until > new Date()) return { region, service, detail }
+  // One with no end given stays: nothing says it is over.
+  if (detail.status === 'ready' && (!until || until > new Date())) {
+    return { region, service, detail }
+  }
   const next = nextDay(day)
   const newer = await loadDetail(next, region, service, since)
   if (newer.status !== 'ready' || !inForce(newer.bulletin, new Date())) {
@@ -242,14 +246,13 @@ async function loadPoint(
   return { status: 'ready', summary, regions }
 }
 
-/** When the first bulletin that was in force at `from` has ended by `now`, or 0. */
-function lapse(bulletin: PointBulletin, from: number, now: Date): number {
-  if (bulletin.status !== 'ready') return 0
-  const ends = bulletin.regions.flatMap(({ detail }) => {
-    const until = detail?.status === 'ready' ? detail.bulletin.validTo?.getTime() : undefined
-    return until && until > from && until <= now.getTime() ? [until] : []
+/** When the bulletins on the card end. */
+function endsOf(bulletin: PointBulletin): Date[] {
+  if (bulletin.status !== 'ready') return []
+  return bulletin.regions.flatMap(({ detail }) => {
+    const until = detail?.status === 'ready' ? detail.bulletin.validTo : undefined
+    return until ? [until] : []
   })
-  return ends.length > 0 ? Math.min(...ends) : 0
 }
 
 /**
@@ -277,11 +280,12 @@ export function usePointBulletin(point: { lat: number; lng: number }) {
     return () => abort.abort()
   }, [lat, lng, today, asked, key])
 
-  // One that ends with the card open is asked for again: the next one may be in force.
-  const lapsed = loaded?.key === key ? lapse(loaded.bulletin, loaded.at, now) : 0
+  // One that has ended with the card open is asked for again: the next one may be in force.
+  const due = loaded?.key === key && shouldAskAfterEnd(endsOf(loaded.bulletin), loaded.at, now)
+  const askedAt = due ? loaded.at : 0
   useEffect(() => {
-    if (lapsed) askAgain()
-  }, [lapsed, askAgain])
+    if (askedAt) askAgain()
+  }, [askedAt, askAgain])
 
   const retry = () => {
     setLoaded(undefined)

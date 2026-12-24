@@ -214,6 +214,13 @@
   }
 }
 
+/* The same on any phone for the taller card of two danger levels. */
+@media (--small) {
+  .app:has(.point-danger[data-rows="2"]) .readout {
+    z-index: 4;
+  }
+}
+
 /*
  * Too low for one more row: the coordinates go beside the forecast, in two lines, with the word of
  * their button under its icon, so that the card stays about as narrow as its figures.

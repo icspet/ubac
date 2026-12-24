@@ -83,11 +83,11 @@ El text complet del servei, la traducció, pintar el mapa per altitud o orientac
 
 **Zona del punt**: es llegeix la tessel·la z10 del punt. A 100 m o menys d'una frontera compten les dues zones, la del grau més alt primer. Dues zones del mateix servei que diuen el mateix surten un sol cop. El servidor del butlletí veu quina tessel·la de 30 km es demana, com quan es mou el mapa amb la vista d'allaus. No rep el punt.
 
-**Què es veu** (FR-006, a totes les mides i sense obrir la «i»): grau (número, paraula i color), «Whole region, not this slope», fins quan val, el servei i l'enllaç oficial. Cada grau és ell mateix l'enllaç, amb la validesa i el servei a sota, en un objectiu de 48 px. Amb dos graus (matí i tarda, o dos serveis) van un al costat de l'altre i cada un porta la seva validesa, el seu «Expired», el seu «Highest» i, si el servei es repeteix, el nom de la zona. A les pantalles altes (380 px d'ample i 800 d'alt o més) també es veuen el nom de la zona i els problemes; a les petites, els problemes i les files són darrere de la «i». La franja o el dubte surten en una línia sota el «Whole region». Si hi ha més de dos butlletins, diu quants en queden al detall.
+**Què es veu** (FR-006, a totes les mides i sense obrir la «i»): grau (número, paraula i color), «Whole region, not this slope», fins quan val, el servei i l'enllaç oficial. Cada grau és ell mateix l'enllaç, amb la validesa i el servei a sota, en un objectiu de com a mínim 48 px. Amb dos graus (matí i tarda, o dos serveis) van un sota l'altre a tota l'amplada, i cada un porta la seva validesa, el seu «Expired», el seu «Highest» i, si el servei es repeteix, el nom de la zona. Res es talla: el text passa a la línia següent. Amb dos graus, els problemes són darrere de la «i» a totes les mides. A les pantalles altes (380 px d'ample i 800 d'alt o més) també es veuen el nom de la zona i els problemes; a les petites, els problemes i les files són darrere de la «i». La franja o el dubte surten en una línia sota el «Whole region». Si hi ha més de dos butlletins, diu quants en queden al detall.
 
-**Data d'un grau sense validesa** (Suïssa, Liechtenstein, o quan només hi ha el resum del dia, o el butlletí no dona zona horària): «Highest of Thu 24 Dec», i a partir de les 16:00 «May have expired» amb el dia.
+**Data d'un grau sense validesa** (Suïssa, Liechtenstein, o quan només hi ha el resum del dia, o el butlletí no dona zona horària): «Highest of Thu 24 Dec», i a partir de les 16:00 «May have expired» amb el dia i, si no hi ha butlletí, el motiu.
 
-**Butlletí caducat**: quan el d'avui ja ha acabat, es demana el de demà i es fa servir només si ja és vigent (`validFrom <= ara < validTo`); un que comença a les 00:00 no s'avança. Si no n'hi ha cap de vigent, el grau continua a la vista amb «Expired» i l'hora, i «A newer one may be out». Amb la targeta oberta passa el mateix quan el butlletí s'acaba.
+**Butlletí caducat**: quan el d'avui ja ha acabat, es demana el de demà i es fa servir només si ja és vigent (`validFrom <= ara < validTo`); un que comença a les 00:00 no s'avança. Si no n'hi ha cap de vigent, el grau continua a la vista amb «Expired» i l'hora, i «A newer one may be out». El de demà també es mira quan el d'avui no carrega o no porta la zona. Amb la targeta oberta passa el mateix quan el butlletí s'acaba, i es torna a demanar cada 5 minuts durant la primera hora i després cada 30.
 
 **Sense alçada** (el relleu no es pot llegir): surt el grau més alt del dia, amb «Highest» i «Elevation unknown, highest shown».
 
@@ -97,7 +97,10 @@ El text complet del servei, la traducció, pintar el mapa per altitud o orientac
 
 **Telèfons baixos** (700 px d'alt o menys, drets o de costat, com l'iPhone 13 amb Safari): amb un punt al mig de la pantalla la targeta arriba a la fila de dalt i hi passa per sobre fins que es tanca.
 
+**La targeta amb dos graus és 48 px més alta** (FR-008). A les pantalles altes (800 px o més) no es mou res, perquè els problemes deixen el lloc. A les altres, quan arriben dos graus la targeta creix i es pot moure: a 390 × 664 i a 844 × 390, amb un punt al mig, salta de sobre a sota del punt, i la part de baix queda fora de la pantalla (7 px i 24 px; a 320 × 568, 46 px). Els dos graus queden a la pantalla, però a 844 × 390 la línia de zona del segon no hi cap sencera.
+
 ## Decisions per confirmar
 
 1. Els marges de 100 m i 10 graus, que són una proposta de prudència i no una norma de cap servei.
 2. Als telèfons baixos, la targeta passa per sobre de la fila de dalt. És el preu de tenir la validesa i l'enllaç sempre a la vista.
+3. On se situa la targeta amb dos graus a les pantalles baixes, on avui es mou en arribar i no hi cap sencera (FR-008).

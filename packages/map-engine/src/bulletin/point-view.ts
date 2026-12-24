@@ -106,7 +106,7 @@ function whenAndWho(group: PointGroup, { day, now }: Dated) {
   if (until) when = `${expired ? 'Expired' : 'Until'} ${formatValidity(until)}`
   else if (late) when = 'May have expired'
   else if (highest > 0) when = `Highest of ${formatDay(day)}`
-  return { when, who: late ? `${formatDay(day)}, ${service}` : why }
+  return { when, who: late ? `${formatDay(day)}, ${why}` : why }
 }
 
 /** When and who on one line. */

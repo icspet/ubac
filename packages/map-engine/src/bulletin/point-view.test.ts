@@ -167,8 +167,21 @@ describe('a level with no validity of its own carries its day (FR-006)', () => {
 
   it('from 16:00 also says that it may have expired', () => {
     expect(view({ sources: [swiss], now: new Date('2026-12-24T19:00:00Z') }).rows).toMatchObject([
-      { level: 2, when: 'May have expired', who: 'Thu 24 Dec, SLF' },
+      { level: 2, when: 'May have expired', who: 'Thu 24 Dec, SLF, regional level' },
     ])
+  })
+
+  it('keeps why there is no bulletin, beside the day', () => {
+    for (const [status, why] of [
+      ['failed', 'did not load'],
+      ['unreadable', 'cannot be read'],
+      ['missing', 'no bulletin file'],
+    ] as const) {
+      const bare = source({ status, rating: rated(3) })
+      delete bare.bulletin
+      const late = view({ sources: [bare], now: new Date('2026-12-24T19:00:00Z') })
+      expect(late.rows[0]?.who).toBe(`Thu 24 Dec, ICGC, ${why}`)
+    }
   })
 
   it('also where the bulletin gives no time zone', () => {

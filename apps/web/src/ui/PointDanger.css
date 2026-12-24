@@ -1,13 +1,15 @@
 /*
- * The official danger on a pinned point's card (spec 014). One fixed size from the start, loading
- * or not, so that the answer moves neither the figures nor the close button. The scope and the "i"
- * first, then one level across, or two side by side, each the link to its official bulletin. A
- * tall screen has room for the region's name and the problems too.
+ * The official danger on a pinned point's card (spec 014). The size of one level from the start,
+ * loading or not, so that the answer moves neither the figures nor the close button. The scope and
+ * the "i" first, then each level across the card, the link to its official bulletin. Two levels
+ * are one under the other: nothing of them is ever cut. A tall screen has room for the region's
+ * name too, and for the problems where there is one level: with two they are behind the "i", so
+ * that the card is as tall either way.
  */
 .point-danger {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-rows: 34px var(--ubac-touch);
+  grid-template-rows: 34px minmax(var(--ubac-touch), auto);
   column-gap: 4px;
   flex: none;
   box-sizing: content-box;
@@ -40,6 +42,13 @@
   display: none;
 }
 
+/* What tells one level from another wraps instead of ending in an ellipsis. */
+.point-danger__entry > span.point-danger__when,
+.point-danger__entry > span.point-danger__who {
+  height: auto;
+  white-space: normal;
+}
+
 .point-danger__text > .point-danger__words {
   height: 18px;
   color: var(--ubac-neu);
@@ -61,15 +70,15 @@
 
 .point-danger__entries {
   display: flex;
-  gap: 8px;
+  flex-direction: column;
   grid-column: 1 / -1;
   min-width: 0;
 }
 
 .point-danger__entry {
   display: flex;
-  flex: 1 1 0;
   flex-direction: column;
+  min-height: var(--ubac-touch);
   min-width: 0;
   border-radius: var(--ubac-radius-chip);
   corner-shape: var(--ubac-corner);
@@ -130,7 +139,9 @@
   }
 
   .point-danger__entries {
+    flex-direction: row;
     justify-content: flex-end;
+    gap: 8px;
   }
 }
 
@@ -140,7 +151,7 @@
 
 @media (--card-room) {
   .point-danger {
-    grid-template-rows: var(--ubac-touch) var(--ubac-touch) var(--ubac-touch);
+    grid-template-rows: var(--ubac-touch) minmax(var(--ubac-touch), auto) var(--ubac-touch);
   }
 
   .point-danger__text > .point-danger__label {
@@ -155,6 +166,10 @@
     height: var(--ubac-touch);
   }
 
+  .point-danger[data-rows="2"] {
+    grid-template-rows: var(--ubac-touch) minmax(var(--ubac-touch), auto);
+  }
+
   /* Three lines, and scrolled rather than cut if a font makes them more. */
   .point-danger__problems {
     display: block;
@@ -164,6 +179,10 @@
     font: var(--ubac-type-label);
     line-height: 16px;
     text-wrap: pretty;
+  }
+
+  .point-danger[data-rows="2"] .point-danger__problems {
+    display: none;
   }
 }
 

@@ -272,6 +272,18 @@ test('shows the next day’s bulletin once today’s has ended and it is in forc
   await expect(line(page)).not.toContainText('Expired')
 })
 
+for (const [name, today] of [
+  ['does not load', 503],
+  ['does not have the region', { bulletins: [] }],
+] as const) {
+  test(`shows the next day’s bulletin in force when today’s ${name}`, async ({ page }) => {
+    const files = { ...FILES, [FILE]: today, ...nextDay('2026-12-22T16:00:00+01:00') }
+    await open(page, NORTH, files, AFTER)
+    await expect(level(page)).toHaveText(['4 High'])
+    await expect(entry(page)).toContainText('Until 23 Dec, 18:00')
+  })
+}
+
 test('never shows the next day’s bulletin before it starts', async ({ page }) => {
   await open(page, NORTH, { ...FILES, ...nextDay('2026-12-23T00:00:00+01:00') }, AFTER)
   await expect(level(page)).toHaveText(['3 Considerable'])
@@ -354,6 +366,96 @@ test('says plainly that no region is here', async ({ page }) => {
   await expect(details(page)).toHaveCount(0)
 })
 
+const split = (bound: object, ...levels: [string, string]) => [
+  rating(levels[0], bound, 'earlier'),
+  rating(levels[1], bound, 'later'),
+]
+
+/** A file with a bulletin of its own for each region. */
+const regions = (provider: string, of: Record<string, object[]>) => ({
+  bulletins: Object.entries(of).map(([regionID, dangerRatings]) => ({
+    regions: [{ regionID }],
+    validTime: { startTime: '2026-12-21T16:00:00+01:00', endTime: '2026-12-22T18:00:00+01:00' },
+    source: { provider: { name: provider } },
+    dangerRatings,
+  })),
+})
+
+const TWO_LEVELS = [
+  {
+    name: 'an expired bulletin',
+    point: SOUTH,
+    now: AFTER,
+    files: {
+      [FILE]: bulletin(split({ lowerBound: '2000' }, 'moderate', 'high')),
+      [RATINGS]: ratings(4),
+    },
+    when: 'Expired 22 Dec, 18:00',
+    who: ['Earlier, Aludes Aragón', 'Later, Aludes Aragón'],
+  },
+  {
+    name: 'a later level taken in doubt, of Météo-France',
+    point: [-0.17, 42.918] as [number, number],
+    files: {
+      [`${DAY}-FR.json`]: regions('Météo-France', {
+        'FR-66': split({ lowerBound: 'treeline' }, 'moderate', 'high'),
+      }),
+      [RATINGS]: { maxDangerRatings: { 'FR-66': 4 } },
+    },
+    when: 'Until 22 Dec, 18:00',
+    who: ['Earlier, highest, Météo-France', 'Later, highest, Météo-France'],
+  },
+  {
+    // On the border of two regions of Aragón.
+    name: 'two regions of one service',
+    point: [0.416, 42.576] as [number, number],
+    files: {
+      [FILE]: regions('Aludes Aragón', {
+        'ES-AR-15': [{ mainValue: 'considerable' }],
+        'ES-AR-16': [{ mainValue: 'moderate' }],
+      }),
+      [RATINGS]: { maxDangerRatings: { 'ES-AR-15': 3, 'ES-AR-16': 2 } },
+    },
+    when: 'Until 22 Dec, 18:00',
+    who: [/Posets, Aludes Aragón/, /Cotiella-Sierra de Chía, Aludes Aragón/],
+  },
+]
+
+for (const size of [
+  { width: 320, height: 568 },
+  { width: 390, height: 664 },
+]) {
+  for (const { name, point, now, files, when, who } of TWO_LEVELS) {
+    test(`cuts nothing of two levels, ${name}, at ${size.width} px`, async ({ page, isMobile }) => {
+      test.skip(!isMobile, 'a phone size')
+      await page.setViewportSize(size)
+      await open(page, point, files, now)
+      await expect(level(page)).toHaveCount(2)
+      await expect(line(page).locator('.point-danger__who')).toHaveText(who)
+      await expect(line(page).locator('.point-danger__when')).toHaveText([when, when])
+      // Each row says something the other does not.
+      const [first, second] = await entry(page).allInnerTexts()
+      expect(first).not.toBe(second)
+      const parts = line(page).locator(
+        '.point-danger__level, .point-danger__when, .point-danger__who, .point-danger__text span:visible',
+      )
+      for (const part of await parts.all()) {
+        // Across: an ellipsis. Down, words that wrapped out of a fixed line (the swatch aside).
+        const cut = await part.evaluate((el) =>
+          Math.max(
+            el.scrollWidth - el.clientWidth,
+            el.matches('.point-danger__level') ? 0 : el.scrollHeight - el.clientHeight,
+          ),
+        )
+        expect(cut, (await part.textContent()) ?? '').toBeLessThanOrEqual(0)
+      }
+      for (const each of await entry(page).all()) {
+        expect((await box(each)).height).toBeGreaterThanOrEqual(48)
+      }
+    })
+  }
+}
+
 test('asks for the public files only, with nothing of the user or the point', async ({ page }) => {
   const sent: { url: string; headers: Record<string, string> }[] = []
   const pending: Promise<void>[] = []
@@ -413,8 +515,12 @@ for (const { size, levels, answer, day } of [
     { width: 844, height: 390 },
   ].map((size) => ({ size, levels: ['3 Considerable'], answer: bulletin(), day: 3 })),
   ...[
+    { width: 1440, height: 900 },
+    { width: 390, height: 844 },
+    { width: 390, height: 750 },
     { width: 390, height: 664 },
     { width: 320, height: 568 },
+    { width: 844, height: 390 },
   ].map((size) => ({ size, levels: ['2 Moderate', '4 High'], answer: SPLIT, day: 4 })),
 ]) {
   const name = `${size.width}x${size.height} with ${levels.length} level(s)`
@@ -442,17 +548,30 @@ for (const { size, levels, answer, day } of [
     await held[0]?.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: answer })
     await expect(level(page)).toHaveText(levels)
     await expect(details(page)).toBeVisible()
-    expect(await boxes()).toEqual(before)
+    // Two levels are taller than one. A tall screen has the room from the start; on a phone the
+    // card grows, and may then run off the bottom (spec 014, "Com queda").
+    const grows = levels.length > 1 && !roomy(page)
+    if (!grows) expect(await boxes()).toEqual(before)
 
-    const [c] = before
-    if (!c) throw new Error('no card')
+    // A card that grew is placed again: wait until it is clear of the point.
     const point = await box(page.locator('.readout__mark'))
     const [x, y] = [point.x + point.width / 2, point.y + point.height / 2]
-    expect(x >= c.x && x <= c.x + c.width && y >= c.y && y <= c.y + c.height).toBe(false)
+    await expect
+      .poll(async () => {
+        const c = await box(card(page))
+        return x >= c.x && x <= c.x + c.width && y >= c.y && y <= c.y + c.height
+      })
+      .toBe(false)
+    const c = await box(card(page))
     expect(c.x).toBeGreaterThanOrEqual(0)
     expect(c.x + c.width).toBeLessThanOrEqual(size.width)
     expect(c.y).toBeGreaterThanOrEqual(0)
-    expect(c.y + c.height).toBeLessThanOrEqual(size.height)
+    if (!grows) expect(c.y + c.height).toBeLessThanOrEqual(size.height)
+    // Every level is on the screen, whatever else runs off it.
+    for (const each of await level(page).all()) {
+      const found = await box(each)
+      expect(found.y + found.height).toBeLessThanOrEqual(size.height)
+    }
     // Nothing lies over the level, the figures or a button of the card.
     const uncovered = async (part: Locator, target = 0) => {
       const found = await part.evaluate((el) => {
@@ -470,7 +589,10 @@ for (const { size, levels, answer, day } of [
     // The credit folds a few seconds after the map loads, and then nothing lies over the card.
     await expect(page.locator('.maplibregl-ctrl-attrib')).not.toHaveClass(/compact-show/)
     // Every level, with its validity and its link, without opening anything.
-    for (const each of await entry(page).all()) await uncovered(each, 48)
+    for (const each of await entry(page).all()) {
+      if (!grows) await uncovered(each, 48)
+      else expect((await box(each)).height).toBeGreaterThanOrEqual(48)
+    }
     for (const each of await level(page).all()) await uncovered(each)
     await uncovered(card(page).locator('dt').first())
     await uncovered(details(page), 48)
@@ -481,7 +603,8 @@ for (const { size, levels, answer, day } of [
       '.point-danger__text > span:visible, .point-danger__entry > span:not(.visually-hidden)',
     )
     for (const text of await lines.all()) {
-      if ((await text.textContent()) !== '') await uncovered(text)
+      const off = (await box(text)).y + (await box(text)).height > size.height
+      if ((await text.textContent()) !== '' && !(grows && off)) await uncovered(text)
     }
     // No level, validity or scope is ever cut.
     const whole = line(page).locator(

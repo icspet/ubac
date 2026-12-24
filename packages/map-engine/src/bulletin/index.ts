@@ -7,7 +7,15 @@ export {
   ELEVATION_MARGIN_M,
   type PointPeriod,
 } from './at-point'
-export { bulletinDay, inForce, isLateInDay, nextDay, serviceFileUrl, summaryUrl } from './day'
+export {
+  bulletinDay,
+  inForce,
+  isLateInDay,
+  nextDay,
+  serviceFileUrl,
+  shouldAskAfterEnd,
+  summaryUrl,
+} from './day'
 export { bandLabel, formatDay, formatValidity, PERIOD_LABELS } from './format'
 export {
   BULLETIN_FILL,
