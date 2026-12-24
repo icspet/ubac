@@ -8,7 +8,7 @@ import { lngLatToTilePixel, type PointReading, READOUT_ZOOM } from '../slope/poi
 /** A line needs no aspect. */
 type Reading = Pick<PointReading, 'elevation' | 'slope'>
 
-import { between, lineLength, metresBetween } from './line'
+import { between, hasElevation, lineLength, metresBetween } from './line'
 import { type Climb, climb, interpolateElevations } from './summary'
 import type { TrackLines, TrackPosition } from './track-layer'
 import { trimLines } from './trim'
@@ -92,10 +92,6 @@ export interface LineSummary extends Climb {
 }
 
 export type ElevationSource = 'file' | 'terrain'
-
-/** Decided on the whole line, so trimming never changes where the elevation comes from. */
-const elevationSourceOf = (lines: TrackLines): ElevationSource =>
-  lines.some((line) => line.some((p) => p[2] !== undefined)) ? 'file' : 'terrain'
 
 export interface LineProfile {
   /** Length of the whole line, the range of the trim. */
@@ -238,7 +234,8 @@ export async function buildProfile(
   read: ReadPoint,
   signal: AbortSignal,
 ): Promise<LineProfile> {
-  const elevationSource = elevationSourceOf(original)
+  // Decided on the whole line, so trimming never changes where the elevation comes from.
+  const elevationSource: ElevationSource = hasElevation(original) ? 'file' : 'terrain'
   const filled = elevationSource === 'file' ? interpolateElevations(original) : original
   const lines = trimLines(filled, trim.start, trim.end)
   const { samples, length, step } = sampleLines(lines)
@@ -285,19 +282,17 @@ function densify(line: TrackPosition[], step: number): TrackPosition[] {
 }
 
 /**
- * The points of the trimmed line that the figures describe, for a file to take away. A line with
- * its own elevations keeps its points and those elevations. One without is read as the profile
- * reads it: its points, which stay, and more between them, each with the terrain under it where
- * that is known.
+ * The points of a trimmed line without elevations, for a file to take away, read as the profile
+ * reads it: its own points, which stay, and more between them, each with the terrain under it
+ * where that is known. A line with its own elevations is written as it is, and needs none of this.
  */
-export async function exportSegments(
+export async function terrainSegments(
   original: TrackLines,
   trim: Trim,
   read: ReadPoint,
   signal: AbortSignal,
 ): Promise<TrackLines> {
   const lines = trimLines(original, trim.start, trim.end)
-  if (elevationSourceOf(original) === 'file') return lines
   const step = Math.max(SAMPLE_STEP, lineLength(lines) / MAX_SAMPLES)
   const segments = lines.map((line) => densify(line, step))
   const points = segments.flatMap((line, segment) =>

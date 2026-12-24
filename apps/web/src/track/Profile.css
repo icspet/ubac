@@ -81,7 +81,7 @@
 }
 
 .profile__button:disabled {
-  opacity: 0.45;
+  opacity: var(--ubac-disabled-opacity);
   cursor: default;
 }
 

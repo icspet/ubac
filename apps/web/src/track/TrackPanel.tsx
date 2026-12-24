@@ -5,6 +5,7 @@ import {
   curveLines,
   GPX_MAX_DEVIATION,
   gpxFileName,
+  hasElevation,
   type Inset,
   removeTrack,
   showTrack,
@@ -24,6 +25,7 @@ import { LineProfileView } from './LineProfileView'
 import { TrimControls } from './TrimControls'
 import type { OpenedTrack } from './trackCode'
 import { useLineProfile } from './useLineProfile'
+import { writeInWorker } from './writeInWorker'
 
 interface Props {
   /** A terrain filter is set: on a phone its note is said here, where its panel has no room. */
@@ -42,6 +44,8 @@ const GAP = 32
 /** The least map beside the legend, or above it, that a line is framed in. */
 const BESIDE = 100
 const UNTRIMMED: Trim = { start: 0, end: 0 }
+const TERRAIN_PARTLY = 'Some terrain data could not be loaded: the GPX has no elevation there.'
+const TERRAIN_UNREAD = 'The terrain data could not be read: the GPX has no elevation.'
 
 /** What the controls cover, measured, so the camera can frame the line clear of them. */
 function measureInset(panel: DOMRect, width: number, height: number): Inset {
@@ -194,6 +198,15 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn, filtered }: Pr
 
   const measured = !drawn || drawn.points > 1
   const title = drawn ? 'Drawn line' : (track.name ?? 'Unnamed line')
+  // A line with its own elevations is written as it stands. One without waits for the terrain,
+  // and if that cannot be read at all it is written without elevation, and said so.
+  const own = useMemo(() => hasElevation(track.lines), [track])
+  const exportable = own || profile.broken || (profile.profile !== null && !stale)
+  const makeGpx = async () => {
+    const gpx = { name: title, description: drawn ? SKETCH_NOTE : undefined }
+    if (!own && !profile.broken) return profile.exportGpx({ gpx, trim })
+    return { text: await writeInWorker({ ...gpx, segments: lines }), partial: !own }
+  }
   // What the last export has to say, until the line or the trim changes.
   const [exportNote, setExportNote] = useState('')
   // biome-ignore lint/correctness/useExhaustiveDependencies: a change of either is what clears it
@@ -213,14 +226,10 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn, filtered }: Pr
           {/* A drawn line is exported once it is finished, not while its tools are up. */}
           {measured && !drawn?.tools && (
             <ExportButton
-              disabled={!profile.profile || stale}
+              disabled={!exportable}
               fileName={gpxFileName(drawn ? null : track.name)}
-              make={() =>
-                profile.exportGpx({
-                  gpx: { name: title, description: drawn ? SKETCH_NOTE : undefined },
-                  trim,
-                })
-              }
+              make={makeGpx}
+              partialNote={profile.broken ? TERRAIN_UNREAD : TERRAIN_PARTLY}
               onNote={setExportNote}
             />
           )}

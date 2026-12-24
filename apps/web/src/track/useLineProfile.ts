@@ -99,11 +99,11 @@ export function useLineProfile(lines: TrackLines, trim: Trim) {
     worker.current?.postMessage({ id: latest.current, trim } satisfies ProfileRequest)
   }, [lines, trim, attempt])
 
-  /** One at a time: undefined while one is being made. */
+  /** For a line that needs the terrain. The caller asks for one at a time. */
   const exportGpx = useCallback((request: ExportRequest) => {
     const target = worker.current
-    if (!target || exported.current) return undefined
     return new Promise<ExportReply>((resolve) => {
+      if (!target) return resolve({ text: null, partial: false })
       exported.current = resolve
       target.postMessage(request)
     })

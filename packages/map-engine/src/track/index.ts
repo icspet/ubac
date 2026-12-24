@@ -11,6 +11,7 @@ export {
   movePoint,
   undo,
 } from './draw'
+export { hasElevation } from './line'
 export { GpxError, type GpxErrorReason, MAX_GPX_BYTES, type Track } from './parse-gpx'
 export { cameraForTrack, type Inset } from './track-camera'
 export {

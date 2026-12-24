@@ -137,6 +137,66 @@ test('a trimmed file is downloaded trimmed, with nothing personal of the file', 
   expect(first?.ele).toBeGreaterThan(2700)
 })
 
+test('writes no elevation where the terrain could not be read, and says so', async ({ page }) => {
+  await mockSlopedDem(page, { down: true })
+  await ready(page)
+  const panel = await drawLine(page)
+  await panel.getByRole('button', { name: 'Done', exact: true }).click()
+  const file = await download(page, panel)
+  await expect(
+    panel.getByText('Some terrain data could not be loaded: the GPX has no elevation there.'),
+  ).toBeVisible()
+  const points = file.track.segments[0] ?? []
+  expect(points.length).toBeGreaterThan(3)
+  for (const point of points) expect(point.ele).toBeUndefined()
+  expect(file.text).not.toContain('<ele>')
+})
+
+test('exports with no terrain to be had when the profile worker fails', async ({
+  page,
+  context,
+}) => {
+  await context.route('**/assets/profile.worker-*', (route) => route.abort())
+  const opened = await openFile(page)
+  const file = await download(page, opened)
+  expect(file.track.segments[0]?.map((p) => p.ele)).toEqual([2800, 2700, 2600, 2500])
+  await opened.getByRole('button', { name: 'Remove line' }).click()
+  const drawn = await drawLine(page)
+  await drawn.getByRole('button', { name: 'Done', exact: true }).click()
+  const line = await download(page, drawn)
+  await expect(
+    drawn.getByText('The terrain data could not be read: the GPX has no elevation.'),
+  ).toBeVisible()
+  expect(line.text).not.toContain('<ele>')
+})
+
+test('exports an opened file at once, without waiting for the terrain', async ({
+  page,
+  context,
+}) => {
+  // The terrain under the line never arrives.
+  await context.route('https://download.mapterhorn.com/6-32-23.pmtiles', () => {})
+  const panel = await openFile(page)
+  const file = await download(page, panel)
+  await expect(panel).toContainText('Reading terrain data')
+  expect(file.track.segments[0]).toHaveLength(4)
+})
+
+test('asks the network for nothing when it exports an opened file', async ({ page, context }) => {
+  const panel = await openFile(page)
+  // Once the figures are in and the map has its tiles, nothing else is on its way.
+  await expect(distance(panel)).toHaveText(/\d/)
+  await page.waitForFunction(
+    () => window.__ubacMap?.areTilesLoaded() && !window.__ubacMap.isMoving(),
+  )
+  const sent: string[] = []
+  context.on('request', (request) => {
+    if (request.url().startsWith('http')) sent.push(request.url())
+  })
+  await download(page, panel)
+  expect(sent).toEqual([])
+})
+
 test('says when the file cannot be made', async ({ page }) => {
   const panel = await openFile(page)
   await expect(exportButton(panel)).toBeEnabled()

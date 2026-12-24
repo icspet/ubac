@@ -57,6 +57,32 @@ describe('writeGpx', () => {
     expect(text).not.toContain('\uffff')
   })
 
+  it('writes no elevation that no ground has, and no number with an exponent', () => {
+    const elevations = [-9999, 1e22, -1e22, Number.NaN, Number.POSITIVE_INFINITY, 1e-7, -0.04, 0]
+    const text = writeGpx({
+      name: 'A',
+      segments: [elevations.map((ele): [number, number, number] => [1e-7, -1e-7, ele])],
+    })
+    const written = parseGpx(text).segments[0]?.map((p) => p.ele)
+    expect(written).toEqual([undefined, undefined, undefined, undefined, undefined, 0, 0, 0])
+    expect(text).not.toMatch(/(lat|lon)="[^"]*e|<ele>[^<]*e/)
+    expect(text).not.toContain('<ele>-0</ele>')
+  })
+
+  it('wraps a longitude from another turn of the world into -180 to 180', () => {
+    const lines: TrackLines = [
+      [
+        [190, 10],
+        [-190, 10],
+        [540.5, 10],
+        [180, 10],
+        [-180, 10],
+      ],
+    ]
+    const track = parseGpx(writeGpx({ name: 'A', segments: lines }))
+    expect(track.segments[0]?.map((p) => p.lng)).toEqual([-170, 170, -179.5, 180, -180])
+  })
+
   it('keeps emoji and other languages in the name', () => {
     const name = 'Couloir nord 🏔 Besiberri à côté'
     expect(parseGpx(writeGpx({ name, segments: LINE })).name).toBe(name)

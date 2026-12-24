@@ -1,7 +1,7 @@
 import { decodeImage, encodePng } from '@ubac/map-engine/browser-image'
 import { createDemSource, type DemData } from '@ubac/map-engine/dem-source'
 import { createPointReader, lngLatToTilePixel, READOUT_ZOOM } from '@ubac/map-engine/point'
-import { buildProfile, exportSegments, type Trim } from '@ubac/map-engine/profile'
+import { buildProfile, type Trim, terrainSegments } from '@ubac/map-engine/profile'
 import type { TrackLines } from '@ubac/map-engine/track'
 import { writeGpx } from '@ubac/map-engine/write-gpx'
 import type { ExportReply, ExportRequest, ProfileReply, ProfileRequest } from './useLineProfile'
@@ -69,7 +69,7 @@ async function exportGpx({ gpx: { name, description }, trim }: ExportRequest) {
   let reply: ExportReply
   try {
     const signal = new AbortController().signal
-    const segments = await exportSegments(lines, trim, readWhole, signal)
+    const segments = await terrainSegments(lines, trim, readWhole, signal)
     const text = writeGpx({ name, description, segments })
     reply = { text, partial: failures > before }
   } catch {

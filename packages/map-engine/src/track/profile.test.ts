@@ -3,10 +3,10 @@ import type { PointReading } from '../slope/point'
 import {
   buildProfile,
   CHART_COLUMNS,
-  exportSegments,
   type ProfileColumn,
   SAMPLE_STEP,
   sampleLines,
+  terrainSegments,
 } from './profile'
 import type { TrackLines } from './track-layer'
 
@@ -215,17 +215,9 @@ describe('the gradient of the line', () => {
   })
 })
 
-describe('exportSegments', () => {
+describe('terrainSegments', () => {
   const whole = { start: 0, end: 0 }
-  const write = (lines: TrackLines, trim = whole) => exportSegments(lines, trim, read, signal)
-
-  it('keeps the points of a line with its own elevations, gaps and all, and adds none', async () => {
-    const lines: TrackLines = [
-      [[...north(0), 100], north(200), [...north(400), 140]],
-      [north(600), north(800)],
-    ]
-    expect(await write(lines)).toEqual(lines)
-  })
+  const write = (lines: TrackLines, trim = whole) => terrainSegments(lines, trim, read, signal)
 
   it('gives a line without elevations a point every few metres, with the terrain under it', async () => {
     const [segment] = await write([[north(0), north(100), north(130)]])
@@ -250,24 +242,17 @@ describe('exportSegments', () => {
   })
 
   it('exports what is left of a trimmed line', async () => {
-    const lines: TrackLines = [
-      [
-        [...north(0), 100],
-        [...north(1000), 200],
-      ],
-    ]
-    const [segment] = await write(lines, { start: 100, end: 300 })
+    const [segment] = await write([[north(0), north(1000)]], { start: 100, end: 300 })
     expect(metresNorth(segment?.[0]?.[1] ?? 0)).toBeCloseTo(100, 0)
     expect(metresNorth(segment?.at(-1)?.[1] ?? 0)).toBeCloseTo(700, 0)
-    expect(segment?.[0]?.[2]).toBeCloseTo(110, 0)
-    expect(segment).toHaveLength(2)
+    expect(segment?.[0]?.[2]).toBeCloseTo(2900, 0)
   })
 
   it('stops when the signal aborts', async () => {
     const abort = new AbortController()
     abort.abort()
     await expect(
-      exportSegments([[north(0), north(100)]], whole, read, abort.signal),
+      terrainSegments([[north(0), north(100)]], whole, read, abort.signal),
     ).rejects.toThrow()
   })
 })

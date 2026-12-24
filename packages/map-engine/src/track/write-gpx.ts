@@ -3,11 +3,16 @@
  * no time, no device, no author, nothing of the file the line may have come from.
  */
 import type { TrackLines } from './track-layer'
+import { groundElevation } from './uphill'
 
 export const GPX_TYPE = 'application/gpx+xml'
 /** About 0.1 m on the ground: finer than any file or terrain the line comes from. */
 const PLACE_DECIMALS = 6
 const ELEVATION_DECIMALS = 1
+
+/** Into -180 to 180, which is all a GPX takes: a map that has gone round the world gives more. */
+const wrapped = (lng: number) =>
+  lng >= -180 && lng <= 180 ? lng : ((((lng + 180) % 360) + 360) % 360) - 180
 
 /** What XML 1.0 cannot hold, not even written as a reference. */
 const NOT_XML = /[^\t\n\r\u{20}-\u{d7ff}\u{e000}-\u{fffd}\u{10000}-\u{10ffff}]/gu
@@ -38,10 +43,13 @@ export function writeGpx({ name, description, segments }: Gpx): string {
   if (description) out.push(`<desc>${escapeXml(description)}</desc>`)
   for (const segment of segments) {
     out.push('<trkseg>')
-    for (const [lng, lat, ele] of segment) {
-      const at = `lat="${lat.toFixed(PLACE_DECIMALS)}" lon="${lng.toFixed(PLACE_DECIMALS)}"`
+    for (const [lng, lat, raw] of segment) {
+      const at = `lat="${lat.toFixed(PLACE_DECIMALS)}" lon="${wrapped(lng).toFixed(PLACE_DECIMALS)}"`
+      // A value no ground has, such as -9999, is no elevation. What is left is never big or small
+      // enough to be written with an exponent.
+      const ele = groundElevation(raw)
       out.push(
-        ele === undefined || !Number.isFinite(ele)
+        ele === undefined
           ? `<trkpt ${at}/>`
           : `<trkpt ${at}><ele>${Number(ele.toFixed(ELEVATION_DECIMALS))}</ele></trkpt>`,
       )

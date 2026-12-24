@@ -1,11 +1,11 @@
 import { GPX_TYPE } from '@ubac/map-engine/track'
+import { useRef } from 'react'
 import { Icon } from '../ui/Icon'
 import type { ExportReply } from './useLineProfile'
 
 /** Safari reads the file after the click has returned, so its address is kept for a while. */
 const RELEASE_AFTER_MS = 60_000
 const FAILED = 'The GPX could not be saved.'
-const PARTIAL = 'Some terrain data could not be loaded: the GPX has no elevation there.'
 
 /** Hands the text to the browser to save. Nothing is sent anywhere. */
 function download(name: string, text: string) {
@@ -20,25 +20,29 @@ function download(name: string, text: string) {
 interface Props {
   disabled: boolean
   fileName: string
-  /** Undefined when one is already being made. */
-  make: () => Promise<ExportReply> | undefined
+  make: () => Promise<ExportReply>
+  /** What is said when the reply is partial. */
+  partialNote: string
   /** What has to be said about the export, or nothing. */
   onNote: (note: string) => void
 }
 
-export function ExportButton({ disabled, fileName, make, onNote }: Props) {
+export function ExportButton({ disabled, fileName, make, partialNote, onNote }: Props) {
+  // A second click while one is being made would save it twice.
+  const busy = useRef(false)
   const save = async () => {
-    const making = make()
-    if (!making) return
+    if (busy.current) return
+    busy.current = true
     onNote('')
-    const { text, partial } = await making
+    const { text, partial } = await make().catch(() => ({ text: null, partial: false }))
+    busy.current = false
     if (text === null) return onNote(FAILED)
     try {
       download(fileName, text)
     } catch {
       return onNote(FAILED)
     }
-    if (partial) onNote(PARTIAL)
+    if (partial) onNote(partialNote)
   }
   return (
     <button

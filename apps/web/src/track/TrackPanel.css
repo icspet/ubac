@@ -51,7 +51,7 @@
 }
 
 .track-panel__export:disabled {
-  opacity: 0.45;
+  opacity: var(--ubac-disabled-opacity);
   cursor: default;
 }
 
