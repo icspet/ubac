@@ -45,6 +45,7 @@ export {
   viewSource,
 } from './protocols'
 export { followSharpRelief, SHARP_LAYER, type SharpMap } from './relief/sharp-relief'
+export { type EdgesMap, redrawTileEdges } from './relief/tile-edges'
 export { crossfade, type FadeMap } from './reveal/crossfade'
 export {
   type ColourState,

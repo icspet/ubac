@@ -321,8 +321,11 @@ test.describe('details behind an "i"', () => {
         }),
       )
     const before = await measure()
-    // Home stays on the start: only the word goes.
-    await line(page).getByRole('slider', { name: 'Line profile' }).focus()
+    // Home stays on the start: only the word goes. Focused without the browser's scroll to it, which
+    // moves the panel's content on a phone and is not what is measured.
+    await line(page)
+      .getByRole('slider', { name: 'Line profile' })
+      .evaluate((slider: SVGElement | HTMLElement) => slider.focus({ preventScroll: true }))
     await page.keyboard.press('Home')
     await expect(readout.first()).toHaveText('0.00 km')
     await expect(page.locator('.track-mark')).toBeVisible()
