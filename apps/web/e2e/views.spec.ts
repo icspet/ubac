@@ -51,6 +51,7 @@ test.describe('view picker', { tag: '@light-map' }, () => {
       'Elevation',
       'Avalanche',
       'Filter',
+      'Aerial',
     ])
     await expect(viewList(page).getByRole('button', { name: 'Relief' })).toHaveAttribute(
       'aria-pressed',

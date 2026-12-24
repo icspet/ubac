@@ -7,7 +7,7 @@ export const viewList = (page: Page) => page.getByRole('group', { name: 'Map vie
 
 export async function pickView(
   page: Page,
-  label: 'Relief' | 'Slope' | 'Elevation' | 'Avalanche' | 'Filter',
+  label: 'Relief' | 'Slope' | 'Elevation' | 'Avalanche' | 'Filter' | 'Aerial',
 ) {
   await viewPicker(page).click()
   await viewList(page).getByRole('button', { name: label, exact: true }).click()
