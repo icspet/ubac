@@ -72,7 +72,8 @@ Un esquiador fixa un punt i llegeix quanta neu nova s'hi preveu.
 ## Decisions per confirmar
 
 1. Es demana sola en fixar el punt, sense cap botó.
-2. A la vista només hi ha una línia, la neu nova de 24 hores; la resta és darrere d'un botó de detall.
+2. A la vista només hi ha la neu nova de 24 hores, i a sota, sempre, «Forecast, not avalanche danger»; la resta és darrere d'un botó de detall. El pla en deia una línia: l'avís s'ha quedat a la vista (constitució I).
 3. Dos models en interval, i no un sol número.
 4. El gruix de neu no surt, perquè els models no hi estan d'acord.
 5. Diem «0 °C level» i no «snow line»: la cota de neu sol ser més avall i no la dona cap dels dos models.
+6. L'alçada dels 0 °C és només d'ICON-EU (ECMWF IFS no en dona). Surt la més alta de les pròximes 24 hores, que és la que avisa que s'escalfa; si en falta alguna hora, no surt.

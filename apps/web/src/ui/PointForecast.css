@@ -10,8 +10,8 @@
   flex: none;
   width: 248px;
   min-width: 100%;
-  height: 60px;
-  margin-top: 6px;
+  height: 50px;
+  margin-top: 4px;
   border-top: var(--ubac-hairline);
 }
 
@@ -28,19 +28,23 @@
   white-space: nowrap;
 }
 
+/* Tight lines, so that the card stays under the top row on the smallest phone. */
 .forecast__label,
 .forecast__note {
   color: var(--ubac-grafit-300);
   font: var(--ubac-type-label);
+  line-height: 16px;
 }
 
 .forecast__value {
   font: var(--ubac-type-figure);
   font-variant-numeric: tabular-nums;
+  line-height: 18px;
 }
 
 .forecast__value--words {
   font: var(--ubac-type-text);
+  line-height: 18px;
 }
 
 .forecast .info__button {
@@ -124,6 +128,14 @@
   font: var(--ubac-type-figure-small);
   font-variant-numeric: tabular-nums;
   text-align: right;
+  white-space: nowrap;
+}
+
+/* Wider where the screen is low, so that the text is not so tall. */
+@media (--low) {
+  .forecast .info__panel {
+    width: min(360px, calc(100vw - 16px));
+  }
 }
 
 .forecast__none {

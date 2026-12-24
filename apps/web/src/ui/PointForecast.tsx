@@ -13,7 +13,6 @@ import { BULLETINS_URL } from './avalancheCopy'
 import { Info } from './Info'
 import { placeDetail } from './placeDetail'
 import { type Forecast, useForecast } from './useForecast'
-import './PointForecast.css'
 
 interface Props {
   point: { lat: number; lng: number }

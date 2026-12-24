@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import type { Route } from '@playwright/test'
 import { mockBulletin } from './bulletin-mock'
 import { forecastResponse, type Hours, mockForecast } from './forecast-mock'
@@ -303,8 +304,9 @@ for (const size of [
     expect(c.y + c.height).toBeLessThanOrEqual(size.height)
     await expect(page.locator('.maplibregl-ctrl-attrib')).not.toHaveClass(/compact-show/)
     const uncovered = async (button: Locator) => {
-      const b = await box(button)
-      expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(48)
+      // Layout size: an opening detail must not count.
+      const size = await button.evaluate((el) => [el.clientWidth, el.clientHeight])
+      expect(Math.min(...size)).toBeGreaterThanOrEqual(48)
       const over = await button.evaluate((el) => {
         const r = el.getBoundingClientRect()
         const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
@@ -313,6 +315,16 @@ for (const size of [
       expect(over).toBe('')
     }
     await uncovered(details(page))
+    await uncovered(close(page))
+    // Nothing of the map's chrome lies over the first figure either.
+    const hidden = await card(page)
+      .locator('dt')
+      .first()
+      .evaluate((el) => {
+        const r = el.getBoundingClientRect()
+        return !el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+      })
+    expect(hidden).toBe(false)
     await page.screenshot({ path: test.info().outputPath(`line-${size.width}.png`) })
 
     await details(page).click()
@@ -330,7 +342,10 @@ for (const size of [
 }
 
 test('matches the visual baseline', async ({ page }) => {
-  await open(page, '/?point=40.00000,-30.00000#8/40/-30')
+  await open(page)
   await expect(value(page)).toHaveText('1–4 cm')
-  await expect(line(page)).toHaveScreenshot('line.png')
+  await atRest(page)
+  await expect(line(page)).toHaveScreenshot('line.png', {
+    stylePath: fileURLToPath(new URL('./screenshot.css', import.meta.url)),
+  })
 })
