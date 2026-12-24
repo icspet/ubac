@@ -20,9 +20,14 @@ export interface BulletinMock {
 }
 
 export async function mockBulletin(page: Page, { files = {}, now = NOW }: BulletinMock = {}) {
-  const asked: string[] = []
   await page.clock.setFixedTime(new Date(now))
   await mockDem(page)
+  return mockBulletinFiles(page, files)
+}
+
+/** The files alone, with no clock of its own: for specs about something else (`test.ts`). */
+export async function mockBulletinFiles(page: Page, files: Record<string, unknown> = {}) {
+  const asked: string[] = []
   await page.route('https://static.avalanche.report/**', async (route: Route) => {
     const name = new URL(route.request().url()).pathname.split('/').at(-1) ?? ''
     asked.push(name)

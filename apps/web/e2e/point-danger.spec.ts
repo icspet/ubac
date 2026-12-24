@@ -1,0 +1,384 @@
+import { fileURLToPath } from 'node:url'
+import AxeBuilder from '@axe-core/playwright'
+import type { Route } from '@playwright/test'
+import { writePmtiles } from '../../../packages/slope-build/src/pmtiles-writer'
+import { DAY, mockBulletin } from './bulletin-mock'
+import { serveRanges } from './mapterhorn-mock'
+import { at, mockSlopedDem } from './sloped-dem'
+import { expect, type Locator, type Page, test } from './test'
+
+test.use({ map: 'light' })
+
+// Spec 014: the official danger on the point card. avalanche.report is mocked, never asked.
+
+/** An invented relief whose north half faces north and whose south half faces south. */
+const BANDS: [number, number][] = [
+  [256, -20],
+  [512, 20],
+]
+// Both in the recorded shape of ES-AR-18 alone, above 3000 m.
+const NORTH = at(150, 128)
+const SOUTH = at(400, 128)
+
+const link = ([lng, lat]: [number, number]) =>
+  `/?point=${lat.toFixed(5)},${lng.toFixed(5)}#12/${lat.toFixed(4)}/${lng.toFixed(4)}`
+
+const FILE = `${DAY}-ES-AR.json`
+const RATINGS = `${DAY}.ratings.json`
+const AFTER = '2026-12-22T19:00:00+01:00'
+
+const rating = (mainValue: string, elevation: object, validTimePeriod = 'all_day') => ({
+  mainValue,
+  elevation,
+  validTimePeriod,
+})
+
+/** 2 below 2000 m and 3 above, with a wind slab on the north-eastern side. */
+const bulletin = (
+  dangerRatings = [
+    rating('moderate', { upperBound: '2000' }),
+    rating('considerable', { lowerBound: '2000' }),
+  ],
+) => ({
+  bulletins: [
+    {
+      regions: [{ regionID: 'ES-AR-18' }],
+      validTime: { startTime: '2026-12-21T16:00:00+01:00', endTime: '2026-12-22T18:00:00+01:00' },
+      source: { provider: { name: 'Aludes Aragón', website: 'https://aludes.aragon.es/' } },
+      dangerRatings,
+      avalancheProblems: [
+        { problemType: 'wind_slab', aspects: ['N', 'NE', 'E'], elevation: { lowerBound: '2000' } },
+      ],
+    },
+  ],
+})
+
+const ratings = (level?: number) => ({
+  maxDangerRatings: level ? { 'ES-AR-18': level } : {},
+})
+
+const FILES = { [FILE]: bulletin(), [RATINGS]: ratings(3) }
+
+const NO_PROBLEM =
+  'The bulletin names no problem for this aspect and elevation. The danger level still applies.'
+/** Words that would read as permission (constitution I). */
+const PERMISSION = /\b(safe|safer|good|great|perfect|stable|recommended|easy)\b/i
+
+const card = (page: Page) => page.getByRole('region', { name: 'Point readout' })
+const line = (page: Page) => card(page).locator('.point-danger')
+const level = (page: Page) => line(page).locator('.point-danger__level')
+const official = (page: Page) => line(page).getByRole('link', { name: 'Official bulletin' })
+const details = (page: Page) =>
+  card(page).getByRole('button', { name: 'Avalanche bulletin details' })
+const panel = (page: Page) => line(page).locator('.info__panel')
+const retry = (page: Page) => card(page).getByRole('button', { name: 'Try the bulletin again' })
+const close = (page: Page) => page.getByRole('button', { name: 'Close point readout' })
+
+async function open(
+  page: Page,
+  point = NORTH,
+  files: Record<string, unknown> = FILES,
+  now?: string,
+) {
+  const asked = await mockBulletin(page, { files, ...(now ? { now } : {}) })
+  await mockSlopedDem(page, { bands: BANDS })
+  await page.goto(link(point))
+  await page.locator('[data-map-ready]').waitFor({ timeout: 60_000 })
+  return asked
+}
+
+/** Whether the card has room for the problems and the link beside the level. */
+const roomy = (page: Page) => {
+  const size = page.viewportSize()
+  return Boolean(size && size.width >= 380 && size.height >= 760)
+}
+
+async function box(locator: Locator) {
+  const found = await locator.boundingBox()
+  if (!found) throw new Error(`not on the page: ${locator}`)
+  return found
+}
+
+const atRest = (page: Page) =>
+  card(page).evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
+
+test('says the level of this height and the problem of this aspect', async ({ page }) => {
+  await open(page)
+  await expect(level(page)).toHaveText(['3 Considerable'])
+  await expect(line(page)).toContainText('Above 2000 m')
+  await expect(line(page)).toContainText('Until 22 Dec, 18:00, Aludes Aragón')
+  await expect(line(page)).toContainText('Whole region, not this slope')
+  await expect(line(page).locator('.point-danger__label')).not.toHaveText('Avalanche danger')
+  await expect(line(page).locator('.danger__swatch')).toHaveAttribute('data-level', '3')
+  if (roomy(page)) {
+    await expect(line(page).locator('.point-danger__problems')).toHaveText('Wind slab: N NE E.')
+    await expect(official(page)).toHaveAttribute('href', 'https://aludes.aragon.es/')
+  }
+  // Slope and danger stay apart: the danger is not among the terrain figures.
+  await expect(card(page).locator('dd')).toHaveCount(3)
+
+  await details(page).click()
+  await expect(panel(page)).toContainText('At this point')
+  await expect(panel(page)).toContainText('Wind slab')
+  await expect(panel(page)).toContainText('Below 2000 m')
+  await expect(panel(page)).toContainText('Danger by elevation, whole region')
+  await expect(panel(page)).toContainText('for a whole region, not for this slope')
+  await expect(panel(page).getByRole('link', { name: /^Official bulletin/ })).toHaveAttribute(
+    'href',
+    'https://aludes.aragon.es/',
+  )
+  await expect(card(page)).not.toContainText(PERMISSION)
+  const { violations } = await new AxeBuilder({ page }).include('.readout__card').analyze()
+  expect(violations).toEqual([])
+
+  await page.keyboard.press('Escape')
+  await expect(panel(page)).toBeHidden()
+  await expect(details(page)).toBeFocused()
+})
+
+test('keeps the level where the bulletin names no problem for the point', async ({ page }) => {
+  await open(page, SOUTH)
+  await expect(level(page)).toHaveText(['3 Considerable'])
+  await expect(line(page).locator('.danger__swatch')).toHaveAttribute('data-level', '3')
+  if (roomy(page)) {
+    await expect(line(page).locator('.point-danger__problems')).toHaveText(NO_PROBLEM)
+  }
+  await details(page).click()
+  await expect(panel(page)).toContainText(NO_PROBLEM)
+  // The others of the region are there, with their published aspects.
+  await expect(panel(page)).toContainText('All avalanche problems')
+  await expect(panel(page)).toContainText('Aspects: N NE E')
+  await expect(card(page)).not.toContainText(PERMISSION)
+})
+
+test('shows morning and afternoon', async ({ page }) => {
+  const split = bulletin([
+    rating('moderate', { lowerBound: '2000' }, 'earlier'),
+    rating('high', { lowerBound: '2000' }, 'later'),
+  ])
+  await open(page, NORTH, { [FILE]: split, [RATINGS]: ratings(4) })
+  await expect(level(page)).toHaveText(['2 ModerateEarlier', '4 HighLater'])
+})
+
+const states = [
+  {
+    name: 'no bulletin',
+    files: { [FILE]: 404, [RATINGS]: 404 },
+    words: 'No bulletin for today',
+  },
+  {
+    name: 'a bulletin that cannot be read',
+    files: { [FILE]: 'not a bulletin', [RATINGS]: ratings() },
+    words: 'Bulletin cannot be read',
+  },
+  {
+    name: 'a bulletin that does not load',
+    files: { [FILE]: 503, [RATINGS]: 503 },
+    words: 'Bulletin did not load',
+  },
+]
+
+for (const { name, files, words } of states) {
+  test(`says there is ${name}, with the official link`, async ({ page }) => {
+    await open(page, NORTH, files)
+    await expect(line(page).locator('.point-danger__words')).toHaveText(words)
+    await expect(level(page)).toHaveCount(0)
+    await expect(official(page)).toBeVisible()
+    await expect(official(page)).toHaveAttribute('href', /^https:\/\//)
+    await expect(card(page)).not.toContainText(PERMISSION)
+    await expect(retry(page)).toHaveCount(words === 'Bulletin did not load' ? 1 : 0)
+    const { violations } = await new AxeBuilder({ page }).include('.point-danger').analyze()
+    expect(violations).toEqual([])
+  })
+}
+
+test('gives the day’s highest, and why, when only the rows do not load', async ({ page }) => {
+  await open(page, NORTH, { [FILE]: 503, [RATINGS]: ratings(3) })
+  await expect(level(page)).toHaveText(['3 Considerable'])
+  await expect(line(page)).toContainText('Highest of the day in the region')
+  await expect(line(page)).toContainText('Did not load: Aludes Aragón')
+  await expect(retry(page)).toBeVisible()
+})
+
+test('tries again after a failure, and keeps the focus on the card', async ({ page }) => {
+  await open(page, NORTH, { [FILE]: 503, [RATINGS]: 503 })
+  await expect(retry(page)).toBeVisible()
+  await page.route(`https://static.avalanche.report/**/${FILE}`, (route) =>
+    route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: bulletin() }),
+  )
+  await retry(page).click()
+  await expect(level(page)).toHaveText(['3 Considerable'])
+  await expect(close(page)).toBeFocused()
+})
+
+test('says an expired bulletin has expired', async ({ page }) => {
+  await open(page, NORTH, FILES, AFTER)
+  await expect(line(page).locator('.point-danger__label')).toContainText('Expired:')
+  await expect(line(page)).toContainText('Expired 22 Dec, 18:00, Aludes Aragón')
+  await expect(level(page)).toHaveText(['3 Considerable'])
+})
+
+test('says it is loading, with the official link', async ({ page }) => {
+  const held: Route[] = []
+  await mockBulletin(page, { files: FILES })
+  await page.route(`https://static.avalanche.report/**/${FILE}`, (route) => {
+    held.push(route)
+  })
+  await mockSlopedDem(page, { bands: BANDS })
+  await page.goto(link(NORTH))
+  await expect(line(page).locator('.point-danger__words')).toHaveText('Loading bulletin')
+  await expect(official(page)).toBeVisible()
+  await expect(level(page)).toHaveCount(0)
+})
+
+test('says plainly that no region is here', async ({ page }) => {
+  await mockBulletin(page, { files: FILES })
+  // Shapes with a tile far from the point only.
+  const elsewhere = writePmtiles([{ z: 8, x: 0, y: 0, data: new Uint8Array([0]) }], {
+    metadata: { name: 'Elsewhere' },
+  })
+  await page.route('https://static.avalanche.report/eaws-regions.pmtiles', (route) =>
+    serveRanges(route, elsewhere),
+  )
+  await mockSlopedDem(page, { bands: BANDS })
+  await page.goto(link(NORTH))
+  await expect(line(page).locator('.point-danger__words')).toHaveText('No bulletin region here')
+  await expect(line(page)).toContainText('That does not mean no danger.')
+  await expect(official(page)).toHaveAttribute('href', 'https://www.avalanches.org/')
+  await expect(details(page)).toHaveCount(0)
+})
+
+test('asks for the public files only, with nothing of the user or the point', async ({ page }) => {
+  const sent: { url: string; headers: Record<string, string> }[] = []
+  const pending: Promise<void>[] = []
+  page.context().on('request', (request) => {
+    if (!request.url().startsWith('https://static.avalanche.report/')) return
+    pending.push(
+      request.allHeaders().then((headers) => void sent.push({ url: request.url(), headers })),
+    )
+  })
+  await open(page)
+  await expect(level(page)).toHaveText(['3 Considerable'])
+  await Promise.all(pending)
+
+  const names = new Set(sent.map((s) => new URL(s.url).pathname.split('/').at(-1)))
+  expect([...names].sort()).toEqual([FILE, RATINGS, 'eaws-regions.pmtiles'].sort())
+  for (const { url, headers } of sent) {
+    expect(headers.referer, url).toBeUndefined()
+    expect(headers.cookie, url).toBeUndefined()
+    expect(new URL(url).search, url).toBe('')
+    // Never the whole archive of the shapes.
+    if (url.endsWith('.pmtiles')) expect(headers.range, url).toMatch(/^bytes=\d+-\d+$/)
+  }
+  // The avalanche view stays off.
+  expect(await page.evaluate(() => Boolean(window.__ubacMap?.getSource('ubac-bulletin')))).toBe(
+    false,
+  )
+  await expect(page.locator('.maplibregl-ctrl-attrib-inner')).toContainText('avalanche.report')
+  await close(page).click()
+  await expect(page.locator('.maplibregl-ctrl-attrib-inner')).not.toContainText('avalanche.report')
+})
+
+test('asks for nothing while a mouse only hovers', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'a mouse is on the desktop')
+  const asked = await mockBulletin(page, { files: FILES })
+  await mockSlopedDem(page, { bands: BANDS })
+  await page.goto(`/#12/${NORTH[1].toFixed(4)}/${NORTH[0].toFixed(4)}`)
+  await page.locator('[data-map-ready]').waitFor({ timeout: 60_000 })
+  const map = await box(page.locator('.map'))
+  await page.mouse.move(map.x + map.width / 2, map.y + map.height / 2)
+  await page.mouse.move(map.x + map.width / 2 + 3, map.y + map.height / 2 + 3)
+  await expect(card(page).locator('dd').first()).toBeVisible()
+  await expect(line(page)).toHaveCount(0)
+  expect(asked).toEqual([])
+})
+
+for (const size of [
+  { width: 1440, height: 900 },
+  { width: 390, height: 844 },
+  { width: 320, height: 568 },
+  { width: 844, height: 390 },
+]) {
+  test(`fits and moves nothing when it arrives at ${size.width}x${size.height}`, async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile !== size.width < 900, 'one project per size')
+    await page.setViewportSize(size)
+    const held: Route[] = []
+    await mockBulletin(page, { files: FILES })
+    await page.route(`https://static.avalanche.report/**/${FILE}`, (route) => {
+      held.push(route)
+    })
+    await mockSlopedDem(page, { bands: BANDS })
+    await page.goto(link(SOUTH))
+    await page.locator('[data-map-ready]').waitFor({ timeout: 60_000 })
+    await expect(line(page).locator('.point-danger__words')).toHaveText('Loading bulletin')
+    await expect(card(page).locator('.forecast__value')).toHaveText('1–4 cm')
+    await expect.poll(() => held.length).toBe(1)
+    await atRest(page)
+    const boxes = async () =>
+      Promise.all(
+        [card(page), card(page).locator('.readout__figures'), close(page)].map((part) => box(part)),
+      )
+    const before = await boxes()
+    await held[0]?.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: bulletin() })
+    await expect(level(page)).toHaveText(['3 Considerable'])
+    await expect(details(page)).toBeVisible()
+    expect(await boxes()).toEqual(before)
+
+    const [c] = before
+    if (!c) throw new Error('no card')
+    const point = await box(page.locator('.readout__mark'))
+    const [x, y] = [point.x + point.width / 2, point.y + point.height / 2]
+    expect(x >= c.x && x <= c.x + c.width && y >= c.y && y <= c.y + c.height).toBe(false)
+    expect(c.x).toBeGreaterThanOrEqual(0)
+    expect(c.x + c.width).toBeLessThanOrEqual(size.width)
+    expect(c.y).toBeGreaterThanOrEqual(0)
+    expect(c.y + c.height).toBeLessThanOrEqual(size.height)
+    // Nothing lies over the level, the figures or a button of the card.
+    const uncovered = async (part: Locator, target = 0) => {
+      const found = await part.evaluate((el) => {
+        const r = el.getBoundingClientRect()
+        const top = document.elementFromPoint(r.x + Math.min(r.width / 2, 20), r.y + r.height / 2)
+        return {
+          over: el.contains(top) ? '' : (top?.outerHTML.slice(0, 120) ?? 'nothing'),
+          size: Math.min(r.width, r.height),
+        }
+      })
+      expect(found.over).toBe('')
+      expect(found.size).toBeGreaterThanOrEqual(target)
+    }
+    await uncovered(level(page))
+    await uncovered(card(page).locator('dt').first())
+    await uncovered(details(page), 48)
+    await uncovered(close(page), 48)
+    await uncovered(card(page).getByRole('button', { name: 'Forecast details' }), 48)
+    if (roomy(page)) await uncovered(official(page), 48)
+    // Every line of the card is whole: no level is ever cut.
+    expect(
+      await level(page)
+        .locator('.danger')
+        .evaluate((el) => el.scrollWidth - el.clientWidth),
+    ).toBeLessThanOrEqual(0)
+    await page.screenshot({ path: test.info().outputPath(`card-${size.width}.png`) })
+
+    await details(page).click()
+    const p = await box(panel(page))
+    expect(p.x).toBeGreaterThanOrEqual(0)
+    expect(p.x + p.width).toBeLessThanOrEqual(size.width)
+    expect(p.y).toBeGreaterThanOrEqual(0)
+    expect(p.y + p.height).toBeLessThanOrEqual(size.height)
+    await page.screenshot({ path: test.info().outputPath(`detail-${size.width}.png`) })
+    await uncovered(details(page), 48)
+  })
+}
+
+test('matches the visual baseline', async ({ page }) => {
+  await open(page, SOUTH)
+  await expect(level(page)).toHaveText(['3 Considerable'])
+  await atRest(page)
+  await expect(line(page)).toHaveScreenshot('line.png', {
+    stylePath: fileURLToPath(new URL('./screenshot.css', import.meta.url)),
+  })
+})
