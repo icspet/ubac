@@ -9,6 +9,7 @@ const ACTIONS = [
   'info',
   'close',
   'back',
+  'export',
   'undo',
   'clear',
   'done',

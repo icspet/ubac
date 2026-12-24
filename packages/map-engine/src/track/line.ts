@@ -21,6 +21,10 @@ export function between(a: TrackPosition, b: TrackPosition, t: number): TrackPos
     : [lng, lat, a[2] + (b[2] - a[2]) * t]
 }
 
+/** Whether the line brings elevations of its own, or they are to be read from the terrain. */
+export const hasElevation = (lines: TrackLines): boolean =>
+  lines.some((line) => line.some((p) => p[2] !== undefined))
+
 /** Metres along every segment. The jumps between segments add nothing. */
 export function lineLength(lines: TrackLines): number {
   let total = 0

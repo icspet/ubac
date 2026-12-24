@@ -18,6 +18,10 @@
 - [x] T009 [US3] Trim controls: two native range inputs, applied to the map, the figures and the profile, and an undo (`apps/web/src/track/TrackPanel.tsx`)
 - [ ] T010 [US2] End to end for US2 and US3, axe, visual baselines at 1440 and 390, and SC-003 on Alex's real files, run on Alex's computer with only the error percentages recorded (`apps/web/e2e/track.spec.ts`, `specs/004-obrir-gpx/validation.md`)
 
+## Card #134: Exportar GPX
+
+- [x] T011 Export the open line, drawn or from a file, as GPX 1.1 in the browser, with the trim applied and nothing personal of the file (FR-013; `packages/map-engine/src/track/write-gpx.ts`, `apps/web/src/track/ExportButton.tsx`, `apps/web/e2e/export.spec.ts`)
+
 ## Dependencies
 
 - T001 and T002 have no dependencies. T003 needs both. T004 needs T003. T005 needs T004.

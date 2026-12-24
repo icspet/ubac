@@ -6,6 +6,7 @@ import {
   type ProfileColumn,
   SAMPLE_STEP,
   sampleLines,
+  terrainSegments,
 } from './profile'
 import type { TrackLines } from './track-layer'
 
@@ -211,5 +212,47 @@ describe('the gradient of the line', () => {
       ],
     ])
     expect(profile.columns.every((c) => c.gradient === null)).toBe(true)
+  })
+})
+
+describe('terrainSegments', () => {
+  const whole = { start: 0, end: 0 }
+  const write = (lines: TrackLines, trim = whole) => terrainSegments(lines, trim, read, signal)
+
+  it('gives a line without elevations a point every few metres, with the terrain under it', async () => {
+    const [segment] = await write([[north(0), north(100), north(130)]])
+    if (!segment) throw new Error('no segment')
+    // The points of the line are all there, in order.
+    expect(segment.find((p) => p[1] === north(100)[1])?.[2]).toBeCloseTo(2900, 3)
+    expect(segment[0]).toEqual([...north(0), 3000])
+    expect(segment.at(-1)?.[2]).toBeCloseTo(2870, 3)
+    for (let i = 1; i < segment.length; i++) {
+      const gap = metresNorth(segment[i]?.[1] ?? 0) - metresNorth(segment[i - 1]?.[1] ?? 0)
+      expect(gap).toBeGreaterThan(0)
+      expect(gap).toBeLessThanOrEqual(SAMPLE_STEP + 0.01)
+    }
+  })
+
+  it('writes no elevation where the terrain has none, never a zero', async () => {
+    const [segment] = await write([[north(1100), north(1600)]])
+    const at = (metres: number) => segment?.find((p) => Math.abs(metresNorth(p[1]) - metres) < 3)
+    expect(at(1100)).toHaveLength(3)
+    expect(at(1350)).toHaveLength(2)
+    expect(at(1600)).toHaveLength(3)
+  })
+
+  it('exports what is left of a trimmed line', async () => {
+    const [segment] = await write([[north(0), north(1000)]], { start: 100, end: 300 })
+    expect(metresNorth(segment?.[0]?.[1] ?? 0)).toBeCloseTo(100, 0)
+    expect(metresNorth(segment?.at(-1)?.[1] ?? 0)).toBeCloseTo(700, 0)
+    expect(segment?.[0]?.[2]).toBeCloseTo(2900, 0)
+  })
+
+  it('stops when the signal aborts', async () => {
+    const abort = new AbortController()
+    abort.abort()
+    await expect(
+      terrainSegments([[north(0), north(100)]], whole, read, abort.signal),
+    ).rejects.toThrow()
   })
 })
