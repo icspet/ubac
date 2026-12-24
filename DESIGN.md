@@ -83,7 +83,7 @@ panel grows upward (the avalanche legend, #247).
   `prefers-reduced-motion`. One rule in `styles/base.css` covers every button. A map handle or marker is
   placed by `transform`, so it shrinks an inner element. Sliders are not buttons.
 - No button changes place when it is clicked, except where the click opens or closes its own panel.
-- One scrollbar for the whole app with a mouse: 8 px of room, a 4 px `grafit-600` thumb, no track
+- One scrollbar for the whole app with a mouse: 8 px of room, a 4 px `grafit-500` thumb (3:1 on the panels), no track
   (`styles/base.css`). Phones keep the system's.
 - A scrollbar never runs over a rounded corner. A panel does not scroll itself: an element inside it
   does, kept at least a radius from the top and bottom of the panel, or from its right side.

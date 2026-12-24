@@ -55,7 +55,17 @@ export function MapViewPicker({ value, onChange, unavailable }: Props) {
         onClick={() => setOpen(!open)}
       >
         <Icon name={active.id} filled />
-        {active.label}
+        {/* Every name takes the same cell, so the button is as wide as the longest one and
+            nothing beside it moves. The others are painted by CSS only, so they are not text. */}
+        <span className="view-picker__names">
+          {mapViews.map((view) =>
+            view.id === active.id ? (
+              <span key={view.id}>{view.label}</span>
+            ) : (
+              <span key={view.id} data-other={view.label} aria-hidden="true" />
+            ),
+          )}
+        </span>
         <Icon name="chevron" />
       </button>
       <fieldset id="view-picker-list" className="view-picker__list surface" hidden={!open}>

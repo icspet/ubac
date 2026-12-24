@@ -23,11 +23,24 @@
   mask: var(--icon-info) center / contain no-repeat;
 }
 
-/* The touch area reaches past the 24 px that MapLibre draws. */
+/* Forced colours repaint a background as the box's own, which would hide the "i". */
+@media (forced-colors: active) {
+  .maplibregl-ctrl-attrib-button::before {
+    background: CanvasText;
+  }
+}
+
+/* The touch area reaches past the 24 px that MapLibre draws: out into the 10 px margin around the
+   box, no further, and the rest inward. */
 .maplibregl-ctrl-attrib-button::after {
   content: "";
   position: absolute;
-  inset: calc((24px - var(--ubac-touch)) / 2);
+  inset: -14px -10px -10px -14px;
+}
+
+/* Open, the text keeps clear of that area, or it would take the press meant for a link. */
+.maplibregl-ctrl-attrib.maplibregl-compact-show {
+  padding-right: 40px;
 }
 
 .maplibregl-ctrl-attrib a {
@@ -55,6 +68,12 @@
 
 /* A phone held sideways can be wider than 720 px (iPhone 13: 844x390), so low screens count too. */
 @media (--small) {
+  /* At the top of its place there is no margin above, only the gap under the compass. */
+  .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib-button::after {
+    top: -8px;
+    bottom: -16px;
+  }
+
   /* Under the compass, away from the legend and the switcher: open, it grows over the map only. */
   .maplibregl-ctrl-bottom-right {
     top: var(--ubac-under-compass);

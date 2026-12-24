@@ -52,21 +52,23 @@ test('the active view has the filled icon, on the button and in the list', async
 
 test('a filled icon has the silhouette of its line one', async ({ page }) => {
   await open(page)
-  const size = (option: Locator) =>
-    icon(option).evaluate((svg) => {
+  const names = ['Relief', 'Slope', 'Elevation', 'Avalanche', 'Filter'] as const
+  const size = (name: (typeof names)[number]) =>
+    icon(viewList(page).getByRole('button', { name, exact: true })).evaluate((svg) => {
       const { x, y, width, height } = (svg as SVGSVGElement).getBBox()
       return [x, y, width, height]
     })
-  for (const name of ['Relief', 'Slope', 'Elevation', 'Avalanche', 'Filter'] as const) {
+  for (const [i, name] of names.entries()) {
+    // Measured while another view is on, and again once it is.
+    await pickView(page, names[(i + 1) % names.length] ?? 'Relief')
     await viewPicker(page).click()
-    const option = viewList(page).getByRole('button', { name, exact: true })
-    const line = (await option.getAttribute('aria-pressed')) === 'true' ? null : await size(option)
-    await option.click()
-    await viewPicker(page).click()
-    const filled = await size(option)
+    const line = await size(name)
     await page.keyboard.press('Escape')
-    if (!line) continue
-    for (const [i, value] of line.entries()) expect(filled[i]).toBeCloseTo(value, 0)
+    await pickView(page, name)
+    await viewPicker(page).click()
+    const filled = await size(name)
+    await page.keyboard.press('Escape')
+    for (const [j, value] of line.entries()) expect(filled[j], name).toBeCloseTo(value, 0)
   }
 })
 
@@ -99,7 +101,11 @@ test('Draw and GPX fill while active and keep their size', async ({ page }) => {
 
 const BARS = [
   { width: 320, height: 568 },
+  { width: 341, height: 700 },
+  { width: 360, height: 740 },
+  { width: 375, height: 667 },
   { width: 390, height: 844 },
+  { width: 451, height: 800 },
   { width: 667, height: 375 },
   { width: 740, height: 700 },
   { width: 768, height: 1024 },
@@ -107,6 +113,9 @@ const BARS = [
   { width: 1024, height: 768 },
   { width: 1440, height: 900 },
 ]
+
+/** The margin at each side of the top row. */
+const EDGE = 16
 
 for (const size of BARS) {
   test(`the top row fits at ${size.width}x${size.height} @light-map`, async ({
@@ -116,48 +125,140 @@ for (const size of BARS) {
     test.skip(isMobile !== size.width < 900, 'one project per size')
     await page.setViewportSize(size)
     await open(page)
-    await pickView(page, 'Avalanche')
-    await page.evaluate(() => document.fonts.ready)
     const search = page.getByRole('button', { name: 'Search' }).or(page.getByRole('combobox'))
     const row = [viewPicker(page), draw(page), gpx(page), search]
-    const boxes: number[][] = []
-    for (const control of [...row, page.locator('.brand'), page.locator('.compass')]) {
-      if (await control.isVisible()) boxes.push(await box(control))
-    }
-    for (const control of row) await expect(control).toBeVisible()
-    for (const [i, [x = 0, y = 0, w = 0, h = 0]] of boxes.entries()) {
-      expect(x).toBeGreaterThanOrEqual(0)
-      expect(x + w).toBeLessThanOrEqual(size.width)
-      for (const [x2 = 0, y2 = 0, w2 = 0, h2 = 0] of boxes.slice(i + 1)) {
-        const apart = x + w <= x2 || x2 + w2 <= x || y + h <= y2 || y2 + h2 <= y
-        expect(apart, `${boxes.join(' | ')}`).toBe(true)
+    const places: string[] = []
+    // The two longest names.
+    for (const name of ['Elevation', 'Avalanche'] as const) {
+      await pickView(page, name)
+      await page.evaluate(() => document.fonts.ready)
+      const boxes: number[][] = []
+      for (const control of [...row, page.locator('.brand'), page.locator('.compass')]) {
+        if (await control.isVisible()) boxes.push(await box(control))
       }
+      for (const control of row) await expect(control).toBeVisible()
+      for (const [i, [x = 0, y = 0, w = 0, h = 0]] of boxes.entries()) {
+        expect(x).toBeGreaterThanOrEqual(EDGE)
+        expect(x + w, `${name}: ${boxes.join(' | ')}`).toBeLessThanOrEqual(size.width - EDGE)
+        for (const [x2 = 0, y2 = 0, w2 = 0, h2 = 0] of boxes.slice(i + 1)) {
+          const apart = x + w <= x2 || x2 + w2 <= x || y + h <= y2 || y2 + h2 <= y
+          expect(apart, `${boxes.join(' | ')}`).toBe(true)
+        }
+      }
+      for (const control of [viewPicker(page), draw(page), gpx(page)]) {
+        const [, , w = 0, h = 0] = await box(control)
+        expect(Math.min(w, h)).toBeGreaterThanOrEqual(48)
+        // Nothing of the button is cut off.
+        expect(await control.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(
+          0,
+        )
+      }
+      await expect(viewPicker(page).getByText(name, { exact: true })).toBeVisible()
     }
+    // A view with a short name moves nothing.
     for (const control of [viewPicker(page), draw(page), gpx(page)]) {
-      const [, , w = 0, h = 0] = await box(control)
-      expect(Math.min(w, h)).toBeGreaterThanOrEqual(48)
-      // Nothing of the button is cut off.
-      expect(await control.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
+      places.push((await box(control)).join())
     }
-    await expect(viewPicker(page)).toContainText('Avalanche')
+    await pickView(page, 'Relief')
+    for (const [i, control] of [viewPicker(page), draw(page), gpx(page)].entries()) {
+      expect((await box(control)).join()).toBe(places[i])
+    }
   })
 }
 
-test('the credit button has the app "i", with a 48 px target', async ({ page }) => {
-  await open(page)
-  const button = page.locator('.maplibregl-ctrl-attrib-button')
-  const style = await button.evaluate((el) => {
-    const own = getComputedStyle(el)
-    const after = getComputedStyle(el, '::after')
-    return {
-      image: own.backgroundImage,
-      colour: own.backgroundColor,
-      mask: getComputedStyle(el, '::before').maskImage,
-      target: el.getBoundingClientRect().width - 2 * Number.parseFloat(after.left),
-    }
+for (const width of [320, 341, 360, 375, 390]) {
+  test(`the drawing tools keep to one row at ${width} @light-map`, async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'a phone')
+    await page.setViewportSize({ width, height: 800 })
+    await open(page)
+    await draw(page).click()
+    const tools = page.locator('.draw-tools__button')
+    await expect(tools).toHaveCount(4)
+    const tops = await tools.evaluateAll((all) => all.map((b) => b.getBoundingClientRect().top))
+    expect(new Set(tops).size).toBe(1)
   })
+}
+
+const creditButton = (page: Page) => page.locator('.maplibregl-ctrl-attrib-button')
+
+/** Which of the points of a 48 px square on the button, and of each link, take their own press. */
+const presses = (page: Page) =>
+  creditButton(page).evaluate((button) => {
+    const { x, y, width, height } = button.getBoundingClientRect()
+    // The square the styles draw around the 24 px button.
+    const after = getComputedStyle(button, '::after')
+    const left = x + Number.parseFloat(after.left)
+    const top = y + Number.parseFloat(after.top)
+    const right = x + width - Number.parseFloat(after.right)
+    const bottom = y + height - Number.parseFloat(after.bottom)
+    let missed = 0
+    for (const px of [left + 1, (left + right) / 2, right - 1]) {
+      for (const py of [top + 1, (top + bottom) / 2, bottom - 1]) {
+        if (document.elementFromPoint(px, py) !== button) missed++
+      }
+    }
+    const covered: string[] = []
+    for (const link of document.querySelectorAll<HTMLElement>('.maplibregl-ctrl-attrib-inner a')) {
+      if (!link.checkVisibility()) continue
+      for (const rect of link.getClientRects()) {
+        for (const px of [rect.left + 1, rect.right - 1]) {
+          const hit = document.elementFromPoint(px, rect.top + rect.height / 2)
+          if (hit === button) covered.push(link.textContent ?? '')
+        }
+      }
+    }
+    return { size: [right - left, bottom - top], missed, covered }
+  })
+
+test('the credit button has the app "i", with a 48 px target that covers no link', async ({
+  page,
+}) => {
+  await open(page)
+  const button = creditButton(page)
+  const style = await button.evaluate((el) => ({
+    image: getComputedStyle(el).backgroundImage,
+    colour: getComputedStyle(el).backgroundColor,
+    mask: getComputedStyle(el, '::before').maskImage,
+  }))
   expect(style.image).toBe('none')
   expect(style.colour).toBe('rgba(0, 0, 0, 0)')
   expect(style.mask).toContain('svg')
-  expect(style.target).toBeGreaterThanOrEqual(48)
+  // Open as the map loads, and again once folded.
+  const inner = page.locator('.maplibregl-ctrl-attrib-inner')
+  await expect(inner).toBeVisible()
+  expect(await presses(page)).toEqual({ size: [48, 48], missed: 0, covered: [] })
+  await expect(inner).toBeHidden({ timeout: 60_000 })
+  expect(await presses(page)).toEqual({ size: [48, 48], missed: 0, covered: [] })
+})
+
+test('the "i" of the credit is painted in forced colours', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active' })
+  await open(page)
+  const [mark, ground] = await creditButton(page).evaluate((el) => [
+    getComputedStyle(el, '::before').backgroundColor,
+    getComputedStyle(document.body).backgroundColor,
+  ])
+  expect(mark).not.toBe(ground)
+})
+
+test('the open view list is above the open credit on a phone', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'a phone')
+  await open(page)
+  await pickView(page, 'Avalanche')
+  await creditButton(page).click()
+  await expect(page.locator('.maplibregl-ctrl-attrib-inner')).toBeVisible()
+  await viewPicker(page).click()
+  const under = await viewList(page).evaluate((list) => {
+    const { left, top, width, height } = list.getBoundingClientRect()
+    let outside = 0
+    for (let x = left + 8; x < left + width - 8; x += 8) {
+      for (let y = top + 8; y < top + height - 8; y += 8) {
+        if (!list.contains(document.elementFromPoint(x, y))) outside++
+      }
+    }
+    // What is under it does not show through: nothing of it is mixed into its ground.
+    return { outside, ground: getComputedStyle(list).backgroundColor }
+  })
+  expect(under.outside).toBe(0)
+  expect(under.ground).toBe('rgb(25, 26, 29)')
 })

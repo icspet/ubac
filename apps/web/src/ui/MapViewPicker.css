@@ -20,6 +20,20 @@
   color: var(--ubac-neu);
 }
 
+.view-picker__names {
+  display: grid;
+  text-align: left;
+}
+
+.view-picker__names > span {
+  grid-area: 1 / 1;
+}
+
+.view-picker__names > [data-other]::before {
+  content: attr(data-other);
+  visibility: hidden;
+}
+
 /* The chevron says that the button opens a list. It takes less room than an icon beside a name. */
 .view-picker__button [data-icon="chevron"] {
   margin: 0 -4px;
@@ -41,6 +55,8 @@
   min-width: 184px;
   margin: 0;
   padding: 4px;
+  /* Opaque: it lies over the names on the map and, on a phone, the open credit. */
+  background: var(--ubac-grafit-900);
   border-radius: var(--ubac-radius-panel);
   corner-shape: var(--ubac-corner);
   animation: search-in var(--ubac-time-menu) var(--ubac-ease);

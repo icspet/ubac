@@ -177,9 +177,10 @@
   }
 }
 
-/* Held sideways, or on the narrowest phone, the panel is narrow: the tools keep to one row, or the figures are pushed out.
+/* Held sideways, or on a small phone, the panel is narrow: the tools keep to one row, or the
+   figures are pushed out.
    "Add centre" keeps its words; the others say theirs with the icon. */
-@media (--low), (--narrowest) {
+@media (--low), (--smallest) {
   .draw-tools__button {
     padding: 0 2px;
   }
