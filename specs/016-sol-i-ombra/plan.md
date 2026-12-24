@@ -22,6 +22,20 @@ Part del terreny que surt malament segons fins on es mira:
 
 **No provat**: Chamonix al febrer i al març (la prova es va aturar pel seu límit de temps), el relleu de z12 o més, cap mòbil i cap navegador. Els 300 ms de SC-003 són, per tant, la primera cosa que cal mesurar.
 
+## Mesura de la passada feta (nit del 24 al 25 de desembre)
+
+`shadeGrid`, a Node i a l'ordinador, amb relleu inventat i sense llegir tessel·les. Mediana de 9, segons la direcció del sol:
+
+| Graella | Mediana |
+| --- | ---: |
+| 1.024 x 1.024 | 13 a 19 ms |
+| 2.048 x 2.048 | 44 a 138 ms |
+| 3.072 x 3.072 | 91 a 164 ms |
+
+Els raigs no perden precisió fila a fila, com feia la prova anterior: cada un guarda la seva ombra i cada punt llegeix els dos del costat. La posició del sol difereix menys de 0,1° de JPL Horizons en dotze casos (SC-002). La vora d'una ombra calculada a mà es comprova fins a 1,5 cel·les, no fins a la que demana SC-001, perquè el mur de prova també està fet de cel·les.
+
+**No mesurat**: cap mòbil ni cap navegador.
+
 ## Peces
 
 1. **Sol**, `packages/map-engine/src/sun/position.ts`: funció pura, de dia, hora i lloc a altura i direcció del sol.
