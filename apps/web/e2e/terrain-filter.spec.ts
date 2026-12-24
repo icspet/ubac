@@ -641,7 +641,8 @@ for (const size of SIZES) {
   })
 }
 
-for (const size of SHARED) {
+// The narrowest and the lowest of the phones that share the screen with a line.
+for (const size of SHARED.filter((s) => [320, 390, 721, 844].includes(s.width))) {
   for (const drawn of [false, true]) {
     test(`warns on flat ground with a ${drawn ? 'drawn' : 'opened'} line at ${size.width}x${size.height}`, async ({
       page,

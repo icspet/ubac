@@ -314,6 +314,10 @@
     margin: 0;
   }
 
+  .filter legend {
+    padding: 0;
+  }
+
   .filter-rose {
     height: clamp(184px, calc(100dvh - 584px), 216px);
   }
@@ -429,6 +433,11 @@
     grid-template-columns: 1fr;
   }
 
+  /* The last row takes what is left: the two links stay on one line at its top. */
+  .filter-foot {
+    align-self: start;
+  }
+
   /* What the head and the tabs leave: the rose shrinks, with wedges still a finger wide. */
   .filter-rose {
     width: 100%;
@@ -513,6 +522,15 @@
   .filter--open .filter-status {
     min-height: 1.3em;
     font-size: 13px;
+  }
+
+  /* What the flat ground warning takes, the tabs give up, so the whole rose stays in view. */
+  .filter-tabs.segmented {
+    margin-bottom: 2px;
+  }
+
+  .filter-tabs .segmented__item span {
+    height: var(--ubac-touch);
   }
 
   .filter-body {
