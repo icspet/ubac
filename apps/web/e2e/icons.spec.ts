@@ -1,4 +1,4 @@
-import { pickView, viewList, viewPicker } from './map-views'
+import { pickView, VIEWS, viewList, viewPicker } from './map-views'
 import { mockMapterhorn } from './mapterhorn-mock'
 import { expect, type Locator, type Page, test } from './test'
 
@@ -43,7 +43,7 @@ test('the active view has the filled icon, on the button and in the list', async
   await viewPicker(page).click()
   await expect(viewPicker(page)).toHaveAttribute('aria-expanded', 'true')
   const options = viewList(page).getByRole('button')
-  await expect(options.locator('svg[data-icon]')).toHaveCount(5)
+  await expect(options.locator('svg[data-icon]')).toHaveCount(VIEWS.length)
   await expect(options.locator('svg[data-filled="true"]')).toHaveCount(1)
   const chosen = viewList(page).getByRole('button', { name: 'Slope', exact: true })
   await expect(chosen).toHaveAttribute('aria-pressed', 'true')
@@ -52,15 +52,14 @@ test('the active view has the filled icon, on the button and in the list', async
 
 test('a filled icon has the silhouette of its line one', async ({ page }) => {
   await open(page)
-  const names = ['Relief', 'Slope', 'Elevation', 'Avalanche', 'Filter'] as const
-  const size = (name: (typeof names)[number]) =>
+  const size = (name: (typeof VIEWS)[number]) =>
     icon(viewList(page).getByRole('button', { name, exact: true })).evaluate((svg) => {
       const { x, y, width, height } = (svg as SVGSVGElement).getBBox()
       return [x, y, width, height]
     })
-  for (const [i, name] of names.entries()) {
+  for (const [i, name] of VIEWS.entries()) {
     // Measured while another view is on, and again once it is.
-    await pickView(page, names[(i + 1) % names.length] ?? 'Relief')
+    await pickView(page, VIEWS[(i + 1) % VIEWS.length] ?? 'Relief')
     await viewPicker(page).click()
     const line = await size(name)
     await page.keyboard.press('Escape')

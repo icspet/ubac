@@ -1,5 +1,5 @@
 import { writePmtiles } from '../../../packages/slope-build/src/pmtiles-writer'
-import { pickView, viewList, viewPicker } from './map-views'
+import { pickView, VIEWS, viewList, viewPicker } from './map-views'
 import { mockMapterhorn, serveRanges } from './mapterhorn-mock'
 import { at, mockSlopedDem } from './sloped-dem'
 import { expect, type Page, test } from './test'
@@ -50,8 +50,8 @@ test('is a switch under the views, off at first, that moves nothing and is kept'
   await expect(contours(page)).toContainText('Zoom in')
   expect((await contours(page).boundingBox())?.height).toBeGreaterThan(47.99)
 
-  // From the keyboard: past the five views.
-  for (let i = 0; i < 5; i++) await page.keyboard.press('Tab')
+  // From the keyboard: past the views.
+  for (const _ of VIEWS) await page.keyboard.press('Tab')
   await expect(contours(page)).toBeFocused()
   await page.keyboard.press('Space')
   await expect(contours(page)).toHaveAttribute('aria-checked', 'true')
