@@ -4,7 +4,17 @@ import { icons, iconUrl } from './icons'
 
 /** What can be selected or active, so it has a filled drawing too (#265). */
 const SELECTABLE = [...mapViews.map((view) => view.id), 'draw', 'gpx'] as const
-const ACTIONS = ['search', 'info', 'close', 'back', 'undo', 'clear', 'done', 'centre'] as const
+const ACTIONS = [
+  'search',
+  'info',
+  'close',
+  'back',
+  'undo',
+  'clear',
+  'done',
+  'centre',
+  'link',
+] as const
 
 describe('the icon set', () => {
   it('gives every name a line drawing', () => {

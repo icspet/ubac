@@ -1,5 +1,6 @@
+import { DEFAULT_TERRAIN_FILTER } from '@ubac/map-engine'
 import { describe, expect, it } from 'vitest'
-import { loadMapView, saveMapView } from './viewState'
+import { loadFilter, loadMapView, saveFilter, saveMapView } from './viewState'
 
 function memoryStore(initial: Record<string, string> = {}) {
   const data = new Map(Object.entries(initial))
@@ -52,5 +53,53 @@ describe('saved map view', () => {
     // With no storage given it reads `window.localStorage`, which can itself throw.
     expect(loadMapView()).toBe('relief')
     expect(() => saveMapView('slope')).not.toThrow()
+  })
+})
+
+describe('view and filter at opening', () => {
+  const stored = { 'ubac:view': 'filter', 'ubac:filter': 'slope=35-&aspect=N' }
+  const kept = { sectors: ['N'], slopeMin: 35 }
+
+  it('come from the device when the address says nothing', () => {
+    expect(loadMapView(memoryStore(stored), '')).toBe('filter')
+    expect(loadFilter(memoryStore(stored), '?utm=1')).toEqual(kept)
+  })
+
+  it('come from the address when it names them', () => {
+    const search = '?view=filter&slope=25-40&elevation=2200-'
+    expect(loadMapView(memoryStore({ 'ubac:view': 'slope' }), search)).toBe('filter')
+    expect(loadFilter(memoryStore(stored), search)).toEqual({
+      sectors: [],
+      slopeMin: 25,
+      slopeMax: 40,
+      elevationMin: 2200,
+    })
+  })
+
+  it('takes nothing stored for a part a filter link lacks', () => {
+    expect(loadFilter(memoryStore(stored), '?view=filter')).toEqual(DEFAULT_TERRAIN_FILTER)
+  })
+
+  it('keeps the stored filter for a link to another view', () => {
+    expect(loadMapView(memoryStore(stored), '?view=slope')).toBe('slope')
+    expect(loadFilter(memoryStore(stored), '?view=slope')).toEqual(kept)
+  })
+
+  it('round-trips the filter', () => {
+    const store = memoryStore()
+    saveFilter({ sectors: ['N'], slopeMin: 35 }, store)
+    expect(loadFilter(store, '')).toEqual(kept)
+  })
+
+  it.each(['nonsense', 'slope=35-&aspect=N,X', 'slope=31-45&aspect=N', '{"slopeMin":35}', ''])(
+    'is the whole default for a stored %j',
+    (bad) => {
+      expect(loadFilter(memoryStore({ 'ubac:filter': bad }), '')).toBe(DEFAULT_TERRAIN_FILTER)
+    },
+  )
+
+  it('is the default and does not throw when storage is blocked', () => {
+    expect(loadFilter(throwing, '')).toBe(DEFAULT_TERRAIN_FILTER)
+    expect(() => saveFilter(DEFAULT_TERRAIN_FILTER, throwing)).not.toThrow()
   })
 })

@@ -45,7 +45,7 @@ Una esquiadora tria «Elevation» i veu què queda per sobre de 2.500 m.
 
 - **FR-001**: El mapa MUST tenir una sola vista de color alhora, triada en un selector accessible amb teclat, lector de pantalla i zones de 48 px.
 - **FR-002**: Afegir una vista MUST voler dir afegir una entrada a una llista, sense tocar el selector.
-- **FR-003**: La vista triada MUST mantenir-se entre sessions i MUST respectar el que ja hi havia desat per al pendent.
+- **FR-003**: La vista triada MUST mantenir-se entre sessions i MUST respectar el que ja hi havia desat per al pendent. L'adreça de la pàgina també la diu, i la d'un enllaç guanya a la desada: el format és a la spec 003, FR-006 (#218).
 - **FR-004**: La vista d'altitud MUST pintar-se del relleu que el mapa ja baixa, amb colors freds o neutres dels tokens. No hi ha cap color càlid ni verd.
 - **FR-005**: La vista de pendent, la seva llegenda i els seus textos MUST NOT canviar. (Després, la targeta #241 en mou part darrere la "i": spec 001, FR-006 i FR-012.)
 - **FR-007**: La vista «Filter» MUST seguir la spec 003: en triar-la s'obre el seu panell, no té llegenda a part i el que s'hi ha posat es guarda mentre es mira una altra vista (#264).

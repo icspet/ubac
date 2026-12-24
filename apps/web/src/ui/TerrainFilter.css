@@ -215,6 +215,34 @@
   display: none;
 }
 
+/* The bulletins and "Copy link", one row of one height. */
+.filter-foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+/* No padding on the left: held sideways, the row has no width to spare. */
+.filter .copy-link {
+  flex: none;
+  margin-right: -10px;
+  padding-left: 0;
+  white-space: nowrap;
+}
+
+/* Both words share one cell, so the button is as wide as the longer one and nothing moves. */
+.copy-link__words {
+  display: grid;
+  /* Beside the icon, not centred in the room of the longer word. */
+  text-align: left;
+}
+
+.copy-link__words span {
+  grid-area: 1 / 1;
+}
+
 .filter button:focus-visible,
 .filter-link:focus-visible {
   outline: var(--ubac-focus-ring);
@@ -355,7 +383,7 @@
     height: auto;
   }
 
-  .filter--open > :is(.filter-status, .filter-note, .filter-line-warning, .filter-link) {
+  .filter--open > :is(.filter-status, .filter-note, .filter-line-warning, .filter-foot) {
     grid-column: 2;
   }
 
