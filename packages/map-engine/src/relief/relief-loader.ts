@@ -41,6 +41,7 @@ export function reliefLoader({ dem, resample, log }: ReliefLoaderDeps): TileLoad
       )
     }
     if (!window) return { data: new Uint8Array(data), keep: false }
-    return { data: new Uint8Array(await resample(data, window, signal)), keep: !failure }
+    const resampled = new Uint8Array(await resample(data, window, signal))
+    return { data: resampled, keep: !failure, coarse: true }
   }
 }

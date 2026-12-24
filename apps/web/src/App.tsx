@@ -18,11 +18,12 @@ import { SearchBox } from './ui/SearchBox'
 import { SlopeLegend } from './ui/SlopeLegend'
 import { TerrainFilterPanel, useTerrainFilter } from './ui/TerrainFilter'
 import { useAddress } from './ui/useAddress'
+import { useContourLayer } from './ui/useContourLayer'
 import { useFilterLayer } from './ui/useFilterLayer'
 import { useMedia } from './ui/useMedia'
 import { useViewAt } from './ui/useViewAt'
 import { ViewSwitcher } from './ui/ViewSwitcher'
-import { loadMapView, saveMapView } from './ui/viewState'
+import { loadContours, loadMapView, saveContours, saveMapView } from './ui/viewState'
 
 type Line = { code: TrackCode; key: number } & (
   | { kind: 'file'; track: OpenedTrack }
@@ -71,6 +72,14 @@ export function App() {
 
   useEffect(() => saveMapView(mapView), [mapView])
 
+  // Goes with any view, so it is no view of its own (spec 011).
+  const [contours, setContours] = useState(() => loadContours())
+  // Written when it is pressed, so nothing is kept of a switch never touched.
+  const switchContours = (on: boolean) => {
+    setContours(on)
+    saveContours(on)
+  }
+
   // Held sideways and narrow, the drawing panel needs the room of the filter and its note: the
   // filter is put aside until the drawing ends.
   const cramped = useMedia(PHONE_LOW)
@@ -90,6 +99,8 @@ export function App() {
   // The picked view, not the one put aside.
   useAddress(mapView, filter.filter)
   const filtering = shownView === 'filter'
+  // Every view but these two paints the ground with colours.
+  useContourLayer(map, contours, shownView !== 'relief' && !filtering)
   const painted = useFilterLayer(map, filtering ? filter.filter : null)
 
   const Legend = legends[shownView]
@@ -132,6 +143,9 @@ export function App() {
           value={shownView}
           onChange={pickMapView}
           unavailable={putAside ? 'filter' : undefined}
+          contours={contours}
+          onContours={switchContours}
+          map={map}
         />
         <DrawButton pressed={drawing} replaces={line?.kind === 'file'} onDraw={toggleDrawing} />
         <OpenTrack
