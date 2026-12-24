@@ -36,6 +36,20 @@ Els raigs no perden precisió fila a fila, com feia la prova anterior: cada un g
 
 **No mesurat**: cap mòbil ni cap navegador.
 
+### Marge de menys resolució
+
+Relleu real de la prova anterior (3.584 x 3.584 a z11). Un quadre central de 1.536 x 1.536 es calcula amb el marge a z11 i amb el marge fet de mitjanes, com si vingués de tessel·les de menys zoom. Part del quadre que canvia, en set moments de desembre, febrer i març per lloc, amb el sol entre 4,8° i 24°:
+
+| Marge | Aneto | Chamonix |
+| --- | ---: | ---: |
+| z10 | 0,01 a 0,03 % | 0,02 a 0,04 % |
+| z9 | 0,04 a 0,07 % | 0,04 a 0,10 % |
+| z8 | 0,09 a 0,15 % | 0,09 a 0,22 % |
+
+- **Proposta: marge a z9.** Són poques tessel·les, es llegeixen un sol cop per a totes les direccions del sol, i moure l'hora no baixa res.
+- L'error és a la vora del quadre. En una vista més petita la part que canvia és més gran.
+- La passada sobre tota la graella (12,8 milions de punts) va trigar de 141 a 275 ms a l'ordinador. A z12 el marge ocuparia més punts que la vista: per al mòbil convé una passada sobre el marge a z9 i una altra sobre la vista, que comenci amb l'ombra que li arriba de la primera. Encara no està fet.
+
 ## Peces
 
 1. **Sol**, `packages/map-engine/src/sun/position.ts`: funció pura, de dia, hora i lloc a altura i direcció del sol.
