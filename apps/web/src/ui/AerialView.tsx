@@ -107,9 +107,11 @@ function useAerialLayer(map: MapLibreMap | null) {
 /** The legend of the aerial view. Nothing is asked of a photo service while it is not mounted. */
 export function AerialView({ map }: { map: MapLibreMap | null }) {
   const { far, inView, failed, loading, retry } = useAerialLayer(map)
-  const names = named(inView)
+  // A service that failed has no photo to be seen: it is neither named nor credited.
+  const shown = inView.filter((id) => !failed.includes(id))
+  const names = named(shown)
 
-  const credit = AERIAL_SERVICES.filter((s) => inView.includes(s.id))
+  const credit = AERIAL_SERVICES.filter((s) => shown.includes(s.id))
     .map((s) => s.credit)
     .join(', ')
   useEffect(() => {
@@ -133,14 +135,16 @@ export function AerialView({ map }: { map: MapLibreMap | null }) {
     <section className="legend legend--aerial surface" aria-label="Aerial legend">
       {/* First in the box, which hangs from its bottom: it comes and goes without moving what is
           under it. */}
-      <p className="legend__status" role="status">
-        {status}
-      </p>
-      {failed.length > 0 && (
-        <button type="button" className="legend__retry" onClick={retry}>
-          Try again
-        </button>
-      )}
+      <div className="legend__trouble">
+        <p className="legend__status" role="status">
+          {status}
+        </p>
+        {failed.length > 0 && (
+          <button type="button" className="legend__retry" onClick={retry}>
+            Try again
+          </button>
+        )}
+      </div>
       <div className="legend__head">
         <h2 className="legend__title">Aerial</h2>
         <LoadingColours state={loading ? 'loading' : 'shown'} loading="Loading photo" />

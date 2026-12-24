@@ -116,6 +116,7 @@
 }
 
 .legend__retry {
+  flex: none;
   min-height: var(--ubac-touch);
   margin-bottom: 8px;
   padding: 0 16px;

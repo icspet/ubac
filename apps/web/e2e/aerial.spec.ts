@@ -150,6 +150,9 @@ test.describe('aerial view', () => {
       'Cannot load the photo from IGN (France).',
     )
     await expect.poll(() => mock.asked.some((a) => a.service === 'pnoa')).toBe(true)
+    // Only what can be seen is named and credited.
+    await expect(legend(page)).toContainText('Photo: PNOA (Spain).')
+    await expect(credit(page)).not.toContainText('IGN France')
     mock.down.clear()
     const failed = mock.asked.length
     await retry(page).click()
