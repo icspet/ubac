@@ -141,18 +141,26 @@ test('copies what is set, not what the address still says', async ({ page, conte
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await open(page, LINK)
   await unfold(page)
-  // Both presses before the address can be written: React renders between them, the timer waits.
+  // The address is written at once but for a burst, which is made here: then it says less than what
+  // is set. React renders between presses.
   const bar = await panel(page).evaluate(async (root) => {
     const press = (selector: string) =>
       root.querySelector(selector)?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
-    press('.filter-rose [aria-label="E"]')
+    for (let i = 0; i < 13; i++) {
+      press('.filter-rose [aria-label="E"]')
+      await Promise.resolve()
+    }
+    press('.filter-rose [aria-label="S"]')
     await Promise.resolve()
     press('.copy-link')
     return window.location.search
   })
-  expect(bar).toContain('aspect=N,NE&')
+  expect(bar).toContain('aspect=N,NE')
+  expect(bar).not.toContain(',S&')
   await expect(panel(page).getByRole('button', { name: 'Link copied' })).toBeVisible()
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('aspect=N,NE,E&')
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('aspect=N,NE,E,S&')
+  // And the address gets there.
+  await expect.poll(() => query(page)).toContain('aspect=N,NE,E,S&')
   // What was copied is no longer what is set.
   await panel(page).getByRole('button', { name: 'W', exact: true }).click()
   await expect(panel(page).getByRole('button', { name: 'Copy link' })).toBeVisible()
