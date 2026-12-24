@@ -55,6 +55,14 @@
   width: auto;
 }
 
+.filter-step button,
+.filter-text {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
 .filter-text {
   min-width: var(--ubac-touch);
   height: var(--ubac-touch);
@@ -159,7 +167,6 @@
   height: var(--ubac-touch);
   padding: 0;
   color: var(--ubac-neu);
-  font: 700 21px / 1 var(--ubac-font-sans);
 }
 
 .filter .filter-step button[aria-disabled="true"] {

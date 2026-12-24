@@ -85,6 +85,12 @@ test('Draw and GPX fill while active and keep their size', async ({ page }) => {
 
   await expect(icon(gpx(page))).toHaveAttribute('data-filled', 'false')
   const gpxBox = await box(gpx(page))
+  // A file that cannot be read leaves no line, so the icon stays a line one.
+  await page
+    .locator('input[type=file]')
+    .setInputFiles({ ...GPX, buffer: Buffer.from('not a track') })
+  await expect(page.getByRole('alert')).toContainText('GPX')
+  await expect(icon(gpx(page))).toHaveAttribute('data-filled', 'false')
   await page.locator('input[type=file]').setInputFiles(GPX)
   await expect(page.getByRole('region', { name: 'Open track' })).toBeVisible()
   await expect(icon(gpx(page))).toHaveAttribute('data-filled', 'true')
@@ -103,7 +109,10 @@ const BARS = [
 ]
 
 for (const size of BARS) {
-  test(`the top row fits at ${size.width}x${size.height} @light-map`, async ({ page, isMobile }) => {
+  test(`the top row fits at ${size.width}x${size.height} @light-map`, async ({
+    page,
+    isMobile,
+  }) => {
     test.skip(isMobile !== size.width < 900, 'one project per size')
     await page.setViewportSize(size)
     await open(page)

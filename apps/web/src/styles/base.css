@@ -37,6 +37,33 @@ summary:active,
   }
 }
 
+/* One thin scrollbar everywhere there is a mouse (#258); a phone keeps the system's. A scroller
+   still has to stay clear of rounded corners (DESIGN.md). Where the browser draws its own parts,
+   they are styled; elsewhere the standard properties say the same. */
+@media (hover: hover) and (pointer: fine) {
+  ::-webkit-scrollbar {
+    width: var(--ubac-scrollbar);
+    height: var(--ubac-scrollbar);
+  }
+
+  ::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: var(--ubac-radius-full);
+    background: var(--ubac-grafit-600) content-box;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--ubac-grafit-500);
+  }
+
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--ubac-grafit-600) transparent;
+    }
+  }
+}
+
 /* Buttons with no border or fill of their own. One that gains a hover or pressed fill keeps that
    rule in its own file. A new one joins this list. */
 .info__button,
@@ -54,6 +81,19 @@ summary:active,
 .profile__button {
   border: 0;
   background: transparent;
+}
+
+/* A square button that holds an icon alone. Its colour and its place are its component's. */
+.icon-button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--ubac-touch);
+  height: var(--ubac-touch);
+  padding: 0;
+  border-radius: var(--ubac-radius-chip);
+  corner-shape: var(--ubac-corner);
+  cursor: pointer;
 }
 
 body {

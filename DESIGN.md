@@ -54,6 +54,19 @@ metric 40 / 22 / 15 mono. Sentence case, never small caps or letter-spaced label
 - Routes: 4.5 px line on an 8 px casing.
 - 4 px spacing grid; generous space around the map chrome, dense inside data cards.
 
+## Icons
+
+- One set, one home: the drawings in `apps/web/src/ui/icons.ts`, shown by
+  `apps/web/src/ui/Icon.tsx`. 20 px on a 20-unit grid, 1.75 px stroke, round ends, in the colour of
+  the text beside it. No icon library. The compass and the aspect roses are instruments, not icons.
+- A new button carries an icon from the set: line at rest, filled when its thing is selected or
+  active (the view that is on, Draw while drawing, GPX with a file open). Both have the same
+  outline, so nothing moves. Actions and the "i" are always line. The answers to a question and the
+  buttons of a message are words only.
+- The icon never tells the state alone: `aria-pressed`, `aria-expanded` or the chosen ground stay.
+- Text stays beside the icon. Where it does not fit, the icon alone, with an accessible name.
+- A square button with an icon alone uses `.icon-button` (`styles/base.css`).
+
 ## Motion
 
 Short and physical: 180–240 ms for UI, eased `cubic-bezier(0.2, 0.8, 0.2, 1)`; camera moves
@@ -70,10 +83,13 @@ panel grows upward (the avalanche legend, #247).
   `prefers-reduced-motion`. One rule in `styles/base.css` covers every button. A map handle or marker is
   placed by `transform`, so it shrinks an inner element. Sliders are not buttons.
 - No button changes place when it is clicked, except where the click opens or closes its own panel.
+- One scrollbar for the whole app with a mouse: 8 px of room, a 4 px `grafit-600` thumb, no track
+  (`styles/base.css`). Phones keep the system's.
 - A scrollbar never runs over a rounded corner. A panel does not scroll itself: an element inside it
   does, kept at least a radius from the top and bottom of the panel, or from its right side.
-- Details (sources, resolution, how to read a layer) go behind an "i" beside the title, the look of
-  the map credit's (`apps/web/src/ui/Info.tsx`). It opens over the map or the panel and moves
+- Details (sources, resolution, how to read a layer) go behind an "i" beside the title
+  (`apps/web/src/ui/Info.tsx`). The "i" is one everywhere, the map credit's too: an i in a circle of
+  the icons' stroke, with no ground of its own, and a 48 px touch area. It opens over the map or the panel and moves
   nothing. What is missing or unknown, and "Slope is not avalanche danger.", stay on screen.
 - In a legend's title row the loading words go after the "i", so that they never push it along.
   Where the panel is narrow they take two lines within the row's height; the panel does not grow.
@@ -93,18 +109,18 @@ panel grows upward (the avalanche legend, #247).
 
 - Segmented control: radios in a group with a highlight that springs under the checked one. Used
   by the view switcher and by Today and Tomorrow. `apps/web/src/ui/Segmented.tsx`.
-- Details button: a 48 px target around the 24 px "i" disc of the map credit. Its text opens above
+- Details button: a 48 px target around the "i". Its text opens above
   the legend, or beside it where the screen is low. `apps/web/src/ui/Info.tsx`.
 - Aspect rose: eight sectors, north up with an N, painted for the aspects a bulletin names, in
   neutral greys. With no aspects there is the text "Aspects not given" and no rose, since an empty
   one would read as none affected. Wherever a rose is shown, a visible line says what the light
   sectors mean. `apps/web/src/ui/AspectRose.tsx`.
 
-- Map view picker (top row): a glass button with the view's swatch and name that opens the list
+- Map view picker (top row): a glass button with the view's filled icon and name that opens the list
   of views; one colour view at a time, the terrain filter among them. The filter marks matching
   ground with `blau-600` at 38 % and a `blau-900` edge over the grey relief, with no pattern
   (spec 003). Elevation bands: `altitud` tokens, blau to 2500 m and grafit
-  above. Under 480 px the brand chip shows the symbol only. `apps/web/src/ui/MapViewPicker.tsx`.
+  above. Under 950 px the brand chip shows the symbol only. `apps/web/src/ui/MapViewPicker.tsx`.
 - Brand chip (top left), view switcher (segmented control, bottom centre), MapLibre controls
   restyled to the glass surface. See `apps/web/src/ui/`.
 - Compass: a round 48 px glass button, top centre. The N, E, S and W letters stay still and only

@@ -9,9 +9,25 @@
   font: var(--ubac-type-note);
 }
 
-/* MapLibre's "i" is black: open, it kept no light disc behind it and vanished on our dark box. */
+/* The app's "i" in place of MapLibre's (main.tsx names the drawing), with no ground of its own.
+   Two classes and the container, to outweigh MapLibre's rule for the open credit. */
 .maplibregl-ctrl-attrib.maplibregl-compact .maplibregl-ctrl-attrib-button {
-  background-color: var(--ubac-grafit-300);
+  background: none;
+}
+
+.maplibregl-ctrl-attrib-button::before {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  background: var(--ubac-grafit-300);
+  mask: var(--icon-info) center / contain no-repeat;
+}
+
+/* The touch area reaches past the 24 px that MapLibre draws. */
+.maplibregl-ctrl-attrib-button::after {
+  content: "";
+  position: absolute;
+  inset: calc((24px - var(--ubac-touch)) / 2);
 }
 
 .maplibregl-ctrl-attrib a {

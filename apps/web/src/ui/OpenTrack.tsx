@@ -1,5 +1,6 @@
 import { type ChangeEvent, useCallback, useEffect, useRef, useState } from 'react'
 import type { OpenedTrack, ReadFailure } from '../track/trackCode'
+import { Icon } from './Icon'
 
 export type TrackCode = typeof import('../track/trackCode')
 
@@ -21,12 +22,14 @@ interface Props {
   onFailure: (failure: ReadFailure | null) => void
   /** A line drawn by hand is on the map: it is saved nowhere, so opening asks first. */
   drawn: boolean
+  /** A file's line is on the map. */
+  opened: boolean
   /** Whether that line has something to lose, asked when the file has been read. */
   hasDrawnLine: () => boolean
 }
 
 /** The button, the drop target and what went wrong. The only part in the first load. */
-export function OpenTrack({ onOpen, failure, onFailure, drawn, hasDrawnLine }: Props) {
+export function OpenTrack({ onOpen, failure, onFailure, drawn, opened, hasDrawnLine }: Props) {
   const button = useRef<HTMLButtonElement>(null)
   const keep = useRef<HTMLButtonElement>(null)
   const [pending, setPending] = useState<{ track: OpenedTrack; code: TrackCode } | null>(null)
@@ -116,9 +119,13 @@ export function OpenTrack({ onOpen, failure, onFailure, drawn, hasDrawnLine }: P
         id={OPEN_TRACK_ID}
         className="open-track surface"
         aria-label="Open GPX"
+        data-open={opened || undefined}
         onClick={() => input.current?.click()}
       >
-        <span className="open-track__verb">Open </span>GPX
+        <Icon name="gpx" filled={opened} />
+        <span className="button-label">
+          <span className="open-track__verb">Open </span>GPX
+        </span>
       </button>
       {/* No `accept`: the iPhone file picker does not know the type and would grey out GPX. */}
       <input ref={input} type="file" hidden onChange={pick} />

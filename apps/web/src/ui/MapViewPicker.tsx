@@ -1,5 +1,6 @@
 import { type MapViewId, mapViews } from '@ubac/map-engine'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Icon } from './Icon'
 import { useEscape } from './useEscape'
 
 interface Props {
@@ -7,20 +8,6 @@ interface Props {
   onChange: (view: MapViewId) => void
   /** A view that cannot be picked for now. */
   unavailable?: MapViewId | undefined
-}
-
-/** A hard-edged ramp of the view's colours: tells the views apart without an icon each. */
-function Swatch({ colours }: { colours: readonly string[] }) {
-  const stops = colours.map(
-    (colour, i) => `${colour} ${(i * 100) / colours.length}% ${((i + 1) * 100) / colours.length}%`,
-  )
-  return (
-    <span
-      className="view-picker__swatch"
-      style={{ background: `linear-gradient(90deg, ${stops.join(', ')})` }}
-      aria-hidden="true"
-    />
-  )
 }
 
 /** The button shows the view that is on; it opens the list of views. */
@@ -67,8 +54,9 @@ export function MapViewPicker({ value, onChange, unavailable }: Props) {
         aria-controls="view-picker-list"
         onClick={() => setOpen(!open)}
       >
-        <Swatch colours={active.swatch} />
+        <Icon name={active.id} filled />
         {active.label}
+        <Icon name="chevron" />
       </button>
       <fieldset id="view-picker-list" className="view-picker__list surface" hidden={!open}>
         <legend className="visually-hidden">Map view</legend>
@@ -86,7 +74,7 @@ export function MapViewPicker({ value, onChange, unavailable }: Props) {
               close()
             }}
           >
-            <Swatch colours={view.swatch} />
+            <Icon name={view.id} filled={view.id === value} />
             {view.label}
           </button>
         ))}
