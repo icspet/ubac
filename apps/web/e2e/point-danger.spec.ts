@@ -209,11 +209,31 @@ for (const { name, files, words } of states) {
 test('gives the day’s highest, and why, when only the rows do not load', async ({ page }) => {
   await open(page, NORTH, { [FILE]: 503, [RATINGS]: ratings(3) })
   await expect(level(page)).toHaveText(['3 Considerable'])
-  await expect(line(page)).toContainText('Highest of the day in the region')
+  await expect(line(page)).toContainText('Region’s highest today')
   await expect(entry(page)).toContainText('Highest of Tue 22 Dec')
   await expect(entry(page)).toContainText('Highest, Aludes Aragón, did not load')
   await expect(retry(page)).toBeVisible()
 })
+
+for (const size of [
+  { width: 390, height: 664 },
+  { width: 320, height: 568 },
+]) {
+  test(`cuts neither the scope nor the note beside “Try again” at ${size.width} px`, async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'a phone size')
+    await page.setViewportSize(size)
+    await open(page, NORTH, { [FILE]: 503, [RATINGS]: ratings(3) })
+    await expect(retry(page)).toBeVisible()
+    await expect(line(page)).toContainText(/not (this )?slope/)
+    for (const text of await line(page).locator('.point-danger__text span:visible').all()) {
+      const cut = await text.evaluate((el) => el.scrollWidth - el.clientWidth)
+      expect(cut, (await text.textContent()) ?? '').toBeLessThanOrEqual(0)
+    }
+  })
+}
 
 test('tries again after a failure, and keeps the focus on the card', async ({ page }) => {
   await open(page, NORTH, { [FILE]: 503, [RATINGS]: 503 })

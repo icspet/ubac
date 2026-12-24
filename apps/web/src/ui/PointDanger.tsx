@@ -32,6 +32,8 @@ import { type PointBulletin, usePointBulletin } from './useBulletin'
 import { BULLETIN_CREDIT } from './useBulletinMap'
 
 const SCOPE = 'Whole region, not this slope'
+/** Beside “Try again” there is less room, and no line may be cut. */
+const SHORT_SCOPE = 'Region, not this slope'
 const LINK = 'Official bulletin'
 
 interface Props {
@@ -128,7 +130,7 @@ export function PointDanger({ map, point, elevation, aspect, onFocusLost }: Prop
         <span className="point-danger__label">{title}</span>
         {rows.length > 0 ? (
           <>
-            <span>{SCOPE}</span>
+            <span>{canRetry ? SHORT_SCOPE : SCOPE}</span>
             <span>{view?.note}</span>
           </>
         ) : (

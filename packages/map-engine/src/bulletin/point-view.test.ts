@@ -115,7 +115,7 @@ describe('what the point card shows', () => {
       rows: [
         { level: 4, mark: 'Highest', when: 'Highest of Thu 24 Dec', who: 'SLF, regional level' },
       ],
-      note: 'Highest of the day in the region',
+      note: 'Region’s highest today',
     })
   })
 })

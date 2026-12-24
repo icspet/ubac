@@ -18,7 +18,7 @@ const DOUBTS: Record<Doubt, string> = {
   'no-bounds': 'Elevation not given, highest shown',
   gap: 'No band at this height, highest shown',
   differs: 'Sources differ, highest shown',
-  'day-highest': 'Highest of the day in the region',
+  'day-highest': 'Region’s highest today',
   unrated: 'A band here has no rating',
 }
 
