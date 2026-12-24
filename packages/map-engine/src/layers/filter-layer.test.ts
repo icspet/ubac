@@ -176,6 +176,27 @@ describe('createFilterLayer', () => {
     expect(t.url()).toBe(settled)
   })
 
+  it('waits for a neighbour in view, so that the edge between them is painted at once', async () => {
+    const t = setup()
+    const east = { ...TILE, x: TILE.x + 1 }
+    t.cover([TILE, east])
+    await t.ask()
+    expect(t.data.getDem).toHaveBeenCalledWith(east, expect.anything())
+    expect(painted(t.requests)[0]?.sides.map(Boolean)).toEqual([false, false, false, true])
+  })
+
+  it('paints without a neighbour in view that cannot be read', async () => {
+    const t = setup()
+    const east = { ...TILE, x: TILE.x + 1 }
+    t.cover([TILE, east])
+    vi.mocked(t.data.getDem).mockImplementation(async (tile) => {
+      if (tile.x !== TILE.x) throw new Error('offline')
+      return dem()
+    })
+    await t.ask()
+    expect(painted(t.requests)[0]?.sides.map(Boolean)).toEqual([false, false, false, false])
+  })
+
   it('repaints on a filter change from the same elevation', async () => {
     const t = setup()
     await t.ask()
@@ -201,6 +222,16 @@ describe('createFilterLayer', () => {
     await t.ask()
     await tick()
     expect(t.views.at(-1)?.tiles).toMatchObject({ noData: 1, unmatched: 0 })
+  })
+
+  it('paints nothing and counts no match where flat ground is asked and there is no data', async () => {
+    const t = setup()
+    t.layer.setFilter({ sectors: [], slopeMax: 5 })
+    vi.mocked(t.data.getDem).mockResolvedValue(undefined as never)
+    expect((await t.ask()).data).toEqual(new ArrayBuffer(0))
+    await tick()
+    expect(painted(t.requests)).toHaveLength(0)
+    expect(t.views.at(-1)?.tiles).toMatchObject({ noData: 1, matched: 0, unmatched: 0 })
   })
 
   it('counts a tile that fails', async () => {

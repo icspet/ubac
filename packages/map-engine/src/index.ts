@@ -58,7 +58,7 @@ export {
   type SlopeCoverage,
 } from './slope/class-source'
 export { type ViewCoverage, viewSamplePoints } from './slope/coverage'
-export { DEFAULT_TERRAIN_FILTER, type TerrainFilter } from './slope/filter'
+export { DEFAULT_TERRAIN_FILTER, isFlatOnly, type TerrainFilter } from './slope/filter'
 export {
   elevationText,
   FILTER_MIN_ZOOM,
@@ -67,8 +67,10 @@ export {
   type FilterView,
   filterStatus,
   formatAspect,
+  isFlatPreset,
   slopeText,
   stepFilter,
+  toggleFlat,
   toggleSector,
 } from './slope/filter-controls'
 export type { Risc } from './slope/palette'

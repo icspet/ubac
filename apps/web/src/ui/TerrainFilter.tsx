@@ -6,16 +6,19 @@ import {
   type FilterLimit,
   type FilterView,
   filterStatus,
+  isFlatOnly,
+  isFlatPreset,
   slopeText,
   stepFilter,
   type TerrainFilter,
+  toggleFlat,
   toggleSector,
 } from '@ubac/map-engine'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { useEffect, useRef, useState } from 'react'
 import { BULLETINS_URL } from './avalancheCopy'
 import { CopyLink } from './CopyLink'
-import { FILTER_NOTE, LINE_WARNING } from './filterNote'
+import { FILTER_NOTE, FLAT_WARNING, LAKES_NOTE, LINE_WARNING } from './filterNote'
 import { Icon } from './Icon'
 import { Info } from './Info'
 import { Segmented } from './Segmented'
@@ -71,6 +74,18 @@ function useZoomedOut(map: MapLibreMap | null) {
     }
   }, [map])
   return out
+}
+
+/**
+ * The flat ground warning, in a status region that is on the page before it: a screen reader is told
+ * when it appears. `room` keeps its lines while it is not said, so that nothing moves.
+ */
+function FlatWarning({ on, room }: { on: boolean; room?: boolean }) {
+  return (
+    <div className="filter-flat-slot" role="status" data-room={room ? FLAT_WARNING : undefined}>
+      {on && <p className="filter-flat-warning">{FLAT_WARNING}</p>}
+    </div>
+  )
 }
 
 /** Eight sectors, north up. Each one is a button that keeps or drops its aspect. */
@@ -186,6 +201,9 @@ export function TerrainFilterPanel({ state, map, view, line }: Props) {
   const { source } = useViewSource(open ? map : null, { credit: false })
   const [tab, setTab] = useState<(typeof TABS)[number]>('aspect')
   const panel = useRef<HTMLElement>(null)
+  // False for one render, so that a warning a link brings is put in a region already there.
+  const [ready, setReady] = useState(false)
+  useEffect(() => setReady(true), [])
 
   useEffect(() => {
     if (open) panel.current?.focus({ preventScroll: true })
@@ -194,9 +212,12 @@ export function TerrainFilterPanel({ state, map, view, line }: Props) {
   const aspects = filter.sectors.join(', ') || 'All aspects'
   const slope = slopeText(filter)
   const elevation = elevationText(filter)
+  const flatOnly = isFlatOnly(filter)
+  const warns = ready && flatOnly
+  const flat = isFlatPreset(filter)
   const status = (
     <div className="filter-status" role="status">
-      {filterStatus(view, zoomedOut).map((line) => (
+      {filterStatus(view, zoomedOut, filter).map((line) => (
         <p key={line}>{line}</p>
       ))}
     </div>
@@ -233,6 +254,7 @@ export function TerrainFilterPanel({ state, map, view, line }: Props) {
           </span>
         </button>
         <p className="filter-note">{FILTER_NOTE}</p>
+        <FlatWarning on={warns} />
         {lineWarning}
         {bulletins}
         {status}
@@ -277,6 +299,7 @@ export function TerrainFilterPanel({ state, map, view, line }: Props) {
           {source?.status === 'unknown' && <p className="legend__note">Source unknown</p>}
           <p className="legend__note">Elevation data: Mapterhorn.</p>
           <p className="legend__note">Short steep faces can read flatter than they are.</p>
+          {flatOnly && <p className="legend__note">{LAKES_NOTE}</p>}
         </Info>
         <button
           type="button"
@@ -323,6 +346,15 @@ export function TerrainFilterPanel({ state, map, view, line }: Props) {
             {step('slopeMin', 'slope from', value('slopeMin', '°', 'Any'))}
             {step('slopeMax', 'slope to', value('slopeMax', '°', 'No limit'))}
           </div>
+          <button
+            type="button"
+            className="filter-text filter-flat"
+            aria-pressed={flat}
+            onClick={() => setFilter(toggleFlat(filter))}
+          >
+            <Icon name="flat" filled={flat} />
+            Flat
+          </button>
         </fieldset>
         <fieldset data-part="elevation">
           <legend>
@@ -334,13 +366,17 @@ export function TerrainFilterPanel({ state, map, view, line }: Props) {
           </div>
         </fieldset>
       </div>
-      {status}
-      <p className="filter-note">Slope is not avalanche danger.</p>
-      <p className="filter-note">{FILTER_NOTE}</p>
-      {lineWarning}
-      <div className="filter-foot">
-        {bulletins}
-        <CopyLink filter={filter} />
+      <div className="filter-said">
+        {status}
+        <p className="filter-note">Slope is not avalanche danger.</p>
+        <p className="filter-note">{FILTER_NOTE}</p>
+        {lineWarning}
+        {/* Its room is kept: the phone's sheet grows upwards and would move "Flat". */}
+        <FlatWarning on={warns} room />
+        <div className="filter-foot">
+          {bulletins}
+          <CopyLink filter={filter} />
+        </div>
       </div>
     </section>
   )

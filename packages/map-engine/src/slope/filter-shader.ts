@@ -34,6 +34,12 @@ export interface FilterUniforms {
   /** Raw Terrarium values. -1: no limit. */
   elevationMin: number
   elevationMax: number
+  /**
+   * 1: a pixel whose window reaches a side that is not in memory does not match. The side repeats
+   * the edge pixel, which halves the slope along it, so under a slope maximum steep ground there
+   * would pass for gentler ground.
+   */
+  wholeWindow: 0 | 1
 }
 
 const rawElevation = (metres: number | undefined) =>
@@ -50,6 +56,7 @@ export function filterUniforms(filter: TerrainFilter, cellSize: number): FilterU
     sectors: filter.sectors.reduce((bits, a) => bits | (1 << ASPECTS.indexOf(a)), 0),
     elevationMin: rawElevation(filter.elevationMin),
     elevationMax: rawElevation(filter.elevationMax),
+    wholeWindow: filter.slopeMax === undefined ? 0 : 1,
   }
 }
 
@@ -72,7 +79,7 @@ precision highp int;
 precision highp sampler2D;
 uniform sampler2D centre, north, south, west, east;
 uniform bool hasNorth, hasSouth, hasWest, hasEast;
-uniform float slopeMin2, slopeMax2, aspectMin2, elevationMin, elevationMax;
+uniform float slopeMin2, slopeMax2, aspectMin2, elevationMin, elevationMax, wholeWindow;
 uniform int sectors;
 // Painted pixels per elevation pixel, along a side.
 uniform int scale;
@@ -106,6 +113,8 @@ int at(int x, int y) {
 // Whether the elevation pixel matches. Outside the tile, as far as the sides reach.
 bool matches(ivec2 p) {
   int x = p.x, y = p.y;
+  if (wholeWindow > 0.0 && ((x == 0 && !hasWest) || (x == size - 1 && !hasEast) ||
+      (y == 0 && !hasNorth) || (y == size - 1 && !hasSouth))) return false;
   int a = at(x - 1, y - 1), b = at(x, y - 1), c = at(x + 1, y - 1);
   int d = at(x - 1, y), e = at(x, y), f = at(x + 1, y);
   int g = at(x - 1, y + 1), h = at(x, y + 1), k = at(x + 1, y + 1);

@@ -18,7 +18,7 @@
 
 ## Phase 2: User Story 3 - Zones planes (P2), card #174
 
-- [ ] T008 [US3] Flat ground under 5 degrees painted by the same worker with its own pattern, "Flat ground can lie below slopes that avalanche." always in view, no data never shown as flat; tests, axe and visual baselines; threshold tuned with Alex on places Alex knows (`packages/map-engine/src/slope/`, `apps/web/src/ui/`)
+- [x] T008 [US3] "Flat" preset in the filter panel: slope under 5 degrees with the filter's own mark, "Flat ground can lie below slopes that avalanche." always in view, no data never shown as flat; tests. The threshold is still to be checked with Alex on places Alex knows (`packages/map-engine/src/slope/`, `apps/web/src/ui/`)
 
 ## Dependencies
 

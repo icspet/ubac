@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_TERRAIN_FILTER, type TerrainFilter } from './filter'
+import { DEFAULT_TERRAIN_FILTER, FLAT_SLOPE, isFlatOnly, type TerrainFilter } from './filter'
 import {
   elevationText,
   type FilterTiles,
   filterStatus,
   formatAspect,
+  isFlatPreset,
   slopeText,
   stepFilter,
+  toggleFlat,
   toggleSector,
 } from './filter-controls'
 
@@ -110,6 +112,23 @@ describe('filterStatus', () => {
     expect(filterStatus({ tiles: tiles({ matched: 1, unmatched: 3 }) }, false)).toEqual([])
   })
 
+  it('says why the flat filter matches nothing once an aspect is chosen', () => {
+    const north: TerrainFilter = { sectors: ['N'], slopeMax: 5 }
+    const nothing = { tiles: tiles({ unmatched: 4 }) }
+    expect(filterStatus(nothing, false, north)).toEqual(['Flat ground has no aspect'])
+    expect(filterStatus({ ...nothing, distant: true }, false, north)).toEqual([
+      'Flat ground has no aspect',
+      'Distant ground is not filtered',
+    ])
+    expect(filterStatus(nothing, false, { sectors: [], slopeMax: 5 })).toEqual([
+      'Nothing in view matches this filter',
+    ])
+    expect(filterStatus(nothing, false, { sectors: ['N'], slopeMax: 20 })).toEqual([
+      'Nothing in view matches this filter',
+    ])
+    expect(filterStatus({ tiles: tiles({ loading: 1 }) }, false, north)).toEqual(['Loading'])
+  })
+
   it('asks to zoom in before anything else', () => {
     expect(filterStatus({ tiles: tiles({ loading: 2 }) }, true)).toEqual([
       'Zoom in to see the filter',
@@ -155,5 +174,50 @@ describe('filterStatus', () => {
     expect(filterStatus({ unavailable: true, notLoaded: true }, false)).toEqual([
       'The filter could not be loaded',
     ])
+  })
+})
+
+describe('flat ground', () => {
+  const flat: TerrainFilter = { sectors: [], slopeMax: 5 }
+  const aspects: TerrainFilter = { sectors: ['N'], slopeMin: 35, elevationMin: 2200 }
+
+  it('is under 5 degrees, a limit the buttons and a link can set', () => {
+    expect(FLAT_SLOPE).toBe(5)
+    expect(slopeText(flat)).toBe('under 5°')
+    expect(walk(DEFAULT_TERRAIN_FILTER, 'slopeMin', -1)).toContain(FLAT_SLOPE)
+  })
+
+  it('takes the slope and drops the aspects, keeping the elevation', () => {
+    expect(toggleFlat(aspects)).toEqual({ sectors: [], slopeMax: 5, elevationMin: 2200 })
+  })
+
+  it('goes back to the default slope range on a second press', () => {
+    expect(toggleFlat(toggleFlat(aspects))).toEqual({
+      sectors: [],
+      slopeMin: 30,
+      slopeMax: 45,
+      elevationMin: 2200,
+    })
+  })
+
+  it('is pressed exactly when the filter is the flat range, however it was reached', () => {
+    expect(isFlatPreset(flat)).toBe(true)
+    expect(isFlatPreset({ ...flat, elevationMax: 2500 })).toBe(true)
+    let stepped: TerrainFilter = { sectors: [], slopeMax: 25 }
+    stepped = stepFilter(stepped, 'slopeMax', -1) as TerrainFilter
+    stepped = stepFilter(stepped, 'slopeMax', -1) as TerrainFilter
+    expect(isFlatPreset(stepped)).toBe(true)
+    expect(isFlatPreset({ ...flat, sectors: ['N'] })).toBe(false)
+    expect(isFlatPreset({ sectors: [], slopeMax: 20 })).toBe(false)
+    expect(isFlatPreset({ sectors: [] })).toBe(false)
+    expect(isFlatPreset(DEFAULT_TERRAIN_FILTER)).toBe(false)
+  })
+
+  it('marks flat ground only when the maximum is at most 5, whatever the rest', () => {
+    expect(isFlatOnly(flat)).toBe(true)
+    expect(isFlatOnly({ sectors: ['S'], slopeMax: 5, elevationMin: 2000 })).toBe(true)
+    expect(isFlatOnly({ sectors: [], slopeMax: 20 })).toBe(false)
+    expect(isFlatOnly({ sectors: [] })).toBe(false)
+    expect(isFlatOnly({ sectors: [], slopeMin: 5 })).toBe(false)
   })
 })

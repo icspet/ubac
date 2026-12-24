@@ -10,7 +10,7 @@ import { matchTerrain, type TerrainFilter } from '../../../../packages/map-engin
 import { createFilterPainter } from '../../../../packages/map-engine/src/slope/filter-painter'
 import { filterUniforms } from '../../../../packages/map-engine/src/slope/filter-shader'
 import { metersPerPixel } from '../../../../packages/map-engine/src/slope/slope'
-import { tileTerrain } from '../../../../packages/map-engine/src/slope/terrain'
+import { isPendingPixel, tileTerrain } from '../../../../packages/map-engine/src/slope/terrain'
 
 const rawOf = (metres: number) => Math.round((metres + 32768) * 256)
 
@@ -27,10 +27,20 @@ function terrarium(size: number, metres: (x: number, y: number) => number): Deco
 }
 
 /** A plane of `slope` degrees falling towards `bearing`. */
-function plane(size: number, cell: number, slope: number, bearing: number): DecodedImage {
+function plane(
+  size: number,
+  cell: number,
+  slope: number,
+  bearing: number,
+  /** Tiles east and south of the first one, so that neighbours carry the same plane on. */
+  [east, south]: readonly [number, number] = [0, 0],
+): DecodedImage {
   const rise = Math.tan((slope * Math.PI) / 180) * cell
   const a = (bearing * Math.PI) / 180
-  return terrarium(size, (x, y) => 2000 - rise * (x * Math.sin(a) - y * Math.cos(a)))
+  return terrarium(
+    size,
+    (x, y) => 2000 - rise * ((x + east * size) * Math.sin(a) - (y + south * size) * Math.cos(a)),
+  )
 }
 
 async function compare(
@@ -76,7 +86,10 @@ async function compare(
       const x = Math.floor((p % out) / scale)
       const y = Math.floor(Math.floor(p / out) / scale)
       const i = y * size + x
+      // Under a slope maximum, nothing is claimed where the window reaches a missing side.
+      const unsure = filter.slopeMax !== undefined && isPendingPixel(terrain, x, y)
       const want =
+        !unsure &&
         matchTerrain(
           filter,
           terrain.elevation[i] as number,
@@ -96,6 +109,28 @@ const BANDS: TerrainFilter[] = [
   ...LIMITS.map((slopeMin) => ({ sectors: [], slopeMin })),
   ...LIMITS.map((slopeMax) => ({ sectors: [], slopeMax })),
 ]
+
+/** A 2 and a 20 degree plane under the flat filter, with no side in memory and with all four. */
+async function flat() {
+  const cell = 7
+  const filters: TerrainFilter[] = [{ sectors: [], slopeMax: 5 }]
+  const results = []
+  for (const slope of [2, 20]) {
+    for (const bearing of [0, 90]) {
+      const tile = plane(64, cell, slope, bearing)
+      // North, south, west and east, as `compare` takes them.
+      const sides = [
+        [0, -1],
+        [0, 1],
+        [-1, 0],
+        [1, 0],
+      ].map((at) => plane(64, cell, slope, bearing, at as [number, number]))
+      results.push(...(await compare(tile, [], cell, filters)))
+      results.push(...(await compare(tile, sides, cell, filters)))
+    }
+  }
+  return results
+}
 
 /** The four real z10 tiles around the Aneto, read at cell sizes that put slopes on every limit. */
 async function relief(url: string) {
@@ -119,6 +154,8 @@ async function relief(url: string) {
       ...BANDS,
       { sectors: ['N', 'NE'], slopeMin: 30, slopeMax: 45, elevationMin: 2200 },
       { sectors: ['S', 'W'], elevationMin: 2000, elevationMax: 2800 },
+      // Gentle ground, where the repeated edge of a missing side would pass for it.
+      { sectors: [], slopeMax: 5 },
       ...ASPECTS.map((a) => ({ sectors: [a] })),
     ]
     // All four neighbours' worth: each tile with the two it has, so two edges repeat.
@@ -156,4 +193,4 @@ async function limits() {
   return results
 }
 
-Object.assign(window, { filterPixels: { relief, limits } })
+Object.assign(window, { filterPixels: { relief, limits, flat } })

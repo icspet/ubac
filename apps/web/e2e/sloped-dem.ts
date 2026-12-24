@@ -12,8 +12,16 @@ const Z = 13
 const X = 4110
 const Y = 3021
 const SIZE = 512
+type Bands = [untilRow: number, degrees: number][]
+
+/** A 20 degree slope over a valley floor. */
+export const VALLEY: Bands = [
+  [256, 20],
+  [512, 1],
+]
+
 /** Degrees of each band of pixel rows, north to south. */
-const BANDS: [untilRow: number, degrees: number][] = [
+const BANDS: Bands = [
   [150, 20],
   [250, 33],
   [300, 38],
@@ -33,11 +41,11 @@ export const at = (row: number, column = SIZE / 2): [number, number] => [
   latOf(Y + row / SIZE),
 ]
 
-async function tile(): Promise<Uint8Array> {
+async function tile(bands: Bands): Promise<Uint8Array> {
   const rgba = new Uint8ClampedArray(SIZE * SIZE * 4)
   let height = 3000
   for (let row = 0; row < SIZE; row++) {
-    const [, degrees] = BANDS.find(([until]) => row < until) as [number, number]
+    const [, degrees] = bands.find(([until]) => row < until) as [number, number]
     height -= CELL * Math.tan((degrees * Math.PI) / 180)
     const [r, g, b] = terrarium(height)
     for (let col = 0; col < SIZE; col++) rgba.set([r, g, b, 255], (row * SIZE + col) * 4)
@@ -64,14 +72,15 @@ async function serveRanges(route: Route, archive: Uint8Array) {
  */
 export async function mockSlopedDem(
   page: Page,
-  options: { down?: boolean; coarse?: boolean } = {},
+  options: { down?: boolean; coarse?: boolean; bands?: Bands } = {},
 ) {
-  const archive = writePmtiles([{ z: Z, x: X, y: Y, data: await tile() }], {
+  const bands = options.bands ?? BANDS
+  const archive = writePmtiles([{ z: Z, x: X, y: Y, data: await tile(bands) }], {
     metadata: { name: 'Sloped' },
   })
   let down = options.down ?? false
   if (options.coarse) {
-    const planet = writePmtiles([{ z: Z - 1, x: X >> 1, y: Y >> 1, data: await tile() }], {
+    const planet = writePmtiles([{ z: Z - 1, x: X >> 1, y: Y >> 1, data: await tile(bands) }], {
       metadata: { name: 'Coarse' },
     })
     const url = 'https://download.mapterhorn.com/planet.pmtiles'

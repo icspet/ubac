@@ -4,8 +4,8 @@
 
 ## Resum
 
-Un worker llegeix el relleu z13 que el mapa ja té i pinta el filtre i les zones planes amb la GPU
-(WebGL2). **Decidit el 2026-12-23** (`validation.md`, T001): la GPU pinta el mateix que la CPU i, amb el
+Un worker llegeix el relleu z13 que el mapa ja té i pinta el filtre amb la GPU (WebGL2). Les zones
+planes són un preset del filtre (#174). **Decidit el 2026-12-23** (`validation.md`, T001): la GPU pinta el mateix que la CPU i, amb el
 relleu a la memòria, és unes quatre vegades més ràpida que llegir un arxiu; dos mòbils reals ho
 confirmen. Calcular-ho amb la CPU i construir arxius queden descartats. Dues targetes: el filtre (#156)
 i les zones planes (#174).
@@ -22,12 +22,13 @@ i les zones planes (#174).
 1. **Mesurat en mòbils.** La pàgina de prova de T001 s'ha passat en un iPhone 13 i un OPPO Reno 13 Pro 5G
    abans de construir la capa.
 2. **Un sol càlcul.** Un fragment shader en un `OffscreenCanvas` del worker treu tram de pendent,
-   orientació i coincidència, i d'aquí surten el filtre i les zones planes. Un test compara els seus
+   orientació i coincidència, i d'aquí surt el filtre, també quan marca les zones planes. Un test compara els seus
    píxels amb els de la CPU a 30, 35, 40 i 45° (FR-002).
 3. **Orientació.** Surt del gradient de la mateixa finestra de Horn que el pendent, cap avall. Per sota
    de 5° no hi ha orientació.
-4. **Veïns.** No es baixen: es fan servir els que hi ha a la memòria, i la tessel·la es torna a pintar
-   quan n'arriba un. Sense això la vora d'1 px és equivocada. Cada tessel·la es pinta només a z13, a
+4. **Veïns.** No es baixen els de fora de la vista: es fan servir els que hi ha a la memòria, i la
+   tessel·la es torna a pintar quan n'arriba un. Els que són a la vista s'esperen, perquè ja es llegeixen
+   per pintar-los, i així no es veu cap costura entre tessel·les. Sense això la vora d'1 px és equivocada, i amb un màxim de pendent no es marca (#174). Cada tessel·la es pinta només a z13, a
    1024 px, i el mapa l'estira fins a zoom 17 (#264): el zoom no demana cap pintada nova. La vora és
    d'un píxel pintat, és a dir d'una amplada fixa sobre el terreny (uns 0,5 px de pantalla a zoom 13 i
    8 a zoom 17). En un mòbil girat i estret (720 x 500 o menys) no hi ha lloc per als dos panells.

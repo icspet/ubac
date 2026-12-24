@@ -1,12 +1,18 @@
 import { ASPECTS, type Aspect } from '../bulletin/read'
 import { SLOPE_BASE_ZOOM } from './class-source'
-import { aspectSector, type TerrainFilter } from './filter'
+import {
+  aspectSector,
+  DEFAULT_TERRAIN_FILTER,
+  FLAT_SLOPE,
+  isFlatOnly,
+  type TerrainFilter,
+} from './filter'
 
 /** Below this zoom the filter is not painted (spec 003, decision 4). */
 export const FILTER_MIN_ZOOM = SLOPE_BASE_ZOOM
 
 /** The fixed slope limits of spec 003, decision 2. */
-const SLOPE_LIMITS = [5, 20, 25, 30, 35, 40, 45, 50] as const
+const SLOPE_LIMITS = [FLAT_SLOPE, 20, 25, 30, 35, 40, 45, 50] as const
 /** The top of the maximum is open: one step above 45 keeps everything steeper. */
 const SLOPE_CHOICES: Record<'slopeMin' | 'slopeMax', readonly (number | undefined)[]> = {
   slopeMin: [undefined, ...SLOPE_LIMITS],
@@ -64,6 +70,24 @@ export function toggleSector(filter: TerrainFilter, sector: Aspect): TerrainFilt
   return { ...filter, sectors }
 }
 
+/**
+ * Whether the filter is the "Flat" preset. It has no aspects: ground under `FLAT_SLOPE` has none, so
+ * with one chosen nothing could match.
+ */
+export function isFlatPreset(filter: TerrainFilter): boolean {
+  const { sectors, slopeMin, slopeMax } = filter
+  return slopeMax === FLAT_SLOPE && slopeMin === undefined && sectors.length === 0
+}
+
+/** The preset on, or back to the default slope range. The elevation stays as set. */
+export function toggleFlat(filter: TerrainFilter): TerrainFilter {
+  if (!isFlatPreset(filter)) {
+    return { ...filter, sectors: [], slopeMin: undefined, slopeMax: FLAT_SLOPE }
+  }
+  const { slopeMin, slopeMax } = DEFAULT_TERRAIN_FILTER
+  return { ...filter, slopeMin, slopeMax }
+}
+
 export function slopeText({ slopeMin, slopeMax }: TerrainFilter): string {
   if (slopeMin === undefined) return slopeMax === undefined ? 'any slope' : `under ${slopeMax}°`
   return slopeMax === undefined ? `${slopeMin}° and over` : `${slopeMin}–${slopeMax}°`
@@ -104,8 +128,15 @@ export interface FilterView {
   notLoaded?: boolean
 }
 
-/** What the panel says about the view. Nothing without counts: no state is made up. */
-export function filterStatus(view: FilterView, zoomedOut: boolean): string[] {
+/**
+ * What the panel says about the view. Nothing without counts: no state is made up. With the filter,
+ * a search that cannot match is told from one that found nothing.
+ */
+export function filterStatus(
+  view: FilterView,
+  zoomedOut: boolean,
+  filter?: TerrainFilter,
+): string[] {
   const { tiles, distant, unavailable } = view
   if (unavailable) {
     return [
@@ -127,7 +158,12 @@ export function filterStatus(view: FilterView, zoomedOut: boolean): string[] {
   // With a tile that failed, what matches there is not known.
   if (failed === 0 && matched === 0 && unmatched > 0) {
     // Ground that is not painted may match: nothing is said of it.
-    said.push(`Nothing ${distant ? 'nearby' : 'in view'} matches this filter`)
+    const never = filter !== undefined && isFlatOnly(filter) && filter.sectors.length > 0
+    said.push(
+      never
+        ? 'Flat ground has no aspect'
+        : `Nothing ${distant ? 'nearby' : 'in view'} matches this filter`,
+    )
   }
   if (distant) said.push('Distant ground is not filtered')
   return said
