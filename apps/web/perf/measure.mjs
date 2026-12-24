@@ -17,6 +17,9 @@ const query = `seconds=${option('seconds', '6')}&rounds=${option('rounds', '2')}
 const root = fileURLToPath(new URL('..', import.meta.url))
 
 process.env.UBAC_PERF = '1'
+// The measuring page moves the map through `window.__ubacMap`, which only such a build has. With
+// --skip-build, the build in `dist` must have been made this way.
+process.env.VITE_TEST_HOOKS = '1'
 if (!args.includes('--skip-build')) await build({ root, logLevel: 'warn' })
 const server = await preview({ root, preview: { port: 4180, strictPort: true, host: phone } })
 

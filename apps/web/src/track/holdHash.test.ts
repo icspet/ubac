@@ -8,6 +8,7 @@ function setup() {
   let writes = 0
   let moving = false
   let zoom = 10
+  let lng = 1
   const update = () => {
     writes++
   }
@@ -30,6 +31,7 @@ function setup() {
     once: (_: string, f: () => void) => once.add(f),
     isMoving: () => moving,
     getZoom: () => zoom,
+    getCenter: () => ({ lng, lat: 42 }),
   }
   /** `same`: a resize, which ends a move without going anywhere. */
   const moveEnd = (same = false) => {
@@ -56,6 +58,12 @@ function setup() {
     map,
     fly,
     moveEnd,
+    /** A move of the user's that shifts the view or zooms it by this much. */
+    shift: (east: number, closer: number) => {
+      lng += east
+      zoom += closer
+      moveEnd(true)
+    },
     key: () => {
       for (const f of [...inputs]) f()
     },
@@ -84,6 +92,29 @@ describe('holdHash', () => {
     t.moveEnd(true)
     expect(t.writes()).toBe(0)
     t.moveEnd()
+    expect(t.writes()).toBe(1)
+  })
+
+  it('stays held for a tilt or a turn, which shift the view by a hair at most', () => {
+    const t = setup()
+    t.fly()
+    t.moveEnd()
+    t.key()
+    t.shift(0, 0)
+    t.shift(0.00005, 0.01)
+    expect(t.writes()).toBe(0)
+    expect(isHashHeld(t.map)).toBe(true)
+  })
+
+  it.each([
+    ['a pan', 0.001, 0],
+    ['a zoom', 0, 0.2],
+  ])('writes again after %s', (_, east, closer) => {
+    const t = setup()
+    t.fly()
+    t.moveEnd()
+    t.key()
+    t.shift(east, closer)
     expect(t.writes()).toBe(1)
   })
 

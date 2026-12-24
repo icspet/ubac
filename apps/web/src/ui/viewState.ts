@@ -5,7 +5,6 @@ import {
   formatCamera,
   type MapViewId,
   mapViews,
-  parseCamera,
   readFilter,
   readView,
   type TerrainFilter,
@@ -98,14 +97,15 @@ export function saveContours(on: boolean, storage?: Pick<Storage, 'setItem'>): v
 }
 
 /**
- * The saved camera, written as the hash of an address, or null: nothing saved, a value that is not
- * a camera, or a blocked store.
+ * The saved camera, written as the hash of an address, or null: nothing saved, a value that is no
+ * hash, or a blocked store. Its numbers are checked as a link's are, by `clampLocationHash` and by
+ * MapLibre, which opens Europe on a bad one.
  */
 export function loadCamera(storage?: Pick<Storage, 'getItem'>): string | null {
   try {
     const saved = (storage ?? window.localStorage).getItem(CAMERA_KEY)
-    const camera = saved === null ? null : parseCamera(saved)
-    return camera && formatCamera(camera)
+    // Anything but a hash would be written to the address as a path.
+    return saved?.startsWith('#') ? saved : null
   } catch {
     return null
   }

@@ -66,7 +66,11 @@ Una esquiadora mira una vall, tanca la pàgina i l'endemà la torna a obrir a la
 - **FR-006**: El text MUST NOT dir ni suggerir que un lloc és segur, ni que la posició serveix per orientar-se en una emergència (constitució I).
 - **FR-007**: Els botons MUST tenir 48 px, icona del joc comú i nom per al lector de pantalla.
 
-**Límit**: el mapa demana les tessel·les de la zona que es mira als servidors de dades, com amb qualsevol moviment. Aquests servidors poden deduir la zona, no el punt.
+**Límits**:
+
+- L'arrodoniment de FR-004 només val per al moviment del botó. Si després t'acostes al punt, l'adreça, l'enllaç copiat i la càmera desada diuen aquell centre amb detall de metres: l'enllaç comparteix aquell lloc, com amb qualsevol altre.
+- «No s'envia enlloc» val per a Ubac. El navegador o el sistema poden consultar el seu propi servei d'ubicació per trobar la posició.
+- El mapa demana les tessel·les de la zona que es mira als servidors de dades, com amb qualsevol moviment. El relleu es demana fins a z15, on una tessel·la fa uns 900 m de costat en aquestes latituds: aquests servidors poden deduir una zona d'aquesta mida, no el punt.
 
 ## Success Criteria _(mandatory)_
 
@@ -82,7 +86,8 @@ Una esquiadora mira una vall, tanca la pàgina i l'endemà la torna a obrir a la
 5. El zoom és 12, o menys si el cercle no hi cap en 240 px. No depèn de la posició exacta.
 6. Els botons van on va la brúixola: a la seva dreta; en columna a sota entre 721 i 1023 px d'ample, apartats d'un panell de la dreta; amb la pantalla baixa i ampla, en fila a sota fins a la brúixola; en un telèfon de costat (480 a 720 px), a la barra superior, al costat de la cerca, perquè les llegendes arriben a la filera de la brúixola.
 7. El cercle de precisió és només una línia, sense farciment, per no canviar com es llegeixen els colors del pendent.
-8. La ubicació d'una línia oberta tampoc es desa com a càmera: mentre l'adreça no la diu, no es desa res.
-9. Si una llegenda tapa el mig de la pantalla, la càmera apunta entre la brúixola i la llegenda. El centre de l'adreça es desplaça segons la pantalla, mai segons la posició exacta.
+8. La ubicació d'una línia oberta tampoc es desa com a càmera: mentre l'adreça no la diu, no es desa res. Inclinar o girar (botó «3D», brúixola) no compta com a moviment; un desplaçament o un zoom sí, i llavors l'adreça i la càmera desada diuen la vista.
+9. Si una llegenda o un panell obert tapen el lloc on cauria el punt, la càmera apunta al costat, tan poc com cal. El centre de l'adreça es desplaça segons la pantalla i el lloc arrodonit, mai segons la posició exacta.
 10. La càmera només es desa quan el mapa és en un lloc diferent d'on s'ha obert.
-11. En 3D una carena pot quedar davant del punt, i MapLibre el pinta esvaït: queda sota els noms, com el terreny.
+11. En 3D una carena pot quedar davant del punt: llavors surt un anell buit al seu lloc, que desapareix quan el punt torna a ser a la vista.
+12. «3D» premut durant un vol espera que el mapa pari i llavors inclina. Un segon toc mentre espera ho desfà.

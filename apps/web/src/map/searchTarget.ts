@@ -1,13 +1,17 @@
 import { type CameraTarget, cameraForResult, FLIGHT, type SearchResult } from '@ubac/map-engine'
-import { type Map as MapLibreMap, Marker } from 'maplibre-gl'
+import { type Map as MapLibreMap, Marker, type MarkerOptions } from 'maplibre-gl'
 import { motionQuery } from '../media'
 
 /** A discreet ring in the accent colour (never warm) on the point of the picked result. */
-export function addSearchMarker(map: MapLibreMap, point: [number, number]): Marker {
+export function addSearchMarker(
+  map: MapLibreMap,
+  point: [number, number],
+  options?: MarkerOptions,
+): Marker {
   const element = document.createElement('div')
   element.className = 'search-marker'
   element.setAttribute('aria-hidden', 'true')
-  return new Marker({ element }).setLngLat(point).addTo(map)
+  return new Marker({ ...options, element }).setLngLat(point).addTo(map)
 }
 
 /** Flies, or jumps when the target says no time, telling the colours where the flight ends. The

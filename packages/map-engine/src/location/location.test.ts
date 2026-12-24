@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { accuracyRing, LOCATION_ZOOM, locationCamera } from './location'
+import { accuracyRing, LOCATION_ZOOM, locationCamera, locationReach } from './location'
 
 const position = { lng: 0.657123, lat: 42.636789, accuracy: 20 }
 /** Metres between two points, near enough at these sizes. */
@@ -34,6 +34,20 @@ describe('locationCamera', () => {
     const { center, zoom } = locationCamera({ ...position, lng: corner[0], lat: corner[1] })
     const perPixel = (40_075_016 * Math.cos((center[1] * Math.PI) / 180)) / (512 * 2 ** zoom)
     expect(metres(center, corner) / perPixel).toBeLessThan(60)
+  })
+})
+
+describe('locationReach', () => {
+  const at = (lat: number) => locationReach(locationCamera({ ...position, lat }))
+
+  it('covers the rounding of the centre and the dot itself', () => {
+    // Half a cell is some 40 px up and down at zoom 12 in the Pyrenees, and the dot some 12.
+    expect(at(42.64)).toBeCloseTo(51, 0)
+  })
+
+  it('grows towards the north, where a degree takes more pixels', () => {
+    expect(at(70)).toBeGreaterThan(at(60) + 20)
+    expect(at(60)).toBeGreaterThan(at(42.64))
   })
 })
 

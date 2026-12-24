@@ -24,6 +24,8 @@ const PARTS_PER_DEGREE = 100
 const CIRCLE_PIXELS = 240
 const EQUATOR_METRES = 40_075_016
 const RING_POINTS = 64
+/** The dot, in pixels: its blue disc, the white rim round it and the dark line outside. */
+const DOT = { radius: 7, rim: 3, outline: 1.5 }
 
 export interface Position {
   lng: number
@@ -42,6 +44,16 @@ export function locationCamera({ lng, lat, accuracy }: Position) {
   return { center, zoom: Math.min(LOCATION_ZOOM, Math.max(MAP_MIN_ZOOM, fit)) }
 }
 
+/**
+ * How far in pixels from where `locationCamera` aims the dot can be drawn: the rounding of the
+ * centre, which covers more pixels the further north, and the dot itself. Seen from above.
+ */
+export function locationReach({ center, zoom }: ReturnType<typeof locationCamera>): number {
+  const degree = (TILE_SIZE * 2 ** zoom) / 360
+  const rounding = (degree * 0.5) / PARTS_PER_DEGREE / Math.cos(radians(center[1]))
+  return rounding + DOT.radius + DOT.rim + DOT.outline
+}
+
 /** A closed ring of points `radius` metres from the position. */
 export function accuracyRing(lng: number, lat: number, radius: number): [number, number][] {
   const north = (radius * 360) / EQUATOR_METRES
@@ -54,7 +66,7 @@ export function accuracyRing(lng: number, lat: number, radius: number): [number,
 }
 
 /**
- * A blue disc with a light rim, and a ring with no fill: a tint over the slope colours would change
+ * A blue disc with a white rim and a dark line round it, to stand out on any ground, and a ring with no fill: a tint over the slope colours would change
  * how they read (constitution I). Cold colours only.
  */
 export function locationLayers(): LayerSpecification[] {
@@ -76,17 +88,29 @@ export function locationLayers(): LayerSpecification[] {
       paint: { 'line-color': blau[300], 'line-width': 1.5 },
     },
     {
+      id: 'ubac-location-dot-outline',
+      type: 'circle',
+      source: LOCATION_SOURCE,
+      filter: only('Point'),
+      paint: {
+        'circle-radius': DOT.radius + DOT.rim + DOT.outline,
+        'circle-color': grafit[950],
+        'circle-pitch-alignment': 'viewport',
+        'circle-pitch-scale': 'viewport',
+      },
+    },
+    {
       id: LOCATION_DOT_LAYER,
       type: 'circle',
       source: LOCATION_SOURCE,
       filter: only('Point'),
       paint: {
-        'circle-radius': 7,
+        'circle-radius': DOT.radius,
         'circle-color': blau[500],
-        'circle-stroke-width': 3,
+        'circle-stroke-width': DOT.rim,
         'circle-stroke-color': grafit[50],
-        // Lies on the ground, at one size near and far.
-        'circle-pitch-alignment': 'map',
+        // On the ground point, round at any tilt and at one size near and far.
+        'circle-pitch-alignment': 'viewport',
         'circle-pitch-scale': 'viewport',
       },
     },

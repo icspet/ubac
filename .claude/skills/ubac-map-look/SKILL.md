@@ -6,7 +6,8 @@ description: Take real screenshots of the Ubac map (three places, desktop and ph
 The e2e tests draw a small fixture without a GPU. They catch a broken page, not an ugly map: the
 hillshade that painted half the terrain black passed all of them. Look at real data.
 
-1. `pnpm build`, then `pnpm --filter @ubac/web preview` (port 4173). Use the production build: a dev
+1. `VITE_TEST_HOOKS=1 pnpm build` (the script waits on `window.__ubacMap`, which only such a build
+   has), then `pnpm --filter @ubac/web preview` (port 4173). Use the production build: a dev
    server that has been open for hours can serve an old module.
 2. From the root of the repo, with a folder outside it:
    `node .claude/skills/ubac-map-look/shots.mjs <folder> [http://localhost:4173]`.

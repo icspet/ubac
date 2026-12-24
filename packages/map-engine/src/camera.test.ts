@@ -7,7 +7,6 @@ import {
   formatCamera,
   isTilted,
   MAP_MIN_ZOOM,
-  parseCamera,
   sameCamera,
   views,
 } from './camera'
@@ -169,48 +168,10 @@ describe('sameCamera', () => {
   })
 })
 
-describe('formatCamera and parseCamera', () => {
-  const camera = { lng: 0.6571, lat: 42.6368, zoom: 12.34, pitch: 55, bearing: -18 }
-
-  it('reads back what it wrote, in the order of the address', () => {
+describe('formatCamera', () => {
+  it('writes the camera in the order of the address', () => {
+    const camera = { lng: 0.6571, lat: 42.6368, zoom: 12.34, pitch: 55, bearing: -18 }
     expect(formatCamera(camera)).toBe('#12.34/42.6368/0.6571/-18/55')
-    expect(parseCamera(formatCamera(camera))).toEqual(camera)
-  })
-
-  it('takes a short address, flat and north up', () => {
-    expect(parseCamera('#10/42.6/1.5')).toEqual({
-      zoom: 10,
-      lat: 42.6,
-      lng: 1.5,
-      bearing: 0,
-      pitch: 0,
-    })
-  })
-
-  it('raises a zoom below the minimum, as for a link', () => {
-    expect(parseCamera('#2/42.6/1.5')?.zoom).toBe(5)
-  })
-
-  it('brings a longitude past the date line back', () => {
-    expect(parseCamera('#8/10/365')?.lng).toBeCloseTo(5)
-  })
-
-  it.each([
-    '',
-    'nonsense',
-    '{"zoom":8}',
-    '#8/42',
-    '#8/x/1',
-    '#8//1',
-    '#8/91/1',
-    '#8/42/1/200/0',
-    '#8/42/1/0/85',
-    '#8/42/1/0/-1',
-    '#99/42/1',
-    '#8/42/Infinity',
-    '#8/42/1/0/0/0',
-  ])('refuses %j', (text) => {
-    expect(parseCamera(text)).toBeNull()
   })
 })
 

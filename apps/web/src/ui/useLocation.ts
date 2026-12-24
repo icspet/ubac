@@ -1,7 +1,14 @@
-import { FLIGHT_MS, locationCamera, type Position, showLocation } from '@ubac/map-engine'
+import {
+  FLIGHT_MS,
+  locationCamera,
+  locationReach,
+  type Position,
+  showLocation,
+} from '@ubac/map-engine'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { moveCamera } from '../map/searchTarget'
+import { clearOffset, measureInset } from '../map/inset'
+import { addSearchMarker, moveCamera } from '../map/searchTarget'
 import { motionQuery } from '../media'
 
 /** What is said, and read out. */
@@ -29,24 +36,15 @@ const onScreen = (map: MapLibreMap, { lng, lat }: Position) => {
   return x >= 0 && x <= clientWidth && y >= 0 && y <= clientHeight
 }
 
-/** How far from the middle of the screen the dot can be drawn after the camera goes there. */
-const DOT_REACH = 50
-
 /**
- * A legend that reaches the middle of a small screen would cover the dot: the camera then aims
- * between the compass and the legend. It depends on the screen only, never on the position.
+ * An open panel or a legend would cover the dot: the camera then aims beside it. It depends on the
+ * screen and on the rounded place only, never on the exact one.
  */
-const clearOfLegend = (map: MapLibreMap): [number, number] => {
+const clearOfPanels = (map: MapLibreMap, reach: number) => {
   const { width, height } = map.getContainer().getBoundingClientRect()
-  const legend = document.querySelector('.legend')?.getBoundingClientRect()
-  const covers =
-    legend &&
-    legend.left < width / 2 &&
-    legend.right > width / 2 &&
-    legend.top < height / 2 + DOT_REACH
-  if (!covers) return [0, 0]
-  const top = document.querySelector('.compass')?.getBoundingClientRect().bottom ?? 0
-  return [0, (top + legend.top) / 2 - height / 2]
+  const panel = document.querySelector('.filter--open') ?? document.querySelector('.track-panel')
+  const inset = measureInset(panel?.getBoundingClientRect(), width, height)
+  return clearOffset(inset, width, height, reach)
 }
 
 /**
@@ -105,11 +103,24 @@ export function useLocation(map: MapLibreMap | null) {
       ({ coords }) => {
         if (!end('shown')) return
         const at = { lng: coords.longitude, lat: coords.latitude, accuracy: coords.accuracy }
-        dot.current = { at, remove: showLocation(map, at) }
+        const hideDot = showLocation(map, at)
+        // A hollow ring, seen only while the terrain stands in front of the dot.
+        const ring = addSearchMarker(map, [at.lng, at.lat], {
+          opacity: '0',
+          opacityWhenCovered: '1',
+        })
+        dot.current = {
+          at,
+          remove: () => {
+            hideDot()
+            ring.remove()
+          },
+        }
         setShown(true)
         const duration = motionQuery().matches ? 0 : FLIGHT_MS
-        const target = { ...locationCamera(at), pitch: map.getPitch(), duration }
-        moveCamera(map, target, clearOfLegend(map))
+        const camera = locationCamera(at)
+        const offset = clearOfPanels(map, locationReach(camera))
+        moveCamera(map, { ...camera, pitch: map.getPitch(), duration }, offset)
       },
       (error) => end(FAILURES[error.code] ?? 'unavailable'),
       READ,

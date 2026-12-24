@@ -126,7 +126,8 @@ export function MapView({ view, onMap }: Props) {
       performance.mark('ubac:style-ready')
     })
     map.current = instance
-    window.__ubacMap = instance
+    // For tests and measuring tools only: it gives whoever asks all that the map holds.
+    if (import.meta.env.DEV || import.meta.env.VITE_TEST_HOOKS) window.__ubacMap = instance
     onMapRef.current?.(instance)
     return () => {
       window.removeEventListener('hashchange', onHashChange)

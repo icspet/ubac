@@ -120,7 +120,9 @@ test.describe('reopening', () => {
 
   for (const [name, script] of [
     ['nothing saved', () => {}],
-    ['data that cannot be read', () => localStorage.setItem('ubac:camera', '#8/999/1')],
+    ['data that is no address', () => localStorage.setItem('ubac:camera', 'nonsense')],
+    ['a latitude out of range', () => localStorage.setItem('ubac:camera', '#8/91/1')],
+    ['numbers out of range', () => localStorage.setItem('ubac:camera', '#8/999/1')],
     [
       'a blocked store',
       () => {
@@ -148,7 +150,11 @@ test.describe('reopening', () => {
     })
   }
 
-  test('does not save the place of an opened line', async ({ page }) => {
+  test('@real-map does not save the place of an opened line, tilted or turned', async ({
+    page,
+  }) => {
+    const kept = () =>
+      page.evaluate(() => [localStorage.getItem('ubac:camera'), window.location.hash])
     await open(page, '/#8/46/10')
     await page.locator('input[type="file"]').setInputFiles({
       name: 'line.gpx',
@@ -159,9 +165,21 @@ test.describe('reopening', () => {
     })
     await expect.poll(async () => (await camera(page)).lat).toBeLessThan(43)
     await rest(page)
-    expect((await page.evaluate(() => localStorage.getItem('ubac:camera'))) ?? '').not.toContain(
-      '/42.',
-    )
+    const before = await kept()
+    expect(before).toEqual([null, '#8/46/10'])
+
+    // The line is framed tilted: flat, then tilted again, then turned and put north up.
+    for (const pitch of [0, 60]) {
+      await tilt(page).click()
+      await expect.poll(async () => (await camera(page)).pitch).toBeCloseTo(pitch, 0)
+      await rest(page)
+      expect(await kept()).toEqual(before)
+    }
+    await page.evaluate(() => window.__ubacMap?.jumpTo({ bearing: 90 }))
+    await page.getByRole('button', { name: /^Reset bearing to north/ }).click()
+    await expect.poll(async () => (await camera(page)).bearing).toBeCloseTo(0, 0)
+    await rest(page)
+    expect(await kept()).toEqual(before)
   })
 })
 
@@ -291,7 +309,7 @@ test.describe('where I am', () => {
       await open(page)
       const before = await camera(page)
       await locate(page).click()
-      await expect(page.getByRole('status').filter({ hasText: message })).toBeVisible()
+      await expect(said(page).getByText(message)).toBeVisible()
       expect(await camera(page)).toEqual(before)
       expect(await hasDot(page)).toBe(false)
       await expect(locate(page)).toHaveAttribute('aria-pressed', 'false')
@@ -391,6 +409,28 @@ test.describe('where I am', () => {
     await check()
   })
 
+  test('lets the flight to the position end when 3D is pressed on the way', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await allow(page)
+    await open(page, '/#8/46/10')
+    await locate(page).click()
+    await expect.poll(async () => (await camera(page)).moving).toBe(true)
+    await tilt(page).click()
+    await expect.poll(async () => (await camera(page)).pitch).toBeCloseTo(60, 1)
+    expect((await camera(page)).zoom).toBeCloseTo(12, 1)
+  })
+
+  test('keeps the dot clear of an open panel', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await allow(page)
+    await open(page, '/?view=filter#8/46/10')
+    await page.getByRole('button', { name: /^Edit filter/ }).click()
+    await page.locator('.filter--open').waitFor()
+    await locate(page).click()
+    await expect.poll(async () => (await camera(page)).zoom).toBeGreaterThan(11)
+    await dotInView(page)
+  })
+
   test('@real-map the dot lies on the relief and stays in view', async ({ page }) => {
     await allow(page)
     await open(page, '/#8/46/10/0/60')
@@ -398,6 +438,17 @@ test.describe('where I am', () => {
     await expect.poll(async () => (await camera(page)).zoom).toBeGreaterThan(11)
     expect((await camera(page)).pitch).toBeCloseTo(60, 1)
     await dotInView(page, EXACT, true)
+    // The hollow ring shows only while the terrain covers the dot.
+    await expect
+      .poll(() =>
+        page.locator('.search-marker').evaluate((ring) => {
+          const covered = ring.classList.contains('maplibregl-marker-covered')
+          return (ring as HTMLElement).style.opacity === (covered ? '1' : '0')
+        }),
+      )
+      .toBe(true)
+    await locate(page).click()
+    await expect(page.locator('.search-marker')).toHaveCount(0)
   })
 })
 

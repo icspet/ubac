@@ -146,7 +146,8 @@ describe('saved camera', () => {
     expect(loadCamera(memoryStore())).toBeNull()
   })
 
-  it.each(['', 'nonsense', '#8/91/1', '{"lat":1}'])('ignores the bad value %j', (value) => {
+  // A hash with bad numbers is turned down by the map: see find-your-way.spec.ts.
+  it.each(['', 'nonsense', '{"lat":1}'])('ignores the bad value %j', (value) => {
     expect(loadCamera(memoryStore({ 'ubac:camera': value }))).toBeNull()
   })
 

@@ -130,7 +130,7 @@ panel grows upward (the avalanche legend, #247).
   pitch; with reduced motion it jumps. `apps/web/src/ui/Compass.tsx`.
 - 2D/3D and "where I am": two 48 px glass buttons that go where the compass goes (on a phone held sideways, in the top row by the search). "3D" under its
   icon, `aria-pressed` while the map is tilted. The location arrow is filled while the dot is on the
-  map: a blue disc with a light rim and a ring of its accuracy, no fill, under the names.
+  map: a blue disc with a white rim and a dark line round it, and a ring of its accuracy, no fill, under the names. While the terrain covers the dot, a hollow 22 px ring in the accent colour marks its place.
   `apps/web/src/ui/MapTools.tsx` (spec 010).
 - Search box: a 360 px glass field on the right of the top row, body type (17 px), `blau-400`
   border on focus, a `/` key hint in 13 px mono. On a phone it is a 48 px button that opens the

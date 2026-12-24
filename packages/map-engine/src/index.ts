@@ -12,7 +12,6 @@ export {
   isTilted,
   MAP_MAX_PITCH,
   MAP_MIN_ZOOM,
-  parseCamera,
   sameCamera,
   TILT_PITCH,
   TURN_MS,
@@ -31,7 +30,7 @@ export { isMissingLabelArchive, PEAK_LAYERS } from './labels/label-layers'
 export { addPeakIcon } from './labels/peak-icon'
 export { ELEVATION_BANDS, ELEVATION_LAYER } from './layers/elevation-layer'
 export { SLOPE_LAYER, SLOPE_SOURCE } from './layers/slope-layer'
-export { locationCamera, type Position, showLocation } from './location/location'
+export { locationCamera, locationReach, type Position, showLocation } from './location/location'
 export {
   browserPointReader,
   filterData,
