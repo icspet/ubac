@@ -17,6 +17,7 @@ import {
   Marker,
 } from 'maplibre-gl'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Icon } from '../ui/Icon'
 import { TrackPanel } from './TrackPanel'
 
 /** A dragged point held still for this long gets its figures and charts. */
@@ -226,26 +227,32 @@ export function DrawnLine({ map, drawing, onDone, onRemove, onCount, filtered }:
   const tools = drawing && (
     <div className="draw-tools">
       <button type="button" className="draw-tools__button draw-tools__centre" onClick={addCentre}>
+        <Icon name="centre" />
         Add centre
       </button>
       <button
         type="button"
         className="draw-tools__button"
+        aria-label="Undo"
         disabled={line.past.length === 0}
         onClick={() => setLine(undo)}
       >
-        Undo
+        <Icon name="undo" />
+        <span className="button-label">Undo</span>
       </button>
       <button
         type="button"
         className="draw-tools__button"
+        aria-label="Clear"
         disabled={line.points.length === 0}
         onClick={() => setLine(clear)}
       >
-        Clear
+        <Icon name="clear" />
+        <span className="button-label">Clear</span>
       </button>
-      <button type="button" className="draw-tools__button" onClick={onDone}>
-        Done
+      <button type="button" className="draw-tools__button" aria-label="Done" onClick={onDone}>
+        <Icon name="done" />
+        <span className="button-label">Done</span>
       </button>
     </div>
   )

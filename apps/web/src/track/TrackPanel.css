@@ -46,16 +46,7 @@
 }
 
 .track-panel__remove {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: var(--ubac-touch);
-  height: var(--ubac-touch);
-  padding: 0;
-  border-radius: var(--ubac-radius-chip);
-  corner-shape: var(--ubac-corner);
   color: var(--ubac-grafit-300);
-  cursor: pointer;
 }
 
 /* Always shown while a line is open (constitution I). */

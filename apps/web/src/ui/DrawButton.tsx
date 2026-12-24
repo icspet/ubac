@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Icon } from './Icon'
 
 export const DRAW_ID = 'draw-line'
 
@@ -49,10 +50,12 @@ export function DrawButton({ pressed, replaces, onDraw }: Props) {
         type="button"
         id={DRAW_ID}
         className="draw-line surface"
+        aria-label="Draw"
         aria-pressed={pressed}
         onClick={() => (replaces ? setAsking(true) : draw())}
       >
-        Draw
+        <Icon name="draw" filled={pressed} />
+        <span className="button-label">Draw</span>
       </button>
       <div className="track-message">
         {shown && (

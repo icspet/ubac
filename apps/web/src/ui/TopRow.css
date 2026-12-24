@@ -13,20 +13,21 @@
   cursor: pointer;
 }
 
-/* Below a wide screen the row has no room for the verb beside the compass. */
-@media (--no-verbs) {
-  .open-track,
-  .draw-line {
-    padding: 0 12px;
-  }
+.open-track,
+.draw-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
 
+/* Below a wide screen the row has no room for the verb beside the compass. */
+@media (--under-1060) {
   .open-track__verb {
     display: none;
   }
 }
 
-/* A phone's top row holds the brand, the view picker, Draw, GPX and the search. A narrow wide
-   layout has the compass in the middle of the row, which the same tight row stays clear of. */
 @media (--tight-row) {
   .chrome--top {
     gap: 6px;
@@ -44,19 +45,59 @@
   }
 }
 
-/* "Avalanche", the longest view name, leaves no room for its swatch. */
-@media (--no-swatch) {
-  .view-picker__button .view-picker__swatch {
-    display: none;
-  }
-}
-
-@media (--tiny-row) {
+/* The icon alone, in a square; the button keeps its name for a screen reader. The row is tight
+   here, so there is also less room between and inside what is left. */
+@media (--no-labels) {
   .chrome--top {
     gap: 4px;
   }
 
   .brand {
-    padding: 0 3px;
+    padding: 0 4px;
+  }
+
+  .view-picker__button {
+    gap: 4px;
+    padding: 0 4px;
+  }
+
+  .open-track,
+  .draw-line {
+    width: var(--ubac-touch);
+    padding: 0;
+  }
+
+  .open-track .button-label,
+  .draw-line .button-label {
+    display: none;
+  }
+}
+
+/* A small phone: no chevron, and a smaller symbol whose touch area reaches into the margin. */
+@media (--smallest) {
+  .brand {
+    position: relative;
+    padding: 0;
+  }
+
+  .brand::after {
+    content: "";
+    position: absolute;
+    inset: 0 0 0 calc(-1 * var(--ubac-edge) + 2px);
+  }
+
+  .brand img {
+    height: 20px;
+  }
+
+  .view-picker__button [data-icon="chevron"] {
+    display: none;
+  }
+}
+
+/* "Avalanche", the longest view name, leaves no room for its icon. */
+@media (--narrowest) {
+  .view-picker__button .icon {
+    display: none;
   }
 }

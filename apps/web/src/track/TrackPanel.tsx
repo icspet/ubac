@@ -14,6 +14,7 @@ import type { Map as MapLibreMap } from 'maplibre-gl'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { motionQuery, PHONE_UPRIGHT, ROOMY } from '../media'
 import { FILTER_NOTE, LINE_WARNING } from '../ui/filterNote'
+import { Icon } from '../ui/Icon'
 import { Info } from '../ui/Info'
 import { holdHash } from './holdHash'
 import { LineFigures } from './LineFigures'
@@ -204,19 +205,11 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn, filtered }: Pr
           </h2>
           <button
             type="button"
-            className="track-panel__remove"
+            className="track-panel__remove icon-button"
             aria-label="Remove line"
             onClick={onRemove}
           >
-            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-              <path
-                d="M3 3l10 10M13 3L3 13"
-                stroke="currentColor"
-                strokeWidth="1.75"
-                fill="none"
-                strokeLinecap="round"
-              />
-            </svg>
+            <Icon name="close" />
           </button>
         </div>
         {drawn && (
@@ -237,6 +230,7 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn, filtered }: Pr
                 onClick={toggle}
               >
                 {drawn ? 'Charts' : 'Charts and trim'}
+                <Icon name="chevron" />
               </button>
               {open && profile.profile && profile.profile.columns.length > 0 && (
                 <Info label="Chart details">

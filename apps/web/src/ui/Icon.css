@@ -1,0 +1,5 @@
+/* The drawings are in icons.ts. */
+.icon {
+  flex: none;
+  overflow: visible;
+}

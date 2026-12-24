@@ -1,5 +1,6 @@
 import { type MapViewId, mapViews } from '@ubac/map-engine'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Icon } from './Icon'
 import { useEscape } from './useEscape'
 
 interface Props {
@@ -7,20 +8,6 @@ interface Props {
   onChange: (view: MapViewId) => void
   /** A view that cannot be picked for now. */
   unavailable?: MapViewId | undefined
-}
-
-/** A hard-edged ramp of the view's colours: tells the views apart without an icon each. */
-function Swatch({ colours }: { colours: readonly string[] }) {
-  const stops = colours.map(
-    (colour, i) => `${colour} ${(i * 100) / colours.length}% ${((i + 1) * 100) / colours.length}%`,
-  )
-  return (
-    <span
-      className="view-picker__swatch"
-      style={{ background: `linear-gradient(90deg, ${stops.join(', ')})` }}
-      aria-hidden="true"
-    />
-  )
 }
 
 /** The button shows the view that is on; it opens the list of views. */
@@ -67,8 +54,19 @@ export function MapViewPicker({ value, onChange, unavailable }: Props) {
         aria-controls="view-picker-list"
         onClick={() => setOpen(!open)}
       >
-        <Swatch colours={active.swatch} />
-        {active.label}
+        <Icon name={active.id} filled />
+        {/* Every name takes the same cell, so the button is as wide as the longest one and
+            nothing beside it moves. The others are painted by CSS only, so they are not text. */}
+        <span className="view-picker__names">
+          {mapViews.map((view) =>
+            view.id === active.id ? (
+              <span key={view.id}>{view.label}</span>
+            ) : (
+              <span key={view.id} data-other={view.label} aria-hidden="true" />
+            ),
+          )}
+        </span>
+        <Icon name="chevron" />
       </button>
       <fieldset id="view-picker-list" className="view-picker__list surface" hidden={!open}>
         <legend className="visually-hidden">Map view</legend>
@@ -86,7 +84,7 @@ export function MapViewPicker({ value, onChange, unavailable }: Props) {
               close()
             }}
           >
-            <Swatch colours={view.swatch} />
+            <Icon name={view.id} filled={view.id === value} />
             {view.label}
           </button>
         ))}

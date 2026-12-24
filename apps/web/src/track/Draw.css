@@ -1,5 +1,6 @@
 /* Drawing a line by hand: the button in the top row, the handles on the map and the tools. */
-.draw-line[aria-pressed="true"] {
+.draw-line[aria-pressed="true"],
+.open-track[data-open] {
   border-color: var(--ubac-blau-400);
   background: var(--ubac-grafit-700);
 }
@@ -63,16 +64,21 @@
 }
 
 .draw-tools__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
   flex: 1 0 auto;
   min-width: var(--ubac-touch);
   height: var(--ubac-touch);
-  padding: 0 8px;
+  padding: 0 4px;
   border: 1px solid var(--ubac-grafit-600);
   border-radius: var(--ubac-radius-chip);
   corner-shape: var(--ubac-corner);
   background: transparent;
   color: var(--ubac-neu);
-  font: var(--ubac-type-control);
+  /* Small enough for four icons and their words in one row of the panel. */
+  font: 700 13px / 1 var(--ubac-font-sans);
   cursor: pointer;
 }
 
@@ -171,11 +177,16 @@
   }
 }
 
-/* Held sideways the panel is narrow: the tools keep to one row, or the figures are pushed out. */
-@media (--low) {
+/* Held sideways, or on a small phone, the panel is narrow: the tools keep to one row, or the
+   figures are pushed out.
+   "Add centre" keeps its words; the others say theirs with the icon. */
+@media (--low), (--smallest) {
   .draw-tools__button {
-    padding: 0 4px;
-    font-size: 13px;
+    padding: 0 2px;
+  }
+
+  .draw-tools__button .button-label {
+    display: none;
   }
 }
 

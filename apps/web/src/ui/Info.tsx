@@ -1,9 +1,10 @@
 import { type ReactNode, useId, useRef, useState } from 'react'
+import { Icon } from './Icon'
 import { useEscape } from './useEscape'
 
 /**
  * An "i" that shows the details of a panel. The text opens over the map or the panel, so no
- * button moves. It looks like the "i" of the map credit.
+ * button moves. The "i" of the map credit is the same drawing.
  */
 export function Info({ label, children }: { label: string; children: ReactNode }) {
   const [open, setOpen] = useState(false)
@@ -31,12 +32,7 @@ export function Info({ label, children }: { label: string; children: ReactNode }
         aria-controls={id}
         onClick={() => setOpen(!open)}
       >
-        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
-          <path
-            fillRule="evenodd"
-            d="M6 12a6 6 0 1 0 12 0 6 6 0 1 0-12 0m5-3a1 1 0 1 0 2 0 1 1 0 1 0-2 0m0 3a1 1 0 1 1 2 0v3a1 1 0 1 1-2 0"
-          />
-        </svg>
+        <Icon name="info" />
       </button>
       <div id={id} className="info__panel" hidden={!open}>
         {children}

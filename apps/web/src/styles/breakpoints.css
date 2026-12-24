@@ -14,15 +14,17 @@
 @custom-media --phone-upright (--phone) and (--tall);
 @custom-media --phone-low (--phone) and (--low);
 @custom-media --roomy (--wide) and (--tall);
-@custom-media --symbol-only (max-width: 480px), (--phone) and (--low),
-  (--wide) and (max-width: 860px);
+@custom-media --symbol-only (max-width: 949px);
 
-/* The top row, narrowing: verbs go (960), then room between and inside its buttons (480, and a
-   wide layout whose compass is in the middle), swatch (400), the last pixels (370). */
-@custom-media --no-verbs (max-width: 960px);
-@custom-media --tight-row (max-width: 480px), (min-width: 721px) and (max-width: 1060px);
-@custom-media --no-swatch (max-width: 400px);
-@custom-media --tiny-row (max-width: 370px);
+/* The top row, narrowing. The full logo goes first (950, above). Then less room between and inside
+   its buttons (1199), the verb of "Open GPX" (--under-1060, below), and the text of Draw and GPX
+   where their icons say it: a narrow phone, a phone held sideways, and a narrow wide layout, whose
+   compass is in the middle of the row. Then the picker's chevron (--smallest, below) and its icon
+   (350). */
+@custom-media --tight-row (max-width: 1199px);
+@custom-media --no-labels (max-width: 469px), (max-width: 720px) and (max-height: 500px),
+  (min-width: 721px) and (max-width: 839px);
+@custom-media --narrowest (max-width: 350px);
 
 /* The filter: where it goes under the compass, and the smallest phones. */
 @custom-media --under-799 (max-width: 799px);

@@ -60,6 +60,7 @@
   --ubac-route-width: 4.5px;
   --ubac-route-casing: 8px;
   --ubac-touch: 48px;
+  --ubac-scrollbar: 8px;
   /* Room between the screen's edge and what floats over the map, past the safe area. */
   --ubac-edge: 16px;
   --ubac-edge-top: max(var(--ubac-edge), env(safe-area-inset-top));

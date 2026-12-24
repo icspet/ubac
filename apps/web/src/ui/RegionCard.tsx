@@ -16,6 +16,7 @@ import { useEffect, useRef, useState } from 'react'
 import { AspectRose } from './AspectRose'
 import { DangerMark } from './AvalancheScale'
 import { BULLETINS_URL, NOTES } from './avalancheCopy'
+import { Icon } from './Icon'
 import { type Detail, type Summary, useDetail } from './useBulletin'
 import type { Tapped } from './useBulletinMap'
 
@@ -103,19 +104,11 @@ export function RegionCard({ tapped, day, now, asked, summary, onClose }: Props)
         <button
           type="button"
           ref={close}
-          className="region-card__close"
+          className="region-card__close icon-button"
           aria-label="Close region bulletin"
           onClick={onClose}
         >
-          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-            <path
-              d="M3 3l10 10M13 3L3 13"
-              stroke="currentColor"
-              strokeWidth="1.75"
-              fill="none"
-              strokeLinecap="round"
-            />
-          </svg>
+          <Icon name="close" />
         </button>
       </header>
       {/* It scrolls, so the keyboard has to reach it. */}

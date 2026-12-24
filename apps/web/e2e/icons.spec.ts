@@ -1,0 +1,264 @@
+import { pickView, viewList, viewPicker } from './map-views'
+import { mockMapterhorn } from './mapterhorn-mock'
+import { expect, type Locator, type Page, test } from './test'
+
+test.use({ map: 'light' })
+
+// Cards #265 and #258: one set of icons, filled when its thing is selected or active, a top row
+// that fits every screen, and an "i" with no solid ground.
+
+const draw = (page: Page) => page.getByRole('button', { name: 'Draw', exact: true })
+const gpx = (page: Page) => page.getByRole('button', { name: 'Open GPX' })
+const icon = (button: Locator) => button.locator('svg[data-icon]').first()
+
+const GPX = {
+  name: 'line.gpx',
+  mimeType: 'application/gpx+xml',
+  buffer: Buffer.from(
+    '<gpx version="1.1" creator="test"><trk><trkseg><trkpt lat="42.63" lon="0.65"></trkpt><trkpt lat="42.64" lon="0.66"></trkpt></trkseg></trk></gpx>',
+  ),
+}
+
+test.beforeEach(async ({ page }) => {
+  await mockMapterhorn(page)
+})
+
+async function open(page: Page) {
+  await page.goto('/')
+  await page.locator('[data-map-ready]').waitFor()
+}
+
+/** The box of a button, to the pixel. */
+const box = async (button: Locator) => {
+  const found = await button.boundingBox()
+  if (!found) throw new Error('not on the page')
+  return [found.x, found.y, found.width, found.height].map(Math.round)
+}
+
+test('the active view has the filled icon, on the button and in the list', async ({ page }) => {
+  await open(page)
+  await pickView(page, 'Slope')
+  await expect(icon(viewPicker(page))).toHaveAttribute('data-icon', 'slope')
+  await expect(icon(viewPicker(page))).toHaveAttribute('data-filled', 'true')
+  await viewPicker(page).click()
+  await expect(viewPicker(page)).toHaveAttribute('aria-expanded', 'true')
+  const options = viewList(page).getByRole('button')
+  await expect(options.locator('svg[data-icon]')).toHaveCount(5)
+  await expect(options.locator('svg[data-filled="true"]')).toHaveCount(1)
+  const chosen = viewList(page).getByRole('button', { name: 'Slope', exact: true })
+  await expect(chosen).toHaveAttribute('aria-pressed', 'true')
+  await expect(icon(chosen)).toHaveAttribute('data-filled', 'true')
+})
+
+test('a filled icon has the silhouette of its line one', async ({ page }) => {
+  await open(page)
+  const names = ['Relief', 'Slope', 'Elevation', 'Avalanche', 'Filter'] as const
+  const size = (name: (typeof names)[number]) =>
+    icon(viewList(page).getByRole('button', { name, exact: true })).evaluate((svg) => {
+      const { x, y, width, height } = (svg as SVGSVGElement).getBBox()
+      return [x, y, width, height]
+    })
+  for (const [i, name] of names.entries()) {
+    // Measured while another view is on, and again once it is.
+    await pickView(page, names[(i + 1) % names.length] ?? 'Relief')
+    await viewPicker(page).click()
+    const line = await size(name)
+    await page.keyboard.press('Escape')
+    await pickView(page, name)
+    await viewPicker(page).click()
+    const filled = await size(name)
+    await page.keyboard.press('Escape')
+    for (const [j, value] of line.entries()) expect(filled[j], name).toBeCloseTo(value, 0)
+  }
+})
+
+test('Draw and GPX fill while active and keep their size', async ({ page }) => {
+  await open(page)
+  await expect(icon(draw(page))).toHaveAttribute('data-filled', 'false')
+  const drawBox = await box(draw(page))
+  await draw(page).click()
+  await expect(draw(page)).toHaveAttribute('aria-pressed', 'true')
+  await expect(icon(draw(page))).toHaveAttribute('data-filled', 'true')
+  expect(await box(draw(page))).toEqual(drawBox)
+  // Actions stay line.
+  const done = page.getByRole('button', { name: 'Done' })
+  await expect(icon(done)).toHaveAttribute('data-filled', 'false')
+  await done.click()
+
+  await expect(icon(gpx(page))).toHaveAttribute('data-filled', 'false')
+  const gpxBox = await box(gpx(page))
+  // A file that cannot be read leaves no line, so the icon stays a line one.
+  await page
+    .locator('input[type=file]')
+    .setInputFiles({ ...GPX, buffer: Buffer.from('not a track') })
+  await expect(page.getByRole('alert')).toContainText('GPX')
+  await expect(icon(gpx(page))).toHaveAttribute('data-filled', 'false')
+  await page.locator('input[type=file]').setInputFiles(GPX)
+  await expect(page.getByRole('region', { name: 'Open track' })).toBeVisible()
+  await expect(icon(gpx(page))).toHaveAttribute('data-filled', 'true')
+  expect(await box(gpx(page))).toEqual(gpxBox)
+})
+
+const BARS = [
+  { width: 320, height: 568 },
+  { width: 341, height: 700 },
+  { width: 360, height: 740 },
+  { width: 375, height: 667 },
+  { width: 390, height: 844 },
+  { width: 451, height: 800 },
+  { width: 667, height: 375 },
+  { width: 740, height: 700 },
+  { width: 768, height: 1024 },
+  { width: 844, height: 390 },
+  { width: 1024, height: 768 },
+  { width: 1440, height: 900 },
+]
+
+/** The margin at each side of the top row. */
+const EDGE = 16
+
+for (const size of BARS) {
+  test(`the top row fits at ${size.width}x${size.height} @light-map`, async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile !== size.width < 900, 'one project per size')
+    await page.setViewportSize(size)
+    await open(page)
+    const search = page.getByRole('button', { name: 'Search' }).or(page.getByRole('combobox'))
+    const row = [viewPicker(page), draw(page), gpx(page), search]
+    const places: string[] = []
+    // The two longest names.
+    for (const name of ['Elevation', 'Avalanche'] as const) {
+      await pickView(page, name)
+      await page.evaluate(() => document.fonts.ready)
+      const boxes: number[][] = []
+      for (const control of [...row, page.locator('.brand'), page.locator('.compass')]) {
+        if (await control.isVisible()) boxes.push(await box(control))
+      }
+      for (const control of row) await expect(control).toBeVisible()
+      for (const [i, [x = 0, y = 0, w = 0, h = 0]] of boxes.entries()) {
+        expect(x).toBeGreaterThanOrEqual(EDGE)
+        expect(x + w, `${name}: ${boxes.join(' | ')}`).toBeLessThanOrEqual(size.width - EDGE)
+        for (const [x2 = 0, y2 = 0, w2 = 0, h2 = 0] of boxes.slice(i + 1)) {
+          const apart = x + w <= x2 || x2 + w2 <= x || y + h <= y2 || y2 + h2 <= y
+          expect(apart, `${boxes.join(' | ')}`).toBe(true)
+        }
+      }
+      for (const control of [viewPicker(page), draw(page), gpx(page)]) {
+        const [, , w = 0, h = 0] = await box(control)
+        expect(Math.min(w, h)).toBeGreaterThanOrEqual(48)
+        // Nothing of the button is cut off.
+        expect(await control.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(
+          0,
+        )
+      }
+      await expect(viewPicker(page).getByText(name, { exact: true })).toBeVisible()
+    }
+    // A view with a short name moves nothing.
+    for (const control of [viewPicker(page), draw(page), gpx(page)]) {
+      places.push((await box(control)).join())
+    }
+    await pickView(page, 'Relief')
+    for (const [i, control] of [viewPicker(page), draw(page), gpx(page)].entries()) {
+      expect((await box(control)).join()).toBe(places[i])
+    }
+  })
+}
+
+for (const width of [320, 341, 360, 375, 390]) {
+  test(`the drawing tools keep to one row at ${width} @light-map`, async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'a phone')
+    await page.setViewportSize({ width, height: 800 })
+    await open(page)
+    await draw(page).click()
+    const tools = page.locator('.draw-tools__button')
+    await expect(tools).toHaveCount(4)
+    const tops = await tools.evaluateAll((all) => all.map((b) => b.getBoundingClientRect().top))
+    expect(new Set(tops).size).toBe(1)
+  })
+}
+
+const creditButton = (page: Page) => page.locator('.maplibregl-ctrl-attrib-button')
+
+/** Which of the points of a 48 px square on the button, and of each link, take their own press. */
+const presses = (page: Page) =>
+  creditButton(page).evaluate((button) => {
+    const { x, y, width, height } = button.getBoundingClientRect()
+    // The square the styles draw around the 24 px button.
+    const after = getComputedStyle(button, '::after')
+    const left = x + Number.parseFloat(after.left)
+    const top = y + Number.parseFloat(after.top)
+    const right = x + width - Number.parseFloat(after.right)
+    const bottom = y + height - Number.parseFloat(after.bottom)
+    let missed = 0
+    for (const px of [left + 1, (left + right) / 2, right - 1]) {
+      for (const py of [top + 1, (top + bottom) / 2, bottom - 1]) {
+        if (document.elementFromPoint(px, py) !== button) missed++
+      }
+    }
+    const covered: string[] = []
+    for (const link of document.querySelectorAll<HTMLElement>('.maplibregl-ctrl-attrib-inner a')) {
+      if (!link.checkVisibility()) continue
+      for (const rect of link.getClientRects()) {
+        for (const px of [rect.left + 1, rect.right - 1]) {
+          const hit = document.elementFromPoint(px, rect.top + rect.height / 2)
+          if (hit === button) covered.push(link.textContent ?? '')
+        }
+      }
+    }
+    return { size: [right - left, bottom - top], missed, covered }
+  })
+
+test('the credit button has the app "i", with a 48 px target that covers no link', async ({
+  page,
+}) => {
+  await open(page)
+  const button = creditButton(page)
+  const style = await button.evaluate((el) => ({
+    image: getComputedStyle(el).backgroundImage,
+    colour: getComputedStyle(el).backgroundColor,
+    mask: getComputedStyle(el, '::before').maskImage,
+  }))
+  expect(style.image).toBe('none')
+  expect(style.colour).toBe('rgba(0, 0, 0, 0)')
+  expect(style.mask).toContain('svg')
+  // Open as the map loads, and again once folded.
+  const inner = page.locator('.maplibregl-ctrl-attrib-inner')
+  await expect(inner).toBeVisible()
+  expect(await presses(page)).toEqual({ size: [48, 48], missed: 0, covered: [] })
+  await expect(inner).toBeHidden({ timeout: 60_000 })
+  expect(await presses(page)).toEqual({ size: [48, 48], missed: 0, covered: [] })
+})
+
+test('the "i" of the credit is painted in forced colours', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active' })
+  await open(page)
+  const [mark, ground] = await creditButton(page).evaluate((el) => [
+    getComputedStyle(el, '::before').backgroundColor,
+    getComputedStyle(document.body).backgroundColor,
+  ])
+  expect(mark).not.toBe(ground)
+})
+
+test('the open view list is above the open credit on a phone', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'a phone')
+  await open(page)
+  await pickView(page, 'Avalanche')
+  await creditButton(page).click()
+  await expect(page.locator('.maplibregl-ctrl-attrib-inner')).toBeVisible()
+  await viewPicker(page).click()
+  const under = await viewList(page).evaluate((list) => {
+    const { left, top, width, height } = list.getBoundingClientRect()
+    let outside = 0
+    for (let x = left + 8; x < left + width - 8; x += 8) {
+      for (let y = top + 8; y < top + height - 8; y += 8) {
+        if (!list.contains(document.elementFromPoint(x, y))) outside++
+      }
+    }
+    // What is under it does not show through: nothing of it is mixed into its ground.
+    return { outside, ground: getComputedStyle(list).backgroundColor }
+  })
+  expect(under.outside).toBe(0)
+  expect(under.ground).toBe('rgb(25, 26, 29)')
+})
