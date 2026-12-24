@@ -233,5 +233,48 @@ memòria, el baixa (una tessel·la, uns 150 KB, al cas mesurat).
 del punt coincideixen en les 600 comparacions (103 marcades, 25 a menys de 0,5° d'un límit), amb els
 quatre veïns carregats. **SC-005**: canviar el filtre no fa cap petició (e2e).
 
-No mesurat: SC-003 en un iPhone 13 amb la capa real (el prototip hi donava 43 ms) i SC-004.
+No mesurat en aquesta ronda: SC-003 en un iPhone 13 amb la capa real (el prototip hi donava 43 ms) i
+SC-004. SC-004 és a la secció següent.
 
+## T007: temps i fil principal (2026-12-25)
+
+Build de proves, Chromium amb la GPU d'aquest ordinador (AMD Radeon 780M), relleu real, Aneto. La
+finestra de mòbil és de 390 x 844 i DPR 3 amb la mateixa GPU: no és cap mesura d'un telèfon.
+
+**Canviar el filtre** (SC-003): deu canvis del límit de pendent, del toc a l'últim redibuix del mapa.
+
+| Finestra | CPU | Mediana | Pitjor |
+| --- | --- | ---: | ---: |
+| 1440 | normal | 28 ms | 87 ms |
+| 1440 | 4 vegades més lenta | 123 ms | 128 ms |
+| 390 | normal | 22 ms | 147 ms |
+| 390 | 4 vegades més lenta | 112 ms | 157 ms |
+
+A l'escriptori SC-003 es compleix (200 ms). A l'iPhone 13 no s'ha mesurat amb la capa real.
+
+**Fil principal** (SC-004): l'estona seguida més llarga del codi del filtre en cada canvi, amb el
+perfil de Chrome a 0,1 ms. Compta el fitxer de la capa i el que crida, no el panell ni el dibuix del
+mapa.
+
+| Finestra | CPU | Mediana | Pitjor |
+| --- | --- | ---: | ---: |
+| 1440 | normal | 2,3 ms | 3,1 ms |
+| 1440 | 4 vegades més lenta | 12,8 ms | 14,7 ms |
+| 390 | normal | 1,2 ms | 1,9 ms |
+| 390 | 4 vegades més lenta | 5,3 ms | 12,3 ms |
+
+Els 4 ms es compleixen en aquest ordinador i **no es compleixen** amb la CPU alentida.
+
+**Òrbita** (SC-004): quatre voltes de 4 s amb el filtre i quatre sense, alternades, a 60° d'inclinació
+i sense límit de fotogrames.
+
+| Finestra | Sense filtre | Amb filtre | Canvi |
+| --- | ---: | ---: | ---: |
+| 1440 | 302,5 fps | 268,5 fps | -11,2 % |
+| 390 | 374 fps | 337 fps | -9,9 % |
+
+El límit és un 10 %: a 1440 **no es compleix** per poc. Són xifres molt per sobre dels 60 Hz d'una
+pantalla, i les voltes amb filtre van de 255 a 300 fps, o sigui que la diferència no és precisa.
+
+**SC-007**: hi ha un test que llegeix tot el text de la pàgina i el que es diu en veu alta, amb el
+panell obert a les tres parts, amb «Flat» i amb el filtre plegat.

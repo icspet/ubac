@@ -13,13 +13,13 @@ import {
   recordedRatings,
   tapRegion,
 } from './bulletin-mock'
+import { FORBIDDEN } from './forbidden'
 import { pickView, stretchRevealLimit, viewList, viewPicker } from './map-views'
 import { expect, type Page, test } from './test'
 
 test.use({ map: 'real' })
 
 const screenshotCss = fileURLToPath(new URL('./screenshot.css', import.meta.url))
-const FORBIDDEN = /\bsafe|segur|sense risc|risk.free|recommended|\beasy\b|good conditions/i
 
 const GPX =
   '<gpx version="1.1" creator="test"><trk><trkseg><trkpt lat="42.51" lon="0.82"/>' +
