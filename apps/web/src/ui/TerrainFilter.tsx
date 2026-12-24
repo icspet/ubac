@@ -19,56 +19,33 @@ import { Info } from './Info'
 import { Segmented } from './Segmented'
 import { useViewSource } from './useViewSource'
 
-export const FILTER_BUTTON_ID = 'filter-terrain'
+const EDIT_ID = 'filter-edit'
 const PANEL_ID = 'filter-panel'
 
-/** The filter and whether its panel is open. Off (null) until the panel is first opened. */
+/** What is set, and whether the panel is open. Kept in memory while other views are picked. */
 export function useTerrainFilter() {
-  const [filter, setFilter] = useState<TerrainFilter | null>(null)
+  const [filter, setFilter] = useState<TerrainFilter>(DEFAULT_TERRAIN_FILTER)
   const [open, setOpen] = useState(false)
-  // Focused after the render: under an open sheet the button is hidden and cannot take focus.
-  const toButton = useRef(false)
+  // Focused after the render, which is when the folded filter is there.
+  const toFolded = useRef(false)
   useEffect(() => {
-    if (!toButton.current) return
-    toButton.current = false
-    document.getElementById(FILTER_BUTTON_ID)?.focus()
+    if (!toFolded.current) return
+    toFolded.current = false
+    document.getElementById(EDIT_ID)?.focus()
   })
   return {
     filter,
-    open: open && filter !== null,
+    open,
     setFilter,
-    show: () => {
-      setFilter((f) => f ?? DEFAULT_TERRAIN_FILTER)
-      setOpen(true)
-    },
+    show: () => setOpen(true),
     fold: () => {
       setOpen(false)
-      toButton.current = true
-    },
-    clear: () => {
-      setFilter(null)
-      setOpen(false)
-      toButton.current = true
+      toFolded.current = true
     },
   }
 }
 
 type Filter = ReturnType<typeof useTerrainFilter>
-
-export function FilterButton({ state }: { state: Filter }) {
-  return (
-    <button
-      type="button"
-      id={FILTER_BUTTON_ID}
-      className="filter-open surface"
-      aria-expanded={state.open}
-      aria-controls={state.open ? PANEL_ID : undefined}
-      onClick={state.open ? state.fold : state.show}
-    >
-      Filter<span className="filter-open__word"> terrain</span>
-    </button>
-  )
-}
 
 /** Whether the map is too far out for the filter to be painted. */
 function useZoomedOut(map: MapLibreMap | null) {
@@ -203,8 +180,6 @@ export function TerrainFilterPanel({ state, map, view, line }: Props) {
     if (open) panel.current?.focus({ preventScroll: true })
   }, [open])
 
-  if (!filter) return null
-
   const aspects = filter.sectors.join(', ') || 'All aspects'
   const slope = slopeText(filter)
   const elevation = elevationText(filter)
@@ -236,28 +211,19 @@ export function TerrainFilterPanel({ state, map, view, line }: Props) {
         className="filter filter--folded surface"
         aria-label="Terrain filter"
       >
-        <div className="filter-chip">
-          <button
-            type="button"
-            className="filter-chip__what"
-            aria-label={`Edit filter: ${aspects}, ${slope}, ${elevation}`}
-            onClick={state.show}
-          >
-            <span>
-              {aspects}, {slope}
-              <br />
-              {elevation}
-            </span>
-          </button>
-          <button
-            type="button"
-            className="filter-chip__clear"
-            aria-label="Clear filter"
-            onClick={state.clear}
-          >
-            ×
-          </button>
-        </div>
+        <button
+          type="button"
+          id={EDIT_ID}
+          className="filter-chip"
+          aria-label={`Edit filter: ${aspects}, ${slope}, ${elevation}`}
+          onClick={state.show}
+        >
+          <span>
+            {aspects}, {slope}
+            <br />
+            {elevation}
+          </span>
+        </button>
         {notes}
         {status}
       </section>
@@ -302,14 +268,6 @@ export function TerrainFilterPanel({ state, map, view, line }: Props) {
           <p className="legend__note">Elevation data: Mapterhorn.</p>
           <p className="legend__note">Short steep faces can read flatter than they are.</p>
         </Info>
-        <button
-          type="button"
-          className="filter-text"
-          aria-label="Clear filter"
-          onClick={state.clear}
-        >
-          Clear
-        </button>
         <button
           type="button"
           className="filter-text"

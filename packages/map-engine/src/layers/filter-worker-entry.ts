@@ -1,16 +1,18 @@
 /** The terrain filter worker: elevation bytes in, painted tiles out. See `filter-layer.ts`. */
 import { decodeImage } from '../slope/browser-image'
 import { createFilterPainter } from '../slope/filter-painter'
+import { MARK } from '../slope/filter-shader'
 import { overscaleTerrarium } from '../slope/overscale'
 import type { FilterReply, FilterRequest, TileInput } from './filter-layer'
 
-const SIZE = 512
+/** The side of an elevation tile. */
+const DEM_SIZE = 512
 const port = self as unknown as {
   onmessage: (event: MessageEvent<FilterRequest>) => void
   postMessage: (reply: FilterReply, transfer?: Transferable[]) => void
 }
 
-const canvas = new OffscreenCanvas(SIZE, SIZE)
+const canvas = new OffscreenCanvas(MARK.size, MARK.size)
 let painter: ReturnType<typeof createFilterPainter> | undefined
 canvas.addEventListener('webglcontextlost', () => port.postMessage({ type: 'lost' }))
 
@@ -18,7 +20,7 @@ async function upload(tiles: ReturnType<typeof createFilterPainter>, tile: TileI
   if (tiles.has(tile.key)) return
   if (tile.window) {
     const parent = await decodeImage(tile.data)
-    tiles.upload(tile.key, { data: overscaleTerrarium(parent, tile.window), size: SIZE })
+    tiles.upload(tile.key, { data: overscaleTerrarium(parent, tile.window), size: DEM_SIZE })
     return
   }
   const bitmap = await createImageBitmap(new Blob([tile.data]), {
@@ -49,8 +51,7 @@ port.onmessage = async ({ data: request }) => {
       centre: request.centre.key,
       sides: request.sides.map((side) => side?.key),
       uniforms: request.uniforms,
-      corner: request.corner,
-      scale: request.scale,
+      scale: MARK.size / DEM_SIZE,
     })
     port.postMessage({ type: 'painted', id, bitmap, matched }, [bitmap])
   } catch (error) {

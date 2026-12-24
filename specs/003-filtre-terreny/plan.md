@@ -13,7 +13,7 @@ i les zones planes (#174).
 ## Constitució
 
 - **I**: el vel no és verd ni càlid i no diu que res sigui recomanable. La nota i l'enllaç al butlletí es veuen sempre que el filtre és actiu. Revisió d'Opus.
-- **II**: el to i la trama es trien amb una maqueta que l'Alex aprova abans de construir la interfície.
+- **II**: el to i la vora s'han triat amb un prototip al mapa que l'Alex ha aprovat (#264).
 - **V**: tot el càlcul es fa al worker, amb un màxim de 4 ms per tasca al fil principal.
 - **VII**: cap dependència ni cap arxiu nou.
 
@@ -27,14 +27,18 @@ i les zones planes (#174).
 3. **Orientació.** Surt del gradient de la mateixa finestra de Horn que el pendent, cap avall. Per sota
    de 5° no hi ha orientació.
 4. **Veïns.** No es baixen: es fan servir els que hi ha a la memòria, i la tessel·la es torna a pintar
-   quan n'arriba un. Sense això la vora d'1 px és equivocada. Passat el zoom 13 es pinta cada tessel·la amb la
-   seva finestra del relleu z13, per mantenir l'amplada de la trama. En un mòbil girat i estret
-   (720 x 500 o menys) no hi ha lloc per als dos panells. Mentre es dibuixa, el filtre queda en suspens
-   (ni trama ni fila, el valor es guarda). Amb una línia acabada o un GPX, el panell de la línia s'amaga i
-   el filtre plegat diu l'avís de la línia al costat de la seva nota. Amb #170, els graus del filtre han de
-   ser els interpolats de la spec 005.
+   quan n'arriba un. Sense això la vora d'1 px és equivocada. Cada tessel·la es pinta només a z13, a
+   1024 px, i el mapa l'estira fins a zoom 17 (#264): el zoom no demana cap pintada nova. La vora és
+   d'un píxel pintat, és a dir d'una amplada fixa sobre el terreny (uns 0,5 px de pantalla a zoom 13 i
+   8 a zoom 17). En un mòbil girat i estret (720 x 500 o menys) no hi ha lloc per als dos panells.
+   Mentre es dibuixa, el filtre queda en suspens (ni marca ni fila, el valor es guarda). Amb una línia
+   acabada o un GPX, el panell de la línia s'amaga i el filtre plegat diu l'avís de la línia al costat
+   de la seva nota. Amb #170, els graus del filtre han de ser els interpolats de la spec 005.
 5. **Altitud.** Surt del mateix relleu z13.
-6. **Dibuix.** Una capa pròpia per sobre del pendent i per sota dels noms, amb un vel semitransparent i una vora. L'Alex vol opacs els colors del pendent; el vel ha de deixar-los llegir (FR-005).
+6. **Dibuix.** Una capa pròpia sota les línies i els noms, amb un vel blau semitransparent i una vora.
+   Només es mostra a la vista «Filter» (#264), sobre el relleu gris. Es va descartar una vora per nivell
+   de zoom amb les opacitats animades: sobre el relleu 3D cada canvi d'opacitat torna a dibuixar el
+   terreny a cada fotograma, i calien cinc fonts.
 7. **Estat i enllaç.** Un objecte pur amb una sola funció per escriure'l i llegir-lo, a `localStorage` i a l'enllaç. El format es posa d'acord amb #155. Un valor dolent vol dir cap filtre.
 8. **Quatre estats.** Carregant, sense dades, error i cap coincidència surten del recompte que el worker torna per a cada tessel·la de la vista.
 9. **Vista inclinada.** Per defecte el fons queda sense filtre. Forçar-lo a z13 passa de 6 a 30

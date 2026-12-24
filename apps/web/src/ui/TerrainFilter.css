@@ -1,16 +1,4 @@
-/* Terrain filter: the button in the top row, the panel on the right, folded on the left. */
-.filter-open {
-  flex: none;
-  height: var(--ubac-touch);
-  padding: 0 12px;
-  border-radius: var(--ubac-radius-chip);
-  corner-shape: var(--ubac-corner);
-  color: var(--ubac-neu);
-  font: var(--ubac-type-control);
-  white-space: pre;
-  cursor: pointer;
-}
-
+/* Terrain filter, the fourth map view: the panel on the right, folded on the left. */
 .filter {
   position: absolute;
   z-index: 2;
@@ -220,7 +208,6 @@
   display: none;
 }
 
-.filter-open:focus-visible,
 .filter button:focus-visible,
 .filter-link:focus-visible {
   outline: var(--ubac-focus-ring);
@@ -251,51 +238,17 @@
   display: none;
 }
 
-.filter-chip {
-  display: flex;
-  align-items: center;
-}
-
-.filter-chip button {
+/* What is set, on the folded filter: a tap opens the panel. */
+.filter .filter-chip {
   min-height: var(--ubac-touch);
-  padding: 0;
+  padding: 0 10px 0 0;
   color: var(--ubac-neu);
-}
-
-.filter-chip .filter-chip__what {
-  flex: 1;
-  min-width: 0;
-  text-align: left;
   font: var(--ubac-type-figure-small-loose);
+  text-align: left;
 }
 
-.filter-chip .filter-chip__clear {
-  flex: none;
-  width: var(--ubac-touch);
-  font: 400 26px / 1 var(--ubac-font-sans);
-}
-
-/* The row has the compass in its middle: a short name keeps the button clear of it. */
-@media (--filter-icon) {
-  .filter-open__word {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-}
-
-/* The compass takes the middle of a narrow row: the button goes under it, and the folded filter
-   under the button. */
+/* The compass takes the middle of a narrow screen: the folded filter goes under it. */
 @media (--under-799) and (--tall) {
-  .filter-open {
-    position: absolute;
-    top: calc(var(--ubac-touch) + 8px);
-    left: 0;
-  }
-
   .filter--folded {
     top: var(--ubac-under-compass);
   }
@@ -417,22 +370,8 @@
   }
 
   /* What the sheet covers is put away, not left half under it. */
-  .app:has(.filter--open)
-    :is(.brand, .view-picker, .search, .draw-line, .open-track, .filter-open, .compass) {
+  .app:has(.filter--open) :is(.brand, .view-picker, .search, .draw-line, .open-track, .compass) {
     visibility: hidden;
-  }
-}
-
-/* Held sideways and narrow: no room beside the compass, so the button goes under the search. */
-@media (--wide) and (--under-799) and (--low) {
-  .filter-open {
-    position: absolute;
-    top: calc(var(--ubac-touch) + 8px);
-    right: 0;
-  }
-
-  .filter--folded {
-    right: calc(var(--ubac-edge-right) + 72px);
   }
 }
 
@@ -459,18 +398,9 @@
     align-items: center;
   }
 
-  .app:not(:has(.track-panel)) .filter--folded .filter-chip {
-    display: contents;
-  }
-
-  .app:not(:has(.track-panel)) .filter--folded .filter-chip__what,
+  .app:not(:has(.track-panel)) .filter--folded .filter-chip,
   .app:not(:has(.track-panel)) .filter--folded .filter-status {
-    grid-area: 1 / 1;
-  }
-
-  .app:not(:has(.track-panel)) .filter--folded .filter-chip__clear {
-    grid-area: 1 / 2;
-    justify-self: end;
+    grid-area: 1 / 1 / auto / -1;
   }
 
   .app:not(:has(.track-panel)) .filter--folded .filter-status {
@@ -479,7 +409,7 @@
     pointer-events: none;
   }
 
-  .app:not(:has(.track-panel)) .filter--folded:has(.filter-status p) .filter-chip__what span {
+  .app:not(:has(.track-panel)) .filter--folded:has(.filter-status p) .filter-chip span {
     visibility: hidden;
   }
 }
@@ -496,7 +426,7 @@
     max-height: calc(100dvh - var(--ubac-under-compass));
   }
 
-  .app:has(.filter--open) :is(.filter-open, .compass) {
+  .app:has(.filter--open) .compass {
     visibility: hidden;
   }
 
@@ -522,8 +452,7 @@
   }
 }
 
-/* On a phone with a line open there is room for one row: the summary, the bulletins and the clear
-   button. What is said of the view takes the summary's place, and the row grows with it. The line's
+/* On a phone with a line open there is room for one row: the summary and the bulletins. What is said of the view takes the summary's place, and the row grows with it. The line's
    panel goes under the filter and says its note. */
 @media (--small) {
   .app:has(.track-panel):has(.filter--folded) {
@@ -532,27 +461,20 @@
 
   .app:has(.track-panel) .filter.filter--folded {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto var(--ubac-touch);
+    grid-template-columns: minmax(0, 1fr) auto;
     column-gap: 6px;
     align-items: center;
     padding: 0 0 0 12px;
   }
 
   .app:has(.track-panel) .filter--folded .filter-chip {
-    display: contents;
-  }
-
-  .app:has(.track-panel) .filter--folded .filter-chip__what {
     grid-area: 1 / 1;
   }
 
   .app:has(.track-panel) .filter--folded .filter-link {
     grid-area: 1 / 2;
     width: auto;
-  }
-
-  .app:has(.track-panel) .filter--folded .filter-chip__clear {
-    grid-area: 1 / 3;
+    padding-right: 12px;
   }
 
   .app:has(.track-panel) .filter--folded .filter-status {
@@ -562,7 +484,7 @@
     pointer-events: none;
   }
 
-  .app:has(.track-panel) .filter--folded:has(.filter-status p) .filter-chip__what span {
+  .app:has(.track-panel) .filter--folded:has(.filter-status p) .filter-chip span {
     visibility: hidden;
   }
 
@@ -603,13 +525,19 @@
     width: var(--ubac-low-panel-width);
   }
 
+  /* Two lines beside the link, or the filter reaches the zone switcher. */
+  .app:has(.track-panel) .filter--folded .filter-chip {
+    padding-right: 0;
+    font-size: 13px;
+  }
+
   /* The panel's note is here too: what is said of the view gets a row of its own. */
   .app:has(.track-panel) .filter--folded .filter-status:has(p) {
     grid-area: 2 / 1 / auto / -1;
     padding: 0 10px 8px 0;
   }
 
-  .app:has(.track-panel) .filter--folded:has(.filter-status p) .filter-chip__what span {
+  .app:has(.track-panel) .filter--folded:has(.filter-status p) .filter-chip span {
     visibility: visible;
   }
 

@@ -16,7 +16,7 @@ import { PointReadout } from './ui/PointReadout'
 import { ReliefLegend } from './ui/ReliefLegend'
 import { SearchBox } from './ui/SearchBox'
 import { SlopeLegend } from './ui/SlopeLegend'
-import { FilterButton, TerrainFilterPanel, useTerrainFilter } from './ui/TerrainFilter'
+import { TerrainFilterPanel, useTerrainFilter } from './ui/TerrainFilter'
 import { useFilterLayer } from './ui/useFilterLayer'
 import { useMedia } from './ui/useMedia'
 import { useViewAt } from './ui/useViewAt'
@@ -28,12 +28,15 @@ type Line = { code: TrackCode; key: number } & (
   | { kind: 'drawn' }
 )
 
-/** What each map view shows in the legend's place. */
-const legends: Record<MapViewId, ComponentType<{ map: MapLibreMap | null; drawing?: boolean }>> = {
+type Legend = ComponentType<{ map: MapLibreMap | null; drawing?: boolean }>
+
+/** What each map view shows in the legend's place. The filter's panel says its own. */
+const legends: Record<MapViewId, Legend | null> = {
   relief: ReliefLegend,
   slope: SlopeLegend,
   elevation: ElevationLegend,
   avalanche: AvalancheView,
+  filter: null,
 }
 
 export function App() {
@@ -67,13 +70,17 @@ export function App() {
 
   useEffect(() => saveMapView(mapView), [mapView])
 
-  // Kept across views. Not offered over the danger colours: slope figures next to a danger level
-  // would read as one forecast (spec 007, FR-001).
+  // What is set is kept while other views are picked. One view at a time, so it is never painted
+  // over the slope colours, nor offered over the danger ones (spec 007, FR-001).
   const filter = useTerrainFilter()
-  // Held sideways and narrow, the drawing panel needs the room of the filter, its note and its
-  // hatch: the filter is put aside until the drawing ends.
+  const pickMapView = (next: MapViewId) => {
+    setMapView(next)
+    if (next === 'filter') filter.show()
+  }
+  // Held sideways and narrow, the drawing panel needs the room of the filter and its note: what
+  // the filter marks is put aside until the drawing ends.
   const cramped = useMedia(PHONE_LOW)
-  const filtering = mapView !== 'avalanche' && !(drawing && cramped)
+  const filtering = mapView === 'filter' && !(drawing && cramped)
   const painted = useFilterLayer(map, filtering ? filter.filter : null)
 
   const Legend = legends[mapView]
@@ -112,7 +119,7 @@ export function App() {
       {mapView !== 'avalanche' && !drawing && <PointReadout map={map} />}
       <header className="chrome chrome--top">
         <Brand />
-        <MapViewPicker value={mapView} onChange={setMapView} />
+        <MapViewPicker value={mapView} onChange={pickMapView} />
         <DrawButton pressed={drawing} replaces={line?.kind === 'file'} onDraw={toggleDrawing} />
         <OpenTrack
           onOpen={openTrack}
@@ -121,7 +128,6 @@ export function App() {
           drawn={line?.kind === 'drawn'}
           hasDrawnLine={hasDrawnLine}
         />
-        {filtering && <FilterButton state={filter} />}
         <SearchBox map={map} />
       </header>
       <Compass map={map} />
@@ -135,7 +141,7 @@ export function App() {
           line={line !== null}
         />
       )}
-      <Legend map={map} drawing={drawing} />
+      {Legend && <Legend map={map} drawing={drawing} />}
       {line?.kind === 'file' && (
         <line.code.TrackPanel
           key={line.key}
@@ -143,7 +149,7 @@ export function App() {
           track={line.track}
           onRemove={() => removeLine(OPEN_TRACK_ID)}
           onFail={fail}
-          filtered={filtering && filter.filter !== null}
+          filtered={filtering}
         />
       )}
       {line?.kind === 'drawn' && (
@@ -154,7 +160,7 @@ export function App() {
           onDone={stopDrawing}
           onRemove={removeDrawn}
           onCount={countDrawn}
-          filtered={filtering && filter.filter !== null}
+          filtered={filtering}
         />
       )}
       <footer className="chrome chrome--bottom">

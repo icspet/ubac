@@ -24,8 +24,7 @@
 @custom-media --no-swatch (max-width: 400px);
 @custom-media --tiny-row (max-width: 370px);
 
-/* The filter: its button keeps to an icon, goes under the row, and the smallest phones. */
-@custom-media --filter-icon (min-width: 721px) and (max-width: 1180px), (max-width: 379px);
+/* The filter: where it goes under the compass, and the smallest phones. */
 @custom-media --under-799 (max-width: 799px);
 @custom-media --smallest (max-width: 379px);
 @custom-media --low-or-smallest (max-height: 500px), (max-width: 379px);

@@ -13,8 +13,7 @@ export interface PaintJob {
   centre: string
   sides: readonly (string | undefined)[]
   uniforms: FilterUniforms
-  /** The window of the elevation tile to paint. */
-  corner: readonly [number, number]
+  /** Painted pixels per elevation pixel along a side; the canvas is that much larger. */
   scale: number
   solid?: boolean
 }
@@ -102,7 +101,6 @@ export function createFilterPainter(canvas: OffscreenCanvas) {
         if (name === 'sectors') gl.uniform1i(at(name), value)
         else gl.uniform1f(at(name), value)
       }
-      gl.uniform2i(at('corner'), job.corner[0], job.corner[1])
       gl.uniform1i(at('scale'), job.scale)
       gl.uniform1i(at('solid'), job.solid ? 1 : 0)
       gl.viewport(0, 0, canvas.width, canvas.height)

@@ -125,7 +125,7 @@
   }
 }
 
-/* Held upright, the compass and the filter button give up their row too, and the elevation legend,
+/* Held upright, the compass gives up its row too, and the elevation legend,
    which says nothing about safety, waits until the line is done. */
 @media (--phone) and (--tall) {
   .track-panel--drawing {
@@ -142,7 +142,6 @@
   }
 
   .app:has(.track-panel--drawing) .compass,
-  .app:has(.track-panel--drawing) .filter-open,
   .app:has(.track-panel--drawing) .legend--elevation {
     display: none;
   }

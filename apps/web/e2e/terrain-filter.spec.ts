@@ -290,7 +290,7 @@ test('has no accessibility violations, open and folded', async ({ page }) => {
 
 // A slope that falls south, 33 to 48 degrees, in the middle of one z13 tile.
 const [LNG, LAT] = at(275)
-const STEEP = `/#15/${LAT}/${LNG}/0/0`
+const STEEP = `/#16/${LAT}/${LNG}/0/0`
 const status = (page: Page) => panel(page).locator('.filter-status')
 
 /** The canvas once it no longer changes. */
@@ -393,8 +393,11 @@ test.describe('on the map', { tag: '@real-map' }, () => {
   test('paints nothing new while zooming, and is never off the map', async ({ page }) => {
     await open(page, undefined, `/#14/${LAT}/${LNG}/0/0`)
     await setFilter(page)
-    await expect(folded(page).locator('.filter-status')).toHaveText('')
+    // Also past the data here: what is said of the view must not change with the zoom.
+    const said = folded(page).locator('.filter-status')
     await shot(page)
+    const before = await said.innerText()
+    expect(before).not.toContain('Loading')
     const seen = await page.evaluate(async () => {
       const map = window.__ubacMap
       if (!map) throw new Error('No map')
@@ -420,7 +423,7 @@ test.describe('on the map', { tag: '@real-map' }, () => {
       return { asked, off }
     })
     expect(seen).toEqual({ asked: 0, off: 0 })
-    await expect(folded(page).locator('.filter-status')).toHaveText('')
+    expect(await said.innerText()).toBe(before)
   })
 
   test('takes a new context when it is lost, and says when it gives up', async ({ page }) => {
@@ -577,6 +580,39 @@ for (const size of SHARED) {
     await expect(edit(page)).toBeInViewport({ ratio: 1 })
     await expect(line.getByText(NOTE)).toBeInViewport({ ratio: 1 })
     await page.screenshot({ path: test.info().outputPath(`draw-${size.width}x${size.height}.png`) })
+  })
+}
+
+// The list of views drops over the folded filter, and on a phone over the open sheet.
+for (const size of SIZES.filter((s) => [1440, 390, 320].includes(s.width))) {
+  test(`keeps the list of views on top of the filter at ${size.width}x${size.height}`, async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile !== size.width < 1000, 'one project per size')
+    await page.setViewportSize(size)
+    await open(page, { unmatched: 4 })
+    const onTop = async () => {
+      await page.getByRole('button', { name: /^Map view/ }).click()
+      await expect(page.locator('.view-picker__option')).toHaveCount(5)
+      // Nothing else is over the middle of an option. No trial click: CI draws too slowly for one.
+      await expect
+        .poll(() =>
+          page.locator('.view-picker__option').evaluateAll(
+            (options) =>
+              options.filter((option) => {
+                const { x, y, width, height } = option.getBoundingClientRect()
+                return !option.contains(document.elementFromPoint(x + width / 2, y + height / 2))
+              }).length,
+          ),
+        )
+        .toBe(0)
+      await page.keyboard.press('Escape')
+    }
+    await enter(page)
+    await onTop()
+    await close(page)
+    await onTop()
   })
 }
 
