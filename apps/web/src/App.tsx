@@ -74,7 +74,11 @@ export function App() {
 
   // Goes with any view, so it is no view of its own (spec 011).
   const [contours, setContours] = useState(() => loadContours())
-  useEffect(() => saveContours(contours), [contours])
+  // Written when it is pressed, so nothing is kept of a switch never touched.
+  const switchContours = (on: boolean) => {
+    setContours(on)
+    saveContours(on)
+  }
 
   // Held sideways and narrow, the drawing panel needs the room of the filter and its note: the
   // filter is put aside until the drawing ends.
@@ -140,7 +144,7 @@ export function App() {
           onChange={pickMapView}
           unavailable={putAside ? 'filter' : undefined}
           contours={contours}
-          onContours={setContours}
+          onContours={switchContours}
           map={map}
         />
         <DrawButton pressed={drawing} replaces={line?.kind === 'file'} onDraw={toggleDrawing} />
