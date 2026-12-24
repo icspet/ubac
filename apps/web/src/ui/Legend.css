@@ -120,11 +120,6 @@
   margin-bottom: 8px;
 }
 
-/* The shared grey text does not reach AA on the button's own fill. Two classes, to win over it. */
-.retry-button.legend__retry {
-  color: var(--ubac-neu);
-}
-
 .legend__link:focus-visible,
 .info__button:focus-visible {
   outline: var(--ubac-focus-ring);
