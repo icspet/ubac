@@ -87,7 +87,7 @@
   width: 100%;
   padding: 0 0 2px;
   color: var(--ubac-grafit-300);
-  font: 700 13px / 1.4 var(--ubac-font-sans);
+  font: var(--ubac-type-caption);
 }
 
 .filter legend b,
@@ -170,7 +170,7 @@
 .filter-step output {
   display: grid;
   justify-items: center;
-  font: 500 15px / 1.2 var(--ubac-font-mono);
+  font: var(--ubac-type-metric-s);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }

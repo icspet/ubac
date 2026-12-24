@@ -284,6 +284,28 @@ test.describe('details behind an "i"', () => {
     await expect(button).toHaveAttribute('aria-expanded', 'true')
   })
 
+  test('with two "i"s open, Escape closes the one opened first after a new render', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'on a phone the two panels are not on screen together')
+    await open(page)
+    await pickView(page, 'Slope')
+    await page.getByRole('button', { name: 'Filter terrain' }).click()
+    // The legend's first, though it comes after the filter in the page.
+    const first = slope(page).getByRole('button', { name: 'Slope details' })
+    const second = page.getByRole('button', { name: 'Filter details' })
+    await first.click()
+    await second.click()
+    // A new filter renders both again, each with a new callback.
+    const north = page.getByRole('button', { name: 'N', exact: true })
+    await north.press('Enter')
+    await expect(north).toHaveAttribute('aria-pressed', 'true')
+    await page.keyboard.press('Escape')
+    await expect(first).toHaveAttribute('aria-expanded', 'false')
+    await expect(second).toHaveAttribute('aria-expanded', 'true')
+  })
+
   test('the strip over the charts reads the start, and says so until touched', async ({ page }) => {
     await mockSlopedDem(page)
     await open(page, '/')

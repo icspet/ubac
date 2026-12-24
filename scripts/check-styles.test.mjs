@@ -95,6 +95,8 @@ test('a block that hides from the eye only is the same as .visually-hidden', () 
   assert.equal(copy('position: absolute; width: 1px; clip-path: inset(50%);'), 0)
   assert.equal(copy('position: absolute; clip-path: inset(50%);'), 1)
   assert.equal(hiddenProblems('.a { position: absolute; }', base).length, 0)
+  const frames = '@keyframes wipe { from { clip-path: inset(0); } to { clip-path: inset(50%); } }'
+  assert.deepEqual(hiddenProblems(frames, base), [])
 })
 
 test('TypeScript and CSS have the same easing', async () => {

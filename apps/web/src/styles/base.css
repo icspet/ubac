@@ -59,7 +59,7 @@ summary:active,
 body {
   background: var(--ubac-nit);
   color: var(--ubac-neu);
-  font: 400 17px / 1.55 var(--ubac-font-sans);
+  font: var(--ubac-type-body);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
