@@ -291,16 +291,14 @@ test.describe('details behind an "i"', () => {
     test.skip(isMobile, 'on a phone the two panels are not on screen together')
     await open(page)
     await pickView(page, 'Slope')
-    await page.getByRole('button', { name: 'Filter terrain' }).click()
-    // The legend's first, though it comes after the filter in the page.
+    await openLine(page)
     const first = slope(page).getByRole('button', { name: 'Slope details' })
-    const second = page.getByRole('button', { name: 'Filter details' })
+    const second = line(page).getByRole('button', { name: 'Chart details' })
     await first.click()
     await second.click()
-    // A new filter renders both again, each with a new callback.
-    const north = page.getByRole('button', { name: 'N', exact: true })
-    await north.press('Enter')
-    await expect(north).toHaveAttribute('aria-pressed', 'true')
+    // Zoomed out, the legend renders again, with a new callback for its "i".
+    await page.evaluate(() => window.__ubacMap?.jumpTo({ zoom: 9 }))
+    await expect(slope(page).getByRole('status')).toHaveText('Zoom in to see slope')
     await page.keyboard.press('Escape')
     await expect(first).toHaveAttribute('aria-expanded', 'false')
     await expect(second).toHaveAttribute('aria-expanded', 'true')

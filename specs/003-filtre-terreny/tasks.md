@@ -12,6 +12,10 @@
 - [ ] T006 [US2] Keep the filter across layers, reloads and links, with a bad link opening without a filter; format agreed with #155; unit tests on the round trip (`apps/web/src/`)
 - [ ] T007 [US1] End to end, axe, forbidden words test, visual baselines at 1440 and 390, SC-003 and SC-004 measured (`apps/web/e2e/`, `specs/003-filtre-terreny/validation.md`)
 
+## Phase 1b: the filter as a view, card #264
+
+- [x] T009 [US1] Filter as a map view, kept settings, soft blue fill and edge painted once at z13; hatch, top bar button and the mix with Slope removed (`apps/web/src/`, `packages/map-engine/src/`)
+
 ## Phase 2: User Story 3 - Zones planes (P2), card #174
 
 - [ ] T008 [US3] Flat ground under 5 degrees painted by the same worker with its own pattern, "Flat ground can lie below slopes that avalanche." always in view, no data never shown as flat; tests, axe and visual baselines; threshold tuned with Alex on places Alex knows (`packages/map-engine/src/slope/`, `apps/web/src/ui/`)

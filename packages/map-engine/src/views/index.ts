@@ -1,4 +1,4 @@
-import { altitud, grafit, risc } from '@ubac/design-tokens'
+import { altitud, blau, grafit, risc } from '@ubac/design-tokens'
 import { ELEVATION_LAYER } from '../layers/elevation-layer'
 import { SLOPE_LAYER } from '../layers/slope-layer'
 
@@ -28,6 +28,8 @@ export const mapViews = [
     layers: [],
     swatch: [grafit[200], grafit[600], grafit[200], grafit[600]],
   },
+  // No style layers either: what it marks is painted by its own layer, added while it is picked.
+  { id: 'filter', label: 'Filter', layers: [], swatch: [grafit[400], blau[600], grafit[400]] },
 ] as const satisfies readonly {
   id: string
   label: string

@@ -101,7 +101,9 @@ panel grows upward (the avalanche legend, #247).
   sectors mean. `apps/web/src/ui/AspectRose.tsx`.
 
 - Map view picker (top row): a glass button with the view's swatch and name that opens the list
-  of views; one colour view at a time. Elevation bands: `altitud` tokens, blau to 2500 m and grafit
+  of views; one colour view at a time, the terrain filter among them. The filter marks matching
+  ground with `blau-600` at 38 % and a `blau-900` edge over the grey relief, with no pattern
+  (spec 003). Elevation bands: `altitud` tokens, blau to 2500 m and grafit
   above. Under 480 px the brand chip shows the symbol only. `apps/web/src/ui/MapViewPicker.tsx`.
 - Brand chip (top left), view switcher (segmented control, bottom centre), MapLibre controls
   restyled to the glass surface. See `apps/web/src/ui/`.

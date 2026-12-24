@@ -26,7 +26,7 @@ describe('saved map view', () => {
 
   it('round-trips each view', () => {
     const store = memoryStore()
-    for (const view of ['slope', 'elevation', 'relief'] as const) {
+    for (const view of ['slope', 'elevation', 'filter', 'relief'] as const) {
       saveMapView(view, store)
       expect(loadMapView(store)).toBe(view)
     }

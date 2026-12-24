@@ -11,14 +11,14 @@ import type { TerrainFilter } from './filter'
 import { ASPECT_MIN_SLOPE } from './slope'
 
 /**
- * The hatch chosen in #214: a light line beside a dark one, and a gap of the same width that
- * leaves the slope classes as they are. Opaque enough that no class under it turns it green or
- * warm. Widths in tile pixels.
+ * What marks matching ground (#264): a soft blue with a darker edge. Each tile is painted once, at
+ * zoom 13, so nothing changes on zoom. `size` is the painted tile's side and `width` the edge's,
+ * both in painted pixels.
  */
-export const HATCH = {
-  period: 8,
-  line: { colour: blau[50], alpha: 0.95, width: 2 },
-  casing: { colour: blau[900], alpha: 0.85, width: 2 },
+export const MARK = {
+  size: 1024,
+  fill: { colour: blau[600], alpha: 0.38 },
+  edge: { colour: blau[900], alpha: 0.95, width: 1 },
 } as const
 
 /** No limit: below or above anything a tile can hold. */
@@ -74,10 +74,9 @@ uniform sampler2D centre, north, south, west, east;
 uniform bool hasNorth, hasSouth, hasWest, hasEast;
 uniform float slopeMin2, slopeMax2, aspectMin2, elevationMin, elevationMax;
 uniform int sectors;
-// The window of the elevation tile to paint: its corner, and output pixels per elevation pixel.
-uniform ivec2 corner;
+// Painted pixels per elevation pixel, along a side.
 uniform int scale;
-// For the comparison with the CPU: every matching pixel painted, with no hatch.
+// For the comparison with the CPU: every matching pixel painted alike.
 uniform bool solid;
 out vec4 colour;
 
@@ -104,11 +103,9 @@ int at(int x, int y) {
   return raw(centre, inside(x), inside(y));
 }
 
-void main() {
-  size = textureSize(centre, 0).x;
-  // Image row 0 is the top of the canvas.
-  ivec2 pixel = ivec2(int(gl_FragCoord.x), size - 1 - int(gl_FragCoord.y));
-  int x = corner.x + pixel.x / scale, y = corner.y + pixel.y / scale;
+// Whether the elevation pixel matches. Outside the tile, as far as the sides reach.
+bool matches(ivec2 p) {
+  int x = p.x, y = p.y;
   int a = at(x - 1, y - 1), b = at(x, y - 1), c = at(x + 1, y - 1);
   int d = at(x - 1, y), e = at(x, y), f = at(x + 1, y);
   int g = at(x - 1, y + 1), h = at(x, y + 1), k = at(x + 1, y + 1);
@@ -116,24 +113,41 @@ void main() {
   float south_ = float(g + 2 * h + k - (a + 2 * b + c));
   float m2 = east_ * east_ + south_ * south_;
   float height = float(e);
-  if (slopeMin2 >= 0.0 && m2 < slopeMin2) discard;
-  if (slopeMax2 >= 0.0 && m2 >= slopeMax2) discard;
-  if (elevationMin >= 0.0 && height < elevationMin) discard;
-  if (elevationMax >= 0.0 && height >= elevationMax) discard;
+  if (slopeMin2 >= 0.0 && m2 < slopeMin2) return false;
+  if (slopeMax2 >= 0.0 && m2 >= slopeMax2) return false;
+  if (elevationMin >= 0.0 && height < elevationMin) return false;
+  if (elevationMax >= 0.0 && height >= elevationMax) return false;
   if (sectors != 0) {
-    if (m2 < aspectMin2) discard;
+    if (m2 < aspectMin2) return false;
     // Downhill: towards (east, north) = (-east_, south_). Sectors clockwise from north.
     float ex = -east_, no = south_, ae = abs(ex), an = abs(no);
     int sector;
     if (ae < an * TAN_HALF_SECTOR) sector = no >= 0.0 ? 0 : 4;
     else if (an < ae * TAN_HALF_SECTOR) sector = ex >= 0.0 ? 2 : 6;
     else sector = ex >= 0.0 ? (no >= 0.0 ? 1 : 3) : (no >= 0.0 ? 7 : 5);
-    if ((sectors & (1 << sector)) == 0) discard;
+    if ((sectors & (1 << sector)) == 0) return false;
   }
-  // A match in a gap of the hatch is kept, and clear: the occlusion query counts it.
-  int stripe = (pixel.x + pixel.y) % ${HATCH.period};
+  return true;
+}
+
+// A painted pixel to elevation pixel: floored, so one left of the tile is in the pixel before it.
+// Past a side that is not in memory the tile's own pixel answers, so no edge is drawn there.
+bool matchesPainted(ivec2 q) {
+  ivec2 p = ivec2(floor(vec2(q) / float(scale)));
+  if ((p.x < 0 && !hasWest) || (p.x >= size && !hasEast)) p.x = inside(p.x);
+  if ((p.y < 0 && !hasNorth) || (p.y >= size && !hasSouth)) p.y = inside(p.y);
+  return matches(p);
+}
+
+void main() {
+  size = textureSize(centre, 0).x;
+  // Image row 0 is the top of the canvas.
+  ivec2 q = ivec2(int(gl_FragCoord.x), size * scale - 1 - int(gl_FragCoord.y));
+  if (!matchesPainted(q)) discard;
+  ivec2 across = ivec2(${MARK.edge.width}, 0), down = across.yx;
+  bool edge = !matchesPainted(q + across) || !matchesPainted(q - across) ||
+    !matchesPainted(q + down) || !matchesPainted(q - down);
   if (solid) colour = vec4(1.0);
-  else if (stripe < ${HATCH.line.width}) colour = ${premultiplied(HATCH.line)};
-  else if (stripe < ${HATCH.line.width + HATCH.casing.width}) colour = ${premultiplied(HATCH.casing)};
-  else colour = vec4(0.0);
+  else if (edge) colour = ${premultiplied(MARK.edge)};
+  else colour = ${premultiplied(MARK.fill)};
 }`

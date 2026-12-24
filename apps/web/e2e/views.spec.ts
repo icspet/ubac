@@ -50,6 +50,7 @@ test.describe('view picker', { tag: '@light-map' }, () => {
       'Slope',
       'Elevation',
       'Avalanche',
+      'Filter',
     ])
     await expect(viewList(page).getByRole('button', { name: 'Relief' })).toHaveAttribute(
       'aria-pressed',
@@ -83,7 +84,7 @@ test.describe('view picker', { tag: '@light-map' }, () => {
     for (const width of [390, 360]) {
       await page.setViewportSize({ width, height: 780 })
       await open(page)
-      // The longest name of the four.
+      // One of the longest names.
       await pickView(page, 'Elevation')
       await expect(page.getByRole('button', { name: 'Search' })).toBeInViewport({ ratio: 1 })
     }

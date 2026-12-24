@@ -38,11 +38,14 @@ async function compare(
   sides: (DecodedImage | undefined)[],
   cell: number,
   filters: TerrainFilter[],
-  /** The part of the tile painted, as past the tile's own zoom. */
-  { corner, scale }: { corner: [number, number]; scale: number } = { corner: [0, 0], scale: 1 },
+  /** Canvas pixels per elevation pixel, along a side. */
+  scale = 1,
+  /** As the map is painted, not solid: marked is anything that is not clear. */
+  marked = false,
 ) {
   const size = centre.width
-  const canvas = new OffscreenCanvas(size, size)
+  const out = size * scale
+  const canvas = new OffscreenCanvas(out, out)
   const painter = createFilterPainter(canvas)
   painter.upload('centre', { data: centre.data, size })
   const keys = sides.map((side, i) => {
@@ -52,7 +55,7 @@ async function compare(
   })
   const [north, south, west, east] = sides
   const terrain = tileTerrain(centre, { north, south, west, east }, cell)
-  const flat = new OffscreenCanvas(size, size).getContext('2d', { willReadFrequently: true })
+  const flat = new OffscreenCanvas(out, out).getContext('2d', { willReadFrequently: true })
   if (!flat) throw new Error('2D canvas is not available')
   const results = []
   for (const filter of filters) {
@@ -60,19 +63,18 @@ async function compare(
       centre: 'centre',
       sides: keys,
       uniforms: filterUniforms(filter, cell),
-      corner,
       scale,
-      solid: true,
+      solid: !marked,
     })
-    flat.clearRect(0, 0, size, size)
+    flat.clearRect(0, 0, out, out)
     flat.drawImage(bitmap, 0, 0)
-    const gpu = flat.getImageData(0, 0, size, size).data
+    const gpu = flat.getImageData(0, 0, out, out).data
     let different = 0
     let expected = 0
-    for (let p = 0; p < size * size; p++) {
+    for (let p = 0; p < out * out; p++) {
       // The pixel of the tile that this one of the canvas stands for.
-      const x = corner[0] + Math.floor((p % size) / scale)
-      const y = corner[1] + Math.floor(Math.floor(p / size) / scale)
+      const x = Math.floor((p % out) / scale)
+      const y = Math.floor(Math.floor(p / out) / scale)
       const i = y * size + x
       const want =
         matchTerrain(
@@ -82,7 +84,7 @@ async function compare(
           terrain.aspect[i] as number,
         ) === 'match'
       if (want) expected += 1
-      if (want !== (gpu[p * 4 + 3] as number) > 127) different += 1
+      if (want !== (gpu[p * 4 + 3] as number) > (marked ? 0 : 127)) different += 1
     }
     results.push({ different, expected, matched })
   }
@@ -123,13 +125,8 @@ async function relief(url: string) {
     results.push(...(await compare(nw, [undefined, sw, undefined, ne], size, filters)))
     results.push(...(await compare(se, [ne, undefined, sw, undefined], size, filters)))
   }
-  // Past zoom 13: a quarter of the side, away from the corner, four canvas pixels to each.
-  results.push(
-    ...(await compare(nw, [undefined, sw, undefined, ne], cell / 3, BANDS, {
-      corner: [(nw.width / 4) * 3, nw.width / 4],
-      scale: 4,
-    })),
-  )
+  // As the map paints: two canvas pixels to each along a side, with the fill and the edge.
+  results.push(...(await compare(nw, [undefined, sw, undefined, ne], cell / 3, BANDS, 2, true)))
   return results
 }
 

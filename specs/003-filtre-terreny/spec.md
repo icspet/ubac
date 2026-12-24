@@ -5,6 +5,10 @@
 **Status**: Aprovada per l'Alex el 2026-12-22. Amb pla i tasques
 **Input**: Targetes #156 («N a NE, 30 a 35 graus, per sobre de 2.200 m») i #174 (zones planes on un snowboard o uns esquís es quedarien parats). Petició de l'Alex: «vull que analitzis tot el que incorporava fatmap i que ho fem igual o millor». L'anàlisi és a `docs/product/fatmap.md`.
 
+## Canvi del 2026-12-24: el filtre és una vista (#264)
+
+L'Alex va provar tres dibuixos en un mapa amb zoom i va decidir: el filtre és una vista més del desplegable (Relief, Slope, Avalanche, Filter; l'altitud hi continua), només n'hi ha una d'activa i el filtre no es barreja mai amb els colors de pendent. La trama costava de llegir sobre els colors i canviava d'amplada a cada nivell de zoom. Ara el terreny que compleix el filtre porta un blau suau amb una vora, sobre el relleu gris. Els apartats de sota ja ho recullen.
+
 ## Context
 
 Avui Ubac pinta el pendent en quatre classes a partir de 30°. No diu cap a on mira una pala ni on el terreny és pla. Aquesta feature hi afegeix un filtre: l'usuari tria orientacions, un rang de pendent i un rang d'altitud, i el mapa marca el terreny que compleix les tres condicions. Les zones planes són una capa a part, amb les mateixes dades.
@@ -17,7 +21,7 @@ FATMAP tenia el filtre i dues coses en què podem ser millors: es perdia en obri
 
 ### User Story 1 - Trobar les pales que compleixen el que busco (Priority: P1)
 
-Una esquiadora ha llegit al butlletí que el problema és a les cares N i NE per sobre de 2.200 m. Obre el filtre, tria N i NE, de 30 a 45° i des de 2.200 m, i veu sobre el relleu quines pales són.
+Una esquiadora ha llegit al butlletí que el problema és a les cares N i NE per sobre de 2.200 m. Tria la vista «Filter», tria N i NE, de 30 a 45° i des de 2.200 m, i veu sobre el relleu quines pales són.
 
 **Why this priority**: és el resultat de la targeta #156 i la base de les condicions per pala.
 
@@ -25,7 +29,7 @@ Una esquiadora ha llegit al butlletí que el problema és a les cares N i NE per
 
 **Acceptance Scenarios**:
 
-1. **Given** el filtre obert, **When** trio N i NE, de 30 a 35° i des de 2.200 m, **Then** es marca només el terreny que compleix les tres condicions alhora.
+1. **Given** la vista «Filter», que comença a 30–45°, **When** trio N i NE, de 30 a 35° i des de 2.200 m, **Then** es marca només el terreny que compleix les tres condicions alhora.
 2. **Given** un filtre actiu, **When** toco un punt, **Then** la lectura diu els graus, l'orientació i l'altitud, i coincideix amb el que hi ha marcat.
 3. **Given** un filtre actiu, **When** canvio l'orientació, **Then** el mapa ho reflecteix sense tornar a baixar les dades de la vista.
 4. **Given** un filtre que no troba res a la vista, **Then** la interfície ho diu amb «Nothing in view matches this filter», i no ho confon amb «encara carrega» ni amb «aquí no hi ha dades».
@@ -35,18 +39,18 @@ Una esquiadora ha llegit al butlletí que el problema és a les cares N i NE per
 
 ### User Story 2 - No perdre el filtre i poder-lo enviar (Priority: P2)
 
-L'esquiadora activa els colors de pendent, mou el mapa i torna l'endemà: el filtre hi és. Envia l'enllaç al company i ell veu la mateixa vista amb el mateix filtre.
+L'esquiadora passa a la vista de pendent, mou el mapa i torna al filtre: el que havia triat hi és. Recarregar i enviar l'enllaç són a #218.
 
 **Why this priority**: perdre el filtre en canviar de capa era la queixa que hem trobat sobre el de FATMAP.
 
-**Independent Test**: posar un filtre, activar i desactivar el pendent, recarregar i obrir l'enllaç en un navegador net; el filtre és el mateix en els quatre casos.
+**Independent Test**: posar un filtre, passar per les altres vistes i tornar; el filtre és el mateix. Amb #218, també recarregant i obrint l'enllaç en un navegador net.
 
 **Acceptance Scenarios**:
 
-1. **Given** un filtre actiu, **When** activo o desactivo una altra capa, **Then** el filtre no canvia.
+1. **Given** un filtre posat, **When** trio una altra vista i hi torno, **Then** el filtre no ha canviat.
 2. **Given** un filtre actiu, **When** obro l'enllaç en un altre navegador, **Then** veig la mateixa vista i el mateix filtre.
 3. **Given** un enllaç amb un filtre mal format, **Then** el mapa s'obre sense filtre i sense errors de consola.
-4. **Given** un filtre actiu amb el panell plegat, **Then** es continua veient que hi ha un filtre i quin és, i es pot treure amb un toc.
+4. **Given** la vista «Filter» amb el panell plegat, **Then** es continua veient quin filtre hi ha, i se'n surt triant una altra vista.
 
 ---
 
@@ -71,7 +75,7 @@ Un snowboarder mira la sortida d'una vall, activa les zones planes i veu els tra
 - **Terreny gairebé pla**: l'orientació no hi vol dir res i salta d'un costat a l'altre. Per sota d'un pendent mínim, un punt no té orientació i cap filtre d'orientació el marca.
 - **Nord**: el rang N va de 337,5° a 22,5° i passa pel zero.
 - **Vista allunyada**: el filtre no es pinta per sota de zoom 13. En una vista inclinada, el fons pot quedar sense filtre, i el mapa no pot fer creure que allà no hi ha terreny que el compleixi.
-- **Vista d'allaus**: el filtre no s'hi ofereix (una xifra de pendent al costat del nivell de perill es llegiria com una sola previsió, spec 007, FR-001). L'estat es guarda i torna en canviar de vista.
+- **Altres vistes**: el filtre no es pinta mai sobre el pendent, l'altitud ni els colors de perill (una xifra de pendent al costat del nivell de perill es llegiria com una sola previsió, spec 007, FR-001). El que s'havia triat es guarda.
 - **Sostre del pendent**: si el rang arriba al màxim del control, inclou tot el que és més dret. Una paret de 60° no pot desaparèixer del filtre «45° o més».
 - **Llacs**: surten com a plans. A l'hivern poden estar glaçats o no, i la capa no ho sap.
 - **Glaceres**: un pla de glacera pot tenir esquerdes. No es pinta res que ho desmenteixi; les esquerdes són a #146.
@@ -88,20 +92,20 @@ Un snowboarder mira la sortida d'una vall, activa les zones planes i veu els tra
 - **FR-001**: El filtre MUST combinar orientació (qualsevol conjunt de N, NE, E, SE, S, SW, W i NW), pendent (mínim i màxim) i altitud (mínim i màxim). El terreny marcat compleix totes les condicions posades; una condició buida no filtra.
 - **FR-002**: El pendent del filtre MUST ser el mateix que pinta la capa de pendent i que diu la lectura del punt, també a 30, 35, 40 i 45°.
 - **FR-003**: L'orientació MUST ser la direcció cap on baixa la pala, calculada amb la mateixa finestra que el pendent.
-- **FR-004**: El terreny marcat MUST NOT ser verd ni fer servir cap color càlid, i MUST NOT dur cap símbol d'aprovació. El color surt de `packages/design-tokens`.
-- **FR-005**: Amb el filtre i el pendent alhora, les quatre classes de pendent MUST continuar distingint-se, dins i fora del terreny marcat.
-- **FR-006**: El filtre MUST mantenir-se en canviar de capa, en moure el mapa i en recarregar, i MUST anar a l'enllaç de la vista. El format de l'enllaç es decideix amb #155.
+- **FR-004**: El terreny marcat porta un blau suau amb una vora més fosca, sense trama, sobre el relleu gris. MUST NOT ser verd ni fer servir cap color càlid, i MUST NOT dur cap símbol d'aprovació. El color surt de `packages/design-tokens`.
+- **FR-005**: El filtre MUST ser una vista del mapa (spec 006): mai alhora que el pendent. En fer zoom la marca MUST NOT saltar: ni el color canvia ni es torna a demanar cap pintada.
+- **FR-006**: El filtre MUST mantenir-se en canviar de vista i en moure el mapa. En recarregar i a l'enllaç de la vista: #218, amb el format que es decideixi amb #155.
 - **FR-007**: La lectura del punt MUST afegir-hi l'orientació, en lletres i en graus.
 - **FR-008**: «Encara carrega», «no hi ha dades», «ha fallat» i «res no compleix el filtre» MUST ser quatre estats diferents a la pantalla.
 
 #### Zones planes
 
-- **FR-009**: La capa de zones planes MUST poder-se activar sola, amb el pendent o amb el filtre.
+- **FR-009**: La capa de zones planes MUST poder-se activar sola o amb el pendent. Com conviu amb la vista del filtre es decideix a #174.
 - **FR-010**: Amb la capa activa, el text que un pla pot ser a sota d'una pala que descarrega MUST ser visible, també amb la llegenda del mòbil plegada.
 
 #### Text
 
-- **FR-011**: Cap text MUST dir o suggerir que el terreny marcat és recomanable, ni que el que no ho està és pitjor o millor (constitució I). El botó diu «Filter terrain», mai «Find good slopes».
+- **FR-011**: Cap text MUST dir o suggerir que el terreny marcat és recomanable, ni que el que no ho està és pitjor o millor (constitució I). La vista es diu «Filter» i el panell «Filter terrain», mai «Find good slopes».
 - **FR-012**: El filtre MUST mostrar la font i la resolució de les dades, com la capa de pendent.
 
 #### Dades
@@ -121,7 +125,7 @@ Un snowboarder mira la sortida d'una vall, activa les zones planes i veu els tra
 - **SC-002** (orientació): contra una referència independent amb la mateixa finestra, l'error d'orientació és de 10° o menys en el 95 % dels punts amb 20° de pendent o més.
 - **SC-003** (temps): canviar el filtre amb la vista ja carregada es veu en 200 ms o menys a l'escriptori i 500 ms o menys en un iPhone 13.
 - **SC-004** (fil principal): cap tasca del filtre passa de 4 ms al fil principal (constitució V), i l'òrbita de prova no perd més d'un 10 % de fotogrames amb el filtre actiu.
-- **SC-005** (dades): amb el pendent activat, posar el filtre no baixa cap dada nova de la mateixa vista.
+- **SC-005** (dades): canviar el filtre no baixa cap dada nova de la mateixa vista.
 - **SC-006** (accessibilitat): tot el filtre es pot fer amb teclat i amb lector de pantalla, i axe no hi troba cap error.
 - **SC-007** (text): cap cadena nova conté les paraules prohibides de la constitució I; ho comprova un test.
 
@@ -136,9 +140,9 @@ Un snowboarder mira la sortida d'una vall, activa les zones planes i veu els tra
 
 ## Decisions de l'Alex (2026-12-22)
 
-1. **Marca**: el terreny que compleix el filtre porta un vel de color fred al damunt. La resta no s'enfosqueix, perquè les pales dretes del voltant s'han de continuar veient. El to i la trama es trien amb una maqueta.
+1. **Marca** (canviada el 2026-12-24, #264): blau suau i vora, sense trama, sobre el relleu gris. La resta no s'enfosqueix, perquè les pales dretes del voltant s'han de continuar veient.
 2. **Pendent**: límits fixos a 5, 20, 25, 30, 35, 40, 45 i 50°. Són límits on tothom pot entendre el que tria. Ja no depenen de la mida de cap arxiu.
 3. **Zones planes**: menys de 5°, com a punt de partida sense cap mesura que l'avali. Es fixa a l'app amb dos o tres llocs on l'Alex sap que es queda parat.
-4. **Zoom i càlcul** (canviada el 2026-12-22): el filtre es veu des de zoom 13. Més lluny, el mapa diu «Zoom in to see the filter». Es calcula al navegador. Si això és més lent que llegir-ho d'un arxiu, es guarden arxius (l'Alex: «si calcularho al navegador implicar mes lent, gyardem arxius»). SC-008 diu com es mesura. Baixar a zoom 12 es mira més endavant.
+4. **Zoom i càlcul** (canviada el 2026-12-22): el filtre es veu des de zoom 13. Més lluny, el mapa diu «Zoom in to see the filter». Es calcula al navegador, i cada tessel·la es pinta una sola vegada, a z13: passat el zoom 13 el mapa l'estira (#264). Si això és més lent que llegir-ho d'un arxiu, es guarden arxius (l'Alex: «si calcularho al navegador implicar mes lent, gyardem arxius»). SC-008 diu com es mesura. Baixar a zoom 12 es mira més endavant.
 5. **Ordre**: primer es decideix el detall de prop (#139 i #170) i després es construeixen les dades una sola vegada. Decidit el 2026-12-22: el detall de prop no reconstrueix cap arxiu (spec 005), i per tant el filtre no l'ha d'esperar. El pla ha de resoldre com coincideixen el filtre i el pendent interpolat de prop (FR-002).
 6. **Preu**: el filtre és gratuït.

@@ -38,7 +38,7 @@
 
 .view-picker__list {
   position: absolute;
-  /* Over the filter button, which on a narrow screen sits under the top row. */
+  /* Over what else is in the top row. */
   z-index: 1;
   top: calc(100% + 8px);
   left: 0;
@@ -68,6 +68,11 @@
 
 .view-picker__option[aria-pressed="true"] {
   background: var(--ubac-grafit-700);
+}
+
+.view-picker__option[aria-disabled="true"] {
+  color: var(--ubac-grafit-600);
+  cursor: default;
 }
 
 .view-picker__button:focus-visible,

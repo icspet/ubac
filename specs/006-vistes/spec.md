@@ -8,6 +8,8 @@
 
 Avui hi ha un botó que activa el pendent. Aquesta feature el canvia per un selector on cada vista nova té el seu lloc. La primera vista nova és l'altitud. El butlletí d'allaus (#221) i la neu (#176) s'hi afegiran amb la seva pròpia spec.
 
+El 2026-12-24 (#264) el filtre del terreny (spec 003) passa a ser una vista més, «Filter». Abans era un botó a part que es pintava sobre qualsevol vista, i la trama sobre els colors de pendent costava de llegir.
+
 ## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - Triar què veig al mapa (Priority: P1)
@@ -46,6 +48,7 @@ Una esquiadora tria «Elevation» i veu què queda per sobre de 2.500 m.
 - **FR-003**: La vista triada MUST mantenir-se entre sessions i MUST respectar el que ja hi havia desat per al pendent.
 - **FR-004**: La vista d'altitud MUST pintar-se del relleu que el mapa ja baixa, amb colors freds o neutres dels tokens. No hi ha cap color càlid ni verd.
 - **FR-005**: La vista de pendent, la seva llegenda i els seus textos MUST NOT canviar. (Després, la targeta #241 en mou part darrere la "i": spec 001, FR-006 i FR-012.)
+- **FR-007**: La vista «Filter» MUST seguir la spec 003: en triar-la s'obre el seu panell, no té llegenda a part i el que s'hi ha posat es guarda mentre es mira una altra vista (#264).
 - **FR-006**: Cap text MUST relacionar una altitud amb neu, seguretat o condicions (constitució I).
 
 ## Success Criteria _(mandatory)_

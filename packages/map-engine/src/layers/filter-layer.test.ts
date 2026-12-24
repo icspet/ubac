@@ -7,7 +7,6 @@ import {
   type FilterReply,
   type FilterRequest,
   type FilterWorker,
-  filterWindow,
 } from './filter-layer'
 
 type Paint = (params: { url: string }, abort: AbortController) => Promise<{ data: unknown }>
@@ -32,6 +31,7 @@ function setup(
   const views: FilterView[] = []
   const layers = new Set<string>()
   let tiles: string[] = []
+  let spec: { minzoom?: number; maxzoom?: number } = {}
   let paint: Paint | undefined
   let read = () => {}
   let covering = [TILE]
@@ -87,8 +87,9 @@ function setup(
     },
   }
   const map = {
-    addSource: (_: string, spec: { tiles: string[] }) => {
-      tiles = spec.tiles
+    addSource: (_: string, added: { tiles: string[]; minzoom: number; maxzoom: number }) => {
+      spec = added
+      tiles = added.tiles
     },
     addLayer: (layer: { id: string }) => layers.add(layer.id),
     getLayer: (id: string) => (id === 'slope' || layers.has(id) ? {} : undefined),
@@ -129,6 +130,7 @@ function setup(
     views,
     visibility,
     url: () => tiles[0],
+    source: () => spec,
     read: () => read(),
     cover: (next: (typeof TILE)[]) => {
       covering = next
@@ -143,18 +145,11 @@ function setup(
 const tick = () => new Promise((resolve) => setTimeout(resolve, 200))
 const painted = (requests: FilterRequest[]) => requests.filter((r) => r.type === 'paint')
 
-describe('filterWindow', () => {
-  it('paints a finer tile from the window of its z13 tile', () => {
-    expect(filterWindow(TILE)).toEqual({ tile: TILE, corner: [0, 0], scale: 1 })
-    expect(filterWindow({ z: 15, x: 4110 * 4 + 3, y: 3021 * 4 + 1 })).toEqual({
-      tile: TILE,
-      corner: [384, 128],
-      scale: 4,
-    })
-  })
-})
-
 describe('createFilterLayer', () => {
+  it('paints at zoom 13 only, so that a zoom asks for no other painting', () => {
+    expect(setup().source()).toMatchObject({ minzoom: 13, maxzoom: 13 })
+  })
+
   it('reads only the tile itself and paints again when a neighbour arrives', async () => {
     const t = setup()
     await t.ask()

@@ -54,8 +54,7 @@
   }
 
   /* The open search covers the top of the phone screen; the compass would show through its gaps. */
-  .chrome--top:has(.search[data-expanded="true"]) ~ .compass,
-  .chrome--top:has(.search[data-expanded="true"]) .filter-open {
+  .chrome--top:has(.search[data-expanded="true"]) ~ .compass {
     visibility: hidden;
   }
 }

@@ -1,6 +1,9 @@
 /**
  * The terrain filter on the map (spec 003): a raster source painted in a worker with WebGL2 from
- * the z13 elevation. Loaded the first time a filter is set.
+ * the z13 elevation. Loaded the first time the filter view is picked.
+ *
+ * Tiles are painted at zoom 13 only and the map stretches them past it, so a zoom asks for no
+ * other painting: nothing on the ground changes while it moves.
  *
  * Only the elevation of the tile itself is read. A neighbour that is not in memory is left out, so
  * the edge pixel repeats, and the tiles are painted again when it arrives.
@@ -20,8 +23,6 @@ import { metersPerPixel } from '../slope/slope'
 import { SLOPE_LAYER } from './slope-layer'
 
 export const FILTER_LAYER = 'ubac-filter'
-/** Painted for each zoom up to here, so the hatch keeps its width on screen. */
-const PAINT_MAX_ZOOM = 17
 const SIZE = 512
 /** Neighbours arrive in bursts: one repaint for those close together. */
 const REPAINT_DELAY_MS = 150
@@ -48,8 +49,6 @@ export type FilterRequest =
       /** North, south, west, east. */
       sides: (TileInput | undefined)[]
       uniforms: FilterUniforms
-      corner: [number, number]
-      scale: number
     }
   /** For tests: the context is lost, as a busy phone can lose it. */
   | { type: 'lose' }
@@ -89,16 +88,6 @@ interface Entry {
   state: State
   /** Neighbours that were not in memory when it was painted. */
   missing: TileId[]
-}
-
-/** The z13 tile behind a painted tile, and the window of it. */
-export function filterWindow({ z, x, y }: TileId) {
-  const scale = 2 ** (z - FILTER_MIN_ZOOM)
-  return {
-    tile: { z: FILTER_MIN_ZOOM, x: Math.floor(x / scale), y: Math.floor(y / scale) },
-    corner: [(x % scale) * (SIZE / scale), (y % scale) * (SIZE / scale)] as [number, number],
-    scale,
-  }
 }
 
 const input = (tile: TileId, dem: DemData): TileInput => {
@@ -160,7 +149,7 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
       // MapLibre reads `terrain` and does not type it; the tilted e2e test holds it to that.
       const covering = map.coveringTiles({
         tileSize: SIZE,
-        maxzoom: PAINT_MAX_ZOOM,
+        maxzoom: FILTER_MIN_ZOOM,
         roundZoom: true,
         terrain: map.terrain ?? undefined,
       } as Parameters<MapLibreMap['coveringTiles']>[0])
@@ -244,8 +233,8 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
   const paint = async (params: { url: string }, abort: AbortController) => {
     const match = /:\/\/\d+\/(\d+)\/(\d+)\/(\d+)$/.exec(params.url)
     if (!match) throw new Error(`Not a filter tile: ${params.url}`)
-    const [z, x, y] = [Number(match[1]), Number(match[2]), Number(match[3])]
-    const key = `${z}/${x}/${y}`
+    const tile = { z: Number(match[1]), x: Number(match[2]), y: Number(match[3]) }
+    const key = `${tile.z}/${tile.x}/${tile.y}`
     const { signal } = abort
     busy += 1
     try {
@@ -254,7 +243,7 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
       for (;;) {
         const asked = revision
         try {
-          const result = await attempt({ z, x, y }, key, asked, signal)
+          const result = await attempt(tile, key, asked, signal)
           if (asked === revision) return result
           if (!(result.data instanceof ArrayBuffer)) result.data.close()
         } catch (error) {
@@ -266,7 +255,7 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
     }
   }
 
-  const attempt = async (at: TileId, key: string, asked: number, signal: AbortSignal) => {
+  const attempt = async (tile: TileId, key: string, asked: number, signal: AbortSignal) => {
     const record = (state: State, missing: TileId[] = []) => {
       if (asked !== revision) return
       entries.set(key, { state, missing })
@@ -275,7 +264,6 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
     // A repaint keeps what is said of the tile until the new answer.
     if (!entries.has(key)) record('loading')
     try {
-      const { tile, corner, scale } = filterWindow(at)
       // The coverage is the slope archives' (FR-013), as for the slope colours.
       const covered = (await data.coverage(tile, signal)) === 'data'
       const dem = covered ? await data.getDem(tile, signal) : undefined
@@ -308,8 +296,6 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
               centre,
               sides,
               uniforms: filterUniforms(filter, cell),
-              corner,
-              scale,
             },
             transfer,
           )
@@ -349,7 +335,7 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
       tiles: [url()],
       tileSize: SIZE,
       minzoom: FILTER_MIN_ZOOM,
-      maxzoom: PAINT_MAX_ZOOM,
+      maxzoom: FILTER_MIN_ZOOM,
     })
     // Above the slope colours, under the lines and the names.
     const layers = map.getStyle().layers.map((layer) => layer.id)
@@ -359,7 +345,8 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
         type: 'raster',
         source: FILTER_LAYER,
         minzoom: FILTER_MIN_ZOOM,
-        paint: { 'raster-resampling': 'nearest', 'raster-fade-duration': 0 },
+        // Linear: the edge is thinner than a screen pixel at zoom 13.
+        paint: { 'raster-resampling': 'linear', 'raster-fade-duration': 0 },
       },
       layers[layers.indexOf(SLOPE_LAYER) + 1],
     )

@@ -5,6 +5,8 @@ import { useEscape } from './useEscape'
 interface Props {
   value: MapViewId
   onChange: (view: MapViewId) => void
+  /** A view that cannot be picked for now. */
+  unavailable?: MapViewId | undefined
 }
 
 /** A hard-edged ramp of the view's colours: tells the views apart without an icon each. */
@@ -22,7 +24,7 @@ function Swatch({ colours }: { colours: readonly string[] }) {
 }
 
 /** The button shows the view that is on; it opens the list of views. */
-export function MapViewPicker({ value, onChange }: Props) {
+export function MapViewPicker({ value, onChange, unavailable }: Props) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
@@ -76,7 +78,10 @@ export function MapViewPicker({ value, onChange }: Props) {
             type="button"
             className="view-picker__option"
             aria-pressed={view.id === value}
+            // Not `disabled`, which would take it out of the keyboard's way unsaid.
+            aria-disabled={view.id === unavailable || undefined}
             onClick={() => {
+              if (view.id === unavailable) return
               onChange(view.id)
               close()
             }}
