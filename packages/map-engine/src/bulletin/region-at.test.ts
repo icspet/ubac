@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { PMTiles } from 'pmtiles'
 import { describe, expect, it } from 'vitest'
-import { regionsAt, regionsInTile } from './region-at'
+import { type RegionArchive, regionsAt, regionsInTile } from './region-at'
 
 const bytes = readFileSync(
   new URL('../../../../apps/web/e2e/fixtures/bulletin/eaws-regions.pmtiles', import.meta.url),
@@ -94,5 +94,23 @@ describe('a point against a shape', () => {
   it('is not there before its first day or from its last', () => {
     expect(found(1500, 1500, 10, '2024-12-31')).toEqual([])
     expect(found(1500, 1500, 10, '2027-01-01')).toEqual([])
+  })
+})
+
+describe('the margin of a border, in metres on the ground', () => {
+  // The square spans 1000 to 2000 of 4096 of the z10 tile 515, 378.
+  const archive = {
+    getHeader: async () => ({ maxZoom: 10 }),
+    getZxy: async () => ({ data: square('X-1').slice().buffer as ArrayBuffer }),
+  } as unknown as RegionArchive
+  const lngOf = (units: number) => ((515 + units / 4096) / 1024) * 360 - 180
+  const latOf = (units: number) =>
+    (Math.atan(Math.sinh(Math.PI * (1 - (2 * (378 + units / 4096)) / 1024))) * 180) / Math.PI
+  // A unit of this tile is about 7 m here.
+  const west = (units: number) => regionsAt(archive, lngOf(1000 - units), latOf(1500), '2026-12-24')
+
+  it('takes a point some 60 m outside, and not one some 200 m outside', async () => {
+    expect(await west(8)).toEqual(['X-1'])
+    expect(await west(28)).toEqual([])
   })
 })

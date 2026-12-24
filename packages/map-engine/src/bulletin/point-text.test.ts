@@ -68,3 +68,25 @@ describe('what the card says of the problems', () => {
     }
   })
 })
+
+it('never leaves "No distinct avalanche problem" on its own', () => {
+  const problem = {
+    name: 'No distinct avalanche problem',
+    aspects: undefined,
+    lower: undefined,
+    upper: undefined,
+    period: 'all_day' as const,
+  }
+  const text = problemsText(
+    {
+      source: { name: undefined, url: undefined },
+      validFrom: undefined,
+      validTo: undefined,
+      danger: null,
+      problems: [problem],
+      aspects: undefined,
+    },
+    [problem],
+  )
+  expect(text).toMatch(/The danger level still applies\.$/)
+})

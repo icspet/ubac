@@ -235,3 +235,31 @@ describe('the problems of a point', () => {
     expect(problemsAt(problems, 1000, 0).map((p) => p.name)).toEqual(['Wind slab'])
   })
 })
+
+describe('a point whose height is not known', () => {
+  it('takes the highest of every row, says why, and keeps every problem', () => {
+    const at = atPoint(
+      {
+        bulletin: {
+          source: { name: undefined, url: undefined },
+          validFrom: undefined,
+          validTo: undefined,
+          danger: [
+            { level: 2, lower: undefined, upper: 1800, period: 'all_day' },
+            { level: 3, lower: 1800, upper: undefined, period: 'all_day' },
+          ],
+          problems: [
+            { name: 'Wind slab', aspects: ['N'], lower: 2500, upper: undefined, period: 'all_day' },
+          ],
+          aspects: undefined,
+        },
+        rating: undefined,
+      },
+      Number.NaN,
+    )
+    expect(at.periods).toEqual([
+      { period: 'all_day', level: 3, band: undefined, doubts: ['no-height'] },
+    ])
+    expect(at.problems).toHaveLength(1)
+  })
+})
