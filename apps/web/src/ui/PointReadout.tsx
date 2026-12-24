@@ -8,6 +8,7 @@ import {
   type PointReading,
   pointMoved,
   readoutAnnouncement,
+  roundPoint,
 } from '@ubac/map-engine'
 import { slopeClass } from '@ubac/map-engine/slope-class'
 import type { Map as MapLibreMap, MapMouseEvent } from 'maplibre-gl'
@@ -103,7 +104,7 @@ export function PointReadout({ map, pinned, onPin }: Props) {
       clearHover()
       tapped.current = map.isMoving() ? null : { x: e.point.x, y: e.point.y }
       focusOnShow.current = true
-      setTarget({ lng: e.lngLat.lng, lat: e.lngLat.lat, pinned: true })
+      setTarget({ ...roundPoint(e.lngLat), pinned: true })
     }
 
     // Enter on the focused map pins its centre, so the keyboard can read a point too.
@@ -114,7 +115,7 @@ export function PointReadout({ map, pinned, onPin }: Props) {
       tapped.current = null
       focusOnShow.current = true
       const c = map.getCenter()
-      setTarget({ lng: c.lng, lat: c.lat, pinned: true })
+      setTarget({ ...roundPoint(c), pinned: true })
     }
     // With coarse relief the tap may have landed on the wrong ground. When the view settles,
     // resolve the same pixel again and move the point if it differs.
@@ -122,9 +123,7 @@ export function PointReadout({ map, pinned, onPin }: Props) {
       const px = tapped.current
       if (!px) return
       const p = map.unproject([px.x, px.y])
-      setTarget((t) =>
-        t?.pinned && pointMoved(t, p) ? { lng: p.lng, lat: p.lat, pinned: true } : t,
-      )
+      setTarget((t) => (t?.pinned && pointMoved(t, p) ? { ...roundPoint(p), pinned: true } : t))
     }
 
     map.on('click', onClick)

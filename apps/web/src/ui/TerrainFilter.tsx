@@ -176,8 +176,8 @@ interface Props {
   map: MapLibreMap | null
   /** From the painted layer. Empty: the view is not counted, and nothing is said of it. */
   view: FilterView
-  /** The marked point, which a copied link carries. */
-  point: LinkedPoint | null
+  /** The point a link copied now carries. */
+  point: () => LinkedPoint | null
   /** A line is on the map. */
   line: boolean
 }

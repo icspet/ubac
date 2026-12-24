@@ -3,6 +3,7 @@ import type { Map as MapLibreMap } from 'maplibre-gl'
 import { type ComponentType, useCallback, useEffect, useRef, useState } from 'react'
 import { MapView } from './map/MapView'
 import { PHONE_LOW } from './media'
+import { isHashHeld } from './track/holdHash'
 import type { OpenedTrack, ReadFailure } from './track/trackCode'
 import { AvalancheView } from './ui/AvalancheView'
 import { Brand } from './ui/Brand'
@@ -105,8 +106,11 @@ export function App() {
     mapView === 'avalanche' ? null : readLinkedPoint(window.location.search),
   )
   const point = readout ? pinned : null
+  // While an opened line keeps its place out of the hash, a point is kept out of the link too: it
+  // would open elsewhere, and say a place on the line (spec 010, FR-008).
+  const linkedPoint = useCallback(() => (map && isHashHeld(map) ? null : point), [map, point])
   // The picked view, not the one put aside.
-  useAddress(mapView, filter.filter, point)
+  useAddress(map, mapView, filter.filter, linkedPoint)
   const filtering = shownView === 'filter'
   // Every view but these two paints the ground with colours.
   useContourLayer(map, contours, shownView !== 'relief' && !filtering)
@@ -173,7 +177,7 @@ export function App() {
         <TerrainFilterPanel
           state={filter}
           map={map}
-          point={point}
+          point={linkedPoint}
           view={
             filterHook ? { tiles: filterHook.tiles, distant: filterHook.distant === true } : painted
           }

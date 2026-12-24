@@ -382,6 +382,67 @@ test.describe('a marked point', { tag: '@light-map' }, () => {
     await expect.poll(() => query(page)).not.toContain('point=')
   })
 
+  test('a tap on the edge of a DEM pixel reads as its link does', async ({ page }) => {
+    // Just beside the border between two z13 pixels, on the side that 5 decimals leave.
+    const edge = ((4110 + 271 / 512) / 2 ** 13) * 360 - 180
+    const lng = Number(edge.toFixed(5)) > edge ? edge - 1e-7 : edge + 1e-7
+    await open(page, `/${HASH}`)
+    await idle(page)
+    await page.evaluate(
+      (lngLat) => {
+        const map = window.__ubacMap
+        map?.fire('click', { lngLat, point: map.project(lngLat), originalEvent: {} })
+      },
+      { lng, lat: 42.6314 },
+    )
+    const figures = card(page).locator('dd')
+    await expect(figures.first()).toBeVisible()
+    const tapped = await figures.allInnerTexts()
+    await expect.poll(() => query(page)).toContain('point=')
+    await page.reload()
+    await expect(figures.first()).toBeVisible()
+    await expect(figures).toHaveText(tapped)
+  })
+
+  test('an opened GPX keeps the point out of the link until the map moves', async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+    await open(page, '/?view=filter#8/46/10')
+    await page.locator('input[type="file"]').setInputFiles({
+      name: 'line.gpx',
+      mimeType: 'application/gpx+xml',
+      buffer: Buffer.from(
+        '<gpx version="1.1" creator="t"><trk><trkseg><trkpt lat="42.63" lon="0.65"/><trkpt lat="42.64" lon="0.66"/></trkseg></trk></gpx>',
+      ),
+    })
+    const resting = () =>
+      page.waitForFunction(() => {
+        const map = window.__ubacMap
+        return Boolean(map && !map.isMoving() && map.getCenter().lat < 43)
+      })
+    await resting()
+    const canvas = page.locator('canvas.maplibregl-canvas')
+    // Enter pins the centre, over the line.
+    await canvas.focus()
+    await page.keyboard.press('Enter')
+    await expect(coords(page)).toBeVisible()
+    await expect.poll(() => query(page)).not.toContain('point=')
+    expect(new URL(page.url()).hash).toBe('#8/46/10')
+    const edit = page.getByRole('button', { name: /^Edit filter/ })
+    if (await edit.isVisible()) await edit.click()
+    await page.getByRole('button', { name: 'Copy link' }).click()
+    expect(await page.evaluate(() => navigator.clipboard.readText())).not.toContain('point=')
+
+    // A move of the user ends the hold, and the point still pinned goes in with no other tap.
+    const shown = await coords(page).innerText()
+    await canvas.focus()
+    await page.keyboard.press('ArrowRight')
+    await expect.poll(() => query(page)).toContain(`point=${shown.replace(' ', '')}`)
+    expect(new URL(page.url()).hash).not.toBe('#8/46/10')
+  })
+
   test('a link opens its point pinned, exact and without taking the focus', async ({ page }) => {
     await open(page, `/?${POINT}${HASH}`)
     await expect(coords(page)).toHaveText(AT)

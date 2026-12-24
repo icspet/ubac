@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_TERRAIN_FILTER, type TerrainFilter } from '../slope/filter'
 import { stepFilter } from '../slope/filter-controls'
+import { lngLatToTilePixel, READOUT_ZOOM } from '../slope/point'
 import {
   filterQuery,
   formatCoordinates,
@@ -8,6 +9,7 @@ import {
   readFilter,
   readLinkedPoint,
   readView,
+  roundPoint,
   shareLink,
   viewAddress,
 } from './address'
@@ -182,6 +184,19 @@ describe('marked point in the link (spec 010, FR-008)', () => {
     '?point=0,-181',
   ])('ignores %j', (query) => {
     expect(readLinkedPoint(query)).toBeNull()
+  })
+
+  it('pins a tap where its link reads it, on the same pixel of the elevation data', () => {
+    // Just west of the border between two pixels of the Aneto's z13 tile, which 5 decimals cross.
+    const edge = ((4110 + 271 / 512) / 2 ** READOUT_ZOOM) * 360 - 180
+    const rounded = Number(edge.toFixed(5))
+    const tapped = { lat: 42.6314, lng: rounded > edge ? edge - 1e-7 : edge + 1e-7 }
+    const pixel = ({ lng, lat }: typeof tapped) => lngLatToTilePixel(lng, lat, READOUT_ZOOM)
+    const pinned = roundPoint(tapped)
+    const link = viewAddress('https://x.test/', 'relief', FILTER, pinned)
+    expect(pixel(pinned)).not.toEqual(pixel(tapped))
+    expect(readLinkedPoint(new URL(link).search)).toEqual(pinned)
+    expect(roundPoint(pinned)).toEqual(pinned)
   })
 
   it('says latitude then longitude, wrapped to one world and with no minus zero', () => {

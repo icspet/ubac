@@ -111,6 +111,7 @@ export {
   readFilter,
   readLinkedPoint,
   readView,
+  roundPoint,
   shareLink,
   viewAddress,
 } from './views/address'

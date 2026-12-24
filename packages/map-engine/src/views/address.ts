@@ -11,6 +11,7 @@
  */
 import { ASPECTS } from '../bulletin/read'
 import { formatCamera } from '../camera'
+import { MAX_LATITUDE } from '../slope/core'
 import { DEFAULT_TERRAIN_FILTER, type TerrainFilter } from '../slope/filter'
 import { allowsLimit, type FilterLimit } from '../slope/filter-controls'
 import { type MapViewId, mapViews } from './index'
@@ -27,8 +28,6 @@ export interface LinkedPoint {
 
 /** About a metre. */
 const POINT_DECIMALS = 5
-/** The edge of the map (Web Mercator). */
-const MAX_LATITUDE = 85.0511
 /** Near enough to read the ground around the point. */
 const POINT_ZOOM = 12
 const PAIR = /^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/
@@ -38,6 +37,15 @@ function written({ lat, lng }: LinkedPoint): [string, string] {
   const fixed = (degrees: number) =>
     (Number(degrees.toFixed(POINT_DECIMALS)) + 0).toFixed(POINT_DECIMALS)
   return [fixed(lat), fixed(((((lng + 180) % 360) + 360) % 360) - 180)]
+}
+
+/**
+ * The place the written figures name, some metre from the one given. A pinned point is this one,
+ * so that its card, its coordinates and its link all read the same pixel of the elevation data.
+ */
+export function roundPoint(point: LinkedPoint): LinkedPoint {
+  const [lat, lng] = written(point).map(Number) as [number, number]
+  return { lat, lng }
 }
 
 /** The point as it is shown and copied: "42.63140, 0.65630", latitude first, WGS84. */
@@ -50,7 +58,8 @@ export function readLinkedPoint(query: string): LinkedPoint | null {
   const match = PAIR.exec(new URLSearchParams(query).get(POINT) ?? '')
   if (!match) return null
   const [lat, lng] = [Number(match[1]), Number(match[2])]
-  return Math.abs(lat) <= MAX_LATITUDE && Math.abs(lng) <= 180 ? { lat, lng } : null
+  const onMap = Math.abs(lat) <= MAX_LATITUDE && Math.abs(lng) <= 180
+  return onMap ? roundPoint({ lat, lng }) : null
 }
 
 /** Where a link with a point and no place opens: the hash of the map on it, flat and north up. */

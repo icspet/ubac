@@ -87,13 +87,14 @@ Un esquiador toca una pala, copia l'enllaç o les coordenades i les envia al com
 - **FR-006**: El text MUST NOT dir ni suggerir que un lloc és segur, ni que la posició serveix per orientar-se en una emergència (constitució I).
 - **FR-007**: Els botons MUST tenir 48 px, icona del joc comú i nom per al lector de pantalla.
 
-- **FR-008**: L'adreça MUST portar `point=lat,lng` (5 decimals, WGS84) només mentre hi ha un punt fixat a la pantalla. El format té una sola casa, `packages/map-engine/src/views/address.ts`, i només `useAddress` escriu la consulta. Un punt MUST NOT desar-se al dispositiu.
+- **FR-008**: L'adreça MUST portar `point=lat,lng` (5 decimals, WGS84) només mentre hi ha un punt fixat a la pantalla. El format té una sola casa, `packages/map-engine/src/views/address.ts`, i només `useAddress` escriu la consulta. Un punt MUST NOT desar-se al dispositiu. El punt s'arrodoneix en fixar-lo, de manera que la targeta, les coordenades i l'enllaç llegeixen el mateix lloc. Mentre el hash està retingut (una línia oberta, fins que mous el mapa), el punt MUST NOT ser a l'adreça ni a «Copy link».
 - **FR-009**: La mostra de color MUST sortir de `slopeClass` i dels tokens `--ubac-risc-*`, la mateixa classe que diu la xifra. MUST NOT haver-hi mostra, verd, marca ni text per sota de 30° (constitució I). La xifra és la informació: el color no és mai l'únic senyal.
 - **FR-010**: El botó de copiar MUST tenir 48 px i MUST copiar exactament el text que es veu.
 
 **Límits**:
 
-- Un punt fixat a prop d'on ets, o sobre una línia GPX oberta, va a l'adreça perquè l'has tocat: l'adreça, l'historial del navegador i l'enllaç copiat en diran el lloc amb detall de metres. FR-003 parla de la posició llegida del dispositiu, que continua sense escriure's enlloc.
+- Un punt fixat a prop d'on ets, o sobre una línia oberta un cop has mogut el mapa, va a l'adreça perquè l'has tocat: l'adreça, l'historial del navegador i l'enllaç copiat en diran el lloc amb detall de metres. FR-003 parla de la posició llegida del dispositiu, que continua sense escriure's enlloc.
+- La consulta, a diferència del hash, arriba al servidor de la pàgina en obrir-la o recarregar-la: aquest servidor pot veure el punt. La pàgina demana `referrer` «origin», així que les altres peticions només porten l'origen.
 - La targeta passa per davant de la brúixola i dels botons «3D» i «on soc», que tornen en tancar-la. Queda per sota de la fila de dalt, les llegendes i els panells: un punt tocat a la seva vora pot quedar mig tapat, com abans, i ara la targeta és més alta.
 - En obrir un enllaç en un telèfon petit o de costat, els crèdits del mapa poden tapar part de la targeta fins que es pleguen sols (5 s) o es toca el mapa.
 - Per sota de 390 px d'ample, les xifres de la targeta passen a dues línies.
@@ -127,3 +128,4 @@ Un esquiador toca una pala, copia l'enllaç o les coordenades i les envia al com
 17. El punt d'un enllaç no agafa el focus; el lector de pantalla sí que sent les xifres quan arriben.
 18. Desplaçar el mapa no treu el punt: l'adreça el porta mentre la targeta no es tanca, encara que quedi fora de la pantalla.
 19. El pressupost de JS puja de 420 a 450 KB gzip. Això ho ha decidit l'Alex; la resta d'aquesta llista no.
+20. Amb una línia GPX acabada d'obrir, el punt no va a l'adreça ni a «Copy link» fins que mous el mapa: l'enllaç obriria en un altre lloc i diria un punt de la línia. La targeta i les coordenades funcionen igual.
