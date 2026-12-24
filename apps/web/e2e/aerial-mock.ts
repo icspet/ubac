@@ -7,7 +7,9 @@ import type { Page } from '@playwright/test'
 
 export type MockedService = 'pnoa' | 'ign' | 'icgc'
 
-export const COLOURS: Record<MockedService, [number, number, number]> = {
+export type Rgb = [number, number, number]
+
+export const COLOURS: Record<MockedService, Rgb> = {
   pnoa: [96, 128, 64],
   ign: [64, 96, 160],
   icgc: [160, 96, 64],
@@ -21,8 +23,11 @@ const HOSTS: Record<MockedService, string> = {
 
 export const PHOTO_URL = /www\.ign\.es|data\.geopf\.fr|geoserveis\.icgc\.cat/
 
+/** The zoom level in the address of a tile, by name or in the path. */
+const LEVEL = /tilematrix=(\d+)|\/(\d+)\/\d+\/\d+\.\w+$/i
+
 /** A 256 px tile of one colour. */
-function tile([r, g, b]: [number, number, number]): Buffer {
+function tile([r, g, b]: Rgb): Buffer {
   const chunk = (type: string, data: Buffer) => {
     const body = Buffer.concat([Buffer.from(type), data])
     const out = Buffer.alloc(body.length + 8)
@@ -45,12 +50,14 @@ function tile([r, g, b]: [number, number, number]): Buffer {
 }
 
 export interface AerialMock {
-  /** Requests seen, with their headers. */
-  asked: { service: MockedService; headers: Record<string, string> }[]
+  /** Requests seen, with their zoom level and headers. */
+  asked: { service: MockedService; level: number; headers: Record<string, string> }[]
   /** While a service is down it answers 503. */
   down: Set<MockedService>
   /** A tile it says yes to answers this status instead. */
   answer?: (service: MockedService, url: string) => number | undefined
+  /** A colour of its own for a tile, in place of its service's. */
+  paint?: (service: MockedService, url: string) => Rgb | undefined
   /** Holds every answer until called. */
   hold: () => () => void
 }
@@ -71,12 +78,20 @@ export async function mockAerial(page: Page): Promise<AerialMock> {
   for (const service of Object.keys(HOSTS) as MockedService[]) {
     const body = tile(COLOURS[service])
     await page.route(HOSTS[service], async (route) => {
-      mock.asked.push({ service, headers: await route.request().allHeaders() })
+      const request = route.request()
+      const level = Number(LEVEL.exec(request.url())?.slice(1).find(Boolean))
+      mock.asked.push({ service, level, headers: await request.allHeaders() })
       await gate
       const headers = { 'access-control-allow-origin': '*' }
-      const failed = mock.down.has(service) ? 503 : mock.answer?.(service, route.request().url())
+      const failed = mock.down.has(service) ? 503 : mock.answer?.(service, request.url())
       if (failed) return route.fulfill({ status: failed, headers, body: 'down' })
-      await route.fulfill({ status: 200, headers, contentType: 'image/png', body })
+      const own = mock.paint?.(service, request.url())
+      await route.fulfill({
+        status: 200,
+        headers,
+        contentType: 'image/png',
+        body: own ? tile(own) : body,
+      })
     })
   }
   return mock
