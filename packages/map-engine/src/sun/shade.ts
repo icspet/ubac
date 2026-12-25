@@ -55,6 +55,10 @@ export function shadeGrid(
   if (heights.length !== width * height) {
     throw new Error(`The grid has ${heights.length} heights, expected ${width * height}`)
   }
+  // Every comparison with it would be false, and all the ground would read as sun.
+  if (!Number.isFinite(sun.altitude) || !Number.isFinite(sun.azimuth)) {
+    throw new Error(`No such place for the sun: ${sun.altitude}, ${sun.azimuth}`)
+  }
   const out = new Uint8Array(heights.length)
   if (sun.altitude <= 0) {
     field?.fill(Number.POSITIVE_INFINITY)

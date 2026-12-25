@@ -211,6 +211,14 @@ describe('shadeGrid', () => {
     })
   })
 
+  it.each([
+    { altitude: Number.NaN, azimuth: 180 },
+    { altitude: 20, azimuth: Number.NaN },
+  ])('refuses a sun that is nowhere, rather than call it all sun', (sun) => {
+    const grid = { heights: new Float32Array(4), width: 2, height: 2, cellM: 10 }
+    expect(() => shadeGrid(grid, sun)).toThrow('No such place')
+  })
+
   it('refuses heights that do not fill the grid', () => {
     expect(() =>
       shadeGrid(

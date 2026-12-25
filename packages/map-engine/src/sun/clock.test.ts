@@ -21,8 +21,14 @@ describe('the time of the place', () => {
     expect([90, 150, 210]).toContain(placeTime(moment).minutes)
   })
 
+  it.each(['0002-12-21', '0026-12-21', '0999-12-21'])('takes the year being typed: %s', (day) => {
+    const moment = momentOf({ day, minutes: 720 }) as Date
+    expect(placeTime(moment).day).toBe(day)
+  })
+
   it('is undefined for what is no day', () => {
     expect(momentOf({ day: '', minutes: 0 })).toBeUndefined()
+    expect(momentOf({ day: '12026-12-21', minutes: 0 })).toBeUndefined()
   })
 
   it('is written with two figures', () => {

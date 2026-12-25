@@ -19,7 +19,13 @@ const STEP_MINUTES = 10
 
 export type LightAt = (lng: number, lat: number) => Light | undefined
 
-const START: SunState = { status: 'loading', incomplete: false, down: false }
+const START: SunState = {
+  status: 'loading',
+  missing: false,
+  incomplete: false,
+  down: false,
+  pictures: 0,
+}
 
 function now(): PlaceTime {
   const { day, minutes } = placeTime(new Date())
@@ -41,6 +47,7 @@ function useSunLayer(
   useEffect(() => {
     if (!map) return
     let dropped = false
+    let pictures = START.pictures
     import('@ubac/map-engine/sun-layer')
       .then(({ createSunLayer }) => {
         if (dropped) return
@@ -49,8 +56,10 @@ function useSunLayer(
           at: latest.current,
           onState: (next) => {
             setState((old) => (JSON.stringify(old) === JSON.stringify(next) ? old : next))
+            if (next.pictures === pictures) return
+            pictures = next.pictures
             // A new function, so that who asks hears that the answers have changed.
-            if (next.status === 'shown') onLight((lng, lat) => layer.current?.lightAt(lng, lat))
+            onLight((lng, lat) => layer.current?.lightAt(lng, lat))
           },
         })
         layer.current = made
@@ -81,9 +90,8 @@ interface Props {
 /** The legend of the sun view, with its day and hour. It opens on now, in the place's time. */
 export function SunView({ map, onLight }: Props) {
   const [picked, setPicked] = useState(now)
-  // An emptied day field keeps the last day.
   const at = momentOf(picked) ?? new Date()
-  const { status, incomplete, down, broken, retry } = useSunLayer(map, at, onLight)
+  const { status, missing, incomplete, down, broken, retry } = useSunLayer(map, at, onLight)
   const failed = broken || status === 'failed'
 
   const said = failed
@@ -92,7 +100,9 @@ export function SunView({ map, onLight }: Props) {
       ? 'Zoom in to see sun and shade'
       : [
           down && 'The sun is down.',
-          incomplete && status === 'shown' && 'Grey ground: no terrain data.',
+          incomplete &&
+            status === 'shown' &&
+            (missing ? 'Grey ground: no terrain data.' : 'Grey ground: too far to compute.'),
         ]
           .filter(Boolean)
           .join(' ')
@@ -103,7 +113,7 @@ export function SunView({ map, onLight }: Props) {
         <p className="legend__status" role="status">
           {said}
         </p>
-        {!broken && (failed || (incomplete && status === 'shown')) && (
+        {!broken && (failed || (missing && status === 'shown')) && (
           <button type="button" className="retry-button legend__retry" onClick={retry}>
             Try again
           </button>
@@ -113,7 +123,7 @@ export function SunView({ map, onLight }: Props) {
         <div className="legend__head">
           <h2 className="legend__title">Sun</h2>
           <Info label="Sun details">
-            <p className="legend__note">Central European time, the time of the place.</p>
+            <p className="legend__note">Hours are in Central European time.</p>
             <p className="legend__note">Mountains count up to 20 km towards the sun.</p>
             <p className="legend__note">Elevation data: Mapterhorn.</p>
           </Info>
@@ -126,8 +136,16 @@ export function SunView({ map, onLight }: Props) {
           <input
             type="date"
             aria-label="Day"
-            value={picked.day}
-            onChange={(e) => e.target.value && setPicked({ ...picked, day: e.target.value })}
+            // It keeps what is being typed: put back at each key, "01" would lose its zero.
+            defaultValue={picked.day}
+            onChange={(e) => {
+              const next = { ...picked, day: e.target.value }
+              if (momentOf(next)) setPicked(next)
+            }}
+            // Left empty, it says again the day that is on the map.
+            onBlur={(e) => {
+              e.target.value = picked.day
+            }}
           />
           {/* The slider says it to a screen reader. */}
           <span className="legend__figure" aria-hidden="true">

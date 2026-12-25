@@ -29,7 +29,8 @@ const parts = new Intl.DateTimeFormat('en-GB', {
 export function placeTime(at: Date): PlaceTime {
   const read = Object.fromEntries(parts.formatToParts(at).map((p) => [p.type, p.value]))
   return {
-    day: `${read.year}-${read.month}-${read.day}`,
+    // While a year is typed in, it goes through years such as 2, which come with no zeros.
+    day: `${read.year?.padStart(4, '0')}-${read.month}-${read.day}`,
     minutes: Number(read.hour) * 60 + Number(read.minute),
   }
 }

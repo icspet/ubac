@@ -3,7 +3,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { FORBIDDEN } from './forbidden'
 import { pickView } from './map-views'
 import { mockMapterhorn } from './mapterhorn-mock'
-import { IN_SHADE, IN_SUN, mockSunDem, SUN_VIEW } from './sun-dem'
+import { FAR_AWAY, IN_SHADE, IN_SUN, mockSunDem, SUN_VIEW } from './sun-dem'
 import { expect, type Page, test } from './test'
 
 test.use({ map: 'light' })
@@ -111,6 +111,70 @@ test.describe('sun view', () => {
     await press(page, IN_SUN)
     await expect(card(page).locator('.readout__figures')).not.toContainText('Light')
     expect(await page.evaluate(() => window.__ubacMap?.getSource('ubac-sun-near'))).toBeUndefined()
+  })
+
+  test('a year can be typed in the day', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'typed with a keyboard')
+    await mockSunDem(page)
+    await open(page)
+    const day = legend(page).getByLabel('Day')
+    await day.click({ position: { x: 14, y: 24 } })
+    await page.keyboard.type('01152027')
+    await expect(day).toHaveValue('2027-01-15')
+    // Emptied, the day on the map stays.
+    await page.keyboard.press('Backspace')
+    await expect(day).toHaveValue('')
+    await hour(page).focus()
+    await expect(day).toHaveValue('2027-01-15')
+    await hour(page).fill(MIDDAY)
+    await computed(page)
+    await expectLight(page, IN_SUN, 'Sun')
+  })
+
+  test('says nothing of the hour before when the shade cannot be computed', async ({ page }) => {
+    await mockSunDem(page)
+    await page.addInitScript(() => {
+      // A worker that fails when it is told to.
+      const post = Worker.prototype.postMessage
+      Worker.prototype.postMessage = function (message: { sun?: unknown }, ...rest: unknown[]) {
+        if ((window as { sunFails?: boolean }).sunFails && message?.sun) {
+          this.dispatchEvent(new ErrorEvent('error', { message: 'test' }))
+          return
+        }
+        ;(post as (...args: unknown[]) => void).call(this, message, ...rest)
+      }
+    })
+    await open(page)
+    await hour(page).fill(MIDDAY)
+    await computed(page)
+    await press(page, IN_SUN)
+    await expect(card(page).locator('.readout__figures')).toContainText('LightSun')
+    await page.evaluate(() => {
+      ;(window as { sunFails?: boolean }).sunFails = true
+    })
+    await hour(page).fill('600')
+    await expect(said(page)).toHaveText('Cannot compute sun and shade.')
+    await expect(card(page).locator('.readout__figures')).toContainText('LightUnknown')
+    expect(await page.evaluate(() => window.__ubacMap?.getSource('ubac-sun-near'))).toBeUndefined()
+  })
+
+  test('paints the new hour on the 3D relief, far away too @real-map', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'the same code on a small screen')
+    await mockSunDem(page)
+    await open(page, `${SUN_VIEW}/0/60`)
+    await hour(page).fill(MIDDAY)
+    await computed(page)
+    await page.waitForFunction(() => window.__ubacMap?.loaded())
+    await expect.poll(() => blueness(page, FAR_AWAY)).toBeLessThan(20)
+    await hour(page).fill('0')
+    await computed(page)
+    await expect.poll(() => blueness(page, FAR_AWAY)).toBeGreaterThan(40)
+    await hour(page).fill(MIDDAY)
+    await computed(page)
+    await expect.poll(() => blueness(page, FAR_AWAY)).toBeLessThan(20)
   })
 
   test('says that the sun is down, and all is shade', async ({ page }) => {

@@ -3,7 +3,7 @@
  * of the view and a coarse one around it, made in a worker. What neither covers is marked as not
  * known. Loaded when the view is picked and removed when it is left.
  */
-import type { CanvasSource, GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl'
+import type { GeoJSONSource, ImageSource, Map as MapLibreMap } from 'maplibre-gl'
 import { viewFootprint } from '../aerial/area'
 import { HILLSHADE_LAYER, SHARP_LAYER } from '../relief/sharp-relief'
 import type { TileId } from '../slope/core'
@@ -37,8 +37,12 @@ export type Light = 'sun' | 'shade' | 'unknown'
 export interface SunState {
   /** `far`: the map is too far out, and nothing is computed. */
   status: 'loading' | 'shown' | 'failed' | 'far'
-  /** Some terrain could not be read, or lies outside what is computed. */
+  /** Some terrain could not be read as finely as it should: it may be the next time. */
+  missing: boolean
+  /** Some ground in view is not computed, for want of terrain or because it is too far. */
   incomplete: boolean
+  /** Another number each time `lightAt` may answer something else. */
+  pictures: number
   /** The sun is under the horizon in the middle of the view. */
   down: boolean
 }
@@ -47,7 +51,6 @@ export interface SunLayerOptions {
   /** `sunRelief` of `protocols.ts` is the app's. Undefined where there is no elevation. */
   getRelief: (tile: TileId, signal: AbortSignal) => Promise<ReliefData | undefined>
   at: Date
-  /** Told after each change on the map too: `lightAt` may answer something else. */
   onState: (state: SunState) => void
   createWorker?: () => JobPort<SunRequest, SunReply>
 }
@@ -100,7 +103,17 @@ export function createSunLayer(map: MapLibreMap, options: SunLayerOptions) {
   let read: Ground | undefined
   let held: (Omit<Ground, 'near' | 'far'> & { near: Block; far: Block }) | undefined
   let reading: AbortController | undefined
-  let shown: { near: Block; far: Block; cells: Record<Picture, Uint8Array> } | undefined
+  let shown:
+    | {
+        near: Block
+        far: Block
+        cells: Record<Picture, Uint8Array>
+        images: Record<Picture, ImageBitmap>
+      }
+    | undefined
+  /** What the map holds, which it keeps to draw again: closed once another takes its place. */
+  const placed: Partial<Record<Picture, ImageBitmap>> = {}
+  let pictures = 0
   let working = false
   let stale = false
   let failed = false
@@ -108,7 +121,6 @@ export function createSunLayer(map: MapLibreMap, options: SunLayerOptions) {
   let added = false
   /** The ground in view, as the last look found it. */
   let seen: SunView['outline'] = []
-  const canvases = { near: document.createElement('canvas'), far: document.createElement('canvas') }
 
   const isFar = () => map.getZoom() < SUN_MIN_ZOOM
 
@@ -122,7 +134,9 @@ export function createSunLayer(map: MapLibreMap, options: SunLayerOptions) {
           : working || stale || reading || !shown
             ? 'loading'
             : 'shown',
+      missing: shown !== undefined && held?.missing === true,
       incomplete: shown !== undefined && (held?.missing === true || !coversView(shown.far)),
+      pictures: isFar() ? -1 : pictures,
       down,
     })
   }
@@ -137,40 +151,66 @@ export function createSunLayer(map: MapLibreMap, options: SunLayerOptions) {
   }
   const coversView = (far: Block) => seen.every(([lng, lat]) => cellAt(far, lng, lat) !== undefined)
 
-  /** Hands a new picture to the map: its source plays for the one frame that uploads it. */
-  const upload = (name: Picture, then?: () => void) => {
-    const source = map.getSource(SUN_LAYERS[name]) as CanvasSource | undefined
-    if (!source) return
-    source.play()
-    map.once('render', () => {
-      source.pause()
-      if (!life.signal.aborted) then?.()
-    })
+  /** Gives the map the last picture. It uploads it once, and drapes it again over the 3D relief. */
+  const place = (name: Picture) => {
+    if (!shown || !added || !map.style) return
+    const image = shown.images[name]
+    const old = placed[name]
+    if (old === image) return
+    if (!map.getSource(SUN_LAYERS[name])) addPicture(name, shown[name])
+    const source = map.getSource(SUN_LAYERS[name]) as ImageSource
+    source.updateImage({ image, coordinates: cornersOf(shown[name]) })
+    placed[name] = image
+    old?.close()
   }
 
-  const show = (answer: SunAnswer, blocks: { near: Block; far: Block }) => {
-    for (const name of PICTURES) {
-      const [canvas, { image }] = [canvases[name], answer[name]]
-      // The canvas does not take the size of the picture by itself: it would shrink it.
-      if (canvas.width !== image.width) canvas.width = image.width
-      if (canvas.height !== image.height) canvas.height = image.height
-      // Takes the picture without copying it, and frees it.
-      canvas.getContext('bitmaprenderer')?.transferFromImageBitmap(image)
+  const setBeyond = () =>
+    (map.getSource(SUN_LAYERS.beyond) as GeoJSONSource).setData(beyond(shown?.far))
+
+  const show = ({ near, far }: SunAnswer, blocks: { near: Block; far: Block }) => {
+    const old = shown
+    const moved = !old || !sameBlock(old.near, blocks.near) || !sameBlock(old.far, blocks.far)
+    shown = {
+      ...blocks,
+      cells: { near: near.cells, far: far.cells },
+      images: { near: near.image, far: far.image },
     }
-    const moved = !shown || !sameBlock(shown.near, blocks.near) || !sameBlock(shown.far, blocks.far)
-    shown = { ...blocks, cells: { near: answer.near.cells, far: answer.far.cells } }
+    pictures++
+    // A picture that a newer one overtakes before it is on the map.
+    for (const name of PICTURES)
+      if (old && old.images[name] !== placed[name]) old.images[name].close()
     if (!added || !map.style) return
     if (moved) {
-      for (const name of PICTURES) {
-        const source = map.getSource(SUN_LAYERS[name]) as CanvasSource | undefined
-        if (source) source.setCoordinates(cornersOf(blocks[name]))
-        else addPicture(name, blocks[name])
-      }
-      ;(map.getSource(SUN_LAYERS.beyond) as GeoJSONSource).setData(beyond(blocks.far))
-      for (const name of PICTURES) upload(name)
+      setBeyond()
+      for (const name of PICTURES) place(name)
+      return
     }
     // An upload holds the page for as long as its picture is big: one in each frame.
-    else upload('near', () => upload('far'))
+    place('near')
+    map.once('render', () => place('far'))
+  }
+
+  /** With no answer for the hour asked, the last one would show sun where there may be none. */
+  const clear = () => {
+    if (!shown) return
+    const { images } = shown
+    shown = undefined
+    pictures++
+    if (added && map.style) {
+      for (const name of PICTURES) removeLayer(SUN_LAYERS[name])
+      setBeyond()
+      lightRelief()
+    }
+    for (const name of PICTURES) {
+      images[name].close()
+      if (placed[name] !== images[name]) placed[name]?.close()
+      delete placed[name]
+    }
+  }
+
+  const removeLayer = (id: string) => {
+    if (map.getLayer(id)) map.removeLayer(id)
+    if (map.getSource(id)) map.removeSource(id)
   }
 
   /**
@@ -214,6 +254,8 @@ export function createSunLayer(map: MapLibreMap, options: SunLayerOptions) {
         failed = false
         show(answer, { near: blocks.near, far: blocks.far })
         if (added && map.style) lightRelief(down ? undefined : azimuth)
+        // While the hour is dragged, each picture is told of and not only the last.
+        if (stale) tell()
       }
     } catch (error) {
       if (life.signal.aborted) return
@@ -221,6 +263,7 @@ export function createSunLayer(map: MapLibreMap, options: SunLayerOptions) {
       // The worker may be a new one, with no terrain.
       failed = true
       held = undefined
+      clear()
     } finally {
       working = false
       tell()
@@ -239,6 +282,8 @@ export function createSunLayer(map: MapLibreMap, options: SunLayerOptions) {
       tilesOf(block).map(async (tile): Promise<GroundTile | undefined> => {
         try {
           const relief = await getRelief(tile, signal)
+          // Coarser ground moves the shadows, so it stands in but is told of.
+          if (relief?.failure) missing = true
           if (relief) return { data: relief.data, window: relief.window }
         } catch (error) {
           signal.throwIfAborted()
@@ -288,11 +333,9 @@ export function createSunLayer(map: MapLibreMap, options: SunLayerOptions) {
 
   const addPicture = (name: Picture, block: Block) => {
     map.addSource(SUN_LAYERS[name], {
-      type: 'canvas',
-      canvas: canvases[name],
-      animate: false,
+      type: 'image',
       coordinates: cornersOf(block),
-    } as unknown as Parameters<MapLibreMap['addSource']>[1])
+    } as Parameters<MapLibreMap['addSource']>[1])
     map.addLayer(
       {
         id: SUN_LAYERS[name],
@@ -322,7 +365,7 @@ export function createSunLayer(map: MapLibreMap, options: SunLayerOptions) {
       },
       under(),
     )
-    if (shown) for (const name of PICTURES) addPicture(name, shown[name])
+    for (const name of PICTURES) place(name)
   }
 
   const onMoveEnd = () => void look()
@@ -341,7 +384,10 @@ export function createSunLayer(map: MapLibreMap, options: SunLayerOptions) {
       if (failed) this.retry()
       else recompute()
     },
-    /** What the map shows at a place. Undefined where nothing is computed. */
+    /**
+     * What the map shows at a place, so of the hour before for as long as the next is computed.
+     * Undefined where nothing is shown.
+     */
     lightAt(lng: number, lat: number): Light | undefined {
       if (!shown || isFar()) return undefined
       for (const name of ['near', 'far'] as const) {
@@ -366,10 +412,7 @@ export function createSunLayer(map: MapLibreMap, options: SunLayerOptions) {
       // A map that has been removed has no style left to take them from.
       if (map.style) {
         lightRelief()
-        for (const id of Object.values(SUN_LAYERS)) {
-          if (map.getLayer(id)) map.removeLayer(id)
-          if (map.getSource(id)) map.removeSource(id)
-        }
+        for (const id of Object.values(SUN_LAYERS)) removeLayer(id)
       }
       run.stop('The sun view was left')
     },
