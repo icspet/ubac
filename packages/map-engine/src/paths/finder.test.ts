@@ -127,6 +127,18 @@ describe('pathFinder', () => {
     expect(found.ok && found.pathM / unit).toBeCloseTo(2 * 1700 + 2000, -2)
   })
 
+  it('reads wider when the nearest path may join the others beyond what was read', async () => {
+    // Another path beside the two points, farther from them than the ones they are on.
+    const tiles = goingNorth([
+      [1010, 1700],
+      [2990, 1700],
+    ])
+    const points = [at(1000, 1600), at(3000, 1600)] as const
+    const found = await finder(() => tiles).find(...points, signal(), [200, 200])
+    expect(found).toMatchObject({ ok: true, leads: [0, 0] })
+    expect(found).not.toHaveProperty('nearer')
+  })
+
   it('reads no wider for a detour that is only the way to the path and back', async () => {
     const tiles = archive()
     const off = [at(2000, 1060), at(2010, 1060)] as const

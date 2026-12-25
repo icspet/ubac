@@ -20,6 +20,8 @@ export interface Network {
   paths: Stretch[]
   /** For each point, the ones it can walk to: along a path, or across a join. */
   neighbours: number[][]
+  /** For each point, a number shared by all the points it can walk to. */
+  pieces: number[]
 }
 
 /** The point of a stretch nearest to `p`: how far along it (0 to 1) and how far away. */
@@ -43,6 +45,24 @@ function graph(points: Point[], stretches: Stretch[]) {
     neighbours[b]?.push(a)
   }
   return neighbours
+}
+
+/** Points that share a number can walk to each other. */
+function piecesOf(neighbours: number[][]) {
+  const pieces: number[] = new Array(neighbours.length).fill(-1)
+  for (let first = 0; first < pieces.length; first++) {
+    if (pieces[first] !== -1) continue
+    pieces[first] = first
+    const left = [first]
+    for (let at = left.pop(); at !== undefined; at = left.pop()) {
+      for (const next of neighbours[at] as number[]) {
+        if (pieces[next] !== -1) continue
+        pieces[next] = first
+        left.push(next)
+      }
+    }
+  }
+  return pieces
 }
 
 /** The points an end already walks to in a few metres: joining it to them would add nothing. */
@@ -134,5 +154,6 @@ export function buildNetwork(lines: readonly Line[]): Network {
   })
   // An end that lies on a path became the point that cuts it: there is nothing to cross.
   const crossed = joins.filter(([a, b]) => a !== b)
-  return { points, paths, neighbours: graph(points, [...paths, ...crossed]) }
+  const walks = graph(points, [...paths, ...crossed])
+  return { points, paths, neighbours: walks, pieces: piecesOf(walks) }
 }
