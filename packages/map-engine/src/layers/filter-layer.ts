@@ -37,7 +37,8 @@ const RESTARTS_FORGOTTEN_MS = 60_000
 export interface TileInput {
   /** Names the elevation texture. */
   key: string
-  data: ArrayBuffer
+  /** Left out when the worker has painted with it: see `missing`. */
+  data?: ArrayBuffer | undefined
   /** Set when `data` is a coarser tile: the part that stands in for this one. */
   window?: OverscaleWindow | undefined
 }
@@ -57,6 +58,8 @@ export type FilterRequest =
 export type FilterReply =
   | { type: 'painted'; id: number; bitmap: ImageBitmap; matched: boolean }
   | { type: 'failed'; id: number; error: string }
+  /** Its textures were dropped to make room: the elevation is needed again. */
+  | { type: 'missing'; id: number; keys: string[] }
   | { type: 'unsupported' }
   | { type: 'lost' }
 
@@ -98,12 +101,19 @@ const input = (tile: TileId, dem: DemData): TileInput => {
     : { key, data: dem.data }
 }
 
+const nameOf = ({ z, x, y }: TileId) => `${z}/${x}/${y}`
+
 const SIDES = [
   [0, -1],
   [0, 1],
   [-1, 0],
   [1, 0],
 ] as const
+
+interface Painted {
+  bitmap: ImageBitmap
+  matched: boolean
+}
 
 export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions) {
   const { data, onView } = options
@@ -132,17 +142,35 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
   const waiting = new Map<
     number,
     {
-      resolve: (reply: { bitmap: ImageBitmap; matched: boolean }) => void
+      resolve: (reply: Painted | { missing: string[] }) => void
       reject: (e: Error) => void
     }
   >()
   let worker: FilterWorker | undefined
+  /** The elevation textures the worker has painted with, by tile: not copied to it again. */
+  const textures = new Map<string, string>()
+  const known = (tile: TileId): TileInput | undefined => {
+    const key = textures.get(nameOf(tile))
+    return key === undefined ? undefined : { key }
+  }
 
   const url = () => `${FILTER_LAYER}://${revision}/{z}/{x}/{y}`
   const source = () => map.getSource(FILTER_LAYER) as RasterTileSource | undefined
 
-  /** The tiles under the view, and those of them near enough to be painted. */
+  /**
+   * The tiles under the view, and those of them near enough to be painted. Kept until the map moves
+   * or comes to rest: each tile of a repaint asks twice, and with the terrain it takes the map up to
+   * a millisecond to say.
+   */
+  let looked: ReturnType<typeof lookAtView> | undefined
   const view13 = () => {
+    looked ??= lookAtView()
+    return looked
+  }
+  const lookAgain = () => {
+    looked = undefined
+  }
+  const lookAtView = () => {
     // With the terrain, as the map asks for them: without it a tilted view looks near all over.
     // MapLibre reads `terrain` and does not type it; the tilted e2e test holds it to that.
     const covering = map.coveringTiles({
@@ -161,7 +189,7 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
     let view: FilterView = { unavailable: true, ...(heard ? {} : { notLoaded: true }) }
     if (!unavailable) {
       const { covering, near } = view13()
-      const shown = near.flatMap((t) => entries.get(`${t.z}/${t.x}/${t.y}`) ?? [])
+      const shown = near.flatMap((t) => entries.get(nameOf(t)) ?? [])
       const tiles: FilterTiles = { loading: 0, noData: 0, failed: 0, matched: 0, unmatched: 0 }
       for (const entry of shown) tiles[entry.state] += 1
       // Nothing is said of ground that has not been read. Once the map rests it will not ask for
@@ -181,6 +209,17 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
     onView(view)
   }
 
+  /** Once for the tiles that change together. */
+  let telling = false
+  const tellSoon = () => {
+    if (telling) return
+    telling = true
+    queueMicrotask(() => {
+      telling = false
+      tell()
+    })
+  }
+
   const reload = () => {
     revision += 1
     // What is missing is found again by the new painting.
@@ -188,8 +227,15 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
     source()?.setTiles([url()])
   }
 
-  const onIdle = () => tell(true)
-  const onMoveEnd = () => tell()
+  const onIdle = () => {
+    // The terrain that arrived since the move may have brought other tiles into view.
+    lookAgain()
+    tell(true)
+  }
+  const onMoveEnd = () => {
+    lookAgain()
+    tell()
+  }
 
   const giveUp = () => {
     unavailable = true
@@ -202,6 +248,7 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
   const stop = () => {
     worker?.terminate()
     worker = undefined
+    textures.clear()
     for (const { reject } of waiting.values()) reject(new Error('The filter worker stopped'))
     waiting.clear()
   }
@@ -226,6 +273,7 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
       const job = waiting.get(reply.id)
       waiting.delete(reply.id)
       if (reply.type === 'failed') job?.reject(new Error(reply.error))
+      else if (reply.type === 'missing') job?.resolve({ missing: reply.keys })
       else if (job) job.resolve(reply)
       else reply.bitmap.close()
     }
@@ -239,7 +287,7 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
     const match = /:\/\/\d+\/(\d+)\/(\d+)\/(\d+)$/.exec(params.url)
     if (!match) throw new Error(`Not a filter tile: ${params.url}`)
     const tile = { z: Number(match[1]), x: Number(match[2]), y: Number(match[3]) }
-    const key = `${tile.z}/${tile.x}/${tile.y}`
+    const key = nameOf(tile)
     const { signal } = abort
     busy += 1
     try {
@@ -264,29 +312,35 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
     const record = (state: State, missing: TileId[] = []) => {
       if (asked !== revision) return
       entries.set(key, { state, missing })
-      queueMicrotask(tell)
+      tellSoon()
     }
     // A repaint keeps what is said of the tile until the new answer.
     if (!entries.has(key)) record('loading')
     try {
       // The coverage is the slope archives' (FR-013), as for the slope colours.
       const covered = (await data.coverage(tile, signal)) === 'data'
-      const dem = covered ? await data.getDem(tile, signal) : undefined
+      let centre = covered ? known(tile) : undefined
+      if (covered && !centre) {
+        const dem = await data.getDem(tile, signal)
+        centre = dem && input(tile, dem)
+      }
       signal.throwIfAborted()
-      if (!dem) {
+      if (!centre) {
         record('noData')
         return { data: new ArrayBuffer(0) }
       }
       const missing: TileId[] = []
       // A neighbour in view is being read for its own painting: waiting for it downloads nothing
       // more, and spares the edge between them from being left unmarked until a repaint.
-      const coming = new Set(view13().near.map((t) => `${t.z}/${t.x}/${t.y}`))
+      const coming = new Set(view13().near.map((t) => nameOf(t)))
       const sides = await Promise.all(
         SIDES.map(async ([dx, dy]) => {
           const side = neighbourTile(tile, dx, dy)
           if (!side) return undefined
+          const sent = known(side)
+          if (sent) return sent
           let held = data.peekDem(side)
-          if (!held && coming.has(`${side.z}/${side.x}/${side.y}`)) {
+          if (!held && coming.has(nameOf(side))) {
             // A read that fails is said by that tile's own painting; here it is a missing side.
             held = await data.getDem(side, signal).catch(() => undefined)
           }
@@ -296,28 +350,31 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
         }),
       )
       signal.throwIfAborted()
-      const centre = input(tile, dem)
       const cell = metersPerPixel(tileCentreLatitude(tile.z, tile.y), tile.z)
-      const painted = await new Promise<{ bitmap: ImageBitmap; matched: boolean }>(
-        (resolve, reject) => {
-          if (!worker) return reject(new Error('The filter worker stopped'))
-          const id = ++nextId
-          waiting.set(id, { resolve, reject })
-          const transfer = [centre, ...sides].flatMap((input) => input?.data ?? [])
-          worker.postMessage(
-            {
-              type: 'paint',
-              id,
-              centre,
-              sides,
-              uniforms: filterUniforms(filter, cell),
-            },
-            transfer,
-          )
-        },
-      )
+      const painted = await new Promise<Painted | { missing: string[] }>((resolve, reject) => {
+        if (!worker) return reject(new Error('The filter worker stopped'))
+        const id = ++nextId
+        waiting.set(id, { resolve, reject })
+        const transfer = [centre, ...sides].flatMap((input) => input?.data ?? [])
+        worker.postMessage(
+          {
+            type: 'paint',
+            id,
+            centre,
+            sides,
+            uniforms: filterUniforms(filter, cell),
+          },
+          transfer,
+        )
+      })
+      if ('missing' in painted) {
+        for (const [name, key] of textures) if (painted.missing.includes(key)) textures.delete(name)
+        signal.throwIfAborted()
+        return attempt(tile, key, asked, signal)
+      }
       if (signal.aborted) painted.bitmap.close()
       signal.throwIfAborted()
+      textures.set(key, centre.key)
       record(painted.matched ? 'matched' : 'unmatched', missing)
       // A neighbour may have arrived while this was painted.
       if (missing.length > 0) schedule()
@@ -370,6 +427,7 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
   protocols.add(FILTER_LAYER, paint)
   start()
   const offRead = data.onDemRead(schedule)
+  map.on('move', lookAgain)
   map.on('moveend', onMoveEnd)
   map.on('idle', onIdle)
   if (map.getLayer(SLOPE_LAYER)) add()
@@ -392,6 +450,7 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
       destroyed = true
       clearTimeout(timer)
       offRead()
+      map.off('move', lookAgain)
       map.off('moveend', onMoveEnd)
       map.off('idle', onIdle)
       map.off('style.load', add)

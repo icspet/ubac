@@ -17,7 +17,7 @@ let painter: ReturnType<typeof createFilterPainter> | undefined
 canvas.addEventListener('webglcontextlost', () => port.postMessage({ type: 'lost' }))
 
 async function upload(tiles: ReturnType<typeof createFilterPainter>, tile: TileInput) {
-  if (tiles.has(tile.key)) return
+  if (tiles.has(tile.key) || !tile.data) return
   if (tile.window) {
     const parent = await decodeImage(tile.data)
     tiles.upload(tile.key, { data: overscaleTerrarium(parent, tile.window), size: DEM_SIZE })
@@ -45,8 +45,16 @@ port.onmessage = async ({ data: request }) => {
       port.postMessage({ type: 'unsupported' })
       return
     }
-    // The painter drops the textures used longest ago, so these stay until they are painted.
-    for (const tile of [request.centre, ...request.sides]) if (tile) await upload(painter, tile)
+    const inputs = [request.centre, ...request.sides].filter((tile) => tile !== undefined)
+    for (const tile of inputs) await upload(painter, tile)
+    // Asked once all are in: while one is decoded, other tiles bring theirs and may push these out.
+    // Painted without a side, the ground along that edge would come out less steep than it is.
+    const has = painter.has
+    const keys = inputs.filter((tile) => !has(tile.key)).map((tile) => tile.key)
+    if (keys.length > 0) {
+      port.postMessage({ type: 'missing', id, keys })
+      return
+    }
     const { bitmap, matched } = await painter.paint({
       centre: request.centre.key,
       sides: request.sides.map((side) => side?.key),

@@ -278,3 +278,29 @@ pantalla, i les voltes amb filtre van de 255 a 300 fps, o sigui que la diferènc
 
 **SC-007**: hi ha un test que llegeix tot el text de la pàgina i el que es diu en veu alta, amb el
 panell obert a les tres parts, amb «Flat» i amb el filtre plegat.
+
+### Després de no copiar l'alçada dues vegades (#219, 2026-12-25)
+
+A cada canvi del filtre, la pàgina tornava a enviar al worker l'alçada de cada tessel·la i preguntava
+al mapa dues vegades per tessel·la quines eren a la vista. Ara l'alçada d'una tessel·la pintada
+s'envia un sol cop, i si el worker l'ha descartada per fer lloc, la torna a demanar. La de les veïnes
+de fora de la vista encara es copia a cada canvi, i en una vista molt gran no s'hi guanya res. La vista es guarda fins que el mapa es mou.
+Mateix ordinador i mateix mètode que a dalt. La columna d'abans s'ha tornat a mesurar el mateix dia.
+
+| Finestra | CPU | Abans, mediana i pitjor | Ara, mediana i pitjor |
+| --- | --- | ---: | ---: |
+| 1440 | normal | 4,6 i 6,8 ms | 0,7 i 3,5 ms |
+| 1440 | 4 vegades més lenta | 20,1 i 23,8 ms | 2,2 i 3,5 ms |
+| 390 | normal | 1,8 i 2,9 ms | 0,6 i 1,2 ms |
+| 390 | 4 vegades més lenta | 9,1 i 13,7 ms | 1,7 i 3,6 ms |
+
+Els 4 ms es compleixen en els quatre casos. Amb la CPU alentida, l'últim redibuix baixa de 153 a
+115 ms de mediana a 1440 i de 101 a 85 a 390.
+
+| Finestra | Òrbita sense filtre | Òrbita amb filtre | Canvi |
+| --- | ---: | ---: | ---: |
+| 1440 | 246 fps | 240 fps | -2,4 % |
+| 390 | 320 fps | 296 fps | -7,5 % |
+
+L'òrbita compleix el 10 %. Les voltes varien fins a 26 fps entre elles, més que la diferència a 1440.
+Falta mesurar SC-003 a l'iPhone 13 amb la capa real.
