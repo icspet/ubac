@@ -2,16 +2,25 @@
 
 export { CURVE_AMOUNT, curveLines, GPX_MAX_DEVIATION } from './curve'
 export {
+  type Answer,
   addPoint,
+  answerStretch,
   clear,
   correctPoint,
+  type Dashing,
   type Drawing,
-  drawnLines,
+  drawnLine,
   EMPTY_DRAWING,
+  type Line,
   movePoint,
+  type PathStretch,
+  pendingStretches,
+  retryStretches,
+  type StraightReason,
+  straightReasons,
   undo,
 } from './draw'
-export { hasElevation } from './line'
+export { hasElevation, metresBetween } from './line'
 export { GpxError, type GpxErrorReason, MAX_GPX_BYTES, type Track } from './parse-gpx'
 export { cameraForTrack, type Inset } from './track-camera'
 export {

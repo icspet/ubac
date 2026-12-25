@@ -172,9 +172,21 @@ for (const width of [320, 341, 360, 375, 390]) {
     await open(page)
     await draw(page).click()
     const tools = page.locator('.draw-tools__button')
-    await expect(tools).toHaveCount(4)
-    const tops = await tools.evaluateAll((all) => all.map((b) => b.getBoundingClientRect().top))
-    expect(new Set(tops).size).toBe(1)
+    await expect(tools).toHaveCount(5)
+    const row = await tools.evaluateAll((all) =>
+      all.map((b) => {
+        const { top, right, width: across, height } = b.getBoundingClientRect()
+        const spills = [b.scrollWidth - b.clientWidth, b.scrollHeight - b.clientHeight]
+        return { top, right, size: Math.round(Math.min(across, height)), spills }
+      }),
+    )
+    expect(new Set(row.map((b) => b.top)).size).toBe(1)
+    for (const button of row) {
+      expect(button.size).toBeGreaterThanOrEqual(48)
+      expect(button.right).toBeLessThanOrEqual(width)
+      expect(button.spills).toEqual([0, 0])
+    }
+    await page.screenshot({ path: test.info().outputPath(`tools-${width}.png`) })
   })
 }
 

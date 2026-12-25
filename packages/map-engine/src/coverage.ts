@@ -10,6 +10,7 @@
  * Nothing in here may block the slope layer: every failure reads as "unknown" with a reason.
  */
 
+import { readLayers } from './mvt-read'
 import { MAX_LATITUDE } from './slope/core'
 
 export const COVERAGE_URL = 'https://download.mapterhorn.com/coverage.pmtiles'
@@ -54,137 +55,18 @@ async function gunzip(bytes: Uint8Array): Promise<Uint8Array> {
   return new Uint8Array(await new Response(stream).arrayBuffer())
 }
 
-/** Protobuf reader, enough for a vector tile. */
-class Reader {
-  pos: number
-  constructor(
-    readonly buf: Uint8Array,
-    start: number,
-    readonly end: number,
-  ) {
-    this.pos = start
-  }
-  varint(): number {
-    let result = 0
-    let scale = 1
-    for (;;) {
-      if (this.pos >= this.end) throw new Error('truncated varint')
-      const b = this.buf[this.pos++] as number
-      result += (b & 127) * scale
-      if (b < 128) return result
-      scale *= 128
-    }
-  }
-  /** Start of a length-delimited field's body, moving past it. */
-  bytes(): [number, number] {
-    const len = this.varint()
-    const start = this.pos
-    this.pos += len
-    if (this.pos > this.end) throw new Error('truncated field')
-    return [start, start + len]
-  }
-  /** Calls `fn(fieldNumber, wireType)` for each field; `fn` must read the value. */
-  each(fn: (field: number, wire: number) => void) {
-    while (this.pos < this.end) {
-      const key = this.varint()
-      fn(Math.floor(key / 8), key & 7)
-    }
-  }
-  skip(wire: number) {
-    if (wire === 0) this.varint()
-    else if (wire === 2) this.bytes()
-    else if (wire === 1) this.pos += 8
-    else if (wire === 5) this.pos += 4
-    else throw new Error(`unsupported wire type ${wire}`)
-  }
-}
-
-const unzig = (n: number) => (n % 2 === 0 ? n / 2 : -(n + 1) / 2)
-
-function readRings(buf: Uint8Array, start: number, end: number): [number, number][][] {
-  const r = new Reader(buf, start, end)
-  const rings: [number, number][][] = []
-  let ring: [number, number][] = []
-  let x = 0
-  let y = 0
-  while (r.pos < end) {
-    const command = r.varint()
-    const id = command % 8
-    const count = Math.floor(command / 8)
-    if (id === 7) {
-      if (ring.length) rings.push(ring)
-      ring = []
-      continue
-    }
-    if (id !== 1 && id !== 2) throw new Error(`unknown geometry command ${id}`)
-    for (let i = 0; i < count; i++) {
-      x += unzig(r.varint())
-      y += unzig(r.varint())
-      if (id === 1 && ring.length) {
-        rings.push(ring)
-        ring = []
-      }
-      ring.push([x, y])
-    }
-  }
-  if (ring.length) rings.push(ring)
-  return rings
-}
-
 /** Decodes a coverage tile, gzipped or not. Throws if the bytes are not a vector tile. */
 export async function parseCoverageTile(bytes: Uint8Array): Promise<CoverageTile> {
   try {
     const buf = bytes[0] === 0x1f && bytes[1] === 0x8b ? await gunzip(bytes) : bytes
     const tile: CoverageTile = { extent: 4096, features: [] }
-    const top = new Reader(buf, 0, buf.length)
-    top.each((field, wire) => {
-      if (field !== 3 || wire !== 2) return top.skip(wire)
-      const [start, end] = top.bytes()
-      const layer = new Reader(buf, start, end)
-      const keys: string[] = []
-      const values: string[] = []
-      const features: { tags: number[]; geometry: [number, number] }[] = []
-      layer.each((f, w) => {
-        if (f === 5 && w === 0) tile.extent = layer.varint()
-        else if (f === 3 && w === 2) {
-          const [s, e] = layer.bytes()
-          keys.push(new TextDecoder().decode(buf.subarray(s, e)))
-        } else if (f === 4 && w === 2) {
-          const [s, e] = layer.bytes()
-          const value = new Reader(buf, s, e)
-          let text = ''
-          value.each((vf, vw) => {
-            if (vf === 1 && vw === 2) {
-              const [a, b] = value.bytes()
-              text = new TextDecoder().decode(buf.subarray(a, b))
-            } else value.skip(vw)
-          })
-          values.push(text)
-        } else if (f === 2 && w === 2) {
-          const [s, e] = layer.bytes()
-          const feature = new Reader(buf, s, e)
-          const out = { tags: [] as number[], geometry: [0, 0] as [number, number] }
-          feature.each((ff, fw) => {
-            if (ff === 2 && fw === 2) {
-              const [a, b] = feature.bytes()
-              const tags = new Reader(buf, a, b)
-              while (tags.pos < b) out.tags.push(tags.varint())
-            } else if (ff === 4 && fw === 2) out.geometry = feature.bytes()
-            else feature.skip(fw)
-          })
-          features.push(out)
-        } else layer.skip(w)
-      })
-      const sourceKey = keys.indexOf('source')
-      for (const f of features) {
-        for (let i = 0; i + 1 < f.tags.length; i += 2) {
-          if (f.tags[i] !== sourceKey) continue
-          const source = values[f.tags[i + 1] as number]
-          if (source === undefined) throw new Error('feature points at a missing value')
-          tile.features.push({ source, rings: readRings(buf, f.geometry[0], f.geometry[1]) })
-        }
+    for (const layer of readLayers(buf)) {
+      tile.extent = layer.extent
+      for (const { tags, geometry } of layer.features) {
+        const source = tags.source
+        if (source !== undefined) tile.features.push({ source, rings: geometry() })
       }
-    })
+    }
     return tile
   } catch (err) {
     throw new Error(`Cannot read the coverage tile: ${CAUSE(err)}`)

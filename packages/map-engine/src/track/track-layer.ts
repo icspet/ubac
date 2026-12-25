@@ -1,6 +1,7 @@
 import { blau, grafit } from '@ubac/design-tokens'
 import type { GeoJSONSource, LayerSpecification, Map as MapLibreMap } from 'maplibre-gl'
 import { firstAboveSlope } from '../layers/slope-layer'
+import type { Dashing } from './draw'
 
 export const TRACK_SOURCE = 'ubac-track'
 export const TRACK_ENDS_SOURCE = 'ubac-track-ends'
@@ -47,8 +48,19 @@ export function trackLayers(): LayerSpecification[] {
       id: 'ubac-track-line',
       type: 'line',
       source: TRACK_SOURCE,
+      filter: ['!=', ['get', 'straight'], true],
       layout,
       paint: { 'line-color': blau[400], 'line-width': 3.5 },
+    },
+    // A stretch that found no path to follow: dashes, so it is told apart without its colour.
+    {
+      id: 'ubac-track-straight',
+      type: 'line',
+      source: TRACK_SOURCE,
+      filter: ['==', ['get', 'straight'], true],
+      // Butt ends: round ones would close the gaps.
+      layout: { 'line-cap': 'butt' },
+      paint: { 'line-color': blau[400], 'line-width': 3.5, 'line-dasharray': [2, 1.5] },
     },
     {
       id: 'ubac-track-ends',
@@ -64,13 +76,19 @@ export function trackLayers(): LayerSpecification[] {
   ]
 }
 
-export function trackData(lines: TrackLines) {
+export function trackData(lines: TrackLines, properties: { straight?: boolean } = {}) {
   return {
     type: 'Feature' as const,
-    properties: {},
+    properties,
     geometry: { type: 'MultiLineString' as const, coordinates: lines },
   }
 }
+
+/** A line with dashed parts: the two as features of their own. */
+export const dashedTrackData = ({ solid, straight }: Dashing) => ({
+  type: 'FeatureCollection' as const,
+  features: [trackData(solid), trackData(straight, { straight: true })],
+})
 
 export function trackEnds(lines: TrackLines) {
   const ends: [End, TrackPosition | undefined][] = [
@@ -112,10 +130,14 @@ export async function showTrack(
   map: MapLibreMap,
   lines: TrackLines,
   signal: AbortSignal,
+  dashes?: Dashing,
 ): Promise<void> {
   await addEndIcons(map, signal)
   if (signal.aborted) return
-  const data = { [TRACK_SOURCE]: trackData(lines), [TRACK_ENDS_SOURCE]: trackEnds(lines) }
+  const data = {
+    [TRACK_SOURCE]: dashes ? dashedTrackData(dashes) : trackData(lines),
+    [TRACK_ENDS_SOURCE]: trackEnds(lines),
+  }
   for (const [id, value] of Object.entries(data)) {
     const source = map.getSource<GeoJSONSource>(id)
     if (source) source.setData(value)

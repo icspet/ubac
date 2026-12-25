@@ -1,5 +1,5 @@
 /** Everything about an open line, loaded with the first file and not before. */
-import type { GpxErrorReason, TrackLines } from '@ubac/map-engine/track'
+import type { Dashing, GpxErrorReason, TrackLines } from '@ubac/map-engine/track'
 
 export { DrawnLine } from './DrawnLine'
 export { TrackPanel } from './TrackPanel'
@@ -7,6 +7,8 @@ export { TrackPanel } from './TrackPanel'
 export interface OpenedTrack {
   name: string | null
   lines: TrackLines
+  /** The dashed parts of a drawn line. */
+  dashes?: Dashing | undefined
   /** Compass bearing towards rising ground, from the elevations in the file. */
   uphill: number | null
 }
