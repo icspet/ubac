@@ -17,7 +17,9 @@ const TILE = { z: 13, x: 4110, y: 3021 }
 function setup(
   options: {
     held?: Set<string>
-    reply?: FilterReply['type']
+    reply?: Exclude<FilterReply['type'], 'missing'>
+    /** The worker has dropped the textures it is asked to paint with. */
+    dropped?: () => boolean
     hold?: boolean
     broken?: boolean
   } = {},
@@ -74,7 +76,12 @@ function setup(
             : type === 'failed'
               ? { type, id: request.id, error: 'no' }
               : { type }
-        const send = () => worker.onmessage?.({ data: reply })
+        const { centre } = request
+        const lost = !centre.data && options.dropped?.()
+        const answer: FilterReply = lost
+          ? { type: 'missing', id: request.id, keys: [centre.key] }
+          : reply
+        const send = () => worker.onmessage?.({ data: answer })
         if (options.hold) held_replies.push(send)
         else queueMicrotask(send)
       },
@@ -367,5 +374,35 @@ describe('createFilterLayer', () => {
     await tick()
     await tick()
     expect(t.url()).not.toBe(url)
+  })
+
+  it('does not send again the elevation the worker has painted with', async () => {
+    const { ask, layer, requests, data } = setup()
+    await ask()
+    layer.setFilter({ sectors: ['N'] })
+    await ask()
+    const [first, second] = painted(requests) as Extract<FilterRequest, { type: 'paint' }>[]
+    expect(first?.centre.data).toBeDefined()
+    expect(second?.centre).toEqual({ key: first?.centre.key })
+    expect(data.getDem).toHaveBeenCalledTimes(1)
+  })
+
+  it('sends it again when the worker has dropped it', async () => {
+    const { ask, layer, requests } = setup({ dropped: () => true })
+    await ask()
+    layer.setFilter({ sectors: ['N'] })
+    await ask()
+    const sent = painted(requests) as Extract<FilterRequest, { type: 'paint' }>[]
+    expect(sent.map(({ centre }) => centre.data !== undefined)).toEqual([true, false, true])
+  })
+
+  it('asks the map once for the tiles in view, until it moves', async () => {
+    const { ask, cover, fire, views } = setup()
+    await ask()
+    await tick()
+    cover([TILE, { ...TILE, x: TILE.x + 1 }])
+    expect(views.at(-1)?.tiles?.loading).toBe(0)
+    fire('moveend')
+    expect(views.at(-1)?.tiles?.loading).toBe(1)
   })
 })
