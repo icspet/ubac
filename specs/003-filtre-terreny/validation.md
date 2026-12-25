@@ -282,8 +282,9 @@ panell obert a les tres parts, amb «Flat» i amb el filtre plegat.
 ### Després de no copiar l'alçada dues vegades (#219, 2026-12-25)
 
 A cada canvi del filtre, la pàgina tornava a enviar al worker l'alçada de cada tessel·la i preguntava
-al mapa dues vegades per tessel·la quines eren a la vista. Ara l'alçada s'envia un sol cop, i si el
-worker l'ha descartada per fer lloc, la torna a demanar. La vista es guarda fins que el mapa es mou.
+al mapa dues vegades per tessel·la quines eren a la vista. Ara l'alçada d'una tessel·la pintada
+s'envia un sol cop, i si el worker l'ha descartada per fer lloc, la torna a demanar. La de les veïnes
+de fora de la vista encara es copia a cada canvi, i en una vista molt gran no s'hi guanya res. La vista es guarda fins que el mapa es mou.
 Mateix ordinador i mateix mètode que a dalt. La columna d'abans s'ha tornat a mesurar el mateix dia.
 
 | Finestra | CPU | Abans, mediana i pitjor | Ara, mediana i pitjor |

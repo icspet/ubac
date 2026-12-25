@@ -401,6 +401,8 @@ describe('createFilterLayer', () => {
     await ask()
     await tick()
     cover([TILE, { ...TILE, x: TILE.x + 1 }])
+    await ask()
+    await tick()
     expect(views.at(-1)?.tiles?.loading).toBe(0)
     fire('moveend')
     expect(views.at(-1)?.tiles?.loading).toBe(1)

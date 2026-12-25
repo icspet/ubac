@@ -46,14 +46,15 @@ port.onmessage = async ({ data: request }) => {
       return
     }
     const inputs = [request.centre, ...request.sides].filter((tile) => tile !== undefined)
+    for (const tile of inputs) await upload(painter, tile)
+    // Asked once all are in: while one is decoded, other tiles bring theirs and may push these out.
+    // Painted without a side, the ground along that edge would come out less steep than it is.
     const has = painter.has
-    const keys = inputs.filter((tile) => !tile.data && !has(tile.key)).map((tile) => tile.key)
+    const keys = inputs.filter((tile) => !has(tile.key)).map((tile) => tile.key)
     if (keys.length > 0) {
       port.postMessage({ type: 'missing', id, keys })
       return
     }
-    // The painter drops the textures used longest ago, so these stay until they are painted.
-    for (const tile of inputs) await upload(painter, tile)
     const { bitmap, matched } = await painter.paint({
       centre: request.centre.key,
       sides: request.sides.map((side) => side?.key),
