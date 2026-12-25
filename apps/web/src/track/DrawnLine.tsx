@@ -34,7 +34,7 @@ const REST_MS = 150
 const HANDLE = 'draw-point'
 /** Said while following is on and wherever a stretch was made with it (spec 015, FR-007). */
 const PATHS_NOTE =
-  'Paths from OpenStreetMap. In winter a path can be buried or cross avalanche terrain.'
+  'Paths from OpenStreetMap. A path can need climbing. In winter it can be buried or cross avalanche terrain.'
 const NO_PATH = 'No path to follow in the map data. Straight line.'
 const SEARCHING = 'Looking for a path.'
 const PATHS_UNREAD = 'Cannot load paths. Straight line.'

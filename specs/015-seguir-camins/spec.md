@@ -52,7 +52,7 @@ Encén «Follow paths», toca l'aparcament i el refugi, i la línia puja pel cam
 - **FR-004**: Un tram recte amb l'opció encesa MUST distingir-se sense dependre del color.
 - **FR-005**: La cerca MUST fer-se al navegador amb els camins del mapa base. Els punts MUST NOT enviar-se enlloc (spec 008, FR-006). El servidor del mapa veu quines tessel·les es demanen, com ara.
 - **FR-006**: La cerca MUST fer-se fora del fil principal (constitució V).
-- **FR-007**: Cap text MUST dir ni suggerir que un camí és segur, recomanat, obert o practicable a l'hivern (constitució I). En encendre l'opció es llegeix «Paths from OpenStreetMap. In winter a path can be buried or cross avalanche terrain.»
+- **FR-007**: Cap text MUST dir ni suggerir que un camí és segur, recomanat, obert o practicable a l'hivern (constitució I). En encendre l'opció es llegeix «Paths from OpenStreetMap. A path can need climbing. In winter it can be buried or cross avalanche terrain.»
 - **FR-008**: Ubac MUST NOT proposar destins ni alternatives: només uneix els punts que marca l'usuari.
 
 ## Success Criteria _(mandatory)_
@@ -61,7 +61,7 @@ Encén «Follow paths», toca l'aparcament i el refugi, i la línia puja pel cam
 - **SC-002**: Un tram de 5 km surt en 1 s o menys amb els camins ja baixats, també en mòbil simulat.
 - **SC-003**: Seguir camins no allarga la pitjor tasca del fil principal més d'un 10 % o 1 ms, el que sigui més gran, respecte de dibuixar sense l'opció, i el JS es queda dins del límit de 450 KB sense cap dependència nova.
 
-SC-003 canviat el 2026-12-25, pendent que l'Alex ho confirmi: deia «cap tasca passa de 4 ms», i dibuixar sense l'opció ja en té de 7 ms pel pintat del mapa, el panell i els gràfics ([validation.md](validation.md)). La primera cerca, que llegeix tessel·les, no s'ha mesurat al fil principal.
+SC-003 canviat el 2026-12-25 i acceptat per l'Alex: deia «cap tasca passa de 4 ms», i dibuixar sense l'opció ja en té de 7 ms pel pintat del mapa, el panell i els gràfics ([validation.md](validation.md)). La primera cerca, que llegeix tessel·les, no s'ha mesurat al fil principal.
 
 ## Fora d'abast
 

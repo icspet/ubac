@@ -13,7 +13,8 @@ test.use({ map: 'light' })
 // Spec 015: a drawn line follows paths. The paths are served as the basemap archive's z14 tiles,
 // read on the page and searched by the real worker.
 
-const NOTE = 'Paths from OpenStreetMap. In winter a path can be buried or cross avalanche terrain.'
+const NOTE =
+  'Paths from OpenStreetMap. A path can need climbing. In winter it can be buried or cross avalanche terrain.'
 const NO_PATH = 'No path to follow in the map data. Straight line.'
 const UNREAD = 'Cannot load paths. Straight line.'
 const BASEMAP = '**/basemap-data/basemap.pmtiles'
