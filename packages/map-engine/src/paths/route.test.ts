@@ -137,6 +137,36 @@ describe('findPath', () => {
       expect(found).not.toHaveProperty('nearer')
     })
 
+    it('leaves out a scrap that both points meet at the same place', () => {
+      const path: Line = [
+        [20, 0],
+        [80, 0],
+      ]
+      const between: Line = [
+        [50, 20],
+        [50, 30],
+      ]
+      expect(findPath(network(path, between), [20, 35], [80, 35], [40, 50])).toMatchObject({
+        ok: true,
+        pathM: 60,
+        leads: [35, 35],
+      })
+    })
+
+    it('knows that a loose end is joined to the path beside it', () => {
+      const joined = network(
+        [
+          [0, 0],
+          [100, 0],
+        ],
+        [
+          [50, 5],
+          [50, 60],
+        ],
+      )
+      expect(findPath(joined, [10, 0], [50, 50])).toMatchObject({ ok: true })
+    })
+
     it('does not reach farther than the point does', () => {
       const off: Line = [
         [40, 40],

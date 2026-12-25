@@ -60,15 +60,19 @@ function nearest({ points, paths, pieces }: Network, p: Point, reach: number) {
 
 /**
  * Where both points meet the same piece of the network, the nearest to them. The path nearest to
- * one of them can be a scrap that joins nothing, with the one that goes to the other beside it.
+ * one of them can be a scrap that joins nothing, with the one that goes to the other beside it. A
+ * piece that both meet at the same place has nothing to follow, so any other goes before it.
  */
 function meet(starts: Map<number, End>, ends: Map<number, End>) {
-  let best: { start: End; end: End; metres: number } | undefined
+  let best: { start: End; end: End; metres: number; follows: boolean } | undefined
   for (const [piece, start] of starts) {
     const end = ends.get(piece)
     if (!end) continue
     const metres = start.metres + end.metres
-    if (!best || metres < best.metres) best = { start, end, metres }
+    const follows = distance(start.point, end.point) >= LEAST_PATH_M
+    if (!best || (follows === best.follows ? metres < best.metres : follows)) {
+      best = { start, end, metres, follows }
+    }
   }
   const least = (near: Map<number, End>) => Math.min(...[...near.values()].map((e) => e.metres))
   return best && { ...best, nearer: least(starts) + least(ends) < best.metres }
@@ -162,7 +166,7 @@ export function findPath(
   if (!found) return { ok: false, reason: 'not-connected' }
   const { start, end } = met
   const nearer: Nearer = met.nearer ? { nearer: true } : {}
-  if (found.metres < LEAST_PATH_M) return { ok: false, reason: 'no-path' }
+  if (found.metres < LEAST_PATH_M) return { ok: false, reason: 'no-path', ...nearer }
   const leads: Leads = [start.metres, end.metres]
   if (leads[0] + found.metres + leads[1] > MAX_DETOUR * straight) {
     return { ok: false, reason: 'detour', pathM: found.metres, ...nearer }
