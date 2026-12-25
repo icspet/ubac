@@ -105,6 +105,80 @@ describe('findPath', () => {
     expect(findPath(apart, [10, 0], [10, 60])).toEqual({ ok: false, reason: 'not-connected' })
   })
 
+  describe('with a scrap of path that joins nothing', () => {
+    const scrap: Line = [
+      [40, 10],
+      [60, 10],
+    ]
+
+    it('takes the path beside it that goes to the other point', () => {
+      const found = findPath(network(corner, scrap), [50, 12], [100, 90])
+      expect(found).toEqual({
+        ok: true,
+        points: [
+          [50, 12],
+          [50, 0],
+          [100, 0],
+          [100, 90],
+        ],
+        pathM: 140,
+        leads: [12, 0],
+        nearer: true,
+      })
+      expect(findPath(network(corner, scrap), [100, 90], [50, 12])).toMatchObject({
+        ok: true,
+        leads: [0, 12],
+      })
+    })
+
+    it('follows it when both points are on it', () => {
+      const found = findPath(network(corner, scrap), [42, 10], [58, 10])
+      expect(found).toMatchObject({ ok: true, pathM: 16, leads: [0, 0] })
+      expect(found).not.toHaveProperty('nearer')
+    })
+
+    it('leaves out a scrap that both points meet at the same place', () => {
+      const path: Line = [
+        [20, 0],
+        [80, 0],
+      ]
+      const between: Line = [
+        [50, 20],
+        [50, 30],
+      ]
+      expect(findPath(network(path, between), [20, 35], [80, 35], [40, 50])).toMatchObject({
+        ok: true,
+        pathM: 60,
+        leads: [35, 35],
+      })
+    })
+
+    it('knows that a loose end is joined to the path beside it', () => {
+      const joined = network(
+        [
+          [0, 0],
+          [100, 0],
+        ],
+        [
+          [50, 5],
+          [50, 60],
+        ],
+      )
+      expect(findPath(joined, [10, 0], [50, 50])).toMatchObject({ ok: true })
+    })
+
+    it('does not reach farther than the point does', () => {
+      const off: Line = [
+        [40, 40],
+        [60, 40],
+      ]
+      expect(findPath(network(corner, off), [50, 42], [100, 90])).toEqual({
+        ok: false,
+        reason: 'not-connected',
+      })
+    })
+  })
+
   it('says the points are too far apart', () => {
     const long = network([
       [0, 0],

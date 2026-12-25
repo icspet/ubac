@@ -21,28 +21,61 @@ const LEAST_PATH_M = 1
 /** Metres in a straight line from each of the two points to the path. */
 export type Leads = readonly [from: number, to: number]
 
-export type Route =
-  | {
-      ok: true
-      /** From the first point to the path, along it and to the second point. */
-      points: Point[]
-      /** Metres along the paths, without the two leads. */
-      pathM: number
-      leads: Leads
-    }
-  | { ok: false; reason: 'no-path' | 'not-connected' | 'too-far' }
-  | { ok: false; reason: 'detour'; pathM: number }
+/** Set when a path nearer to a point was left out, as it does not go to the other. */
+type Nearer = { nearer?: true }
 
-/** The stretch of path nearest to a point, within reach of it. */
-function nearest({ points, paths }: Network, p: Point, reach: number) {
-  let best: { stretch: Stretch; point: Point; metres: number } | undefined
+export type Route = Nearer &
+  (
+    | {
+        ok: true
+        /** From the first point to the path, along it and to the second point. */
+        points: Point[]
+        /** Metres along the paths, without the two leads. */
+        pathM: number
+        leads: Leads
+      }
+    | { ok: false; reason: 'no-path' | 'not-connected' | 'too-far' }
+    | { ok: false; reason: 'detour'; pathM: number }
+  )
+
+interface End {
+  stretch: Stretch
+  point: Point
+  metres: number
+}
+
+/** For each piece of the network, the stretch of path nearest to a point, within reach of it. */
+function nearest({ points, paths, pieces }: Network, p: Point, reach: number) {
+  const best = new Map<number, End>()
   for (const stretch of paths) {
     const near = project(p, points[stretch[0]] as Point, points[stretch[1]] as Point)
-    if (near.metres <= reach && (!best || near.metres < best.metres)) {
-      best = { stretch, point: near.point, metres: near.metres }
+    if (near.metres > reach) continue
+    const piece = pieces[stretch[0]] as number
+    if (near.metres < (best.get(piece)?.metres ?? Number.POSITIVE_INFINITY)) {
+      best.set(piece, { stretch, point: near.point, metres: near.metres })
     }
   }
   return best
+}
+
+/**
+ * Where both points meet the same piece of the network, the nearest to them. The path nearest to
+ * one of them can be a scrap that joins nothing, with the one that goes to the other beside it. A
+ * piece that both meet at the same place has nothing to follow, so any other goes before it.
+ */
+function meet(starts: Map<number, End>, ends: Map<number, End>) {
+  let best: { start: End; end: End; metres: number; follows: boolean } | undefined
+  for (const [piece, start] of starts) {
+    const end = ends.get(piece)
+    if (!end) continue
+    const metres = start.metres + end.metres
+    const follows = distance(start.point, end.point) >= LEAST_PATH_M
+    if (!best || (follows === best.follows ? metres < best.metres : follows)) {
+      best = { start, end, metres, follows }
+    }
+  }
+  const least = (near: Map<number, End>) => Math.min(...[...near.values()].map((e) => e.metres))
+  return best && { ...best, nearer: least(starts) + least(ends) < best.metres }
 }
 
 /** A heap that gives back the entry with the lowest `rank` first. */
@@ -82,9 +115,7 @@ function createQueue<T extends { rank: number }>() {
   }
 }
 
-type End = NonNullable<ReturnType<typeof nearest>>
-
-/** A* from a point on one stretch to a point on another, both given by `nearest`. */
+/** A* from a point on one stretch to a point on another, both given by `meet`. */
 function shortest({ points, neighbours }: Network, from: End, to: End) {
   const at = (id: number) => points[id] as Point
   const cost = new Map<number, number>()
@@ -127,18 +158,21 @@ export function findPath(
 ): Route {
   const straight = distance(from, to)
   if (straight > MAX_STRAIGHT_M) return { ok: false, reason: 'too-far' }
-  const start = nearest(network, from, reach[0])
-  const end = start && nearest(network, to, reach[1])
-  if (!start || !end) return { ok: false, reason: 'no-path' }
-  const found = shortest(network, start, end)
+  const starts = nearest(network, from, reach[0])
+  const ends = nearest(network, to, reach[1])
+  if (starts.size === 0 || ends.size === 0) return { ok: false, reason: 'no-path' }
+  const met = meet(starts, ends)
+  const found = met && shortest(network, met.start, met.end)
   if (!found) return { ok: false, reason: 'not-connected' }
-  if (found.metres < LEAST_PATH_M) return { ok: false, reason: 'no-path' }
+  const { start, end } = met
+  const nearer: Nearer = met.nearer ? { nearer: true } : {}
+  if (found.metres < LEAST_PATH_M) return { ok: false, reason: 'no-path', ...nearer }
   const leads: Leads = [start.metres, end.metres]
   if (leads[0] + found.metres + leads[1] > MAX_DETOUR * straight) {
-    return { ok: false, reason: 'detour', pathM: found.metres }
+    return { ok: false, reason: 'detour', pathM: found.metres, ...nearer }
   }
   const all = [from, ...found.points, to]
   // A tap on the path, or on a corner of it, gives the same point twice.
   const points = all.filter((p, i) => i === 0 || distance(p, all[i - 1] as Point) > 0)
-  return { ok: true, points, pathM: found.metres, leads }
+  return { ok: true, points, pathM: found.metres, leads, ...nearer }
 }

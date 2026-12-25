@@ -29,9 +29,11 @@ rastres visibles, però els tapa i no és una comprovació neta. A Chamonix no h
 
 - **Sense els tocs al damunt del camí.** Amb coordenades posades a ull a 71 m del camí, amb un abast
   de 53 m, surt «No path to follow in the map data. Straight line.». És el que demana la decisió 4.
-- **Trosset de camí aïllat.** En un primer intent cap a Franz-Senn, el toc queia sobre un tros de
-  14 punts que no connecta amb res, amb la xarxa gran a 24 m. La cerca projecta al camí més proper i
-  diu que no hi ha camí. Queda per a una targeta a part.
+- **Trosset de camí aïllat (arreglat el 2026-12-25).** En un primer intent cap a Franz-Senn, el toc
+  queia sobre un tros de 14 punts que no connecta amb res, amb la xarxa gran a 24 m, i la cerca deia
+  que no hi havia camí. Ara tria el camí més proper que va fins a l'altre punt. Provat des de trossos
+  aïllats amb un abast de 60 m: a Franz-Senn se'n segueix 1 de 7, a la Renclusa 0 d'1 i a Queralbs 8
+  de 12. Els altres no tenen cap altre camí a l'abast i continuen rectes.
 - **Alta muntanya.** Amb una arribada mal posada, la línia va passar per un coll d'uns 3.026 m
   (Comaloforno) per un camí d'OpenStreetMap. Les dades no porten dificultat: es pot seguir un camí
   que demana grimpar.
