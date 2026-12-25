@@ -48,6 +48,11 @@ export const icons = {
       stroke: 'M3.5 17V5h17v13',
     },
   },
+  // Filled, the disc is.
+  sun: nodes(
+    'M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4',
+    circle(12, 12, 4),
+  ),
   filter: nodes('M4 7.5h8M18 7.5h2M4 16.5h2M12 16.5h8', circle(15, 7.5, 3) + circle(9, 16.5, 3)),
   // A slope running out onto flat ground.
   flat: solid('M3 6l7 10h11v3H3Z'),

@@ -339,3 +339,8 @@ export function filterData() {
     },
   }
 }
+
+/** The elevation the sun view reads (`layers/sun-layer.ts`), through the reads the relief shares. */
+export function sunRelief(tile: TileId, signal: AbortSignal) {
+  return demSource().getReliefData(tile, signal)
+}

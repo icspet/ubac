@@ -169,9 +169,14 @@ describe('shadeGrid', () => {
       'agrees with one fine grid over everything, sun at %i degrees',
       (azimuth) => {
         const sun = { altitude: 12, azimuth }
-        const all = shadeGrid(whole, sun)
-        const shade = shadeWithin(view, margin, sun)
-        const alone = shadeGrid(view, sun)
+        // So high that no ground outside the grid, which is not known, can shade it.
+        const lifted = <T extends HeightGrid>(low: T): T => ({
+          ...low,
+          heights: low.heights.map((h) => h + 3600),
+        })
+        const all = shadeGrid(lifted(whole), sun)
+        const { near: shade } = shadeWithin(lifted(view), lifted(margin), sun)
+        const alone = shadeGrid(lifted(view), sun)
         let differ = 0
         let differAlone = 0
         for (let y = 0; y < SIZE; y++) {
@@ -187,11 +192,20 @@ describe('shadeGrid', () => {
       },
     )
 
+    it('does not know the far ground beside its edge, on the side of the sun', () => {
+      const { far } = shadeWithin(view, margin, { altitude: 12, azimuth: 180 })
+      expect(far[far.length - 60]).toBe(UNKNOWN)
+    })
+
     it('does not call sunny what may be shaded by unknown ground outside', () => {
       const heights = margin.heights.map((h, i) =>
         Math.floor(i / margin.width) >= 80 ? Number.NaN : h,
       )
-      const shade = shadeWithin(view, { ...margin, heights }, { altitude: 12, azimuth: 180 })
+      const { near: shade } = shadeWithin(
+        view,
+        { ...margin, heights },
+        { altitude: 12, azimuth: 180 },
+      )
       expect(shade).not.toContain(SUN)
       expect(shade).toContain(UNKNOWN)
     })

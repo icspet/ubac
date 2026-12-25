@@ -21,6 +21,7 @@ import { PointDanger } from './PointDanger'
 import { PointForecast } from './PointForecast'
 import { EDGE } from './placeDetail'
 import { SlopeSwatch } from './SlopeSwatch'
+import type { LightAt } from './SunView'
 import { useEscape } from './useEscape'
 import { useMoreBelow } from './useMoreBelow'
 
@@ -30,6 +31,8 @@ interface Props {
   pinned: LinkedPoint | null
   /** Told the pinned point, and null once there is none or the card is gone. */
   onPin: (point: LinkedPoint | null) => void
+  /** While the sun view is on: a new one after each change of its picture. */
+  lightAt?: LightAt | undefined
 }
 
 interface Target {
@@ -45,6 +48,7 @@ interface Shown {
 }
 
 const HOVER_INTERVAL_MS = 80
+const LIGHT = { sun: 'Sun', shade: 'Shade', unknown: 'Unknown' } as const
 /** Gap between the point and the card, so the card never covers it. */
 const GAP = 20
 
@@ -52,7 +56,7 @@ const GAP = 20
 const readPoint = browserPointReader()
 const canHover = () => window.matchMedia('(hover: hover) and (pointer: fine)').matches
 
-export function PointReadout({ map, pinned, onPin }: Props) {
+export function PointReadout({ map, pinned, onPin, lightAt }: Props) {
   const [target, setTarget] = useState<Target | null>(() => pinned && { ...pinned, pinned: true })
   const [shown, setShown] = useState<Shown | null>(null)
   const anchor = useRef<HTMLDivElement>(null)
@@ -238,7 +242,11 @@ export function PointReadout({ map, pinned, onPin }: Props) {
 
   // One region that is always in the page, so a screen reader hears its text change.
   const facing = shown?.reading ? ` Aspect ${formatAspect(shown.reading.aspect)}.` : ''
-  const announcement = shown?.target.pinned ? readoutAnnouncement(shown.reading) + facing : ''
+  const light =
+    shown && lightAt ? LIGHT[lightAt(shown.target.lng, shown.target.lat) ?? 'unknown'] : ''
+  const announcement = shown?.target.pinned
+    ? readoutAnnouncement(shown.reading) + facing + (light && ` ${light}.`)
+    : ''
   const live = (
     <div className="visually-hidden" role="status" data-readout-status>
       {announcement}
@@ -278,6 +286,12 @@ export function PointReadout({ map, pinned, onPin }: Props) {
                     <dt>Aspect</dt>
                     <dd>{formatAspect(reading.aspect)}</dd>
                   </div>
+                  {light && (
+                    <div>
+                      <dt>Light</dt>
+                      <dd>{light}</dd>
+                    </div>
+                  )}
                 </dl>
               ) : (
                 <p className="readout__empty">No data</p>

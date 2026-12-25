@@ -19,6 +19,7 @@ import { PointReadout } from './ui/PointReadout'
 import { ReliefLegend } from './ui/ReliefLegend'
 import { SearchBox } from './ui/SearchBox'
 import { SlopeLegend } from './ui/SlopeLegend'
+import { type LightAt, SunView } from './ui/SunView'
 import { TerrainFilterPanel, useTerrainFilter } from './ui/TerrainFilter'
 import { useAddress } from './ui/useAddress'
 import { useContourLayer } from './ui/useContourLayer'
@@ -33,7 +34,11 @@ type Line = { code: TrackCode; key: number } & (
   | { kind: 'drawn' }
 )
 
-type Legend = ComponentType<{ map: MapLibreMap | null; drawing?: boolean }>
+type Legend = ComponentType<{
+  map: MapLibreMap | null
+  drawing?: boolean
+  onLight: (lightAt: LightAt | null) => void
+}>
 
 /** What each map view shows in the legend's place. The filter's panel says its own. */
 const legends: Record<MapViewId, Legend | null> = {
@@ -42,6 +47,7 @@ const legends: Record<MapViewId, Legend | null> = {
   elevation: ElevationLegend,
   avalanche: AvalancheView,
   aerial: AerialView,
+  sun: SunView,
   filter: null,
 }
 
@@ -128,6 +134,9 @@ export function App() {
   const painted = useFilterLayer(map, filtering ? filter.filter : null)
 
   const Legend = legends[shownView]
+  // Whether a place is in the sun, while the sun view is on: for the card of a point.
+  const [light, setLight] = useState<{ at: LightAt } | null>(null)
+  const onLight = useCallback((at: LightAt | null) => setLight(at && { at }), [])
 
   const removeLine = useCallback((from: string) => {
     setLine(null)
@@ -183,7 +192,7 @@ export function App() {
       <MapTools map={map} />
       {/* After the compass and the buttons by it, which its card may cover on a small screen; before
           the panels and legends, which cover it. */}
-      {readout && <PointReadout map={map} pinned={pinned} onPin={onPin} />}
+      {readout && <PointReadout map={map} pinned={pinned} onPin={onPin} lightAt={light?.at} />}
       {filtering && (
         <TerrainFilterPanel
           state={filter}
@@ -195,7 +204,7 @@ export function App() {
           line={line !== null}
         />
       )}
-      {Legend && <Legend map={map} drawing={drawing} />}
+      {Legend && <Legend map={map} drawing={drawing} onLight={onLight} />}
       {line?.kind === 'file' && (
         <line.code.TrackPanel
           key={line.key}

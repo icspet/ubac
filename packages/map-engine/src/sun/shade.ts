@@ -38,8 +38,9 @@ export type Incoming = (x: number, y: number) => number
  * One pass over the grid, from the side of the sun. Parallel rays, one cell apart, carry down the
  * height of the shadow under them, and each cell reads the two rays beside it.
  *
- * What lies outside the grid only counts through `incoming`: see `shadeWithin`. Unknown ground inside it leaves a cell `UNKNOWN` when it could be high enough
- * to shade it: a gap in the data never reads as sun (FR-005).
+ * What lies outside the grid only counts through `incoming`: see `shadeWithin`. Unknown ground
+ * leaves a cell `UNKNOWN` when it could be high enough to shade it: a gap in the data never reads
+ * as sun (FR-005).
  */
 export function shadeGrid(
   { heights, width, height, cellM }: HeightGrid,
@@ -156,15 +157,20 @@ export interface Margin extends HeightGrid {
 
 /**
  * `shadeGrid` of a view, with the terrain around it read from a coarser grid: ground far away needs
- * less detail, and the pass over it costs little.
+ * less detail, and the pass over it costs little. `far` is the coarse grid's own answer, where the
+ * side of the sun is unknown for as far as terrain outside it could cast a shadow.
  */
-export function shadeWithin(view: HeightGrid, margin: Margin, sun: Sun): Uint8Array {
-  if (sun.altitude <= 0) return shadeGrid(view, sun)
+export function shadeWithin(
+  view: HeightGrid,
+  margin: Margin,
+  sun: Sun,
+): { near: Uint8Array; far: Uint8Array } {
+  if (sun.altitude <= 0) return { near: shadeGrid(view, sun), far: shadeGrid(margin, sun) }
   const { width, height, ratio, x: left, y: top } = margin
   const field = new Float32Array(margin.heights.length)
-  shadeGrid(margin, sun, undefined, field)
+  const far = shadeGrid(margin, sun, () => Number.NaN, field)
   const at = (x: number, y: number) => field[y * width + x] as number
-  return shadeGrid(view, sun, (x, y) => {
+  const near = shadeGrid(view, sun, (x, y) => {
     // From the middle of a fine cell to the middles of the coarse ones.
     const cx = (x + left + 0.5) / ratio - 0.5
     const cy = (y + top + 0.5) / ratio - 0.5
@@ -176,4 +182,5 @@ export function shadeWithin(view: HeightGrid, margin: Margin, sun: Sun): Uint8Ar
     const south = at(x0, y0 + 1) * (1 - px) + at(x0 + 1, y0 + 1) * px
     return north * (1 - py) + south * py
   })
+  return { near, far }
 }

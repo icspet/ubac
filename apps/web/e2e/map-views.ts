@@ -1,7 +1,15 @@
 import type { Page } from '@playwright/test'
 
 /** The views in the order of the list. A new view is added here and in no other test. */
-export const VIEWS = ['Relief', 'Slope', 'Elevation', 'Avalanche', 'Aerial', 'Filter'] as const
+export const VIEWS = [
+  'Relief',
+  'Slope',
+  'Elevation',
+  'Avalanche',
+  'Aerial',
+  'Sun',
+  'Filter',
+] as const
 
 /** The button of the view picker; its name carries the view that is on. */
 export const viewPicker = (page: Page) => page.getByRole('button', { name: /^Map view/ })

@@ -1,0 +1,128 @@
+/* The sun view's legend: day, hour and what the two washes mean. */
+.legend--sun {
+  width: 300px;
+}
+
+.sun-when {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sun-when input {
+  height: var(--ubac-touch);
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ubac-neu);
+  color-scheme: dark;
+  font: var(--ubac-type-figure);
+}
+
+.sun-hour {
+  display: block;
+  width: 100%;
+  height: var(--ubac-touch);
+  margin: 0;
+  accent-color: var(--ubac-accent);
+  cursor: pointer;
+}
+
+/* Round the thumb's own height: the 48 px it can be pressed in reach the words under it. */
+.sun-hour:focus-visible {
+  outline: var(--ubac-focus-ring);
+  outline-offset: -10px;
+  border-radius: var(--ubac-radius-full);
+}
+
+.sun-when input:focus-visible {
+  outline: var(--ubac-focus-ring);
+  outline-offset: var(--ubac-focus-offset);
+}
+
+.sun-key {
+  grid-template-columns: auto 1fr;
+  gap: 16px;
+  font: var(--ubac-type-note);
+}
+
+.sun-key__shade {
+  background: var(--ubac-blau-900);
+}
+
+.sun-key__unknown {
+  background: var(--ubac-grafit-400);
+}
+
+@media (--small) {
+  .legend--sun {
+    right: var(--ubac-edge-right);
+    width: auto;
+    padding-block: 8px;
+  }
+}
+
+@media (--low) {
+  .legend--sun {
+    right: auto;
+    bottom: var(--ubac-edge-bottom-tight);
+    width: var(--ubac-half-width);
+    padding: 4px 10px 8px;
+  }
+
+  /* One line for the "i", the day and the hour. The view picker has the title. */
+  .sun-top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .sun-top .legend__head {
+    margin: 0;
+  }
+
+  .sun-top .legend__title,
+  .sun-top .legend__loading {
+    display: none;
+  }
+
+  /* Its circle is in the middle of 48 px: this puts it on the edge of the words. */
+  .sun-top .info__button {
+    margin-inline: -14px;
+  }
+
+  .sun-when {
+    flex: 1;
+    gap: 4px;
+  }
+
+  .sun-when input,
+  .sun-when .legend__figure {
+    font: var(--ubac-type-figure-small);
+  }
+
+  .legend--sun .legend__trouble {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .legend--sun .legend__trouble > * {
+    margin-block: 0;
+  }
+
+  /* The words over it say what the grey is. */
+  .legend--sun:has(.legend__retry) .sun-key {
+    display: none;
+  }
+}
+
+/* Left of the buttons under the compass, which is in the middle of the screen. */
+@media (--low) and (--wide) {
+  .legend--sun {
+    width: calc(50vw - 100px);
+  }
+}
