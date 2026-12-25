@@ -21,6 +21,7 @@ describe('map views', () => {
       ['elevation', 'Elevation'],
       ['avalanche', 'Avalanche'],
       ['aerial', 'Aerial'],
+      ['sun', 'Sun'],
       ['filter', 'Filter'],
     ])
   })

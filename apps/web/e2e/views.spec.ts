@@ -51,6 +51,7 @@ test.describe('view picker', { tag: '@light-map' }, () => {
       'Elevation',
       'Avalanche',
       'Aerial',
+      'Sun',
       'Filter',
     ])
     await expect(viewList(page).getByRole('button', { name: 'Relief' })).toHaveAttribute(

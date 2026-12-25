@@ -8,6 +8,7 @@
     "./slope": "./src/slope/index.ts",
     "./filter-layer": "./src/layers/filter-layer.ts",
     "./contour-layer": "./src/layers/contour-layer.ts",
+    "./sun-layer": "./src/layers/sun-layer.ts",
     "./class-source": "./src/slope/class-source.ts",
     "./dem-source": "./src/slope/dem-source.ts",
     "./point": "./src/slope/point.ts",

@@ -52,6 +52,7 @@ export {
   reliefImage,
   slopeClassSource,
   slopeViewCoverage,
+  sunRelief,
   viewSource,
 } from './protocols'
 export { followSharpRelief, SHARP_LAYER, type SharpMap } from './relief/sharp-relief'
@@ -114,6 +115,7 @@ export {
   sharpRelief,
   TERRAIN_SOURCE,
 } from './style'
+export { clockText, DAY_MINUTES, momentOf, type PlaceTime, placeTime } from './sun/clock'
 export { type MapViewId, mapViews, setMapView } from './views'
 export {
   filterQuery,
