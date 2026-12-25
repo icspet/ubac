@@ -2,7 +2,7 @@
 
 **Feature Branch**: `223-sun-shade`
 **Created**: 2026-12-24
-**Status**: Esborrany. L'Alex ha de respondre les dues preguntes de «Decisions per confirmar» abans de construir.
+**Status**: Aprovat per l'Alex el 2026-12-25, amb les dues propostes de «Decisions».
 **Input**: Targeta #223
 
 ## Context
@@ -21,7 +21,7 @@ Tria «Sun», mou l'hora i veu avançar l'ombra per la vall.
 
 **Acceptance Scenarios**:
 
-1. **Given** la vista «Sun», **Then** surt el dia d'avui i l'hora actual del lloc, i les zones a l'ombra es veuen més fosques i blaves.
+1. **Given** la vista «Sun», **Then** surt el dia d'avui i l'hora actual del lloc, i les zones a l'ombra es veuen més fosques i blaves. El relleu s'il·lumina des d'on és el sol, perquè una pala assolellada no surti més fosca que l'ombra.
 2. **Given** una vall tapada per una carena, **When** el sol és darrere la carena, **Then** el fons de la vall surt a l'ombra encara que el terreny miri al sol.
 3. **Given** la vista activa, **When** moc l'hora, **Then** l'ombra es torna a pintar i el mapa continua responent.
 4. **Given** el sol sota l'horitzó, **Then** es llegeix «The sun is down» i tot surt a l'ombra.
@@ -33,7 +33,7 @@ Tria «Sun», mou l'hora i veu avançar l'ombra per la vall.
 **Acceptance Scenarios**:
 
 1. **Given** la vista activa, **Then** la llegenda diu el dia, l'hora, la font del relleu i que és una estimació que no compta núvols ni arbres.
-2. **Given** que falta relleu del voltant, **Then** aquella zona no surt com si tingués sol i la llegenda diu que falten dades.
+2. **Given** que falta relleu del voltant, **Then** aquella zona no surt com si tingués sol: surt en gris, i la llegenda diu que falten dades.
 
 ### Edge Cases
 
@@ -63,7 +63,9 @@ Tria «Sun», mou l'hora i veu avançar l'ombra per la vall.
 
 Hores de sol acumulades del dia, núvols, arbres, temperatura i estat de la neu. L'enllaç amb el dia i l'hora pot venir després.
 
-## Decisions per confirmar
+## Decisions
+
+Acceptades per l'Alex el 2026-12-25:
 
 1. Una vista pròpia, «Sun», en lloc d'una capa a sobre de les altres. Una ombra blava sobre els colors de pendent els canviaria i es podrien llegir malament.
 2. L'hora és la del lloc que es mira, no la del telèfon. Tota la zona coberta fa servir l'hora d'Europa central.

@@ -216,13 +216,13 @@ test.describe('sun view', () => {
     })
   }
 
-  test('shade and legend match the visual baseline', async ({ page, isMobile }) => {
+  test('legend matches the visual baseline', async ({ page, isMobile }) => {
     if (isMobile) await page.setViewportSize({ width: 390, height: 844 })
     await mockSunDem(page)
     await open(page)
     await hour(page).fill(MIDDAY)
     await computed(page)
     await page.waitForFunction(() => window.__ubacMap?.loaded())
-    await expect(page).toHaveScreenshot('sun-view.png', { stylePath: screenshotCss })
+    await expect(page).toHaveScreenshot('sun-legend.png', { stylePath: screenshotCss })
   })
 })
