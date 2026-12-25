@@ -59,3 +59,39 @@ export const square = (x0: number, y0: number, x1: number, y1: number): [number,
   [x1, y1],
   [x0, y1],
 ]
+
+/** One layer of lines, as the basemap's `roads`: each feature has its parts and its text tags. */
+export function encodeLines(
+  name: string,
+  features: { tags: Record<string, string>; parts: [number, number][][] }[],
+  extent = 4096,
+) {
+  const layer: number[] = [...bytesOf(1, text(name))]
+  const keys = [...new Set(features.flatMap((f) => Object.keys(f.tags)))]
+  const values = [...new Set(features.flatMap((f) => Object.values(f.tags)))]
+  for (const f of features) {
+    const geometry: number[] = []
+    let cx = 0
+    let cy = 0
+    for (const part of f.parts) {
+      part.forEach(([x, y], i) => {
+        if (i === 0) geometry.push(...varint((1 << 3) | 1))
+        if (i === 1) geometry.push(...varint(((part.length - 1) << 3) | 2))
+        geometry.push(...varint(zig(x - cx)), ...varint(zig(y - cy)))
+        cx = x
+        cy = y
+      })
+    }
+    const tags = Object.entries(f.tags).flatMap(([k, v]) => [
+      ...varint(keys.indexOf(k)),
+      ...varint(values.indexOf(v)),
+    ])
+    layer.push(
+      ...bytesOf(2, [...bytesOf(2, tags), ...field(3, 0, varint(2)), ...bytesOf(4, geometry)]),
+    )
+  }
+  for (const k of keys) layer.push(...bytesOf(3, text(k)))
+  for (const v of values) layer.push(...bytesOf(4, bytesOf(1, text(v))))
+  layer.push(...field(5, 0, varint(extent)), ...field(15, 0, varint(2)))
+  return new Uint8Array(bytesOf(3, layer))
+}

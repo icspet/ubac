@@ -68,6 +68,14 @@ export const icons = {
     },
   },
   gpx: nodes('M9 18h6a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6', circle(6, 18, 3) + circle(18, 6, 3)),
+  // A signpost where paths part: filled, its two boards are.
+  paths: {
+    line: 'M12 3v18M12 5h6.5L21 7.5 18.5 10H12M12 12H5.5L3 14.5 5.5 17H12',
+    filled: {
+      solid: 'M12 5h6.5L21 7.5 18.5 10H12ZM12 12H5.5L3 14.5 5.5 17H12Z',
+      stroke: 'M12 3v18',
+    },
+  },
   // A block of ground seen from above and aside: filled, its top is.
   tilt: {
     line: 'M12 4.5 21 10l-9 5.5L3 10ZM3 10v4l9 5.5 9-5.5v-4M12 15.5v4',

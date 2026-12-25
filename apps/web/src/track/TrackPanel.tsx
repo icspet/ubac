@@ -36,7 +36,16 @@ interface Props {
   onFail: () => void
   /** Set for a line drawn by hand: no file to frame, trim or quote. */
   /** `moving`: a point is being dragged, and the line on the map is ahead of the figures. */
-  drawn?: { points: number; tools: ReactNode; undrawn: boolean; moving: boolean }
+  drawn?: {
+    points: number
+    tools: ReactNode
+    undrawn: boolean
+    moving: boolean
+    /** What is said of the paths, and how to ask for them again when they could not be read. */
+    notice: string
+    onRetry: (() => void) | undefined
+    warning: string | undefined
+  }
 }
 
 const UNTRIMMED: Trim = { start: 0, end: 0 }
@@ -143,7 +152,7 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn, filtered }: Pr
     if (!map || (!isDrawn && !map.getSource(TRACK_SOURCE))) return
     const abort = new AbortController()
     const show = () => {
-      showTrack(map, shape, abort.signal).catch(() => {
+      showTrack(map, shape, abort.signal, track.dashes).catch(() => {
         if (!abort.signal.aborted) failed.current()
       })
     }
@@ -153,7 +162,7 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn, filtered }: Pr
       abort.abort()
       map.off('style.load', show)
     }
-  }, [map, shape, isDrawn])
+  }, [map, shape, isDrawn, track.dashes])
 
   const toggle = () => setOpen((was) => !was)
   // The panel changed height: the line is framed in what is left.
@@ -179,8 +188,10 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn, filtered }: Pr
   // and if that cannot be read at all it is written without elevation, and said so.
   const own = useMemo(() => hasElevation(track.lines), [track])
   const exportable = own || profile.broken || (profile.profile !== null && !stale)
+  // The file says of the paths what the panel does: it goes where the panel is not.
+  const description = drawn && [SKETCH_NOTE, drawn.warning].filter(Boolean).join(' ')
   const makeGpx = async () => {
-    const gpx = { name: title, description: drawn ? SKETCH_NOTE : undefined }
+    const gpx = { name: title, description }
     if (!own && !profile.broken) return profile.exportGpx({ gpx, trim })
     return { text: await writeInWorker({ ...gpx, segments: lines }), partial: !own }
   }
@@ -223,8 +234,14 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn, filtered }: Pr
           {drawn?.points === 0 && 'Tap the map to add points.'}
           {drawn?.points === 1 && 'Add another point to measure the line.'}
           {drawn?.undrawn && ' The line could not be drawn on the map.'}
+          {drawn?.notice && ` ${drawn.notice}`}
           {exportNote}
         </p>
+        {drawn?.onRetry && (
+          <button type="button" className="profile__button" onClick={drawn.onRetry}>
+            Try again
+          </button>
+        )}
         {measured && (
           <>
             <LineFigures profile={profile.profile} stale={stale} />
@@ -271,6 +288,7 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn, filtered }: Pr
             : 'A recorded track says where someone went, not that it can be skied today.'}
         </span>{' '}
         <span>{LINE_WARNING}</span>
+        {drawn?.warning && <span> {drawn.warning}</span>}
         {filtered && <span className="track-panel__filter"> {FILTER_NOTE}</span>}
       </p>
     </section>

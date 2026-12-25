@@ -30,7 +30,7 @@ interface Waiting<Result> {
  * Makes the worker on the first job, and a new one after a worker error. `cannot` and `failed`
  * begin the messages of a job that fails and of a worker that does.
  */
-export function workerJobs<Job extends object, Result extends Transferable = ArrayBuffer>(
+export function workerJobs<Job extends object, Result = ArrayBuffer>(
   createWorker: () => JobPort<(Job & { id: number }) | Cancel, JobReply<Result>>,
   { cannot, failed }: { cannot: string; failed: string },
 ) {
@@ -86,10 +86,14 @@ export function workerJobs<Job extends object, Result extends Transferable = Arr
   return Object.assign(run, { stop })
 }
 
-/** `work` returns nothing when `cancelled` says that the job is no longer wanted. */
-export function serveJobs<Job extends object, Result extends Transferable = ArrayBuffer>(
+/**
+ * `work` returns nothing when `cancelled` says that the job is no longer wanted. `transferOf` names
+ * what of a result is handed over rather than copied: the result itself, unless it says otherwise.
+ */
+export function serveJobs<Job extends object, Result = ArrayBuffer>(
   port: JobPort<JobReply<Result>, (Job & { id: number }) | Cancel>,
   work: (job: Job, cancelled: () => boolean) => Promise<Result | undefined>,
+  transferOf: (data: Result) => Transferable[] = (data) => [data as Transferable],
 ): void {
   /** Jobs being worked on, less the cancelled ones. */
   const live = new Set<number>()
@@ -104,7 +108,7 @@ export function serveJobs<Job extends object, Result extends Transferable = Arra
     try {
       const data = await work(job, () => !live.has(id))
       if (!data) return
-      if (live.has(id)) port.postMessage({ id, data }, { transfer: [data] })
+      if (live.has(id)) port.postMessage({ id, data }, { transfer: transferOf(data) })
       else discard(data)
     } catch (error) {
       if (live.has(id)) {

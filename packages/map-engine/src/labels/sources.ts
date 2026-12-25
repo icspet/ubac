@@ -43,6 +43,10 @@ function archiveUrl(baseUrl: string | undefined, archive: string): string {
   return `pmtiles://${base}/${archive}`
 }
 
+/** Where the basemap archive is, for a reader of its own tiles (`paths/finder.ts`). */
+export const basemapArchiveUrl = (baseUrl?: string): string =>
+  archiveUrl(baseUrl, BASEMAP_ARCHIVE).replace('pmtiles://', '')
+
 /** Roads, water and places of the Protomaps extract (`pnpm basemap:extract`). */
 export function basemapSource(baseUrl?: string): VectorSourceSpecification {
   return {
