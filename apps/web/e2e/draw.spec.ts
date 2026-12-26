@@ -4,7 +4,7 @@ import { mockAerial } from './aerial-mock'
 import { card, HASH, legend, mockBulletin, tapRegion } from './bulletin-mock'
 import { pickView } from './map-views'
 import { mockDem, mockMapterhorn } from './mapterhorn-mock'
-import { at, mockSlopedDem } from './sloped-dem'
+import { at, mockSlopedDem, VALLEY } from './sloped-dem'
 import { expect, type Locator, type Page, test } from './test'
 
 test.use({ map: 'light' })
@@ -988,15 +988,22 @@ test.describe('draw a line', () => {
     })
   }
 
+  test('says on a phone too that the steepest is not known', async ({ page, isMobile }) => {
+    await mockSlopedDem(page, { bands: VALLEY })
+    // From farther away, so that the line runs out of the relief there is data for.
+    await start(page, VIEW.replace('#14', '#12'))
+    await addPoints(page, isMobile, 4)
+    await showCharts(page)
+    const none = panel(page).getByText('Steepest: no data for part of the line.')
+    await expect(none).toBeVisible()
+  })
+
   test('matches the visual baseline', async ({ page, isMobile }) => {
     if (isMobile) await page.setViewportSize({ width: 390, height: 844 })
     await start(page)
-    await addPoints(page, isMobile, 4)
-    await showCharts(page)
-    await expect.poll(() => metres(page)).toBeGreaterThan(0)
-    await expect(page.locator('.maplibregl-ctrl-attrib-inner')).toBeHidden({ timeout: 30_000 })
     // What is checked is the chrome and the points: a runner without a GPU still drawing terrain
-    // cannot hold still for the shot.
+    // cannot hold still for the shot. Before the points: a tap on relief that is still arriving lands
+    // somewhere else, and every figure of the line moves with it.
     await page.evaluate(
       () =>
         new Promise<void>((resolve) => {
@@ -1009,6 +1016,14 @@ test.describe('draw a line', () => {
           map.triggerRepaint()
         }),
     )
+    await addPoints(page, isMobile, 4)
+    await showCharts(page)
+    await expect.poll(() => metres(page)).toBeGreaterThan(0)
+    await expect(page.locator('.maplibregl-ctrl-attrib-inner')).toBeHidden({ timeout: 30_000 })
+    if (!isMobile)
+      await expect(panel(page).getByText('Slope is not avalanche danger.')).toBeInViewport({
+        ratio: 1,
+      })
     await expect(page).toHaveScreenshot('draw-line.png', { stylePath: screenshotCss })
   })
 })

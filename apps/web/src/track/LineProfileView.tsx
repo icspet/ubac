@@ -55,14 +55,15 @@ export function LineProfileView(props: Props) {
       {/* The old chart stays in its place, dimmed and out of reach, so the panel keeps its height. */}
       <div className="profile__charts" data-stale={stale} inert={stale}>
         <LineCharts map={map} profile={profile} stale={stale} go={go} />
-        <TerrainFigures profile={profile} stale={stale} onShow={(column) => go.current?.(column)} />
       </div>
-      {/* What never changes with the trim stays with the charts (constitution I). */}
+      {/* Right under the charts, before the figures, so that it is the first thing read after
+          them (constitution I). */}
       <div className="profile__notes" data-stale={stale} inert={stale}>
         <p className="profile__text">{SLOPE_NOTE}</p>
         <a className="legend__link" href={BULLETINS_URL} target="_blank" rel="noopener">
           Avalanche bulletins
         </a>
+        <TerrainFigures profile={profile} stale={stale} onShow={(column) => go.current?.(column)} />
       </div>
       {children}
       <div className="profile__notes" data-stale={stale} inert={stale}>

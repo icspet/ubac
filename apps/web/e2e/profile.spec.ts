@@ -428,6 +428,9 @@ test.describe('line profile', () => {
     }
     const warning = await top(panel(page).getByText('Slope is not avalanche danger.'))
     expect(warning).toBeGreaterThan(await top(chart(page)))
+    expect(warning).toBeLessThan(
+      await top(panel(page).getByRole('region', { name: 'Terrain under the line' })),
+    )
     expect(warning).toBeLessThan(await top(panel(page).getByRole('slider', { name: 'Trim start' })))
   })
 
