@@ -1,5 +1,5 @@
 import { FLIGHT, SLOPE_LAYER } from '@ubac/map-engine'
-import type { Trim } from '@ubac/map-engine/profile'
+import { SAMPLE_STEP, type Trim } from '@ubac/map-engine/profile'
 import {
   cameraForTrack,
   curveLines,
@@ -19,6 +19,7 @@ import {
   COARSE_NOTE,
   FILTER_NOTE,
   LINE_WARNING,
+  longLineNote,
   SKETCH_NOTE,
   SLOPE_NOTE,
   STEEP_FACES_NOTE,
@@ -208,6 +209,7 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn, filtered }: Pr
       LINE_WARNING,
       STEEP_FACES_NOTE,
       profile.coarse && COARSE_NOTE,
+      filmed.step > SAMPLE_STEP && longLineNote(filmed.step),
       drawn && SKETCH_NOTE,
       drawn?.warning,
     ].filter((note) => typeof note === 'string')

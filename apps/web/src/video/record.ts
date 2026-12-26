@@ -120,6 +120,22 @@ function next(map: MapLibreMap, event: 'render' | 'idle', signal: AbortSignal, l
   })
 }
 
+/** Milliseconds that the page has been seen: a hidden one does not draw. Counts until `signal` aborts. */
+function seenClock(signal: AbortSignal) {
+  let seen = 0
+  let from = document.hidden ? null : performance.now()
+  const now = () => seen + (from === null ? 0 : performance.now() - from)
+  document.addEventListener(
+    'visibilitychange',
+    () => {
+      seen = now()
+      from = document.hidden ? null : performance.now()
+    },
+    { signal },
+  )
+  return now
+}
+
 const textOf = (html: string) =>
   new DOMParser().parseFromString(html, 'text/html').body.textContent ?? ''
 
@@ -256,6 +272,8 @@ export async function recordVideo(line: VideoLine, options: Options): Promise<Bl
   const g = canvas.getContext('2d', { alpha: false })
   if (!config || !path || !g) throw new Error('Cannot make a video')
   const broken = new AbortController()
+  const ended = new AbortController()
+  const clock = seenClock(ended.signal)
   const signal = AbortSignal.any([options.signal, broken.signal])
 
   const frames: EncodedFrame[] = []
@@ -323,15 +341,15 @@ export async function recordVideo(line: VideoLine, options: Options): Promise<Bl
       }
       await next(map, 'render', signal)
       if (late > 0 && !map.areTilesLoaded()) {
-        const from = performance.now()
+        const from = clock()
         const whole = await next(map, 'idle', signal, late)
         if (!whole) for (const part of lacking(map, inView, true)) missing.add(part)
-        late -= performance.now() - from
+        late -= clock() - from
         await next(map, 'render', signal)
       }
       // In the same task as the render: after it the browser may clear the map's canvas.
       g.drawImage(map.getCanvas(), 0, 0, width, height)
-      for (const part of lacking(map, inView, false)) missing.add(part)
+      for (const part of lacking(map, inView, true)) missing.add(part)
       paint(
         frame,
         missing.size ? `Part of the ${[...missing].sort().join(' and ')} did not load.` : '',
@@ -352,6 +370,7 @@ export async function recordVideo(line: VideoLine, options: Options): Promise<Bl
     const { fps } = timing
     return new Blob(mp4Parts({ width, height, fps, description, frames }), { type: 'video/mp4' })
   } finally {
+    ended.abort()
     if (encoder.state !== 'closed') encoder.close()
     photo?.destroy()
     map?.remove()

@@ -7,6 +7,9 @@ export const STEEP_FACES_NOTE = 'Short steep faces can read flatter than they ar
 /** Said of a line whose terrain comes in part from the planet archive. */
 export const COARSE_NOTE =
   'Coarser elevation data for part of the line: slopes can read flatter there.'
+/** Said of a line so long that its points are read further apart than usual. */
+export const longLineNote = (step: number) =>
+  `Long line: the terrain is read every ${Math.ceil(step)} m.`
 /** Said wherever a line is on the map (constitution I). */
 export const LINE_WARNING = 'Terrain above and beside the line can avalanche too.'
 /** Said wherever the filter marks flat ground alone (spec 003, FR-010; constitution I). */
