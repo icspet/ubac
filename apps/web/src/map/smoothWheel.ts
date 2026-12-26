@@ -65,13 +65,12 @@ export function smoothWheel(map: MapLibreMap): () => void {
     cancelAnimationFrame(frame)
     frame = 0
     rest = 0
+    // The map eases in what it was given last, over the move that starts.
+    if (map.scrollZoom.isZooming()) map.scrollZoom.reset()
   }
   container.addEventListener('wheel', onWheel, { capture: true, passive: false })
   const onMoveStart = (event: { originalEvent?: unknown }) => {
-    if (event.originalEvent) return
-    stop()
-    // The map eases in what it was given last, over the move that starts.
-    if (map.scrollZoom.isActive()) map.scrollZoom.reset()
+    if (!event.originalEvent) stop()
   }
   map.on('movestart', onMoveStart)
   window.addEventListener('pointerdown', stop, true)
