@@ -461,7 +461,8 @@ test.describe('open a GPX', () => {
       await drawn(page)
       const others = {
         legend: page.getByRole('region', { name: 'Slope legend' }),
-        switcher: page.locator('.chrome--bottom .segmented'),
+        // Held sideways it leaves its room to the line's panel.
+        ...(size.height > 500 && { switcher: page.locator('.chrome--bottom .segmented') }),
         brand: page.locator('.brand'),
         picker: viewPicker(page),
         open: openButton(page),

@@ -56,7 +56,7 @@ export function LineProfileView(props: Props) {
     <>
       {/* The old chart stays in its place, dimmed and out of reach, so the panel keeps its height. */}
       <div className="profile__charts" data-stale={stale} inert={stale}>
-        <LineCharts map={map} profile={profile} stale={stale} go={go} />
+        <LineCharts map={map} profile={profile} stale={stale} keyed={keyed} go={go} />
       </div>
       {/* Right under the charts, before the figures, so that it is the first thing read after
           them (constitution I). */}

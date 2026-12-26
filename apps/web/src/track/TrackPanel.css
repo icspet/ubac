@@ -221,6 +221,8 @@
 @media (--lowest) {
   .track-panel:has(.steep-key) {
     overflow-y: auto;
+    /* Its bar would run into the rounded corners. */
+    scrollbar-width: none;
   }
 
   .track-panel .steep-key ~ .track-panel__note {
