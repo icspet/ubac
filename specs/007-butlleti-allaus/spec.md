@@ -61,6 +61,7 @@ Toca la zona i llegeix el perill per altitud, els problemes, les orientacions i 
 - **FR-011**: Les orientacions MUST dibuixar-se en una rosa de vuit trossos, nord a dalt i amb la N, en color neutre, a cada problema i a les orientacions de tota la zona (Météo-France). Les lletres es mantenen per als lectors de pantalla. Sense orientacions al butlletí, «Aspects not given» i cap rosa. Si les de tota la zona no es poden llegir, la fitxa ho diu. Sempre que hi hagi una rosa, la fitxa MUST dir a la vista «Light sectors: aspects named in the bulletin.», un sol cop.
 - **FR-012**: El grau de perill MUST anar en Atkinson Hyperlegible Next Bold al mapa, a la llegenda i a la fitxa.
 - **FR-013**: Cap avís ni el text «Loading» o «Incomplete» MUST moure un botó o un enllaç de la llegenda. Excepció: si l'avís d'avui surt sol (passades les 16:00) amb la llegenda al límit d'alçada, el contingut es desplaça una vegada, i si la llegenda estava desplaçada avall, l'avís queda a dalt, fora de la vista.
+- **FR-015**: En un telèfon dret, la fitxa d'una zona MUST poder-se arrossegar avall per veure el mapa. Petita, conserva el grau, la validesa, tots els avisos («Expired», el del grau 1, el de dades que no quadren), el servei i l'enllaç oficial; més avall es tanca.
 
 ## Success Criteria _(mandatory)_
 

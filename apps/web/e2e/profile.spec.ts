@@ -329,6 +329,43 @@ test.describe('line profile', () => {
     await expect.poll(first).toBe(lat)
   })
 
+  test('trims with the mouse from both ends of one line, and back from where they meet', {
+    tag: '@light-map',
+  }, async ({ page }) => {
+    await mockSlopedDem(page)
+    await open(page)
+    const start = panel(page).getByRole('slider', { name: 'Trim start' })
+    const end = panel(page).getByRole('slider', { name: 'Trim end' })
+    /** From one place of the line to another: 0 is its left end and 1 its right. */
+    const drag = async (from: number, to: number) => {
+      await start.scrollIntoViewIfNeeded()
+      const line = await panel(page).locator('.trim__line').boundingBox()
+      if (!line) throw new Error('no line')
+      const x = (share: number) => line.x + 10 + share * (line.width - 20)
+      await page.mouse.move(x(from), line.y + line.height / 2)
+      await page.mouse.down()
+      await page.mouse.move(x(to), line.y + line.height / 2, { steps: 2 })
+      await page.mouse.up()
+    }
+    const value = async (slider: typeof start) => Number(await slider.inputValue())
+    await drag(1, 0.5)
+    expect(await value(start)).toBe(0)
+    expect(await value(end)).toBeGreaterThan(0)
+    await drag(0.5, 1)
+    expect(await value(end)).toBe(0)
+    // Together at either end, the handle that can still move is the one on top.
+    await drag(0, 1)
+    const far = await value(start)
+    expect(far).toBeGreaterThan(0)
+    await drag(1, 0)
+    expect(await value(start)).toBeLessThan(far)
+    await drag(1, 0)
+    const back = await value(end)
+    expect(back).toBeGreaterThan(0)
+    await drag(0, 1)
+    expect(await value(end)).toBeLessThan(back)
+  })
+
   // A line across a steep face: gentle along it, steep under it.
   test('tells a gentle line from the steep ground it crosses', async ({ page }) => {
     await mockSlopedDem(page)
