@@ -2,7 +2,7 @@ import type { LineProfile } from '@ubac/map-engine/profile'
 import { SAMPLE_STEP } from '@ubac/map-engine/profile'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { type ReactNode, useCallback, useRef } from 'react'
-import { COARSE_NOTE, SLOPE_NOTE } from '../ui/filterNote'
+import { COARSE_NOTE, longLineNote, SLOPE_NOTE } from '../ui/filterNote'
 import { LineCharts } from './LineCharts'
 import { TerrainFigures } from './TerrainFigures'
 
@@ -93,9 +93,7 @@ export function LineProfileView(props: Props) {
           )}
           {coarse && <p className="profile__status">{COARSE_NOTE}</p>}
           {profile.step > SAMPLE_STEP && (
-            <p className="profile__status">
-              Long line: the terrain is read every {Math.ceil(profile.step)} m.
-            </p>
+            <p className="profile__status">{longLineNote(profile.step)}</p>
           )}
         </div>
         {failed && retry}

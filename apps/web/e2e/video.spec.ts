@@ -30,7 +30,13 @@ async function open(page: Page) {
   await mockSlopedDem(page, { brokenNorth: true })
   await mockAerial(page)
   await page.addInitScript((frames) => {
-    window.__ubacVideo = { fps: 4, seconds: frames / 4, holdSeconds: 0.25, stops: 2 }
+    window.__ubacVideo = {
+      fps: 4,
+      seconds: frames / 4,
+      holdSeconds: 0.25,
+      stops: 2,
+      limitMs: 100_000,
+    }
   }, FRAMES)
   await page.goto('/')
   await page.locator('[data-map-ready]').waitFor()

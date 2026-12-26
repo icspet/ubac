@@ -54,10 +54,6 @@ const BITRATE = 8e6
 const KEY_FRAME_SECONDS = 2
 /** Frames waiting for the encoder: more would only take memory. */
 const QUEUE = 4
-/** What is not there by then is said to be missing. */
-const STOP_LIMIT_MS = 8000
-/** For tiles that a frame still lacks, in the whole video. */
-const LATE_LIMIT_MS = 15_000
 
 const SOURCE = 'ubac-video-line'
 const TRAVELLED = 'ubac-video-travelled'
@@ -66,6 +62,10 @@ const hook = import.meta.env.VITE_TEST_HOOKS ? window.__ubacVideo : undefined
 const timing: Timing = hook ?? VIDEO
 /** Places of the line whose terrain and photo are read before the first frame. */
 const STOPS = hook?.stops ?? 12
+/** What is not there by then is said to be missing. */
+const STOP_LIMIT_MS = hook?.limitMs ?? 8000
+/** For tiles that a frame still lacks, in the whole video. */
+const LATE_LIMIT_MS = hook?.limitMs ?? 15_000
 
 async function encoderConfig(): Promise<VideoEncoderConfig | null> {
   if (typeof VideoEncoder === 'undefined') return null
@@ -118,6 +118,22 @@ function next(map: MapLibreMap, event: 'render' | 'idle', signal: AbortSignal, l
     signal.addEventListener('abort', aborted)
     map.triggerRepaint()
   })
+}
+
+/** Milliseconds that the page has been seen: a hidden one does not draw. Counts until `signal` aborts. */
+function seenClock(signal: AbortSignal) {
+  let seen = 0
+  let from = document.hidden ? null : performance.now()
+  const now = () => seen + (from === null ? 0 : performance.now() - from)
+  document.addEventListener(
+    'visibilitychange',
+    () => {
+      seen = now()
+      from = document.hidden ? null : performance.now()
+    },
+    { signal },
+  )
+  return now
 }
 
 const textOf = (html: string) =>
@@ -256,6 +272,8 @@ export async function recordVideo(line: VideoLine, options: Options): Promise<Bl
   const g = canvas.getContext('2d', { alpha: false })
   if (!config || !path || !g) throw new Error('Cannot make a video')
   const broken = new AbortController()
+  const ended = new AbortController()
+  const clock = seenClock(ended.signal)
   const signal = AbortSignal.any([options.signal, broken.signal])
 
   const frames: EncodedFrame[] = []
@@ -323,15 +341,15 @@ export async function recordVideo(line: VideoLine, options: Options): Promise<Bl
       }
       await next(map, 'render', signal)
       if (late > 0 && !map.areTilesLoaded()) {
-        const from = performance.now()
+        const from = clock()
         const whole = await next(map, 'idle', signal, late)
         if (!whole) for (const part of lacking(map, inView, true)) missing.add(part)
-        late -= performance.now() - from
+        late -= clock() - from
         await next(map, 'render', signal)
       }
       // In the same task as the render: after it the browser may clear the map's canvas.
       g.drawImage(map.getCanvas(), 0, 0, width, height)
-      for (const part of lacking(map, inView, false)) missing.add(part)
+      for (const part of lacking(map, inView, true)) missing.add(part)
       paint(
         frame,
         missing.size ? `Part of the ${[...missing].sort().join(' and ')} did not load.` : '',
@@ -352,6 +370,7 @@ export async function recordVideo(line: VideoLine, options: Options): Promise<Bl
     const { fps } = timing
     return new Blob(mp4Parts({ width, height, fps, description, frames }), { type: 'video/mp4' })
   } finally {
+    ended.abort()
     if (encoder.state !== 'closed') encoder.close()
     photo?.destroy()
     map?.remove()
