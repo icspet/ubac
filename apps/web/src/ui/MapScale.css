@@ -1,0 +1,94 @@
+/* The credit's corner is a row: the scale, then the "i". The credit is added anew at times, so the
+   order is said here. */
+.maplibregl-ctrl-bottom-right {
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+}
+
+.maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib {
+  order: 1;
+}
+
+/* As wide as MAX_WIDTH in MapScale.tsx. */
+.maplibregl-ctrl.map-scale {
+  flex: none;
+  box-sizing: border-box;
+  width: 120px;
+  height: 24px;
+  margin-right: 14px;
+  padding-top: 16px;
+  color: var(--ubac-neu);
+  font: 500 13px / 1 var(--ubac-font-mono);
+  font-variant-numeric: tabular-nums;
+  /* No ground of its own: a dark edge keeps it readable over snow. */
+  text-shadow:
+    0 0 2px var(--ubac-nit),
+    0 0 4px var(--ubac-nit),
+    0 0 6px var(--ubac-nit);
+  pointer-events: none;
+  transition: opacity var(--ubac-time-state) var(--ubac-ease);
+}
+
+/* The bar ends beside the "i" and grows away from it. */
+.map-scale__bar {
+  position: relative;
+  height: 6px;
+  margin-left: auto;
+  border: 1px solid var(--ubac-neu);
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--ubac-neu) 50%, var(--ubac-grafit-700) 50%);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--ubac-nit) 60%, transparent);
+  transform-origin: right;
+}
+
+.map-scale__bar > span {
+  position: absolute;
+  bottom: 9px;
+  left: 0;
+  white-space: nowrap;
+}
+
+.map-scale__bar .map-scale__half {
+  left: 50%;
+  translate: -50% 0;
+}
+
+.map-scale__bar .map-scale__full {
+  left: auto;
+  right: 0;
+}
+
+.map-scale__half,
+.map-scale__full {
+  animation: scale-figure-in var(--ubac-time-panel) var(--ubac-ease);
+}
+
+@keyframes scale-figure-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The open credit takes the room. */
+.maplibregl-ctrl-bottom-right:has(.maplibregl-compact-show) .map-scale {
+  position: absolute;
+  opacity: 0;
+}
+
+@media (--small) {
+  .maplibregl-ctrl-bottom-right {
+    align-items: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .maplibregl-ctrl.map-scale {
+    transition: none;
+  }
+
+  .map-scale__half,
+  .map-scale__full {
+    animation: none;
+  }
+}

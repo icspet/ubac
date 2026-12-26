@@ -72,10 +72,6 @@
   margin-left: -12px;
 }
 
-.profile__toggle[aria-expanded="true"] [data-icon] {
-  rotate: 180deg;
-}
-
 .profile__button {
   border: 1px solid var(--ubac-grafit-700);
 }

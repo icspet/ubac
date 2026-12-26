@@ -9,6 +9,25 @@
   font: var(--ubac-type-note);
 }
 
+/* Folded, a disc no larger than the circle of its "i"; MapLibre's box is lower than its button. */
+.maplibregl-ctrl-attrib.maplibregl-compact:not(.maplibregl-compact-show) {
+  min-height: 24px;
+  background: radial-gradient(circle closest-side, var(--ubac-glass) 80%, transparent 84%);
+}
+
+.maplibregl-ctrl-attrib.maplibregl-compact-show {
+  background: var(--ubac-raised);
+  box-shadow: var(--ubac-shadow-raised);
+}
+
+.maplibregl-ctrl-attrib-button:focus {
+  box-shadow: none;
+}
+
+.maplibregl-ctrl-attrib-button:focus-visible {
+  outline: var(--ubac-focus-ring);
+}
+
 /* The app's "i" in place of MapLibre's (main.tsx names the drawing), with no ground of its own.
    Two classes and the container, to outweigh MapLibre's rule for the open credit. */
 .maplibregl-ctrl-attrib.maplibregl-compact .maplibregl-ctrl-attrib-button {

@@ -10,6 +10,9 @@
 
 .map-tools button {
   color: var(--ubac-grafit-300);
+  transition:
+    color var(--ubac-time-state) var(--ubac-ease),
+    var(--ubac-press);
 }
 
 .map-tools button:hover,

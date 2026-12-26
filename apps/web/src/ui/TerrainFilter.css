@@ -47,6 +47,7 @@
 }
 
 .filter-head .info__panel {
+  --from: top left;
   top: 100%;
   right: 12px;
   bottom: auto;

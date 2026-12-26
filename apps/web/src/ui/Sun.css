@@ -10,17 +10,6 @@
   gap: 12px;
 }
 
-.sun-when input {
-  height: var(--ubac-touch);
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--ubac-neu);
-  color-scheme: dark;
-  font: var(--ubac-type-figure);
-}
-
 .sun-hour {
   display: block;
   width: 100%;
@@ -35,11 +24,6 @@
   outline: var(--ubac-focus-ring);
   outline-offset: -10px;
   border-radius: var(--ubac-radius-full);
-}
-
-.sun-when input:focus-visible {
-  outline: var(--ubac-focus-ring);
-  outline-offset: var(--ubac-focus-offset);
 }
 
 .sun-key {
@@ -98,7 +82,6 @@
     gap: 4px;
   }
 
-  .sun-when input,
   .sun-when .legend__figure {
     font: var(--ubac-type-figure-small);
   }

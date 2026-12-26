@@ -11,7 +11,7 @@
   right: var(--ubac-edge-right);
   display: flex;
   flex-direction: column;
-  width: 320px;
+  width: var(--ubac-side-width);
   max-height: calc(100dvh - var(--ubac-edge-top) - var(--ubac-touch) - 80px);
   padding: 4px 4px 0 16px;
   border-radius: var(--ubac-radius-panel);
