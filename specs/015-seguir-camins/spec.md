@@ -52,7 +52,7 @@ Encén «Follow paths», toca l'aparcament i el refugi, i la línia puja pel cam
 - **FR-004**: Un tram recte amb l'opció encesa MUST distingir-se sense dependre del color.
 - **FR-005**: La cerca MUST fer-se al navegador amb els camins del mapa base. Els punts MUST NOT enviar-se enlloc (spec 008, FR-006). El servidor del mapa veu quines tessel·les es demanen, com ara.
 - **FR-006**: La cerca MUST fer-se fora del fil principal (constitució V).
-- **FR-007**: Cap text MUST dir ni suggerir que un camí és segur, recomanat, obert o practicable a l'hivern (constitució I). En encendre l'opció es llegeix «Paths from OpenStreetMap. A path can need climbing. In winter it can be buried or cross avalanche terrain.»
+- **FR-007**: Cap text MUST dir ni suggerir que un camí és segur, recomanat, obert o practicable a l'hivern (constitució I). En encendre l'opció es llegeix «Paths from OpenStreetMap. A path can need scrambling or climbing. In winter it can be buried or cross avalanche terrain.»
 - **FR-008**: Ubac MUST NOT proposar destins ni alternatives: només uneix els punts que marca l'usuari.
 
 ## Success Criteria _(mandatory)_
