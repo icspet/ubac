@@ -32,6 +32,40 @@
     var(--ubac-shadow-float);
 }
 
+/* What opens over a panel or the map from a button: lists, the text of an "i", the calendar. It
+   grows from its button and goes back to it, and can be turned round halfway. `--from` is the
+   corner nearest to the button. Closed it has `hidden`. */
+.raised {
+  background: var(--ubac-raised);
+  border: var(--ubac-raised-edge);
+  box-shadow: var(--ubac-shadow-raised);
+  transform-origin: var(--from, top left);
+  transition:
+    opacity var(--ubac-time-menu) var(--ubac-ease),
+    scale var(--ubac-time-menu) var(--ubac-ease),
+    display var(--ubac-time-menu) allow-discrete;
+}
+
+.raised[hidden] {
+  display: none;
+  opacity: 0;
+  scale: 0.96;
+  pointer-events: none;
+}
+
+@starting-style {
+  .raised:not([hidden]) {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .raised {
+    transition: none;
+  }
+}
+
 /* Map views: picker in the top row, legend bottom left. */
 .chrome--top {
   gap: 8px;

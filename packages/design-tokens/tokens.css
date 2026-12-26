@@ -77,6 +77,8 @@
   --ubac-radius-full: 999px;
   /* Side panels; on a low screen they also stay clear of the compass. */
   --ubac-panel-width: 360px;
+  /* The search and the cards under it: never past the compass in the middle of the row (#233). */
+  --ubac-side-width: min(var(--ubac-panel-width), var(--ubac-half-width));
   --ubac-low-panel-width: min(320px, calc(50vw - 44px));
   /* Half the screen, less the margins and the compass in the middle. */
   --ubac-half-width: calc(50vw - 48px);
@@ -103,6 +105,10 @@
   --ubac-glass: color-mix(in oklab, var(--ubac-grafit-900) 78%, transparent);
   --ubac-hairline: 1px solid color-mix(in oklab, var(--ubac-grafit-50) 8%, transparent);
   --ubac-shadow-float: 0 12px 32px -12px rgb(0 0 0 / 0.6);
+  /* What opens over a panel is nearer to the light: lighter ground, a brighter edge, more shadow. */
+  --ubac-raised: var(--ubac-grafit-800);
+  --ubac-raised-edge: 1px solid color-mix(in oklab, var(--ubac-grafit-50) 14%, transparent);
+  --ubac-shadow-raised: 0 2px 8px rgb(0 0 0 / 0.36), 0 24px 56px -12px rgb(0 0 0 / 0.8);
   --ubac-focus-ring: 2px solid var(--ubac-blau-400);
   --ubac-focus-offset: 2px;
   /* Type that more than one component uses, as `font` shorthands. */

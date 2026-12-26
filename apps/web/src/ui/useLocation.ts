@@ -30,6 +30,9 @@ const GIVE_UP_MS = 60_000
 /** How long a message stays once there is nothing more to wait for. */
 const SAID_MS = 6000
 
+/** Pixels the middle of the map may shift on its own: the relief under it loads. */
+const STILL = 8
+
 const onScreen = (map: MapLibreMap, { lng, lat }: Position) => {
   const { x, y } = map.project([lng, lat])
   const { clientWidth, clientHeight } = map.getContainer()
@@ -42,7 +45,8 @@ const onScreen = (map: MapLibreMap, { lng, lat }: Position) => {
  */
 export function useLocation(map: MapLibreMap | null) {
   const [message, setMessage] = useState<LocationMessage | null>(null)
-  const [shown, setShown] = useState(false)
+  /** The map is where the last press took it. */
+  const [here, setHere] = useState(false)
   const dot = useRef<{ at: Position; remove: () => void } | null>(null)
   /** The reading under way, if one is. */
   const reading = useRef<object | null>(null)
@@ -51,7 +55,7 @@ export function useLocation(map: MapLibreMap | null) {
   const hide = useCallback(() => {
     dot.current?.remove()
     dot.current = null
-    setShown(false)
+    setHere(false)
   }, [])
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new map starts with nothing
@@ -70,12 +74,43 @@ export function useLocation(map: MapLibreMap | null) {
     return () => window.clearTimeout(timer)
   }, [message])
 
+  // Dragged or moved by keys, the map is no longer there, however little; zoomed or turned round
+  // it, it is while the dot is in sight.
+  useEffect(() => {
+    if (!map || !here) return
+    const read = () => ({
+      centre: map.getCenter(),
+      turn: [map.getZoom(), map.getBearing(), map.getPitch()].join(),
+    })
+    // Still flying there, the first rest is the arrival.
+    let last = map.isMoving() ? undefined : read()
+    const leave = () => setHere(false)
+    const rest = () => {
+      const next = read()
+      const from = map.project(last?.centre ?? next.centre)
+      const to = map.project(next.centre)
+      const moved = last?.turn === next.turn && Math.hypot(to.x - from.x, to.y - from.y) > STILL
+      last = next
+      if (moved || !dot.current || !onScreen(map, dot.current.at)) leave()
+    }
+    const drag = ({ originalEvent }: { originalEvent?: unknown }) => {
+      // Two fingers zoom or turn: `rest` says whether that left.
+      const { touches } = (originalEvent ?? {}) as Partial<TouchEvent>
+      if (!touches || touches.length < 2) leave()
+    }
+    map.on('dragstart', drag)
+    map.on('moveend', rest)
+    return () => {
+      map.off('dragstart', drag)
+      map.off('moveend', rest)
+    }
+  }, [map, here])
+
   const press = () => {
     if (!map || reading.current) return
-    // A press with the dot in sight takes it away; elsewhere it reads where you are now.
-    const inSight = dot.current !== null && onScreen(map, dot.current.at)
+    // A press there takes the dot away; from elsewhere it goes back, to where you are now.
     hide()
-    if (inSight) return setMessage(null)
+    if (here) return setMessage(null)
     if (!window.isSecureContext || !navigator.geolocation) return setMessage('unavailable')
     const read = {}
     reading.current = read
@@ -105,7 +140,7 @@ export function useLocation(map: MapLibreMap | null) {
             ring.remove()
           },
         }
-        setShown(true)
+        setHere(true)
         const duration = motionQuery().matches ? 0 : FLIGHT_MS
         const camera = locationCamera(at)
         // It depends on the screen and on the rounded place only, never on the exact one.
@@ -117,5 +152,5 @@ export function useLocation(map: MapLibreMap | null) {
     )
   }
 
-  return { press, shown, message }
+  return { press, here, message }
 }
