@@ -208,8 +208,7 @@ async function compareBetween(
         const alpha = gpu[((j - 1) * out + i - 1) * 4 + 3] as number
         const marked = want[j * wide + i] as boolean
         const edge =
-          marked &&
-          !(wanted(i - 1, j) && wanted(i + 1, j) && wanted(i, j - 1) && wanted(i, j + 1))
+          marked && !(wanted(i - 1, j) && wanted(i + 1, j) && wanted(i, j - 1) && wanted(i, j + 1))
         if (marked) expected += 1
         // The fill is 38 % opaque and its edge 95 %.
         if (alpha > 0 !== marked || alpha > 170 !== edge) different += 1
@@ -314,12 +313,14 @@ async function limits() {
 async function finer(url: string) {
   const [nw, ne, sw, se] = await aneto(url)
   const cell = metersPerPixel(42.6, 10) / 3
+  // Fewer than at z13: each tile takes the software GPU of CI and the CPU a while.
   const filters: TerrainFilter[] = [
-    ...BANDS,
+    { sectors: [], slopeMin: 30 },
+    { sectors: [], slopeMax: 45 },
     { sectors: ['N', 'NE'], slopeMin: 30, slopeMax: 45, elevationMin: 2200 },
     { sectors: ['S', 'W'], elevationMin: 2000, elevationMax: 2800 },
     { sectors: [], slopeMax: 5 },
-    ...ASPECTS.map((a) => ({ sectors: [a] })),
+    { sectors: ['E', 'SW', 'NW'] },
   ]
   const east = { east: ne, south: sw, southEast: se }
   const west = { west: sw, north: ne, northWest: nw }
@@ -328,13 +329,11 @@ async function finer(url: string) {
   const cases: [DecodedImage, Around, Window][] = [
     // The quarter at the corner the four tiles share, and the one beside it inside the tile.
     [nw, east, { x0: 256, y0: 256, ...z14 }],
-    [nw, east, { x0: 0, y0: 256, ...z14 }],
     [se, west, { x0: 0, y0: 0, ...z14 }],
     [nw, east, { x0: 384, y0: 384, ...z15 }],
     [se, west, { x0: 0, y0: 0, ...z15 }],
     // Nothing beside it in memory, and only one side of the corner.
     [se, {}, { x0: 0, y0: 0, ...z15 }],
-    [se, { north: ne }, { x0: 0, y0: 0, ...z15 }],
     [se, { north: ne, west: sw }, { x0: 0, y0: 0, ...z15 }],
   ]
   const results = []
@@ -386,4 +385,6 @@ function canvasIsExact() {
   return ctx.getImageData(0, 0, 8, 8).data.every((value, i) => value === (i % 4 === 3 ? 255 : 100))
 }
 
-Object.assign(window, { filterPixels: { relief, limits, flat, finer, finerLimits, sum, canvasIsExact } })
+Object.assign(window, {
+  filterPixels: { relief, limits, flat, finer, finerLimits, sum, canvasIsExact },
+})

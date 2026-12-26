@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { SLOPE_BASE_ZOOM } from '../slope/class-source'
+import { FILTER_LAYER } from '../slope/filter-controls'
 import { lngLatToTilePixel } from '../slope/point'
 import { SLOPE_FINEST_ZOOM, SLOPE_MIN_ZOOM, SLOPE_PYRAMID_ZOOM } from '../slope/zooms'
 import { baseStyle } from '../style'
@@ -11,7 +12,6 @@ import {
   slopeSource,
   type TileCover,
 } from './slope-layer'
-import { FILTER_LAYER } from '../slope/filter-controls'
 
 describe('slope source', () => {
   it('reads tiles from the ubac-slope protocol at 512 px', () => {

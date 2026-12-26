@@ -2,6 +2,7 @@
 import { decodeImage } from '../slope/browser-image'
 import { createFilterPainter } from '../slope/filter-painter'
 import { MARK } from '../slope/filter-shader'
+import type { Neighbour } from '../slope/interpolate'
 import { overscaleTerrarium } from '../slope/overscale'
 import type { FilterReply, FilterRequest, TileInput } from './filter-layer'
 
@@ -45,7 +46,8 @@ port.onmessage = async ({ data: request }) => {
       port.postMessage({ type: 'unsupported' })
       return
     }
-    const inputs = [request.centre, ...request.sides].filter((tile) => tile !== undefined)
+    const around = Object.entries(request.around) as [Neighbour, TileInput][]
+    const inputs = [request.centre, ...around.map(([, tile]) => tile)]
     for (const tile of inputs) await upload(painter, tile)
     // Asked once all are in: while one is decoded, other tiles bring theirs and may push these out.
     // Painted without a side, the ground along that edge would come out less steep than it is.
@@ -57,9 +59,10 @@ port.onmessage = async ({ data: request }) => {
     }
     const { bitmap, matched } = await painter.paint({
       centre: request.centre.key,
-      sides: request.sides.map((side) => side?.key),
+      around: Object.fromEntries(around.map(([name, tile]) => [name, tile.key])),
       uniforms: request.uniforms,
-      scale: MARK.size / DEM_SIZE,
+      window: request.window,
+      scale: request.scale,
     })
     port.postMessage({ type: 'painted', id, bitmap, matched }, [bitmap])
   } catch (error) {

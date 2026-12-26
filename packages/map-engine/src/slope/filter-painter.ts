@@ -2,17 +2,19 @@
  * Paints the terrain filter of one tile with WebGL2, from Terrarium elevation textures. It runs in
  * the filter worker; tests run it on the page.
  */
-import { type FilterUniforms, FRAGMENT_SHADER, VERTEX_SHADER } from './filter-shader'
+import { type FilterUniforms, FRAGMENT_SHADER, GROUND_SHADER, VERTEX_SHADER } from './filter-shader'
+import { type Neighbour, neighbourOffset } from './interpolate'
 
-const SIDES = ['north', 'south', 'west', 'east'] as const
 /** Elevation textures kept, about 1 MB each. A view uses a handful and their neighbours. */
 const TEXTURES_KEPT = 48
 
 export interface PaintJob {
-  /** Texture keys, given to `upload` before. A missing side repeats the edge pixel. */
+  /** Texture keys, given to `upload` before. A missing neighbour repeats the edge pixel. */
   centre: string
-  sides: readonly (string | undefined)[]
+  around: Partial<Record<Neighbour, string>>
   uniforms: FilterUniforms
+  /** The square of the centre tile that is painted: left, top and side, in its pixels. */
+  window: readonly [number, number, number]
   /** Painted pixels per elevation pixel along a side; the canvas is that much larger. */
   scale: number
   solid?: boolean
@@ -22,36 +24,66 @@ export function createFilterPainter(canvas: OffscreenCanvas) {
   const context = canvas.getContext('webgl2', { antialias: false, depth: false })
   if (!context) throw new Error('WebGL2 is not available')
   const gl = context
-  const program = gl.createProgram()
-  for (const [type, source] of [
-    [gl.VERTEX_SHADER, VERTEX_SHADER],
-    [gl.FRAGMENT_SHADER, FRAGMENT_SHADER],
-  ] as const) {
-    const shader = gl.createShader(type)
-    if (!shader) throw new Error('Cannot create the filter shader')
-    gl.shaderSource(shader, source)
-    gl.compileShader(shader)
-    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-      throw new Error(`Cannot compile the filter shader: ${gl.getShaderInfoLog(shader)}`)
+  const programOf = (fragment: string) => {
+    const program = gl.createProgram()
+    for (const [type, source] of [
+      [gl.VERTEX_SHADER, VERTEX_SHADER],
+      [gl.FRAGMENT_SHADER, fragment],
+    ] as const) {
+      const shader = gl.createShader(type)
+      if (!shader) throw new Error('Cannot create the filter shader')
+      gl.shaderSource(shader, source)
+      gl.compileShader(shader)
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+        throw new Error(`Cannot compile the filter shader: ${gl.getShaderInfoLog(shader)}`)
+      }
+      gl.attachShader(program, shader)
     }
-    gl.attachShader(program, shader)
+    gl.linkProgram(program)
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      throw new Error(`Cannot link the filter shader: ${gl.getProgramInfoLog(program)}`)
+    }
+    return { program, at: (name: string) => gl.getUniformLocation(program, name) }
   }
-  gl.linkProgram(program)
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-    throw new Error(`Cannot link the filter shader: ${gl.getProgramInfoLog(program)}`)
+  const finding = programOf(GROUND_SHADER)
+  const marking = programOf(FRAGMENT_SHADER)
+  /** The place of a tile in the 3 x 3 around the centre one, row by row. */
+  const place = (name: Neighbour) => {
+    const [dx, dy] = neighbourOffset(name)
+    return (dy + 1) * 3 + dx + 1
   }
-  gl.useProgram(program)
-  const at = (name: string) => gl.getUniformLocation(program, name)
-  for (const [i, name] of ['centre', ...SIDES].entries()) gl.uniform1i(at(name), i)
+  const CENTRE = 4
+  gl.useProgram(finding.program)
+  for (let i = 0; i < 9; i++) gl.uniform1i(finding.at(`tile${i}`), i)
+  // What the first pass finds, on a unit of its own.
+  gl.useProgram(marking.program)
+  gl.uniform1i(marking.at('grounds'), 9)
+
+  const grounds = gl.createTexture()
+  const found = gl.createFramebuffer()
+  let foundSide = 0
+  /** Room for a square of `side` elevation pixels and one past it on each side. */
+  const room = (side: number) => {
+    gl.activeTexture(gl.TEXTURE9)
+    gl.bindTexture(gl.TEXTURE_2D, grounds)
+    if (side === foundSide) return
+    foundSide = side
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32I, side, side, 0, gl.RGBA_INTEGER, gl.INT, null)
+    // An integer texture cannot be filtered.
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, found)
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, grounds, 0)
+  }
 
   // Oldest first, as a Map keeps the order of insertion.
-  const textures = new Map<string, WebGLTexture>()
+  const textures = new Map<string, { texture: WebGLTexture; size: number }>()
   const touch = (key: string) => {
-    const texture = textures.get(key)
-    if (!texture) return undefined
+    const held = textures.get(key)
+    if (!held) return undefined
     textures.delete(key)
-    textures.set(key, texture)
-    return texture
+    textures.set(key, held)
+    return held
   }
 
   return {
@@ -61,7 +93,7 @@ export function createFilterPainter(canvas: OffscreenCanvas) {
     upload(key: string, image: ImageBitmap | { data: Uint8ClampedArray; size: number }) {
       const before = textures.get(key)
       if (before) {
-        gl.deleteTexture(before)
+        gl.deleteTexture(before.texture)
         textures.delete(key)
       }
       const texture = gl.createTexture()
@@ -76,10 +108,10 @@ export function createFilterPainter(canvas: OffscreenCanvas) {
       } else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, image)
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
-      textures.set(key, texture)
+      textures.set(key, { texture, size: 'size' in image ? image.size : image.width })
       for (const [oldest, old] of textures) {
         if (textures.size <= TEXTURES_KEPT) break
-        gl.deleteTexture(old)
+        gl.deleteTexture(old.texture)
         textures.delete(oldest)
       }
     },
@@ -88,21 +120,43 @@ export function createFilterPainter(canvas: OffscreenCanvas) {
     async paint(job: PaintJob): Promise<{ bitmap: ImageBitmap; matched: boolean }> {
       const centre = touch(job.centre)
       if (!centre) throw new Error(`No elevation texture for ${job.centre}`)
-      gl.activeTexture(gl.TEXTURE0)
-      gl.bindTexture(gl.TEXTURE_2D, centre)
-      for (const [i, name] of SIDES.entries()) {
-        const key = job.sides[i]
-        const side = key === undefined ? undefined : touch(key)
-        gl.activeTexture(gl.TEXTURE1 + i)
-        gl.bindTexture(gl.TEXTURE_2D, side ?? centre)
-        gl.uniform1i(at(`has${name[0]?.toUpperCase()}${name.slice(1)}`), side ? 1 : 0)
+      // A place with no tile is bound too, and never read.
+      const tiles = Array.from({ length: 9 }, () => centre.texture)
+      let present = 1 << CENTRE
+      for (const [name, key] of Object.entries(job.around) as [Neighbour, string][]) {
+        const held = touch(key)
+        if (!held) continue
+        tiles[place(name)] = held.texture
+        present |= 1 << place(name)
       }
+      for (const [i, texture] of tiles.entries()) {
+        gl.activeTexture(gl.TEXTURE0 + i)
+        gl.bindTexture(gl.TEXTURE_2D, texture)
+      }
+      const [x, y, side] = job.window
+      /** Uses a program with what both passes are told. */
+      const use = ({ program, at }: typeof finding) => {
+        gl.useProgram(program)
+        gl.uniform1i(at('present'), present)
+        gl.uniform2i(at('origin'), x, y)
+        gl.uniform1i(at('side'), side)
+        gl.uniform1i(at('size'), centre.size)
+      }
+      room(side + 2)
+      use(finding)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, found)
+      gl.viewport(0, 0, side + 2, side + 2)
+      gl.drawArrays(gl.TRIANGLES, 0, 3)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+      use(marking)
+      // Resizing clears the canvas and takes a new buffer: only when the size changes.
+      if (canvas.width !== side * job.scale) canvas.width = canvas.height = side * job.scale
       for (const [name, value] of Object.entries(job.uniforms)) {
-        if (name === 'sectors') gl.uniform1i(at(name), value)
-        else gl.uniform1f(at(name), value)
+        if (name === 'sectors') gl.uniform1i(marking.at(name), value)
+        else gl.uniform1f(marking.at(name), value)
       }
-      gl.uniform1i(at('scale'), job.scale)
-      gl.uniform1i(at('solid'), job.solid ? 1 : 0)
+      gl.uniform1i(marking.at('scale'), job.scale)
+      gl.uniform1i(marking.at('solid'), job.solid ? 1 : 0)
       gl.viewport(0, 0, canvas.width, canvas.height)
       gl.clearColor(0, 0, 0, 0)
       gl.clear(gl.COLOR_BUFFER_BIT)

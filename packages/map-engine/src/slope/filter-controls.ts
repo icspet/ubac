@@ -8,6 +8,9 @@ import {
   type TerrainFilter,
 } from './filter'
 
+/** The id of the filter's source and layer on the map. */
+export const FILTER_LAYER = 'ubac-filter'
+
 /** Below this zoom the filter is not painted (spec 003, decision 4). */
 export const FILTER_MIN_ZOOM = SLOPE_BASE_ZOOM
 

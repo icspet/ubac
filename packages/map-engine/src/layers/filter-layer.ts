@@ -2,8 +2,9 @@
  * The terrain filter on the map (spec 003): a raster source painted in a worker with WebGL2 from
  * the z13 elevation. Loaded the first time the filter view is picked.
  *
- * Tiles are painted at zoom 13 only and the map stretches them past it, so a zoom asks for no
- * other painting: nothing on the ground changes while it moves.
+ * Tiles are painted at zooms 13 to 15, as the slope colours are, and the map stretches them past
+ * that. Finer than z13 they are painted between the z13 pixels, and the map keeps the coarser tile
+ * until the finer one is ready.
  *
  * Only the elevation of tiles in view is read, and a tile waits for its neighbours among them. One
  * out of view that is not in memory is left out, so the edge pixel repeats (under a slope maximum
@@ -18,12 +19,19 @@ import {
 import { neighbourTile, type TileId, tileCentreLatitude } from '../slope/core'
 import type { DemData, OverscaleWindow } from '../slope/dem-source'
 import type { TerrainFilter } from '../slope/filter'
-import { FILTER_MIN_ZOOM, type FilterTiles, type FilterView } from '../slope/filter-controls'
-import { type FilterUniforms, filterUniforms } from '../slope/filter-shader'
+import {
+  FILTER_LAYER,
+  FILTER_MIN_ZOOM,
+  type FilterTiles,
+  type FilterView,
+} from '../slope/filter-controls'
+import { FINE_SIZE, type FilterUniforms, filterUniforms, MARK } from '../slope/filter-shader'
+import { baseWindow, type Neighbour, neighbourOffset } from '../slope/interpolate'
+import { neighboursOfTile } from '../slope/paint'
 import { metersPerPixel } from '../slope/slope'
+import { SLOPE_FINEST_ZOOM } from '../slope/zooms'
 import { SLOPE_LAYER } from './slope-layer'
 
-export const FILTER_LAYER = 'ubac-filter'
 const SIZE = 512
 /** Neighbours arrive in bursts: one repaint for those close together. */
 const REPAINT_DELAY_MS = 150
@@ -47,10 +55,14 @@ export type FilterRequest =
   | {
       type: 'paint'
       id: number
+      /** The z13 tile over the one painted. */
       centre: TileInput
-      /** North, south, west, east. */
-      sides: (TileInput | undefined)[]
+      /** The neighbours of `centre` that the painted tile needs and that are in memory. */
+      around: Partial<Record<Neighbour, TileInput>>
       uniforms: FilterUniforms
+      /** As in `PaintJob` of `slope/filter-painter.ts`. */
+      window: [number, number, number]
+      scale: number
     }
   /** For tests: the context is lost, as a busy phone can lose it. */
   | { type: 'lose' }
@@ -102,13 +114,6 @@ const input = (tile: TileId, dem: DemData): TileInput => {
 }
 
 const nameOf = ({ z, x, y }: TileId) => `${z}/${x}/${y}`
-
-const SIDES = [
-  [0, -1],
-  [0, 1],
-  [-1, 0],
-  [1, 0],
-] as const
 
 interface Painted {
   bitmap: ImageBitmap
@@ -163,7 +168,7 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
    * a millisecond to say.
    */
   let looked: ReturnType<typeof lookAtView> | undefined
-  const view13 = () => {
+  const inView = () => {
     looked ??= lookAtView()
     return looked
   }
@@ -175,7 +180,7 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
     // MapLibre reads `terrain` and does not type it; the tilted e2e test holds it to that.
     const covering = map.coveringTiles({
       tileSize: SIZE,
-      maxzoom: FILTER_MIN_ZOOM,
+      maxzoom: SLOPE_FINEST_ZOOM,
       roundZoom: true,
       terrain: map.terrain ?? undefined,
     } as Parameters<MapLibreMap['coveringTiles']>[0])
@@ -188,7 +193,7 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
     if (destroyed) return
     let view: FilterView = { unavailable: true, ...(heard ? {} : { notLoaded: true }) }
     if (!unavailable) {
-      const { covering, near } = view13()
+      const { covering, near } = inView()
       const shown = near.flatMap((t) => entries.get(nameOf(t)) ?? [])
       const tiles: FilterTiles = { loading: 0, noData: 0, failed: 0, matched: 0, unmatched: 0 }
       for (const entry of shown) tiles[entry.state] += 1
@@ -317,12 +322,13 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
     // A repaint keeps what is said of the tile until the new answer.
     if (!entries.has(key)) record('loading')
     try {
+      const { tile: base, x0, y0, size } = baseWindow(tile)
       // The coverage is the slope archives' (FR-013), as for the slope colours.
-      const covered = (await data.coverage(tile, signal)) === 'data'
-      let centre = covered ? known(tile) : undefined
+      const covered = (await data.coverage(base, signal)) === 'data'
+      let centre = covered ? known(base) : undefined
       if (covered && !centre) {
-        const dem = await data.getDem(tile, signal)
-        centre = dem && input(tile, dem)
+        const dem = await data.getDem(base, signal)
+        centre = dem && input(base, dem)
       }
       signal.throwIfAborted()
       if (!centre) {
@@ -332,37 +338,42 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
       const missing: TileId[] = []
       // A neighbour in view is being read for its own painting: waiting for it downloads nothing
       // more, and spares the edge between them from being left unmarked until a repaint.
-      const coming = new Set(view13().near.map((t) => nameOf(t)))
-      const sides = await Promise.all(
-        SIDES.map(async ([dx, dy]) => {
-          const side = neighbourTile(tile, dx, dy)
-          if (!side) return undefined
-          const sent = known(side)
-          if (sent) return sent
-          let held = data.peekDem(side)
-          if (!held && coming.has(nameOf(side))) {
-            // A read that fails is said by that tile's own painting; here it is a missing side.
-            held = await data.getDem(side, signal).catch(() => undefined)
-          }
-          if (held) return input(side, held)
-          missing.push(side)
-          return undefined
-        }),
+      const coming = new Set(inView().near.map((t) => nameOf(baseWindow(t).tile)))
+      const beside = async (name: Neighbour) => {
+        const [dx, dy] = neighbourOffset(name)
+        const next = neighbourTile(base, dx, dy)
+        if (!next) return undefined
+        const sent = known(next)
+        if (sent) return [name, next, sent] as const
+        let held = data.peekDem(next)
+        if (!held && coming.has(nameOf(next))) {
+          // A read that fails is said by that tile's own painting; here it is a missing side.
+          held = await data.getDem(next, signal).catch(() => undefined)
+        }
+        if (held) return [name, next, input(next, held)] as const
+        missing.push(next)
+        return undefined
+      }
+      const found = (await Promise.all(neighboursOfTile(tile).map(beside))).filter(
+        (one) => one !== undefined,
       )
       signal.throwIfAborted()
-      const cell = metersPerPixel(tileCentreLatitude(tile.z, tile.y), tile.z)
+      const cell = metersPerPixel(tileCentreLatitude(base.z, base.y), base.z)
       const painted = await new Promise<Painted | { missing: string[] }>((resolve, reject) => {
         if (!worker) return reject(new Error('The filter worker stopped'))
         const id = ++nextId
         waiting.set(id, { resolve, reject })
-        const transfer = [centre, ...sides].flatMap((input) => input?.data ?? [])
+        const around = Object.fromEntries(found.map(([name, , sent]) => [name, sent]))
+        const transfer = [centre, ...Object.values(around)].flatMap((input) => input.data ?? [])
         worker.postMessage(
           {
             type: 'paint',
             id,
             centre,
-            sides,
-            uniforms: filterUniforms(filter, cell),
+            around,
+            uniforms: filterUniforms(filter, cell, tile.z > base.z),
+            window: [x0, y0, size],
+            scale: (tile.z > base.z ? FINE_SIZE : MARK.size) / size,
           },
           transfer,
         )
@@ -374,7 +385,8 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
       }
       if (signal.aborted) painted.bitmap.close()
       signal.throwIfAborted()
-      textures.set(key, centre.key)
+      textures.set(nameOf(base), centre.key)
+      for (const [, next, sent] of found) textures.set(nameOf(next), sent.key)
       record(painted.matched ? 'matched' : 'unmatched', missing)
       // A neighbour may have arrived while this was painted.
       if (missing.length > 0) schedule()
@@ -407,7 +419,7 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
       tiles: [url()],
       tileSize: SIZE,
       minzoom: FILTER_MIN_ZOOM,
-      maxzoom: FILTER_MIN_ZOOM,
+      maxzoom: SLOPE_FINEST_ZOOM,
     })
     // Above the slope colours, under the lines and the names.
     const layers = map.getStyle().layers.map((layer) => layer.id)
@@ -417,7 +429,7 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
         type: 'raster',
         source: FILTER_LAYER,
         minzoom: FILTER_MIN_ZOOM,
-        // Linear: the edge is thinner than a screen pixel at zoom 13.
+        // Linear: the edge is thinner than a screen pixel at the zooms a tile is made for.
         paint: { 'raster-resampling': 'linear', 'raster-fade-duration': 0 },
       },
       layers[layers.indexOf(SLOPE_LAYER) + 1],

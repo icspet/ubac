@@ -81,7 +81,7 @@ test('paints z14 and z15 as the card reads them, across tile borders', async ({ 
       await page.evaluate(
         (name) =>
           (
-            window as unknown as { filterPixels: Record<string, () => Promise<Results>> }
+            window as unknown as { filterPixels: Record<string, (url: string) => Promise<Results>> }
           ).filterPixels[name]?.('/filter-pixels.pmtiles') as Promise<Results>,
         painting,
       ),

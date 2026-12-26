@@ -1,11 +1,11 @@
 /**
- * The slope between the centres of the z13 pixels (spec 005, FR-006 to FR-008). What paints the
- * slope from z13 up and the point readout both take their degrees from here, at the centre of the
- * painted pixel, so the card never names a class that is not the one under it.
+ * The ground between the centres of the z13 pixels (spec 005, FR-006 to FR-008). What paints the
+ * slope and the filter from z13 up and the point readout all take their figures from here, at the
+ * centre of the painted pixel, so the card never names what is not painted under it.
  */
 import type { TileId } from './core'
 import type { ElevationGrid, SideGrids } from './point'
-import { slopeDegreesPadded } from './slope'
+import { ASPECT_MIN_GRADIENT, ASPECT_MIN_SLOPE, bearingOf, slopeDegreesPadded } from './slope'
 import { SLOPE_BASE_ZOOM } from './zooms'
 
 const TILE_SIZE = 512
@@ -72,13 +72,14 @@ export function slopeBlock(
   [x0, y0, width, height]: readonly [number, number, number, number],
   cellSize: number,
   aspect?: Float32Array,
+  downhill?: Float32Array,
 ): Float32Array {
   const stride = width + 2
   const padded = new Float32Array(stride * (height + 2))
   for (let y = 0; y < height + 2; y++) {
     for (let x = 0; x < stride; x++) padded[y * stride + x] = ground(x0 - 1 + x, y0 - 1 + y)
   }
-  return slopeDegreesPadded(padded, width, height, cellSize, aspect)
+  return slopeDegreesPadded(padded, width, height, cellSize, aspect, downhill)
 }
 
 const NEIGHBOURS = {
@@ -98,12 +99,20 @@ export const neighbourOffset = (name: Neighbour): readonly [number, number] => N
 /** The eight tiles around one. A missing one does not exist: one that failed is never left out. */
 export type AroundGrids = Partial<Record<Neighbour, ElevationGrid | undefined>>
 
+/** The ground at one z13 pixel. `east` and `north` are its downhill gradient, rise over run. */
+export interface GroundPixel {
+  elevation: number
+  slope: number
+  east: number
+  north: number
+}
+
 /**
- * The slope of any pixel of a tile or just past its border, each as its own tile gives it: at a
+ * Any pixel of a tile or just past its border, each as its own tile gives it: at a
  * corner, taken from the tile in the middle, the ones past it would come out gentler than they are.
  * Past a side with no tile the edge pixel answers, for the same reason.
  */
-export function slopeAround(centre: ElevationGrid, around: AroundGrids, cellSize: number) {
+export function pixelAround(centre: ElevationGrid, around: AroundGrids, cellSize: number) {
   const size = centre.size
   const gridAt = (dx: number, dy: number) => {
     if (dx === 0 && dy === 0) return centre
@@ -128,7 +137,18 @@ export function slopeAround(centre: ElevationGrid, around: AroundGrids, cellSize
   }
   const side = (v: number) => (v < 0 ? -1 : v >= size ? 1 : 0)
   const inside = (v: number) => Math.min(size - 1, Math.max(0, v))
-  return (x: number, y: number): number => {
+  const read = (ground: (x: number, y: number) => number, x: number, y: number): GroundPixel => {
+    const downhill = new Float32Array(2)
+    const [slope] = slopeBlock(ground, [x, y, 1, 1], cellSize, undefined, downhill)
+    const [east, north] = downhill
+    return {
+      elevation: ground(x, y),
+      slope: slope as number,
+      east: east as number,
+      north: north as number,
+    }
+  }
+  const find = (x: number, y: number): GroundPixel => {
     for (const [i, j] of [
       [x, y],
       [x, inside(y)],
@@ -136,29 +156,54 @@ export function slopeAround(centre: ElevationGrid, around: AroundGrids, cellSize
     ] as const) {
       const [dx, dy] = [side(i), side(j)]
       const grid = gridAt(dx, dy)
-      if (!grid) continue
-      const ground = groundOf(grid, dx, dy)
-      return slopeBlock(ground, [i - dx * size, j - dy * size, 1, 1], cellSize)[0] as number
+      if (grid) return read(groundOf(grid, dx, dy), i - dx * size, j - dy * size)
     }
-    const ground = groundOf(centre, 0, 0)
-    return slopeBlock(ground, [inside(x), inside(y), 1, 1], cellSize)[0] as number
+    return read(groundOf(centre, 0, 0), inside(x), inside(y))
+  }
+  // Each pixel is asked for once per figure and per painted pixel around it.
+  const found = new Map<string, GroundPixel>()
+  return (x: number, y: number): GroundPixel => {
+    const key = `${x} ${y}`
+    let pixel = found.get(key)
+    if (!pixel) {
+      pixel = find(x, y)
+      found.set(key, pixel)
+    }
+    return pixel
   }
 }
 
 /** Bilinear between the four pixels around (`x`, `y`), never past the least or the greatest. */
-export function slopeBetween(
-  slopeAt: (x: number, y: number) => number,
-  x: number,
-  y: number,
-): number {
+export function bilinear(valueAt: (x: number, y: number) => number, x: number, y: number): number {
   const [i, j] = [Math.floor(x), Math.floor(y)]
   const [fx, fy] = [x - i, y - j]
   const along = (row: number) => {
-    const from = slopeAt(i, row)
-    return fx === 0 ? from : from + (slopeAt(i + 1, row) - from) * fx
+    const from = valueAt(i, row)
+    return fx === 0 ? from : from + (valueAt(i + 1, row) - from) * fx
   }
   const from = along(j)
   return fy === 0 ? from : from + (along(j + 1) - from) * fy
+}
+
+/**
+ * The ground at (`x`, `y`): elevation and slope are interpolated, and the aspect is the bearing of
+ * the interpolated gradient, as bearings cannot be averaged across north. There is none on flat
+ * ground: under the slope, or where the gradients around cancel out.
+ */
+export function groundBetween(
+  pixelAt: (x: number, y: number) => GroundPixel,
+  x: number,
+  y: number,
+) {
+  const value = (figure: keyof GroundPixel) => bilinear((i, j) => pixelAt(i, j)[figure], x, y)
+  const slope = value('slope')
+  const [east, north] = [value('east'), value('north')]
+  const faces = slope >= ASPECT_MIN_SLOPE && Math.hypot(east, north) >= ASPECT_MIN_GRADIENT
+  return {
+    elevation: value('elevation'),
+    slope,
+    aspect: faces ? bearingOf(east, north) : Number.NaN,
+  }
 }
 
 /**

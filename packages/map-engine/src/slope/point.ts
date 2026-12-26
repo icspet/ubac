@@ -11,12 +11,12 @@ import {
   type AroundGrids,
   baseWindow,
   groundAround,
+  groundBetween,
   type Neighbour,
   neighbourOffset,
   neighboursFor,
   onBase,
-  slopeAround,
-  slopeBetween,
+  pixelAround,
   slopeBlock,
 } from './interpolate'
 import { type OverscaleWindow, overscaledElevation } from './overscale'
@@ -191,9 +191,8 @@ export interface PointReaderDeps {
  * Keeps the last few decoded images, so a hovering pointer does not decode on every move.
  * `zoom` is only for the validation tools; the app reads at `READOUT_ZOOM`.
  *
- * `painted` is the zoom of the slope tile over the point. Finer than z13, the slope is the one
- * interpolated at the centre of its pixel, as it is painted. The elevation and the aspect are always
- * those of the z13 pixel.
+ * `painted` is the zoom of the slope or filter tile over the point. Finer than z13, elevation, slope
+ * and aspect are those between the pixels at the centre of its pixel, as it is painted.
  */
 export function createPointReader(deps: PointReaderDeps, zoom: number = READOUT_ZOOM) {
   const cache = new Map<string, Promise<DecodedImage>>()
@@ -270,7 +269,7 @@ export function createPointReader(deps: PointReaderDeps, zoom: number = READOUT_
       const cell = metersPerPixel(tileCentreLatitude(at.tile.z, at.tile.y), at.tile.z)
       const pixel = readPixel(centre, around, at.px, at.py, cell)
       if (!between) return pixel
-      return { ...pixel, slope: slopeBetween(slopeAround(centre, around, cell), x, y) }
+      return groundBetween(pixelAround(centre, around, cell), x, y)
     } catch {
       return 'failed'
     }

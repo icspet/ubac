@@ -409,7 +409,7 @@ describe('createPointReader between the pixels, where a finer tile is painted', 
       await createPointReader({ dem, decodeImage })(p.lng, p.lat, undefined, 15),
     )
     // The mean of 350 and 10 as numbers would be 180.
-    expect(Math.min(aspect, 360 - aspect)).toBeLessThan(10)
+    expect(Math.min(aspect as number, 360 - (aspect as number))).toBeLessThan(10)
   })
 
   it('has no aspect where the ground between is flat', async () => {
