@@ -12,6 +12,7 @@ import type { Map as MapLibreMap } from 'maplibre-gl'
 import { useEffect, useRef, useState } from 'react'
 import { LoadingColours } from './LoadingColours'
 import { privateFetch } from './privateFetch'
+import { legendHeight } from './publishHeight'
 
 export const PHOTO_NOTE = "Photo from a past flight, not today's snow. Dates vary by place."
 
@@ -130,7 +131,11 @@ export function AerialView({ map }: { map: MapLibreMap | null }) {
           : ''
 
   return (
-    <section className="legend legend--aerial surface" aria-label="Aerial legend">
+    <section
+      ref={legendHeight}
+      className="legend legend--aerial surface"
+      aria-label="Aerial legend"
+    >
       {/* First in the box, which hangs from its bottom: it comes and goes without moving what is
           under it. */}
       <div className="legend__trouble">

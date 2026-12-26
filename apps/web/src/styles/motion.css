@@ -4,10 +4,3 @@
     transform: translateY(8px);
   }
 }
-
-@keyframes search-in {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-}

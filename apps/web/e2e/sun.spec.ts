@@ -1,9 +1,10 @@
 import { fileURLToPath } from 'node:url'
 import AxeBuilder from '@axe-core/playwright'
+import { noisyCanvas } from './canvas-noise'
 import { FORBIDDEN } from './forbidden'
 import { pickView } from './map-views'
 import { mockMapterhorn } from './mapterhorn-mock'
-import { FAR_AWAY, IN_SHADE, IN_SUN, mockSunDem, SUN_VIEW } from './sun-dem'
+import { FAR_AWAY, IN_SHADE, IN_SUN, mockSunDem, SUN_VIEW, sunPlace } from './sun-dem'
 import { expect, type Page, test } from './test'
 
 test.use({ map: 'light' })
@@ -18,6 +19,7 @@ const MIDDAY = String(12 * 60 + 50)
 const legend = (page: Page) => page.getByRole('region', { name: 'Sun legend' })
 const said = (page: Page) => legend(page).locator('.legend__status')
 const clock = (page: Page) => legend(page).locator('.sun-when .legend__figure')
+const day = (page: Page) => legend(page).getByRole('button', { name: /^Day: / })
 const hour = (page: Page) => page.getByRole('slider', { name: 'Hour' })
 const card = (page: Page) => page.getByRole('region', { name: 'Point readout' })
 
@@ -50,6 +52,8 @@ async function expectLight(page: Page, place: [number, number], light: string) {
   await press(page, place)
   await expect(card(page).locator('.readout__figures')).toContainText(`Light${light}`)
   await card(page).getByRole('button', { name: 'Close point readout' }).click()
+  // Gone from the screen, or the next press can land on it.
+  await expect(card(page)).toHaveCount(0)
 }
 
 /** Red, green and blue as the map is painted at a place. */
@@ -86,7 +90,7 @@ test.describe('sun view', () => {
   test('opens on now, in the time of the place', async ({ page }) => {
     await mockSunDem(page)
     await open(page)
-    await expect(legend(page).getByLabel('Day')).toHaveValue('2026-12-21')
+    await expect(day(page)).toHaveText('Mon 21 Dec 2026')
     await expect(clock(page)).toHaveText('09:30')
     await expect(hour(page)).toHaveAttribute('aria-valuetext', '09:30')
     // By keyboard, ten minutes at a time.
@@ -113,23 +117,64 @@ test.describe('sun view', () => {
     expect(await page.evaluate(() => window.__ubacMap?.getSource('ubac-sun-near'))).toBeUndefined()
   })
 
-  test('a year can be typed in the day', async ({ page, isMobile }) => {
-    test.skip(isMobile, 'typed with a keyboard')
+  test('its calendar picks a day, with a pointer and with the keyboard', async ({ page }) => {
     await mockSunDem(page)
     await open(page)
-    const day = legend(page).getByLabel('Day')
-    await day.click({ position: { x: 14, y: 24 } })
-    await page.keyboard.type('01152027')
-    await expect(day).toHaveValue('2027-01-15')
-    // Emptied, the day on the map stays.
-    await page.keyboard.press('Backspace')
-    await expect(day).toHaveValue('')
-    await hour(page).focus()
-    await expect(day).toHaveValue('2027-01-15')
+    const calendar = legend(page).getByRole('dialog', { name: 'Choose a day' })
+    await expect(calendar).toBeHidden()
+    await day(page).click()
+    await expect(calendar.getByText('December 2026')).toBeVisible()
+    // On the day of the map, which is today here.
+    const chosen = calendar.getByRole('button', { name: 'Monday 21 December 2026' })
+    await expect(chosen).toBeFocused()
+    await expect(chosen).toHaveAttribute('aria-pressed', 'true')
+    await expect(chosen).toHaveAttribute('aria-current', 'date')
+    await calendar.getByRole('button', { name: 'Next month' }).click()
+    await calendar.getByRole('button', { name: 'Friday 15 January 2027' }).click()
+    await expect(calendar).toBeHidden()
+    await expect(day(page)).toHaveText('Fri 15 Jan 2027')
     await hour(page).fill(MIDDAY)
     await computed(page)
     await expectLight(page, IN_SUN, 'Sun')
+
+    // Enter opens it, the arrows go by days and weeks, the page keys by months.
+    await day(page).focus()
+    await page.keyboard.press('Enter')
+    for (const key of ['ArrowRight', 'ArrowDown', 'PageDown']) await page.keyboard.press(key)
+    await expect(calendar.getByRole('button', { name: 'Tuesday 23 February 2027' })).toBeFocused()
+    // Escape leaves the day as it was, and gives the focus back.
+    await page.keyboard.press('Escape')
+    await expect(calendar).toBeHidden()
+    await expect(day(page)).toBeFocused()
+    await expect(day(page)).toHaveText('Fri 15 Jan 2027')
+    await day(page).click()
+    await calendar.getByRole('button', { name: 'Today' }).click()
+    await expect(day(page)).toHaveText('Mon 21 Dec 2026')
   })
+
+  for (const [width, height] of [
+    [1280, 800],
+    [390, 844],
+    [844, 390],
+    [568, 320],
+  ] as const) {
+    test(`its calendar is whole on the screen at ${width}x${height}`, async ({
+      page,
+      isMobile,
+    }) => {
+      test.skip(isMobile !== width < 900, 'one project per size')
+      await page.setViewportSize({ width, height })
+      await mockSunDem(page)
+      await open(page)
+      await day(page).click()
+      const calendar = legend(page).getByRole('dialog', { name: 'Choose a day' })
+      await expect(calendar).toBeInViewport({ ratio: 1 })
+      // Its first and last buttons have nothing over them.
+      for (const name of ['Next month', 'Tuesday 1 December 2026', 'Thursday 31 December 2026']) {
+        await calendar.getByRole('button', { name }).click({ trial: true })
+      }
+    })
+  }
 
   test('says nothing of the hour before when the shade cannot be computed', async ({ page }) => {
     await mockSunDem(page)
@@ -177,6 +222,33 @@ test.describe('sun view', () => {
     await expect.poll(() => blueness(page, FAR_AWAY)).toBeLessThan(20)
   })
 
+  // An iPhone drew thin lines of sun and shade over the whole map (2026-12-26).
+  test('is as exact in a browser that adds noise to what a canvas holds', async ({ page }) => {
+    await noisyCanvas(page)
+    await mockSunDem(page)
+    await open(page)
+    await hour(page).fill(MIDDAY)
+    await computed(page)
+    await expect.poll(() => blueness(page, IN_SHADE)).toBeGreaterThan(40)
+    // Flat ground in the sun, row after row: with noise some come out blue.
+    for (let row = 240; row < 400; row += 5) {
+      expect(await blueness(page, sunPlace(row)), `row ${row}`).toBeLessThan(20)
+    }
+    await expectLight(page, IN_SUN, 'Sun')
+  })
+
+  test('says that it cannot compute where no way of reading is exact', async ({ page }) => {
+    await noisyCanvas(page, { noFrames: true })
+    await mockSunDem(page)
+    await open(page)
+    await hour(page).fill(MIDDAY)
+    await expect(said(page)).toHaveText('Cannot compute sun and shade.')
+    // No figure is better than a wrong one. This place is clear of the legend on a phone too.
+    await press(page, IN_SHADE)
+    await expect(card(page)).toContainText('No data')
+    await expect(card(page).locator('.readout__figures')).toHaveCount(0)
+  })
+
   test('says that the sun is down, and all is shade', async ({ page }) => {
     await mockSunDem(page)
     await open(page)
@@ -218,7 +290,7 @@ test.describe('sun view', () => {
     expect(text).toContain('Central European time')
     expect(text).toContain('Mapterhorn')
     expect(text).not.toMatch(FORBIDDEN)
-    for (const control of [hour(page), legend(page).getByLabel('Day')]) {
+    for (const control of [hour(page), day(page)]) {
       expect((await control.boundingBox())?.height).toBeGreaterThan(47.99)
     }
     const { violations } = await new AxeBuilder({ page }).include('.legend').analyze()

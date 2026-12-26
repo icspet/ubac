@@ -56,6 +56,20 @@ summary:active,
     background-color: var(--ubac-grafit-400);
   }
 
+  /* The body of a side panel: its bar runs 2 px from the panel's edge, past the words, and starts
+     and ends where the rounded corners do. The words keep their width with a bar and without. */
+  @supports selector(::-webkit-scrollbar) {
+    .panel-scroll {
+      margin-right: calc(2px - var(--ubac-radius-panel));
+      padding-right: calc(var(--ubac-radius-panel) - 2px - var(--ubac-scrollbar));
+      scrollbar-gutter: stable;
+    }
+
+    .panel-scroll::-webkit-scrollbar-track {
+      margin-block: var(--ubac-radius-panel);
+    }
+  }
+
   @supports not selector(::-webkit-scrollbar) {
     * {
       scrollbar-width: thin;
@@ -68,6 +82,10 @@ summary:active,
    rule in its own file. A new one joins this list. */
 .info__button,
 .view-picker__option,
+.day-picker__button,
+.day-picker__today,
+.day-picker__turn,
+.day-picker__day,
 .readout__close,
 .readout__copy,
 .region-card__close,

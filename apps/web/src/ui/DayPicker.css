@@ -1,0 +1,181 @@
+/* The day of the sun view: a button in the legend and a calendar over it. */
+.day-picker__button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: var(--ubac-touch);
+  /* The focus ring keeps clear of the words, which stay in line with the title. */
+  margin-left: -6px;
+  padding: 0 6px;
+  color: var(--ubac-neu);
+  font: var(--ubac-type-figure);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.day-picker__button [data-icon] {
+  color: var(--ubac-grafit-300);
+}
+
+/* From the panel it is in (`.legend`), as wide as it. */
+.day-picker__panel {
+  --from: bottom left;
+  position: absolute;
+  z-index: 2;
+  bottom: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  padding: 8px;
+  border-radius: var(--ubac-radius-panel);
+  corner-shape: var(--ubac-corner);
+}
+
+.day-picker__head {
+  display: flex;
+  align-items: center;
+}
+
+.day-picker__month {
+  flex: 1;
+  margin: 0;
+  padding-left: 10px;
+  font: var(--ubac-type-strong);
+}
+
+.day-picker__today {
+  height: var(--ubac-touch);
+  padding: 0 8px;
+  border-radius: var(--ubac-radius-chip);
+  corner-shape: var(--ubac-corner);
+  color: var(--ubac-accent);
+  font: var(--ubac-type-control);
+  cursor: pointer;
+}
+
+.day-picker__today:disabled {
+  opacity: var(--ubac-disabled-opacity);
+  cursor: default;
+}
+
+.day-picker__turn {
+  width: 40px;
+  color: var(--ubac-grafit-300);
+}
+
+.day-picker__turn--next .icon {
+  rotate: 180deg;
+}
+
+.day-picker table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.day-picker th {
+  height: 24px;
+  padding: 0;
+  color: var(--ubac-grafit-300);
+  font: var(--ubac-type-mark);
+}
+
+.day-picker td {
+  height: var(--day-height, 40px);
+  padding: 0;
+}
+
+.day-picker__day {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border-radius: var(--ubac-radius-chip);
+  corner-shape: var(--ubac-corner);
+  color: var(--ubac-neu);
+  font: var(--ubac-type-figure);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition:
+    background-color var(--ubac-time-state) var(--ubac-ease),
+    var(--ubac-press);
+}
+
+.day-picker__day:hover,
+.day-picker__turn:hover,
+.day-picker__today:not(:disabled):hover {
+  background: var(--ubac-grafit-700);
+}
+
+.day-picker__day[aria-current="date"] {
+  color: var(--ubac-accent);
+}
+
+.day-picker__day[aria-pressed="true"] {
+  background: var(--ubac-neu);
+  color: var(--ubac-nit);
+}
+
+.day-picker button:focus-visible {
+  outline: var(--ubac-focus-ring);
+  outline-offset: -2px;
+}
+
+.day-picker__button:focus-visible {
+  border-radius: var(--ubac-radius-chip);
+  outline-offset: var(--ubac-focus-offset);
+}
+
+/* On a phone the legend is low already: the calendar lies over it and leaves the map in sight. */
+@media (--phone) and (--tall) {
+  .day-picker__panel {
+    bottom: 0;
+  }
+}
+
+/* Too low to open upward: beside the legend. */
+@media (--low) {
+  .day-picker__panel {
+    --day-height: 30px;
+    bottom: 0;
+    left: calc(100% + 8px);
+    right: auto;
+    width: 268px;
+    padding-block: 4px;
+  }
+
+  .day-picker__head {
+    height: 36px;
+  }
+
+  .day-picker__head > button {
+    height: 36px;
+  }
+
+  .day-picker__month {
+    padding-left: 6px;
+    white-space: nowrap;
+  }
+
+  .day-picker__turn {
+    width: 32px;
+  }
+
+  .day-picker th {
+    height: 18px;
+  }
+
+  .day-picker__button {
+    margin-left: 0;
+    padding: 0 2px;
+    gap: 0;
+    font: var(--ubac-type-figure-small);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .day-picker__day {
+    transition: none;
+  }
+}

@@ -80,8 +80,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .legend,
-  .view-picker__list {
+  .legend {
     animation: none;
   }
 }
@@ -98,7 +97,7 @@
 }
 
 /* Over what is drawn after the legend, the panel of a line; under the top row and its lists. */
-.legend:has(.info__button[aria-expanded="true"]) {
+.legend:has(:is(.info__button, .day-picker__button)[aria-expanded="true"]) {
   z-index: 2;
 }
 
