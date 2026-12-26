@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ProfileColumn } from '../track/profile'
-import { steepestColumn } from './figures'
+import { dropAlong, steepestColumn } from './figures'
 
 /** Columns of 10 m with these slopes. */
 const columns = (...slopes: (number | null)[]): ProfileColumn[] =>
@@ -13,6 +13,7 @@ const columns = (...slopes: (number | null)[]): ProfileColumn[] =>
     segment: 0,
     elevation: 2000,
     slope,
+    aspect: slope === null ? null : 45,
     gradient: null,
     incomplete: slope === null,
   }))
@@ -32,7 +33,8 @@ describe('steepestColumn', () => {
   })
 
   it('still says a steep slope beside a part without data', () => {
-    expect(steepestColumn(columns(null, 38), 0, 20)?.slope).toBe(38)
+    expect(steepestColumn(columns(null, 38), 0, 20)).toMatchObject({ slope: 38, incomplete: true })
+    expect(steepestColumn(columns(20, 38), 0, 20)?.incomplete).toBe(false)
   })
 
   it('is no data for a column read in part', () => {
@@ -43,5 +45,33 @@ describe('steepestColumn', () => {
   it('is no data off the line', () => {
     expect(steepestColumn(columns(20), 50, 60)).toBeNull()
     expect(steepestColumn([], 0, 10)).toBeNull()
+  })
+})
+
+describe('dropAlong', () => {
+  const line = (...elevations: (number | null)[]) =>
+    columns(...elevations.map(() => 20)).map((column, i) => ({
+      ...column,
+      elevation: elevations[i] ?? null,
+    }))
+
+  it('adds what goes down, not what goes up, and ends at the total of the profile', () => {
+    const drop = dropAlong(line(2000, 1900, 1950, 1850), 210)
+    expect(drop(0)).toBe(0)
+    expect(drop(15)).toBeCloseTo(105)
+    expect(drop(25)).toBeCloseTo(105)
+    expect(drop(40)).toBeCloseTo(210)
+  })
+
+  it('is no data past ground with no elevation, and with no total', () => {
+    const drop = dropAlong(line(2000, null, 1800), 200)
+    expect(drop(5)).toBe(0)
+    expect(drop(15)).toBeNull()
+    expect(drop(25)).toBeNull()
+    expect(dropAlong(line(2000, 1900), null)(15)).toBeNull()
+  })
+
+  it('is zero on a line that only climbs', () => {
+    expect(dropAlong(line(1000, 1100), 0)(20)).toBe(0)
   })
 })
