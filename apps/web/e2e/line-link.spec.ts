@@ -155,6 +155,23 @@ test('opens a link put in the address of the page already open', async ({ page }
   expect(page.url()).not.toContain('line=')
 })
 
+test('says so when a line does not fit a link', { tag: '@light-map' }, async ({ page }) => {
+  // Invented zigzags, far more of them than a link holds.
+  const points = Array.from({ length: 1700 }, (_, i) => {
+    const [lng, lat] = at(20 + (i % 400), i % 2 ? 236 : 276)
+    return `<trkpt lat="${lat.toFixed(7)}" lon="${lng.toFixed(7)}"/>`
+  }).join('')
+  await page.goto('/')
+  await ready(page)
+  await page.locator('input[type=file]').setInputFiles({
+    ...gpx(),
+    buffer: Buffer.from(`<gpx version="1.1"><trk><trkseg>${points}</trkseg></trk></gpx>`),
+  })
+  await share(page).click()
+  await expect(panel(page)).toContainText('This line is too long for a link.')
+  await expect(share(page)).toHaveCount(0)
+})
+
 test('a broken link opens the map with one message', { tag: '@light-map' }, async ({ page }) => {
   await page.goto('/#line=AQAAAQACnotaline')
   await ready(page)
@@ -181,7 +198,11 @@ test('fits a short phone', async ({ page, isMobile }) => {
   await page.setViewportSize({ width: 320, height: 568 })
   await openFile(page)
   await share(page).click()
-  for (const part of [nameField(page), share(page), panel(page).getByRole('button', { name: 'Close' })]) {
+  for (const part of [
+    nameField(page),
+    share(page),
+    panel(page).getByRole('button', { name: 'Close' }),
+  ]) {
     await part.scrollIntoViewIfNeeded()
     const box = await part.boundingBox()
     expect(box?.height).toBeGreaterThanOrEqual(48)

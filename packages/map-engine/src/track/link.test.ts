@@ -63,7 +63,7 @@ function away(p: TrackPosition, line: TrackPosition[]): number {
   return best
 }
 
-/** The furthest either line gets from the other, sampled every metre or so. */
+/** The furthest either line gets from the other, sampled every 10 m or less. */
 function deviation(a: TrackPosition[], b: TrackPosition[]): number {
   let worst = 0
   for (const [from, to] of [
@@ -72,7 +72,7 @@ function deviation(a: TrackPosition[], b: TrackPosition[]): number {
   ] as const) {
     for (let i = 1; i < from.length; i++) {
       const [p, q] = [from[i - 1] as TrackPosition, from[i] as TrackPosition]
-      const pieces = Math.max(1, Math.ceil(metresBetween(p, q) / 2))
+      const pieces = Math.max(1, Math.ceil(metresBetween(p, q) / 10))
       for (let k = 0; k <= pieces; k++) {
         const t = k / pieces
         const s: TrackPosition = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]

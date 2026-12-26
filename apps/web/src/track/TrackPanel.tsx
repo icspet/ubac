@@ -21,6 +21,8 @@ import {
   FILTER_NOTE,
   LINE_WARNING,
   longLineNote,
+  PATHS_NOTE,
+  SHARED_NOTE,
   SKETCH_NOTE,
   SLOPE_NOTE,
   STEEP_FACES_NOTE,
@@ -33,6 +35,7 @@ import { ExportButton } from './ExportButton'
 import { holdHash } from './holdHash'
 import { LineFigures } from './LineFigures'
 import { LineProfileView } from './LineProfileView'
+import { ShareLink } from './ShareLink'
 import { SteepKey } from './SteepKey'
 import { TrimControls } from './TrimControls'
 import type { OpenedTrack } from './trackCode'
@@ -73,6 +76,10 @@ const TERRAIN_UNREAD = 'The terrain data could not be read: the GPX has no eleva
 export function TrackPanel(props: Props) {
   const { map, track, onRemove, onFail, drawn, filtered, plain } = props
   const isDrawn = drawn !== undefined
+  const { shared } = track
+  // Drawn by hand, here or where the link was made.
+  const sketched = isDrawn || shared?.drawn === true
+  const pathsNote = drawn ? drawn.warning : shared?.paths ? PATHS_NOTE : undefined
   // A file's line never changes while its panel is up; a drawn one does, and is never framed.
   const file = useRef(track)
   const panel = useRef<HTMLElement>(null)
@@ -87,8 +94,8 @@ export function TrackPanel(props: Props) {
   // A file's line is drawn as a soft curve, never far from it; its figures are the file's. A drawn
   // line comes as its curve, and is measured along it.
   const shape = useMemo(
-    () => (isDrawn ? lines : curveLines(lines, GPX_MAX_DEVIATION)),
-    [lines, isDrawn],
+    () => (sketched ? lines : curveLines(lines, GPX_MAX_DEVIATION)),
+    [lines, sketched],
   )
   const latest = useRef(shape)
   latest.current = shape
@@ -203,13 +210,17 @@ export function TrackPanel(props: Props) {
   }, [open, charted])
 
   const measured = !drawn || drawn.points > 1
-  const title = drawn ? 'Drawn line' : (track.name ?? 'Unnamed line')
+  // Dashed stretches would not be cut with the line.
+  const trimmable = !drawn && !track.dashes
+  const title = drawn ? 'Drawn line' : (track.name ?? (shared ? 'Shared line' : 'Unnamed line'))
   // A line with its own elevations is written as it stands. One without waits for the terrain,
   // and if that cannot be read at all it is written without elevation, and said so.
   const own = useMemo(() => hasElevation(track.lines), [track])
   const exportable = own || profile.broken || (profile.profile !== null && !stale)
   // The file says of the paths what the panel does: it goes where the panel is not.
-  const description = drawn && [SKETCH_NOTE, drawn.warning].filter(Boolean).join(' ')
+  const description =
+    [sketched && SKETCH_NOTE, pathsNote].filter((note) => typeof note === 'string').join(' ') ||
+    undefined
   const makeGpx = async () => {
     const gpx = { name: title, description }
     if (!own && !profile.broken) return profile.exportGpx({ gpx, trim })
@@ -231,12 +242,31 @@ export function TrackPanel(props: Props) {
       STEEP_FACES_NOTE,
       profile.coarse && COARSE_NOTE,
       filmed.step > SAMPLE_STEP && longLineNote(filmed.step),
-      drawn && SKETCH_NOTE,
-      drawn?.warning,
+      shared && SHARED_NOTE,
+      sketched && SKETCH_NOTE,
+      pathsNote,
     ].filter((note) => typeof note === 'string')
     const name = drawn ? null : track.name
     setVideo({ name, drawn: shape, measured: lines, profile: filmed, notes })
   }
+  const [sharing, setSharing] = useState(false)
+  const shareButton = useRef<HTMLButtonElement>(null)
+  const unshared = useRef(false)
+  // Back to the button that opened it, once it is on the page again.
+  useEffect(() => {
+    if (sharing || !unshared.current) return
+    unshared.current = false
+    shareButton.current?.focus()
+  }, [sharing])
+  const toLink = useMemo(
+    () => ({
+      lines,
+      straight: track.dashes?.straight,
+      drawn: sketched,
+      paths: pathsNote !== undefined,
+    }),
+    [lines, track.dashes, sketched, pathsNote],
+  )
   const info = profile.profile && columns.length > 0 && (
     <Info label="Chart details">
       <p className="profile__text">
@@ -251,7 +281,9 @@ export function TrackPanel(props: Props) {
   return (
     <section
       ref={panel}
-      className={`track-panel surface${drawn?.tools ? ' track-panel--drawing' : ''}`}
+      className={`track-panel surface${drawn?.tools ? ' track-panel--drawing' : ''}${
+        shared ? ' track-panel--shared' : ''
+      }`}
       aria-label={drawn ? 'Drawn line' : 'Open track'}
     >
       <div className="track-panel__body panel-scroll">
@@ -306,18 +338,41 @@ export function TrackPanel(props: Props) {
         {measured && (
           <>
             <LineFigures profile={profile.profile} stale={stale} broken={profile.broken} />
-            <div className="profile__head">
-              <button
-                type="button"
-                className="profile__toggle"
-                aria-expanded={open}
-                onClick={toggle}
-              >
-                {drawn ? 'Charts' : 'Charts and trim'}
-                <Icon name="chevron" />
-              </button>
-              {open && !keyed && info}
-            </div>
+            {sharing && !drawn?.tools ? (
+              <ShareLink
+                line={toLink}
+                onClose={() => {
+                  unshared.current = true
+                  setSharing(false)
+                }}
+              />
+            ) : (
+              <div className="profile__head">
+                <button
+                  type="button"
+                  className="profile__toggle"
+                  aria-expanded={open}
+                  onClick={toggle}
+                >
+                  {trimmable ? 'Charts and trim' : 'Charts'}
+                  <Icon name="chevron" />
+                </button>
+                {/* Once the line is finished, and its paths are found. */}
+                {!drawn?.tools && (
+                  <button
+                    ref={shareButton}
+                    type="button"
+                    className="profile__button share__open"
+                    disabled={moving}
+                    onClick={() => setSharing(true)}
+                  >
+                    <Icon name="link" />
+                    Copy link
+                  </button>
+                )}
+                {open && !keyed && info}
+              </div>
+            )}
           </>
         )}
         {measured && open && (
@@ -329,7 +384,7 @@ export function TrackPanel(props: Props) {
               keyed={keyed}
               onRetry={profile.retry}
             >
-              {!drawn && profile.profile && (
+              {trimmable && profile.profile && (
                 <TrimControls length={profile.profile.fullLength} trim={trim} onChange={setTrim} />
               )}
             </LineProfileView>
@@ -343,10 +398,13 @@ export function TrackPanel(props: Props) {
         <span>
           {drawn
             ? SKETCH_NOTE
-            : 'A recorded track says where someone went, not that it can be skied today.'}
+            : shared
+              ? SHARED_NOTE
+              : 'A recorded track says where someone went, not that it can be skied today.'}
         </span>{' '}
         <span>{LINE_WARNING}</span>
-        {drawn?.warning && <span> {drawn.warning}</span>}
+        {shared?.drawn && <span> {SKETCH_NOTE}</span>}
+        {pathsNote && <span> {pathsNote}</span>}
         {filtered && <span className="track-panel__filter"> {FILTER_NOTE}</span>}
       </p>
       {video && (

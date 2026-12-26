@@ -25,7 +25,7 @@ Obro un GPX (o dibuixo una línia), el retallo i copio un enllaç. L'amic l'obre
 
 - **FR-001**: La línia MUST anar al fragment (`#line=`) i MUST NOT anar a la query ni enlloc més. Res s'envia ni es desa (constitució VI).
 - **FR-002**: En obrir-lo, el fragment MUST treure's de la barra d'adreces un cop llegit, i així no es torna a compartir sense voler ni queda a l'entrada de l'historial. Recarregar la pàgina perd la línia, com amb un fitxer. L'historial de pàgines visitades del navegador pot conservar l'adreça que va carregar.
-- **FR-003**: L'enllaç MUST tenir com a màxim 2.000 caràcters. La línia se simplifica només el que cal per cabre-hi, i mai no s'allunya més de 10 m de la del panell (`LINK_MAX_DEVIATION`, arrodoniment inclòs). Si no hi cap, no hi ha enllaç.
+- **FR-003**: L'enllaç MUST tenir com a màxim 2.000 caràcters. La línia se simplifica només el que cal per cabre-hi, i mai no s'allunya més de 10 m de la del panell (`LINK_MAX_DEVIATION`, arrodoniment inclòs). Si no hi cap, no hi ha enllaç i el panell ho diu. Com a màxim 1.500 punts i 100 trams.
 - **FR-004**: L'enllaç porta els trams separats, el número de versió i una suma de control. MUST NOT portar altituds ni hores: l'altitud és la del relleu.
 - **FR-005**: El nom només hi va si l'usuari l'escriu, com a text, amb 60 caràcters com a màxim i sense caràcters de control ni de direcció.
 - **FR-006**: L'enllaç porta si la línia és dibuixada a mà, si en part segueix camins i quins trams són rectes (discontinus, spec 015 FR-004). El panell de qui l'obre repeteix «A sketch, not checked on the ground.» i l'avís dels camins (spec 015 FR-007).

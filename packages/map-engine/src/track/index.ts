@@ -21,6 +21,14 @@ export {
   undo,
 } from './draw'
 export { hasElevation, metresBetween } from './line'
+export {
+  cleanName,
+  LINK_MAX_NAME,
+  type LineToLink,
+  type LinkedLine,
+  prepareLink,
+  readLink,
+} from './link'
 export { GpxError, type GpxErrorReason, MAX_GPX_BYTES, type Track } from './parse-gpx'
 export { columnClass, type SteepMark, steepMarks } from './steep'
 export { cameraForTrack, type Inset } from './track-camera'
