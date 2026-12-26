@@ -1,0 +1,75 @@
+# Feature Specification: Vídeo de la baixada per compartir
+
+**Feature Branch**: `162-descent-video`
+**Created**: 2026-12-26
+**Status**: Esborrany. Les propostes de «Decisions» esperen l'Alex.
+**Input**: Targeta #162
+
+## Context
+
+Amb una línia oberta o dibuixada, l'app fa un vídeo vertical d'uns 20 segons per compartir amb els amics. La càmera segueix la línia en 3D i s'hi llegeixen el pendent del terreny, l'orientació i el desnivell.
+
+El vídeo surt de l'app i viatja sense el mapa. Els avisos i les fonts han d'anar dins de la imatge (constitució I i VI).
+
+## User Scenarios & Testing _(mandatory)_
+
+### User Story 1 - Fer el vídeo d'una línia (Priority: P1)
+
+Obre un GPX, prem «Make video», veu com es fa i el desa.
+
+**Independent Test**: una línia sobre un relleu inventat de pendent conegut. El fitxer s'obre al navegador, dura el que toca i fa 1080 x 1920.
+
+**Acceptance Scenarios**:
+
+1. **Given** una línia oberta, **When** premo «Make video», **Then** veig la imatge avançar i quant falta, i al final puc desar un MP4.
+2. **Given** que el vídeo s'està fent, **When** el cancel·lo, **Then** no queda cap fitxer i el mapa torna on era.
+3. **Given** una línia retallada, **Then** el vídeo només ensenya el tros que queda, i el fitxer no porta coordenades ni el nom del GPX.
+4. **Given** un navegador que no pot fer vídeos, **Then** es llegeix que aquest navegador no pot, i el botó no enganya.
+
+### User Story 2 - Llegir el pendent al vídeo (Priority: P1)
+
+**Independent Test**: els graus, la classe i el color d'un moment del vídeo són els de la targeta del punt al mateix lloc.
+
+**Acceptance Scenarios**:
+
+1. **Given** el vídeo, **Then** s'hi llegeixen el pendent del terreny en graus, cap on mira la pala, el desnivell baixat, l'altitud i el perfil amb els colors de pendent.
+2. **Given** un tros de línia sense dades, **Then** hi surt «No data», mai 0° ni el color de menys de 30°.
+3. **Given** el final, **Then** es llegeixen el pendent màxim de la línia, el desnivell total i la distància.
+
+### Edge Cases
+
+- **Línia que puja i baixa**: el vídeo la segueix tal com ve. «Drop» compta els metres baixats.
+- **Línia molt llarga**: el vídeo dura el mateix i la càmera s'allunya.
+- **Canviar de pestanya o bloquejar el mòbil**: el vídeo s'atura i continua en tornar, o diu que ha fallat.
+- **Tessel·la que no arriba**: s'hi torna un cop. Si falta relleu, el vídeo ho diu en lloc d'ensenyar terreny pla.
+- **Poca memòria**: si el mòbil no pot, es diu i el mapa continua viu.
+
+## Requirements _(mandatory)_
+
+- **FR-001**: El vídeo MUST fer-se al navegador. Cap línia, imatge ni vídeo s'envia enlloc.
+- **FR-002**: El pendent MUST ser el del perfil de la línia, que llegeix les mateixes dades que la targeta del punt. Cada xifra MUST ser la més dreta del tros que representa.
+- **FR-003**: Una xifra arrodonida MUST NOT passar a la classe següent ni a l'anterior.
+- **FR-004**: Dins de la imatge i durant tot el vídeo MUST llegir-se «Slope is not avalanche danger.», la llegenda de colors i les fonts del relleu, la foto i el mapa.
+- **FR-005**: Cap text MUST dir ni suggerir que la línia és segura, fàcil o recomanada. No hi ha rècords, velocitat ni comparacions entre línies.
+- **FR-006**: El vídeo MUST respectar el retall de la línia, i el fitxer MUST NOT dur coordenades ni el nom del GPX.
+- **FR-007**: Els textos MUST tenir un contrast de 4,5:1 sobre qualsevol foto.
+- **FR-008**: Fer, cancel·lar i desar MUST poder-se fer amb teclat i amb controls de 48 px.
+
+## Success Criteria _(mandatory)_
+
+- **SC-001**: A l'iPhone 13 i a l'OPPO, un vídeo de 20 segons es fa en 60 segons o menys.
+- **SC-002**: En deu moments triats, la classe de pendent del vídeo és la de la targeta del punt més dret del tros.
+- **SC-003**: El fitxer s'obre a l'iPhone, a l'Android i en un xat, i no passa de 25 MB.
+- **SC-004**: L'Alex en faria servir un de seu per compartir-lo.
+
+## Fora d'abast
+
+Música, text lliure, format horitzontal, triar la durada, fotos pròpies, velocitat i publicar directament a cap xarxa.
+
+## Decisions
+
+Propostes per a l'Alex:
+
+1. La càmera mira amunt, cap a la pala que s'ha baixat, i es veu la muntanya sencera.
+2. El vídeo es fa sobre la foto aèria, encara que el mapa tingui una altra vista.
+3. No hi surt el nom de la línia: pot dir on o quan s'ha anat.
