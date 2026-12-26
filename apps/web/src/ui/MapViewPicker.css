@@ -40,10 +40,6 @@
   color: var(--ubac-grafit-300);
 }
 
-.view-picker__button[aria-expanded="true"] [data-icon="chevron"] {
-  rotate: 180deg;
-}
-
 .view-picker__list {
   position: absolute;
   /* Over what else is in the top row. */
@@ -55,15 +51,8 @@
   min-width: 184px;
   width: max-content;
   padding: 4px;
-  /* Opaque: it lies over the names on the map and, on a phone, the open credit. */
-  background: var(--ubac-grafit-900);
   border-radius: var(--ubac-radius-panel);
   corner-shape: var(--ubac-corner);
-  animation: search-in var(--ubac-time-menu) var(--ubac-ease);
-}
-
-.view-picker__list[hidden] {
-  display: none;
 }
 
 .view-picker__views {
@@ -112,6 +101,7 @@
   margin-left: auto;
   border-radius: 10px;
   background: var(--ubac-grafit-600);
+  transition: background-color var(--ubac-time-menu) var(--ubac-ease);
 }
 
 .view-picker__knob::after {
@@ -139,6 +129,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .view-picker__knob,
   .view-picker__knob::after {
     transition: none;
   }
@@ -159,7 +150,7 @@
 }
 
 .view-picker__option[aria-disabled="true"] {
-  color: var(--ubac-grafit-600);
+  color: var(--ubac-grafit-500);
   cursor: default;
 }
 

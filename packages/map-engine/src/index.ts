@@ -70,6 +70,7 @@ export {
   watchFailedTiles,
 } from './reveal/reveal'
 export { type ReadMap, whenSourceRead } from './reveal/when-read'
+export { type MapScale, mapScale } from './scale'
 export {
   type ClassTile,
   type CoverageEvent,

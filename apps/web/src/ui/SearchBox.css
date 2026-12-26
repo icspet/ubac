@@ -13,8 +13,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  /* Never past the compass in the middle of the row (#233): half the screen, less both margins. */
-  width: min(var(--ubac-panel-width), var(--ubac-half-width));
+  width: var(--ubac-side-width);
   height: var(--ubac-touch);
   /* The 40 px buttons sit 3 px inside the 1 px border on every side, so their hover fills the end. */
   padding: 0 3px 0 14px;
@@ -107,7 +106,6 @@
   border-radius: var(--ubac-radius-panel);
   corner-shape: var(--ubac-corner);
   color: var(--ubac-neu);
-  animation: search-in var(--ubac-time-menu) var(--ubac-ease);
 }
 
 /* The list scrolls, not the panel: a radius of padding keeps its scrollbar off the corners. */
@@ -161,7 +159,7 @@
 .search__credit {
   margin: 8px 0 0;
   padding: 10px 12px 4px;
-  border-top: 1px solid var(--ubac-grafit-800);
+  border-top: var(--ubac-raised-edge);
   color: var(--ubac-grafit-300);
   font: var(--ubac-type-note);
 }
@@ -208,7 +206,7 @@
   .search[data-expanded="true"] .search__field {
     display: flex;
     /* Covers the brand and the view picker, so the glass is opaque enough not to show them. */
-    background: var(--ubac-grafit-900);
+    background: var(--ubac-raised);
     position: absolute;
     top: 0;
     left: 0;
@@ -224,11 +222,5 @@
     right: 0;
     z-index: 2;
     width: auto;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .search__panel {
-    animation: none;
   }
 }

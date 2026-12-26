@@ -14,6 +14,7 @@
 @import "./ui/Legend.css";
 @import "./ui/ViewLegends.css";
 @import "./ui/Sun.css";
+@import "./ui/DayPicker.css";
 @import "./ui/Info.css";
 @import "./ui/PointReadout.css";
 @import "./ui/PointForecast.css";
@@ -21,6 +22,7 @@
 @import "./ui/SearchBox.css";
 @import "./ui/Compass.css";
 @import "./ui/MapTools.css";
+@import "./ui/MapScale.css";
 @import "./ui/TopRow.css";
 @import "./track/TrackPanel.css";
 @import "./track/Profile.css";

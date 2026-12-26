@@ -72,10 +72,18 @@ metric 40 / 22 / 15 mono. Sentence case, never small caps or letter-spaced label
 Short and physical: 180–240 ms for UI, eased `cubic-bezier(0.2, 0.8, 0.2, 1)`; camera moves
 2–2.5 s. The easing and times are `--ubac-ease` and `--ubac-time-*`. Sheets and popovers grow from their trigger. Everything respects
 `prefers-reduced-motion`.
+The chevron of what opens turns with it, by one rule on `aria-expanded` (`ui/Icon.css`).
 View switcher highlight: spring 300/20, settles in about 0.8 s (#100).
 
 A notice must not move a control. In a panel that hangs from its bottom it goes first, so that the
 panel grows upward (the avalanche legend, #247).
+
+## Raised surfaces
+
+What opens over a panel or the map from a button is nearer to an imaginary light over the screen: a
+lighter, opaque ground (`--ubac-raised`), a brighter edge and more shadow than the glass of a panel.
+One class, `.raised` in `styles/chrome.css`, has the look and the way it opens and closes: the lists
+of the top row, the text of an "i" and the calendar. The open map credit has the same ground.
 
 ## Controls and panels
 
@@ -86,10 +94,16 @@ panel grows upward (the avalanche legend, #247).
 - One scrollbar for the whole app with a mouse: 8 px of room, a 4 px `grafit-500` thumb (3:1 on the panels), no track
   (`styles/base.css`). Phones keep the system's.
 - A scrollbar never runs over a rounded corner. A panel does not scroll itself: an element inside it
-  does, kept at least a radius from the top and bottom of the panel, or from its right side.
+  does. In a side panel it takes the class `.panel-scroll`: its bar runs 2 px from the panel's edge,
+  past the words, and starts and ends a radius from the corners. Never further in. `panels.spec.ts`
+  checks both at every size.
+- The search, a line's panel, the filter and a region's card are 360 px wide. Where the compass is
+  nearer than that, the search and the card narrow together (`--ubac-side-width`).
+- No control keeps the browser's own look.
 - Details (sources, resolution, how to read a layer) go behind an "i" beside the title
   (`apps/web/src/ui/Info.tsx`). The "i" is one everywhere, the map credit's too: an i in a circle of
-  the icons' stroke, with no ground of its own, and a 48 px touch area. It opens over the map or the panel and moves
+  the icons' stroke, with no ground of its own, and a 48 px touch area. With a mouse it opens when
+  the pointer is over it and closes when it leaves; a tap or a key opens and closes it. It opens over the map or the panel and moves
   nothing. What is missing or unknown, and "Slope is not avalanche danger.", stay on screen.
 - In a legend's title row the loading words go after the "i", so that they never push it along.
   Where the panel is narrow they take two lines within the row's height; the panel does not grow.
@@ -125,12 +139,16 @@ panel grows upward (the avalanche legend, #247).
   in the accent colour when on. It goes with any view.
 - Brand chip (top left), view switcher (segmented control, bottom centre), MapLibre controls
   restyled to the glass surface. See `apps/web/src/ui/`.
+- Calendar: the day as a button and a month over the panel, from Monday, always six weeks tall. The
+  chosen day is filled and today is in the accent colour. `apps/web/src/ui/DayPicker.tsx`.
+- Map scale: a bar in two halves with its figures, beside the "i" of the credit at the bottom right.
+  Its length follows every bit of zoom, between 60 and 120 px. `apps/web/src/ui/MapScale.tsx`.
+  On a phone held upright both stand over the legend.
 - Compass: a round 48 px glass button, top centre. The N, E, S and W letters stay still and only
   the needle turns with the bearing. A tap turns the map back to north in 250 ms and keeps the
   pitch; with reduced motion it jumps. `apps/web/src/ui/Compass.tsx`.
-- 2D/3D and "where I am": two 48 px glass buttons that go where the compass goes (on a phone held sideways, in the top row by the search). "3D" under its
-  icon, `aria-pressed` while the map is tilted. The location arrow is filled while the dot is on the
-  map: a blue disc with a white rim and a dark line round it, and a ring of its accuracy, no fill, under the names. While the terrain covers the dot, a hollow 22 px ring in the accent colour marks its place.
+- 2D/3D and "where I am": two 48 px glass buttons by the compass; on a phone, under the search button and in line with it, or in the top row by it when held sideways. "3D" under its
+  icon, `aria-pressed` while the map is tilted. The location arrow is filled while the map is where the last press took it. The dot stays until the next one: a blue disc with a white rim and a dark line round it, and a ring of its accuracy, no fill, under the names. While the terrain covers the dot, a hollow 22 px ring in the accent colour marks its place.
   `apps/web/src/ui/MapTools.tsx` (spec 010).
 - Search box: a 360 px glass field on the right of the top row, body type (17 px), `blau-400`
   border on focus, a `/` key hint in 13 px mono. On a phone it is a 48 px button that opens the

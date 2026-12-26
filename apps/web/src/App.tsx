@@ -12,6 +12,7 @@ import { Compass } from './ui/Compass'
 import { DRAW_ID, DrawButton } from './ui/DrawButton'
 import { ElevationLegend } from './ui/ElevationLegend'
 import { filterHook } from './ui/filterHook'
+import { MapScale } from './ui/MapScale'
 import { MapTools } from './ui/MapTools'
 import { MapViewPicker } from './ui/MapViewPicker'
 import { OPEN_TRACK_ID, OpenTrack, type TrackCode } from './ui/OpenTrack'
@@ -191,6 +192,7 @@ export function App() {
       </header>
       <Compass map={map} />
       <MapTools map={map} />
+      <MapScale map={map} />
       {/* After the compass and the buttons by it, which its card may cover on a small screen; before
           the panels and legends, which cover it. */}
       {readout && <PointReadout map={map} pinned={pinned} onPin={onPin} lightAt={light?.at} />}

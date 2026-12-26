@@ -339,7 +339,7 @@ export function SearchBox({ map }: Props) {
         {announcement(shown)}
       </div>
       {showPanel && (
-        <div className="search__panel surface">
+        <div className="search__panel raised">
           <div className="search__scroll">
             {shown.kind === 'results' ? (
               <div id={listId} role="listbox" aria-label="Places" className="search__list">

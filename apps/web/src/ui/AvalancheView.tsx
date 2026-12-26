@@ -13,6 +13,7 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import { AvalancheScale } from './AvalancheScale'
 import { BULLETINS_URL, NOTES } from './avalancheCopy'
 import { LoadingColours } from './LoadingColours'
+import { legendHeight } from './publishHeight'
 import { RegionCard } from './RegionCard'
 import { Segmented } from './Segmented'
 import { type Summary, useSummaries } from './useBulletin'
@@ -115,6 +116,7 @@ export function AvalancheView({ map, drawing = false }: Props) {
   return (
     <>
       <section
+        ref={legendHeight}
         className="legend legend--avalanche surface"
         aria-label="Avalanche legend"
         data-card={tapped !== null}

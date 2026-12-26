@@ -66,7 +66,7 @@ function TiltButton({ map }: Props) {
 
 /** The buttons beside the compass, and what "where I am" has to say. */
 export function MapTools({ map }: Props) {
-  const { press, shown, message } = useLocation(map)
+  const { press, here, message } = useLocation(map)
   return (
     <>
       <div className="map-tools">
@@ -75,11 +75,11 @@ export function MapTools({ map }: Props) {
           type="button"
           className="icon-button surface"
           aria-label="Show my location"
-          aria-pressed={shown}
+          aria-pressed={here}
           aria-busy={message === 'looking'}
           onClick={press}
         >
-          <Icon name="location" filled={shown} />
+          <Icon name="location" filled={here} />
         </button>
       </div>
       <div className="map-tools__status" aria-live="polite" aria-atomic="true" data-location-status>
