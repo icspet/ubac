@@ -2,15 +2,9 @@ import { describe, expect, it, vi } from 'vitest'
 import { gradedColour, gradeEnds, type SlopeClass, slopeClass, slopeColor } from './classify'
 import type { DecodedImage, TileId } from './core'
 import type { DemData } from './dem-source'
-import { baseWindow, sidesFor } from './interpolate'
+import { type AroundGrids, baseWindow, neighboursFor } from './interpolate'
 import { closeUpSlope, paintSlope } from './paint'
-import {
-  createPointReader,
-  type ElevationGrid,
-  lngLatToTilePixel,
-  readPixel,
-  type SideGrids,
-} from './point'
+import { createPointReader, type ElevationGrid, lngLatToTilePixel, readPixel } from './point'
 
 const SIZE = 512
 const BASE: TileId = { z: 13, x: 4110, y: 3021 }
@@ -23,11 +17,16 @@ const rough = (tx = 0, ty = 0): ElevationGrid => ({
   size: SIZE,
   at: (x, y) => Math.fround(height(x + tx * SIZE, y + ty * SIZE)),
 })
-const around = (tx = 0, ty = 0): SideGrids => ({
-  north: rough(tx, ty - 1),
-  south: rough(tx, ty + 1),
-  west: rough(tx - 1, ty),
-  east: rough(tx + 1, ty),
+type Tiles = (tx?: number, ty?: number) => ElevationGrid
+const around = (tx = 0, ty = 0, tiles: Tiles = rough): AroundGrids => ({
+  north: tiles(tx, ty - 1),
+  south: tiles(tx, ty + 1),
+  west: tiles(tx - 1, ty),
+  east: tiles(tx + 1, ty),
+  northWest: tiles(tx - 1, ty - 1),
+  northEast: tiles(tx + 1, ty - 1),
+  southWest: tiles(tx - 1, ty + 1),
+  southEast: tiles(tx + 1, ty + 1),
 })
 const child = (z: number, dx: number, dy: number): TileId => ({
   z,
@@ -94,11 +93,50 @@ describe('the slope from z13 up', () => {
     expect(slope[0]).toBe(readPixel(plane, {}, 0, 0, CELL).slope)
   })
 
-  it('asks only for the sides it needs', () => {
-    expect(sidesFor(0, 0, 511, 511)).toEqual(['north', 'south', 'west', 'east'])
-    expect(sidesFor(127, 128, 256, 256)).toEqual([])
-    expect(sidesFor(-1, 127, 128, 256)).toEqual(['west'])
-    expect(sidesFor(383, 383, 511, 510)).toEqual(['east'])
+  it.each([
+    ['50° to the south', 0, 1.19],
+    ['36° to the south', 0, 0.7265],
+    ['47° to the south-east', 0.76, 0.76],
+    ['47° to the south-west', -0.76, 0.76],
+  ])('is not gentler at the corners than the pixels around them: %s', (_, east, south) => {
+    const plane: Tiles = (tx = 0, ty = 0) => ({
+      size: SIZE,
+      at: (x, y) => 3000 - CELL * (east * (x + tx * SIZE) + south * (y + ty * SIZE)),
+    })
+    /** The slope a pixel has in its own tile. */
+    const own = (x: number, y: number) => {
+      const [tx, ty] = [Math.floor(x / SIZE), Math.floor(y / SIZE)]
+      return readPixel(plane(tx, ty), around(tx, ty, plane), x - tx * SIZE, y - ty * SIZE, CELL)
+        .slope
+    }
+    for (const z of [14, 15]) {
+      const last = 2 ** (z - 13) - 1
+      for (const [cx, cy] of [
+        [0, 0],
+        [1, 0],
+        [0, 1],
+        [1, 1],
+      ] as const) {
+        const tile = child(z, cx * last, cy * last)
+        const slope = closeUpSlope(tile, plane(), around(0, 0, plane), CELL)
+        // The four z13 pixels around that corner.
+        const [x, y] = [cx * SIZE - 1, cy * SIZE - 1]
+        const four = [own(x, y), own(x + 1, y), own(x, y + 1), own(x + 1, y + 1)]
+        const at = slope[cy * (SIZE - 1) * SIZE + cx * (SIZE - 1)] as number
+        expect(at).toBeGreaterThanOrEqual(Math.min(...four) - 1e-3)
+      }
+    }
+  })
+
+  it('asks only for the neighbours it needs', () => {
+    // A z13 tile, whose corners do without the diagonal ones, as in the archives.
+    expect(neighboursFor(0, 0, 511, 511)).toEqual(['north', 'south', 'west', 'east'])
+    expect(neighboursFor(127, 128, 256, 256)).toEqual([])
+    expect(neighboursFor(-1, 127, 128, 256)).toEqual(['west'])
+    expect(neighboursFor(383, 383, 511, 510)).toEqual(['east'])
+    expect(neighboursFor(-1, -1, 128, 128)).toEqual(['north', 'west', 'northWest'])
+    // The window of the pixel past the side reaches the diagonal tile.
+    expect(neighboursFor(511, 0, 512, 1)).toEqual(['north', 'east', 'northEast'])
   })
 })
 
@@ -125,6 +163,10 @@ describe('the card and the colour (SC-002)', () => {
       [0, 1],
       [-1, 0],
       [1, 0],
+      [-1, -1],
+      [1, -1],
+      [-1, 1],
+      [1, 1],
     ] as const) {
       const bytes = new ArrayBuffer(1)
       images.set(bytes, encode(dx, dy))
@@ -150,6 +192,10 @@ describe('the card and the colour (SC-002)', () => {
       south: imageGrid(image(0, 1)),
       west: imageGrid(image(-1, 0)),
       east: imageGrid(image(1, 0)),
+      northWest: imageGrid(image(-1, -1)),
+      northEast: imageGrid(image(1, -1)),
+      southWest: imageGrid(image(-1, 1)),
+      southEast: imageGrid(image(1, 1)),
     }
     const classes = new Set<SlopeClass | null>()
     for (const z of [13, 14, 15]) {

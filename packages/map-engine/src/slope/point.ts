@@ -8,12 +8,14 @@ import {
 } from './core'
 import type { DemData } from './dem-source'
 import {
+  type AroundGrids,
   baseWindow,
   groundAround,
+  type Neighbour,
+  neighbourOffset,
+  neighboursFor,
   onBase,
-  type Side,
-  sideOffset,
-  sidesFor,
+  slopeAround,
   slopeBetween,
   slopeBlock,
 } from './interpolate'
@@ -246,36 +248,29 @@ export function createPointReader(deps: PointReaderDeps, zoom: number = READOUT_
       const fine = painted > zoom && zoom === SLOPE_BASE_ZOOM ? painted : zoom
       const between = fine > zoom ? betweenPixels(place, fine) : undefined
       const [x, y] = between ?? [at.px, at.py]
-      const needed = sidesFor(
+      const needed = neighboursFor(
         Math.min(at.px, Math.floor(x)),
         Math.min(at.py, Math.floor(y)),
         Math.max(at.px, Math.ceil(x)),
         Math.max(at.py, Math.ceil(y)),
       )
-      const side = async (name: Side) => {
-        if (!needed.includes(name)) return undefined
-        const next = neighbourTile(at.tile, ...sideOffset(name))
-        if (!next) return undefined
-        return load(next).catch(() => {
+      const read = async (name: Neighbour) => {
+        const [dx, dy] = neighbourOffset(name)
+        const next = neighbourTile(at.tile, dx, dy)
+        if (!next) return [name, undefined] as const
+        const grid = await load(next).catch(() => {
           failed = true
           return undefined
         })
+        return [name, grid] as const
       }
-      const [north, south, west, east] = await Promise.all([
-        side('north'),
-        side('south'),
-        side('west'),
-        side('east'),
-      ])
+      const around: AroundGrids = Object.fromEntries(await Promise.all(needed.map(read)))
       if (signal?.aborted) return undefined
       if (failed) return { elevation: centre.at(at.px, at.py), slope: null, aspect: null }
       const cell = metersPerPixel(tileCentreLatitude(at.tile.z, at.tile.y), at.tile.z)
-      const sides = { north, south, west, east }
-      const pixel = readPixel(centre, sides, at.px, at.py, cell)
+      const pixel = readPixel(centre, around, at.px, at.py, cell)
       if (!between) return pixel
-      const ground = groundAround(centre, sides)
-      const slopeAt = (i: number, j: number) => slopeBlock(ground, [i, j, 1, 1], cell)[0] ?? 0
-      return { ...pixel, slope: slopeBetween(slopeAt, centre.size, sides, x, y) }
+      return { ...pixel, slope: slopeBetween(slopeAround(centre, around, cell), x, y) }
     } catch {
       return 'failed'
     }

@@ -2,18 +2,18 @@
  * Painting the slope of a tile off the main thread (constitution V). This file holds both ends:
  * `servePaint` runs in the worker, `paintClient` on the page.
  */
-import { recall, remember } from '../recent'
+import { forget, recall, remember } from '../recent'
 import { type Cancel, type JobPort, type JobReply, serveJobs, workerJobs } from '../worker-jobs'
-import { type DecodedImage, type TileId, tileCentreLatitude } from './core'
+import { type DecodedImage, neighbourTile, type TileId, tileCentreLatitude } from './core'
 import type { DemData } from './dem-source'
-import type { Side } from './interpolate'
+import { type Neighbour, neighbourOffset } from './interpolate'
 import { closeUpSlope, paintSlope } from './paint'
 import type { Risc } from './palette'
 import { type ElevationGrid, imageGrid, overscaledGrid } from './point'
 import { metersPerPixel } from './slope'
 
 /** Decoded elevation tiles kept, 1 MB each: the tiles of a view share theirs. */
-const DECODED_KEPT = 10
+const DECODED_KEPT = 12
 
 export interface PaintJob {
   /** The tile to paint, z13 or finer. */
@@ -22,7 +22,7 @@ export interface PaintJob {
   base: TileId
   centre: DemData
   /** Only the neighbours that the tile needs and that exist. */
-  sides: Partial<Record<Side, DemData>>
+  around: Partial<Record<Neighbour, DemData>>
   colours?: Risc | undefined
 }
 
@@ -42,26 +42,28 @@ export function servePaint(port: PaintPort<PaintReply, PaintRequest>, deps: Pain
     if (hit) return hit
     const image = deps.decodeImage(bytes)
     remember(kept, key, image, DECODED_KEPT)
-    image.catch(() => kept.delete(key))
+    image.catch(() => forget(kept, key, image))
     return image
   }
-  const grid = async (name: string, dem: DemData): Promise<ElevationGrid> => {
-    if (dem.source !== 'planet-overscaled') return imageGrid(await decoded(name, dem.data))
-    const { x, y, z } = dem.window.parent
-    return overscaledGrid(await decoded(`${z}/${x}/${y}`, dem.parent), dem.window)
+  const grid = async (tile: TileId, dem: DemData): Promise<ElevationGrid> => {
+    const nameOf = ({ z, x, y }: TileId) => `${z}/${x}/${y}`
+    if (dem.source !== 'planet-overscaled') return imageGrid(await decoded(nameOf(tile), dem.data))
+    return overscaledGrid(await decoded(nameOf(dem.window.parent), dem.parent), dem.window)
   }
 
-  serveJobs<PaintJob>(port, async ({ tile, base, centre, sides, colours }, cancelled) => {
-    const name = `${base.z}/${base.x}/${base.y}`
-    const [ground, ...around] = await Promise.all([
-      grid(name, centre),
-      ...Object.entries(sides).map(
-        async ([side, dem]) => [side, await grid(`${name} ${side}`, dem)] as const,
-      ),
+  serveJobs<PaintJob>(port, async ({ tile, base, centre, around, colours }, cancelled) => {
+    const beside = async ([name, dem]: [string, DemData]) => {
+      const [dx, dy] = neighbourOffset(name as Neighbour)
+      const next = neighbourTile(base, dx, dy)
+      return [name, next && (await grid(next, dem))] as const
+    }
+    const [ground, ...others] = await Promise.all([
+      grid(base, centre),
+      ...Object.entries(around).map(beside),
     ])
     if (cancelled()) return
     const cell = metersPerPixel(tileCentreLatitude(base.z, base.y), base.z)
-    const slope = closeUpSlope(tile, ground, Object.fromEntries(around), cell)
+    const slope = closeUpSlope(tile, ground, Object.fromEntries(others), cell)
     const size = Math.sqrt(slope.length)
     return deps.encodePng(paintSlope(slope, colours), size, size)
   })
@@ -77,7 +79,7 @@ export function paintClient(createWorker: () => PaintPort<PaintRequest, PaintRep
   const bytesOf = (dem: DemData) => (dem.source === 'planet-overscaled' ? dem.parent : dem.data)
   return (job, signal) => {
     // Each read gives its own copy, so it is handed over.
-    const inputs = [job.centre, ...Object.values(job.sides)].map(bytesOf)
+    const inputs = [job.centre, ...Object.values(job.around)].map(bytesOf)
     return run(job, signal, [...new Set(inputs)])
   }
 }

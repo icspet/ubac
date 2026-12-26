@@ -10,6 +10,7 @@ import {
   pointMoved,
   readoutAnnouncement,
   roundPoint,
+  slopeShowsClasses,
   TERRAIN_FAILED,
   TERRAIN_PARTLY_FAILED,
 } from '@ubac/map-engine'
@@ -170,7 +171,7 @@ export function PointReadout({ map, pinned, onPin, lightAt }: Props) {
     let painted: number | undefined
     // Again when the zoom changes the slope painted there, so that the degrees go with the colour.
     const read = () => {
-      const zoom = paintedSlopeZoom(map, target)
+      const zoom = paintedSlopeZoom(map, target, slopeShowsClasses)
       if (zoom === painted) return
       painted = zoom
       abort?.abort()

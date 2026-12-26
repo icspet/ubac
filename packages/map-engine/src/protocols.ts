@@ -45,6 +45,7 @@ import { MAPTERHORN_BASE } from './sources'
 
 let registered = false
 let classSource: ClassSource | undefined
+let slopeTiles: ReturnType<typeof slopeLoader> | undefined
 let checkCoverage: CoverageChecker | undefined
 let pmtiles: Protocol | undefined
 
@@ -131,21 +132,19 @@ export function registerProtocols(options: ProtocolOptions = {}): void {
   )
   // Precomputed class tiles, read from the slope archives.
   const source = createClassSource({ baseUrl: options.slopeBaseUrl })
-  const slope = shareTiles(
-    slopeLoader({
-      classes: source,
-      getDemData: (tile, signal) => demSource().getDemData(tile, signal),
-      paint: paintClient(
-        () =>
-          new Worker(new URL('./slope/paint-worker-entry.ts', import.meta.url), {
-            type: 'module',
-          }) as unknown as PaintPort<PaintRequest, PaintReply>,
-      ),
-      colours: options.slopeColours,
-      log: (message, error) => console.warn(message, error),
-    }),
-    SLOPE_KEPT_BYTES,
-  )
+  slopeTiles = slopeLoader({
+    classes: source,
+    getDemData: (tile, signal) => demSource().getDemData(tile, signal),
+    paint: paintClient(
+      () =>
+        new Worker(new URL('./slope/paint-worker-entry.ts', import.meta.url), {
+          type: 'module',
+        }) as unknown as PaintPort<PaintRequest, PaintReply>,
+    ),
+    colours: options.slopeColours,
+    log: (message, error) => console.warn(message, error),
+  })
+  const slope = shareTiles(slopeTiles.load, SLOPE_KEPT_BYTES)
   loaders = { slope, elevation: relief }
   addProtocol('ubac-slope', async (params, abort) => {
     const read = await slope(params.url, abort.signal)
@@ -253,6 +252,12 @@ export function readAheadRelief(view: { lng: number; lat: number; zoom: number }
 export function slopeClassSource(): ClassSource | undefined {
   return classSource
 }
+
+/**
+ * Whether a slope tile of z13 or finer shows the classes of the archive because its elevation could
+ * not be read: its pixels are then those of z13. For `paintedSlopeZoom`.
+ */
+export const slopeShowsClasses = (tile: TileId): boolean => slopeTiles?.showsClasses(tile) ?? false
 
 /**
  * Whether the slope archives cover every `[lng, lat]` point given (the sampled view points): `outside` when one has no tile, `unknown` when its index could not be read. Rejects when `signal` aborts, and

@@ -52,6 +52,7 @@ export {
   registerProtocols,
   reliefImage,
   slopeClassSource,
+  slopeShowsClasses,
   slopeViewCoverage,
   sunRelief,
   viewSource,

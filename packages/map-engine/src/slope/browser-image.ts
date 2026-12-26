@@ -91,8 +91,18 @@ export async function enlarge(
   { x0, y0, size }: { x0: number; y0: number; size: number },
   to: number,
 ): Promise<ImageBitmap> {
-  const whole = { resizeWidth: to, resizeHeight: to, resizeQuality: 'pixelated' } as const
-  return createImageBitmap(new Blob([bytes]), x0, y0, size, size, whole)
+  const whole = await createImageBitmap(new Blob([bytes]))
+  try {
+    // Not with the `resizeQuality` of the bitmap: a browser that ignores it would mix the classes.
+    const canvas = new OffscreenCanvas(to, to)
+    const ctx = canvas.getContext('2d')
+    if (!ctx) throw new Error('2D canvas is not available')
+    ctx.imageSmoothingEnabled = false
+    ctx.drawImage(whole, x0, y0, size, size, 0, 0, to, to)
+    return canvas.transferToImageBitmap()
+  } finally {
+    whole.close()
+  }
 }
 
 export async function decodeImage(bytes: ArrayBuffer): Promise<DecodedImage> {

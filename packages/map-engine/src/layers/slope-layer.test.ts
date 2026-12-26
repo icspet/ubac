@@ -29,6 +29,7 @@ describe('slope source', () => {
 })
 
 describe('paintedSlopeZoom', () => {
+  const no = () => false
   const aneto = { lng: 0.6572, lat: 42.6314 }
   const over = (z: number) => {
     const at = lngLatToTilePixel(aneto.lng, aneto.lat, z)
@@ -37,18 +38,37 @@ describe('paintedSlopeZoom', () => {
   }
   const covered = (...tiles: { z: number; x: number; y: number }[]): TileCover => ({
     coveringTiles: () => tiles.map((canonical) => ({ canonical })),
+    getLayoutProperty: () => 'visible',
   })
 
   it('is the zoom of the tile over the point, near and far in one view', () => {
     const near = over(15)
     const far = over(14)
-    expect(paintedSlopeZoom(covered({ ...far, x: far.x - 1 }, near), aneto)).toBe(15)
-    expect(paintedSlopeZoom(covered(far, { ...near, x: near.x + 1 }), aneto)).toBe(14)
+    expect(paintedSlopeZoom(covered({ ...far, x: far.x - 1 }, near), aneto, no)).toBe(15)
+    expect(paintedSlopeZoom(covered(far, { ...near, x: near.x + 1 }), aneto, no)).toBe(14)
   })
 
   it('is z13 where the tile is coarser, or where no tile is drawn', () => {
-    expect(paintedSlopeZoom(covered(over(11)), aneto)).toBe(13)
-    expect(paintedSlopeZoom(covered(), aneto)).toBe(13)
+    expect(paintedSlopeZoom(covered(over(11)), aneto, no)).toBe(13)
+    expect(paintedSlopeZoom(covered(), aneto, no)).toBe(13)
+  })
+})
+
+describe('the pixels of z13 on the card', () => {
+  const point = { lng: 0.6572, lat: 42.6314 }
+  const tile = lngLatToTilePixel(point.lng, point.lat, 15)?.tile ?? { z: 0, x: 0, y: 0 }
+  const map = (visibility: string): TileCover => ({
+    coveringTiles: () => [{ canonical: tile }],
+    getLayoutProperty: () => visibility,
+  })
+
+  it('are read where the tile shows the classes of the archive', () => {
+    expect(paintedSlopeZoom(map('visible'), point, () => false)).toBe(15)
+    expect(paintedSlopeZoom(map('visible'), point, (t) => t === tile)).toBe(13)
+  })
+
+  it('are read in the other views, as the terrain filter does', () => {
+    expect(paintedSlopeZoom(map('none'), point, () => false)).toBe(13)
   })
 })
 

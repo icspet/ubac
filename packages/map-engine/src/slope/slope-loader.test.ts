@@ -27,8 +27,13 @@ function setup(
   const paint = vi.fn(options.paint ?? (async (_: PaintJob) => PAINTED.slice().buffer))
   const log = vi.fn()
   const found: ClassTile = options.tile ?? { coverage: 'data', data: CLASSES.slice().buffer }
-  const load = slopeLoader({ classes: { getClassTile: async () => found }, getDemData, paint, log })
-  return { load, getDemData, paint, log }
+  const { load, showsClasses } = slopeLoader({
+    classes: { getClassTile: async () => found },
+    getDemData,
+    paint,
+    log,
+  })
+  return { load, showsClasses, getDemData, paint, log }
 }
 
 describe('the slope tiles', () => {
@@ -43,7 +48,7 @@ describe('the slope tiles', () => {
     expect(await load('ubac-slope://13/4110/3021', signal)).toEqual({ data: PAINTED })
     const job = paint.mock.calls[0]?.[0] as PaintJob
     expect(nameOf(job.centre)).toBe('4110/3021')
-    expect(Object.entries(job.sides).map(([side, data]) => [side, nameOf(data)])).toEqual([
+    expect(Object.entries(job.around).map(([side, data]) => [side, nameOf(data)])).toEqual([
       ['north', '4110/3020'],
       ['south', '4110/3022'],
       ['west', '4109/3021'],
@@ -56,7 +61,10 @@ describe('the slope tiles', () => {
     // In the middle of its z13 tile.
     await load('ubac-slope://15/16441/12085', signal)
     expect(getDemData.mock.calls.map(([t]) => `${t.z}/${t.x}/${t.y}`)).toEqual(['13/4110/3021'])
-    expect(paint.mock.calls[0]?.[0]).toMatchObject({ base: { z: 13, x: 4110, y: 3021 }, sides: {} })
+    expect(paint.mock.calls[0]?.[0]).toMatchObject({
+      base: { z: 13, x: 4110, y: 3021 },
+      around: {},
+    })
   })
 
   it('are empty where the archives have no slope, though there is elevation', async () => {
@@ -81,12 +89,30 @@ describe('the slope tiles', () => {
     expect(log).toHaveBeenCalledOnce()
   })
 
+  it('say which of them show their classes, until they are painted', async () => {
+    let down = true
+    const { load, showsClasses } = setup({
+      getDemData: async (tile) => {
+        if (down) throw new Error('503')
+        return dem(tile)
+      },
+    })
+    const tile = { z: 15, x: 16441, y: 12085 }
+    expect(showsClasses(tile)).toBe(false)
+    await load('ubac-slope://15/16441/12085', signal)
+    expect(showsClasses(tile)).toBe(true)
+    expect(showsClasses({ ...tile, x: 16442 })).toBe(false)
+    down = false
+    await load('ubac-slope://15/16441/12085', signal)
+    expect(showsClasses(tile)).toBe(false)
+  })
+
   it('are painted without a neighbour that does not exist', async () => {
     const { load, paint } = setup({
       getDemData: async (tile) => (tile.x === 4109 ? undefined : dem(tile)),
     })
     expect((await load('ubac-slope://15/16440/12085', signal)).data).toEqual(PAINTED)
-    expect(paint.mock.calls[0]?.[0].sides).toEqual({})
+    expect(paint.mock.calls[0]?.[0].around).toEqual({})
   })
 
   it('show their classes when the worker fails, and stop when nobody waits', async () => {

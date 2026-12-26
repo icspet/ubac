@@ -81,46 +81,98 @@ export function slopeBlock(
   return slopeDegreesPadded(padded, width, height, cellSize, aspect)
 }
 
+const NEIGHBOURS = {
+  north: [0, -1],
+  south: [0, 1],
+  west: [-1, 0],
+  east: [1, 0],
+  northWest: [-1, -1],
+  northEast: [1, -1],
+  southWest: [-1, 1],
+  southEast: [1, 1],
+} satisfies Record<string, readonly [number, number]>
+export type Neighbour = keyof typeof NEIGHBOURS
+const NEIGHBOUR_NAMES = Object.keys(NEIGHBOURS) as Neighbour[]
+export const neighbourOffset = (name: Neighbour): readonly [number, number] => NEIGHBOURS[name]
+
+/** The eight tiles around one. A missing one does not exist: one that failed is never left out. */
+export type AroundGrids = Partial<Record<Neighbour, ElevationGrid | undefined>>
+
 /**
- * Bilinear between the four pixels around (`x`, `y`), never past the least or the greatest of them.
- * Past a side with no tile the edge pixel answers: its elevations repeat there, and the slope they
- * give would pull steep ground down.
+ * The slope of any pixel of a tile or just past its border, each as its own tile gives it: at a
+ * corner, taken from the tile in the middle, the ones past it would come out gentler than they are.
+ * Past a side with no tile the edge pixel answers, for the same reason.
  */
+export function slopeAround(centre: ElevationGrid, around: AroundGrids, cellSize: number) {
+  const size = centre.size
+  const gridAt = (dx: number, dy: number) => {
+    if (dx === 0 && dy === 0) return centre
+    const name = NEIGHBOUR_NAMES.find((n) => NEIGHBOURS[n][0] === dx && NEIGHBOURS[n][1] === dy)
+    return name && around[name]
+  }
+  const grounds = new Map<string, ReturnType<typeof groundAround>>()
+  /** The ground as the tile at (`dx`, `dy`) sees it. */
+  const groundOf = (grid: ElevationGrid, dx: number, dy: number) => {
+    const key = `${dx} ${dy}`
+    let ground = grounds.get(key)
+    if (!ground) {
+      ground = groundAround(grid, {
+        north: gridAt(dx, dy - 1),
+        south: gridAt(dx, dy + 1),
+        west: gridAt(dx - 1, dy),
+        east: gridAt(dx + 1, dy),
+      })
+      grounds.set(key, ground)
+    }
+    return ground
+  }
+  const side = (v: number) => (v < 0 ? -1 : v >= size ? 1 : 0)
+  const inside = (v: number) => Math.min(size - 1, Math.max(0, v))
+  return (x: number, y: number): number => {
+    for (const [i, j] of [
+      [x, y],
+      [x, inside(y)],
+      [inside(x), y],
+    ] as const) {
+      const [dx, dy] = [side(i), side(j)]
+      const grid = gridAt(dx, dy)
+      if (!grid) continue
+      const ground = groundOf(grid, dx, dy)
+      return slopeBlock(ground, [i - dx * size, j - dy * size, 1, 1], cellSize)[0] as number
+    }
+    const ground = groundOf(centre, 0, 0)
+    return slopeBlock(ground, [inside(x), inside(y), 1, 1], cellSize)[0] as number
+  }
+}
+
+/** Bilinear between the four pixels around (`x`, `y`), never past the least or the greatest. */
 export function slopeBetween(
   slopeAt: (x: number, y: number) => number,
-  size: number,
-  sides: SideGrids,
   x: number,
   y: number,
 ): number {
-  const [left, right] = [sides.west ? -1 : 0, sides.east ? size : size - 1]
-  const [top, bottom] = [sides.north ? -1 : 0, sides.south ? size : size - 1]
-  const column = (v: number) => Math.min(right, Math.max(left, v))
-  const row = (v: number) => Math.min(bottom, Math.max(top, v))
   const [i, j] = [Math.floor(x), Math.floor(y)]
   const [fx, fy] = [x - i, y - j]
-  const along = (line: number) => {
-    const from = slopeAt(column(i), row(line))
-    return fx === 0 ? from : from + (slopeAt(column(i + 1), row(line)) - from) * fx
+  const along = (row: number) => {
+    const from = slopeAt(i, row)
+    return fx === 0 ? from : from + (slopeAt(i + 1, row) - from) * fx
   }
   const from = along(j)
   return fy === 0 ? from : from + (along(j + 1) - from) * fy
 }
 
-export type Side = 'north' | 'south' | 'west' | 'east'
-const SIDES: Record<Side, readonly [number, number]> = {
-  north: [0, -1],
-  south: [0, 1],
-  west: [-1, 0],
-  east: [1, 0],
-}
-const SIDE_NAMES = Object.keys(SIDES) as Side[]
-export const sideOffset = (side: Side) => SIDES[side]
-
-/** The side neighbours whose elevations the pixels from (`x0`, `y0`) to (`x1`, `y1`) need. */
-export function sidesFor(x0: number, y0: number, x1: number, y1: number): Side[] {
-  const last = TILE_SIZE - 1
-  // One pixel more on each side for the window of the slope.
-  const needs = { north: y0 < 1, south: y1 > last - 1, west: x0 < 1, east: x1 > last - 1 }
-  return SIDE_NAMES.filter((side) => needs[side])
+/**
+ * The neighbours whose elevations the slope of the pixels from (`x0`, `y0`) to (`x1`, `y1`) needs,
+ * with one pixel more on each side for its window. Within the tile, its corners do without the
+ * diagonal ones, as the class tiles do.
+ */
+export function neighboursFor(x0: number, y0: number, x1: number, y1: number): Neighbour[] {
+  /** How far past the side towards `d` the pixels go: 0 is touching it. */
+  const past = (d: number, first: number, last: number) =>
+    d === 0 ? Number.POSITIVE_INFINITY : d < 0 ? -first : last - (TILE_SIZE - 1)
+  return NEIGHBOUR_NAMES.filter((name) => {
+    const [dx, dy] = NEIGHBOURS[name]
+    const [h, v] = [past(dx, x0, x1), past(dy, y0, y1)]
+    return h >= 0 && v >= 0 && (h > 0 || v > 0)
+  })
 }

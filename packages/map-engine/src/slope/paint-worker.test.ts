@@ -51,7 +51,7 @@ describe('painting the slope in a worker', () => {
       tile,
       base,
       centre: { source: 'regional' as const, dataZoom: 13, data: new ArrayBuffer(4) },
-      sides: {},
+      around: {},
     })
     const [first, again] = await Promise.all([paint(job(), signal), paint(job(), signal)])
     const wanted = paintSlope(closeUpSlope(tile, imageGrid(image()), {}, cell))
@@ -71,7 +71,7 @@ describe('painting the slope in a worker', () => {
     }
     const built = { data: overscaleTerrarium(image(), window), width: 512, height: 512 }
     const wanted = paintSlope(closeUpSlope(tile, imageGrid(built), {}, cell))
-    const got = await paint({ tile, base, centre, sides: {} }, signal)
+    const got = await paint({ tile, base, centre, around: {} }, signal)
     expect(new Uint8ClampedArray(got)).toEqual(wanted)
   })
 })

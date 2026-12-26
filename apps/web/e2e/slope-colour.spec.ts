@@ -190,6 +190,39 @@ test.describe('slope colours from the tokens', () => {
     }
   })
 
+  test('an open card reads again when the zoom changes what is painted', async ({ page }) => {
+    await mockSlopedDem(page)
+    await isolateSlope(page)
+    // Between a pixel of 33 degrees and one of 38.
+    const edge = at(249.875, 200.125)
+    const slope = page.getByRole('region', { name: 'Point readout' }).locator('dd').nth(1)
+    await view(page, 16, edge)
+    await page.locator('canvas.maplibregl-canvas').press('Enter')
+    await expect(slope).toHaveText(/^\d+\.\d°$/)
+    const near = await slope.innerText()
+    await view(page, 13, edge)
+    await expect(slope).not.toHaveText(near)
+    await view(page, 16, edge)
+    await expect(slope).toHaveText(near)
+  })
+
+  test('where the classes stand in, the card reads their pixel', async ({ page }) => {
+    // The tile to the north cannot be read, and only the first rows need it.
+    await mockSlopedDem(page, {
+      brokenNorth: true,
+      bands: [
+        [60, 34],
+        [512, 44],
+      ],
+    })
+    await isolateSlope(page)
+    // In a pixel under 40 degrees, by one over it: interpolated, it would be over 40 here.
+    await view(page, 16, at(59.875, 200.125))
+    await page.locator('canvas.maplibregl-canvas').press('Enter')
+    const slope = page.getByRole('region', { name: 'Point readout' }).locator('dd').nth(1)
+    await expect(slope).toHaveText(/^39\.\d°$/)
+  })
+
   test('close up, the classes are painted when the elevation cannot be read', async ({ page }) => {
     await page.route('https://download.mapterhorn.com/*.pmtiles', (route) =>
       route.fulfill({ status: 503 }),

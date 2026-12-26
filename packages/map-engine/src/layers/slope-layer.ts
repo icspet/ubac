@@ -35,13 +35,20 @@ export interface TileCover {
     terrain: unknown
   }) => { canonical: TileId }[]
   terrain?: unknown
+  getLayoutProperty: (layer: string, name: 'visibility') => unknown
 }
 
 /**
- * The zoom of the slope tile over a point, for the point readout: z13, whose pixels it reads, where
- * the tile is coarser. Far away in a tilted view it is coarser than near.
+ * The zoom of the slope tile over a point, for the point readout. Far away in a tilted view it is
+ * coarser than near. It is z13, whose pixels the readout reads, where the tile is coarser, where it
+ * `showsClasses`, and in every other view: the terrain filter marks those pixels (spec 003, FR-013).
  */
-export function paintedSlopeZoom(map: TileCover, { lng, lat }: { lng: number; lat: number }) {
+export function paintedSlopeZoom(
+  map: TileCover,
+  { lng, lat }: { lng: number; lat: number },
+  showsClasses: (tile: TileId) => boolean,
+): number {
+  if (map.getLayoutProperty(SLOPE_LAYER, 'visibility') !== 'visible') return SLOPE_BASE_ZOOM
   const {
     tiles: _,
     tileSize,
@@ -62,7 +69,8 @@ export function paintedSlopeZoom(map: TileCover, { lng, lat }: { lng: number; la
       const at = lngLatToTilePixel(lng, lat, tile.z)?.tile
       return at?.x === tile.x && at.y === tile.y
     })
-  return Math.max(SLOPE_BASE_ZOOM, over?.z ?? SLOPE_BASE_ZOOM)
+  if (!over || showsClasses(over)) return SLOPE_BASE_ZOOM
+  return Math.max(SLOPE_BASE_ZOOM, over.z)
 }
 
 /** Slope classes drawn over the terrain. Hidden by default; the Slope view shows it. */

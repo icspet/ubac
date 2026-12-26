@@ -63,7 +63,7 @@ Una esquiadora s'acosta a una pala i veu on passa de 35 a 40° amb una vora neta
 ### Edge Cases
 
 - **Una cara dreta i estreta**: si només fa un píxel de z13 d'ample, interpolar-la la fa més prima, però el centre conserva els graus. No pot desaparèixer del tot.
-- **Vora de tessel·la**: la interpolació fa servir els píxels de les veïnes. Si una veïna falla de veritat, es repeteix el píxel de la vora, com a la construcció.
+- **Vora de tessel·la**: la interpolació fa servir els píxels de les veïnes. Si una veïna no existeix, val el pendent del píxel de la vora. Si la seva lectura falla, es pinten els trams precalculats.
 - **Vista inclinada**: de lluny s'hi pinten tessel·les de menys de z13, amb els trams plans d'avui. El pas d'una cosa a l'altra ha de quedar discret.
 - **Fora dels Pirineus i els Alps**: el relleu fi es veu on n'hi hagi. El pendent continua dient «No slope data here yet», encara que el navegador el pogués calcular.
 - **Colors i daltonisme**: el degradat no pot fer que el final d'un tram sembli l'inici del següent.
@@ -85,7 +85,7 @@ Una esquiadora s'acosta a una pala i veu on passa de 35 a 40° amb una vora neta
 - **FR-005**: El pendent MUST continuar calculant-se a z13 amb la finestra de 21 m. Aquesta feature no promet més precisió, i cap text MUST suggerir-ho.
 - **FR-006**: De zoom 13 en amunt, el color MUST sortir dels graus interpolats de manera bilineal entre els centres dels píxels de z13. Per sota, MUST continuar sent el tram més alt de cada píxel, com avui.
 - **FR-007**: El valor interpolat MUST estar entre el mínim i el màxim dels quatre píxels que l'envolten. On tots quatre són de 45° o més, el punt MUST continuar pintat de 45° o més.
-- **FR-008**: La fitxa del punt MUST llegir el valor que es pinta: de zoom 13 en amunt, l'interpolat al centre del píxel pintat, i per sota el del píxel de z13. En una vista inclinada compta la tessel·la de sota el punt, que de lluny és més gruixuda. Així la fitxa mai no diu un tram més alt que el color.
+- **FR-008**: La fitxa del punt MUST llegir el valor que es pinta: de zoom 13 en amunt, l'interpolat al centre del píxel pintat, i per sota el del píxel de z13. En una vista inclinada compta la tessel·la de sota el punt, que de lluny és més gruixuda. On es veuen els trams precalculats, i a les altres vistes, val el píxel de z13, que és el que fa servir el filtre de terreny (spec 003, FR-013). Així la fitxa mai no diu un tram més alt que el color.
 - **FR-009**: El color MUST ser gradual dins de cada tram i MUST fer un salt a 30, 35, 40 i 45°. Els colors dels extrems surten de `packages/design-tokens`. Per sota de 30° no es pinta res.
 - **FR-010**: La llegenda MUST mostrar el degradat de cada tram i conservar els textos d'avui.
 - **FR-011**: Els colors del pendent MUST ser opacs.
