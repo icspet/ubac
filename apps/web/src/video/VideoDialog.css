@@ -1,0 +1,113 @@
+.video-dialog {
+  flex-direction: column;
+  gap: 8px;
+  width: min(var(--ubac-panel-width), calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 8px 16px 16px;
+  overflow: hidden auto;
+  border-radius: var(--ubac-radius-panel);
+  corner-shape: var(--ubac-corner);
+  color: var(--ubac-neu);
+  font: var(--ubac-type-text);
+}
+
+.video-dialog[open] {
+  display: flex;
+}
+
+.video-dialog::backdrop {
+  background: color-mix(in oklab, var(--ubac-grafit-950) 70%, transparent);
+}
+
+.video-dialog__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-right: -8px;
+}
+
+.video-dialog h2 {
+  margin: 0;
+  font: var(--ubac-type-strong);
+}
+
+.video-dialog__text {
+  display: grid;
+  gap: 8px;
+}
+
+.video-dialog p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.video-dialog__status:empty {
+  display: none;
+}
+
+/* The shape of the video, and never so tall that the buttons leave the screen. */
+.video-dialog canvas:not([hidden]),
+.video-dialog video {
+  align-self: center;
+  min-height: 0;
+  max-width: 100%;
+  height: min(60dvh, 640px);
+  aspect-ratio: 9 / 16;
+  border-radius: var(--ubac-radius-chip);
+  background: var(--ubac-grafit-950);
+}
+
+/* Half the pixels of the video, as the map draws two for each (`VIDEO_PIXEL_RATIO`). */
+.video-dialog__stage {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+
+.video-dialog__stage > div {
+  width: 540px;
+  height: 960px;
+}
+
+.video-dialog__progress {
+  display: grid;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.video-dialog progress {
+  width: 100%;
+  height: 6px;
+  accent-color: var(--ubac-accent);
+}
+
+.video-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.video-dialog__main {
+  min-height: var(--ubac-touch);
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--ubac-radius-chip);
+  corner-shape: var(--ubac-corner);
+  background: var(--ubac-neu);
+  color: var(--ubac-nit);
+  font: var(--ubac-type-control);
+  cursor: pointer;
+}
+
+.video-dialog__main:disabled {
+  opacity: var(--ubac-disabled-opacity);
+  cursor: default;
+}
+
+.video-dialog :focus-visible {
+  outline: var(--ubac-focus-ring);
+  outline-offset: var(--ubac-focus-offset);
+}

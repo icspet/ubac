@@ -121,6 +121,8 @@ Un snowboarder mira la sortida d'una vall, tria la vista «Filter», prem «Flat
 - **FR-011**: Cap text MUST dir o suggerir que el terreny marcat és recomanable, ni que el que no ho està és pitjor o millor (constitució I). La vista es diu «Filter» i el panell «Filter terrain», mai «Find good slopes».
 - **FR-012**: El filtre MUST mostrar la font i la resolució de les dades, com la capa de pendent.
 
+- **FR-014**: En un telèfon dret, el panell MUST poder-se arrossegar avall per veure el mapa. Petit, conserva els avisos, l'estat de les dades i l'enllaç als butlletins; més avall es plega. També es fa amb el teclat.
+
 #### Dades
 
 - **FR-013**: L'orientació i el pendent del filtre MUST sortir dels mateixos graus de z13 que pinten el pendent i que llegeix la fitxa, abans i després de #170, calculats fora del fil principal. La cobertura MUST continuar sortint dels arxius de pendent.

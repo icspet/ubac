@@ -10,14 +10,16 @@ import {
   READOUT_ZOOM,
 } from '../slope/point'
 
-/** A line needs no aspect. */
-type Reading = Pick<PointReading, 'elevation' | 'slope'>
+type Reading = Pick<PointReading, 'elevation'> & GroundReading
 
 import { between, hasElevation, lineLength, metresBetween } from './line'
 import { type Climb, climb, interpolateElevations } from './summary'
+import { type GroundReading, type LineTerrain, terrainAlong } from './terrain'
 import type { TrackLines, TrackPosition } from './track-layer'
 import { trimLines } from './trim'
 import { groundElevation } from './uphill'
+
+export { type LineTerrain, steepestColumn } from './terrain'
 
 /** Under the 7 m of a DEM pixel at these latitudes, so a line does not step over one. */
 export const SAMPLE_STEP = 5
@@ -32,7 +34,7 @@ const GRADIENT_REACH = 15
 const MIN_TERRAIN_RUN = 10
 
 /** A slope this steep is shown even when another point of its column has no data. */
-const PAINTED_FROM = 30
+export const PAINTED_FROM = 30
 
 export interface Sample {
   /** Metres along the line. */
@@ -83,6 +85,8 @@ export interface ProfileColumn {
   /** Null is no data: never flat, never under 30°. */
   elevation: number | null
   slope: number | null
+  /** Bearing the ground of `slope` falls towards. Null is no data, or ground with none. */
+  aspect: number | null
   /**
    * Degrees of the line itself there, along the way it is drawn: under 0 it goes down. Null without
    * the elevations to tell.
@@ -105,6 +109,7 @@ export interface LineProfile {
   elevationSource: ElevationSource
   /** Metres between the points read. */
   step: number
+  terrain: LineTerrain
   columns: ProfileColumn[]
   missingTerrain: boolean
   missingElevation: boolean
@@ -176,6 +181,9 @@ function gradientAt(
   return (Math.atan((count * sumDE - sumD * sumE) / spread) * 180) / Math.PI
 }
 
+const known = (degrees: number | null | undefined) =>
+  degrees === undefined || Number.isNaN(degrees) ? null : degrees
+
 function columns(
   samples: Sample[],
   readings: (Reading | undefined)[],
@@ -224,6 +232,7 @@ function columns(
       segment,
       elevation: elevationOf(i) ?? null,
       slope: gap ? null : slope,
+      aspect: gap ? null : known(readings[i]?.aspect),
       gradient: gradientAt(samples, i, elevationOf, minRun),
       incomplete: missing >= 0,
     })
@@ -266,6 +275,7 @@ export async function buildProfile(
     summary: { distance: length, ...climb(runs) },
     elevationSource,
     step,
+    terrain: terrainAlong(samples, readings),
     columns: columns(
       samples,
       readings,

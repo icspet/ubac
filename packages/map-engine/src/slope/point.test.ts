@@ -224,6 +224,17 @@ describe('formatSlope', () => {
     expect(formatSlope(degrees)).toBe(shown)
   })
 
+  it('shows whole degrees of the same class too', () => {
+    expect(formatSlope(31.5, 0)).toBe('32')
+    for (const threshold of [30, 35, 40, 45]) {
+      for (const degrees of [below(threshold), threshold, threshold - 0.4, threshold - 0.6]) {
+        expect(slopeClass(Number(formatSlope(degrees, 0))), String(degrees)).toBe(
+          slopeClass(degrees),
+        )
+      }
+    }
+  })
+
   it('never shows a figure of another class than the slope, even one ulp under a threshold', () => {
     for (const threshold of [30, 35, 40, 45]) {
       for (const degrees of [below(threshold), threshold, threshold + 1e-12, threshold - 0.05]) {

@@ -53,6 +53,14 @@ declare global {
     __ubacSlopeColours?: Risc
     /** Set by end-to-end tests that do not look at the terrain (`e2e/test.ts`). */
     __ubacLightMap?: boolean
+    /** Set by end-to-end tests: a video of a few frames. */
+    __ubacVideo?: {
+      fps: number
+      seconds: number
+      holdSeconds: number
+      stops: number
+      limitMs: number
+    }
   }
 }
 
