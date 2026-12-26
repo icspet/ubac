@@ -119,28 +119,31 @@
     display: none;
   }
 
-  .track-panel--drawing .profile__figures {
+  .track-panel--drawing .track-panel__body > .profile__figures {
     grid-template-columns: repeat(5, auto);
     justify-content: space-between;
     gap: 4px 6px;
     margin-bottom: 0;
   }
 
-  .track-panel--drawing .profile__figure dd {
+  .track-panel--drawing .track-panel__body > .profile__figures dd {
     font-size: 13px;
   }
 
-  .track-panel--drawing .profile__figures + .profile__text {
+  .track-panel--drawing .track-panel__body > .profile__figures + .profile__text {
     display: none;
   }
 
   /* While the terrain is read the line that says so takes the row of the values, which are only
      dashes then, so the panel keeps its height. */
-  .track-panel--drawing .profile__figures[data-reading="true"] dd {
+  .track-panel--drawing .track-panel__body > .profile__figures[data-reading="true"] dd {
     visibility: hidden;
   }
 
-  .track-panel--drawing .profile__figures[data-reading="true"] + .profile__text {
+  .track-panel--drawing
+    .track-panel__body
+    > .profile__figures[data-reading="true"]
+    + .profile__text {
     display: block;
     height: 17px;
     margin: -17px 0 0;

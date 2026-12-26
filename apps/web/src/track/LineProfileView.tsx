@@ -56,7 +56,8 @@ export function LineProfileView(props: Props) {
       <div className="profile__charts" data-stale={stale} inert={stale}>
         <LineCharts map={map} profile={profile} stale={stale} go={go} />
       </div>
-      {/* Right under the charts, so that it is read without scrolling (constitution I). */}
+      {/* Right under the charts, before the figures, so that it is the first thing read after
+          them (constitution I). */}
       <div className="profile__notes" data-stale={stale} inert={stale}>
         <p className="profile__text">{SLOPE_NOTE}</p>
         <a className="legend__link" href={BULLETINS_URL} target="_blank" rel="noopener">
