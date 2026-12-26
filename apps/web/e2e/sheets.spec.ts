@@ -40,15 +40,23 @@ async function drag(page: Page, panel: Locator, by: number, flick = false) {
   await page.mouse.up()
 }
 
-/** The panel, once it has stopped. */
+/** The panel, once it has stopped. It moves on every frame, and a busy machine draws few of them. */
 async function still(panel: Locator) {
-  let last = -1
-  await expect(async () => {
-    const { y } = await box(panel)
-    const moved = y !== last
-    last = y
-    expect(moved).toBe(false)
-  }).toPass({ intervals: [150] })
+  await panel.evaluate(
+    (element) =>
+      new Promise<void>((resolve) => {
+        let last = Number.NaN
+        let same = 0
+        const look = () => {
+          const { y } = element.getBoundingClientRect()
+          same = y === last ? same + 1 : 0
+          last = y
+          if (same === 10) resolve()
+          else requestAnimationFrame(look)
+        }
+        look()
+      }),
+  )
   return box(panel)
 }
 
