@@ -496,8 +496,9 @@ test.describe('no button changes place when clicked', () => {
       // Gone with what an earlier click closed, or made anew, as the credit is with its sources.
       if (!before || !(await control.isEnabled())) continue
       const name = await nameOf(control)
-      // These open or close their own panel. The charts also scroll it, to come into view.
-      if (/Remove line|^Done$|^Clear$|Close search|^Charts/.test(name)) continue
+      // These open or close their own panel. The charts also scroll it, to come into view, and so
+      // does the steepest place, which is shown on them.
+      if (/Remove line|^Done$|^Clear$|Close search|^Charts|^Steepest/.test(name)) continue
       try {
         await control.click({ timeout: 30_000 })
       } catch (error) {
@@ -509,7 +510,11 @@ test.describe('no button changes place when clicked', () => {
       // A region flight left running makes every later click slow on a machine with no GPU.
       await page.evaluate(() => window.__ubacMap?.stop())
       if (after && after !== before) failures.push(`${name}: ${before} to ${after}`)
+      // Its dialog is downloaded on demand, and would open after the Escape meant to close it.
+      const dialog = page.locator('.video-dialog')
+      if (name === 'Make a video') await expect(dialog).toBeVisible()
       await page.keyboard.press('Escape')
+      await expect(dialog).toBeHidden()
       await restore()
     }
     return failures
