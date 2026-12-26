@@ -362,7 +362,8 @@ test.describe('details behind an "i"', () => {
     await open(page)
     await pickView(page, 'Slope')
     const button = slope(page).getByRole('button', { name: 'Slope details' })
-    await button.click()
+    // By keyboard: a mouse that leaves it closes it.
+    await button.press('Enter')
     const search = page.locator('.search__open')
     if (await search.isVisible()) await search.click()
     const field = page.getByRole('combobox')

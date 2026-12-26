@@ -77,6 +77,13 @@
   opacity: 0;
 }
 
+/* Held sideways, the panel of a line and a legend leave no room between them for more than the "i". */
+@media (--low) {
+  .app:has(.track-panel) .map-scale {
+    display: none;
+  }
+}
+
 /* Where the row hangs from the top. */
 @media (--low) {
   .maplibregl-ctrl-bottom-right {
