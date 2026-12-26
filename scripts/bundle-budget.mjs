@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 
-const BUDGET_KB = { js: 475, css: 30 }
+const BUDGET_KB = { js: 480, css: 30 }
 
 const dist = process.argv[2] ?? 'apps/web/dist'
 const assets = join(dist, 'assets')

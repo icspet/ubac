@@ -40,7 +40,7 @@ export { addPeakIcon } from './labels/peak-icon'
 export { BASEMAP_ATTRIBUTION } from './labels/sources'
 export { aerialSource, createAerialLayer } from './layers/aerial-layer'
 export { ELEVATION_BANDS, ELEVATION_LAYER } from './layers/elevation-layer'
-export { SLOPE_LAYER, SLOPE_SOURCE } from './layers/slope-layer'
+export { paintedSlopeZoom, SLOPE_LAYER, SLOPE_SOURCE } from './layers/slope-layer'
 export { locationCamera, locationReach, type Position, showLocation } from './location/location'
 export {
   browserPointReader,

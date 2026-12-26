@@ -1,6 +1,8 @@
 import { risc } from '@ubac/design-tokens'
+import { gradedColour } from '@ubac/map-engine/slope-class'
 import { isMissingArchive, realErrors } from './known-errors'
 import { mockMapterhorn } from './mapterhorn-mock'
+import { at, mockSlopedDem } from './sloped-dem'
 import { expect, type Page, test } from './test'
 
 test.use({ map: 'real' })
@@ -41,14 +43,14 @@ async function isolateSlope(page: Page, colours?: typeof OTHER) {
   })
 }
 
-async function view(page: Page, zoom: number) {
+async function view(page: Page, zoom: number, center = ANETO) {
   await page.evaluate(
     ([c, z]) => {
       const map = window.__ubacMap
       map?.jumpTo({ center: c, zoom: z, pitch: 0, bearing: 0 })
       map?.refreshTiles('ubac-slope')
     },
-    [ANETO, zoom] as const,
+    [center, zoom] as const,
   )
   await page.waitForFunction(() => (window.__classLoaded?.length ?? 0) > 0, undefined, {
     timeout: 60_000,
@@ -99,6 +101,26 @@ async function countClassPixels(page: Page, colours: number[][]): Promise<number
   )
 }
 
+/** The colour of the map at its centre. */
+const centreColour = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<number[]>((resolve) => {
+        const map = window.__ubacMap
+        if (!map) throw new Error('map is not exposed')
+        map.once('render', () => {
+          const canvas = map.getCanvas()
+          const copy = document.createElement('canvas')
+          copy.width = copy.height = 1
+          const ctx = copy.getContext('2d')
+          if (!ctx) throw new Error('no 2d context')
+          ctx.drawImage(canvas, -Math.floor(canvas.width / 2), -Math.floor(canvas.height / 2))
+          resolve([...ctx.getImageData(0, 0, 1, 1).data])
+        })
+        map.triggerRepaint()
+      }),
+  )
+
 // The legend reads Mapterhorn's coverage and attribution: a fixed answer keeps its size steady.
 test.beforeEach(async ({ page }) => {
   await mockMapterhorn(page)
@@ -140,6 +162,44 @@ test.describe('slope colours from the tokens', () => {
       for (const count of counts) expect(count).toBeGreaterThan(0)
     })
   }
+
+  test('close up, the colour under a point is the one of the degrees on its card', async ({
+    page,
+  }) => {
+    await mockSlopedDem(page)
+    await isolateSlope(page)
+    const card = page.getByRole('region', { name: 'Point readout' })
+    // By the edges between 33, 38, 43 and 48 degrees, and far from them. All in the middle of a
+    // painted pixel, a quarter of one of the elevation: the middle of the screen is between two of its own.
+    const middle = 0.125
+    for (const row of [
+      200.25, 249.5, 250.5, 275.25, 299.75, 300.75, 325.25, 349.5, 350.5, 375.25,
+    ]) {
+      await page.keyboard.press('Escape')
+      await expect(card).toHaveCount(0)
+      await view(page, 16, at(row + middle, 200 + middle))
+      await page.locator('canvas.maplibregl-canvas').press('Enter')
+      const slope = card.locator('dd').nth(1)
+      await expect(slope).toHaveText(/^\d+\.\d°$/)
+      const degrees = Number((await slope.innerText()).replace('°', ''))
+      const [colour, wanted] = [await centreColour(page), gradedColour(degrees)]
+      // The card rounds to a tenth of a degree, and the colour follows the whole figure.
+      for (const [i, value] of wanted.slice(0, 3).entries()) {
+        expect(Math.abs((colour[i] ?? 0) - value), `row ${row}: ${degrees}°`).toBeLessThanOrEqual(3)
+      }
+    }
+  })
+
+  test('close up, the classes are painted when the elevation cannot be read', async ({ page }) => {
+    await page.route('https://download.mapterhorn.com/*.pmtiles', (route) =>
+      route.fulfill({ status: 503 }),
+    )
+    await isolateSlope(page)
+    await view(page, 15)
+    const counts = await countClassPixels(page, CLASSES.map(rgb))
+    // Whole classes and not gradients: much of the picture is exactly one of the four.
+    for (const count of counts.slice(0, 3)) expect(count).toBeGreaterThan(5000)
+  })
 
   for (const zoom of [14, 15, 16]) {
     test(`slope classes at z${zoom} match the visual baseline`, async ({ page }) => {

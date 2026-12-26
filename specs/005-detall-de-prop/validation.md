@@ -106,3 +106,19 @@ No s'ha mesurat en cap mòbil real.
 3. Per comparar amb `main`: en una còpia de `main` (`git worktree add ../ubac-main main`), copia-hi
    `apps/web/perf/run.js` i `apps/web/perf/measure.mjs` d'aquesta branca i repeteix els passos 1 i 2.
 4. Els resultats queden a `~/ubac-data/perf`. SC-006 demana que `fps` no baixi més d'un 10 %.
+
+## Pendent de prop (#170), 2026-12-26
+
+Mesurat al navegador amb el DEM de Mapterhorn, a la tessel·la z13 sencera de cada lloc. La referència són les classes de z13.
+
+| Lloc | Superfície de 45° o més, abans i després (z15) | Del que era de 45° o més, baixa (z14 / z15) | Baixa de 40° (z15) | Puja a 45° o més (z15) | De 30° o més, queda sense pintar (z15) |
+|---|---|---|---|---|---|
+| Aneto | 12,5 a 12,3 % | 6,2 / 6,5 % | 0,5 % | 5,3 % | 3,5 % |
+| Aiguille du Midi | 30,4 a 30,1 % | 4,9 / 5,0 % | 0,7 % | 3,8 % | 2,5 % |
+| Bec des Rosses | 16,0 a 16,0 % | 6,8 / 7,1 % | 0,4 % | 6,6 % | 2,3 % |
+
+- **SC-003**: es compleix. No baixa més del 8 %, i la superfície canvia 0,3 punts com a molt. Per construcció, cap punt no canvia a més d'un píxel de z13 d'una vora.
+- **SC-002**: ho comproven un test unitari a z13, z14 i z15, amb les cantonades de la tessel·la, i un e2e amb punts a tocar de cada llindar.
+- **SC-004**: a z13 el valor és exactament el d'avui (test unitari).
+- **SC-005**: pintar una tessel·la costa entre 21 i 34 ms en un ordinador, i es fa en un worker.
+- **Pendent**: mesurar-ho en un mòbil de veritat, i que l'Alex triï els colors amb les captures (T010).

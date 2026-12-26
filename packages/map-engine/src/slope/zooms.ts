@@ -25,8 +25,14 @@ export const SLOPE_PYRAMID_ZOOM = 8
 export const SLOPE_BASE_ZOOM = 13
 
 /**
- * The DEM zoom the readout reads, whatever the map zoom: z13, the zoom the class tiles are built
- * at, so the degrees shown fall in the class the map paints there (SC-009). Below z13 the map
- * paints the steepest class of the pixels under each pixel, which is never lower.
+ * Finest slope tiles painted (spec 005, FR-006). The slope is that of z13 at every zoom: from there
+ * to here its degrees are interpolated, and MapLibre overzooms above.
+ */
+export const SLOPE_FINEST_ZOOM = 15
+
+/**
+ * The DEM zoom the readout reads, whatever the map zoom: z13, the zoom the slope is computed at, so
+ * the degrees shown fall in the class the map paints there (SC-009). Below z13 the map paints the
+ * steepest class of the pixels under each pixel, which is never lower.
  */
 export const READOUT_ZOOM = SLOPE_BASE_ZOOM

@@ -85,6 +85,16 @@ function exactReader(): Promise<Reader> {
   return reader
 }
 
+/** The square of a tile that a finer one covers, enlarged with its pixels as they are. */
+export async function enlarge(
+  bytes: ArrayBuffer,
+  { x0, y0, size }: { x0: number; y0: number; size: number },
+  to: number,
+): Promise<ImageBitmap> {
+  const whole = { resizeWidth: to, resizeHeight: to, resizeQuality: 'pixelated' } as const
+  return createImageBitmap(new Blob([bytes]), x0, y0, size, size, whole)
+}
+
 export async function decodeImage(bytes: ArrayBuffer): Promise<DecodedImage> {
   const read = await exactReader()
   const bitmap = await createImageBitmap(new Blob([bytes]), AS_IT_IS)

@@ -10,7 +10,7 @@ describe('prefetchUrls', () => {
     expect(urls).toHaveLength(READ_AHEAD)
     for (const url of urls) expect(url).toMatch(/^ubac-slope:\/\/12\/\d+\/\d+$/)
     const close = prefetchUrls('slope', { ...views.pirineus, zoom: 15 }, size)
-    for (const url of close) expect(url).toMatch(/^ubac-slope:\/\/13\//)
+    for (const url of close) expect(url).toMatch(/^ubac-slope:\/\/15\//)
   })
 
   it('starts with the tile under the centre', () => {

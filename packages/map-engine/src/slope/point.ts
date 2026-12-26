@@ -6,10 +6,21 @@ import {
   type TileId,
   tileCentreLatitude,
 } from './core'
-import { type DemData, type OverscaleWindow, overscaledElevation } from './dem-source'
-import { metersPerPixel, slopeDegreesPadded } from './slope'
+import type { DemData } from './dem-source'
+import {
+  baseWindow,
+  groundAround,
+  onBase,
+  type Side,
+  sideOffset,
+  sidesFor,
+  slopeBetween,
+  slopeBlock,
+} from './interpolate'
+import { type OverscaleWindow, overscaledElevation } from './overscale'
+import { metersPerPixel } from './slope'
 import { decodeTerrarium } from './terrarium'
-import { READOUT_ZOOM } from './zooms'
+import { READOUT_ZOOM, SLOPE_BASE_ZOOM } from './zooms'
 
 const TILE_SIZE = 512
 /** Decoded images kept: a tap on a corner needs the tile and two side neighbours. */
@@ -123,11 +134,7 @@ export function overscaledGrid(parent: DecodedImage, win: OverscaleWindow): Elev
   }
 }
 
-/**
- * Elevation and Horn slope of one pixel. Pixels just across the border come from the side
- * neighbours exactly as `padElevation` fills the ring of a class tile: a corner reads the side
- * neighbour next to it, and where there is none the edge pixel of the tile repeats.
- */
+/** Elevation and Horn slope of one pixel. Across the border, see `groundAround`. */
 export function readPixel(
   centre: ElevationGrid,
   sides: SideGrids,
@@ -135,36 +142,9 @@ export function readPixel(
   py: number,
   cellSize: number,
 ): PixelReading {
-  const size = centre.size
-  for (const [name, side] of Object.entries(sides)) {
-    if (side && side.size !== size) {
-      throw new Error(`Side grid ${name} is ${side.size}x${side.size}, expected ${size}x${size}`)
-    }
-  }
-  const clamp = (v: number) => Math.min(size - 1, Math.max(0, v))
-  const wrap = (v: number) => ((v % size) + size) % size
-  const sample = (x: number, y: number): number => {
-    const dx = x < 0 ? -1 : x >= size ? 1 : 0
-    const dy = y < 0 ? -1 : y >= size ? 1 : 0
-    if (!dx && !dy) return centre.at(x, y)
-    // The diagonal tiles are never read: the class tiles fill their corner from a side tile.
-    const beside = dx ? (dx < 0 ? sides.west : sides.east) : undefined
-    const above = dy ? (dy < 0 ? sides.north : sides.south) : undefined
-    if (dx && dy) {
-      if (beside) return beside.at(wrap(x), clamp(y))
-      if (above) return above.at(clamp(x), wrap(y))
-    } else {
-      const side = beside ?? above
-      if (side) return side.at(wrap(x), wrap(y))
-    }
-    return centre.at(clamp(x), clamp(y))
-  }
-  const around = new Float32Array(9)
-  for (let dy = -1; dy <= 1; dy++) {
-    for (let dx = -1; dx <= 1; dx++) around[(dy + 1) * 3 + dx + 1] = sample(px + dx, py + dy)
-  }
   const aspect = new Float32Array(1)
-  const slope = slopeDegreesPadded(around, 1, 1, cellSize, aspect)[0] ?? 0
+  const ground = groundAround(centre, sides)
+  const slope = slopeBlock(ground, [px, py, 1, 1], cellSize, aspect)[0] ?? 0
   return { elevation: centre.at(px, py), slope, aspect: aspect[0] ?? Number.NaN }
 }
 
@@ -185,6 +165,14 @@ export function formatSlope(degrees: number, decimals: 0 | 1 = 1): string {
   return (steps / scale).toFixed(decimals)
 }
 
+/** The centre of the pixel of zoom `painted` over a point, in pixels of its z13 tile. */
+function betweenPixels({ lng, lat }: LinkedPoint, painted: number) {
+  const at = lngLatToTilePixel(lng, lat, painted)
+  if (!at) return undefined
+  const { x0, y0, size } = baseWindow(at.tile)
+  return [onBase(x0, size, at.px), onBase(y0, size, at.py)] as const
+}
+
 export interface PointReaderDeps {
   /** DEM tiles by where their data comes from: `createDemSource().getDemData`. */
   dem: { getDemData: (tile: TileId, signal?: AbortSignal) => Promise<DemData | undefined> }
@@ -200,6 +188,10 @@ export interface PointReaderDeps {
  * is not a failure, and the edge pixel repeats there, as in the class tile.
  * Keeps the last few decoded images, so a hovering pointer does not decode on every move.
  * `zoom` is only for the validation tools; the app reads at `READOUT_ZOOM`.
+ *
+ * `painted` is the zoom of the slope tile over the point. Finer than z13, the slope is the one
+ * interpolated at the centre of its pixel, as it is painted. The elevation and the aspect are always
+ * those of the z13 pixel.
  */
 export function createPointReader(deps: PointReaderDeps, zoom: number = READOUT_ZOOM) {
   const cache = new Map<string, Promise<DecodedImage>>()
@@ -240,6 +232,7 @@ export function createPointReader(deps: PointReaderDeps, zoom: number = READOUT_
     lng: number,
     lat: number,
     signal?: AbortSignal,
+    painted: number = zoom,
   ): Promise<PointAnswer> {
     const place = roundPoint({ lng, lat })
     const at = lngLatToTilePixel(place.lng, place.lat, zoom)
@@ -250,9 +243,18 @@ export function createPointReader(deps: PointReaderDeps, zoom: number = READOUT_
       // On the border the 3x3 reaches into a side neighbour. Repeating the edge pixel for one that
       // failed would read steep ground as gentle: a plane of 35° as 19°.
       let failed = false
-      const last = centre.size - 1
-      const side = async (dx: number, dy: number) => {
-        const next = neighbourTile(at.tile, dx, dy)
+      const fine = painted > zoom && zoom === SLOPE_BASE_ZOOM ? painted : zoom
+      const between = fine > zoom ? betweenPixels(place, fine) : undefined
+      const [x, y] = between ?? [at.px, at.py]
+      const needed = sidesFor(
+        Math.min(at.px, Math.floor(x)),
+        Math.min(at.py, Math.floor(y)),
+        Math.max(at.px, Math.ceil(x)),
+        Math.max(at.py, Math.ceil(y)),
+      )
+      const side = async (name: Side) => {
+        if (!needed.includes(name)) return undefined
+        const next = neighbourTile(at.tile, ...sideOffset(name))
         if (!next) return undefined
         return load(next).catch(() => {
           failed = true
@@ -260,15 +262,20 @@ export function createPointReader(deps: PointReaderDeps, zoom: number = READOUT_
         })
       }
       const [north, south, west, east] = await Promise.all([
-        at.py === 0 ? side(0, -1) : undefined,
-        at.py === last ? side(0, 1) : undefined,
-        at.px === 0 ? side(-1, 0) : undefined,
-        at.px === last ? side(1, 0) : undefined,
+        side('north'),
+        side('south'),
+        side('west'),
+        side('east'),
       ])
       if (signal?.aborted) return undefined
       if (failed) return { elevation: centre.at(at.px, at.py), slope: null, aspect: null }
       const cell = metersPerPixel(tileCentreLatitude(at.tile.z, at.tile.y), at.tile.z)
-      return readPixel(centre, { north, south, west, east }, at.px, at.py, cell)
+      const sides = { north, south, west, east }
+      const pixel = readPixel(centre, sides, at.px, at.py, cell)
+      if (!between) return pixel
+      const ground = groundAround(centre, sides)
+      const slopeAt = (i: number, j: number) => slopeBlock(ground, [i, j, 1, 1], cell)[0] ?? 0
+      return { ...pixel, slope: slopeBetween(slopeAt, centre.size, sides, x, y) }
     } catch {
       return 'failed'
     }
