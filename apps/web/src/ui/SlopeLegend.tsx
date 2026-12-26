@@ -3,6 +3,7 @@ import type { Map as MapLibreMap } from 'maplibre-gl'
 import { BULLETINS_URL } from './avalancheCopy'
 import { Info } from './Info'
 import { LoadingColours } from './LoadingColours'
+import { legendHeight } from './publishHeight'
 import { SlopeSwatch } from './SlopeSwatch'
 import { useReveal } from './useReveal'
 import { useSlopeCoverage } from './useSlopeCoverage'
@@ -31,6 +32,7 @@ export function SlopeLegend({ map }: Props) {
   return (
     <section
       id="slope-legend"
+      ref={legendHeight}
       className="legend legend--slope surface"
       aria-label="Slope legend"
       data-coverage={coverage}

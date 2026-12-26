@@ -12,6 +12,7 @@ import { useEffect, useRef, useState } from 'react'
 import { DayPicker } from './DayPicker'
 import { Info } from './Info'
 import { LoadingColours } from './LoadingColours'
+import { legendHeight } from './publishHeight'
 
 /** Always on screen (spec 016, FR-006). */
 export const SUN_NOTE =
@@ -110,7 +111,7 @@ export function SunView({ map, onLight }: Props) {
           .join(' ')
 
   return (
-    <section className="legend legend--sun surface" aria-label="Sun legend">
+    <section ref={legendHeight} className="legend legend--sun surface" aria-label="Sun legend">
       <div className="legend__trouble">
         <p className="legend__status" role="status">
           {said}

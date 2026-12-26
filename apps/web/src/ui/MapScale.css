@@ -16,7 +16,8 @@
   box-sizing: border-box;
   width: 120px;
   height: 24px;
-  margin-right: 14px;
+  /* Half of the last figure is past the bar. */
+  margin-right: 24px;
   padding-top: 16px;
   color: var(--ubac-neu);
   font: 500 13px / 1 var(--ubac-font-mono);
@@ -55,8 +56,8 @@
 }
 
 .map-scale__bar .map-scale__full {
-  left: auto;
-  right: 0;
+  left: 100%;
+  translate: -50% 0;
 }
 
 .map-scale__half,
@@ -76,7 +77,8 @@
   opacity: 0;
 }
 
-@media (--small) {
+/* Where the row hangs from the top. */
+@media (--low) {
   .maplibregl-ctrl-bottom-right {
     align-items: flex-start;
   }

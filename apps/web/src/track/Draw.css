@@ -169,15 +169,6 @@
     display: none;
   }
 
-  .app:has(.track-panel--drawing) .maplibregl-ctrl-bottom-right {
-    top: calc(
-      var(--ubac-edge-top) +
-      var(--ubac-touch) +
-      16px +
-      var(--track-panel-height, 0px) +
-      var(--filter-row, 0px)
-    );
-  }
 
   /* Its note adds lines to the panel: the figures over the tools keep a row to scroll in. */
   .app:has(.filter--folded) .track-panel.track-panel--drawing {

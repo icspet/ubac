@@ -125,20 +125,31 @@
   }
 }
 
-@media (--phone) {
-  .app:has(.track-panel) .maplibregl-ctrl-bottom-right {
-    top: calc(
-      var(--ubac-under-compass) +
-      8px +
-      var(--filter-row, 0px) +
-      var(--track-panel-height, 0px)
-    );
-  }
-}
-
 @media (--low) {
   .app:has(.track-panel) .maplibregl-ctrl-bottom-right {
     top: var(--ubac-under-compass);
     right: calc(var(--ubac-edge-right) + var(--ubac-low-panel-width));
+  }
+}
+
+/* A phone held upright: bottom right, as on a computer, over the legend, which is as wide as the
+   screen. */
+@media (--phone-upright) {
+  .maplibregl-ctrl-bottom-right {
+    top: auto;
+    bottom: calc(var(--ubac-over-switcher) + var(--legend-height, -8px));
+  }
+
+  /* What rises from the bottom covers that place. */
+  .app:has(.filter--open) .maplibregl-ctrl-bottom-right {
+    top: var(--ubac-under-compass);
+    bottom: auto;
+  }
+}
+
+@media (--phone-upright) and (--docked) {
+  .app:has(.readout__card[data-pinned="true"]) .maplibregl-ctrl-bottom-right {
+    top: var(--ubac-under-compass);
+    bottom: auto;
   }
 }

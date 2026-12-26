@@ -18,6 +18,7 @@ import { motionQuery, ROOMY } from '../media'
 import { FILTER_NOTE, LINE_WARNING, SKETCH_NOTE } from '../ui/filterNote'
 import { Icon } from '../ui/Icon'
 import { Info } from '../ui/Info'
+import { publishHeight } from '../ui/publishHeight'
 import { ExportButton } from './ExportButton'
 import { holdHash } from './holdHash'
 import { LineFigures } from './LineFigures'
@@ -78,20 +79,7 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn, filtered }: Pr
   const charts = useRef<HTMLDivElement>(null)
 
   // The attribution and the phone legend make room for the panel by its height (TrackPanel.css).
-  useEffect(() => {
-    const element = panel.current
-    if (!element) return
-    const { style } = document.documentElement
-    const publish = () => style.setProperty('--track-panel-height', `${element.offsetHeight}px`)
-    // At once: the first framing of the line measures the legend, which depends on it.
-    publish()
-    const observer = new ResizeObserver(publish)
-    observer.observe(element)
-    return () => {
-      observer.disconnect()
-      style.removeProperty('--track-panel-height')
-    }
-  }, [])
+  useEffect(() => publishHeight('--track-panel-height')(panel.current), [])
 
   // The line is on the map while this panel is on the page. A file's line is framed once drawn.
   useEffect(() => {
@@ -205,7 +193,7 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn, filtered }: Pr
       className={`track-panel surface${drawn?.tools ? ' track-panel--drawing' : ''}`}
       aria-label={drawn ? 'Drawn line' : 'Open track'}
     >
-      <div className="track-panel__body">
+      <div className="track-panel__body panel-scroll">
         <div className="track-panel__head">
           {/* Text from the file: React writes it as text, never as HTML. */}
           <h2 className="track-panel__name" dir="auto">
