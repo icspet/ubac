@@ -1,10 +1,13 @@
 /** What the ground under a line is like, in a few figures (spec 004, FR-014). */
 import type { Aspect } from '../bulletin/read'
-import { aspectSector } from '../slope/filter'
+import { aspectSector, FLAT_SLOPE } from '../slope/filter'
 import type { PointReading } from '../slope/point'
 import { PAINTED_FROM, type ProfileColumn, type Sample } from './profile'
 
 export type GroundReading = Pick<PointReading, 'slope'> & { aspect?: number | null }
+
+/** The second of the two slopes the metres are counted from. */
+const STEEP_FROM = 35
 
 export interface LineTerrain {
   /** Metres of the line on ground of 30° or more, and of 35° or more, as far as it could be read. */
@@ -12,8 +15,11 @@ export interface LineTerrain {
   over35: number
   /** Metres that could be read: the rest could be steeper. */
   known: number
-  /** Where most of the ground that falls some way faces, and its share of it, 0 to 1. */
-  faces: { aspect: Aspect; share: number } | null
+  /**
+   * The side that most of the ground faces, and the metres of the line that do. Flat ground is left
+   * out: a valley floor would outweigh the face above it.
+   */
+  faces: { aspect: Aspect; metres: number } | null
 }
 
 /**
@@ -37,15 +43,15 @@ export function terrainAlong(
     if (slopes.length < 2 && !(steepest >= PAINTED_FROM)) continue
     terrain.known += metres
     if (steepest >= PAINTED_FROM) terrain.over30 += metres
-    if (steepest >= 35) terrain.over35 += metres
+    if (steepest >= STEEP_FROM) terrain.over35 += metres
     for (const end of ends) {
-      const sector = end?.aspect == null ? null : aspectSector(end.aspect)
+      if (end?.slope == null || end.aspect == null || end.slope <= FLAT_SLOPE) continue
+      const sector = aspectSector(end.aspect)
       if (sector) facing.set(sector, (facing.get(sector) ?? 0) + metres / 2)
     }
   }
-  const all = [...facing.values()].reduce((sum, metres) => sum + metres, 0)
   for (const [aspect, metres] of facing) {
-    if (metres / all > (terrain.faces?.share ?? 0)) terrain.faces = { aspect, share: metres / all }
+    if (metres > (terrain.faces?.metres ?? 0)) terrain.faces = { aspect, metres }
   }
   return terrain
 }

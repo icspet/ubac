@@ -35,8 +35,18 @@ describe('terrainAlong', () => {
     expect(along([[40], [40], [40], [40]], 1)).toMatchObject({ over30: 20, known: 20 })
   })
 
-  it('tells where most of the ground faces, across north too, and leaves out the flat', () => {
-    expect(along([[20, 350], [20, 10], [20, 90], [0]]).faces).toEqual({ aspect: 'N', share: 0.6 })
+  it('tells where most of the ground faces, across north too, and leaves out what is nearly flat', () => {
+    expect(along([[20, 350], [20, 10], [20, 90], [0]]).faces).toEqual({ aspect: 'N', metres: 15 })
+    // A valley floor to the south under a face to the north.
+    const valley = along([
+      [38, 0],
+      [38, 0],
+      [1, 180],
+      [1, 180],
+      [1, 180],
+      [1, 180],
+    ])
+    expect(valley.faces?.aspect).toBe('N')
     expect(along([[0], [0]]).faces).toBeNull()
   })
 })

@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url'
 import AxeBuilder from '@axe-core/playwright'
 import { pickView } from './map-views'
 import { mockDem, mockMapterhorn } from './mapterhorn-mock'
-import { at, mockSlopedDem } from './sloped-dem'
+import { at, mockSlopedDem, VALLEY } from './sloped-dem'
 import { expect, type Page, test } from './test'
 
 test.use({ map: 'real' })
@@ -112,7 +112,7 @@ test.describe('line profile', () => {
     expect(over30).toBeLessThan(1800)
     expect(over35).toBeGreaterThan(920)
     expect(over35).toBeLessThan(1080)
-    await expect(terrain).toContainText('Mostly facesS, 100%')
+    await expect(terrain).toContainText(/Main aspectS, (9\d|100)% of line/)
     const steepest = terrain.getByRole('button', { name: /^Steepest: 4[78]\.\d° at \d\.\d\d km$/ })
     await steepest.click()
     await expect(mark(page)).toBeVisible()
@@ -125,6 +125,30 @@ test.describe('line profile', () => {
     await expect.poll(() => metres(page, '35° or more')).toBeLessThan(over35 - 450)
   })
 
+  test('shows no figure of the line before while it reads the new one', async ({ page }) => {
+    await page.addInitScript(() => {
+      const post = Worker.prototype.postMessage
+      Worker.prototype.postMessage = function (this: Worker, ...given: unknown[]) {
+        const [message] = given as [{ trim?: unknown } | undefined]
+        // The answer to a new trim never comes.
+        if (document.documentElement.dataset.held && message?.trim) return
+        Reflect.apply(post, this, given)
+      } as typeof post
+    })
+    await mockSlopedDem(page)
+    await open(page, gpx({ rows: [20, 180, 280, 380, 390] }))
+    const terrain = panel(page).locator('.terrain-figures')
+    await expect(terrain).toContainText('Whole line')
+    const height = (await terrain.boundingBox())?.height
+    await page.evaluate(() => {
+      document.documentElement.dataset.held = 'yes'
+    })
+    await panel(page).getByRole('slider', { name: 'Trim end' }).fill('500')
+    await expect(terrain.locator('dd')).toHaveText(['–', '–', '–', '–'])
+    await expect(terrain).toContainText('Steepest: –')
+    expect((await terrain.boundingBox())?.height).toBe(height)
+  })
+
   test('says that the terrain it sums up could be steeper where it has no data', async ({
     page,
   }) => {
@@ -135,6 +159,33 @@ test.describe('line profile', () => {
     await expect(terrain).toContainText(/Terrain data\d\d% of line/)
     await expect(terrain.getByRole('button')).toHaveText(/^Steepest: ≥ 4\d\.\d°/)
   })
+
+  for (const [width, height] of [
+    [320, 568],
+    [360, 740],
+    [667, 375],
+  ] as const) {
+    test(`the terrain figures fit at ${width}x${height}, also in words`, async ({
+      page,
+      isMobile,
+    }) => {
+      test.skip(!isMobile, 'phones')
+      await page.setViewportSize({ width, height })
+      await mockSlopedDem(page, { bands: VALLEY })
+      await open(page)
+      const terrain = panel(page).locator('.terrain-figures')
+      await expect(terrain.locator('dd').first()).toHaveText('No data for part')
+      const over = await terrain.evaluate((el) => {
+        const edge = el.closest('.track-panel__body')?.getBoundingClientRect().right ?? 0
+        return [...el.querySelectorAll('dd, dt, button, p')].filter((inner) => {
+          const text = document.createRange()
+          text.selectNodeContents(inner)
+          return text.getBoundingClientRect().right > edge
+        }).length
+      })
+      expect(over).toBe(0)
+    })
+  }
 
   test('takes the elevation from the file when it has one', async ({ page }) => {
     await mockSlopedDem(page)

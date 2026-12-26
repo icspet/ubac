@@ -1,7 +1,7 @@
 import type { LineProfile } from '@ubac/map-engine/profile'
 import { SAMPLE_STEP } from '@ubac/map-engine/profile'
 import type { Map as MapLibreMap } from 'maplibre-gl'
-import { type ReactNode, useCallback, useRef } from 'react'
+import { type ReactNode, useRef } from 'react'
 import { COARSE_NOTE, longLineNote, SLOPE_NOTE } from '../ui/filterNote'
 import { LineCharts } from './LineCharts'
 import { TerrainFigures } from './TerrainFigures'
@@ -26,7 +26,6 @@ interface Props {
 export function LineProfileView(props: Props) {
   const { map, profile, failed, coarse, broken, stale, onRetry, children } = props
   const go = useRef<((column: number) => void) | null>(null)
-  const show = useCallback((column: number) => go.current?.(column), [])
   const retry = (
     <button type="button" className="profile__button" onClick={onRetry}>
       Try again
@@ -56,7 +55,7 @@ export function LineProfileView(props: Props) {
       {/* The old chart stays in its place, dimmed and out of reach, so the panel keeps its height. */}
       <div className="profile__charts" data-stale={stale} inert={stale}>
         <LineCharts map={map} profile={profile} stale={stale} go={go} />
-        <TerrainFigures profile={profile} onShow={show} />
+        <TerrainFigures profile={profile} stale={stale} onShow={(column) => go.current?.(column)} />
       </div>
       {/* What never changes with the trim stays with the charts (constitution I). */}
       <div className="profile__notes" data-stale={stale} inert={stale}>

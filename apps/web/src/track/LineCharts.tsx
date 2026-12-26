@@ -214,7 +214,11 @@ export const LineCharts = memo(function LineCharts({ profile, map, stale, go }: 
   }
 
   useEffect(() => {
-    go.current = show
+    // The focus brings the chart into view, and has its reading said.
+    go.current = (column) => {
+      show(column)
+      root.current?.focus()
+    }
   })
 
   const follow = (event: PointerEvent<HTMLDivElement>) => {

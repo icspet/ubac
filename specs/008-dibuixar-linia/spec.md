@@ -62,7 +62,7 @@ Amb un GPX obert, retallo l'inici i el final (spec 004, història 3).
 - **FR-011**: Una línia acabada es pot exportar com a GPX (spec 004, FR-013).
 - **FR-007**: Les decisions 9 a 11 del pla de la spec 004 (desnivell, altitud i retall) valen aquí.
 
-La decisió 4 de la spec 004 deia de no mostrar el pendent màxim d'un GPX, perquè un sol número convida a comparar. El gràfic de pendent, que l'Alex ha demanat, el deixa veure tram a tram; el número sol continua sense sortir.
+La decisió 4 de la spec 004 deia de no mostrar el pendent màxim d'un GPX, perquè un sol número convida a comparar. El gràfic de pendent, que l'Alex ha demanat, el deixa veure tram a tram. L'Alex la va canviar el 2026-12-26 (#304): el número surt ara al resum del terreny, també en una línia dibuixada (spec 004, FR-014).
 
 ## Success Criteria _(mandatory)_
 
