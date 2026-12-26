@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { LineProfile, ProfileColumn } from '../track/profile'
 import { slopeColour } from './line-paint'
-import { type Canvas2D, frameFigures, panelPainter, shadeAt, TEXT_COLOURS, wrap } from './panel'
+import { type Canvas2D, frameFigures, panelPainter, TEXT_COLOURS, wrap } from './panel'
 import { VIDEO } from './path'
 
 const profile = (slopes: (number | null)[], more: Partial<ProfileColumn> = {}): LineProfile => {
@@ -44,12 +44,16 @@ function frame(
 ) {
   const written: { words: string; y: number; size: number }[] = []
   const fills = new Set<unknown>()
+  const stops: [number, number][] = []
   const g = {
     font: '',
     set fillStyle(colour: unknown) {
       fills.add(colour)
     },
-    createLinearGradient: () => ({ addColorStop: () => {} }),
+    createLinearGradient: () => ({
+      addColorStop: (at: number, colour: string) =>
+        stops.push([at * VIDEO.height, Number(/([\d.]+)\)$/.exec(colour)?.[1])]),
+    }),
     measureText: (words: string) => ({ width: words.length * size() * 0.5 }),
     fillText: (words: string, _: number, y: number) => written.push({ words, y, size: size() }),
     ...Object.fromEntries(
@@ -68,7 +72,20 @@ function frame(
     ...text,
   }
   panelPainter(g as unknown as Canvas2D, of, words)(at)
-  return { written, words: written.map((w) => w.words), fills }
+  return { written, words: written.map((w) => w.words), fills, stops }
+}
+
+/** The shade drawn at a height, from the stops of the gradient. */
+function shadeOf(stops: [number, number][], y: number) {
+  const after = Math.max(
+    1,
+    stops.findIndex(([at]) => at >= y),
+  )
+  const [[a, from], [b, to]] = [stops[after - 1], stops[after]] as [
+    [number, number],
+    [number, number],
+  ]
+  return b > a ? from + ((to - from) * (y - a)) / (b - a) : to
 }
 const LAST = VIDEO.fps * VIDEO.seconds - 1
 
@@ -134,13 +151,13 @@ describe('what a frame says', () => {
       return 0.2126 * r + 0.7152 * g + 0.0722 * b
     }
     const hex = (c: string) => [1, 3, 5].map((i) => Number.parseInt(c.slice(i, i + 2), 16))
-    const { written } = frame(profile([41]), 0, {
+    const { written, stops } = frame(profile([41]), 0, {
       name: 'Two lines of name '.repeat(6),
       missing: 'Part of the relief did not load.',
     })
     expect(written.map(({ words }) => words)).toContain('Part of the relief did not load.')
     for (const { y, size } of written) {
-      const shade = Math.min(shadeAt(y), shadeAt(y - size))
+      const shade = Math.min(shadeOf(stops, y), shadeOf(stops, y - size))
       const ground = lum([14, 15, 18].map((c) => 255 + (c - 255) * shade))
       const contrast = (lum(hex(TEXT_COLOURS.soft)) + 0.05) / (ground + 0.05)
       expect(contrast).toBeGreaterThan(4.5)

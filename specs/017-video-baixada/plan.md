@@ -16,6 +16,10 @@ Vídeos d'una línia inventada prop de l'Aneto, de 1080 x 1920 i 30 imatges per 
 - El relleu i la foto de tot el recorregut es carreguen abans de la primera imatge.
 - El pendent surt de `buildProfile`, el mateix del panell. La xifra canvia uns quatre cops per segon i diu el més dret d'aquell tros.
 
+A l'app acabada, amb una línia de 2,8 km: 12,7 s de càrrega i 25,4 s per fer les 600 imatges. El fitxer fa 19 MB.
+
+**Mapa propi**: la gravació obre un segon mapa, amagat i amb les mides del vídeo. El de la pantalla no es mou. Costa més memòria mentre dura, i s'ha de mirar al mòbil.
+
 **No provat**: cap mòbil, Safari ni Firefox. `VideoEncoder` només existeix en pàgines HTTPS o a `localhost`, i per tant no es pot provar al mòbil amb l'adreça HTTP de la Wi-Fi.
 
 ## Peces

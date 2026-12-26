@@ -50,6 +50,7 @@ const HELD_SECONDS = 7 / 30
 const LEFT = 70
 const RIGHT = VIDEO.width - LEFT
 const NAME_Y = 130
+const NAME_LINE = 66
 const LABEL_Y = 1260
 const FIGURE_Y = 1400
 const CHART = { top: 1446, bottom: 1594 }
@@ -59,14 +60,12 @@ const NOTES_Y = 1700
 /** Dark enough for white text over snow: from no shade to this one between the two heights. */
 const SHADE = 0.88
 const BOTTOM_SHADE = { from: 990, to: 1210 }
-const TOP_SHADE = { from: 270, to: 460 }
-/** What the shade is at a height of the frame, 0 to 1. */
-export function shadeAt(y: number): number {
+const TOP_FADE = 190
+/** What the shade is at a height of the frame, 0 to 1. `top`: how far down the text at the top goes. */
+function shadeAt(y: number, top: number): number {
   const part = (from: number, to: number) => Math.min(1, Math.max(0, (y - from) / (to - from)))
-  return (
-    SHADE *
-    Math.max(part(BOTTOM_SHADE.from, BOTTOM_SHADE.to), 1 - part(TOP_SHADE.from, TOP_SHADE.to))
-  )
+  const above = top > 0 ? 1 - part(top, top + TOP_FADE) : 0
+  return SHADE * Math.max(part(BOTTOM_SHADE.from, BOTTOM_SHADE.to), above)
 }
 
 export const TEXT_COLOURS = { strong: grafit[50], soft: grafit[200] }
@@ -185,13 +184,6 @@ export function panelPainter(
     return wrap(words, RIGHT - LEFT, most, (part) => g.measureText(part).width)
   }
 
-  const shade = g.createLinearGradient(0, 0, 0, height)
-  const dark = (part: number) => `rgba(14,15,18,${part})`
-  for (const at of [0, TOP_SHADE.from, TOP_SHADE.to, BOTTOM_SHADE.from, BOTTOM_SHADE.to, height]) {
-    // With nothing written at the top there is nothing to shade.
-    const bare = !text.name && !text.missing && at < BOTTOM_SHADE.from
-    shade.addColorStop(at / height, dark(bare ? 0 : shadeAt(at)))
-  }
   const nameLines = text.name ? wrapped(text.name, 56, 700, 2) : []
   const noteLines = text.notes.flatMap((note, i) =>
     wrapped(note, 32, i === 0 ? 700 : 400, 2).map((words) => ({ words, first: i === 0 })),
@@ -199,6 +191,14 @@ export function panelPainter(
   const creditLines = wrapped(text.credit, 22, 400, 4)
 
   const missingLines = text.missing ? wrapped(text.missing, 32, 400, 1) : []
+  const missingY = NAME_Y - 10 + nameLines.length * NAME_LINE
+  const top = text.missing ? missingY + 20 : missingY - NAME_LINE + 30
+  const topEnd = nameLines.length + missingLines.length > 0 ? top : 0
+  const shade = g.createLinearGradient(0, 0, 0, height)
+  const { from, to } = BOTTOM_SHADE
+  for (const at of [0, topEnd, topEnd + TOP_FADE, from, to, height]) {
+    shade.addColorStop(at / height, `rgba(14,15,18,${shadeAt(at, topEnd)})`)
+  }
 
   return (frame) => {
     const now = figures(frame)
@@ -206,10 +206,10 @@ export function panelPainter(
     g.fillStyle = shade
     g.fillRect(0, 0, width, height)
     nameLines.forEach((words, i) => {
-      write(words, { x: LEFT, y: NAME_Y + i * 66 }, 56, { weight: 700 })
+      write(words, { x: LEFT, y: NAME_Y + i * NAME_LINE }, 56, { weight: 700 })
     })
     for (const words of missingLines) {
-      write(words, { x: LEFT, y: NAME_Y - 10 + nameLines.length * 66 }, 32)
+      write(words, { x: LEFT, y: missingY }, 32)
     }
 
     write(

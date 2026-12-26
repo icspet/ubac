@@ -6,7 +6,7 @@ test.use({ map: 'real' })
 
 // Spec 017. A video of a few frames of an invented line, over an invented relief: a runner with no
 // GPU would take many minutes for a whole one.
-const FRAMES = 8
+const FRAMES = 4
 
 function gpx(name = 'Test line') {
   const points = [20, 180, 280, 380]
@@ -28,7 +28,7 @@ const button = (page: Page) =>
 async function open(page: Page) {
   await mockSlopedDem(page)
   await page.addInitScript((frames) => {
-    window.__ubacVideo = { fps: 4, seconds: frames / 4, holdSeconds: 0.5 }
+    window.__ubacVideo = { fps: 4, seconds: frames / 4, holdSeconds: 0.25, stops: 2 }
   }, FRAMES)
   await page.goto('/')
   await page.locator('[data-map-ready]').waitFor()
@@ -54,7 +54,7 @@ test('makes a video of the line on the device, and saves it', async ({ page }) =
   await expect(dialog(page)).toContainText('The name of the line is in it: Test line')
   await dialog(page).getByRole('button', { name: 'Make video' }).click()
   await expect(dialog(page).getByRole('progressbar')).toBeVisible()
-  await expect(dialog(page)).toContainText('The video is ready.', { timeout: 180_000 })
+  await dialog(page).getByText('The video is ready.').waitFor()
 
   const video = dialog(page).locator('video')
   await expect

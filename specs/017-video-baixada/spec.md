@@ -2,7 +2,7 @@
 
 **Feature Branch**: `162-descent-video`
 **Created**: 2026-12-26
-**Status**: Esborrany. L'Alex ha acceptat la primera decisió; la 2 i la 3 esperen resposta.
+**Status**: Construïda. Falta la prova als mòbils (T007).
 **Input**: Targeta #162
 
 ## Context
@@ -42,6 +42,7 @@ Obre un GPX, prem «Make video», veu com es fa i el desa.
 - **Línia molt llarga**: el vídeo dura el mateix i la càmera s'allunya.
 - **Canviar de pestanya o bloquejar el mòbil**: el vídeo s'atura i continua en tornar, o diu que ha fallat.
 - **Tessel·la que no arriba**: s'hi torna un cop. Si falta relleu, el vídeo ho diu en lloc d'ensenyar terreny pla.
+- **Zona sense foto aèria**: es veu el relleu ombrejat, com a la vista «Aerial».
 - **Poca memòria**: si el mòbil no pot, es diu i el mapa continua viu.
 
 ## Requirements _(mandatory)_
