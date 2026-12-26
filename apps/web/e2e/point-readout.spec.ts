@@ -4,6 +4,7 @@ import { committedFixtureClasses } from '../../../packages/slope-build/src/fixtu
 import { mockBulletin } from './bulletin-mock'
 import { isMissingLabelArchive, realErrors } from './known-errors'
 import { pickView } from './map-views'
+import { mockSlopedDem, at as slopedAt } from './sloped-dem'
 import { expect, type Locator, type Page, test } from './test'
 
 test.use({ map: 'real' })
@@ -537,6 +538,20 @@ test.describe('a marked point', { tag: '@light-map' }, () => {
     await copy(page).click()
     expect(await asked).toBe(AT)
     await expect(copy(page)).toHaveAccessibleName('Copy coordinates')
+  })
+
+  test('gives no slope where the next tile cannot be read, and keeps the elevation', async ({
+    page,
+  }) => {
+    await mockSlopedDem(page, { bands: [[512, 40]], brokenNorth: true })
+    const [lng, lat] = slopedAt(0.5)
+    await open(page, `/?point=${lat.toFixed(5)},${lng.toFixed(5)}#13/${lat}/${lng}`)
+    const figures = card(page).locator('dd')
+    await expect(figures.nth(0)).toHaveText(/^\d+ m$/)
+    await expect(figures.nth(1)).toHaveText('Unknown')
+    await expect(figures.nth(2)).toHaveText('Unknown')
+    await expect(card(page).locator('.legend__swatch')).toHaveCount(0)
+    await expect(card(page)).toContainText('Part of the terrain here could not be read')
   })
 
   test('with no data the coordinates are there, and no swatch', async ({ page }) => {

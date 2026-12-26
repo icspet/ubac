@@ -55,6 +55,7 @@ export {
   sunRelief,
   viewSource,
 } from './protocols'
+export { recall, remember, sharedFor } from './recent'
 export { followSharpRelief, SHARP_LAYER, type SharpMap } from './relief/sharp-relief'
 export { type EdgesMap, redrawTileEdges } from './relief/tile-edges'
 export { crossfade, type FadeMap } from './reveal/crossfade'
@@ -97,7 +98,7 @@ export {
   createPointReader,
   formatSlope,
   type LinkedPoint,
-  type PointReading,
+  type PointAnswer,
   READOUT_ZOOM,
   roundPoint,
 } from './slope/point'
@@ -105,6 +106,8 @@ export {
   formatReadingElevation,
   pointMoved,
   readoutAnnouncement,
+  TERRAIN_FAILED,
+  TERRAIN_PARTLY_FAILED,
 } from './slope/readout'
 export { SLOPE_MIN_ZOOM, SLOPE_PYRAMID_ZOOM } from './slope/zooms'
 export { DEM_ATTRIBUTION, demSource, MAPTERHORN_PLANET } from './sources'

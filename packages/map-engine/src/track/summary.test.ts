@@ -84,6 +84,16 @@ describe('climb', () => {
 })
 
 describe('interpolateElevations', () => {
+  it('leaves a line that has them all as it is', () => {
+    const lines: TrackLines = [
+      [
+        [0, 42, 1000],
+        [0, 42.001, 1100],
+      ],
+    ]
+    expect(interpolateElevations(lines)[0]).toBe(lines[0])
+  })
+
   it('fills a few missing ones by distance, inside one segment only', () => {
     const lines: TrackLines = [
       [

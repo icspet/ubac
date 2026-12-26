@@ -201,7 +201,7 @@ test.describe('sun view', () => {
     await expect(said(page)).toHaveText('Cannot compute sun and shade.')
     // No figure is better than a wrong one. This place is clear of the legend on a phone too.
     await press(page, IN_SHADE)
-    await expect(card(page)).toContainText('No data')
+    await expect(card(page)).toContainText('The terrain here could not be read')
     await expect(card(page).locator('.readout__figures')).toHaveCount(0)
   })
 

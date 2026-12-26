@@ -1,0 +1,35 @@
+/** Small memories: how many answers are kept, and for how long. */
+
+/** The value of a key, which becomes the last used. */
+export function recall<K, V>(kept: Map<K, V>, key: K): V | undefined {
+  const value = kept.get(key)
+  if (value === undefined) return undefined
+  kept.delete(key)
+  kept.set(key, value)
+  return value
+}
+
+/** Keeps a value, and drops the one unused for longest when there are more than `most`. */
+export function remember<K, V>(kept: Map<K, V>, key: K, value: V, most: number): void {
+  kept.delete(key)
+  kept.set(key, value)
+  for (const oldest of kept.keys()) {
+    if (kept.size <= most) return
+    kept.delete(oldest)
+  }
+}
+
+/** One answer for everyone who asks within `keepMs`, also while it is on its way. */
+export function sharedFor<T>(keepMs: number, ask: () => Promise<T>): () => Promise<T> {
+  let held: { at: number; answer: Promise<T> } | undefined
+  return () => {
+    if (held && Date.now() - held.at < keepMs) return held.answer
+    const mine = { at: Date.now(), answer: ask() }
+    held = mine
+    // A failure is not kept.
+    mine.answer.catch(() => {
+      if (held === mine) held = undefined
+    })
+    return mine.answer
+  }
+}
