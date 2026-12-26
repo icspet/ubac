@@ -1,5 +1,6 @@
 import {
   BULLETIN_FILL,
+  BULLETIN_GAPS_SOURCE,
   BULLETIN_NONE,
   BULLETIN_OTHER,
   BULLETIN_SOURCE,
@@ -14,12 +15,15 @@ import {
 } from '@ubac/map-engine'
 import type { Map as MapLibreMap, MapMouseEvent, PointLike } from 'maplibre-gl'
 import { useEffect, useRef, useState } from 'react'
+import gapsUrl from '../map/bulletin-gaps.geojson?url'
 
 export interface Tapped {
   region: string
   /** Regions of a second service under the same point. */
   others: string[]
 }
+
+const SOURCES: readonly unknown[] = [BULLETIN_SOURCE, BULLETIN_GAPS_SOURCE]
 
 interface State {
   day: string
@@ -64,6 +68,9 @@ export function useBulletinMap(
           attribution: BULLETIN_CREDIT,
         })
       }
+      if (!map.getSource(BULLETIN_GAPS_SOURCE)) {
+        map.addSource(BULLETIN_GAPS_SOURCE, { type: 'geojson', data: gapsUrl })
+      }
       for (const [name, image] of Object.entries(bulletinImages())) {
         if (!map.hasImage(name)) map.addImage(name, image, { pixelRatio: 2 })
       }
@@ -93,7 +100,7 @@ export function useBulletinMap(
     let failed = false
     const onError = (event: object) => {
       const { sourceId } = event as { sourceId?: unknown }
-      if (sourceId !== BULLETIN_SOURCE) return
+      if (!SOURCES.includes(sourceId)) return
       failed = true
       setShapesFailed(true)
     }
@@ -132,11 +139,12 @@ export function useBulletinMap(
       if (!map.style) return
       hideBulletinLayers(map as unknown as BulletinMap)
       if (!failed) return
-      // A failed source is taken away, so that coming back reads it again.
+      // The sources are taken away, so that coming back reads them again.
       for (const layer of map.getStyle().layers) {
-        if ('source' in layer && layer.source === BULLETIN_SOURCE) map.removeLayer(layer.id)
+        if ('source' in layer && SOURCES.includes(layer.source)) map.removeLayer(layer.id)
       }
       map.removeSource(BULLETIN_SOURCE)
+      map.removeSource(BULLETIN_GAPS_SOURCE)
     }
   }, [map])
 
