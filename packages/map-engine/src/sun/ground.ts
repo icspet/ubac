@@ -1,6 +1,7 @@
 /**
- * Which terrain the sun view reads: a fine block of tiles under the middle of the view, and a
- * coarse one around it, for the shadows that come from outside and for the ground far away.
+ * Which terrain the sun view reads: a fine block of tiles under the middle of the view, a middle
+ * one for the ground behind it in a tilted view, and a coarse one around them, for the shadows that
+ * come from outside and for the ground far away.
  */
 import { MAX_LATITUDE, type TileId, tileCentreLatitude } from '../slope/core'
 import { metersPerPixel } from '../slope/slope'
@@ -10,10 +11,13 @@ import { SHADE_REACH_M } from './shade'
 export const SUN_MIN_ZOOM = 10
 /** Terrain around the view: its error is measured in specs/016-sol-i-ombra/plan.md. */
 export const FAR_ZOOM = 9
-/** Finer than this, a phone would read more than it can show in time. */
-const NEAR_MAX_ZOOM = 13
+/** The finest terrain there is, in most places. */
+export const NEAR_MAX_ZOOM = 15
+/** The middle block is this much coarser than the near one, which is then well inside it. */
+const MID_STEP = 2
 /** Tiles on a side of each block, at most. The far one may need more for its margin. */
 const NEAR_TILES = 4
+const MID_TILES = 3
 const FAR_TILES = 3
 const TILE = 512
 
@@ -25,6 +29,19 @@ export interface Block {
   cols: number
   rows: number
 }
+
+export const PICTURES = ['near', 'mid', 'far'] as const
+export type Picture = (typeof PICTURES)[number]
+/** One of each, finest first. No middle one where the near one is about as coarse as the far one. */
+export interface Pictures<T> {
+  near: T
+  mid?: T | undefined
+  far: T
+}
+
+/** The ones there are, finest first. */
+export const listed = <T>(all: Pictures<T>): [Picture, T][] =>
+  PICTURES.flatMap((name) => (all[name] === undefined ? [] : [[name, all[name] as T]]))
 
 export interface SunView {
   lng: number
@@ -67,10 +84,8 @@ function widen(need: Range, want: Range, most: number): Range {
   return [first, last]
 }
 
-export function sunBlocks({ lng, lat, zoom, width, height, outline }: SunView): {
-  near: Block
-  far: Block
-} {
+export function sunBlocks(view: SunView): Pictures<Block> {
+  const { lng, lat, zoom, width, height, outline } = view
   const z = Math.max(SUN_MIN_ZOOM, Math.min(NEAR_MAX_ZOOM, Math.round(zoom)))
   const [cx, cy] = world(lng, lat)
   const half = (px: number) => px / TILE / 2 ** zoom / 2
@@ -78,26 +93,28 @@ export function sunBlocks({ lng, lat, zoom, width, height, outline }: SunView): 
   const [y0, y1] = around(cy - half(height), cy + half(height), z, NEAR_TILES)
   const near = { z, x: x0, y: y0, cols: x1 - x0 + 1, rows: y1 - y0 + 1 }
 
+  const seen = outline.map(([a, b]) => world(a, b))
+  /** The block of a coarser zoom with all of `inner`, and as much of the ground in view as fits. */
+  const outside = (inner: Block, z: number, reach: number, most: number): Block => {
+    const n = 2 ** z
+    const tiles = (low: number, high: number): Range => [
+      Math.max(0, Math.floor((low - reach) * n)),
+      Math.min(n - 1, Math.ceil((high + reach) * n) - 1),
+    ]
+    const side = (first: number, count: number, axis: 0 | 1) => {
+      const of = 2 ** inner.z
+      const need = tiles(first / of, (first + count) / of)
+      const all = seen.map((point) => point[axis])
+      return all.length === 0 ? need : widen(need, tiles(Math.min(...all), Math.max(...all)), most)
+    }
+    const [left, right] = side(inner.x, inner.cols, 0)
+    const [top, bottom] = side(inner.y, inner.rows, 1)
+    return { z, x: left, y: top, cols: right - left + 1, rows: bottom - top + 1 }
+  }
+  const mid = z - MID_STEP > FAR_ZOOM ? outside(near, z - MID_STEP, 0, MID_TILES) : undefined
   // The world is this much smaller at this latitude, so the reach takes more of it.
   const reach = SHADE_REACH_M / (metersPerPixel(lat, 0) * TILE)
-  const n = 2 ** z
-  const most = 2 ** FAR_ZOOM
-  const tiles = (low: number, high: number): Range => [
-    Math.max(0, Math.floor((low - reach) * most)),
-    Math.min(most - 1, Math.floor((high + reach) * most)),
-  ]
-  const seen = outline.map(([a, b]) => world(a, b))
-  const extent = (axis: 0 | 1) => seen.map((point) => point[axis])
-  const side = (first: number, last: number, axis: 0 | 1) => {
-    const need = tiles(first / n, (last + 1) / n)
-    const all = extent(axis)
-    return all.length === 0
-      ? need
-      : widen(need, tiles(Math.min(...all), Math.max(...all)), FAR_TILES)
-  }
-  const [fx0, fx1] = side(x0, x1, 0)
-  const [fy0, fy1] = side(y0, y1, 1)
-  return { near, far: { z: FAR_ZOOM, x: fx0, y: fy0, cols: fx1 - fx0 + 1, rows: fy1 - fy0 + 1 } }
+  return { near, mid, far: outside(mid ?? near, FAR_ZOOM, reach, FAR_TILES) }
 }
 
 export function tilesOf({ z, x, y, cols, rows }: Block): TileId[] {

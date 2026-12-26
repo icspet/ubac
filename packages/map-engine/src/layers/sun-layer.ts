@@ -1,7 +1,7 @@
 /**
- * Sun and shade on the map (spec 016): two pictures over the relief, a fine one under the middle
- * of the view and a coarse one around it, made in a worker. What neither covers is marked as not
- * known. Loaded when the view is picked and removed when it is left.
+ * Sun and shade on the map (spec 016): pictures over the relief, a fine one under the middle of the
+ * view and coarser ones around it, made in a worker. What none covers is marked as not known.
+ * Loaded when the view is picked and removed when it is left.
  */
 import type { GeoJSONSource, ImageSource, Map as MapLibreMap } from 'maplibre-gl'
 import { viewFootprint } from '../aerial/area'
@@ -12,6 +12,10 @@ import {
   type Block,
   cellAt,
   cornersOf,
+  listed,
+  PICTURES,
+  type Picture,
+  type Pictures,
   SUN_MIN_ZOOM,
   type SunView,
   sameBlock,
@@ -24,6 +28,7 @@ import { SHADE, SUN } from '../sun/shade'
 import type {
   GroundBlock,
   GroundTile,
+  Shade,
   SunAnswer,
   SunJob,
   SunReply,
@@ -55,9 +60,12 @@ export interface SunLayerOptions {
   createWorker?: () => JobPort<SunRequest, SunReply>
 }
 
-export const SUN_LAYERS = { near: 'ubac-sun-near', far: 'ubac-sun-far', beyond: 'ubac-sun-beyond' }
-const PICTURES = ['far', 'near'] as const
-type Picture = (typeof PICTURES)[number]
+export const SUN_LAYERS = {
+  near: 'ubac-sun-near',
+  mid: 'ubac-sun-mid',
+  far: 'ubac-sun-far',
+  beyond: 'ubac-sun-beyond',
+}
 /** All that the map can show. */
 const EUROPE: Ring = [
   [-40, 25],
@@ -85,10 +93,20 @@ const createSunWorker = () =>
   }) as unknown as JobPort<SunRequest, SunReply>
 
 interface Ground {
-  near: GroundBlock
-  far: GroundBlock
+  ground: Pictures<GroundBlock>
   missing: boolean
 }
+
+/** The same for each picture there is. */
+const each = <T, R>(all: Pictures<T>, make: (one: T) => R) =>
+  Object.fromEntries(listed(all).map(([name, one]) => [name, make(one)])) as unknown as Pictures<R>
+
+const sameBlocks = (a: Pictures<Block> | undefined, b: Pictures<Block>) =>
+  a !== undefined &&
+  PICTURES.every((name) => {
+    const [one, other] = [a[name], b[name]]
+    return one === other || (other !== undefined && sameBlock(one, other))
+  })
 
 export function createSunLayer(map: MapLibreMap, options: SunLayerOptions) {
   const { getRelief, onState } = options
@@ -99,18 +117,11 @@ export function createSunLayer(map: MapLibreMap, options: SunLayerOptions) {
   const life = new AbortController()
   let at = options.at
   /** The blocks asked for last, the terrain read and not sent yet, and what the worker holds. */
-  let asked: { near: Block; far: Block } | undefined
+  let asked: Pictures<Block> | undefined
   let read: Ground | undefined
-  let held: (Omit<Ground, 'near' | 'far'> & { near: Block; far: Block }) | undefined
+  let held: { blocks: Pictures<Block>; missing: boolean } | undefined
   let reading: AbortController | undefined
-  let shown:
-    | {
-        near: Block
-        far: Block
-        cells: Record<Picture, Uint8Array>
-        images: Record<Picture, ImageBitmap>
-      }
-    | undefined
+  let shown: { blocks: Pictures<Block>; shades: Pictures<Shade> } | undefined
   /** What the map holds, which it keeps to draw again: closed once another takes its place. */
   const placed: Partial<Record<Picture, ImageBitmap>> = {}
   let pictures = 0
@@ -135,7 +146,7 @@ export function createSunLayer(map: MapLibreMap, options: SunLayerOptions) {
             ? 'loading'
             : 'shown',
       missing: shown !== undefined && held?.missing === true,
-      incomplete: shown !== undefined && (held?.missing === true || !coversView(shown.far)),
+      incomplete: shown !== undefined && (held?.missing === true || !coversView(shown.blocks.far)),
       pictures: isFar() ? -1 : pictures,
       down,
     })
@@ -154,31 +165,32 @@ export function createSunLayer(map: MapLibreMap, options: SunLayerOptions) {
   /** Gives the map the last picture. It uploads it once, and drapes it again over the 3D relief. */
   const place = (name: Picture) => {
     if (!shown || !added || !map.style) return
-    const image = shown.images[name]
+    const block = shown.blocks[name]
+    const image = shown.shades[name]?.image
     const old = placed[name]
     if (old === image) return
-    if (!map.getSource(SUN_LAYERS[name])) addPicture(name, shown[name])
-    const source = map.getSource(SUN_LAYERS[name]) as ImageSource
-    source.updateImage({ image, coordinates: cornersOf(shown[name]) })
-    placed[name] = image
+    if (block && image) {
+      if (!map.getSource(SUN_LAYERS[name])) addPicture(name, block)
+      const source = map.getSource(SUN_LAYERS[name]) as ImageSource
+      source.updateImage({ image, coordinates: cornersOf(block) })
+    } else removeLayer(SUN_LAYERS[name])
+    if (image) placed[name] = image
+    else delete placed[name]
     old?.close()
   }
 
   const setBeyond = () =>
-    (map.getSource(SUN_LAYERS.beyond) as GeoJSONSource).setData(beyond(shown?.far))
+    (map.getSource(SUN_LAYERS.beyond) as GeoJSONSource).setData(beyond(shown?.blocks.far))
 
-  const show = ({ near, far }: SunAnswer, blocks: { near: Block; far: Block }) => {
+  const show = (shades: SunAnswer, blocks: Pictures<Block>) => {
     const old = shown
-    const moved = !old || !sameBlock(old.near, blocks.near) || !sameBlock(old.far, blocks.far)
-    shown = {
-      ...blocks,
-      cells: { near: near.cells, far: far.cells },
-      images: { near: near.image, far: far.image },
-    }
+    const moved = !sameBlocks(old?.blocks, blocks)
+    shown = { blocks, shades }
     pictures++
     // A picture that a newer one overtakes before it is on the map.
-    for (const name of PICTURES)
-      if (old && old.images[name] !== placed[name]) old.images[name].close()
+    if (old) {
+      for (const [name, { image }] of listed(old.shades)) if (image !== placed[name]) image.close()
+    }
     if (!added || !map.style) return
     if (moved) {
       setBeyond()
@@ -187,13 +199,16 @@ export function createSunLayer(map: MapLibreMap, options: SunLayerOptions) {
     }
     // An upload holds the page for as long as its picture is big: one in each frame.
     place('near')
-    map.once('render', () => place('far'))
+    map.once('render', () => {
+      place('mid')
+      map.once('render', () => place('far'))
+    })
   }
 
   /** With no answer for the hour asked, the last one would show sun where there may be none. */
   const clear = () => {
     if (!shown) return
-    const { images } = shown
+    const { shades } = shown
     shown = undefined
     pictures++
     if (added && map.style) {
@@ -202,8 +217,9 @@ export function createSunLayer(map: MapLibreMap, options: SunLayerOptions) {
       lightRelief()
     }
     for (const name of PICTURES) {
-      images[name].close()
-      if (placed[name] !== images[name]) placed[name]?.close()
+      const image = shades[name]?.image
+      image?.close()
+      if (placed[name] !== image) placed[name]?.close()
       delete placed[name]
     }
   }
@@ -236,23 +252,23 @@ export function createSunLayer(map: MapLibreMap, options: SunLayerOptions) {
     try {
       while (stale) {
         stale = false
-        const ground = read
+        const given = read
         read = undefined
-        const blocks = ground ? { near: ground.near.block, far: ground.far.block } : held
+        const blocks = given ? each(given.ground, ({ block }) => block) : held?.blocks
         if (!blocks) return
         const { lng, lat } = map.getCenter()
         const { altitude, azimuth } = sunPosition(at, lng, lat)
         const answer = await run(
-          { sun: { altitude, azimuth }, ...(ground && { ground }) },
+          { sun: { altitude, azimuth }, ...(given && { ground: given.ground }) },
           life.signal,
-          ground
-            ? [...ground.near.tiles, ...ground.far.tiles].flatMap((tile) => tile?.data ?? [])
+          given
+            ? listed(given.ground).flatMap(([, { tiles }]) => tiles.flatMap((t) => t?.data ?? []))
             : [],
         )
-        if (ground) held = { ...blocks, missing: ground.missing }
+        if (given) held = { blocks, missing: given.missing }
         down = altitude <= 0
         failed = false
-        show(answer, { near: blocks.near, far: blocks.far })
+        show(answer, blocks)
         if (added && map.style) lightRelief(down ? undefined : azimuth)
         // While the hour is dragged, each picture is told of and not only the last.
         if (stale) tell()
@@ -302,23 +318,22 @@ export function createSunLayer(map: MapLibreMap, options: SunLayerOptions) {
     const { lng, lat } = map.getCenter()
     seen = outline()
     const blocks = sunBlocks({ lng, lat, zoom: map.getZoom(), width, height, outline: seen })
-    if (asked && sameBlock(asked.near, blocks.near) && sameBlock(asked.far, blocks.far)) {
-      return tell()
-    }
+    if (sameBlocks(asked, blocks)) return tell()
     asked = blocks
     reading?.abort()
     const abort = new AbortController()
     reading = abort
     tell()
     try {
-      const [near, far] = await Promise.all([
-        readBlock(blocks.near, abort.signal),
-        readBlock(blocks.far, abort.signal),
-      ])
+      const made = await Promise.all(
+        listed(blocks).map(
+          async ([name, block]) => [name, await readBlock(block, abort.signal)] as const,
+        ),
+      )
       if (abort.signal.aborted) return
       reading = undefined
-      const missing = near.missing || far.missing
-      read = { near, far, missing }
+      const ground = Object.fromEntries(made) as unknown as Pictures<GroundBlock>
+      read = { ground, missing: made.some(([, { missing }]) => missing) }
       recompute()
     } catch (error) {
       if (!abort.signal.aborted) throw error
@@ -350,7 +365,7 @@ export function createSunLayer(map: MapLibreMap, options: SunLayerOptions) {
 
   const add = () => {
     added = true
-    map.addSource(SUN_LAYERS.beyond, { type: 'geojson', data: beyond(shown?.far) })
+    map.addSource(SUN_LAYERS.beyond, { type: 'geojson', data: beyond(shown?.blocks.far) })
     map.addLayer(
       {
         id: SUN_LAYERS.beyond,
@@ -390,10 +405,10 @@ export function createSunLayer(map: MapLibreMap, options: SunLayerOptions) {
      */
     lightAt(lng: number, lat: number): Light | undefined {
       if (!shown || isFar()) return undefined
-      for (const name of ['near', 'far'] as const) {
-        const cell = cellAt(shown[name], lng, lat)
+      for (const [name, block] of listed(shown.blocks)) {
+        const cell = cellAt(block, lng, lat)
         if (cell === undefined) continue
-        const value = shown.cells[name][cell]
+        const value = shown.shades[name]?.cells[cell]
         return value === SUN ? 'sun' : value === SHADE ? 'shade' : 'unknown'
       }
       return 'unknown'

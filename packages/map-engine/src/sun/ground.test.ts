@@ -22,14 +22,17 @@ describe('the terrain read for the sun', () => {
     ['phone', 15, PHONE],
     ['desk', 10, DESK],
     ['desk', 12.5, DESK],
+    ['desk', 13.6, DESK],
+    ['desk', 15.5, DESK],
   ] as const)(
     'covers the middle of the view and 20 km around it (%s, zoom %d)',
     (_, zoom, screen) => {
-      const { near, far } = sunBlocks(view(zoom, screen))
+      const { near, mid = near, far } = sunBlocks(view(zoom, screen))
       expect(cellAt(near, ANETO.lng, ANETO.lat)).toBeDefined()
       expect(near.cols * near.rows).toBeLessThanOrEqual(16)
       expect(far.cols * far.rows).toBeLessThanOrEqual(16)
-      const [[west, north], , [east, south]] = cornersOf(near)
+      expect(mid.cols * mid.rows).toBeLessThanOrEqual(16)
+      const [[west, north], , [east, south]] = cornersOf(mid)
       const [[w, n], , [e, s]] = cornersOf(far)
       const across = METRES_PER_DEGREE * Math.cos((north * Math.PI) / 180)
       expect((west - w) * across).toBeGreaterThan(SHADE_REACH_M * 0.99)
@@ -58,6 +61,36 @@ describe('the terrain read for the sun', () => {
     ).far
     expect(endless.cols).toBeLessThanOrEqual(3)
     expect(endless.rows).toBeLessThanOrEqual(3)
+  })
+
+  it('reads finer terrain the closer it looks, with a middle block around it', () => {
+    const at = (zoom: number) => {
+      const { near, mid } = sunBlocks(view(zoom, DESK))
+      return [near.z, mid?.z]
+    }
+    expect([10, 11, 12, 13, 14, 15, 17].map(at)).toEqual([
+      [10, undefined],
+      [11, undefined],
+      [12, 10],
+      [13, 11],
+      [14, 12],
+      [15, 13],
+      [15, 13],
+    ])
+    // Behind the near one, towards the ground a tilted view looks at.
+    const behind: SunView['outline'] = [
+      [0.6, 42.75],
+      [0.72, 42.75],
+      [0.66, 42.62],
+    ]
+    const { near, mid } = sunBlocks(view(14, DESK, behind))
+    if (!mid) throw new Error('no middle block')
+    expect(cellAt(near, 0.66, 42.72)).toBeUndefined()
+    expect(cellAt(mid, 0.66, 42.72)).toBeDefined()
+    for (const [lng, lat] of cornersOf(near)) {
+      const inside = [lng + (0.6567 - lng) * 0.001, lat + (42.6311 - lat) * 0.001] as const
+      expect(cellAt(mid, ...inside)).toBeDefined()
+    }
   })
 
   it('lists its tiles by rows, and knows the size of a cell', () => {
