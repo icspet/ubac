@@ -313,9 +313,10 @@
 
 /* Two native sliders one over the other, of which only the handles take the pointer. A handle is
    20 px to the eye and 32 to the finger, so the sliders reach 6 px past the line at each side: the
-   handles stand under the two ends of the charts. */
+   handles stand under the two ends of the charts. Cut there, or the panel would scroll sideways. */
 .trim__line {
   position: relative;
+  overflow-x: clip;
   height: var(--ubac-touch);
 }
 
