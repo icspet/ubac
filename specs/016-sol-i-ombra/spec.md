@@ -49,7 +49,7 @@ Tria «Sun», mou l'hora i veu avançar l'ombra per la vall.
 - **FR-003**: L'ombra MUST pintar-se en blau fosc. Els colors càlids són per al pendent i les allaus (constitució II).
 - **FR-004**: L'ombra MUST poder-se distingir sense dependre només del color: el valor del punt tocat diu «Sun» o «Shade».
 - **FR-005**: Una zona sense prou dades MUST NOT semblar assolellada.
-- **FR-006**: Cap text MUST parlar de l'estat de la neu ni suggerir que una pala és segura o millor a una hora. La llegenda diu: «Sun and shade from the terrain, an estimate. Clouds and trees are not counted. It does not describe the snow.»
+- **FR-006**: Cap text MUST parlar de l'estat de la neu ni suggerir que una pala és segura o millor a una hora. La llegenda diu: «Sun and shade from the terrain, an estimate. Clouds and trees are not counted.» L'Alex va treure el 2026-12-26 la frase sobre la neu i, de la «i», els 20 km i la font. La font del relleu (Mapterhorn) MUST continuar al crèdit del mapa.
 - **FR-007**: El dia i l'hora MUST poder-se canviar amb el teclat i amb controls de 48 px.
 
 ## Success Criteria _(mandatory)_

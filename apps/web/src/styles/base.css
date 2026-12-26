@@ -167,6 +167,14 @@ body {
   height: 100dvh;
   overflow: hidden;
   color-scheme: dark;
+  /* An app, not a page: a click on a word leaves no caret or selection behind. */
+  cursor: default;
+  user-select: none;
+}
+
+/* What is worth copying, and what is typed in: Safari would not let a field be. */
+.app :is(input, .readout__coordinates, .region-card p) {
+  user-select: text;
 }
 
 .visually-hidden {

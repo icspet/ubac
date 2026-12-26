@@ -18,12 +18,13 @@
   color: var(--ubac-grafit-300);
 }
 
-/* From the panel it is in (`.legend`), as wide as it. */
+/* Over the panel it is in (`.legend`), as wide as it and from its foot: above it, a low window had
+   no room and the calendar went under the top row. */
 .day-picker__panel {
   --from: bottom left;
   position: absolute;
   z-index: 2;
-  bottom: calc(100% + 8px);
+  bottom: 0;
   left: 0;
   right: 0;
   padding: 8px;
@@ -127,18 +128,10 @@
   outline-offset: var(--ubac-focus-offset);
 }
 
-/* On a phone the legend is low already: the calendar lies over it and leaves the map in sight. */
-@media (--phone) and (--tall) {
-  .day-picker__panel {
-    bottom: 0;
-  }
-}
-
-/* Too low to open upward: beside the legend. */
+/* Beside the legend, which a low screen has room for. */
 @media (--low) {
   .day-picker__panel {
     --day-height: 30px;
-    bottom: 0;
     left: calc(100% + 8px);
     right: auto;
     width: 268px;
