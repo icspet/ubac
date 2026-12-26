@@ -1,4 +1,5 @@
 import { writePmtiles } from '../../../packages/slope-build/src/pmtiles-writer'
+import { noisyCanvas } from './canvas-noise'
 import { pickView, VIEWS, viewList, viewPicker } from './map-views'
 import { mockMapterhorn, serveRanges } from './mapterhorn-mock'
 import { at, mockSlopedDem } from './sloped-dem'
@@ -203,4 +204,18 @@ test('takes its colour from the view, and says nothing of zoom close up', async 
   await expect.poll(colour).not.toBe(light)
   await pickView(page, 'Relief')
   await expect.poll(colour).toBe(light)
+})
+
+test('says that lines are missing where their elevation cannot be read', async ({ page }) => {
+  await noisyCanvas(page, { noFrames: true })
+  await mockSlopedDem(page)
+  const [lng, lat] = at(256)
+  await open(page, `#14.5/${lat}/${lng}`)
+  await viewPicker(page).click()
+  const before = await contours(page).boundingBox()
+  await contours(page).click()
+  await expect(contours(page)).toContainText('Some are missing')
+  expect(await contours(page).boundingBox()).toEqual(before)
+  await contours(page).click()
+  await expect(contours(page)).not.toContainText('Some are missing')
 })
