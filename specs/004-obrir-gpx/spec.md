@@ -92,6 +92,13 @@ L'esquiador no vol que es vegi on aparca. Retalla els primers 300 m de la línia
 - **FR-011**: La línia es dibuixa com una corba suau que passa per tots els punts del fitxer i no s'allunya més de 3 m de les rectes entre ells (`GPX_MAX_DEVIATION`), ni més d'un 15 % de cada tram. Només canvia el dibuix: la distància, el desnivell, el pendent i el gràfic surten dels punts del fitxer. Els trams separats no s'uneixen.
 - **FR-012**: El retall és una sola línia amb dos tiradors, l'inici i el final (decidit per l'Alex el 2026-12-26). MUST deixar sempre almenys 50 m de línia, i el panell MUST NOT canviar de mida mentre s'arrossega el control.
 - **FR-013** (#134): El panell d'una línia, oberta o dibuixada i acabada, MUST deixar-la exportar com a GPX 1.1, feta al navegador i sense enviar res enlloc. El fitxer porta exactament el que descriuen els números: amb el retall aplicat, una pista i un segment per cada tram. D'un fitxer obert amb altituds s'escriuen els seus punts i les seves altituds, no la corba del dibuix. D'una línia dibuixada, o d'un fitxer sense cap altitud, s'escriuen els punts de la línia mesurada (la corba, si és dibuixada) i d'intermedis fins que no n'hi ha dos a més de 5 m, amb l'altitud del relleu on se sap i sense on no. Excepció: en una línia de més de 200 km el pas s'allarga fins a la longitud entre 40.000 (`MAX_SAMPLES`), com al perfil. Un fitxer amb altituds s'exporta de seguida, sense esperar el relleu. Si el relleu no es pot llegir, la línia s'exporta sense altituds i el panell ho diu. No s'escriu cap altitud que no sigui de terreny (fora de -500 a 9000 m), i les longituds van de -180 a 180. El creador és «Ubac»; MUST NOT portar hores, pulsacions, dispositiu, autor ni data. Una línia dibuixada hi porta com a descripció la mateixa frase del panell: «A sketch, not checked on the ground.» El nom del fitxer surt del nom de la línia, net per a Windows, iOS i Android, i és `ubac-line.gpx` quan no en té.
+- **FR-014** (#304): Amb els gràfics oberts, el panell MUST resumir el terreny que hi ha sota la línia: metres sobre 30° o més i sobre 35° o més, el pendent més dret i on és, l'orientació principal, i quina part de la línia té dades. Tot MUST ser de la línia retallada i de les mateixes dades que el gràfic.
+  - Un tram entre dos punts llegits compta pel més dret dels dos, i els metres s'arrodoneixen cap amunt.
+  - L'orientació principal és la que té més metres de línia sobre terreny de més de 5°. El percentatge MUST ser de tota la línia, arrodonit cap avall, i no només del que s'ha pogut llegir.
+  - Mentre es recalcula, cap xifra de la línia anterior MUST quedar a la vista.
+  - Si falten dades d'una part, els metres i el pendent MUST dur «≥» o dir que en falten, i mai llegir-se com a terreny planer.
+  - Tocar el pendent més dret en marca el lloc al gràfic i al mapa.
+  - El resum MUST NOT puntuar la línia, qualificar-la ni comparar-la amb una altra (FR-004).
 
 ### Key Entities
 
@@ -124,7 +131,7 @@ L'esquiador no vol que es vegi on aparca. Retalla els primers 300 m de la línia
 1. **Desar**: la línia no es desa. En tancar la pestanya s'ha de tornar a obrir el fitxer.
 2. **Quantes**: una. Obrir-ne una altra la substitueix. Diverses alhora es valoren amb «Amb el grup» (#166).
 3. **Altitud**: mana la del fitxer. La del relleu només s'usa quan el fitxer no en porta.
-4. **Pendent màxim de la línia**: no es mostra. El pendent es llegeix a la capa i en tocar un punt.
+4. **Pendent màxim de la línia**: no es mostra. El pendent es llegeix a la capa i en tocar un punt. **Canviada per l'Alex el 2026-12-26** (#304): ara surt al resum del terreny (FR-014).
 5. **Velocitat i temps**: no es mostren. Es torna a mirar amb el vídeo (#162).
 6. **Retallar**: entra ara, a mà. Quan es pugui compartir, el retall vindrà posat per defecte.
 7. **GPX reals**: l'Alex en passarà dos o tres per a SC-003. Es queden al seu ordinador, i els tests fan servir fitxers inventats.

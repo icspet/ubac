@@ -76,6 +76,29 @@
   border: 1px solid var(--ubac-grafit-700);
 }
 
+.terrain-figures {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.terrain-figures .profile__figures {
+  grid-template-columns: repeat(2, minmax(0, auto));
+}
+
+/* A figure that is words takes two lines on a narrow phone. */
+.terrain-figures dd {
+  white-space: normal;
+}
+
+/* As tall as the button in its place: the trim under it does not move. */
+.terrain-figures__none {
+  display: flex;
+  align-items: center;
+  min-height: var(--ubac-touch);
+}
+
 .profile__button:disabled {
   opacity: var(--ubac-disabled-opacity);
   cursor: default;

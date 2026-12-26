@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ProfileColumn } from '../track/profile'
-import { dropAlong, steepestColumn } from './figures'
+import { steepestColumn } from '../track/terrain'
+import { dropAlong } from './figures'
 
 /** Columns of 10 m with these slopes. */
 const columns = (...slopes: (number | null)[]): ProfileColumn[] =>
