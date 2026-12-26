@@ -23,7 +23,7 @@ export function SteepKey({ stale, coarse, info }: Props) {
   return (
     <div className="steep-key" data-stale={stale}>
       <p className="profile__text">
-        Line: estimated slope. <span>{SLOPE_NOTE}</span>{' '}
+        Colours: estimated slope. <span>{SLOPE_NOTE}</span>{' '}
         <a href={BULLETINS_URL} target="_blank" rel="noopener">
           Avalanche bulletins
         </a>

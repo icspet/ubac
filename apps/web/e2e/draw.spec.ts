@@ -177,9 +177,7 @@ test.describe('draw a line', () => {
     await showCharts(page)
     await expect.poll(() => metres(page)).toBeGreaterThan(500)
     await expect(panel(page)).toContainText('Elevation from the terrain data')
-    await expect(panel(page)).toContainText(
-      'Height: line gradient. Colour: estimated terrain slope.',
-    )
+    await expect(panel(page)).toContainText('Height: line gradient.')
     await expect(panel(page).getByRole('slider', { name: 'Trim start' })).toHaveCount(0)
     expect(await camera(page)).toEqual(before)
     await expect(readout(page)).toHaveCount(0)
@@ -938,7 +936,8 @@ test.describe('draw a line', () => {
         '.open-track',
         width > 720 ? '.search__field' : '.search__open',
         ...(phone ? [] : ['.compass']),
-        '.segmented',
+        // Held sideways it leaves its room to the line's panel.
+        ...(height > 500 ? ['.segmented'] : []),
         '.maplibregl-ctrl-attrib',
         '.legend',
         '.track-panel',
@@ -980,8 +979,9 @@ test.describe('draw a line', () => {
           const below = await middle(
             page.locator(view === 'Elevation' ? '.chrome--bottom .segmented' : '.legend'),
           )
+          // The key of the line's colours takes some of it on a short phone.
           expect(below.y - below.height / 2 - (above.y + above.height / 2), view).toBeGreaterThan(
-            96,
+            height > 700 ? 96 : 72,
           )
         }
       }

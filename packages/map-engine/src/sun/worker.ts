@@ -3,13 +3,21 @@ import type { DecodedImage } from '../slope/core'
 import { type OverscaleWindow, overscaleTerrarium } from '../slope/overscale'
 import { decodeTerrariumTile } from '../slope/terrarium'
 import { type Cancel, type JobPort, type JobReply, serveJobs } from '../worker-jobs'
-import { type Block, cellOf, tilesOf } from './ground'
+import {
+  type Block,
+  cellOf,
+  listed,
+  NEAR_MAX_ZOOM,
+  type Picture,
+  type Pictures,
+  tilesOf,
+} from './ground'
 import { holeOf, paintShade } from './paint'
-import { type HeightGrid, type Sun, shadeWithin } from './shade'
+import { type PlacedGrid, type Sun, shadeNested } from './shade'
 
 export const TILE = 512
 /** Tiles kept decoded, a megabyte each: a small move reads most of them again. */
-const KEPT_TILES = 32
+const KEPT_TILES = 36
 
 export interface GroundTile {
   data: ArrayBuffer
@@ -25,7 +33,7 @@ export interface GroundBlock {
 
 export interface SunJob {
   /** Left out while it is the same as in the last job. */
-  ground?: { near: GroundBlock; far: GroundBlock } | undefined
+  ground?: Pictures<GroundBlock> | undefined
   sun: Sun
 }
 
@@ -35,10 +43,7 @@ export interface Shade {
   image: ImageBitmap
 }
 
-export interface SunAnswer {
-  near: Shade
-  far: Shade
-}
+export type SunAnswer = Pictures<Shade>
 
 export type SunRequest = (SunJob & { id: number }) | Cancel
 export type SunReply = JobReply<SunAnswer>
@@ -50,7 +55,7 @@ export interface SunWorkerDeps {
 
 export function serveSun(port: JobPort<SunReply, SunRequest>, deps: SunWorkerDeps): void {
   const kept = new Map<string, Float32Array>()
-  let ground: { near: HeightGrid; far: HeightGrid; blocks: { near: Block; far: Block } } | undefined
+  let ground: { name: Picture; block: Block; grid: PlacedGrid }[] | undefined
 
   const heightsOf = async (key: string, { data, window }: GroundTile) => {
     const held = kept.get(key)
@@ -72,7 +77,7 @@ export function serveSun(port: JobPort<SunReply, SunRequest>, deps: SunWorkerDep
     return heights
   }
 
-  const gridOf = async ({ block, tiles }: GroundBlock): Promise<HeightGrid> => {
+  const gridOf = async ({ block, tiles }: GroundBlock): Promise<PlacedGrid> => {
     const width = block.cols * TILE
     const height = block.rows * TILE
     const heights = new Float32Array(width * height).fill(Number.NaN)
@@ -90,40 +95,42 @@ export function serveSun(port: JobPort<SunReply, SunRequest>, deps: SunWorkerDep
         }
       }),
     )
-    return { heights, width, height, cellM: cellOf(block) }
+    // Placed in cells of the finest zoom there is, which are whole numbers for every block.
+    const scale = 2 ** (NEAR_MAX_ZOOM - block.z)
+    const [x, y] = [block.x * TILE * scale, block.y * TILE * scale]
+    return { heights, width, height, cellM: cellOf(block), x, y, scale }
   }
 
   serveJobs<SunJob, SunAnswer>(
     port,
     async (job) => {
       if (job.ground) {
-        const { near, far } = job.ground
-        const [nearGrid, farGrid] = [await gridOf(near), await gridOf(far)]
-        ground = { near: nearGrid, far: farGrid, blocks: { near: near.block, far: far.block } }
+        const next = []
+        for (const [name, given] of listed(job.ground)) {
+          next.push({ name, block: given.block, grid: await gridOf(given) })
+        }
+        ground = next
       }
       if (!ground) throw new Error('No terrain was given')
-      const { near, far, blocks } = ground
-      const ratio = 2 ** (blocks.near.z - blocks.far.z)
-      const shade = shadeWithin(
-        near,
-        {
-          ...far,
-          ratio,
-          x: (blocks.near.x - blocks.far.x * ratio) * TILE,
-          y: (blocks.near.y - blocks.far.y * ratio) * TILE,
-        },
+      const shades = shadeNested(
+        ground.map(({ grid }) => grid),
         job.sun,
       )
-      const hole = holeOf(blocks.near, blocks.far, TILE)
-      const [nearImage, farImage] = await Promise.all([
-        deps.toImage(paintShade(shade.near, near.width), near.width, near.height),
-        deps.toImage(paintShade(shade.far, far.width, hole), far.width, far.height),
-      ])
-      return {
-        near: { cells: shade.near, image: nearImage },
-        far: { cells: shade.far, image: farImage },
-      }
+      const made = await Promise.all(
+        ground.map(async ({ name, block, grid }, i) => {
+          const cells = shades[i] as Uint8Array
+          const finer = ground?.[i - 1]?.block
+          const hole = finer && holeOf(finer, block, TILE)
+          const image = await deps.toImage(
+            paintShade(cells, grid.width, hole),
+            grid.width,
+            grid.height,
+          )
+          return [name, { cells, image }] as const
+        }),
+      )
+      return Object.fromEntries(made) as unknown as SunAnswer
     },
-    ({ near, far }) => [near.cells.buffer, near.image, far.cells.buffer, far.image],
+    (answer) => listed(answer).flatMap(([, { cells, image }]) => [cells.buffer, image]),
   )
 }

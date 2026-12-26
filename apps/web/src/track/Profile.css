@@ -7,16 +7,6 @@
   column-gap: 8px;
 }
 
-@media (--low) {
-  .chart__plot--elevation {
-    height: 32px;
-  }
-
-  .chart__plot--slope {
-    height: 44px;
-  }
-}
-
 /* Figures, charts and trim of the open line. */
 .profile__figures {
   display: grid;
@@ -299,6 +289,27 @@
 
 .chart__plot--slope {
   height: 80px;
+}
+
+/* Both charts and their axis in sight under the key of the line's colours. */
+@media (--phone-upright) {
+  .chart__plot--elevation {
+    height: 44px;
+  }
+
+  .chart__plot--slope {
+    height: 50px;
+  }
+}
+
+@media (--low) {
+  .chart__plot--elevation {
+    height: 32px;
+  }
+
+  .chart__plot--slope {
+    height: 44px;
+  }
 }
 
 .chart__line {

@@ -103,11 +103,14 @@ export function TrackPanel(props: Props) {
   const stale = profile.stale || moving
   // Of the line as it is now, or none: marks of the line before would leave out a steep stretch.
   const columns = profile.profile?.columns ?? NO_COLUMNS
+  // The key is there before the terrain is read: the line is framed clear of the panel as it is then.
+  const reading = profile.profile === null && !profile.broken
+  const keyed = !plain && (profile.profile === null || columns.length > 0)
   // A line that could not be read has no columns, and is marked as no data from end to end.
-  const keyed = !plain && (profile.broken || columns.length > 0)
+  const marked = keyed && !stale && !reading
   const marks = useMemo(
-    () => (stale || !keyed ? undefined : steepMarks(shape, lines, columns)),
-    [stale, keyed, columns, shape, lines],
+    () => (marked ? steepMarks(shape, lines, columns) : undefined),
+    [marked, columns, shape, lines],
   )
   // A file's line has been drawn, and what changes from here on is drawn over it.
   const [drawnOnce, setDrawnOnce] = useState(false)
@@ -267,13 +270,14 @@ export function TrackPanel(props: Props) {
     }),
     [lines, track.dashes, sketched, pathsNote],
   )
-  const info = profile.profile && columns.length > 0 && (
+  const info = (
     <Info label="Chart details">
       <p className="profile__text">
         Terrain slope estimated from Mapterhorn elevation data.{' '}
-        {profile.profile.elevationSource === 'file'
-          ? 'Line gradient from the file’s elevations.'
-          : 'Line gradient from the same data.'}
+        {profile.profile &&
+          (profile.profile.elevationSource === 'file'
+            ? 'Line gradient from the file’s elevations.'
+            : 'Line gradient from the same data.')}
       </p>
       <p className="profile__text">{STEEP_FACES_NOTE}</p>
     </Info>
@@ -370,7 +374,7 @@ export function TrackPanel(props: Props) {
                     Copy link
                   </button>
                 )}
-                {open && !keyed && info}
+                {open && !keyed && columns.length > 0 && info}
               </div>
             )}
           </>
@@ -391,7 +395,7 @@ export function TrackPanel(props: Props) {
           </div>
         )}
       </div>
-      {measured && keyed && <SteepKey stale={stale} coarse={profile.coarse} info={info} />}
+      {measured && keyed && <SteepKey stale={!marked} coarse={profile.coarse} info={info} />}
       {drawn?.tools}
       {/* Always shown while a line is open, outside what scrolls (constitution I). */}
       <p className="track-panel__note">
