@@ -13,8 +13,10 @@ export const SUN_MIN_ZOOM = 10
 export const FAR_ZOOM = 9
 /** The finest terrain there is, in most places. */
 export const NEAR_MAX_ZOOM = 15
-/** The middle block is this much coarser than the near one, which is then well inside it. */
+/** The middle block is this much coarser than the near one. */
 const MID_STEP = 2
+/** Of a middle tile, kept round the near block: the shadows of a ridge just outside are fine too. */
+const MID_MARGIN = 1 / 4
 /** Tiles on a side of each block, at most. The far one may need more for its margin. */
 const NEAR_TILES = 4
 const MID_TILES = 3
@@ -111,7 +113,8 @@ export function sunBlocks(view: SunView): Pictures<Block> {
     const [top, bottom] = side(inner.y, inner.rows, 1)
     return { z, x: left, y: top, cols: right - left + 1, rows: bottom - top + 1 }
   }
-  const mid = z - MID_STEP > FAR_ZOOM ? outside(near, z - MID_STEP, 0, MID_TILES) : undefined
+  const midZ = z - MID_STEP
+  const mid = midZ > FAR_ZOOM ? outside(near, midZ, MID_MARGIN / 2 ** midZ, MID_TILES) : undefined
   // The world is this much smaller at this latitude, so the reach takes more of it.
   const reach = SHADE_REACH_M / (metersPerPixel(lat, 0) * TILE)
   return { near, mid, far: outside(mid ?? near, FAR_ZOOM, reach, FAR_TILES) }

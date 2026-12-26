@@ -63,6 +63,22 @@ describe('the terrain read for the sun', () => {
     expect(endless.rows).toBeLessThanOrEqual(3)
   })
 
+  it('keeps ground of the middle block on every side of the near one', () => {
+    for (let i = 0; i < 40; i++) {
+      const { near, mid } = sunBlocks({
+        ...view(14, DESK),
+        lng: 0.6 + i * 0.013,
+        lat: 42.6 + i * 0.007,
+      })
+      if (!mid) throw new Error('no middle block')
+      const ratio = 2 ** (near.z - mid.z)
+      expect(near.x).toBeGreaterThan(mid.x * ratio)
+      expect(near.y).toBeGreaterThan(mid.y * ratio)
+      expect(near.x + near.cols).toBeLessThan((mid.x + mid.cols) * ratio)
+      expect(near.y + near.rows).toBeLessThan((mid.y + mid.rows) * ratio)
+    }
+  })
+
   it('reads finer terrain the closer it looks, with a middle block around it', () => {
     const at = (zoom: number) => {
       const { near, mid } = sunBlocks(view(zoom, DESK))

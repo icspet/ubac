@@ -164,7 +164,8 @@ export function createSunLayer(map: MapLibreMap, options: SunLayerOptions) {
 
   /** Gives the map the last picture. It uploads it once, and drapes it again over the 3D relief. */
   const place = (name: Picture) => {
-    if (!shown || !added || !map.style) return
+    // A picture that waited for its frame comes after the view was left: its source would stay.
+    if (!shown || !added || !map.style || life.signal.aborted) return
     const block = shown.blocks[name]
     const image = shown.shades[name]?.image
     const old = placed[name]
@@ -216,6 +217,10 @@ export function createSunLayer(map: MapLibreMap, options: SunLayerOptions) {
       setBeyond()
       lightRelief()
     }
+    free(shades)
+  }
+
+  const free = (shades: Pictures<Shade>) => {
     for (const name of PICTURES) {
       const image = shades[name]?.image
       image?.close()
@@ -429,6 +434,7 @@ export function createSunLayer(map: MapLibreMap, options: SunLayerOptions) {
         lightRelief()
         for (const id of Object.values(SUN_LAYERS)) removeLayer(id)
       }
+      if (shown) free(shown.shades)
       run.stop('The sun view was left')
     },
   }

@@ -185,6 +185,18 @@ describe('createSunLayer', () => {
     expect(t.state()).toMatchObject({ missing: true, incomplete: true })
   })
 
+  it('leaves nothing when it is left between two pictures of a new hour', async () => {
+    const t = setup()
+    await shown(t)
+    t.layer.setTime(MIDNIGHT)
+    await shown(t)
+    t.layer.destroy()
+    t.fire('render')
+    t.fire('render')
+    expect(t.sources.size).toBe(0)
+    expect(t.images.map(({ close }) => close.mock.calls.length)).toEqual([1, 1, 1, 1, 1, 1])
+  })
+
   it('leaves nothing on the map', async () => {
     const t = setup()
     await shown(t)
