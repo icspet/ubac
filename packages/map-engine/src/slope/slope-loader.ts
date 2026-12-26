@@ -3,7 +3,7 @@
  * slope painted from the elevation, where the archives have the ground (spec 005, FR-006, FR-013);
  * if its elevation cannot be read, the class tile over it, marked `coarse` (FR-012).
  */
-import type { TileResponse } from '../shared-tiles'
+import type { TileLoader, TileResponse } from '../shared-tiles'
 import { type ClassSource, parseClassUrl } from './class-source'
 import { neighbourTile, type TileId } from './core'
 import type { DemData } from './dem-source'
@@ -39,11 +39,7 @@ export function slopeLoader({ classes, getDemData, paint, colours, log }: SlopeL
     return paint({ tile, base, centre, around, colours }, signal)
   }
 
-  /** The tiles of z13 and finer whose last read gave their classes. */
-  const fallbacks = new Set<string>()
-  const nameOf = ({ z, x, y }: TileId) => `${z}/${x}/${y}`
-
-  const load = async (url: string, signal: AbortSignal): Promise<TileResponse> => {
+  return async (url: string, signal: AbortSignal): Promise<TileResponse> => {
     const tile = parseClassUrl(url)
     const found = await classes.getClassTile(tile, signal)
     // An empty tile, which MapLibre draws as loaded and transparent: no parent shows through.
@@ -51,15 +47,29 @@ export function slopeLoader({ classes, getDemData, paint, colours, log }: SlopeL
     const classTile = new Uint8Array(found.data)
     if (tile.z < SLOPE_BASE_ZOOM) return { data: classTile, coarse: true }
     try {
-      const painted = await paintTile(tile, signal)
-      fallbacks.delete(nameOf(tile))
-      return { data: new Uint8Array(painted) }
+      return { data: new Uint8Array(await paintTile(tile, signal)) }
     } catch (error) {
       signal.throwIfAborted()
       log(`Cannot paint the slope of ${url} from its elevation, so it shows its classes:`, error)
-      fallbacks.add(nameOf(tile))
       return { data: classTile, coarse: true, keep: false }
     }
   }
-  return { load, showsClasses: (tile: TileId) => fallbacks.has(nameOf(tile)) }
+}
+
+/**
+ * The loader as the map asks it, which remembers the tiles that got their classes. Reads made ahead
+ * go past it: the map keeps the tile it has, whatever they find.
+ */
+export function forTheMap(load: TileLoader) {
+  const classes = new Set<string>()
+  const urlOf = ({ z, x, y }: TileId) => `ubac-slope://${z}/${x}/${y}`
+  return {
+    load: async (url: string, signal: AbortSignal): Promise<TileResponse> => {
+      const tile = await load(url, signal)
+      if (tile.coarse) classes.add(url)
+      else classes.delete(url)
+      return tile
+    },
+    showsClasses: (tile: TileId) => classes.has(urlOf(tile)),
+  }
 }

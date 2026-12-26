@@ -40,12 +40,12 @@ import {
 } from './slope/paint-worker'
 import { type Risc, recolourClassTile } from './slope/palette'
 import { createPointReader, READOUT_ZOOM } from './slope/point'
-import { slopeLoader } from './slope/slope-loader'
+import { forTheMap, slopeLoader } from './slope/slope-loader'
 import { MAPTERHORN_BASE } from './sources'
 
 let registered = false
 let classSource: ClassSource | undefined
-let slopeTiles: ReturnType<typeof slopeLoader> | undefined
+let slopeTiles: ReturnType<typeof forTheMap> | undefined
 let checkCoverage: CoverageChecker | undefined
 let pmtiles: Protocol | undefined
 
@@ -132,22 +132,26 @@ export function registerProtocols(options: ProtocolOptions = {}): void {
   )
   // Precomputed class tiles, read from the slope archives.
   const source = createClassSource({ baseUrl: options.slopeBaseUrl })
-  slopeTiles = slopeLoader({
-    classes: source,
-    getDemData: (tile, signal) => demSource().getDemData(tile, signal),
-    paint: paintClient(
-      () =>
-        new Worker(new URL('./slope/paint-worker-entry.ts', import.meta.url), {
-          type: 'module',
-        }) as unknown as PaintPort<PaintRequest, PaintReply>,
-    ),
-    colours: options.slopeColours,
-    log: (message, error) => console.warn(message, error),
-  })
-  const slope = shareTiles(slopeTiles.load, SLOPE_KEPT_BYTES)
+  const slope = shareTiles(
+    slopeLoader({
+      classes: source,
+      getDemData: (tile, signal) => demSource().getDemData(tile, signal),
+      paint: paintClient(
+        () =>
+          new Worker(new URL('./slope/paint-worker-entry.ts', import.meta.url), {
+            type: 'module',
+          }) as unknown as PaintPort<PaintRequest, PaintReply>,
+      ),
+      colours: options.slopeColours,
+      log: (message, error) => console.warn(message, error),
+    }),
+    SLOPE_KEPT_BYTES,
+  )
+  const shown = forTheMap(slope)
+  slopeTiles = shown
   loaders = { slope, elevation: relief }
   addProtocol('ubac-slope', async (params, abort) => {
-    const read = await slope(params.url, abort.signal)
+    const read = await shown.load(params.url, abort.signal)
     const bytes = read.data?.buffer as ArrayBuffer
     if (!read.coarse) return { data: bytes }
     // The archives carry the `risc` colours too; this overrides them, so the tokens are the

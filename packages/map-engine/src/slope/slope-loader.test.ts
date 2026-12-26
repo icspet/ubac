@@ -3,7 +3,7 @@ import type { ClassTile } from './class-source'
 import type { TileId } from './core'
 import type { DemData } from './dem-source'
 import type { PaintJob } from './paint-worker'
-import { slopeLoader } from './slope-loader'
+import { forTheMap, slopeLoader } from './slope-loader'
 
 const signal = new AbortController().signal
 const CLASSES = new Uint8Array([1, 2, 3])
@@ -27,13 +27,13 @@ function setup(
   const paint = vi.fn(options.paint ?? (async (_: PaintJob) => PAINTED.slice().buffer))
   const log = vi.fn()
   const found: ClassTile = options.tile ?? { coverage: 'data', data: CLASSES.slice().buffer }
-  const { load, showsClasses } = slopeLoader({
+  const load = slopeLoader({
     classes: { getClassTile: async () => found },
     getDemData,
     paint,
     log,
   })
-  return { load, showsClasses, getDemData, paint, log }
+  return { load, getDemData, paint, log }
 }
 
 describe('the slope tiles', () => {
@@ -89,22 +89,26 @@ describe('the slope tiles', () => {
     expect(log).toHaveBeenCalledOnce()
   })
 
-  it('say which of them show their classes, until they are painted', async () => {
+  it('are remembered as classes from what the map got, not from a read ahead', async () => {
     let down = true
-    const { load, showsClasses } = setup({
+    const { load } = setup({
       getDemData: async (tile) => {
         if (down) throw new Error('503')
         return dem(tile)
       },
     })
-    const tile = { z: 15, x: 16441, y: 12085 }
-    expect(showsClasses(tile)).toBe(false)
-    await load('ubac-slope://15/16441/12085', signal)
-    expect(showsClasses(tile)).toBe(true)
-    expect(showsClasses({ ...tile, x: 16442 })).toBe(false)
+    const map = forTheMap(load)
+    const [url, tile] = ['ubac-slope://15/16441/12085', { z: 15, x: 16441, y: 12085 }]
+    await load(url, signal)
+    expect(map.showsClasses(tile)).toBe(false)
+    await map.load(url, signal)
+    expect(map.showsClasses(tile)).toBe(true)
+    expect(map.showsClasses({ ...tile, x: 16442 })).toBe(false)
     down = false
-    await load('ubac-slope://15/16441/12085', signal)
-    expect(showsClasses(tile)).toBe(false)
+    await load(url, signal)
+    expect(map.showsClasses(tile)).toBe(true)
+    await map.load(url, signal)
+    expect(map.showsClasses(tile)).toBe(false)
   })
 
   it('are painted without a neighbour that does not exist', async () => {
