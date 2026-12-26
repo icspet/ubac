@@ -18,6 +18,7 @@ function setup({ failure = false, pitch = 0 } = {}) {
   const images: { close: ReturnType<typeof vi.fn> }[] = []
   let zoom = 12
   let broken = false
+  let withMid = false
   const on = (name: string, handler: () => void) => {
     events.set(name, (events.get(name) ?? new Set()).add(handler))
   }
@@ -68,7 +69,9 @@ function setup({ failure = false, pitch = 0 } = {}) {
             const cells = new Uint8Array(4 * 4 * 512 * 512).fill(altitude > 0 ? SUN : SHADE)
             return { cells, image: image as unknown as ImageBitmap }
           }
-          port.onmessage?.({ data: { id: job.id, data: { near: shade(), far: shade() } } })
+          if (job.ground) withMid = job.ground.mid !== undefined
+          const mid = withMid ? { mid: shade() } : {}
+          port.onmessage?.({ data: { id: job.id, data: { near: shade(), ...mid, far: shade() } } })
         })
       },
     }
@@ -106,22 +109,38 @@ const shown = (t: ReturnType<typeof setup>) =>
   vi.waitFor(() => expect(t.state()?.status).toBe('shown'))
 
 describe('createSunLayer', () => {
-  it('gives both pictures to the map on every change of the hour, one in each frame', async () => {
+  it('gives its pictures to the map on every change of the hour, one in each frame', async () => {
     const t = setup()
     await shown(t)
     const calls = () =>
-      [SUN_LAYERS.near, SUN_LAYERS.far].map(
+      [SUN_LAYERS.near, SUN_LAYERS.mid, SUN_LAYERS.far].map(
         (id) => t.sources.get(id)?.updateImage.mock.calls.length,
       )
-    expect(calls()).toEqual([1, 1])
+    expect(calls()).toEqual([1, 1, 1])
     t.layer.setTime(MIDNIGHT)
     await shown(t)
-    expect(calls()).toEqual([2, 1])
+    expect(calls()).toEqual([2, 1, 1])
     t.fire('render')
-    expect(calls()).toEqual([2, 2])
+    expect(calls()).toEqual([2, 2, 1])
+    t.fire('render')
+    expect(calls()).toEqual([2, 2, 2])
     // The terrain went with the first job only, and the pictures replaced are freed.
     expect(t.jobs.map((job) => 'ground' in job)).toEqual([true, false])
-    expect(t.images.map(({ close }) => close.mock.calls.length)).toEqual([1, 1, 0, 0])
+    expect(t.images.map(({ close }) => close.mock.calls.length)).toEqual([1, 1, 1, 0, 0, 0])
+  })
+
+  it('takes the middle picture away when the map goes out, and puts it back', async () => {
+    const t = setup()
+    await shown(t)
+    t.zoomTo(11)
+    await vi.waitFor(() => expect(t.jobs).toHaveLength(2))
+    await shown(t)
+    expect(t.sources.has(SUN_LAYERS.mid)).toBe(false)
+    expect(t.images.map(({ close }) => close.mock.calls.length)).toEqual([1, 1, 1, 0, 0])
+    t.zoomTo(12)
+    await vi.waitFor(() => expect(t.jobs).toHaveLength(3))
+    await shown(t)
+    expect(t.sources.has(SUN_LAYERS.mid)).toBe(true)
   })
 
   it('shows and says nothing of the hour before when the worker fails', async () => {
@@ -141,7 +160,7 @@ describe('createSunLayer', () => {
     t.layer.retry()
     await shown(t)
     expect(t.light()).toBe('shade')
-    expect(t.sources.size).toBe(3)
+    expect(t.sources.size).toBe(4)
   })
 
   it('says that its answers change when the map goes far, and with the hour there', async () => {
@@ -164,6 +183,18 @@ describe('createSunLayer', () => {
     const t = setup({ failure: true })
     await shown(t)
     expect(t.state()).toMatchObject({ missing: true, incomplete: true })
+  })
+
+  it('leaves nothing when it is left between two pictures of a new hour', async () => {
+    const t = setup()
+    await shown(t)
+    t.layer.setTime(MIDNIGHT)
+    await shown(t)
+    t.layer.destroy()
+    t.fire('render')
+    t.fire('render')
+    expect(t.sources.size).toBe(0)
+    expect(t.images.map(({ close }) => close.mock.calls.length)).toEqual([1, 1, 1, 1, 1, 1])
   })
 
   it('leaves nothing on the map', async () => {

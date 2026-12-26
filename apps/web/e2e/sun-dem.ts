@@ -12,6 +12,7 @@ import { serveRanges } from './mapterhorn-mock'
 const SIZE = 512
 const Z = 12
 const MIDDLE = { x: 2055, y: 1510 }
+const MID = { x: 513, y: 377 }
 const FAR = { x: 256, y: 188 }
 
 async function picture(heightAt: (row: number) => number): Promise<Uint8Array> {
@@ -43,15 +44,17 @@ export function sunPlace(row: number): [number, number] {
 /** Behind the wall, and before it, at midday. */
 export const IN_SHADE = sunPlace(140)
 export const IN_SUN = sunPlace(300)
-/** In view when the map is tilted, and only in the coarse picture. */
+/** In view when the map is tilted, and only in a coarser picture. */
 export const FAR_AWAY = sunPlace(-1000)
 export const SUN_VIEW = `#12/${sunPlace(250)[1].toFixed(5)}/${sunPlace(250)[0].toFixed(5)}`
 
 /** `hole`: there is no elevation in the middle tile. */
 export async function mockSunDem(page: Page, { hole = false } = {}) {
   const wall = await picture((row) => (row >= 200 && row < 230 ? 2500 : 1000))
+  const flat = await picture(() => 1000)
   const tiles: PmtilesTile[] = [
-    ...around(9, FAR, 3, await picture(() => 1000)),
+    ...around(9, FAR, 3, flat),
+    ...around(Z - 2, MID, 3, flat),
     ...around(Z, MIDDLE, 4, wall),
   ]
   const archive = writePmtiles(tiles, { metadata: { name: 'Sun' } })
