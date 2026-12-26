@@ -38,7 +38,7 @@ En tocar o passar el ratolí per un punt, una fitxa petita mostra l'altitud (m) 
 **Acceptance Scenarios**:
 
 1. **Given** el mapa en 3D, **When** toco un punt, **Then** veig l'altitud i el pendent amb xifres mono, en una fitxa que no tapa el punt.
-2. **Given** un punt fora de les dades d'elevació, **Then** la fitxa diu "No data" i no mostra xifres.
+2. **Given** un punt fora de les dades d'elevació, **Then** la fitxa diu "No data" i no mostra xifres. Si les dades hi són però no s'han pogut llegir, diu "The terrain here could not be read".
 3. **Given** un punt dins la cobertura precalculada, **When** miro la fitxa a qualsevol zoom, **Then** els graus venen d'una tessel·la DEM z13 (no de la tessel·la de classe) i la seva classe és la de la tessel·la de classe z13 en aquell píxel. A una zoom per sota de z13 el color pintat és la classe més alta del bloc, de manera que la classe de la fitxa pot ser igual o més baixa, mai més alta.
 
 ---
@@ -55,7 +55,7 @@ En tocar o passar el ratolí per un punt, una fitxa petita mostra l'altitud (m) 
 - Vista allunyada: per sota de Zmin la capa s'amaga i apareix "Zoom in to see slope"; mai es mostra un pendent suavitzat que pugui amagar cares dretes. Entre Zmin i z13, cada píxel de la tessel·la precalculada és la classe més alta dels píxels z13 que conté (màxim 2x2 recursiu), sense fer mitjana del DEM.
 - Desenvolupament sense dades: si la carpeta de dades de l'entorn no existeix o és buida, `pnpm dev` funciona i la capa diu "No slope data here yet" a tot arreu; no és un error.
 - Zoom mínima del mapa: no es pot allunyar més enllà d'uns z5 (`minZoom` del mapa), de manera que no es veu el globus, però sí tots els Pirineus o els Alps per anar d'una regió a l'altra. Un enllaç directe (`#zoom/lat/lng`) o una vista desada per sota d'aquesta zoom es retalla a la zoom mínima del mapa, sense error. La zoom mínima de la capa de pendent (Zmin) és més alta.
-- Vores de tessel·la: el pendent no pot mostrar línies ni costures visibles entre tessel·les. A la construcció cada tessel·la z13 rep la vora d'1 píxel de les veïnes (`padElevation`); si una veïna falta de veritat (vora del món, buit del DEM) es repeteix el píxel de vora, i qualsevol altre cas és un error de construcció.
+- Vores de tessel·la: el pendent no pot mostrar línies ni costures visibles entre tessel·les. A la construcció cada tessel·la z13 rep la vora d'1 píxel de les veïnes (`padElevation`); si una veïna falta de veritat (vora del món, buit del DEM) es repeteix el píxel de vora, i qualsevol altre cas és un error de construcció. A la fitxa, si una veïna que cal no s'ha pogut llegir, el pendent i l'orientació són "Unknown" i l'altitud es manté: repetir la vora ensenyaria menys pendent del que hi ha (un pla de 35° com si fos de 19°) (#300).
 - Zones planes o mar: sense pintar, sense errors.
 - Latitud alta (Escandinàvia): la mida del píxel canvia amb la latitud i el càlcul ho ha de tenir en compte.
 - Xarxa lenta o tessel·la que falla: el mapa segueix funcionant i la tessel·la queda buida.

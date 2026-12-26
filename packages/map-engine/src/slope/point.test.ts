@@ -10,6 +10,7 @@ import {
   imageGrid,
   lngLatToTilePixel,
   overscaledGrid,
+  type PointAnswer,
   READOUT_ZOOM,
   readPixel,
   roundPoint,
@@ -235,6 +236,12 @@ describe('formatSlope', () => {
   })
 })
 
+/** The figures of a point that has to be read. */
+function figures(answer: PointAnswer) {
+  if (!answer || answer === 'failed') throw new Error(`Not read: ${answer}`)
+  return answer
+}
+
 describe('createPointReader', () => {
   const cell = metersPerPixel(tileCentreLatitude(13, ANETO_TILE.y), 13)
   const ramp = image((x) => 2000 + 5 * x)
@@ -244,9 +251,9 @@ describe('createPointReader', () => {
     const { dem, decodeImage } = fakeDem({ [key]: ramp })
     const read = createPointReader({ dem, decodeImage })
     const at = lngLatToTilePixel(ANETO.lng, ANETO.lat, 13)
-    const r = await read(ANETO.lng, ANETO.lat)
-    expect(r?.elevation).toBe(2000 + 5 * (at?.px ?? 0))
-    expect(r?.slope).toBeCloseTo((Math.atan(5 / cell) * 180) / Math.PI, 4)
+    const r = figures(await read(ANETO.lng, ANETO.lat))
+    expect(r.elevation).toBe(2000 + 5 * (at?.px ?? 0))
+    expect(r.slope).toBeCloseTo((Math.atan(5 / cell) * 180) / Math.PI, 4)
     expect(dem.getDemData.mock.calls[0]?.[0]).toEqual(ANETO_TILE)
   })
 
@@ -333,12 +340,12 @@ describe('createPointReader', () => {
     expect(dem.getDemData).not.toHaveBeenCalled()
   })
 
-  it('is undefined, not a throw, when the tile fails, and retries next time', async () => {
+  it('says the tile failed, with no throw, and retries next time', async () => {
     const { dem, decodeImage } = fakeDem({ [key]: ramp })
     dem.getDemData.mockRejectedValueOnce(new Error('network'))
     const read = createPointReader({ dem, decodeImage })
-    expect(await read(ANETO.lng, ANETO.lat)).toBeUndefined()
-    expect(await read(ANETO.lng, ANETO.lat)).toBeDefined()
+    expect(await read(ANETO.lng, ANETO.lat)).toBe('failed')
+    expect(await read(ANETO.lng, ANETO.lat)).toHaveProperty('slope')
   })
 
   it('decodes a tile once for repeated reads inside it', async () => {
@@ -353,9 +360,9 @@ describe('createPointReader', () => {
   it('reads at another zoom when asked, for the validation tools', async () => {
     const z12 = { z: 12, x: ANETO_TILE.x >> 1, y: ANETO_TILE.y >> 1 }
     const { dem, decodeImage } = fakeDem({ [`12/${z12.x}/${z12.y}`]: ramp })
-    const r = await createPointReader({ dem, decodeImage }, 12)(ANETO.lng, ANETO.lat)
+    const r = figures(await createPointReader({ dem, decodeImage }, 12)(ANETO.lng, ANETO.lat))
     const cell12 = metersPerPixel(tileCentreLatitude(12, z12.y), 12)
-    expect(r?.slope).toBeCloseTo((Math.atan(5 / cell12) * 180) / Math.PI, 4)
+    expect(r.slope).toBeCloseTo((Math.atan(5 / cell12) * 180) / Math.PI, 4)
   })
 })
 
@@ -374,7 +381,7 @@ describe('createPointReader at tile borders', () => {
     const read = createPointReader({ dem, decodeImage })
     for (const px of [0, SIZE - 1]) {
       const p = pixelCentre(ANETO_TILE, px, 100)
-      expect((await read(p.lng, p.lat))?.slope).toBeCloseTo(expected, 4)
+      expect(figures(await read(p.lng, p.lat)).slope).toBeCloseTo(expected, 4)
     }
   })
 
@@ -382,20 +389,56 @@ describe('createPointReader at tile borders', () => {
     const { dem, decodeImage } = fakeDem({ [`13/${ANETO_TILE.x}/${y}`]: row(ANETO_TILE.x) })
     const read = createPointReader({ dem, decodeImage })
     const p = pixelCentre(ANETO_TILE, SIZE - 1, 100)
-    expect((await read(p.lng, p.lat))?.slope).toBeCloseTo((Math.atan(5 / cell) * 180) / Math.PI, 4)
+    expect(figures(await read(p.lng, p.lat)).slope).toBeCloseTo(
+      (Math.atan(5 / cell) * 180) / Math.PI,
+      4,
+    )
   })
 
-  it('treats a neighbour that fails as missing', async () => {
-    const { dem, decodeImage } = fakeDem(tiles)
-    const real = dem.getDemData.getMockImplementation()
-    if (!real) throw new Error('no implementation')
-    dem.getDemData.mockImplementation(async (t, s) => {
-      if (t.x === ANETO_TILE.x + 1) throw new Error('network')
-      return real(t, s)
+  describe.each([30, 35, 40, 45])('on a plane of %d°', (degrees) => {
+    const rise = Math.tan((degrees * Math.PI) / 180) * cell
+    // Each side's own plane, rising towards the neighbour, and a pixel on that border.
+    const sides = [
+      { name: 'west', dx: -1, dy: 0, px: 0, py: 100 },
+      { name: 'east', dx: 1, dy: 0, px: SIZE - 1, py: 100 },
+      { name: 'north', dx: 0, dy: -1, px: 100, py: 0 },
+      { name: 'south', dx: 0, dy: 1, px: 100, py: SIZE - 1 },
+    ]
+    const setUp = (dx: number, dy: number) => {
+      const plane = (tx: number, ty: number) =>
+        image((x, y) => 20_000 + rise * (dx * (x + tx * SIZE) + dy * (y + ty * SIZE)))
+      return fakeDem({
+        [`13/${ANETO_TILE.x}/${y}`]: plane(0, 0),
+        [`13/${ANETO_TILE.x + dx}/${y + dy}`]: plane(dx, dy),
+      })
+    }
+
+    it.each(sides)('reads it whole across the $name border', async ({ dx, dy, px, py }) => {
+      const { dem, decodeImage } = setUp(dx, dy)
+      const p = pixelCentre(ANETO_TILE, px, py)
+      const reading = await createPointReader({ dem, decodeImage })(p.lng, p.lat)
+      // Heights come in steps of 1/256 m.
+      expect(reading).toMatchObject({ slope: expect.closeTo(degrees, 1) })
     })
-    const read = createPointReader({ dem, decodeImage })
-    const p = pixelCentre(ANETO_TILE, SIZE - 1, 100)
-    expect((await read(p.lng, p.lat))?.slope).toBeCloseTo((Math.atan(5 / cell) * 180) / Math.PI, 4)
+
+    it.each(sides)('gives the elevation and no slope while the $name one fails', async (side) => {
+      const { dx, dy, px, py } = side
+      const { dem, decodeImage } = setUp(dx, dy)
+      const real = dem.getDemData.getMockImplementation()
+      if (!real) throw new Error('no implementation')
+      let down = true
+      dem.getDemData.mockImplementation(async (t, s) => {
+        if (down && (t.x !== ANETO_TILE.x || t.y !== y)) throw new Error('network')
+        return real(t, s)
+      })
+      const read = createPointReader({ dem, decodeImage })
+      const p = pixelCentre(ANETO_TILE, px, py)
+      const failed = await read(p.lng, p.lat)
+      down = false
+      const whole = figures(await read(p.lng, p.lat))
+      expect(failed).toEqual({ elevation: whole.elevation, slope: null, aspect: null })
+      expect(whole.slope).toBeCloseTo(degrees, 1)
+    })
   })
 
   it('asks only for the tile itself away from its border', async () => {

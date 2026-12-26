@@ -4,7 +4,10 @@ import {
   type ForecastSummary,
   parseForecast,
   parseRunTime,
+  recall,
+  remember,
   runTimeUrl,
+  sharedFor,
   summarise,
 } from '@ubac/map-engine'
 import { useEffect, useState } from 'react'
@@ -26,6 +29,9 @@ const TIMEOUT_MS = 10_000
 const RUN_TIMEOUT_MS = 4000
 /** An answer is used again for the same rounded place this long, then asked for again. */
 const KEEP_MS = 30 * 60_000
+const PLACES_KEPT = 50
+/** The run times are the same for every place, and a new run comes every few hours. */
+const RUNS_KEEP_MS = 5 * 60_000
 
 interface Answer {
   at: number
@@ -46,16 +52,29 @@ async function getJson(url: string, signal: AbortSignal, timeoutMs: number): Pro
 }
 
 /** Not cancelled with the card: the request says no place, and the kept answer needs it. */
+const runTime = FORECAST_MODELS.map((model) =>
+  sharedFor(RUNS_KEEP_MS, async () => {
+    const json = await getJson(runTimeUrl(model), new AbortController().signal, RUN_TIMEOUT_MS)
+    const time = parseRunTime(json, Date.now())
+    // Thrown, so that it is asked for again and not shared.
+    if (time === undefined) throw new Error('The answer has no run time')
+    return time
+  }),
+)
+
 const runTimes = () =>
   Promise.all(
-    FORECAST_MODELS.map((model) =>
-      getJson(runTimeUrl(model), new AbortController().signal, RUN_TIMEOUT_MS)
-        .then((json) => parseRunTime(json, Date.now()))
-        .catch((error): undefined => {
-          console.warn(`Run time of ${model.name}:`, error)
-        }),
+    runTime.map((askRun, i) =>
+      askRun().catch((error): undefined => {
+        console.warn(`Run time of ${FORECAST_MODELS[i]?.name}:`, error)
+      }),
     ),
   )
+
+function keep(url: string, answer: Answer) {
+  for (const [place, { at }] of kept) if (answer.at - at >= KEEP_MS) kept.delete(place)
+  remember(kept, url, answer, PLACES_KEPT)
+}
 
 async function ask(url: string, signal: AbortSignal): Promise<Answer> {
   const runs = runTimes()
@@ -89,13 +108,13 @@ export function useForecast(url: string): [Forecast, () => void] {
         setAttempt((n) => n + 1)
       })
     }
-    const held = kept.get(url)
+    const held = recall(kept, url)
     if (held && Date.now() - held.at < KEEP_MS) show(held)
     else {
       ask(url, abort.signal)
         .then((answer) => {
           if (abort.signal.aborted) return
-          kept.set(url, answer)
+          keep(url, answer)
           show(answer)
         })
         .catch((error) => {

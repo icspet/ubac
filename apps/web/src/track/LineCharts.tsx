@@ -87,7 +87,7 @@ function reading(column: ProfileColumn) {
   const spoken = [
     distance,
     elevation === null ? null : `elevation ${elevation}`,
-    slope === null ? 'no terrain data' : `terrain slope ${slope}${part}`,
+    slope === null ? 'terrain slope unknown' : `terrain slope ${slope}${part}`,
     `line gradient ${gradient ?? 'unknown'}`,
   ]
   // Short, so that the readout never widens the panel: what is missing could be steeper.
@@ -98,7 +98,7 @@ function reading(column: ProfileColumn) {
       distance,
       elevation ?? '',
       `Line ${gradient ?? 'unknown'}`,
-      slope === null ? 'No terrain data' : `Terrain ${atLeast}${slope}`,
+      slope === null ? 'Terrain unknown' : `Terrain ${atLeast}${slope}`,
     ],
   }
 }

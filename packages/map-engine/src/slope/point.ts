@@ -1,3 +1,4 @@
+import { forget, recall, remember } from '../recent'
 import {
   type DecodedImage,
   MAX_LATITUDE,
@@ -16,7 +17,7 @@ const CACHE_SIZE = 6
 
 export { READOUT_ZOOM }
 
-export interface PointReading {
+export interface PixelReading {
   /** Metres above sea level at the DEM pixel under the point. */
   elevation: number
   /** Horn slope in degrees over the 3x3 pixels around it, as the class tile is built. */
@@ -24,6 +25,12 @@ export interface PointReading {
   /** Bearing the ground falls towards, from the same 3x3. NaN where it has none. */
   aspect: number
 }
+
+/** `slope` and `aspect` are null where part of the ground they need did not load. */
+export type PointReading = PixelReading | { elevation: number; slope: null; aspect: null }
+
+/** `'failed'` is terrain that did not load; undefined, a place the elevation data does not cover. */
+export type PointAnswer = PointReading | 'failed' | undefined
 
 export interface TilePixel {
   tile: TileId
@@ -127,7 +134,7 @@ export function readPixel(
   px: number,
   py: number,
   cellSize: number,
-): PointReading {
+): PixelReading {
   const size = centre.size
   for (const [name, side] of Object.entries(sides)) {
     if (side && side.size !== size) {
@@ -188,8 +195,8 @@ export interface PointReaderDeps {
  * side neighbours, through `dem-source`: the same tiles, maths and neighbours as the class
  * tiles, so the class of the degrees is the class painted there (SC-009). Where the regional
  * archive has no tile, the planet parent stands in and only the 3x3 pixels read are overscaled.
- * Resolves to undefined when the DEM has no tile there (no data), and also when the tile cannot
- * be fetched or decoded: showing a figure we could not read would be worse than showing none.
+ * No figure is given for what could not be read: see `PointAnswer`. A neighbour that does not exist
+ * is not a failure, and the edge pixel repeats there, as in the class tile.
  * Keeps the last few decoded images, so a hovering pointer does not decode on every move.
  * `zoom` is only for the validation tools; the app reads at `READOUT_ZOOM`.
  */
@@ -198,17 +205,12 @@ export function createPointReader(deps: PointReaderDeps, zoom: number = READOUT_
 
   /** One decoded image per key: a planet parent is decoded once for all its z13 tiles. */
   const decoded = (key: string, bytes: ArrayBuffer) => {
-    const hit = cache.get(key)
-    if (hit) {
-      cache.delete(key)
-      cache.set(key, hit)
-      return hit
-    }
+    const hit = recall(cache, key)
+    if (hit) return hit
     const pending = deps.decodeImage(bytes)
-    cache.set(key, pending)
+    remember(cache, key, pending, CACHE_SIZE)
     // Failures must not stay cached.
-    pending.catch(() => cache.delete(key))
-    if (cache.size > CACHE_SIZE) cache.delete(cache.keys().next().value as string)
+    pending.catch(() => forget(cache, key, pending))
     return pending
   }
 
@@ -218,12 +220,8 @@ export function createPointReader(deps: PointReaderDeps, zoom: number = READOUT_
   // aborting a hover that moved on must not turn the next read of the same tile into no data.
   const load = (tile: TileId): Promise<ElevationGrid | undefined> => {
     const key = `${tile.z}/${tile.x}/${tile.y}`
-    const hit = pendingTiles.get(key)
-    if (hit) {
-      pendingTiles.delete(key)
-      pendingTiles.set(key, hit)
-      return hit
-    }
+    const hit = recall(pendingTiles, key)
+    if (hit) return hit
     const pending = (async () => {
       const dem = await deps.dem.getDemData(tile)
       if (!dem) return undefined
@@ -232,11 +230,8 @@ export function createPointReader(deps: PointReaderDeps, zoom: number = READOUT_
       const image = await decoded(`${parent.z}/${parent.x}/${parent.y}`, dem.parent)
       return overscaledGrid(image, dem.window)
     })()
-    pendingTiles.set(key, pending)
-    pending.catch(() => pendingTiles.delete(key))
-    if (pendingTiles.size > CACHE_SIZE) {
-      pendingTiles.delete(pendingTiles.keys().next().value as string)
-    }
+    remember(pendingTiles, key, pending, CACHE_SIZE)
+    pending.catch(() => forget(pendingTiles, key, pending))
     return pending
   }
 
@@ -244,19 +239,24 @@ export function createPointReader(deps: PointReaderDeps, zoom: number = READOUT_
     lng: number,
     lat: number,
     signal?: AbortSignal,
-  ): Promise<PointReading | undefined> {
+  ): Promise<PointAnswer> {
     const place = roundPoint({ lng, lat })
     const at = lngLatToTilePixel(place.lng, place.lat, zoom)
     if (!at) return undefined
     try {
       const centre = await load(at.tile)
       if (!centre || signal?.aborted) return undefined
-      // On the border the 3x3 reaches into a side neighbour. One that is missing or fails to
-      // load is left out, so the edge pixel repeats there, as in the class tile.
+      // On the border the 3x3 reaches into a side neighbour. Repeating the edge pixel for one that
+      // failed would read steep ground as gentle: a plane of 35° as 19°.
+      let failed = false
       const last = centre.size - 1
       const side = async (dx: number, dy: number) => {
         const next = neighbourTile(at.tile, dx, dy)
-        return next ? load(next).catch(() => undefined) : undefined
+        if (!next) return undefined
+        return load(next).catch(() => {
+          failed = true
+          return undefined
+        })
       }
       const [north, south, west, east] = await Promise.all([
         at.py === 0 ? side(0, -1) : undefined,
@@ -265,10 +265,11 @@ export function createPointReader(deps: PointReaderDeps, zoom: number = READOUT_
         at.px === last ? side(1, 0) : undefined,
       ])
       if (signal?.aborted) return undefined
+      if (failed) return { elevation: centre.at(at.px, at.py), slope: null, aspect: null }
       const cell = metersPerPixel(tileCentreLatitude(at.tile.z, at.tile.y), at.tile.z)
       return readPixel(centre, { north, south, west, east }, at.px, at.py, cell)
     } catch {
-      return undefined
+      return 'failed'
     }
   }
 }
