@@ -158,6 +158,9 @@ export function RegionCard({ tapped, day, now, asked, summary, onClose }: Props)
             The day summary and this bulletin differ. Check the official bulletin.
           </p>
         )}
+        {others.map((other) => (
+          <SecondService key={other} region={other} summary={summary} />
+        ))}
 
         {!readable && (
           <>
@@ -211,10 +214,6 @@ export function RegionCard({ tapped, day, now, asked, summary, onClose }: Props)
           </>
         )}
 
-        {others.map((other) => (
-          <SecondService key={other} region={other} summary={summary} />
-        ))}
-
         {NOTES.map((note) => (
           <p key={note} className="region-card__note">
             {note}
@@ -234,6 +233,12 @@ export function RegionCard({ tapped, day, now, asked, summary, onClose }: Props)
   )
 }
 
+const Loading = () => (
+  <p className="region-card__text" data-sheet-keeps>
+    Loading
+  </p>
+)
+
 function Headline({
   summary,
   level,
@@ -246,7 +251,7 @@ function Headline({
   /** The second service, when the level is its own. */
   by: string | undefined
 }) {
-  if (summary.status === 'loading') return <p className="region-card__text">Loading</p>
+  if (summary.status === 'loading') return <Loading />
   if (!level) {
     return (
       <p className="region-card__headline" data-sheet-keeps>
@@ -291,10 +296,10 @@ function Variants({ rating }: { rating: RegionRating | undefined }) {
 }
 
 function Unread({ detail, rating }: { detail: Detail; rating: RegionRating | undefined }) {
-  if (detail.status === 'loading') return <p className="region-card__text">Loading</p>
+  if (detail.status === 'loading') return <Loading />
   return (
     <>
-      <p className="region-card__text">
+      <p className="region-card__text" data-sheet-keeps>
         {detail.status === 'error'
           ? 'Cannot load this bulletin.'
           : 'No bulletin file for this region on this day.'}{' '}
@@ -312,7 +317,7 @@ function SecondService({ region, summary }: { region: string; summary: Summary }
   const level = summary.status === 'ready' ? summary.regions.get(region)?.level : undefined
   if (!info || !level) return null
   return (
-    <p className="region-card__alert">
+    <p className="region-card__alert" data-sheet-keeps>
       <a href={info.url} target="_blank" rel="noopener">
         {info.name}
       </a>{' '}

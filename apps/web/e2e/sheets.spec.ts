@@ -1,4 +1,13 @@
-import { card, HASH, mockBulletin, tapRegion } from './bulletin-mock'
+import {
+  type BulletinMock,
+  card,
+  DAY,
+  HASH,
+  mockBulletin,
+  type Region,
+  recordedBulletin,
+  tapRegion,
+} from './bulletin-mock'
 import { pickView } from './map-views'
 import { expect, type Locator, type Page, test } from './test'
 
@@ -125,6 +134,130 @@ test('a small region card keeps its level, its validity and its link', async ({ 
     expect(y + height).toBeLessThanOrEqual(body.y + body.height + 1)
   }
   await expect(panel.getByRole('link', { name: 'Official bulletin' })).toBeInViewport({ ratio: 1 })
+})
+
+/** The whole of a text is inside the part of the card that gives way. */
+async function inSight(page: Page, text: string | RegExp) {
+  const panel = card(page)
+  await expect(panel.getByText(text)).toBeVisible()
+  await still(panel)
+  const body = await box(panel.locator('.region-card__body'))
+  const { y, height } = await box(panel.getByText(text))
+  expect(y).toBeGreaterThanOrEqual(body.y - 1)
+  expect(y + height).toBeLessThanOrEqual(body.y + body.height + 1)
+  await expect(panel.getByRole('link', { name: 'Official bulletin' })).toBeInViewport({ ratio: 1 })
+}
+
+/** Opens a region whose bulletin does not come until it is let through. */
+async function openHeld(page: Page, region: Region, service: string, mock: BulletinMock = {}) {
+  await mockBulletin(page, mock)
+  let release = () => {}
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route(`**/*${service}.json`, async (route) => {
+    await held
+    await route.fallback()
+  })
+  await open(page, HASH)
+  await pickView(page, 'Avalanche')
+  await tapRegion(page, region)
+  await expect(card(page).locator('.region-card__headline')).toBeVisible()
+  await still(card(page))
+  return release
+}
+
+const shrink = (page: Page) =>
+  card(page).getByRole('button', { name: 'Shrink the region panel to see the map' }).press('Enter')
+
+test('a bulletin that arrives with the card small is measured whole', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 })
+  const release = await openHeld(page, 'FR-66', 'FR')
+  await shrink(page)
+  await inSight(page, 'Loading')
+  release()
+  await inSight(page, /^Valid until/)
+  // Dragged up it opens whole, and no further than the panel goes.
+  await drag(page, card(page), -120)
+  await still(card(page))
+  await expect(
+    card(page).getByRole('button', { name: 'Shrink the region panel to see the map' }),
+  ).toBeVisible()
+  await expect(card(page).getByRole('link', { name: 'Official bulletin' })).toBeInViewport({
+    ratio: 1,
+  })
+})
+
+test('a bulletin that arrives while the card is dragged keeps its validity in sight', async ({
+  page,
+}) => {
+  const release = await openHeld(page, 'ES-CT-RF', 'ES-CT')
+  const { x, y } = await box(card(page).locator('.sheet-handle'))
+  await page.mouse.move(x + 36, y + 10)
+  await page.mouse.down()
+  await page.mouse.move(x + 36, y + 20)
+  await page.mouse.move(x + 36, y + 24)
+  release()
+  await expect(card(page).getByText('Danger by elevation')).toBeAttached()
+  const small = card(page).locator('.region-card__body')
+  const left = (await box(small)).height
+  await page.mouse.move(x + 36, y + 24 + left / 2, { steps: 5 })
+  await page.waitForTimeout(120)
+  await page.mouse.up()
+  await inSight(page, /^Valid until/)
+})
+
+test('a small card says that its bulletin did not load', async ({ page }) => {
+  const release = await openHeld(page, 'ES-CT-RF', 'ES-CT', {
+    files: { [`${DAY}-ES-CT.json`]: 500 },
+  })
+  release()
+  await expect(card(page).getByText(/^Cannot load this bulletin/)).toBeVisible()
+  await shrink(page)
+  await inSight(page, /^Cannot load this bulletin/)
+})
+
+test('a small card keeps the warning of a second service', async ({ page }) => {
+  const regional = JSON.stringify(recordedBulletin('ES-CT')).replaceAll('ES-CT-RF', 'IT-34-VI-01')
+  await mockBulletin(page, {
+    files: {
+      [`${DAY}.ratings.json`]: { maxDangerRatings: { 'IT-34-VI-01': 2, 'IT-MeteoMont-02-3': 3 } },
+      [`${DAY}-IT-34.json`]: JSON.parse(regional),
+    },
+  })
+  await open(page, '#5.9/45.69/11.2')
+  await pickView(page, 'Avalanche')
+  await tapRegion(page, 'IT-34-VI-01')
+  await expect(card(page).getByText('Danger by elevation')).toBeVisible()
+  await shrink(page)
+  await inSight(page, /covers part or all of this region: 3/)
+})
+
+test('a small card keeps its words when they take more lines', async ({ page }) => {
+  await mockBulletin(page)
+  await open(page, HASH)
+  await pickView(page, 'Avalanche')
+  await tapRegion(page, 'ES-CT-RF')
+  await expect(card(page).getByText('Danger by elevation')).toBeVisible()
+  await shrink(page)
+  await inSight(page, /^Valid until/)
+  await page.setViewportSize({ width: 320, height: 780 })
+  await inSight(page, /^Valid until/)
+})
+
+test('a panel does not follow a mouse with no button pressed', async ({ page }) => {
+  await open(page)
+  await pickView(page, 'Filter')
+  const panel = filter(page)
+  const { y: top } = await still(panel)
+  const { x, y } = await box(panel.locator('.sheet-handle'))
+  await page.mouse.move(x + 36, y + 6)
+  await page.mouse.down()
+  await page.mouse.move(x + 36, y - 60)
+  await page.mouse.up()
+  await page.mouse.move(x + 36, y + 6)
+  await page.mouse.move(x + 36, y + 26, { steps: 4 })
+  expect((await box(panel)).y).toBeCloseTo(top, 0)
 })
 
 test('the card of a point is dragged down to close it', async ({ page }) => {

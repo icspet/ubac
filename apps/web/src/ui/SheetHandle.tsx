@@ -49,14 +49,18 @@ export function SheetHandle({ name, media = PHONE_UPRIGHT, whole: fixed = false,
     let frame = 0
 
     const given = () => Math.max(0, whole - keep)
+    /** Always of the panel as it is when whole, wherever it is now. */
     const measure = () => {
+      panel.removeAttribute('data-sheet-moved')
       if (part) {
+        part.style.height = ''
         whole = part.offsetHeight
-        scrolled = part.scrollTop
+        if (at.x === 0) scrolled = part.scrollTop
         const last = [...part.querySelectorAll(KEEPS)].at(-1)?.getBoundingClientRect().bottom
-        keep = last ? last - part.getBoundingClientRect().top + scrolled : 0
+        keep = last ? last - part.getBoundingClientRect().top + part.scrollTop : 0
       }
       rest = panel.offsetHeight - given()
+      draw()
     }
     const draw = () => {
       const down = Math.max(0, at.x)
@@ -94,15 +98,22 @@ export function SheetHandle({ name, media = PHONE_UPRIGHT, whole: fixed = false,
       settle(at.target === 0 ? given() : 0)
     }
 
-    let drag: { id: number; from: number; x: number; moving: boolean } | null = null
+    /** `stop`: where it was going before the finger came. */
+    let drag: { id: number; from: number; x: number; stop: number; moving: boolean } | null = null
     let trail: { y: number; t: number }[] = []
     const down = (event: PointerEvent) => {
       if (!phone.matches || drag || !event.isPrimary || event.button !== 0) return
-      drag = { id: event.pointerId, from: event.clientY, x: at.x, moving: false }
+      const stop = at.target
+      drag = { id: event.pointerId, from: event.clientY, x: at.x, stop, moving: false }
       trail = [{ y: event.clientY, t: event.timeStamp }]
     }
     const move = (event: PointerEvent) => {
       if (event.pointerId !== drag?.id) return
+      // Let go outside the head, before it was a drag.
+      if (event.buttons === 0) {
+        drag = null
+        return
+      }
       const by = event.clientY - drag.from
       if (!drag.moving) {
         if (Math.abs(by) < SLOP) return
@@ -122,9 +133,11 @@ export function SheetHandle({ name, media = PHONE_UPRIGHT, whole: fixed = false,
     }
     const up = (event: PointerEvent) => {
       if (event.pointerId !== drag?.id) return
-      const { moving } = drag
+      const { moving, stop } = drag
       drag = null
       if (!moving) return
+      // Taken away by the browser, and not let go: it goes back.
+      if (event.type === 'pointercancel') return settle(stop)
       const [first, last] = [trail[0], trail.at(-1)]
       const time = first && last ? (last.t - first.t) / 1000 : 0
       const still = !last || event.timeStamp - last.t > 80
@@ -143,15 +156,33 @@ export function SheetHandle({ name, media = PHONE_UPRIGHT, whole: fixed = false,
     }
     const whenSmall = () => at.target > 0 && settle(0)
     // A bulletin that arrives with the panel small can bring an alert, which has to stay too.
-    const arrived = new MutationObserver(() => {
-      if (!part || drag || at.target === 0) return
-      cancelAnimationFrame(frame)
-      part.style.height = ''
+    const refit = () => {
+      if (at.x === 0 && at.target === 0) return
+      const before = whole
+      const closing = !drag?.moving && at.target > given()
       measure()
-      at = { x: given(), v: 0, target: given() }
+      if (closing) return
+      if (drag?.moving || at.target === 0) {
+        // Its top stays under the finger, or goes on up from where it was.
+        const x = Math.max(0, at.x + whole - before)
+        if (drag) drag.x += x - at.x
+        at = { ...at, x }
+      } else {
+        cancelAnimationFrame(frame)
+        at = { x: given(), v: 0, target: given() }
+      }
       draw()
+    }
+    const arrived = new MutationObserver(refit)
+    if (part) arrived.observe(part, { childList: true, characterData: true, subtree: true })
+    // Narrower, the same words take more lines. Its height is what the drag changes.
+    let width = panel.offsetWidth
+    const resized = new ResizeObserver(() => {
+      if (panel.offsetWidth === width) return
+      width = panel.offsetWidth
+      refit()
     })
-    if (part) arrived.observe(part, { childList: true, subtree: true })
+    resized.observe(panel)
     const reset = () => {
       cancelAnimationFrame(frame)
       at = { x: 0, v: 0, target: 0 }
@@ -171,6 +202,7 @@ export function SheetHandle({ name, media = PHONE_UPRIGHT, whole: fixed = false,
     return () => {
       reset()
       arrived.disconnect()
+      resized.disconnect()
       head.removeEventListener('pointerdown', down)
       head.removeEventListener('pointermove', move)
       head.removeEventListener('pointerup', up)

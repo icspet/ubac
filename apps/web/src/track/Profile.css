@@ -130,14 +130,6 @@
   );
 }
 
-/* Forced colours would take the drawn handles away: the browser's own come back. */
-@media (forced-colors: active) {
-  .trim input,
-  .trim input::-webkit-slider-thumb {
-    appearance: auto;
-  }
-}
-
 /* Distance and elevation, then the two slopes, so that neither is read as the other. */
 .profile__readout {
   display: grid;
@@ -384,6 +376,14 @@
   background: radial-gradient(circle, var(--ubac-neu) 9.5px, transparent 10px);
   cursor: grab;
   pointer-events: auto;
+}
+
+/* Forced colours would take the drawn handles away: the browser's own come back. */
+@media (forced-colors: active) {
+  .trim input,
+  .trim input::-webkit-slider-thumb {
+    appearance: auto;
+  }
 }
 
 .trim .profile__button {
