@@ -124,6 +124,8 @@ test.describe('piste colours by grade (#144)', () => {
     await open(page)
     await expect.poll(() => drawn(page, 'grade')).toEqual(COLOURED)
     await expect(page.getByText(NOTE)).toBeVisible()
+    // The credit folds a few seconds after the map loads: look at the lasting state.
+    await expect(page.locator('.maplibregl-ctrl-attrib-inner')).toBeHidden({ timeout: 30_000 })
     await expect(page).toHaveScreenshot('piste-grades-relief.png', { maxDiffPixels: 400 })
   })
 })
