@@ -62,6 +62,8 @@ export function smoothWheel(map: MapLibreMap): () => void {
   }
   // What is left would cancel any other move: a press or a key anywhere, or a flight, ends it.
   const stop = () => {
+    // A scroll that is not ours is the map's own to end.
+    if (!frame) return
     cancelAnimationFrame(frame)
     frame = 0
     rest = 0

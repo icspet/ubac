@@ -76,3 +76,31 @@ test('gives way at once to another move of the map', async ({ page }) => {
   await still(page)
   expect(await page.evaluate(() => window.__ubacMap?.getBearing())).toBeCloseTo(0, 3)
 })
+
+test('leaves a scroll that is not in whole notches to the map', { tag: '@real-map' }, async ({
+  page,
+}) => {
+  await open(page)
+  // Not a whole notch: MapLibre eases it, and on a slow machine its move begins with no event of
+  // the user's when the zoom is half done.
+  await page.evaluate(() => {
+    const map = window.__ubacMap
+    const begin = () => {
+      if (!map?.scrollZoom.isActive()) return
+      map.off('zoom', begin)
+      map.fire('movestart')
+    }
+    map?.on('zoom', begin)
+    const wheel = new WheelEvent('wheel', {
+      deltaY: -150,
+      clientX: 700,
+      clientY: 500,
+      bubbles: true,
+      cancelable: true,
+    })
+    Object.defineProperty(wheel, 'wheelDeltaY', { value: 171 })
+    map?.getCanvasContainer().dispatchEvent(wheel)
+  })
+  // Its own zoom for 150 pixels is a quarter of a level.
+  await expect.poll(() => zoom(page)).toBeGreaterThan(10.2)
+})
