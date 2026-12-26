@@ -496,8 +496,9 @@ test.describe('no button changes place when clicked', () => {
       // Gone with what an earlier click closed, or made anew, as the credit is with its sources.
       if (!before || !(await control.isEnabled())) continue
       const name = await nameOf(control)
-      // These open or close their own panel. The charts also scroll it, to come into view.
-      if (/Remove line|^Done$|^Clear$|Close search|^Charts/.test(name)) continue
+      // These open or close their own panel. The charts also scroll it, to come into view, and so
+      // does the steepest place, which is shown on them.
+      if (/Remove line|^Done$|^Clear$|Close search|^Charts|^Steepest/.test(name)) continue
       try {
         await control.click({ timeout: 30_000 })
       } catch (error) {
