@@ -540,7 +540,7 @@ test.describe('a marked point', { tag: '@light-map' }, () => {
     await expect(copy(page)).toHaveAccessibleName('Copy coordinates')
   })
 
-  test('gives no slope where the next tile cannot be read, and keeps the elevation', async ({
+  test('gives no slope where the next tile cannot be read, as in the visual baseline', async ({
     page,
   }) => {
     await mockSlopedDem(page, { bands: [[512, 40]], brokenNorth: true })
@@ -552,6 +552,9 @@ test.describe('a marked point', { tag: '@light-map' }, () => {
     await expect(figures.nth(2)).toHaveText('Unknown')
     await expect(card(page).locator('.legend__swatch')).toHaveCount(0)
     await expect(card(page)).toContainText('Part of the terrain here could not be read')
+    await expect(card(page).locator('.readout__row')).toHaveScreenshot('slope-unknown.png', {
+      stylePath: fileURLToPath(new URL('./screenshot.css', import.meta.url)),
+    })
   })
 
   test('with no data the coordinates are there, and no swatch', async ({ page }) => {

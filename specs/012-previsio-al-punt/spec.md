@@ -41,7 +41,7 @@ Un esquiador fixa un punt i llegeix quanta neu nova s'hi preveu.
 ### Edge Cases
 
 - **Canvi ràpid de punt**: només compta l'última petició; les altres es cancel·len.
-- **El mateix lloc arrodonit**: es reaprofita la resposta durant 30 minuts, per als 50 llocs més recents. L'hora de cada model és la mateixa per a tots els llocs i es reaprofita 5 minuts.
+- **El mateix lloc arrodonit**: es reaprofita la resposta durant 30 minuts, per als 50 llocs més recents. L'hora de cada model és la mateixa per a tots els llocs i es reaprofita 5 minuts: si en aquests minuts surt una passada nova, la fitxa pot dir l'anterior, mai una de més nova que les xifres.
 - **Previsió caducada**: passats 30 minuts es torna a demanar, i mentrestant no s'ensenya la vella. Amb la pàgina amagada no es demana; es comprova quan es torna a mirar.
 - **Punt sense alçada**: no es demana, perquè el resultat seria d'una altra alçada.
 - **Enllaç amb un punt**: en obrir-lo es demana la previsió d'ara, no la de qui el va enviar.

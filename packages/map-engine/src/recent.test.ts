@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { recall, remember, sharedFor } from './recent'
+import { forget, recall, remember, sharedFor } from './recent'
 
 describe('remember', () => {
   it('drops the one unused for longest', () => {
@@ -16,6 +16,16 @@ describe('remember', () => {
     const kept = new Map([['a', 1]])
     remember(kept, 'a', 2, 1)
     expect([...kept]).toEqual([['a', 2]])
+  })
+})
+
+describe('forget', () => {
+  it('leaves a newer value of the same key', () => {
+    const kept = new Map([['a', 2]])
+    forget(kept, 'a', 1)
+    expect(kept.get('a')).toBe(2)
+    forget(kept, 'a', 2)
+    expect(kept.size).toBe(0)
   })
 })
 

@@ -55,7 +55,10 @@ async function getJson(url: string, signal: AbortSignal, timeoutMs: number): Pro
 const runTime = FORECAST_MODELS.map((model) =>
   sharedFor(RUNS_KEEP_MS, async () => {
     const json = await getJson(runTimeUrl(model), new AbortController().signal, RUN_TIMEOUT_MS)
-    return parseRunTime(json, Date.now())
+    const time = parseRunTime(json, Date.now())
+    // Thrown, so that it is asked for again and not shared.
+    if (time === undefined) throw new Error('The answer has no run time')
+    return time
   }),
 )
 

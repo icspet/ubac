@@ -1,4 +1,4 @@
-import { recall, remember } from '../recent'
+import { forget, recall, remember } from '../recent'
 import {
   type DecodedImage,
   MAX_LATITUDE,
@@ -210,7 +210,7 @@ export function createPointReader(deps: PointReaderDeps, zoom: number = READOUT_
     const pending = deps.decodeImage(bytes)
     remember(cache, key, pending, CACHE_SIZE)
     // Failures must not stay cached.
-    pending.catch(() => cache.delete(key))
+    pending.catch(() => forget(cache, key, pending))
     return pending
   }
 
@@ -231,7 +231,7 @@ export function createPointReader(deps: PointReaderDeps, zoom: number = READOUT_
       return overscaledGrid(image, dem.window)
     })()
     remember(pendingTiles, key, pending, CACHE_SIZE)
-    pending.catch(() => pendingTiles.delete(key))
+    pending.catch(() => forget(pendingTiles, key, pending))
     return pending
   }
 

@@ -19,6 +19,11 @@ export function remember<K, V>(kept: Map<K, V>, key: K, value: V, most: number):
   }
 }
 
+/** Takes a value out, unless another has been kept for its key since. */
+export function forget<K, V>(kept: Map<K, V>, key: K, value: V): void {
+  if (kept.get(key) === value) kept.delete(key)
+}
+
 /** One answer for everyone who asks within `keepMs`, also while it is on its way. */
 export function sharedFor<T>(keepMs: number, ask: () => Promise<T>): () => Promise<T> {
   let held: { at: number; answer: Promise<T> } | undefined
