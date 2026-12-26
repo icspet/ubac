@@ -153,6 +153,29 @@ test.describe('avalanche view', () => {
     await expect(card(page)).toHaveCount(0)
   })
 
+  test('paints a strip between two regions by the second service that has it', async ({ page }) => {
+    const { maxDangerRatings } = recordedRatings()
+    await mockBulletin(page, {
+      files: {
+        [`${DAY}.ratings.json`]: {
+          maxDangerRatings: { ...maxDangerRatings, 'IT-MeteoMont-06-4': 3 },
+        },
+      },
+    })
+    await openAvalanche(page)
+    const found = () =>
+      page.evaluate(() => {
+        const map = window.__ubacMap
+        if (!map) return []
+        map.jumpTo({ center: [6.9258, 44.8568], zoom: 12, pitch: 0, bearing: 0 })
+        return map
+          .queryRenderedFeatures(map.project([6.9258, 44.8568]))
+          .filter((f) => f.layer.id.startsWith('ubac-bulletin-gap'))
+          .map((f) => `${f.layer.id} ${f.properties.id}`)
+      })
+    await expect.poll(found).toEqual(['ubac-bulletin-gap-fill IT-MeteoMont-06-4'])
+  })
+
   test('holds the colours until the ratings and the shapes are there', async ({ page }) => {
     await mockBulletin(page)
     let release = () => {}

@@ -8,8 +8,17 @@ import { NAME_FONT, NAME_FONT_BOLD } from '../labels/fonts'
 import type { DangerLevel } from './read'
 
 export const BULLETIN_SOURCE = 'ubac-bulletin'
-/** The ground between two regions that neither covers (`scripts/bulletin_gaps.py`). */
+/**
+ * The ground between two regions that neither covers (`scripts/bulletin_gaps.py`). The part where a
+ * second service publishes has the id of its region.
+ */
 export const BULLETIN_GAPS_SOURCE = 'ubac-bulletin-gaps'
+/** Its layers: by level, the highest level's chequer, and hatched. */
+export const BULLETIN_GAPS = [
+  'ubac-bulletin-gap-fill',
+  'ubac-bulletin-gap-very-high',
+  'ubac-bulletin-gap',
+] as const
 export const REGIONS_URL = 'https://static.avalanche.report/eaws-regions.pmtiles'
 
 /** Ids start with `ubac-`, so that an open line stays above them (`trackBeforeId`).
@@ -36,7 +45,8 @@ const SECOND_SERVICE = [
   'IT-25-SO-LI',
 ]
 
-const id: ExpressionSpecification = ['get', 'id']
+/** Empty for ground of no region. */
+const id: ExpressionSpecification = ['coalesce', ['get', 'id'], '']
 const isSecond: ExpressionSpecification = [
   'any',
   ...SECOND_SERVICE.map(
@@ -83,6 +93,39 @@ export function bulletinLayers({ day, levels, loading }: BulletinLayerState): La
           0,
         ] as unknown as ExpressionSpecification)
 
+  /** Ground painted by its level, the highest chequered too, and hatched where it has none. */
+  const ground = (
+    [fill, chequered, none]: readonly [string, string, string],
+    from: { source: string; 'source-layer'?: string },
+    filter: (of: ExpressionSpecification) => FilterSpecification,
+  ): LayerSpecification[] => [
+    {
+      id: fill,
+      type: 'fill',
+      ...from,
+      filter: filter(among(rated)),
+      paint: {
+        'fill-color': ['match', levelOf, ...colours, 'transparent'] as unknown as string,
+        'fill-opacity': ['interpolate', ['linear'], ['zoom'], 6, 0.66, 11, 0.45],
+      },
+    },
+    {
+      id: chequered,
+      type: 'fill',
+      ...from,
+      filter: filter(among(veryHigh)),
+      paint: { 'fill-pattern': VERY_HIGH_IMAGE, 'fill-opacity': 0.8 },
+    },
+    {
+      id: none,
+      type: 'fill',
+      ...from,
+      filter: filter(['!', among(rated)]),
+      layout: hidden,
+      paint: { 'fill-pattern': HATCH_IMAGE },
+    },
+  ]
+
   return [
     {
       id: BULLETIN_OTHER,
@@ -93,39 +136,9 @@ export function bulletinLayers({ day, levels, loading }: BulletinLayerState): La
       layout: hidden,
       paint: { 'fill-opacity': 0 },
     },
-    {
-      id: BULLETIN_FILL,
-      type: 'fill',
-      ...source,
-      filter: shown(among(rated)),
-      paint: {
-        'fill-color': ['match', levelOf, ...colours, 'transparent'] as unknown as string,
-        'fill-opacity': ['interpolate', ['linear'], ['zoom'], 6, 0.66, 11, 0.45],
-      },
-    },
-    {
-      id: 'ubac-bulletin-very-high',
-      type: 'fill',
-      ...source,
-      filter: shown(among(veryHigh)),
-      paint: { 'fill-pattern': VERY_HIGH_IMAGE, 'fill-opacity': 0.8 },
-    },
-    {
-      id: BULLETIN_NONE,
-      type: 'fill',
-      ...source,
-      filter: shown(['!', among(rated)]),
-      layout: hidden,
-      paint: { 'fill-pattern': HATCH_IMAGE },
-    },
-    {
-      // No tap finds it: there is no region to open.
-      id: 'ubac-bulletin-gap',
-      type: 'fill',
-      source: BULLETIN_GAPS_SOURCE,
-      layout: hidden,
-      paint: { 'fill-pattern': HATCH_IMAGE },
-    },
+    ...ground([BULLETIN_FILL, 'ubac-bulletin-very-high', BULLETIN_NONE], source, shown),
+    // No tap finds these: where there is a region to open, it is that of the layer first above.
+    ...ground(BULLETIN_GAPS, { source: BULLETIN_GAPS_SOURCE }, (rated) => rated),
     {
       id: 'ubac-bulletin-line',
       type: 'line',

@@ -19,6 +19,7 @@ export {
 export { bandLabel, formatDay, formatValidity, PERIOD_LABELS } from './format'
 export {
   BULLETIN_FILL,
+  BULLETIN_GAPS,
   BULLETIN_GAPS_SOURCE,
   BULLETIN_NONE,
   BULLETIN_OTHER,
