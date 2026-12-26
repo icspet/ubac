@@ -234,7 +234,7 @@ test.describe('sharper relief on a dense screen', () => {
       const canvas = window.__ubacMap?.getCanvas()
       return (canvas?.width ?? 0) * (canvas?.height ?? 0)
     })
-    await expect.poll(() => lit(page), { timeout: 20_000 }).toBeGreaterThan(size / 5)
+    await expect.poll(() => lit(page)).toBeGreaterThan(size / 5)
   })
 })
 

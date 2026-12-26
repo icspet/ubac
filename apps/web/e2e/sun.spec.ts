@@ -52,6 +52,8 @@ async function expectLight(page: Page, place: [number, number], light: string) {
   await press(page, place)
   await expect(card(page).locator('.readout__figures')).toContainText(`Light${light}`)
   await card(page).getByRole('button', { name: 'Close point readout' }).click()
+  // Gone from the screen, or the next press can land on it.
+  await expect(card(page)).toHaveCount(0)
 }
 
 /** Red, green and blue as the map is painted at a place. */

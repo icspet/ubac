@@ -8,7 +8,7 @@ import {
 } from '../../../packages/map-engine/src/layers/elevation-layer'
 import { pickView, viewList, viewPicker } from './map-views'
 import { mockDem, mockMapterhorn } from './mapterhorn-mock'
-import { expect, type Page, test } from './test'
+import { expect, grown, type Page, test } from './test'
 
 test.use({ map: 'real' })
 
@@ -58,6 +58,7 @@ test.describe('view picker', { tag: '@light-map' }, () => {
       'aria-pressed',
       'true',
     )
+    await grown(page.locator('.view-picker__list'))
     for (const button of await viewList(page).getByRole('button').all()) {
       // 47.99998 has been read for a 48 px button.
       expect((await button.boundingBox())?.height).toBeGreaterThan(47.99)
@@ -319,7 +320,8 @@ test.describe('elevation view', () => {
       }
     })
     await page.addStyleTag({
-      content: '.map ~ *, .maplibregl-control-container { visibility: hidden }',
+      // The credit shows itself inside a hidden container.
+      content: '.map ~ * { visibility: hidden } .maplibregl-control-container { display: none }',
     })
     await page.waitForFunction(() => window.__ubacMap?.loaded(), undefined, { timeout: 60_000 })
 
