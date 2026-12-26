@@ -97,6 +97,7 @@ export const icons = {
   close: { line: 'M6 6l12 12M18 6 6 18' },
   back: { line: 'M15 5l-7 7 7 7' },
   chevron: { line: 'M6 9.5l6 6 6-6' },
+  video: { line: 'M3.5 6.5h11v11h-11ZM14.5 10.5l6-3.5v10l-6-3.5' },
   export: { line: 'M12 4v10.5M7.5 10l4.5 4.5 4.5-4.5M5 15v4.5h14V15' },
   undo: { line: 'M8.5 5 4 9.5 8.5 14M4 9.5h10a5.25 5.25 0 0 1 0 10.5h-3' },
   clear: { line: 'M4 6.5h16M9 6.5V4h6v2.5M6 6.5 7 20h10l1-13.5' },

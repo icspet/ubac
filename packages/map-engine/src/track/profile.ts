@@ -10,8 +10,7 @@ import {
   READOUT_ZOOM,
 } from '../slope/point'
 
-/** A line needs no aspect. */
-type Reading = Pick<PointReading, 'elevation' | 'slope'>
+type Reading = Pick<PointReading, 'elevation' | 'slope'> & { aspect?: number | null }
 
 import { between, hasElevation, lineLength, metresBetween } from './line'
 import { type Climb, climb, interpolateElevations } from './summary'
@@ -32,7 +31,7 @@ const GRADIENT_REACH = 15
 const MIN_TERRAIN_RUN = 10
 
 /** A slope this steep is shown even when another point of its column has no data. */
-const PAINTED_FROM = 30
+export const PAINTED_FROM = 30
 
 export interface Sample {
   /** Metres along the line. */
@@ -83,6 +82,8 @@ export interface ProfileColumn {
   /** Null is no data: never flat, never under 30°. */
   elevation: number | null
   slope: number | null
+  /** Bearing the ground of `slope` falls towards. Null is no data, or ground with none. */
+  aspect: number | null
   /**
    * Degrees of the line itself there, along the way it is drawn: under 0 it goes down. Null without
    * the elevations to tell.
@@ -176,6 +177,9 @@ function gradientAt(
   return (Math.atan((count * sumDE - sumD * sumE) / spread) * 180) / Math.PI
 }
 
+const known = (degrees: number | null | undefined) =>
+  degrees === undefined || Number.isNaN(degrees) ? null : degrees
+
 function columns(
   samples: Sample[],
   readings: (Reading | undefined)[],
@@ -224,6 +228,7 @@ function columns(
       segment,
       elevation: elevationOf(i) ?? null,
       slope: gap ? null : slope,
+      aspect: gap ? null : known(readings[i]?.aspect),
       gradient: gradientAt(samples, i, elevationOf, minRun),
       incomplete: missing >= 0,
     })

@@ -1,6 +1,7 @@
 import { type Colours, SLOPE_LAYER, SLOPE_SOURCE } from '@ubac/map-engine'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { BULLETINS_URL } from './avalancheCopy'
+import { SLOPE_NOTE, STEEP_FACES_NOTE } from './filterNote'
 import { Info } from './Info'
 import { LoadingColours } from './LoadingColours'
 import { legendHeight } from './publishHeight'
@@ -73,7 +74,7 @@ export function SlopeLegend({ map }: Props) {
           <p className="legend__note">Elevation data: Mapterhorn.</p>
           {/* Also when only part of the view has data, because that part is painted (FR-012). */}
           {coverage !== 'pending' && !zoomedOut && (
-            <p className="legend__note">Short steep faces can read flatter than they are.</p>
+            <p className="legend__note">{STEEP_FACES_NOTE}</p>
           )}
         </Info>
         {/* After the "i", so that the words never push it along. */}
@@ -87,7 +88,7 @@ export function SlopeLegend({ map }: Props) {
           </li>
         ))}
       </ul>
-      <p className="legend__note">Slope is not avalanche danger.</p>
+      <p className="legend__note">{SLOPE_NOTE}</p>
       <a className="legend__link" href={BULLETINS_URL} target="_blank" rel="noopener">
         Avalanche bulletins
       </a>

@@ -174,14 +174,15 @@ const CLASS_THRESHOLDS = [30, 35, 40, 45]
  * Degrees as the card shows them: rounded to one decimal, but never across a class threshold.
  * A value under 30 that would round to 30.0 shows 29.9, because 30.0 would name a class the
  * map does not paint there. 31.96 still shows 32.0, and values at or above a threshold round
- * normally.
+ * normally. With `decimals` 0 the same holds for whole degrees: 34.7 shows 34.
  */
-export function formatSlope(degrees: number): string {
-  let tenths = Math.round(degrees * 10)
+export function formatSlope(degrees: number, decimals: 0 | 1 = 1): string {
+  const scale = 10 ** decimals
+  let steps = Math.round(degrees * scale)
   for (const threshold of CLASS_THRESHOLDS) {
-    if (degrees < threshold && tenths >= threshold * 10) tenths = threshold * 10 - 1
+    if (degrees < threshold && steps >= threshold * scale) steps = threshold * scale - 1
   }
-  return (tenths / 10).toFixed(1)
+  return (steps / scale).toFixed(decimals)
 }
 
 export interface PointReaderDeps {

@@ -19,7 +19,14 @@ import type { Map as MapLibreMap } from 'maplibre-gl'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { BULLETINS_URL } from './avalancheCopy'
 import { CopyLink } from './CopyLink'
-import { FILTER_NOTE, FLAT_WARNING, LAKES_NOTE, LINE_WARNING } from './filterNote'
+import {
+  FILTER_NOTE,
+  FLAT_WARNING,
+  LAKES_NOTE,
+  LINE_WARNING,
+  SLOPE_NOTE,
+  STEEP_FACES_NOTE,
+} from './filterNote'
 import { Icon } from './Icon'
 import { Info } from './Info'
 import { publishHeight } from './publishHeight'
@@ -297,7 +304,7 @@ export function TerrainFilterPanel({ state, map, view, point, line }: Props) {
           )}
           {source?.status === 'unknown' && <p className="legend__note">Source unknown</p>}
           <p className="legend__note">Elevation data: Mapterhorn.</p>
-          <p className="legend__note">Short steep faces can read flatter than they are.</p>
+          <p className="legend__note">{STEEP_FACES_NOTE}</p>
           {flatOnly && <p className="legend__note">{LAKES_NOTE}</p>}
         </Info>
         <button
@@ -367,7 +374,7 @@ export function TerrainFilterPanel({ state, map, view, point, line }: Props) {
       </div>
       <div className="filter-said">
         {status}
-        <p className="filter-note">Slope is not avalanche danger.</p>
+        <p className="filter-note">{SLOPE_NOTE}</p>
         <p className="filter-note">{FILTER_NOTE}</p>
         {lineWarning}
         {/* Its room is kept: the phone's sheet grows upwards and would move "Flat". */}

@@ -17,7 +17,8 @@ import { legendHeight } from './publishHeight'
 export const PHOTO_NOTE = "Photo from a past flight, not today's snow. Dates vary by place."
 
 const TIMEOUT_MS = 20_000
-const fetchPhoto = (url: string, signal: AbortSignal) => privateFetch(url, signal, TIMEOUT_MS)
+export const fetchPhoto = (url: string, signal: AbortSignal) =>
+  privateFetch(url, signal, TIMEOUT_MS)
 
 /** What the map has now: the services with ground in view, and how their tiles are doing. */
 interface Photo {
