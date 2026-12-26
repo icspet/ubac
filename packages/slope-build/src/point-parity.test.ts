@@ -192,7 +192,7 @@ describe('createPointReader and the build on a synthetic Aneto', () => {
         if (at?.px !== px || at.py !== py)
           throw new Error(`pixel ${px}, ${py} maps to ${at?.px}, ${at?.py}`)
         const r = await read(lng, lat)
-        if (!r) throw new Error(`no reading at ${px}, ${py}`)
+        if (!r || r === 'failed' || r.slope === null) throw new Error(`no reading at ${px}, ${py}`)
         classes[py * SIZE + px] = classIndex(r.slope)
         if ([30, 35, 40, 45].some((c) => Math.abs(r.slope - c) < 0.01)) nearThreshold++
       }

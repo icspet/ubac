@@ -308,7 +308,7 @@ test('keeps the level where the height of the point cannot be read', async ({ pa
   await mockBulletin(page, { files: FILES })
   await mockSlopedDem(page, { bands: BANDS, down: true })
   await page.goto(link(NORTH))
-  await expect(card(page)).toContainText('No data')
+  await expect(card(page)).toContainText('The terrain here could not be read')
   await expect(level(page)).toHaveText(['3 Considerable'])
   await expect(entry(page)).toContainText('Highest, Aludes Aragón')
   await expect(line(page)).toContainText('Elevation unknown, highest shown')

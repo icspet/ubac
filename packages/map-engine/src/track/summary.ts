@@ -64,6 +64,7 @@ export function climb(runs: (number | undefined)[][]): Climb {
  */
 export function interpolateElevations(lines: TrackLines): TrackLines {
   return lines.map((line) => {
+    if (line.every((p) => p[2] !== undefined)) return line
     const out = [...line]
     let known = -1
     let distance = 0
