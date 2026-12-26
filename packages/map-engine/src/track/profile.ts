@@ -3,7 +3,12 @@
  * it serves a GPX and a line drawn by hand alike. The terrain is read through the reader given:
  * the point card's, so the chart says the same degrees.
  */
-import { lngLatToTilePixel, type PointReading, READOUT_ZOOM } from '../slope/point'
+import {
+  lngLatToTilePixel,
+  type PointAnswer,
+  type PointReading,
+  READOUT_ZOOM,
+} from '../slope/point'
 
 /** A line needs no aspect. */
 type Reading = Pick<PointReading, 'elevation' | 'slope'>
@@ -105,7 +110,11 @@ export interface LineProfile {
   missingElevation: boolean
 }
 
-type ReadPoint = (lng: number, lat: number, signal?: AbortSignal) => Promise<Reading | undefined>
+type ReadPoint = (
+  lng: number,
+  lat: number,
+  signal?: AbortSignal,
+) => Promise<Reading | Exclude<PointAnswer, PointReading>>
 
 /** Reads every sample, one DEM tile after another, so each tile is decoded once. */
 async function readSamples(samples: Sample[], read: ReadPoint, signal: AbortSignal) {
@@ -122,7 +131,8 @@ async function readSamples(samples: Sample[], read: ReadPoint, signal: AbortSign
     for (const i of list) {
       signal.throwIfAborted()
       const { lng, lat } = samples[i] as Sample
-      readings[i] = await read(lng, lat, signal)
+      const answer = await read(lng, lat, signal)
+      readings[i] = answer === 'failed' ? undefined : answer
     }
   }
   signal.throwIfAborted()
@@ -191,10 +201,10 @@ function columns(
     let missing = -1
     let slope = -Infinity
     for (let i = first; i < after; i++) {
-      const reading = readings[i]
-      if (!reading) missing = i
-      else if (reading.slope > slope) {
-        slope = reading.slope
+      const read = readings[i]?.slope ?? null
+      if (read === null) missing = i
+      else if (read > slope) {
+        slope = read
         steepest = i
       }
     }
@@ -263,7 +273,7 @@ export async function buildProfile(
       elevationOf,
       elevationSource === 'terrain' ? MIN_TERRAIN_RUN : 0,
     ),
-    missingTerrain: readings.includes(undefined),
+    missingTerrain: readings.some((r) => (r?.slope ?? null) === null),
     missingElevation: samples.some((_, i) => elevationOf(i) === undefined),
   }
 }

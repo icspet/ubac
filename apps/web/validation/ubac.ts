@@ -2,7 +2,7 @@ import { chromium } from '@playwright/test'
 import { MAPTERHORN_PLANET } from '@ubac/map-engine'
 import { PMTiles } from 'pmtiles'
 import type { DemData } from '../../../packages/map-engine/src/slope/dem-source'
-import { createPointReader } from '../../../packages/map-engine/src/slope/point'
+import { createPointReader, type PixelReading } from '../../../packages/map-engine/src/slope/point'
 
 /** Mapterhorn stores z13 and up in one archive per z6 tile, named `6-X-Y.pmtiles`. */
 const regional = (z: number, x: number, y: number) =>
@@ -31,7 +31,7 @@ export function rawDem(getTile: (tile: TileId) => Promise<ArrayBuffer | undefine
 
 export interface Ubac {
   /** Elevation and Horn slope at a zoom, through the app's `createPointReader`. */
-  read: (lng: number, lat: number, zoom: number) => ReturnType<ReturnType<typeof createPointReader>>
+  read: (lng: number, lat: number, zoom: number) => Promise<PixelReading | undefined>
   /** Raw tile bytes, routed to the planet or the regional archive like the app would. */
   getTile: (tile: { z: number; x: number; y: number }) => Promise<ArrayBuffer | undefined>
   /** Bytes fetched since the last call, by zoom. */
@@ -103,7 +103,11 @@ export async function openUbac(): Promise<Ubac> {
     return reader
   }
   return {
-    read: (lng, lat, zoom) => readerAt(zoom)(lng, lat),
+    read: async (lng, lat, zoom) => {
+      const reading = await readerAt(zoom)(lng, lat)
+      if (reading === 'failed' || reading?.slope === null) throw new Error('A DEM tile failed')
+      return reading
+    },
     getTile,
     bytes: stats,
     decodeTimed: async (bytes) => (await run(Buffer.from(bytes).toString('base64'))).ms,

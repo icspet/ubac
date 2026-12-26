@@ -90,6 +90,33 @@ describe('buildProfile', () => {
     expect(profile.summary.descent).toBeLessThan(1750)
   })
 
+  it('keeps the elevation where only the slope did not load, and never a flat slope', async () => {
+    const partly = async (_lng: number, lat: number) => {
+      const d = metresNorth(lat)
+      return { elevation: 3000 - d, slope: d >= 400 && d < 600 ? null : 20 }
+    }
+    const profile = await buildProfile(
+      [[north(0), north(1000)]],
+      { start: 0, end: 0 },
+      partly,
+      signal,
+    )
+    expect(profile).toMatchObject({ missingTerrain: true, missingElevation: false })
+    const inGap = profile.columns.filter((c) => c.from >= 400 && c.to <= 600)
+    expect(inGap.length).toBeGreaterThan(10)
+    for (const c of inGap) {
+      expect(c).toMatchObject({ slope: null, incomplete: true })
+      expect(c.elevation).toBeCloseTo(3000 - metresNorth(c.lat), 6)
+    }
+  })
+
+  it('counts terrain that did not load as missing', async () => {
+    const line: TrackLines = [[north(0), north(100)]]
+    const none = await buildProfile(line, { start: 0, end: 0 }, async () => 'failed', signal)
+    expect(none).toMatchObject({ missingTerrain: true, missingElevation: true })
+    expect(none.columns.every((c) => c.slope === null && c.incomplete)).toBe(true)
+  })
+
   it('says when a column drawn steep has a part without data', async () => {
     // A 100 km line: each column stands for about 417 m, and one holds both the hole and the face.
     const mixed = (slope: number) => async (_lng: number, lat: number) => {
