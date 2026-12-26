@@ -80,8 +80,8 @@ L'esquiador no vol que es vegi on aparca. Retalla els primers 300 m de la línia
 
 - **FR-001**: L'usuari MUST poder obrir un fitxer GPX 1.0 o 1.1 amb un botó, i a l'escriptori també arrossegant-lo.
 - **FR-002**: El fitxer MUST llegir-se al navegador. Cap dada del fitxer MUST enviar-se enlloc. Les tessel·les del mapa que es demanen en enquadrar la línia revelen la zona que es mira, igual que en moure el mapa a mà. Per fer el gràfic del pendent es demanen a Mapterhorn totes les tessel·les z13 per on passa la línia, també quan el fitxer porta altituds: això revela el corredor de la línia, amb una precisió d'uns 3,5 km.
-- **FR-003**: La línia MUST seguir el relleu i distingir-se sobre neu, sobre roca i sobre les quatre classes de pendent. El color surt dels tokens i no és càlid ni verd.
-- **FR-004**: La línia MUST NOT acolorir-se per velocitat, pendent ni risc, i la interfície MUST NOT comparar línies ni donar punts, rècords o rànquings.
+- **FR-003**: La línia MUST seguir el relleu i distingir-se sobre neu, sobre roca i sobre les quatre classes de pendent. El color surt dels tokens i no és càlid ni verd, tret dels trams drets (FR-015).
+- **FR-004**: La línia MUST NOT acolorir-se per velocitat ni risc, i la interfície MUST NOT comparar línies ni donar punts, rècords o rànquings. El pendent del terreny s'hi marca segons la FR-015 (canviat per l'Alex el 2026-12-26).
 - **FR-005**: La interfície MUST mostrar distància, pujada, baixada i altituds màxima i mínima, i dir si l'altitud és del fitxer o del relleu.
 - **FR-006**: El perfil MUST poder-se recórrer amb el dit, el ratolí i el teclat.
 - **FR-007**: L'usuari MUST poder retallar l'inici i el final. Tot el que en surti més endavant (vídeo, enllaç, pòster, exportació) fa servir només la línia retallada.
@@ -99,6 +99,12 @@ L'esquiador no vol que es vegi on aparca. Retalla els primers 300 m de la línia
   - Si falten dades d'una part, els metres i el pendent MUST dur «≥» o dir que en falten, i mai llegir-se com a terreny planer.
   - Tocar el pendent més dret en marca el lloc al gràfic i al mapa.
   - El resum MUST NOT puntuar la línia, qualificar-la ni comparar-la amb una altra (FR-004).
+- **FR-015**: Sobre el mapa, la línia MUST marcar els trams que passen per terreny de 30°, 35°, 40° i 45° o més amb els colors de pendent, amb les mateixes dades que el gràfic: cada tram porta la classe del pendent més dret que s'hi ha llegit.
+  - Un tram sense dades, o llegit a mitges i per sota de 30°, MUST sortir puntejat, i mai com el terreny de menys de 30°.
+  - Mentre es recalcula, cap marca de la línia o del retall anterior MUST quedar al mapa.
+  - El panell MUST dir què vol dir cada color, també amb els gràfics plegats. Plegats, MUST dir també «Slope is not avalanche danger.» i portar l'enllaç als butlletins.
+  - A la vista d'allaus la línia MUST NOT portar els colors de pendent, que s'hi llegirien com a nivells de perill.
+  - Els trams rectes sense camí (spec 015) MUST continuar a ratlles, també quan són drets.
 
 ### Key Entities
 

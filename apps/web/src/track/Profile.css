@@ -76,6 +76,68 @@
   border: 1px solid var(--ubac-grafit-700);
 }
 
+/* The colours of the line on the map, a swatch as wide as the line before each. */
+.steep-key {
+  margin-top: 4px;
+}
+
+.steep-key a {
+  color: var(--ubac-neu);
+  text-underline-offset: 3px;
+}
+
+.steep-key ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  font: var(--ubac-type-note);
+  font-variant-numeric: tabular-nums;
+}
+
+.steep-key li {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.steep-key li::before {
+  content: "";
+  width: 14px;
+  height: 5px;
+  border-radius: var(--ubac-radius-full);
+  background: var(--swatch, var(--ubac-accent));
+}
+
+.steep-key [data-steep="30"] {
+  --swatch: var(--ubac-risc-30);
+}
+
+.steep-key [data-steep="35"] {
+  --swatch: var(--ubac-risc-35);
+}
+
+.steep-key [data-steep="40"] {
+  --swatch: var(--ubac-risc-40);
+}
+
+.steep-key [data-steep="45"] {
+  --swatch: var(--ubac-risc-45);
+}
+
+.steep-key [data-steep="none"] {
+  --swatch:
+    radial-gradient(circle at 2.5px, var(--ubac-grafit-200) 1.5px, var(--ubac-nit) 2px) 0 / 5px 100%;
+}
+
+.steep-key a:focus-visible {
+  outline: var(--ubac-focus-ring);
+  outline-offset: var(--ubac-focus-offset);
+}
+
 .terrain-figures {
   display: grid;
   justify-items: start;
@@ -428,6 +490,7 @@
   width: 100%;
 }
 
+.steep-key[data-stale="true"],
 .profile__charts[data-stale="true"],
 .profile__notes[data-stale="true"] {
   opacity: 0.35;

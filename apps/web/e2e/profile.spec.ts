@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import AxeBuilder from '@axe-core/playwright'
+import { mockBulletin } from './bulletin-mock'
 import { pickView } from './map-views'
 import { mockDem, mockMapterhorn } from './mapterhorn-mock'
 import { at, mockSlopedDem, VALLEY } from './sloped-dem'
@@ -38,6 +39,27 @@ const figure = (page: Page, name: string) =>
   panel(page).locator('.profile__figure', { hasText: name }).locator('dd')
 const mark = (page: Page) => page.locator('.track-mark')
 const toggle = (page: Page) => panel(page).getByRole('button', { name: 'Charts and trim' })
+
+const MARKED = [30, 35, 40, 45, null]
+
+/** The marked stretches of the line on the map, with the latitude each starts at. */
+const marks = (page: Page) =>
+  page.evaluate(async () => {
+    const source = window.__ubacMap?.getSource('ubac-track-steep') as unknown as
+      | {
+          getData: () => Promise<{
+            features: {
+              properties: { slope: number | null }
+              geometry: { coordinates: number[][] }
+            }[]
+          }>
+        }
+      | undefined
+    return ((await source?.getData())?.features ?? []).map(({ properties, geometry }) => ({
+      slope: properties.slope,
+      from: geometry.coordinates[0]?.[1] ?? 0,
+    }))
+  })
 
 async function open(page: Page, file = gpx()) {
   await page.goto('/')
@@ -125,6 +147,35 @@ test.describe('line profile', () => {
     await expect.poll(() => metres(page, '35° or more')).toBeLessThan(over35 - 450)
   })
 
+  test('marks the steep stretches on the map, and what has no data', async ({ page }) => {
+    await mockBulletin(page)
+    await mockSlopedDem(page)
+    await open(page)
+    // From the top down: the bands of 33, 38, 43 and 48 degrees, then ground with no data.
+    await expect.poll(async () => (await marks(page)).map((m) => m.slope)).toEqual(MARKED)
+    const placed = await marks(page)
+    const row = (lat: number) => (lat - at(0)[1]) / (at(1)[1] - at(0)[1])
+    for (const [i, from] of [150, 250, 300, 350, 512].entries()) {
+      expect(Math.abs(row(placed[i]?.from ?? 0) - from), `mark ${i}`).toBeLessThan(6)
+    }
+    const key = panel(page).locator('.steep-key')
+    await expect(key).toContainText('Line colour: estimated terrain slope.')
+    await expect(key.locator('li')).toHaveText(['Under 30°', '30°', '35°', '40°', '45°', 'No data'])
+    // Said once: by the charts, or by the key while they are folded.
+    const note = panel(page).getByText('Slope is not avalanche danger.')
+    await expect(note).toHaveCount(1)
+    await toggle(page).click()
+    await expect(key).toContainText('Slope is not avalanche danger.')
+    await expect(key.getByRole('link', { name: 'Avalanche bulletins' })).toBeVisible()
+
+    // Among danger levels its colours would read as one of them.
+    await pickView(page, 'Avalanche')
+    await expect.poll(async () => (await marks(page)).length).toBe(0)
+    await expect(key).toHaveCount(0)
+    await pickView(page, 'Relief')
+    await expect.poll(async () => (await marks(page)).map((m) => m.slope)).toEqual(MARKED)
+  })
+
   test('shows no figure of the line before while it reads the new one', async ({ page }) => {
     await page.addInitScript(() => {
       const post = Worker.prototype.postMessage
@@ -146,6 +197,7 @@ test.describe('line profile', () => {
     await panel(page).getByRole('slider', { name: 'Trim end' }).fill('500')
     await expect(terrain.locator('dd')).toHaveText(['–', '–', '–', '–'])
     await expect(terrain).toContainText('Steepest: –')
+    await expect.poll(async () => (await marks(page)).length).toBe(0)
     expect((await terrain.boundingBox())?.height).toBe(height)
   })
 

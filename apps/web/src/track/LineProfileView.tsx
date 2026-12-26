@@ -7,7 +7,7 @@ import { LineCharts } from './LineCharts'
 import { TerrainFigures } from './TerrainFigures'
 
 /** The European Avalanche Warning Services, as in the slope legend. An e2e test compares them. */
-const BULLETINS_URL = 'https://www.avalanches.org/'
+export const BULLETINS_URL = 'https://www.avalanches.org/'
 
 interface Props {
   map: MapLibreMap | null

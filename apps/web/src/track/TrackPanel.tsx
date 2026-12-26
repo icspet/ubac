@@ -8,6 +8,7 @@ import {
   hasElevation,
   removeTrack,
   showTrack,
+  steepMarks,
   TRACK_SOURCE,
   trimLines,
 } from '@ubac/map-engine/track'
@@ -32,6 +33,7 @@ import { ExportButton } from './ExportButton'
 import { holdHash } from './holdHash'
 import { LineFigures } from './LineFigures'
 import { LineProfileView } from './LineProfileView'
+import { SteepKey } from './SteepKey'
 import { TrimControls } from './TrimControls'
 import type { OpenedTrack } from './trackCode'
 import { useLineProfile } from './useLineProfile'
@@ -42,6 +44,8 @@ const VideoDialog = lazy(() => import('../video/VideoDialog'))
 interface Props {
   /** A terrain filter is set: on a phone its note is said here, where its panel has no room. */
   filtered?: boolean | undefined
+  /** The map shows danger levels: slope colours on the line would read as one of them. */
+  dangerShown?: boolean | undefined
   map: MapLibreMap | null
   track: OpenedTrack
   onRemove: () => void
@@ -64,7 +68,8 @@ const UNTRIMMED: Trim = { start: 0, end: 0 }
 const TERRAIN_PARTLY = 'Some terrain data could not be loaded: the GPX has no elevation there.'
 const TERRAIN_UNREAD = 'The terrain data could not be read: the GPX has no elevation.'
 
-export function TrackPanel({ map, track, onRemove, onFail, drawn, filtered }: Props) {
+export function TrackPanel(props: Props) {
+  const { map, track, onRemove, onFail, drawn, filtered, dangerShown } = props
   const isDrawn = drawn !== undefined
   // A file's line never changes while its panel is up; a drawn one does, and is never framed.
   const file = useRef(track)
@@ -86,6 +91,14 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn, filtered }: Pr
   const latest = useRef(shape)
   latest.current = shape
   const stale = profile.stale || drawn?.moving === true
+  // Of the line as it is now, or none: marks of the line before would leave out a steep stretch.
+  const columns = (!dangerShown && profile.profile?.columns) || []
+  const marks = useMemo(
+    () => (stale || columns.length === 0 ? undefined : steepMarks(shape, lines, columns)),
+    [stale, columns, shape, lines],
+  )
+  // A file's line has been drawn, and what changes from here on is drawn over it.
+  const [drawnOnce, setDrawnOnce] = useState(false)
   const reframe = useRef<() => void>(() => {})
   const charts = useRef<HTMLDivElement>(null)
 
@@ -124,7 +137,9 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn, filtered }: Pr
     const draw = () => {
       showTrack(map, latest.current, abort.signal)
         .then(() => {
-          if (!abort.signal.aborted) frame()
+          if (abort.signal.aborted) return
+          setDrawnOnce(true)
+          frame()
         })
         // Drawing or framing. Not logged: the error may quote the file's places.
         .catch(() => {
@@ -145,13 +160,13 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn, filtered }: Pr
     }
   }, [map, isDrawn])
 
-  // The trim and each point drawn redraw the line where the camera is. Until a file's line is
-  // first drawn, `draw` has it.
+  // The trim, each point drawn and the marks redraw the line where the camera is. Until a file's
+  // line is first drawn, `draw` has it.
   useEffect(() => {
-    if (!map || (!isDrawn && !map.getSource(TRACK_SOURCE))) return
+    if (!map || (!isDrawn && !(drawnOnce && map.getSource(TRACK_SOURCE)))) return
     const abort = new AbortController()
     const show = () => {
-      showTrack(map, shape, abort.signal, track.dashes).catch(() => {
+      showTrack(map, shape, abort.signal, { dashes: track.dashes, marks }).catch(() => {
         if (!abort.signal.aborted) failed.current()
       })
     }
@@ -161,7 +176,7 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn, filtered }: Pr
       abort.abort()
       map.off('style.load', show)
     }
-  }, [map, shape, isDrawn, track.dashes])
+  }, [map, shape, isDrawn, track.dashes, marks, drawnOnce])
 
   const toggle = () => setOpen((was) => !was)
   // The panel changed height: the line is framed in what is left.
@@ -274,6 +289,7 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn, filtered }: Pr
         {measured && (
           <>
             <LineFigures profile={profile.profile} stale={stale} />
+            {columns.length > 0 && <SteepKey columns={columns} stale={stale} warn={!open} />}
             <div className="profile__head">
               <button
                 type="button"
