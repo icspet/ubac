@@ -172,8 +172,12 @@ body {
   user-select: none;
 }
 
-/* What is worth copying, and what is typed in: Safari would not let a field be. */
-.app :is(input, .readout__coordinates, .region-card p) {
+/* What is typed in, which Safari needs to be told of, and what is worth copying. A bulletin whole or
+   not at all: a copy without its danger levels would still read as a complete one. */
+input,
+.readout__coordinates,
+.region-card__body,
+.point-danger {
   user-select: text;
 }
 

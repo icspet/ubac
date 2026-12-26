@@ -14,7 +14,7 @@ import { Info } from './Info'
 import { LoadingColours } from './LoadingColours'
 import { legendHeight } from './publishHeight'
 
-/** Always on screen (spec 016, FR-006). */
+/** On screen with the legend; the open calendar covers it for a moment (spec 016, FR-006). */
 export const SUN_NOTE =
   'Sun and shade from the terrain, an estimate. Clouds and trees are not counted.'
 const STEP_MINUTES = 10

@@ -64,6 +64,28 @@ test('the bar measures what it says, and follows every bit of zoom', async ({ pa
   }
 })
 
+test('its figures keep their shape while the bar goes to a new distance', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await measured(page, [12])
+  const before = await said(page)
+  const seen = await page.evaluate(async () => {
+    const element = document.querySelector<HTMLElement>('.map-scale__bar')
+    const figures = [...document.querySelectorAll<HTMLElement>('.map-scale__bar > span')]
+    window.__ubacMap?.jumpTo({ zoom: 13 })
+    // Halfway, whatever the speed of the machine.
+    const [animation] = element?.getAnimations() ?? []
+    if (!animation) throw new Error('the bar jumps')
+    animation.pause()
+    animation.currentTime = 60
+    await new Promise(requestAnimationFrame)
+    const stretched = figures.map((f) => f.getBoundingClientRect().width / f.offsetWidth)
+    return { stretched, animated: figures.flatMap((f) => f.getAnimations()).length }
+  })
+  for (const ratio of seen.stretched) expect(Math.abs(ratio - 1)).toBeLessThan(0.1)
+  expect(seen.animated).toBe(0)
+  await expect.poll(() => said(page)).toBeLessThan(before)
+})
+
 // Whatever is at the bottom of an upright phone, a safety note above all, stays clear of them.
 for (const [width, height] of [
   [1280, 800],
