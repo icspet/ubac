@@ -20,9 +20,9 @@ const DRAWN_PISTES: ExpressionSpecification = [
 ]
 
 /**
- * Lifts and pistes as thin neutral lines (FR-007). A lift is solid, a piste is dotted. Pistes
- * carry one colour whatever their grade: a red or black piste would read as slope data, so the
- * difficulty is never read (FR-022).
+ * Lifts and pistes as thin neutral lines (FR-007). A lift is solid, a piste is dotted. These
+ * pistes carry one colour whatever their grade; `piste-grades.ts` lays the grade colours over them
+ * where they cannot read as slope data (FR-022).
  */
 export function lineLayers(region: MuntanyaRegion): LineLayerSpecification[] {
   const base = { type: 'line', source: MUNTANYA_SOURCES[region] } as const

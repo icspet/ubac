@@ -1,4 +1,9 @@
-import { type LinkedPoint, type MapViewId, readLinkedPoint } from '@ubac/map-engine'
+import {
+  type LinkedPoint,
+  type MapViewId,
+  pisteGradesShown,
+  readLinkedPoint,
+} from '@ubac/map-engine'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { type ComponentType, useCallback, useEffect, useRef, useState } from 'react'
 import { MapView } from './map/MapView'
@@ -39,6 +44,7 @@ type Legend = ComponentType<{
   map: MapLibreMap | null
   drawing?: boolean
   onLight: (lightAt: LightAt | null) => void
+  pisteGrades: boolean
 }>
 
 /** What each map view shows in the legend's place. The filter's panel says its own. */
@@ -135,6 +141,7 @@ export function App() {
   const painted = useFilterLayer(map, filtering ? filter.filter : null)
 
   const Legend = legends[shownView]
+  const pisteGrades = pisteGradesShown(shownView, line !== null)
   // Whether a place is in the sun, while the sun view is on: for the card of a point.
   const [light, setLight] = useState<{ at: LightAt } | null>(null)
   const onLight = useCallback((at: LightAt | null) => setLight(at && { at }), [])
@@ -167,7 +174,7 @@ export function App() {
 
   return (
     <main className="app" data-theme="dark">
-      <MapView view={shownView} point={point} onMap={setMap} />
+      <MapView view={shownView} pisteGrades={pisteGrades} point={point} onMap={setMap} />
       <header className="chrome chrome--top">
         <Brand />
         <MapViewPicker
@@ -207,7 +214,7 @@ export function App() {
           line={line !== null}
         />
       )}
-      {Legend && <Legend map={map} drawing={drawing} onLight={onLight} />}
+      {Legend && <Legend map={map} drawing={drawing} onLight={onLight} pisteGrades={pisteGrades} />}
       {line?.kind === 'file' && (
         <line.code.TrackPanel
           key={line.key}

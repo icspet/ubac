@@ -15,7 +15,9 @@ The bar is Flighty: calm, precise, nothing generic. Every visible change uses th
 `packages/design-tokens` (Nit polar palette, Atkinson Hyperlegible Next and Mono) and the rules in
 `docs/brand/GUIA.md`. No hard-coded colours or fonts in components. No default component-library
 look, no gradients for decoration, no emoji in UI. Warm colours (yellow, orange, red, purple) are
-reserved for slope and avalanche data. Every UI change ships a visual baseline.
+reserved for slope and avalanche data, with one exception: a resort ski piste may carry the colour
+of the resort's own grade, only while neither slope nor avalanche colours are on the map. Every UI
+change ships a visual baseline.
 
 ### III. Specs drive the work
 No feature code without a spec in `specs/NNN-name/` (spec.md, plan.md, tasks.md). One backlog
@@ -67,4 +69,4 @@ avoid new dependencies unless they remove real work, and keep each PR reviewable
 This constitution overrides other guidance. Amend it in its own PR, with a version bump and the
 reason in the PR body. Reviews cite principles by number (for example "breaks II").
 
-**Version**: 1.2.0 | **Ratified**: 2026-12-14 | **Last Amended**: 2026-12-21
+**Version**: 1.3.0 | **Ratified**: 2026-12-14 | **Last Amended**: 2026-12-26

@@ -80,3 +80,7 @@ Format: `[ID] [P?] [Story] Description`. `[P]` = can run in parallel with the ot
 2. MVP of the names (US1): T002 to T009 give peaks with elevation on the map; T010 and T011 complete the classes; T012 and T013 fix the density with Alex before T014 builds the final archives.
 3. Search (US2) runs in parallel with US1, since it shares no files with it: T015, T016, then T017 to T020.
 4. T022 closes the feature.
+
+## Piste colour by grade (#144)
+
+- [x] T035 Colour resort pistes by their own grade in Relief, grey wherever slope or danger colours can be on the map (FR-007, FR-022): `piste:difficulty` in `ubac-muntanya.yml`, `pista` tokens, `packages/map-engine/src/labels/piste-grades.ts`. The mountain archives must be rebuilt for the colours to show.

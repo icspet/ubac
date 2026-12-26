@@ -17,6 +17,7 @@ import {
   registerProtocols,
   type SharpMap,
   setMapView,
+  setPisteGrades,
   setViewCredit,
   sharpRelief,
   views,
@@ -41,6 +42,8 @@ const CARD_ROOM = { top: 140, bottom: 40, left: 180, right: 180 }
 
 interface Props {
   view: MapViewId
+  /** The ski pistes show the colour of their grade. */
+  pisteGrades: boolean
   /** The marked point, as it is when the map is made: a link that says no place opens on it. */
   point: LinkedPoint | null
   onMap?: (map: MapLibreMap | null) => void
@@ -64,11 +67,13 @@ declare global {
   }
 }
 
-export function MapView({ view, point, onMap }: Props) {
+export function MapView({ view, pisteGrades, point, onMap }: Props) {
   const container = useRef<HTMLElement>(null)
   const map = useRef<MapLibreMap | null>(null)
   const viewRef = useRef(view)
   viewRef.current = view
+  const gradesRef = useRef(pisteGrades)
+  gradesRef.current = pisteGrades
   const onMapRef = useRef(onMap)
   onMapRef.current = onMap
   const styleReady = useRef(false)
@@ -151,6 +156,7 @@ export function MapView({ view, point, onMap }: Props) {
     instance.once('style.load', () => {
       styleReady.current = true
       setMapView(instance, viewRef.current)
+      setPisteGrades(instance, gradesRef.current)
       addPeakIcon(instance, icons.signal).catch((error) => {
         if (!icons.signal.aborted) console.error('Cannot add the peak icon:', error)
       })
@@ -177,8 +183,10 @@ export function MapView({ view, point, onMap }: Props) {
   useEffect(() => {
     const instance = map.current
     // Not isStyleLoaded(): it is false while tiles stream in, and the click would be lost.
-    if (instance && styleReady.current) setMapView(instance, view)
-  }, [view])
+    if (!instance || !styleReady.current) return
+    setMapView(instance, view)
+    setPisteGrades(instance, pisteGrades)
+  }, [view, pisteGrades])
 
   return <section ref={container} className="map" aria-label="3D map" />
 }

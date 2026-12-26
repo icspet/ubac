@@ -109,13 +109,13 @@ Definicions. **Zoom**: la zoom del mapa de MapLibre amb tessel·les de 512 px, c
 
 - **FR-005**: Dins cada franja, quan no hi caben totes les etiquetes, MUST guanyar per aquest ordre: classe (poble i cim abans que paratge), cota, i prominència només per desempatar quan OSM la té (decisió 17). Les etiquetes no es poden solapar entre elles ni amb els controls de la interfície.
 - **FR-006**: El nombre d'etiquetes visibles per pantalla MUST quedar per sota d'un màxim per franja (SC-003), amb llindars que l'Alex fixa a l'app.
-- **FR-007**: Les línies de carreteres, pistes forestals, remuntadors i pistes d'esquí MUST ser primes i neutres (tokens `grafit`), per sota de les etiquetes i sense tapar el pendent. Les pistes d'esquí MUST NOT dur els colors de dificultat habituals (verd, blau, vermell, negre), perquè el vermell és un color de dada de pendent.
+- **FR-007**: Les línies de carreteres, pistes forestals, remuntadors i pistes d'esquí MUST ser primes i neutres (tokens `grafit`), per sota de les etiquetes i sense tapar el pendent. Les pistes d'esquí MUST NOT dur els colors de dificultat habituals (verd, blau, vermell, negre), perquè el vermell és un color de dada de pendent. Excepció (#144, decisió de l'Alex del 2026-12-26): a la vista Relief, sense cap línia oberta, una pista de descens d'estació MUST dur el color del seu grau (FR-022).
 - **FR-008**: Cap text d'aquesta feature MUST dir o suggerir que un lloc, un refugi, una pista o un itinerari sigui segur o recomanat ("safe", "safe route", "recommended", "easy way") (constitució I). Els remuntadors i les pistes no diuen si estan oberts: OSM no ho sap.
 - **FR-009**: Les dades de noms MUST venir d'arxius PMTiles per regió, amb el mateix model que el pendent: una carpeta de dades fora del repositori al portàtil de l'Alex en local (servida per `pnpm dev` amb peticions de rang), un arxiu de prova petit comès per a CI i e2e, i Cloudflare R2 en desplegar (com T034).
 - **FR-010**: L'atribució del mapa MUST citar "© OpenStreetMap contributors" amb l'enllaç a https://www.openstreetmap.org/copyright, i el mapa base de Protomaps si se'n fa servir (ODbL, obra produïda).
 - **FR-011**: Si l'arxiu de noms d'una regió no hi és o falla, el mapa MUST seguir funcionant sense etiquetes allà i sense errors de consola.
 - **FR-021**: Les etiquetes MUST estar sempre actives, sense interruptor, en aquesta feature (decisió 7).
-- **FR-022**: Les pistes d'esquí MUST dibuixar-se primes i neutres, amb el nom a z14 o més, i els itineraris d'esquí de muntanya d'OSM (`piste:type=skitour`) MUST NOT dibuixar-se (decisions 2 i 3).
+- **FR-022**: Les pistes d'esquí MUST dibuixar-se primes i neutres, amb el nom a z14 o més, i els itineraris d'esquí de muntanya d'OSM (`piste:type=skitour`) MUST NOT dibuixar-se (decisions 2 i 3). Excepció (#144): a la vista Relief, i només mentre no hi ha al mapa cap color de pendent ni de perill, una pista `piste:type=downhill` MUST dibuixar-se contínua amb el color de `piste:difficulty`: `novice` verd, `easy` blau, `intermediate` vermell i `advanced` negre amb vora clara (tokens `pista`). `expert`, `freeride`, `extreme`, les pistes sense grau, les `piste:grooming=backcountry` i les de fons es queden neutres. Com que una línia oberta pot marcar trams drets amb els colors de pendent, amb qualsevol línia oberta les pistes són neutres. La llegenda del relleu diu que el color és el grau de l'estació.
 
 #### Bruixola
 
@@ -153,7 +153,7 @@ Definicions. **Zoom**: la zoom del mapa de MapLibre amb tessel·les de 512 px, c
 - **SC-009** (accessibilitat): la cerca sencera es pot fer només amb el teclat, i una revisió amb axe del cercador obert no troba cap error.
 - **SC-010** (pes): el JS de l'app es manté per sota del pressupost (420 KB gzip) i aquesta feature hi afegeix 15 KB gzip o menys, sense dependències noves al client. Una pantalla de mòbil a z12 baixa 1 MB o menys de tessel·les de noms.
 - **SC-011** (cost i dades, constitució VI): les mides dels arxius de noms de cada regió i el cost mensual es desen a `plan.md` després de la primera construcció; el cost afegit és de 0 EUR mentre les dades càpiguen al nivell gratuït de R2 (10 GB amb el pendent) i el cercador faci servir el servei públic.
-- **SC-012** (colors i textos): un test unitari falla si algun color de les capes d'etiquetes o de línies d'aquesta feature és un token `risc` o no és un token; `pnpm lint` passa sobre tota la còpia nova.
+- **SC-012** (colors i textos): un test unitari falla si algun color de les capes d'etiquetes o de línies d'aquesta feature és un token `risc` o no és un token (les capes de grau de les pistes fan servir els tokens `pista`); `pnpm lint` passa sobre tota la còpia nova.
 
 ## Assumptions
 
@@ -177,7 +177,7 @@ Definicions. **Zoom**: la zoom del mapa de MapLibre amb tessel·les de 512 px, c
 L'Alex ha aprovat la spec amb totes les propostes de les preguntes obertes.
 
 1. **Fonts dels noms: opció A.** Un extracte del mapa base de Protomaps tallat a z14 per a carreteres, pobles, aigua i límits, més una capa pròpia `ubac-muntanya` construïda amb Planetiler i un esquema YAML per a la muntanya (`plan.md`, Recerca 3).
-2. **Pistes d'esquí**: es dibuixen primes i neutres, sense colors de dificultat, amb el nom a z14 o més (FR-007, FR-022).
+2. **Pistes d'esquí**: es dibuixen primes i neutres, sense colors de dificultat, amb el nom a z14 o més (FR-007, FR-022). Canviada el 2026-12-26 (#144): a la vista Relief porten el color del grau.
 3. **Itineraris d'esquí de muntanya d'OSM** (`piste:type=skitour`): queden fora (constitució I).
 4. **Format de la cota**: "3143 m", sense separador de milers.
 5. **Bruixola**: a dalt al centre, com a la referència de FATMAP, sempre visible. El clic torna el nord i manté la inclinació (FR-012, FR-013).

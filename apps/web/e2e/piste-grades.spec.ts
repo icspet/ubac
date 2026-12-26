@@ -17,14 +17,7 @@ const ZOOM = 14.3
  * One invented piste per grade, west to east through the middle of the resort tile. The committed
  * fixture was built before the archives had grades, so these lines are made here.
  */
-const GRADES = [
-  'novice',
-  'easy',
-  'intermediate',
-  'advanced',
-  'freeride',
-  undefined,
-] as const
+const GRADES = ['novice', 'easy', 'intermediate', 'advanced', 'freeride', undefined] as const
 
 async function mockGradedPistes(page: Page) {
   const tile = tileOf(RESORT[1], RESORT[0], 14)

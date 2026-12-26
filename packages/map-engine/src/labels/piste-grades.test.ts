@@ -1,6 +1,6 @@
+import { createExpression } from '@maplibre/maplibre-gl-style-spec'
 import { grafit, pista, risc } from '@ubac/design-tokens'
-import type { FilterSpecification, LayerSpecification } from 'maplibre-gl'
-import { createExpression, featureFilter } from '@maplibre/maplibre-gl-style-spec'
+import type { LayerSpecification } from 'maplibre-gl'
 import { describe, expect, it } from 'vitest'
 import { mapViews } from '../views'
 import { labelLayers } from './label-layers'
@@ -10,21 +10,27 @@ import { MUNTANYA_REGIONS, mountainLayerId } from './sources'
 const layers = labelLayers()
 const find = (id: string) => {
   const layer = layers.find((l) => l.id === id)
-  if (!layer || layer.type !== 'line') throw new Error(`no line layer ${id}`)
+  if (layer?.type !== 'line') throw new Error(`no line layer ${id}`)
   return layer
 }
 
-/** What MapLibre would do with a feature of these tags on the layer: null when it is not drawn. */
-function colourOf(layer: LayerSpecification, tags: Record<string, string>): string | null {
+/** An expression of the style, evaluated as MapLibre would for a line with these properties. */
+function evaluate(expression: unknown, type: 'boolean' | 'string', properties: object): unknown {
+  const parsed = createExpression(expression, {
+    type,
+    'property-type': 'data-driven',
+    expression: { parameters: ['zoom', 'feature'] },
+  } as never)
+  if (parsed.result === 'error') throw new Error(parsed.value[0]?.message)
+  return parsed.value.evaluate({ zoom: 14 }, { properties, type: 2 } as never)
+}
+
+/** The colour a piste with these tags gets on the layer: null when it is not drawn. */
+function colourOf(layer: LayerSpecification, tags: Record<string, string>): unknown {
   if (layer.type !== 'line') throw new Error(`${layer.id} is not a line layer`)
   const properties = { 'piste:type': 'downhill', ...tags }
-  const feature = { type: 2 as const, properties }
-  const filter = featureFilter(layer.filter as FilterSpecification)
-  if (!filter.filter({ zoom: 14 }, feature)) return null
-  const colour = layer.paint?.['line-color']
-  const compiled = createExpression(colour as never)
-  if (compiled.result !== 'success') throw new Error('bad colour expression')
-  return compiled.value.evaluate({ zoom: 14 }, feature) as string
+  if (!evaluate(layer.filter, 'boolean', properties)) return null
+  return evaluate(layer.paint?.['line-color'], 'string', properties)
 }
 
 describe.each(MUNTANYA_REGIONS)('piste grade colours of %s (#144)', (region) => {

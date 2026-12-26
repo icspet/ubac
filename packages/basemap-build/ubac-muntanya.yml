@@ -188,7 +188,8 @@ layers:
         tolerance: 0.5
         buffer: 4
 
-  # Downhill and nordic pistes, no difficulty (a red or black piste would read as slope data).
+  # Downhill and nordic pistes. `piste:difficulty` is the resort's grade, painted in Relief only
+  # (spec 002, FR-022). `piste:grooming` tells a `backcountry` route, which keeps no grade colour.
   - id: piste
     features:
       - geometry: line
@@ -199,6 +200,10 @@ layers:
         min_zoom: 13
         attributes:
           - key: piste:type
+          - key: piste:difficulty
+            tag_value: piste:difficulty
+          - key: piste:grooming
+            tag_value: piste:grooming
           - key: name
             min_zoom: 14
             coalesce:

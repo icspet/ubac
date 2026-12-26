@@ -10,6 +10,7 @@ import { NAME_FONT, NAME_FONT_BOLD, NAME_FONT_ITALIC } from './fonts'
 import { lineLayers, lineNameLayers } from './line-layers'
 import { PEAK_ICON } from './peak-icon'
 import { PEAK_NAME_SIZE, peakSortKeyExpression, peakTextField } from './peak-label'
+import { pisteGradeLayers } from './piste-grades'
 import {
   BASEMAP_SOURCE,
   MUNTANYA_REGIONS,
@@ -303,6 +304,7 @@ function pointLayer(point: PointClass, region: MuntanyaRegion): SymbolLayerSpeci
  * The label layers, bottom to top: water, roads, tracks, lifts and pistes as thin neutral lines,
  * the names along lines (valleys, lifts, pistes), the other mountain names, the names of towns
  * and villages, then the peaks. Every colour is a brand token, none is a `risc` colour (SC-012).
+ * The graded pistes, hidden at the start, are the one layer with grade colours (FR-022).
  * The style puts them above the slope layer.
  */
 export function labelLayers(): LayerSpecification[] {
@@ -343,6 +345,8 @@ export function labelLayers(): LayerSpecification[] {
       { 'line-dasharray': [3, 2], 'line-opacity': 0.5 },
     ),
     ...MUNTANYA_REGIONS.flatMap(lineLayers),
+    // Over both regions' grey lines, so that no grey dot lies on a colour.
+    ...MUNTANYA_REGIONS.flatMap(pisteGradeLayers),
     ...MUNTANYA_REGIONS.flatMap(lineNameLayers),
     ...POINT_CLASSES.flatMap((point) =>
       MUNTANYA_REGIONS.map((region) => pointLayer(point, region)),
