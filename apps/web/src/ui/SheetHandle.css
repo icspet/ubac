@@ -8,6 +8,7 @@
     position: relative;
     /* The finger drags the head; the page does not scroll with it. */
     touch-action: none;
+    user-select: none;
   }
 
   .sheet-handle {
@@ -64,8 +65,10 @@
   }
 }
 
-@media (--phone-upright) and (--docked) {
+@media (--docked-upright) {
   .readout__card .sheet-handle {
+    /* Clear of the first figures, which start at the top of the card. */
+    top: -12px;
     display: block;
   }
 }

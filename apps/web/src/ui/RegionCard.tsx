@@ -89,8 +89,8 @@ export function RegionCard({ tapped, day, now, asked, summary, onClose }: Props)
       data-sheet
     >
       <header className="region-card__head">
-        {/* The level and what is said beside it stay. */}
-        <SheetHandle name="region" keep={120} onClose={onClose} />
+        {/* The level, how long it is valid and every alert stay. */}
+        <SheetHandle name="region" onClose={onClose} />
         <div>
           <h2 className="region-card__name">{name}</h2>
           <p className="region-card__source">
@@ -108,16 +108,16 @@ export function RegionCard({ tapped, day, now, asked, summary, onClose }: Props)
         </button>
       </header>
       {/* It scrolls, so the keyboard has to reach it. */}
-      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region needs focus */}
       <section
         className="region-card__body"
         aria-label="Bulletin details"
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region needs focus
         tabIndex={0}
         data-sheet-gives
       >
         <Headline summary={summary} level={painted?.level} day={day} by={paintedBy} />
         {paintedBy && (
-          <p className="region-card__alert">
+          <p className="region-card__alert" data-sheet-keeps>
             {info?.name ?? region}:{' '}
             {rating?.level ? (
               <>
@@ -130,14 +130,18 @@ export function RegionCard({ tapped, day, now, asked, summary, onClose }: Props)
           </p>
         )}
         {/* Said where it matters most, without scrolling (FR-006). */}
-        {painted?.level === 1 && <p className="region-card__alert">{NOTES[1]}</p>}
+        {painted?.level === 1 && (
+          <p className="region-card__alert" data-sheet-keeps>
+            {NOTES[1]}
+          </p>
+        )}
         {bulletin &&
           (expired && bulletin.validTo ? (
-            <p className="region-card__alert">
+            <p className="region-card__alert" data-sheet-keeps>
               {validityOf}Expired. Was valid until {formatValidity(bulletin.validTo)}.
             </p>
           ) : (
-            <p className="region-card__text">
+            <p className="region-card__text" data-sheet-keeps>
               {validityOf}
               {bulletin.validTo
                 ? `Valid until ${formatValidity(bulletin.validTo)} (Central European time).`
@@ -145,12 +149,12 @@ export function RegionCard({ tapped, day, now, asked, summary, onClose }: Props)
             </p>
           ))}
         {bulletin && paintedBy && (
-          <p className="region-card__text">
+          <p className="region-card__text" data-sheet-keeps>
             {paintedBy}: {NO_VALIDITY.toLowerCase()}
           </p>
         )}
         {differ && (
-          <p className="region-card__alert">
+          <p className="region-card__alert" data-sheet-keeps>
             The day summary and this bulletin differ. Check the official bulletin.
           </p>
         )}
@@ -158,7 +162,7 @@ export function RegionCard({ tapped, day, now, asked, summary, onClose }: Props)
         {!readable && (
           <>
             <Variants rating={rating} />
-            <p className="region-card__text">
+            <p className="region-card__text" data-sheet-keeps>
               Only the level is shown here. {NO_VALIDITY} Read the official bulletin for elevations,
               aspects and problems.
             </p>
@@ -245,7 +249,7 @@ function Headline({
   if (summary.status === 'loading') return <p className="region-card__text">Loading</p>
   if (!level) {
     return (
-      <p className="region-card__headline">
+      <p className="region-card__headline" data-sheet-keeps>
         <span className="danger">
           <span className="danger__swatch" data-level="none" aria-hidden="true" />
           {summary.status === 'error' ? 'Cannot load the bulletins' : 'No bulletin'}
@@ -254,7 +258,7 @@ function Headline({
     )
   }
   return (
-    <p className="region-card__headline">
+    <p className="region-card__headline" data-sheet-keeps>
       <span className="danger">
         <span className="danger__swatch" data-level={level} aria-hidden="true" />
         <span className="danger__number">{level}</span> {DANGER_WORDS[level]}

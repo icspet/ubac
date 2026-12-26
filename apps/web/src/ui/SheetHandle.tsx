@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { type RefObject, useEffect, useRef, useState } from 'react'
 import { motionQuery, PHONE_UPRIGHT } from '../media'
 import { advance, atRest, type Spring } from './spring'
 
@@ -10,52 +10,62 @@ const AHEAD = 0.18
 interface Props {
   /** What the panel is, for the button's name: "filter", "point". */
   name: string
-  /** Pixels that stay of the part that gives way. */
-  keep?: number
   /** Where the panel is at the bottom of the screen. */
   media?: string
+  /** Nothing in the panel gives way: it is dragged down to close it, and has its own close button. */
+  whole?: boolean
   /** Dragged off the screen. */
   onClose: () => void
 }
 
+const KEEPS = '[data-sheet-keeps]'
+
 /**
  * Lets a panel at the bottom of a phone be dragged down to see the map. It goes in the head of the
  * panel, which is what the finger drags. The panel has `data-sheet`, and the part of it that gives
- * way `data-sheet-gives`: everything else, the safety notes among it, stays on screen. Past that,
- * the whole panel goes down and closes.
+ * way `data-sheet-gives`: everything else, the safety notes among it, stays on screen. So does
+ * that part down to its last `data-sheet-keeps`. Past that, the whole panel goes down and closes.
  */
-export function SheetHandle({ name, keep = 0, media = PHONE_UPRIGHT, onClose }: Props) {
-  const button = useRef<HTMLButtonElement>(null)
+export function SheetHandle({ name, media = PHONE_UPRIGHT, whole: fixed = false, onClose }: Props) {
+  const handle = useRef<HTMLElement>(null)
   const [small, setSmall] = useState(false)
   const toggle = useRef(() => {})
   const close = useRef(onClose)
   close.current = onClose
 
   useEffect(() => {
-    const head = button.current?.parentElement
+    const head = handle.current?.parentElement
     const panel = head?.closest<HTMLElement>('[data-sheet]')
     const part = panel?.querySelector<HTMLElement>('[data-sheet-gives]')
-    if (!head || !panel || !part) return
+    if (!head || !panel) return
     const phone = window.matchMedia(media)
     /** How far down it is, in pixels, and its speed. */
     let at: Spring = { x: 0, v: 0, target: 0 }
     /** The part whole, and the panel once the part has given way. */
     let whole = 0
+    let keep = 0
     let rest = 0
+    let scrolled = 0
     let frame = 0
 
     const given = () => Math.max(0, whole - keep)
     const measure = () => {
-      const { height } = part.style
-      part.style.height = ''
-      whole = part.offsetHeight
+      if (part) {
+        whole = part.offsetHeight
+        scrolled = part.scrollTop
+        const last = [...part.querySelectorAll(KEEPS)].at(-1)?.getBoundingClientRect().bottom
+        keep = last ? last - part.getBoundingClientRect().top + scrolled : 0
+      }
       rest = panel.offsetHeight - given()
-      part.style.height = height
     }
     const draw = () => {
       const down = Math.max(0, at.x)
       panel.toggleAttribute('data-sheet-moved', down > 0)
-      part.style.height = down > 0 ? `${Math.max(whole - down, Math.min(keep, whole))}px` : ''
+      if (part) {
+        part.style.height = down > 0 ? `${Math.max(whole - down, Math.min(keep, whole))}px` : ''
+        // What stays is at its top.
+        if (down > 0) part.scrollTop = scrolled * Math.max(0, 1 - down / given())
+      }
       const past = down - given()
       panel.style.translate = past > 0 ? `0 ${past}px` : ''
     }
@@ -132,6 +142,16 @@ export function SheetHandle({ name, keep = 0, media = PHONE_UPRIGHT, onClose }: 
       window.setTimeout(() => head.removeEventListener('click', swallow, { capture: true }))
     }
     const whenSmall = () => at.target > 0 && settle(0)
+    // A bulletin that arrives with the panel small can bring an alert, which has to stay too.
+    const arrived = new MutationObserver(() => {
+      if (!part || drag || at.target === 0) return
+      cancelAnimationFrame(frame)
+      part.style.height = ''
+      measure()
+      at = { x: given(), v: 0, target: given() }
+      draw()
+    })
+    if (part) arrived.observe(part, { childList: true, subtree: true })
     const reset = () => {
       cancelAnimationFrame(frame)
       at = { x: 0, v: 0, target: 0 }
@@ -145,24 +165,27 @@ export function SheetHandle({ name, keep = 0, media = PHONE_UPRIGHT, onClose }: 
     head.addEventListener('pointerup', up)
     head.addEventListener('pointercancel', up)
     // Something in the part is used, or another of its tabs is asked for: it opens again.
-    part.addEventListener('focusin', whenSmall)
+    part?.addEventListener('focusin', whenSmall)
     panel.addEventListener('change', whenSmall)
     phone.addEventListener('change', reset)
     return () => {
       reset()
+      arrived.disconnect()
       head.removeEventListener('pointerdown', down)
       head.removeEventListener('pointermove', move)
       head.removeEventListener('pointerup', up)
       head.removeEventListener('pointercancel', up)
-      part.removeEventListener('focusin', whenSmall)
+      part?.removeEventListener('focusin', whenSmall)
       panel.removeEventListener('change', whenSmall)
       phone.removeEventListener('change', reset)
     }
-  }, [keep, media])
+  }, [media])
+
+  if (fixed) return <span ref={handle} className="sheet-handle" aria-hidden="true" />
 
   return (
     <button
-      ref={button}
+      ref={handle as RefObject<HTMLButtonElement>}
       type="button"
       className="sheet-handle"
       aria-label={

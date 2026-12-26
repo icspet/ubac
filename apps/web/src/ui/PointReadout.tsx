@@ -272,7 +272,10 @@ export function PointReadout({ map, pinned, onPin, lightAt }: Props) {
             data-sheet={at.pinned || undefined}
           >
             <div className="readout__row">
-              {at.pinned && <SheetHandle name="point" media={DOCKED_UPRIGHT} onClose={dismiss} />}
+              {at.pinned && (
+                // The level of the bulletin stays in sight for as long as the point does (spec 014).
+                <SheetHandle name="point" media={DOCKED_UPRIGHT} whole onClose={dismiss} />
+              )}
               {reading ? (
                 <dl className="readout__figures">
                   <div>
@@ -312,7 +315,7 @@ export function PointReadout({ map, pinned, onPin, lightAt }: Props) {
               )}
             </div>
             {at.pinned && (
-              <div className="readout__body" ref={body.ref} data-sheet-gives>
+              <div className="readout__body" ref={body.ref}>
                 <div className="readout__more">
                   {/* Without an elevation the answer would be of another height (spec 012). */}
                   {reading && (
