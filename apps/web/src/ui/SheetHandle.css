@@ -8,7 +8,6 @@
     position: relative;
     /* The finger drags the head; the page does not scroll with it. */
     touch-action: none;
-    user-select: none;
   }
 
   .sheet-handle {

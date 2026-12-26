@@ -43,12 +43,10 @@ function Bar({ map }: { map: MapLibreMap }) {
       bar.current.style.width = `${next.width}px`
       if (next.metres !== metres) {
         setScale(next)
-        // From the length it had to the new one, instead of a jump.
+        // From the length it had, to wherever the zoom has it by then. Its width and not its scale,
+        // which would squeeze the figures.
         if (metres && !motionQuery().matches) {
-          bar.current.animate([{ scale: `${width / next.width} 1` }, { scale: '1 1' }], {
-            duration: STEP_MS,
-            easing: 'ease-out',
-          })
+          bar.current.animate([{ width: `${width}px` }], { duration: STEP_MS, easing: 'ease-out' })
         }
       }
       metres = next.metres
@@ -71,12 +69,8 @@ function Bar({ map }: { map: MapLibreMap }) {
       aria-label={`Map scale: the bar is ${full} ${unit}`}
     >
       <span className="map-scale__unit">{unit}</span>
-      <span key={`half ${half}`} className="map-scale__half">
-        {half}
-      </span>
-      <span key={`full ${full}`} className="map-scale__full">
-        {full}
-      </span>
+      <span className="map-scale__half">{half}</span>
+      <span className="map-scale__full">{full}</span>
     </div>
   )
 }

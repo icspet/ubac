@@ -591,6 +591,24 @@ test.describe('avalanche view', () => {
     await expect(box).toContainText(/4\s*High/)
   })
 
+  test('a copy of a bulletin has its danger levels too, and its head is not text', async ({
+    page,
+  }) => {
+    await mockBulletin(page)
+    await openAvalanche(page)
+    await tapRegion(page, 'ES-CT-RF')
+    await expect(card(page)).toContainText('Above 2000 m')
+    const copied = await card(page).evaluate((el) => {
+      const selection = getSelection()
+      selection?.selectAllChildren(el)
+      return selection?.toString() ?? ''
+    })
+    expect(copied).toMatch(/Above 2000 m:?\s*2/)
+    expect(copied).toContain('Wind slab')
+    // Dragged by a finger on a phone.
+    expect(copied).not.toContain('Ribagorçana')
+  })
+
   test('paints and names the higher of two official bulletins', async ({ page }) => {
     const regional = JSON.stringify(recordedBulletin('ES-CT')).replaceAll('ES-CT-RF', 'IT-34-VI-01')
     await mockBulletin(page, {
