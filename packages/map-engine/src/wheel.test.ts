@@ -20,12 +20,12 @@ describe('wheelStep', () => {
   })
 
   it('goes as far in a time whatever the frame rate', () => {
-    const after = (frames: number) => {
+    const leftAfter = (frames: number) => {
       let rest = 100
       for (let i = 0; i < frames; i++) rest = wheelStep(rest, WHEEL_FADE_MS / frames).rest
       return rest
     }
-    expect(after(12)).toBeCloseTo(after(4))
+    expect(leftAfter(12)).toBeCloseTo(leftAfter(4))
   })
 
   it('gives no big scroll after a frame that took long', () => {
