@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { build } from 'vite'
+import { noisyCanvas } from './canvas-noise'
 import { serveRanges } from './mapterhorn-mock'
 import { expect, type Page, test } from './test'
 
@@ -83,4 +84,33 @@ test('marks flat planes only, and no edge it cannot be sure of', async ({ page }
   // In pairs: no side, four sides. The 2 degree planes first.
   expect(results.map((r) => r.expected)).toEqual([3844, 4096, 3844, 4096, 0, 0, 0, 0])
   for (const r of results) expect(r.matched).toBe(r.expected > 0)
+})
+
+// An iPhone changed one value in seven of what was read from a canvas (2026-12-26): in elevation,
+// up to hundreds of metres.
+test('reads elevation to the last bit where a canvas has noise, or not at all', async ({
+  browser,
+  baseURL,
+}) => {
+  const read = async (options?: Parameters<typeof noisyCanvas>[1]) => {
+    const page = await browser.newPage({ baseURL: baseURL ?? '' })
+    if (options) await noisyCanvas(page, options)
+    await load(page)
+    const result = await page.evaluate(async () => {
+      const { sum, canvasIsExact } = (
+        window as unknown as {
+          filterPixels: { sum: (url: string) => Promise<string>; canvasIsExact: () => boolean }
+        }
+      ).filterPixels
+      const exact = canvasIsExact()
+      return { exact, sum: await sum('/filter-pixels.pmtiles').catch((error) => String(error)) }
+    })
+    await page.close()
+    return result
+  }
+  const plain = await read()
+  expect(plain.exact).toBe(true)
+  expect(plain.sum).toMatch(/^[0-9a-f]{64}$/)
+  expect(await read({})).toEqual({ exact: false, sum: plain.sum })
+  expect((await read({ noFrames: true })).sum).toContain('elevation cannot be read')
 })

@@ -40,8 +40,8 @@ let pmtiles: Protocol | undefined
  * finer tiles that are resampled from them.
  */
 const DEM_KEPT_BYTES = 32 * 1024 * 1024
-/** Resampled tiles kept for the other relief source. */
-const RESAMPLED_KEPT_BYTES = 8 * 1024 * 1024
+/** Resampled tiles kept for the other relief source: 1 MB each, as they are not compressed. */
+const RESAMPLED_KEPT_BYTES = 24 * 1024 * 1024
 /** Slope tiles kept, so that those read for a destination are there when the map asks. */
 const SLOPE_KEPT_BYTES = 4 * 1024 * 1024
 /** The loaders behind `ubac-slope://` and `ubac-relief://`, set by `registerProtocols`. */
