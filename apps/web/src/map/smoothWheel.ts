@@ -2,6 +2,9 @@ import { NOTCH_PIXELS, notchesOf, type WheelTurn, wheelStep } from '@ubac/map-en
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { motionQuery } from '../media'
 
+/** MapLibre takes a scroll this small for a trackpad's, and zooms by it with no easing of its own. */
+const TRACKPAD_TOUCH = 0.01
+
 /**
  * Gives the notches of a mouse wheel to the map as one continuous scroll (`wheelStep`). The map
  * still does the zoom, round the pointer and over the terrain; a trackpad and a pinch go to it
@@ -15,7 +18,7 @@ export function smoothWheel(map: MapLibreMap): () => void {
   let last = 0
   let at: WheelEvent | undefined
 
-  const give = (deltaY: number) => {
+  const send = (deltaY: number) => {
     if (!at) return
     const { clientX, clientY } = at
     // Up to the window too, where a held link waits for the user to move the map (`holdHash`).
@@ -28,6 +31,11 @@ export function smoothWheel(map: MapLibreMap): () => void {
     })
     ours.add(event)
     container.dispatchEvent(event)
+  }
+  // After a slow frame MapLibre asks again what is turning, and a wheel's scroll zooms far less.
+  const give = (deltaY: number) => {
+    send(Math.sign(deltaY) * TRACKPAD_TOUCH)
+    send(deltaY)
   }
   const step = (now: number) => {
     const next = wheelStep(rest, now - last)
@@ -49,8 +57,6 @@ export function smoothWheel(map: MapLibreMap): () => void {
     if (pixels * rest < 0) rest = 0
     rest += pixels
     if (frame) return
-    // MapLibre takes a scroll that begins this small for a trackpad's, and adds no easing of its own.
-    give(Math.sign(pixels) * 0.01)
     last = performance.now()
     frame = requestAnimationFrame(step)
   }
