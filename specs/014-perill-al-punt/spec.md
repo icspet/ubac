@@ -95,7 +95,7 @@ El text complet del servei, la traducció, pintar el mapa per altitud o orientac
 
 **Matí i tarda amb dos serveis alhora**: la targeta diu el més alt de cada servei i el detall els dos períodes.
 
-**Targeta a baix a les pantalles baixes** (FR-008): la targeta té una sola alçada des del principi (320 px més la zona segura, 208 de costat), amb límit perquè la fila de dalt i el punt quedin a la vista. Tapa la llegenda, el canvi de zona, el crèdit plegat i el panell del traç, i mentre és oberta no s'hi pot arribar amb el dit ni amb el teclat. El filtre del terreny es plega quan es fixa un punt, i si s'obre després passa per sobre de la targeta. Si el punt quedava a sota, el mapa es mou el just per veure'l, només en fixar-lo i sense animació si es demana menys moviment. Quan hi ha contingut per sota, ho diu «More below». A les pantalles altes i a l'escriptori la targeta continua al costat del punt.
+**Targeta a baix a les pantalles baixes** (FR-008): la targeta té una sola alçada des del principi (320 px més la zona segura, 208 de costat), amb límit perquè la fila de dalt i el punt quedin a la vista. Tapa la llegenda, el canvi de zona, el crèdit plegat i el panell del traç, i mentre és oberta no s'hi pot arribar amb el dit ni amb el teclat. El filtre del terreny es plega quan es fixa un punt, i si s'obre després passa per sobre de la targeta. Si el punt quedava a sota, el mapa es mou el just per veure'l, només en fixar-lo i sense animació si es demana menys moviment. Quan hi ha contingut per sota, ho diu «More below». Arrossegada avall es tanca sencera: no té mida petita, perquè el grau s'ha de veure mentre hi ha el punt. A les pantalles altes i a l'escriptori la targeta continua al costat del punt.
 
 ## Decisions per confirmar
 

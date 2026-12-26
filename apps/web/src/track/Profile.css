@@ -100,9 +100,34 @@
 .chart:focus-visible,
 .profile__toggle:focus-visible,
 .profile__button:focus-visible,
-.trim input:focus-visible {
+.trim__line:has(:focus-visible) {
   outline: var(--ubac-focus-ring);
   outline-offset: var(--ubac-focus-offset);
+}
+
+/* Which of the two the keys move. */
+.trim input:focus-visible {
+  outline: none;
+}
+
+.trim input:focus-visible::-webkit-slider-thumb {
+  background: radial-gradient(
+    circle,
+    var(--ubac-neu) 6px,
+    var(--ubac-nit) 6.5px 8px,
+    var(--ubac-blau-400) 8.5px 11.5px,
+    transparent 12px
+  );
+}
+
+.trim input:focus-visible::-moz-range-thumb {
+  background: radial-gradient(
+    circle,
+    var(--ubac-neu) 6px,
+    var(--ubac-nit) 6.5px 8px,
+    var(--ubac-blau-400) 8.5px 11.5px,
+    transparent 12px
+  );
 }
 
 /* Distance and elevation, then the two slopes, so that neither is read as the other. */
@@ -265,9 +290,11 @@
   border: 0;
 }
 
-.trim__control {
-  display: grid;
-  grid-template-columns: 1fr auto;
+.trim__names {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 12px;
   font: var(--ubac-type-text);
 }
 
@@ -276,12 +303,87 @@
   font-variant-numeric: tabular-nums;
 }
 
-.trim input {
-  grid-column: 1 / -1;
-  width: 100%;
+/* Two native sliders one over the other, of which only the handles take the pointer. A handle is
+   20 px to the eye and 32 to the finger, so the sliders reach 6 px past the line at each side: the
+   handles stand under the two ends of the charts. Cut there, or the panel would scroll sideways. */
+.trim__line {
+  position: relative;
+  overflow-x: clip;
   height: var(--ubac-touch);
+}
+
+.trim__line::before,
+.trim__line::after {
+  content: "";
+  position: absolute;
+  top: calc(50% - 3px);
+  height: 6px;
+  border-radius: var(--ubac-radius-full);
+  pointer-events: none;
+}
+
+.trim__line::before {
+  right: 0;
+  left: 0;
+  background: var(--ubac-grafit-600);
+}
+
+/* What is left of the line. */
+.trim__line::after {
+  right: calc(10px + var(--end) * (100% - 20px));
+  left: calc(10px + var(--start) * (100% - 20px));
+  background: var(--ubac-accent);
+}
+
+.trim input {
+  position: absolute;
+  z-index: 1;
+  inset: 0 -6px;
+  width: calc(100% + 12px);
+  height: 100%;
   margin: 0;
-  accent-color: var(--ubac-accent);
+  appearance: none;
+  background: none;
+  pointer-events: none;
+}
+
+.trim input[data-over="true"] {
+  z-index: 2;
+}
+
+.trim input::-webkit-slider-runnable-track {
+  height: 100%;
+  background: none;
+}
+
+.trim input::-webkit-slider-thumb {
+  appearance: none;
+  width: 32px;
+  height: 100%;
+  background: radial-gradient(circle, var(--ubac-neu) 9.5px, transparent 10px);
+  cursor: grab;
+  pointer-events: auto;
+}
+
+.trim input::-moz-range-track {
+  background: none;
+}
+
+.trim input::-moz-range-thumb {
+  width: 32px;
+  height: 100%;
+  border: 0;
+  background: radial-gradient(circle, var(--ubac-neu) 9.5px, transparent 10px);
+  cursor: grab;
+  pointer-events: auto;
+}
+
+/* Forced colours would take the drawn handles away: the browser's own come back. */
+@media (forced-colors: active) {
+  .trim input,
+  .trim input::-webkit-slider-thumb {
+    appearance: auto;
+  }
 }
 
 .trim .profile__button {

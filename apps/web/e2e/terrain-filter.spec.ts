@@ -405,7 +405,10 @@ test.describe('on the map', { tag: '@real-map' }, () => {
     await setFilter(page)
     await expect(folded(page).locator('.filter-status')).toHaveText('')
     await shot(page)
-    // The credit folds on a timer: it is read as text elsewhere.
+    // The credit folds on a timer, and the scale shows only after that.
+    await expect(page.locator('.maplibregl-ctrl-attrib')).not.toHaveClass(/compact-show/)
+    await expect(page.locator('.map-scale')).toHaveCSS('opacity', '1')
+    // Its text is read elsewhere.
     await page.addStyleTag({
       content:
         '.maplibregl-ctrl-attrib, .maplibregl-ctrl-attrib.maplibregl-compact-show { visibility: hidden; }',
