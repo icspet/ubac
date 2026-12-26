@@ -310,14 +310,6 @@ export function createClassSource(options: ClassSourceOptions = {}) {
     getClassTile,
     hasClassTile,
     /**
-     * Bytes for the `ubac-slope://z/x/y` protocol. `no-data` gives an empty buffer, which
-     * MapLibre draws as a loaded, fully transparent tile, so no parent tile shows through.
-     */
-    async load(url: string, signal?: AbortSignal): Promise<ArrayBuffer> {
-      const tile = await getClassTile(parseClassUrl(url), signal)
-      return tile.coverage === 'data' ? tile.data : new ArrayBuffer(0)
-    },
-    /**
      * Called with the coverage of every tile read successfully (`tile` is the archive tile, z13
      * at most). A failed read is not reported here: MapLibre's `error` event says it. Returns a
      * function that unsubscribes.

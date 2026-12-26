@@ -6,9 +6,11 @@ import {
   formatSlope,
   type LinkedPoint,
   type PointAnswer,
+  paintedSlopeZoom,
   pointMoved,
   readoutAnnouncement,
   roundPoint,
+  slopeShowsClasses,
   TERRAIN_FAILED,
   TERRAIN_PARTLY_FAILED,
 } from '@ubac/map-engine'
@@ -54,7 +56,7 @@ const LIGHT = { sun: 'Sun', shade: 'Shade', unknown: 'Unknown' } as const
 /** Gap between the point and the card, so the card never covers it. */
 const GAP = 20
 
-// Always the z13 DEM, whatever the map zoom, so the degrees fall in the class painted there.
+// Always from the z13 DEM, whatever the map zoom, so the degrees fall in the class painted there.
 const readPoint = browserPointReader()
 const canHover = () => window.matchMedia('(hover: hover) and (pointer: fine)').matches
 
@@ -165,11 +167,26 @@ export function PointReadout({ map, pinned, onPin, lightAt }: Props) {
       setShown(null)
       return
     }
-    const abort = new AbortController()
-    readPoint(target.lng, target.lat, abort.signal).then((answer) => {
-      if (!abort.signal.aborted) setShown({ target, answer })
-    })
-    return () => abort.abort()
+    let abort: AbortController | undefined
+    let painted: number | undefined
+    // Again when the zoom changes the slope painted there, so that the degrees go with the colour.
+    const read = () => {
+      const zoom = paintedSlopeZoom(map, target, slopeShowsClasses)
+      if (zoom === painted) return
+      painted = zoom
+      abort?.abort()
+      const current = new AbortController()
+      abort = current
+      readPoint(target.lng, target.lat, current.signal, zoom).then((answer) => {
+        if (!current.signal.aborted) setShown({ target, answer })
+      })
+    }
+    read()
+    map.on('idle', read)
+    return () => {
+      map.off('idle', read)
+      abort?.abort()
+    }
   }, [map, target])
 
   // Follow the map without a React render per frame.

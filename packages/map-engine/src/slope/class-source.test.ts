@@ -3,6 +3,7 @@ import { PMTiles, type Source } from 'pmtiles'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   type ClassArchive,
+  type ClassSource,
   type CoverageEvent,
   classArchiveUrl,
   createClassSource,
@@ -30,6 +31,12 @@ function fakeArchive(tiles: Record<string, ArrayBuffer> = {}) {
     }),
   }
   return archive satisfies ClassArchive
+}
+
+/** The bytes of the tile a URL names. None where there is no data. */
+const load = async (source: ClassSource, url: string, signal?: AbortSignal) => {
+  const tile = await source.getClassTile(parseClassUrl(url), signal)
+  return tile.coverage === 'data' ? tile.data : new ArrayBuffer(0)
 }
 
 function sourceWith(archives: Record<string, ClassArchive>) {
@@ -89,13 +96,13 @@ describe('createClassSource', () => {
   it('returns the tile bytes untouched and reports data', async () => {
     const bytes = new ArrayBuffer(16)
     const { source, events } = sourceWith({ [ARCHIVE]: fakeArchive({ '13/4110/3021': bytes }) })
-    expect(await source.load('ubac-slope://13/4110/3021')).toBe(bytes)
+    expect(await load(source, 'ubac-slope://13/4110/3021')).toBe(bytes)
     expect(events).toEqual([{ tile: ANETO, coverage: 'data' }])
   })
 
   it('returns an empty (transparent) tile and reports no data for a missing tile', async () => {
     const { source, events } = sourceWith({ [ARCHIVE]: fakeArchive() })
-    const data = await source.load('ubac-slope://13/4110/3021')
+    const data = await load(source, 'ubac-slope://13/4110/3021')
     expect(data.byteLength).toBe(0)
     expect(events).toEqual([{ tile: ANETO, coverage: 'no-data' }])
     expect(await source.getClassTile(ANETO)).toEqual({ coverage: 'no-data' })
@@ -108,9 +115,9 @@ describe('createClassSource', () => {
       [ARCHIVE]: pyrenees,
       '/slope-data/slope-6-33-22.pmtiles': other,
     })
-    await source.load('ubac-slope://13/4110/3021')
-    await source.load('ubac-slope://12/2055/1510')
-    await source.load('ubac-slope://8/133/89')
+    await load(source, 'ubac-slope://13/4110/3021')
+    await load(source, 'ubac-slope://12/2055/1510')
+    await load(source, 'ubac-slope://8/133/89')
     expect(opened).toEqual([ARCHIVE, '/slope-data/slope-6-33-22.pmtiles'])
     expect(pyrenees.getZxy).toHaveBeenCalledTimes(2)
   })
@@ -119,8 +126,8 @@ describe('createClassSource', () => {
     const archive = fakeArchive()
     archive.getHeader.mockRejectedValue(new Error('Bad response code: 404'))
     const { source, opened, events } = sourceWith({ [ARCHIVE]: archive })
-    expect((await source.load('ubac-slope://13/4110/3021')).byteLength).toBe(0)
-    expect((await source.load('ubac-slope://13/4111/3021')).byteLength).toBe(0)
+    expect((await load(source, 'ubac-slope://13/4110/3021')).byteLength).toBe(0)
+    expect((await load(source, 'ubac-slope://13/4111/3021')).byteLength).toBe(0)
     expect(opened).toHaveLength(1)
     expect(archive.getHeader).toHaveBeenCalledTimes(1)
     expect(archive.getZxy).not.toHaveBeenCalled()
@@ -132,10 +139,10 @@ describe('createClassSource', () => {
       const archive = fakeArchive({ '13/4110/3021': new ArrayBuffer(4) })
       archive.getHeader.mockRejectedValueOnce(failure)
       const { source, opened, events } = sourceWith({ [ARCHIVE]: archive })
-      await expect(source.load('ubac-slope://13/4110/3021')).rejects.toBe(failure)
+      await expect(load(source, 'ubac-slope://13/4110/3021')).rejects.toBe(failure)
       expect(events).toEqual([])
       // PMTiles keeps a failed header read for good, so the retry needs a new instance.
-      expect((await source.load('ubac-slope://13/4110/3021')).byteLength).toBe(4)
+      expect((await load(source, 'ubac-slope://13/4110/3021')).byteLength).toBe(4)
       expect(opened).toEqual([ARCHIVE, ARCHIVE])
     }
   })
@@ -144,7 +151,7 @@ describe('createClassSource', () => {
     const archive = fakeArchive()
     archive.getZxy.mockRejectedValueOnce(new Error('Bad response code: 404'))
     const { source, events } = sourceWith({ [ARCHIVE]: archive })
-    await expect(source.load('ubac-slope://13/4110/3021')).rejects.toThrow('404')
+    await expect(load(source, 'ubac-slope://13/4110/3021')).rejects.toThrow('404')
     expect(events).toEqual([])
   })
 
@@ -160,9 +167,9 @@ describe('createClassSource', () => {
       return original?.(...args)
     })
     const { source } = sourceWith({ [ARCHIVE]: archive })
-    const layer = source.load('ubac-slope://13/4110/3021')
+    const layer = load(source, 'ubac-slope://13/4110/3021')
     const check = source.getClassTile(ANETO)
-    const zoomed = source.load('ubac-slope://14/8220/6042')
+    const zoomed = load(source, 'ubac-slope://14/8220/6042')
     release()
     expect((await check).coverage).toBe('data')
     expect((await layer).byteLength).toBe(4)
@@ -203,7 +210,7 @@ describe('createClassSource', () => {
     const { source, events } = sourceWith({ [ARCHIVE]: fakeArchive() })
     const controller = new AbortController()
     controller.abort()
-    await expect(source.load('ubac-slope://13/4110/3021', controller.signal)).rejects.toThrow()
+    await expect(load(source, 'ubac-slope://13/4110/3021', controller.signal)).rejects.toThrow()
     expect(events).toEqual([])
   })
 
@@ -233,7 +240,7 @@ describe('createClassSource', () => {
       throw new Error('listener bug')
     })
     source.onCoverage((e) => events.push(e))
-    expect(await source.load('ubac-slope://13/4110/3021')).toBe(bytes)
+    expect(await load(source, 'ubac-slope://13/4110/3021')).toBe(bytes)
     expect(events).toHaveLength(2)
     expect(errors).toHaveBeenCalledOnce()
     errors.mockRestore()
@@ -243,9 +250,9 @@ describe('createClassSource', () => {
     const source = createClassSource({ openArchive: () => fakeArchive() })
     const seen: CoverageEvent[] = []
     const stop = source.onCoverage((e) => seen.push(e))
-    await source.load('ubac-slope://13/4110/3021')
+    await load(source, 'ubac-slope://13/4110/3021')
     stop()
-    await source.load('ubac-slope://13/4110/3021')
+    await load(source, 'ubac-slope://13/4110/3021')
     expect(seen).toHaveLength(1)
   })
 
@@ -314,7 +321,7 @@ describe('createClassSource', () => {
         return original?.(...args)
       })
       const joined = sourceWith({ [ARCHIVE]: loaded }).source
-      const layer = joined.load('ubac-slope://13/4110/3021')
+      const layer = load(joined, 'ubac-slope://13/4110/3021')
       const check = joined.hasClassTile(ANETO)
       free()
       await layer
@@ -358,9 +365,9 @@ describe('createClassSource on the committed fixture archive', () => {
 
   it('reads the Aneto tile as a PNG and the flat Tarbes tile as data', async () => {
     const { source, events } = fixture()
-    const aneto = new Uint8Array(await source.load('ubac-slope://13/4110/3021'))
+    const aneto = new Uint8Array(await load(source, 'ubac-slope://13/4110/3021'))
     expect([...aneto.subarray(0, 4)]).toEqual(PNG_SIGNATURE)
-    const tarbes = new Uint8Array(await source.load('ubac-slope://13/4097/3002'))
+    const tarbes = new Uint8Array(await load(source, 'ubac-slope://13/4097/3002'))
     expect([...tarbes.subarray(0, 4)]).toEqual(PNG_SIGNATURE)
     expect(events).toEqual([
       { tile: ANETO, coverage: 'data' },
@@ -412,7 +419,7 @@ describe('createClassSource over HTTP with PMTiles', () => {
       vi.fn(async () => new Response(null, { status: 404 })),
     )
     const { source, events } = httpSource()
-    expect((await source.load('ubac-slope://13/4110/3021')).byteLength).toBe(0)
+    expect((await load(source, 'ubac-slope://13/4110/3021')).byteLength).toBe(0)
     expect(events).toEqual([{ tile: ANETO, coverage: 'no-data' }])
   })
 
@@ -422,7 +429,7 @@ describe('createClassSource over HTTP with PMTiles', () => {
       vi.fn(async () => new Response(null, { status: 500 })),
     )
     const { source, events } = httpSource()
-    await expect(source.load('ubac-slope://13/4110/3021')).rejects.toThrow('500')
+    await expect(load(source, 'ubac-slope://13/4110/3021')).rejects.toThrow('500')
     expect(events).toEqual([])
   })
 })

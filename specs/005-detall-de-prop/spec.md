@@ -2,7 +2,7 @@
 
 **Feature Branch**: una per targeta (#139 i #170)
 **Created**: 2026-12-22
-**Status**: Aprovada per l'Alex el 2026-12-22 en els punts de «Decisions de l'Alex»; una pregunta oberta al final, que no bloqueja l'inici
+**Status**: Aprovada per l'Alex el 2026-12-22 en els punts de «Decisions de l'Alex». La pregunta del final, resposta el 2026-12-26
 **Input**: Targetes #139 i #170. Petició de l'Alex: «a molt zoom es veu borros. el nivell de detall ha de ser brutal! igual amb el relleu del mapa!!!»
 
 ## Context
@@ -20,7 +20,7 @@ La comparació es va fer a l'Aneto, l'Aiguille du Midi i el Bec des Rosses, a zo
 
 1. **Relleu a z15.** z16 es descarta: a l'Aneto mostra ratlles falses del vol làser.
 2. **Vores netes.** Accepta que una part del que avui es pinta de 45° o més baixi un color a tocar d'una vora: el 6,6 % a l'Aneto, el 4,9 % a la Midi i el 7,7 % al Bec des Rosses, a menys d'un píxel de z13. Hi ha punts que pugen, i la superfície total de 45° o més canvia 0,3 punts o menys.
-3. **Colors graduals dins de cada tram**, amb un salt clar a 30, 35, 40 i 45°. L'Alex va dir «potser»: ho confirma amb una captura de l'app abans de fusionar #170.
+3. **Colors graduals dins de cada tram**, amb un salt clar a 30, 35, 40 i 45°. De 45° en amunt, el violeta és pla. L'Alex va dir «potser» i ho va aprovar el 2026-12-26, amb una captura de l'app abans i després.
 4. **Colors opacs** (#154, tancada). Amb el pendent activat, el relleu fi es nota en la forma 3D i no en l'ombrejat.
 
 ## User Scenarios & Testing _(mandatory)_
@@ -63,7 +63,7 @@ Una esquiadora s'acosta a una pala i veu on passa de 35 a 40° amb una vora neta
 ### Edge Cases
 
 - **Una cara dreta i estreta**: si només fa un píxel de z13 d'ample, interpolar-la la fa més prima, però el centre conserva els graus. No pot desaparèixer del tot.
-- **Vora de tessel·la**: la interpolació fa servir els píxels de les veïnes. Si una veïna falla de veritat, es repeteix el píxel de la vora, com a la construcció.
+- **Vora de tessel·la**: la interpolació fa servir els píxels de les veïnes. Si una veïna no existeix, val el pendent del píxel de la vora. Si la seva lectura falla, es pinten els trams precalculats.
 - **Vista inclinada**: de lluny s'hi pinten tessel·les de menys de z13, amb els trams plans d'avui. El pas d'una cosa a l'altra ha de quedar discret.
 - **Fora dels Pirineus i els Alps**: el relleu fi es veu on n'hi hagi. El pendent continua dient «No slope data here yet», encara que el navegador el pogués calcular.
 - **Colors i daltonisme**: el degradat no pot fer que el final d'un tram sembli l'inici del següent.
@@ -85,7 +85,7 @@ Una esquiadora s'acosta a una pala i veu on passa de 35 a 40° amb una vora neta
 - **FR-005**: El pendent MUST continuar calculant-se a z13 amb la finestra de 21 m. Aquesta feature no promet més precisió, i cap text MUST suggerir-ho.
 - **FR-006**: De zoom 13 en amunt, el color MUST sortir dels graus interpolats de manera bilineal entre els centres dels píxels de z13. Per sota, MUST continuar sent el tram més alt de cada píxel, com avui.
 - **FR-007**: El valor interpolat MUST estar entre el mínim i el màxim dels quatre píxels que l'envolten. On tots quatre són de 45° o més, el punt MUST continuar pintat de 45° o més.
-- **FR-008**: La fitxa del punt MUST llegir el valor que es pinta: l'interpolat de zoom 13 en amunt i el del píxel per sota. Així la fitxa mai no diu un tram més alt que el color.
+- **FR-008**: La fitxa del punt MUST llegir el valor que es pinta: de zoom 13 en amunt, l'interpolat al centre del píxel pintat, i per sota el del píxel de z13. En una vista inclinada compta la tessel·la de sota el punt, que de lluny és més gruixuda. On es veuen els trams precalculats, i a les altres vistes, val el píxel de z13, que és el que fa servir el filtre de terreny (spec 003, FR-013). Així la fitxa mai no diu un tram més alt que el color.
 - **FR-009**: El color MUST ser gradual dins de cada tram i MUST fer un salt a 30, 35, 40 i 45°. Els colors dels extrems surten de `packages/design-tokens`. Per sota de 30° no es pinta res.
 - **FR-010**: La llegenda MUST mostrar el degradat de cada tram i conservar els textos d'avui.
 - **FR-011**: Els colors del pendent MUST ser opacs.
@@ -113,6 +113,6 @@ Una esquiadora s'acosta a una pala i veu on passa de 35 a 40° amb una vora neta
 - Allotjar la còpia del relleu: va amb el desplegament (#66).
 - Corbes de nivell i imatge aèria.
 
-## Pregunta per a l'Alex
+## Pregunta resposta
 
-1. **Com es pinta de 45° en amunt?** El violeta fosc del prototip feia que el terreny més dret semblés el menys marcat. Proposta: violeta pla, com ara, i provar una variant que s'aclareixi cap amunt. Tries amb les captures, abans de fusionar #170.
+1. **Com es pinta de 45° en amunt?** El violeta fosc del prototip feia que el terreny més dret semblés el menys marcat. L'Alex va aprovar el violeta pla, com ara, el 2026-12-26 amb captures dels tres llocs a zoom 15. La variant que s'aclareix cap amunt no es va arribar a fer.

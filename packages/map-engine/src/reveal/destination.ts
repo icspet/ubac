@@ -3,9 +3,8 @@
  * tiles of the camera it has, not of another one, so this works them out on flat ground: a tile
  * more or less costs a few KB, or a short wait at the end.
  */
-import { SLOPE_BASE_ZOOM } from '../slope/class-source'
 import { RELIEF_MAX_ZOOM } from '../slope/dem-source'
-import { SLOPE_MIN_ZOOM, SLOPE_PYRAMID_ZOOM } from '../slope/zooms'
+import { SLOPE_FINEST_ZOOM, SLOPE_MIN_ZOOM, SLOPE_PYRAMID_ZOOM } from '../slope/zooms'
 import type { Destination } from './reveal'
 
 /** MapLibre's default vertical field of view. */
@@ -74,7 +73,7 @@ export function prefetchUrls(
   if (view === 'slope') {
     if (camera.zoom < SLOPE_MIN_ZOOM) return []
     // A raster source rounds the zoom.
-    const z = Math.min(SLOPE_BASE_ZOOM, Math.max(SLOPE_PYRAMID_ZOOM, Math.round(camera.zoom)))
+    const z = Math.min(SLOPE_FINEST_ZOOM, Math.max(SLOPE_PYRAMID_ZOOM, Math.round(camera.zoom)))
     return urls('ubac-slope', z)
   }
   // A DEM source floors it.

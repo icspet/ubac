@@ -13,8 +13,13 @@ import {
 import { prefetchUrls, type Size } from './reveal/destination'
 import type { Destination } from './reveal/reveal'
 import { shareTiles, type TileLoader } from './shared-tiles'
-import { decodeImage, encodePng } from './slope/browser-image'
-import { type ClassSource, createClassSource } from './slope/class-source'
+import { decodeImage, encodePng, enlarge } from './slope/browser-image'
+import {
+  type ClassSource,
+  createClassSource,
+  parseClassUrl,
+  SLOPE_BASE_ZOOM,
+} from './slope/class-source'
 import type { TileId } from './slope/core'
 import { type CoverageChecker, createCoverageChecker, type ViewCoverage } from './slope/coverage'
 import {
@@ -26,12 +31,21 @@ import {
   regionalArchiveUrl,
   regionOf,
 } from './slope/dem-source'
+import { baseWindow } from './slope/interpolate'
+import {
+  type PaintPort,
+  type PaintReply,
+  type PaintRequest,
+  paintClient,
+} from './slope/paint-worker'
 import { type Risc, recolourClassTile } from './slope/palette'
 import { createPointReader, READOUT_ZOOM } from './slope/point'
+import { forTheMap, slopeLoader } from './slope/slope-loader'
 import { MAPTERHORN_BASE } from './sources'
 
 let registered = false
 let classSource: ClassSource | undefined
+let slopeTiles: ReturnType<typeof forTheMap> | undefined
 let checkCoverage: CoverageChecker | undefined
 let pmtiles: Protocol | undefined
 
@@ -42,8 +56,11 @@ let pmtiles: Protocol | undefined
 const DEM_KEPT_BYTES = 32 * 1024 * 1024
 /** Resampled tiles kept for the other relief source: 1 MB each, as they are not compressed. */
 const RESAMPLED_KEPT_BYTES = 24 * 1024 * 1024
-/** Slope tiles kept, so that those read for a destination are there when the map asks. */
-const SLOPE_KEPT_BYTES = 4 * 1024 * 1024
+/**
+ * Slope tiles kept, so that those read for a destination are there when the map asks: 1 MB each
+ * from z13 up, as they are not compressed.
+ */
+const SLOPE_KEPT_BYTES = 16 * 1024 * 1024
 /** The loaders behind `ubac-slope://` and `ubac-relief://`, set by `registerProtocols`. */
 let loaders: Record<'slope' | 'elevation', TileLoader> | undefined
 
@@ -90,6 +107,17 @@ export interface ProtocolOptions {
   slopeColours?: Risc | undefined
 }
 
+/**
+ * Times slope work on the main thread, for the perf e2e to hold it to its budget (constitution V:
+ * under 4 ms).
+ */
+function timed<T>(name: 'ubac:slope-palette' | 'ubac:slope-hand-over', work: () => T): T {
+  const start = performance.now()
+  const result = work()
+  performance.measure(name, { start, duration: performance.now() - start })
+  return result
+}
+
 /** Registers the `pmtiles://`, `ubac-relief://` and `ubac-slope://` protocols once per page. */
 export function registerProtocols(options: ProtocolOptions = {}): void {
   if (registered) return
@@ -115,21 +143,37 @@ export function registerProtocols(options: ProtocolOptions = {}): void {
   )
   // Precomputed class tiles, read from the slope archives.
   const source = createClassSource({ baseUrl: options.slopeBaseUrl })
+  const paint = paintClient(
+    () =>
+      new Worker(new URL('./slope/paint-worker-entry.ts', import.meta.url), {
+        type: 'module',
+      }) as unknown as PaintPort<PaintRequest, PaintReply>,
+  )
   const slope = shareTiles(
-    async (url, signal) => ({ data: new Uint8Array(await source.load(url, signal)) }),
+    slopeLoader({
+      classes: source,
+      getDemData: (tile, signal) => demSource().getDemData(tile, signal),
+      paint: (job, signal) => timed('ubac:slope-hand-over', () => paint(job, signal)),
+      colours: options.slopeColours,
+      log: (message, error) => console.warn(message, error),
+    }),
     SLOPE_KEPT_BYTES,
   )
+  const shown = forTheMap(slope)
+  slopeTiles = shown
   loaders = { slope, elevation: relief }
   addProtocol('ubac-slope', async (params, abort) => {
-    const bytes = (await slope(params.url, abort.signal)).data?.buffer as ArrayBuffer
+    const read = await shown.load(params.url, abort.signal)
+    const bytes = read.data?.buffer as ArrayBuffer
+    if (!read.coarse) return { data: bytes }
     // The archives carry the `risc` colours too; this overrides them, so the tokens are the
-    // only source of what is shown. It runs on the main thread, so the perf e2e reads its time
-    // from the `ubac:slope-palette` measure (constitution V: under 4 ms).
-    const start = performance.now()
-    const data = recolourClassTile(bytes, options.slopeColours)
-    if (data.byteLength > 0)
-      performance.measure('ubac:slope-palette', { start, duration: performance.now() - start })
-    return { data }
+    // only source of what is shown.
+    const data = bytes.byteLength
+      ? timed('ubac:slope-palette', () => recolourClassTile(bytes, options.slopeColours))
+      : bytes
+    const tile = parseClassUrl(params.url)
+    if (tile.z <= SLOPE_BASE_ZOOM) return { data }
+    return { data: await enlarge(data, baseWindow(tile), 512) }
   })
   classSource = source
   checkCoverage = createCoverageChecker(source)
@@ -222,6 +266,12 @@ export function readAheadRelief(view: { lng: number; lat: number; zoom: number }
 export function slopeClassSource(): ClassSource | undefined {
   return classSource
 }
+
+/**
+ * Whether a slope tile of z13 or finer shows the classes of the archive because its elevation could
+ * not be read: its pixels are then those of z13. For `paintedSlopeZoom`.
+ */
+export const slopeShowsClasses = (tile: TileId): boolean => slopeTiles?.showsClasses(tile) ?? false
 
 /**
  * Whether the slope archives cover every `[lng, lat]` point given (the sampled view points): `outside` when one has no tile, `unknown` when its index could not be read. Rejects when `signal` aborts, and

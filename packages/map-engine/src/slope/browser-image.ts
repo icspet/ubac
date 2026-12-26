@@ -85,6 +85,26 @@ function exactReader(): Promise<Reader> {
   return reader
 }
 
+/** The square of a tile that a finer one covers, enlarged with its pixels as they are. */
+export async function enlarge(
+  bytes: ArrayBuffer,
+  { x0, y0, size }: { x0: number; y0: number; size: number },
+  to: number,
+): Promise<ImageBitmap> {
+  const whole = await createImageBitmap(new Blob([bytes]))
+  try {
+    // Not with the `resizeQuality` of the bitmap: a browser that ignores it would mix the classes.
+    const canvas = new OffscreenCanvas(to, to)
+    const ctx = canvas.getContext('2d')
+    if (!ctx) throw new Error('2D canvas is not available')
+    ctx.imageSmoothingEnabled = false
+    ctx.drawImage(whole, x0, y0, size, size, 0, 0, to, to)
+    return canvas.transferToImageBitmap()
+  } finally {
+    whole.close()
+  }
+}
+
 export async function decodeImage(bytes: ArrayBuffer): Promise<DecodedImage> {
   const read = await exactReader()
   const bitmap = await createImageBitmap(new Blob([bytes]), AS_IT_IS)

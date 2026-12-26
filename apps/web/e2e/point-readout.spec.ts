@@ -305,7 +305,7 @@ test.describe('point readout matches the class tile', () => {
       const cls = slopeClass(degrees)
       await expect(swatch, label).toHaveCount(cls === null ? 0 : 1)
       if (cls !== null) {
-        await expect(swatch).toHaveAttribute('style', new RegExp(`--ubac-risc-${cls}\\)`))
+        await expect(swatch).toHaveAttribute('data-class', String(cls))
       }
 
       // SC-009 d: zoomed out, the map paints the steepest class of the pixels under each

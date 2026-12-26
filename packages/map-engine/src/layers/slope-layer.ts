@@ -1,6 +1,12 @@
 import type { LayerSpecification, RasterSourceSpecification } from 'maplibre-gl'
-import { SLOPE_BASE_ZOOM } from '../slope/class-source'
-import { SLOPE_MIN_ZOOM, SLOPE_PYRAMID_ZOOM } from '../slope/zooms'
+import type { TileId } from '../slope/core'
+import { lngLatToTilePixel } from '../slope/point'
+import {
+  SLOPE_BASE_ZOOM,
+  SLOPE_FINEST_ZOOM,
+  SLOPE_MIN_ZOOM,
+  SLOPE_PYRAMID_ZOOM,
+} from '../slope/zooms'
 
 export const SLOPE_SOURCE = 'ubac-slope'
 export const SLOPE_LAYER = 'slope'
@@ -12,10 +18,59 @@ export function slopeSource(): RasterSourceSpecification {
     tiles: ['ubac-slope://{z}/{x}/{y}'],
     tileSize: 512,
     // The archives hold z13 down to Zp. A pitched view still asks for lower zooms far away,
-    // and those stop at Zp; above z13 MapLibre overzooms.
+    // and those stop at Zp. The finer ones are painted from the elevation, and MapLibre
+    // overzooms above.
     minzoom: SLOPE_PYRAMID_ZOOM,
-    maxzoom: SLOPE_BASE_ZOOM,
+    maxzoom: SLOPE_FINEST_ZOOM,
   }
+}
+
+/** The part of the map that says which tiles it draws. */
+export interface TileCover {
+  coveringTiles: (options: {
+    tileSize: number
+    minzoom: number
+    maxzoom: number
+    roundZoom: boolean
+    terrain: unknown
+  }) => { canonical: TileId }[]
+  terrain?: unknown
+  getLayoutProperty: (layer: string, name: 'visibility') => unknown
+}
+
+/**
+ * The zoom of the slope tile over a point, for the point readout. Far away in a tilted view it is
+ * coarser than near. It is z13, whose pixels the readout reads, where the tile is coarser, where it
+ * `showsClasses`, and in every other view: the terrain filter marks those pixels (spec 003, FR-013).
+ */
+export function paintedSlopeZoom(
+  map: TileCover,
+  { lng, lat }: { lng: number; lat: number },
+  showsClasses: (tile: TileId) => boolean,
+): number {
+  if (map.getLayoutProperty(SLOPE_LAYER, 'visibility') !== 'visible') return SLOPE_BASE_ZOOM
+  const {
+    tiles: _,
+    tileSize,
+    minzoom,
+    maxzoom,
+  } = slopeSource() as Required<RasterSourceSpecification>
+  const over = map
+    .coveringTiles({
+      tileSize,
+      minzoom,
+      maxzoom,
+      roundZoom: true,
+      // MapLibre reads it and does not type it (`filter-layer.ts` too).
+      terrain: map.terrain ?? undefined,
+    })
+    .map((tile) => tile.canonical)
+    .find((tile) => {
+      const at = lngLatToTilePixel(lng, lat, tile.z)?.tile
+      return at?.x === tile.x && at.y === tile.y
+    })
+  if (!over || showsClasses(over)) return SLOPE_BASE_ZOOM
+  return Math.max(SLOPE_BASE_ZOOM, over.z)
 }
 
 /** Slope classes drawn over the terrain. Hidden by default; the Slope view shows it. */
