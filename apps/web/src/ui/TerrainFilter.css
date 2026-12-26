@@ -47,6 +47,7 @@
 }
 
 .filter-head .info__panel {
+  --from: top left;
   top: 100%;
   right: 12px;
   bottom: auto;
@@ -339,6 +340,12 @@
 @media (--under-799) and (--tall) {
   .filter--folded {
     top: var(--ubac-under-compass);
+  }
+}
+
+@media (--phone-upright) {
+  .filter.filter--folded {
+    right: var(--ubac-edge-right);
   }
 }
 
@@ -700,14 +707,8 @@
   }
 }
 
-/* On a phone the map's credit opens from under the top row, where the folded filter is: it goes
-   under the filter. With a line open the line's panel is already between them (TrackPanel.css). */
-@media (--small) {
-  .app:has(.filter--folded):not(:has(.track-panel)) .maplibregl-ctrl-bottom-right {
-    top: calc(var(--ubac-under-compass) + 8px + var(--filter-height, 0px));
-  }
-}
-
+/* On a low screen the map's credit opens from under the top row, where the folded filter is: it
+   goes under the filter. With a line open the line's panel is already between them (TrackPanel.css). */
 @media (--low) {
   .app:has(.filter--folded):not(:has(.track-panel)) .maplibregl-ctrl-bottom-right {
     top: calc(var(--ubac-edge-top) + var(--ubac-touch) + 16px + var(--filter-height, 0px));

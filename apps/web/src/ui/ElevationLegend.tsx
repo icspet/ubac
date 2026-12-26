@@ -2,6 +2,7 @@ import { type Colours, ELEVATION_BANDS, ELEVATION_LAYER, HILLSHADE_SOURCE } from
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { Info } from './Info'
 import { LoadingColours } from './LoadingColours'
+import { legendHeight } from './publishHeight'
 import { RELIEF_NOTE } from './ReliefLegend'
 import { useReveal } from './useReveal'
 
@@ -17,7 +18,11 @@ export function ElevationLegend({ map }: { map: MapLibreMap | null }) {
   const colours = useReveal(map, COLOURS, { prefetch: 'elevation' })
 
   return (
-    <section className="legend legend--elevation surface" aria-label="Elevation legend">
+    <section
+      ref={legendHeight}
+      className="legend legend--elevation surface"
+      aria-label="Elevation legend"
+    >
       <div className="legend__head">
         <h2 className="legend__title">Elevation</h2>
         <Info label="Elevation details">

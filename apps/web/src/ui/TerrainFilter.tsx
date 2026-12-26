@@ -22,6 +22,7 @@ import { CopyLink } from './CopyLink'
 import { FILTER_NOTE, FLAT_WARNING, LAKES_NOTE, LINE_WARNING } from './filterNote'
 import { Icon } from './Icon'
 import { Info } from './Info'
+import { publishHeight } from './publishHeight'
 import { Segmented } from './Segmented'
 import { useViewSource } from './useViewSource'
 import { loadFilter, saveFilter } from './viewState'
@@ -186,18 +187,7 @@ interface Props {
 }
 
 /** The map's credit goes under the folded filter by its height (TerrainFilter.css). */
-function publishHeight(element: HTMLElement | null) {
-  if (!element) return
-  const { style } = document.documentElement
-  const publish = () => style.setProperty('--filter-height', `${element.offsetHeight}px`)
-  publish()
-  const observer = new ResizeObserver(publish)
-  observer.observe(element)
-  return () => {
-    observer.disconnect()
-    style.removeProperty('--filter-height')
-  }
-}
+const filterHeight = publishHeight('--filter-height')
 
 /** The open panel, or what is left of it folded: always with the note and the bulletins. */
 export function TerrainFilterPanel({ state, map, view, point, line }: Props) {
@@ -242,7 +232,7 @@ export function TerrainFilterPanel({ state, map, view, point, line }: Props) {
   if (!open) {
     return (
       <section
-        ref={publishHeight}
+        ref={filterHeight}
         className="filter filter--folded surface"
         aria-label="Terrain filter"
       >
@@ -337,7 +327,7 @@ export function TerrainFilterPanel({ state, map, view, point, line }: Props) {
           },
         ]}
       />
-      <div className="filter-body">
+      <div className="filter-body panel-scroll">
         <fieldset data-part="aspect">
           <legend>
             Aspect <b>{aspects}</b>

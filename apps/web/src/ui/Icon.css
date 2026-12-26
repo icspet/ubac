@@ -3,3 +3,18 @@
   flex: none;
   overflow: visible;
 }
+
+/* The arrow of a button that opens something: down when closed, up when open. */
+[data-icon="chevron"] {
+  transition: rotate var(--ubac-time-panel) var(--ubac-ease);
+}
+
+[aria-expanded="true"] > [data-icon="chevron"] {
+  rotate: 180deg;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-icon="chevron"] {
+    transition: none;
+  }
+}

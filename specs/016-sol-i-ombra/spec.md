@@ -69,3 +69,4 @@ Acceptades per l'Alex el 2026-12-25:
 
 1. Una vista pròpia, «Sun», en lloc d'una capa a sobre de les altres. Una ombra blava sobre els colors de pendent els canviaria i es podrien llegir malament.
 2. L'hora és la del lloc que es mira, no la del telèfon. Tota la zona coberta fa servir l'hora d'Europa central.
+3. El dia es tria en un calendari propi, no en el del navegador. L'Alex ho va demanar el 2026-12-26.

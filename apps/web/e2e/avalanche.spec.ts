@@ -15,7 +15,7 @@ import {
 } from './bulletin-mock'
 import { FORBIDDEN } from './forbidden'
 import { pickView, stretchRevealLimit, viewList, viewPicker } from './map-views'
-import { expect, type Page, test } from './test'
+import { expect, frameDrawn, type Page, test } from './test'
 
 test.use({ map: 'real' })
 
@@ -733,6 +733,7 @@ test.describe('avalanche view', () => {
         await page.evaluate(() => window.__ubacMap?.jumpTo({ zoom: 8, pitch: 0, bearing: 0 }))
       }
       const clear = async (panel: string) => {
+        await frameDrawn(page)
         const controls = [
           panel,
           '.brand',
