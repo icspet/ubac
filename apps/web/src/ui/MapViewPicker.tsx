@@ -11,12 +11,22 @@ interface Props {
   unavailable?: MapViewId | undefined
   /** Not a view: it goes with any of them. */
   contours: boolean
+  /** Some of the lines could not be read. */
+  contoursFailed: boolean
   onContours: (on: boolean) => void
   map: MapLibreMap | null
 }
 
 /** The button shows the view that is on; it opens the list of views. */
-export function MapViewPicker({ value, onChange, unavailable, contours, onContours, map }: Props) {
+export function MapViewPicker({
+  value,
+  onChange,
+  unavailable,
+  contours,
+  contoursFailed,
+  onContours,
+  map,
+}: Props) {
   const [open, setOpen] = useState(false)
   // Too far out for the contour lines to be drawn: the switch says what to do.
   const [far, setFar] = useState(false)
@@ -117,7 +127,7 @@ export function MapViewPicker({ value, onChange, unavailable, contours, onContou
           <Icon name="contours" filled={contours} />
           <span className="view-picker__label">
             Contour lines
-            {far && <small>Zoom in</small>}
+            {far ? <small>Zoom in</small> : contoursFailed && <small>Some are missing</small>}
           </span>
           <span className="view-picker__knob" aria-hidden="true" />
         </button>

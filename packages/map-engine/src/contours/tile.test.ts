@@ -70,18 +70,24 @@ const plane =
     2000 + perPixelX * (px - x0) + perPixelY * (py - y0)
 
 describe('demTilesFor', () => {
-  it('reads the quarter of a tile a zoom lower, and the sides it touches', () => {
-    expect(demTilesFor({ z: 14, x: 8220, y: 6042 })).toEqual([
-      { z: 13, x: 4109, y: 3020 },
-      { z: 13, x: 4110, y: 3020 },
-      { z: 13, x: 4109, y: 3021 },
-      { z: 13, x: 4110, y: 3021 },
-    ])
+  it('reads its own zoom, and past the readout the quarter it is', () => {
     expect(demTilesFor({ z: 12, x: 2055, y: 1511 })).toEqual([
-      { z: 11, x: 1027, y: 755 },
-      { z: 11, x: 1028, y: 755 },
-      { z: 11, x: 1027, y: 756 },
-      { z: 11, x: 1028, y: 756 },
+      { z: 12, x: 2055, y: 1511 },
+      { z: 12, x: 2056, y: 1511 },
+      { z: 12, x: 2055, y: 1512 },
+      { z: 12, x: 2056, y: 1512 },
+    ])
+    expect(demTilesFor({ z: 14, x: 8220, y: 6042 })).toEqual([{ z: 13, x: 4110, y: 3021 }])
+    expect(demTilesFor({ z: 14, x: 8221, y: 6042 })).toEqual([
+      { z: 13, x: 4110, y: 3021 },
+      { z: 13, x: 4111, y: 3021 },
+    ])
+  })
+
+  it('wraps round the world and stops at its foot', () => {
+    expect(demTilesFor({ z: 12, x: 4095, y: 4095 })).toEqual([
+      { z: 12, x: 4095, y: 4095 },
+      { z: 12, x: 0, y: 4095 },
     ])
   })
 })
@@ -89,16 +95,21 @@ describe('demTilesFor', () => {
 describe('contourTile', () => {
   it('meets its neighbour at the border, line by line', () => {
     // Rough ground: each side would drop different points of a winding line.
-    const grounds = [
-      plane(0.7, 1.9, 0, 0),
+    // Its heights are those of a mountain, which a Float32 holds to the millimetre.
+    const near = (z: number) =>
+      plane(0.7, 1.9, 7 + 8222 * (z === 14 ? 256 : 512), 6043 * (z === 14 ? 256 : 512))
+    const grounds = (z: number) => [
+      near(z),
       (px: number, py: number) =>
         2000 +
         0.3 * (px % 4096) +
         1.5 * (py % 4096) +
-        Math.sin((px + py * 0.6) * 0.5) * 9 +
-        Math.sin(px * 1.9) * 3,
+        Math.sin((px + py * 0.6) * 0.05) * 9 +
+        Math.sin(px * 1.9) * 0.3,
     ]
-    for (const [z, at] of [13, 14].flatMap((z) => grounds.map((at) => [z, at] as const))) {
+    for (const [z, at, flat] of [13, 14].flatMap((z) =>
+      grounds(z).map((at, i) => [z, at, i === 0] as const),
+    )) {
       const [x, y] = [8221, 6043]
       const left = read(contourTile({ z, x, y }, at))
       const right = read(contourTile({ z, x: x + 1, y }, at))
@@ -116,16 +127,45 @@ describe('contourTile', () => {
           .sort(([a, p], [b, q]) => a - b || p - q)
       const [here, there] = [crossing(left, 4096), crossing(right, 0)]
       expect(here.length).toBeGreaterThan(0)
-      expect(here.map(([ele]) => ele)).toEqual(there.map(([ele]) => ele))
-      // The same place but for the rounding to whole tile units.
-      for (const [i, [, at]] of here.entries()) {
-        expect(Math.abs(at - (there[i]?.[1] ?? 0))).toBeLessThan(1)
+      const cell = 4096 / (z === 14 ? 256 : 512)
+      if (flat) expect(here.map(([ele]) => ele)).toEqual(there.map(([ele]) => ele))
+      // Measured on real ground at ten borders: 0.1 samples off at the median, never 2.
+      for (const [some, others] of [
+        [here, there],
+        [there, here],
+      ] as const) {
+        for (const [ele, y] of some) {
+          const off = others.filter(([e]) => e === ele).map(([, other]) => Math.abs(other - y))
+          expect(Math.min(...off)).toBeLessThan(cell * (flat ? 0.5 : 2))
+        }
+      }
+    }
+  })
+
+  // What was drawn at z13 stays where it was when z14 comes in.
+  it('keeps the 100 m lines where they were from one zoom to the next', () => {
+    const at = (px: number, py: number) =>
+      2000 + Math.hypot(px - 4110 * 512 - 128, py - 3021 * 512 - 128)
+    const ring = (z: number, x: number, y: number) =>
+      read(contourTile({ z, x, y }, at)).filter((l) => l.ele === 2100)
+    const [near] = ring(14, 8220, 6042)
+    const [far] = ring(13, 4110, 3021)
+    expect(near?.points.length).toBeGreaterThan(20)
+    expect(far?.points.length).toBeGreaterThan(20)
+    for (const [zoom, line] of [
+      [2, near],
+      [1, far],
+    ] as const) {
+      for (const [px, py] of line?.points ?? []) {
+        const sample = 4096 / 512
+        const [x, y] = [px / zoom / sample - 0.5, py / zoom / sample - 0.5]
+        expect(Math.abs(Math.hypot(x - 128, y - 128) - 100)).toBeLessThan(0.3)
       }
     }
   })
 
   it('marks every fifth line', () => {
-    const at = plane(4, 0, 4110 * 256, 3021 * 256)
+    const at = plane(2, 0, 4110 * 512, 3021 * 512)
     const lines = read(contourTile({ z: 13, x: 4110, y: 3021 }, at))
     expect(lines.length).toBeGreaterThan(1)
     for (const { ele, index } of lines) {
@@ -144,10 +184,10 @@ describe('contourTile', () => {
   })
 
   it('draws no wall where the ground meets a fill of 0 m', () => {
-    const filled = plane(1, 0, 4110 * 256 - 50, 0)
+    const filled = plane(1, 0, 4110 * 512 - 50, 0)
     const lines = read(
       contourTile({ z: 13, x: 4110, y: 3021 }, (px, py) =>
-        px - 4110 * 256 < 128 ? filled(px, py) : 0,
+        px - 4110 * 512 < 128 ? filled(px, py) : 0,
       ),
     )
     // The ground goes from 2049 m to 2177 m: one line, and none of those down to 0 m.

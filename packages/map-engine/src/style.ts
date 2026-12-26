@@ -47,6 +47,8 @@ function shadings(sharp: boolean): LayerSpecification[] {
     paint: {
       // Not `multidirectional`: it painted most shadowed terrain black from z9 up (#153).
       'hillshade-method': 'standard',
+      // From the north-west of the ground, not of the screen: a face keeps its shade as the map turns.
+      'hillshade-illumination-anchor': 'map',
       'hillshade-highlight-color': grafit[100],
       'hillshade-shadow-color': grafit[950],
       'hillshade-accent-color': grafit[800],

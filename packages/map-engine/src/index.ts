@@ -127,3 +127,4 @@ export {
   shareLink,
   viewAddress,
 } from './views/address'
+export { isNotch, WHEEL_SHARE, wheelStep } from './wheel'

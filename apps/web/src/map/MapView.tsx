@@ -30,6 +30,7 @@ import { loadCamera, saveCamera } from '../ui/viewState'
 import { cameraOf } from './cameraOf'
 import { clampLocationHash, openAt, removeKeepingHash } from './hash'
 import { clearOfPanels } from './inset'
+import { smoothWheel } from './smoothWheel'
 import { configureWorker } from './worker'
 
 /**
@@ -135,6 +136,7 @@ export function MapView({ view, point, onMap }: Props) {
     })
     const stopEdges = redrawTileEdges(instance as unknown as EdgesMap)
     const stopSharp = sharp ? followSharpRelief(instance as unknown as SharpMap) : undefined
+    const stopWheel = smoothWheel(instance)
     const icons = new AbortController()
     // Marks the moment the style is parsed and sources are declared. Tests and perf
     // measurements wait for this; tiles keep streaming in afterwards.
@@ -155,6 +157,7 @@ export function MapView({ view, point, onMap }: Props) {
       window.removeEventListener('hashchange', onHashChange)
       stopEdges()
       stopSharp?.()
+      stopWheel()
       icons.abort()
       styleReady.current = false
       onMapRef.current?.(null)

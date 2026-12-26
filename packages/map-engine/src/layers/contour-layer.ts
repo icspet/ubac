@@ -3,13 +3,19 @@
  * reads, through `ubac-contour://`. Loaded the first time they are switched on.
  *
  * Widths are fixed: over 3D terrain MapLibre keeps a drawn tile and does not redraw it for a zoom.
- * The interval changes with the tile zoom instead, and the 100 m lines stay where they were.
+ * The interval changes with the tile zoom instead: the 20 m lines come in, finer, between those of
+ * 100 m, which stay where they were and as wide as they were.
  */
 import { grafit } from '@ubac/design-tokens'
-import { addProtocol, type Map as MapLibreMap, removeProtocol } from 'maplibre-gl'
+import {
+  addProtocol,
+  type ExpressionSpecification,
+  type Map as MapLibreMap,
+  removeProtocol,
+} from 'maplibre-gl'
 import { CONTOUR_MIN_ZOOM } from '../contours/contours'
 import { CONTOUR_SOURCE_LAYER } from '../contours/mvt'
-import { CONTOUR_MAX_ZOOM, demTilesFor } from '../contours/tile'
+import { CONTOUR_MAX_ZOOM, demTilesFor, ownDemTile } from '../contours/tile'
 import { ELEVATION_FONT } from '../labels/fonts'
 import { PEAK_ELEVATION_SIZE } from '../labels/peak-label'
 import type { TileId } from '../slope/core'
@@ -33,6 +39,22 @@ export interface TraceJob {
   coarse: boolean
 }
 
+const isMultiple = (metres: number): ExpressionSpecification => [
+  '==',
+  ['%', ['get', 'ele'], metres],
+  0,
+]
+
+/** By the height of a line, the same at every zoom: of each 500 m, of each 100 m, of the others. */
+const byHeight = (of500: number, of100: number, others: number): ExpressionSpecification => [
+  'case',
+  isMultiple(500),
+  of500,
+  isMultiple(100),
+  of100,
+  others,
+]
+
 /**
  * Light lines on the grey relief, dark ones on painted ground: no one neutral reads on both the
  * night relief and the slope or elevation colours.
@@ -44,6 +66,8 @@ export interface ContourLayerOptions {
   painted: boolean
   /** The relief's own tile, so the lines lie on the ground the map draws. Null: there is none. */
   readDem: (tile: TileId, signal: AbortSignal) => Promise<ReliefImage | null>
+  /** A tile has no lines because its elevation could not be read, not because it has none. */
+  onFailed?: () => void
 }
 
 export function createContourLayer(map: MapLibreMap, options: ContourLayerOptions) {
@@ -56,7 +80,7 @@ export function createContourLayer(map: MapLibreMap, options: ContourLayerOption
       }) as unknown as ReturnType<Parameters<typeof workerJobs<TraceJob>>[0]>,
     { cannot: 'Cannot trace contours', failed: 'The contour worker failed' },
   )
-  addProtocol(CONTOUR_SOURCE, async (params, abort) => {
+  const load = async (params: { url: string }, abort: AbortController) => {
     const match = /:\/\/(\d+)\/(\d+)\/(\d+)$/.exec(params.url)
     if (!match) throw new Error(`Not a contour tile: ${params.url}`)
     const tile = { z: Number(match[1]), x: Number(match[2]), y: Number(match[3]) }
@@ -72,15 +96,22 @@ export function createContourLayer(map: MapLibreMap, options: ContourLayerOption
     ).flat()
     signal.throwIfAborted()
     if (dems.length === 0) return { data: new ArrayBuffer(0) }
-    // The quarter of this elevation tile is the tile itself; the others only lend their edges.
-    const coarse = dems.some((dem) => dem.x === tile.x >> 1 && dem.y === tile.y >> 1 && dem.coarse)
+    // The others only lend their edges.
+    const own = ownDemTile(tile)
+    const coarse = dems.some((dem) => dem.x === own.x && dem.y === own.y && dem.coarse)
     const data = await trace(
       { tile, dems, coarse },
       signal,
       dems.map((dem) => dem.data),
     )
     return { data }
-  })
+  }
+  addProtocol(CONTOUR_SOURCE, (params, abort) =>
+    load(params, abort).catch((error) => {
+      if (!abort.signal.aborted) options.onFailed?.()
+      throw error
+    }),
+  )
 
   const add = () => {
     map.addSource(CONTOUR_SOURCE, {
@@ -106,8 +137,8 @@ export function createContourLayer(map: MapLibreMap, options: ContourLayerOption
           'line-color': lineColour(painted),
           // Over 3D terrain only the first frame of a transition would be drawn.
           'line-color-transition': { duration: 0, delay: 0 },
-          'line-opacity': ['case', ['==', ['get', 'index'], 1], 0.85, 0.6],
-          'line-width': ['case', ['==', ['get', 'index'], 1], 1.4, 0.7],
+          'line-opacity': byHeight(0.85, 0.65, 0.4),
+          'line-width': byHeight(1.4, 0.9, 0.55),
         },
       },
       under,
