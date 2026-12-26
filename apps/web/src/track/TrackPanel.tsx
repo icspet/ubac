@@ -1,5 +1,5 @@
 import { FLIGHT, SLOPE_LAYER } from '@ubac/map-engine'
-import { SAMPLE_STEP, type Trim } from '@ubac/map-engine/profile'
+import { type ProfileColumn, SAMPLE_STEP, type Trim } from '@ubac/map-engine/profile'
 import {
   cameraForTrack,
   curveLines,
@@ -65,6 +65,7 @@ interface Props {
 }
 
 const UNTRIMMED: Trim = { start: 0, end: 0 }
+const NO_COLUMNS: readonly ProfileColumn[] = []
 const TERRAIN_PARTLY = 'Some terrain data could not be loaded: the GPX has no elevation there.'
 const TERRAIN_UNREAD = 'The terrain data could not be read: the GPX has no elevation.'
 
@@ -90,12 +91,15 @@ export function TrackPanel(props: Props) {
   )
   const latest = useRef(shape)
   latest.current = shape
-  const stale = profile.stale || drawn?.moving === true
+  const moving = drawn?.moving === true
+  const stale = profile.stale || moving
   // Of the line as it is now, or none: marks of the line before would leave out a steep stretch.
-  const columns = (!dangerShown && profile.profile?.columns) || []
+  const columns = profile.profile?.columns ?? NO_COLUMNS
+  // A line that could not be read has no columns, and is marked as no data from end to end.
+  const keyed = !dangerShown && (profile.broken || columns.length > 0)
   const marks = useMemo(
-    () => (stale || columns.length === 0 ? undefined : steepMarks(shape, lines, columns)),
-    [stale, columns, shape, lines],
+    () => (stale || !keyed ? undefined : steepMarks(shape, lines, columns)),
+    [stale, keyed, columns, shape, lines],
   )
   // A file's line has been drawn, and what changes from here on is drawn over it.
   const [drawnOnce, setDrawnOnce] = useState(false)
@@ -162,8 +166,9 @@ export function TrackPanel(props: Props) {
 
   // The trim, each point drawn and the marks redraw the line where the camera is. Until a file's
   // line is first drawn, `draw` has it.
+  // While a point is dragged the line on the map is ahead of this one.
   useEffect(() => {
-    if (!map || (!isDrawn && !(drawnOnce && map.getSource(TRACK_SOURCE)))) return
+    if (!map || moving || (!isDrawn && !(drawnOnce && map.getSource(TRACK_SOURCE)))) return
     const abort = new AbortController()
     const show = () => {
       showTrack(map, shape, abort.signal, { dashes: track.dashes, marks }).catch(() => {
@@ -176,7 +181,7 @@ export function TrackPanel(props: Props) {
       abort.abort()
       map.off('style.load', show)
     }
-  }, [map, shape, isDrawn, track.dashes, marks, drawnOnce])
+  }, [map, shape, isDrawn, track.dashes, marks, drawnOnce, moving])
 
   const toggle = () => setOpen((was) => !was)
   // The panel changed height: the line is framed in what is left.
@@ -189,7 +194,7 @@ export function TrackPanel(props: Props) {
     reframe.current()
   }, [open])
   // The charts just opened come into view, once: they are empty until the terrain is read.
-  const charted = profile.broken || (profile.profile?.columns.length ?? 0) > 0
+  const charted = profile.broken || columns.length > 0
   useEffect(() => {
     if (!open || !charted || !unseen.current) return
     unseen.current = false
@@ -215,7 +220,7 @@ export function TrackPanel(props: Props) {
   useEffect(() => setExportNote(''), [lines])
   // The line as it is when the button is pressed.
   const [video, setVideo] = useState<VideoLine | null>(null)
-  const filmed = !stale && (profile.profile?.columns.length ?? 0) > 0 ? profile.profile : null
+  const filmed = !stale && columns.length > 0 ? profile.profile : null
   const film = () => {
     if (!filmed) return
     const notes = [
@@ -231,6 +236,17 @@ export function TrackPanel(props: Props) {
     const name = drawn ? null : track.name
     setVideo({ name, drawn: shape, measured: lines, profile: filmed, notes })
   }
+  const info = profile.profile && columns.length > 0 && (
+    <Info label="Chart details">
+      <p className="profile__text">
+        Terrain slope estimated from Mapterhorn elevation data.{' '}
+        {profile.profile.elevationSource === 'file'
+          ? 'Line gradient from the file’s elevations.'
+          : 'Line gradient from the same data.'}
+      </p>
+      <p className="profile__text">{STEEP_FACES_NOTE}</p>
+    </Info>
+  )
   return (
     <section
       ref={panel}
@@ -288,8 +304,7 @@ export function TrackPanel(props: Props) {
         )}
         {measured && (
           <>
-            <LineFigures profile={profile.profile} stale={stale} />
-            {columns.length > 0 && <SteepKey columns={columns} stale={stale} warn={!open} />}
+            <LineFigures profile={profile.profile} stale={stale} broken={profile.broken} />
             <div className="profile__head">
               <button
                 type="button"
@@ -300,23 +315,19 @@ export function TrackPanel(props: Props) {
                 {drawn ? 'Charts' : 'Charts and trim'}
                 <Icon name="chevron" />
               </button>
-              {open && profile.profile && profile.profile.columns.length > 0 && (
-                <Info label="Chart details">
-                  <p className="profile__text">
-                    Terrain slope estimated from Mapterhorn elevation data.{' '}
-                    {profile.profile.elevationSource === 'file'
-                      ? 'Line gradient from the file’s elevations.'
-                      : 'Line gradient from the same data.'}
-                  </p>
-                  <p className="profile__text">{STEEP_FACES_NOTE}</p>
-                </Info>
-              )}
+              {open && !keyed && info}
             </div>
           </>
         )}
         {measured && open && (
           <div ref={charts} className="profile">
-            <LineProfileView map={map} {...profile} stale={stale} onRetry={profile.retry}>
+            <LineProfileView
+              map={map}
+              {...profile}
+              stale={stale}
+              keyed={keyed}
+              onRetry={profile.retry}
+            >
               {!drawn && profile.profile && (
                 <TrimControls length={profile.profile.fullLength} trim={trim} onChange={setTrim} />
               )}
@@ -324,6 +335,7 @@ export function TrackPanel(props: Props) {
           </div>
         )}
       </div>
+      {measured && keyed && <SteepKey stale={stale} coarse={profile.coarse} info={info} />}
       {drawn?.tools}
       {/* Always shown while a line is open, outside what scrolls (constitution I). */}
       <p className="track-panel__note">

@@ -78,7 +78,58 @@
 
 /* The colours of the line on the map, a swatch as wide as the line before each. */
 .steep-key {
-  margin-top: 4px;
+  position: relative;
+  display: grid;
+  flex: none;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 8px;
+  margin-top: 8px;
+}
+
+.steep-key > ul,
+.steep-key > ul ~ p {
+  grid-column: 1 / -1;
+}
+
+.steep-key .info__panel {
+  right: 0;
+  width: auto;
+}
+
+/* A narrow panel: the "i" beside the classes, which take two rows, leaves the text two lines. */
+@media (--smallest) and (--tall) {
+  .steep-key > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .steep-key > ul {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .steep-key > .info__button {
+    grid-row: 2;
+    grid-column: 2;
+  }
+}
+
+/* Held sideways it is narrower: the "i" goes after the link, on the last line of the text. */
+@media (--low) {
+  .steep-key {
+    row-gap: 2px;
+    margin-top: 4px;
+  }
+
+  .steep-key > :first-child {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  .steep-key > .info__button {
+    grid-row: 1;
+    grid-column: 2;
+    align-self: end;
+  }
 }
 
 .steep-key a {
@@ -89,8 +140,8 @@
 .steep-key ul {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px 10px;
-  margin: 4px 0 0;
+  gap: 2px 8px;
+  margin: 0;
   padding: 0;
   list-style: none;
   font: var(--ubac-type-note);
@@ -100,13 +151,13 @@
 .steep-key li {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   white-space: nowrap;
 }
 
 .steep-key li::before {
   content: "";
-  width: 14px;
+  width: 10px;
   height: 5px;
   border-radius: var(--ubac-radius-full);
   background: var(--swatch, var(--ubac-accent));
@@ -490,7 +541,7 @@
   width: 100%;
 }
 
-.steep-key[data-stale="true"],
+.steep-key[data-stale="true"] > ul,
 .profile__charts[data-stale="true"],
 .profile__notes[data-stale="true"] {
   opacity: 0.35;

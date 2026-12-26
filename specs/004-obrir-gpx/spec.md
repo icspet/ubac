@@ -102,7 +102,9 @@ L'esquiador no vol que es vegi on aparca. Retalla els primers 300 m de la línia
 - **FR-015**: Sobre el mapa, la línia MUST marcar els trams que passen per terreny de 30°, 35°, 40° i 45° o més amb els colors de pendent, amb les mateixes dades que el gràfic: cada tram porta la classe del pendent més dret que s'hi ha llegit.
   - Un tram sense dades, o llegit a mitges i per sota de 30°, MUST sortir puntejat, i mai com el terreny de menys de 30°.
   - Mentre es recalcula, cap marca de la línia o del retall anterior MUST quedar al mapa.
-  - El panell MUST dir què vol dir cada color, també amb els gràfics plegats. Plegats, MUST dir també «Slope is not avalanche danger.» i portar l'enllaç als butlletins.
+  - El panell MUST dir què vol dir cada color, també amb els gràfics plegats, fora de la part que es desplaça i a totes les mides de pantalla. Al costat MUST dir «Slope is not avalanche danger.», portar l'enllaç als butlletins i, si part del relleu és més groller, dir-ho.
+  - Si el relleu no es pot llegir, tota la línia MUST sortir sense dades.
+  - Un tram dret curt MUST NOT desaparèixer en allunyar el mapa.
   - A la vista d'allaus la línia MUST NOT portar els colors de pendent, que s'hi llegirien com a nivells de perill.
   - Els trams rectes sense camí (spec 015) MUST continuar a ratlles, també quan són drets.
 

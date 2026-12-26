@@ -17,6 +17,8 @@ interface Props {
   broken: boolean
   /** The profile is of the line or trim before. */
   stale: boolean
+  /** The key of the line's colours is up: it says what slope is not, and of coarse data. */
+  keyed: boolean
   onRetry: () => void
   /** The trim: right under the charts, so that no message above moves it while it is dragged. */
   children?: ReactNode
@@ -24,7 +26,7 @@ interface Props {
 
 /** The charts of a line, and everything that has to be said about them. */
 export function LineProfileView(props: Props) {
-  const { map, profile, failed, coarse, broken, stale, onRetry, children } = props
+  const { map, profile, failed, coarse, broken, stale, keyed, onRetry, children } = props
   const go = useRef<((column: number) => void) | null>(null)
   const retry = (
     <button type="button" className="profile__button" onClick={onRetry}>
@@ -59,10 +61,14 @@ export function LineProfileView(props: Props) {
       {/* Right under the charts, before the figures, so that it is the first thing read after
           them (constitution I). */}
       <div className="profile__notes" data-stale={stale} inert={stale}>
-        <p className="profile__text">{SLOPE_NOTE}</p>
-        <a className="legend__link" href={BULLETINS_URL} target="_blank" rel="noopener">
-          Avalanche bulletins
-        </a>
+        {!keyed && (
+          <>
+            <p className="profile__text">{SLOPE_NOTE}</p>
+            <a className="legend__link" href={BULLETINS_URL} target="_blank" rel="noopener">
+              Avalanche bulletins
+            </a>
+          </>
+        )}
         <TerrainFigures profile={profile} stale={stale} onShow={(column) => go.current?.(column)} />
       </div>
       {children}
@@ -91,7 +97,7 @@ export function LineProfileView(props: Props) {
           {profile.elevationSource === 'terrain' && profile.missingElevation && (
             <p className="profile__status">Ascent and descent leave out the part with no data.</p>
           )}
-          {coarse && <p className="profile__status">{COARSE_NOTE}</p>}
+          {coarse && !keyed && <p className="profile__status">{COARSE_NOTE}</p>}
           {profile.step > SAMPLE_STEP && (
             <p className="profile__status">{longLineNote(profile.step)}</p>
           )}

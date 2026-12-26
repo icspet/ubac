@@ -153,27 +153,89 @@ test.describe('line profile', () => {
     await open(page)
     // From the top down: the bands of 33, 38, 43 and 48 degrees, then ground with no data.
     await expect.poll(async () => (await marks(page)).map((m) => m.slope)).toEqual(MARKED)
+    // The map drops lines shorter than its tolerance when zoomed out, and a steep one must stay.
+    const tolerance = await page.evaluate(() => {
+      const source = window.__ubacMap?.getStyle().sources['ubac-track-steep']
+      return source?.type === 'geojson' ? source.tolerance : undefined
+    })
+    expect(tolerance).toBe(0)
     const placed = await marks(page)
     const row = (lat: number) => (lat - at(0)[1]) / (at(1)[1] - at(0)[1])
     for (const [i, from] of [150, 250, 300, 350, 512].entries()) {
       expect(Math.abs(row(placed[i]?.from ?? 0) - from), `mark ${i}`).toBeLessThan(6)
     }
     const key = panel(page).locator('.steep-key')
-    await expect(key).toContainText('Line colour: estimated terrain slope.')
+    await expect(key).toContainText('Line: estimated slope.')
     await expect(key.locator('li')).toHaveText(['Under 30°', '30°', '35°', '40°', '45°', 'No data'])
-    // Said once: by the charts, or by the key while they are folded.
+    // Said once, with the charts open or folded.
     const note = panel(page).getByText('Slope is not avalanche danger.')
     await expect(note).toHaveCount(1)
     await toggle(page).click()
-    await expect(key).toContainText('Slope is not avalanche danger.')
-    await expect(key.getByRole('link', { name: 'Avalanche bulletins' })).toBeVisible()
+    await expect(note).toHaveCount(1)
 
     // Among danger levels its colours would read as one of them.
     await pickView(page, 'Avalanche')
     await expect.poll(async () => (await marks(page)).length).toBe(0)
     await expect(key).toHaveCount(0)
+    await toggle(page).click()
+    await expect(note).toBeVisible()
     await pickView(page, 'Relief')
     await expect.poll(async () => (await marks(page)).map((m) => m.slope)).toEqual(MARKED)
+  })
+
+  test('keeps the key of the colours and its warning in sight on short phones', {
+    tag: '@light-map',
+  }, async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'phone layout')
+    await mockSlopedDem(page, { coarse: true })
+    await open(page)
+    const key = panel(page).locator('.steep-key')
+    const parts = [
+      key.getByText('Slope is not avalanche danger.'),
+      key.getByRole('link', { name: 'Avalanche bulletins' }),
+      key.getByText('Under 30°'),
+      key.getByText('No data'),
+      key.getByText('Coarser elevation data'),
+      panel(page).getByText(AVALANCHE),
+    ]
+    for (const [width, height] of [
+      [320, 568],
+      [390, 664],
+      [360, 740],
+      [390, 844],
+      [568, 320],
+      [844, 390],
+    ] as const) {
+      await page.setViewportSize({ width, height })
+      for (const state of ['open', 'folded']) {
+        for (const part of parts) {
+          await expect(part, `${state} at ${width}x${height}`).toBeInViewport({ ratio: 1 })
+        }
+        // Room is left to read what scrolls, or all of it does.
+        const body = await panel(page).locator('.track-panel__body').boundingBox()
+        expect(body?.height, `${state} at ${width}x${height}`).toBeGreaterThan(36)
+        const remove = panel(page).getByRole('button', { name: 'Remove line' })
+        await remove.scrollIntoViewIfNeeded()
+        // Not 1: the panel can cut a fraction of a pixel.
+        await expect(remove).toBeInViewport({ ratio: 0.95 })
+        await toggle(page).click()
+        await panel(page).evaluate((element) => element.scrollTo(0, 0))
+      }
+      await key.getByRole('button', { name: 'Chart details' }).click()
+      await expect(key.getByText('Short steep faces')).toBeInViewport({ ratio: 1 })
+      await page.keyboard.press('Escape')
+    }
+  })
+
+  test('marks the whole line as no data when its terrain cannot be read', async ({ page }) => {
+    await page.route(/profile\.worker/, (route) => route.abort())
+    await page.goto('/')
+    await page.locator('[data-map-ready]').waitFor()
+    await page.locator('input[type=file]').setInputFiles(gpx())
+    await expect(panel(page)).toContainText('The terrain could not be read')
+    await expect(panel(page)).not.toContainText('Reading terrain data')
+    await expect.poll(async () => (await marks(page)).map((m) => m.slope)).toEqual([null])
+    await expect(panel(page).locator('.steep-key')).toContainText('No data')
   })
 
   test('shows no figure of the line before while it reads the new one', async ({ page }) => {
@@ -462,7 +524,7 @@ test.describe('line profile', () => {
     )
   })
 
-  test('says where each slope comes from behind the "i", the warning over the trim', {
+  test('says where each slope comes from behind the "i", the warning out of what scrolls', {
     tag: '@light-map',
   }, async ({ page }) => {
     await mockSlopedDem(page)
@@ -473,17 +535,9 @@ test.describe('line profile', () => {
     await expect(source).toBeVisible()
     await expect(source).toContainText('Terrain slope estimated from Mapterhorn elevation data.')
     await page.keyboard.press('Escape')
-    const top = async (locator: ReturnType<typeof chart>) => {
-      const box = await locator.boundingBox()
-      if (!box) throw new Error('not on screen')
-      return box.y
-    }
-    const warning = await top(panel(page).getByText('Slope is not avalanche danger.'))
-    expect(warning).toBeGreaterThan(await top(chart(page)))
-    expect(warning).toBeLessThan(
-      await top(panel(page).getByRole('region', { name: 'Terrain under the line' })),
-    )
-    expect(warning).toBeLessThan(await top(panel(page).getByRole('slider', { name: 'Trim start' })))
+    const warning = panel(page).getByText('Slope is not avalanche danger.')
+    await expect(warning).toBeInViewport({ ratio: 1 })
+    await expect(panel(page).locator('.track-panel__body').filter({ has: warning })).toHaveCount(0)
   })
 
   test('always keeps a piece of the line, and the size of the panel while trimming', {
@@ -493,7 +547,10 @@ test.describe('line profile', () => {
     await open(page)
     const start = panel(page).getByRole('slider', { name: 'Trim start' })
     await start.scrollIntoViewIfNeeded()
-    const size = () => panel(page).evaluate((e) => [e.clientWidth, e.clientHeight])
+    const size = () =>
+      panel(page).evaluate((e) =>
+        [e, e.querySelector('.steep-key')].flatMap((box) => [box?.clientWidth, box?.clientHeight]),
+      )
     const before = await size()
     const box = await start.boundingBox()
     if (!box) throw new Error('no control')
@@ -541,7 +598,7 @@ test.describe('line profile', () => {
   test('says when part of the terrain comes from coarser data', async ({ page }) => {
     await mockSlopedDem(page, { coarse: true })
     await open(page)
-    await expect(panel(page)).toContainText('Coarser elevation data for part of the line')
+    await expect(panel(page)).toContainText('Coarser elevation data in part')
     await expect(panel(page)).not.toContainText('could not be loaded')
   })
 

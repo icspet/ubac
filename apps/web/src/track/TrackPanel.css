@@ -148,7 +148,12 @@
     left: var(--ubac-edge-left);
     width: auto;
     /* Over the legend, leaving a strip of map for the mark on the line. */
-    max-height: max(200px, calc(100dvh - 500px - var(--filter-row, 0px)));
+    max-height: max(200px + var(--steep-key, 0px), calc(100dvh - 500px - var(--filter-row, 0px)));
+  }
+
+  /* What the key of the line's colours takes, so that the rest still has a row to scroll in. */
+  .app:has(.steep-key) {
+    --steep-key: 36px;
   }
 
   .track-panel__name {
@@ -175,7 +180,30 @@
     right: var(--ubac-edge-right);
     left: auto;
     width: var(--ubac-low-panel-width);
-    max-height: calc(100dvh - var(--ubac-edge-bottom) - 136px - var(--filter-row, 0px));
+    max-height: calc(
+      100dvh -
+      var(--ubac-edge-bottom) -
+      136px +
+      var(--steep-key, 0px) -
+      var(--filter-row, 0px)
+    );
+  }
+
+  /* The key of the line's colours needs the room of the zone switcher. */
+  .app:has(.steep-key) {
+    --steep-key: 64px;
+  }
+
+  .app:has(.steep-key) .chrome--bottom {
+    display: none;
+  }
+
+  .track-panel {
+    padding-bottom: 4px;
+  }
+
+  .track-panel__note {
+    margin-top: 4px;
   }
 
   /* Under the panel too, clear of the credit button at the edge. */
@@ -185,6 +213,39 @@
     left: auto;
     translate: none;
     width: 260px;
+  }
+}
+
+/* All of the panel scrolls, and starts with the key and the warnings: there is no room to keep them
+   and the rest in sight. */
+@media (--lowest) {
+  .track-panel:not(.track-panel--drawing):has(.steep-key) {
+    overflow-y: auto;
+  }
+
+  .track-panel:not(.track-panel--drawing) .steep-key ~ .track-panel__note {
+    order: 1;
+  }
+
+  .track-panel:not(.track-panel--drawing):has(.steep-key) .track-panel__body {
+    flex: none;
+    order: 2;
+    overflow: visible;
+  }
+
+  .track-panel:not(.track-panel--drawing) .steep-key .info__panel {
+    /* Over the key and beside its button: what goes past the panel is cut. */
+    top: 0;
+    right: 44px;
+    bottom: auto;
+    z-index: 2;
+  }
+}
+
+/* The key takes one more row there. */
+@media (--smallest) and (--tall) {
+  .app:has(.steep-key) {
+    --steep-key: 56px;
   }
 }
 

@@ -1,6 +1,5 @@
-import type { ProfileColumn } from '@ubac/map-engine/profile'
-import { columnClass } from '@ubac/map-engine/track'
-import { SLOPE_NOTE } from '../ui/filterNote'
+import type { ReactNode } from 'react'
+import { COARSE_NOTE, SLOPE_NOTE } from '../ui/filterNote'
 import { BULLETINS_URL } from './LineProfileView'
 
 const CLASSES = [
@@ -12,39 +11,34 @@ const CLASSES = [
 ] as const
 
 interface Props {
-  columns: readonly ProfileColumn[]
   /** The line is being read again, and has no marks: kept for its height, as the charts are. */
   stale: boolean
-  /** The charts, which say what slope is not, are folded. */
-  warn: boolean
+  coarse: boolean
+  /** The "i" with the sources. */
+  info: ReactNode
 }
 
-/** What the colours of the line on the map are. */
-export function SteepKey({ columns, stale, warn }: Props) {
+/** What the colours of the line on the map are, and what slope is not: outside what scrolls. */
+export function SteepKey({ stale, coarse, info }: Props) {
   return (
     <div className="steep-key" data-stale={stale}>
       <p className="profile__text">
-        Line colour: estimated terrain slope.
-        {warn && (
-          <>
-            {' '}
-            {SLOPE_NOTE}{' '}
-            <a href={BULLETINS_URL} target="_blank" rel="noopener">
-              Avalanche bulletins
-            </a>
-          </>
-        )}
+        Line: estimated slope. <span>{SLOPE_NOTE}</span>{' '}
+        <a href={BULLETINS_URL} target="_blank" rel="noopener">
+          Avalanche bulletins
+        </a>
       </p>
+      {info}
       <ul>
         {CLASSES.map(([from, text]) => (
           <li key={from} data-steep={from}>
             {text}
           </li>
         ))}
-        {columns.some((column) => columnClass(column) === null) && (
-          <li data-steep="none">No data</li>
-        )}
+        {/* Always: a row that came and went would move the trim under the finger. */}
+        <li data-steep="none">No data</li>
       </ul>
+      {coarse && <p className="profile__text">{COARSE_NOTE}</p>}
     </div>
   )
 }
