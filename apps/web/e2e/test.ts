@@ -1,4 +1,4 @@
-import { test as base, type Locator } from '@playwright/test'
+import { test as base, type Locator, type Page } from '@playwright/test'
 import { mockBulletinFiles } from './bulletin-mock'
 import { mockForecast } from './forecast-mock'
 
@@ -36,3 +36,15 @@ export const test = base.extend<{ map: MapKind }>({
 /** Once what opens has finished growing in: until then it measures less than it is. */
 export const grown = (locator: Locator) =>
   locator.evaluate((element) => Promise.all(element.getAnimations().map((a) => a.finished)))
+
+/**
+ * Once a frame has been drawn: what is placed by the height of another box (`publishHeight`) moves
+ * in the frame after that box changes, and a slow machine takes its time to draw it.
+ */
+export const frameDrawn = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+      }),
+  )
