@@ -131,7 +131,7 @@ export function App() {
   useAddress(map, mapView, filter.filter, linkedPoint)
   const filtering = shownView === 'filter'
   // Every view but these two paints the ground with colours.
-  useContourLayer(map, contours, shownView !== 'relief' && !filtering)
+  const contoursFailed = useContourLayer(map, contours, shownView !== 'relief' && !filtering)
   const painted = useFilterLayer(map, filtering ? filter.filter : null)
 
   const Legend = legends[shownView]
@@ -175,6 +175,7 @@ export function App() {
           onChange={pickMapView}
           unavailable={putAside ? 'filter' : undefined}
           contours={contours}
+          contoursFailed={contoursFailed}
           onContours={switchContours}
           map={map}
         />

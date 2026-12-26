@@ -3,7 +3,7 @@ import type { TraceJob } from '../layers/contour-layer'
 import { decodeImage } from '../slope/browser-image'
 import { decodeTerrarium } from '../slope/terrarium'
 import { serveJobs } from '../worker-jobs'
-import { contourTile, DEM_SIZE } from './tile'
+import { contourTile, DEM_SIZE, ownDemTile } from './tile'
 
 // Nothing decoded is kept: a tile that had only coarse data can be read again with fine data.
 serveJobs<TraceJob>(
@@ -17,7 +17,7 @@ serveJobs<TraceJob>(
     // Gives way, so that a cancel already sent is read before the tracing.
     await new Promise((resolve) => setTimeout(resolve))
     if (cancelled()) return
-    const across = 2 ** (tile.z - 1)
+    const across = 2 ** ownDemTile(tile).z
     return contourTile(
       tile,
       (px, py) => {
