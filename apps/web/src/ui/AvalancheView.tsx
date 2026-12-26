@@ -1,5 +1,6 @@
 import {
   BULLETIN_FILL,
+  BULLETIN_GAPS,
   BULLETIN_NONE,
   BULLETIN_SOURCE,
   type Colours,
@@ -28,6 +29,7 @@ const COLOURS: Colours = {
     [BULLETIN_FILL, 'fill-opacity'],
     [BULLETIN_NONE, 'fill-opacity'],
     ['ubac-bulletin-very-high', 'fill-opacity'],
+    ...BULLETIN_GAPS.map((layer) => [layer, 'fill-opacity'] as const),
     ['ubac-bulletin-line', 'line-opacity'],
     ['ubac-bulletin-number', 'text-opacity'],
     ['ubac-bulletin-missing', 'text-opacity'],

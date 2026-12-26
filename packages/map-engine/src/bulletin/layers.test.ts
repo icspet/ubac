@@ -2,10 +2,11 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { createExpression, latest, validateStyleMin } from '@maplibre/maplibre-gl-style-spec'
 import { perill } from '@ubac/design-tokens'
+import type { LayerSpecification } from 'maplibre-gl'
 import { describe, expect, it } from 'vitest'
 import { trackBeforeId } from '../track/track-layer'
 import { bulletinDay, nextDay, summaryUrl } from './day'
-import { BULLETIN_SOURCE, bulletinLayers } from './layers'
+import { BULLETIN_GAPS_SOURCE, BULLETIN_SOURCE, bulletinLayers } from './layers'
 import type { DangerLevel } from './read'
 import { hasReadableFile, serviceOf } from './services'
 
@@ -19,8 +20,13 @@ const levels = new Map<string, DangerLevel>([
 const layers = (state = { day: DAY, levels, loading: false }) => bulletinLayers(state)
 
 /** The layers that draw a region with these tile properties. */
-function drawn(properties: Record<string, string>, state = { day: DAY, levels, loading: false }) {
+function drawn(
+  properties: Record<string, string>,
+  state = { day: DAY, levels, loading: false },
+  source = BULLETIN_SOURCE,
+) {
   return layers(state).filter((layer) => {
+    if (!('source' in layer) || layer.source !== source) return false
     if (!('filter' in layer) || !layer.filter) return false
     if (layer.layout?.visibility === 'none') return false
     const parsed = createExpression(layer.filter, {
@@ -32,6 +38,9 @@ function drawn(properties: Record<string, string>, state = { day: DAY, levels, l
     return parsed.value.evaluate({ zoom: 8 }, { properties, type: 3 } as never)
   })
 }
+/** The same for ground between two regions. */
+const gap = (properties: Record<string, string>, state?: Parameters<typeof drawn>[1]) =>
+  drawn(properties, state, BULLETIN_GAPS_SOURCE)
 const ids = (list: { id: string }[]) => list.map((l) => l.id)
 
 describe('bulletin layers', () => {
@@ -40,7 +49,10 @@ describe('bulletin layers', () => {
       const errors = validateStyleMin({
         version: 8,
         glyphs: '/{fontstack}/{range}.pbf',
-        sources: { [BULLETIN_SOURCE]: { type: 'vector', url: 'pmtiles://x' } },
+        sources: {
+          [BULLETIN_SOURCE]: { type: 'vector', url: 'pmtiles://x' },
+          [BULLETIN_GAPS_SOURCE]: { type: 'geojson', data: '/gaps.geojson' },
+        },
         layers: bulletinLayers({ day: DAY, levels: map, loading: false }),
       })
       expect(errors).toEqual([])
@@ -66,6 +78,21 @@ describe('bulletin layers', () => {
     ])
     const paint = JSON.stringify(shown.map((l) => l.paint))
     for (const colour of Object.values(perill)) expect(paint).not.toContain(colour)
+  })
+
+  it('hatches the ground between two regions, whatever theirs say, and gives it no colour', () => {
+    const none = (list: LayerSpecification[]) => list.map((layer) => layer.paint)
+    expect(ids(gap({}))).toEqual(['ubac-bulletin-gap'])
+    expect(none(gap({}))).toEqual([drawn({ id: 'ES-CT-PP' })[0]?.paint])
+    const loading = { day: DAY, levels: new Map<string, DangerLevel>(), loading: true }
+    expect(gap({}, loading)).toEqual([])
+  })
+
+  it('paints the ground between two regions by a second service that publishes for it', () => {
+    expect(ids(gap({ id: 'IT-MeteoMont-06-1' }))).toEqual(['ubac-bulletin-gap-fill'])
+    expect(ids(gap({ id: 'IT-MeteoMont-06-2' }))).toEqual(['ubac-bulletin-gap'])
+    const fills = [gap({ id: 'IT-MeteoMont-06-1' }), drawn({ id: 'AD-01' })]
+    expect(fills[0]?.[0]?.paint).toEqual(fills[1]?.[0]?.paint)
   })
 
   it('marks nothing while the ratings load', () => {

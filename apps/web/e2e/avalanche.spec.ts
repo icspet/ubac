@@ -131,6 +131,51 @@ test.describe('avalanche view', () => {
     await expect.poll(async () => (await visible()).length).toBeGreaterThan(0)
   })
 
+  test('hatches the ground between two regions, and gives it no level', async ({ page }) => {
+    await mockBulletin(page)
+    await openAvalanche(page)
+    // By Andorra, where its map, the French and the Catalan leave 2.7 km² to none of the three.
+    const found = () =>
+      page.evaluate(() => {
+        const map = window.__ubacMap
+        if (!map) return []
+        map.jumpTo({ center: [1.8273, 42.4792], zoom: 12, pitch: 0, bearing: 0 })
+        return map
+          .queryRenderedFeatures(map.project([1.8273, 42.4792]))
+          .map((f) => f.layer.id)
+          .filter((id) => id.startsWith('ubac-bulletin'))
+      })
+    await expect.poll(found).toEqual(['ubac-bulletin-gap'])
+    await page.waitForFunction(() => !window.__ubacMap?.isMoving())
+    const map = await page.locator('.map').boundingBox()
+    if (!map) throw new Error('map has no box')
+    await page.mouse.click(map.x + map.width / 2, map.y + map.height / 2)
+    await expect(card(page)).toHaveCount(0)
+  })
+
+  test('paints a strip between two regions by the second service that has it', async ({ page }) => {
+    const { maxDangerRatings } = recordedRatings()
+    await mockBulletin(page, {
+      files: {
+        [`${DAY}.ratings.json`]: {
+          maxDangerRatings: { ...maxDangerRatings, 'IT-MeteoMont-06-4': 3 },
+        },
+      },
+    })
+    await openAvalanche(page)
+    const found = () =>
+      page.evaluate(() => {
+        const map = window.__ubacMap
+        if (!map) return []
+        map.jumpTo({ center: [6.9258, 44.8568], zoom: 12, pitch: 0, bearing: 0 })
+        return map
+          .queryRenderedFeatures(map.project([6.9258, 44.8568]))
+          .filter((f) => f.layer.id.startsWith('ubac-bulletin-gap'))
+          .map((f) => `${f.layer.id} ${f.properties.id}`)
+      })
+    await expect.poll(found).toEqual(['ubac-bulletin-gap-fill IT-MeteoMont-06-4'])
+  })
+
   test('holds the colours until the ratings and the shapes are there', async ({ page }) => {
     await mockBulletin(page)
     let release = () => {}

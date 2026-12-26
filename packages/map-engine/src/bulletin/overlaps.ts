@@ -4,6 +4,7 @@ import type { DangerLevel, RegionRating } from './read'
  * Regions of a regional service, with those of METEOMONT and Livigno (ALPSOLUT) over the same
  * ground. From the shapes of eaws-regions in force on 22 December 2026, where the second covers 8 %
  * of the region or 10 km² of it. The largest left out is 5.5 km², a border the two draw apart.
+ * Livigno has its own entry for the strips by its border, which METEOMONT covers too.
  */
 const SECOND_SERVICE_REGIONS: Record<string, string[]> = {
   'IT-21-CN-01': ['IT-MeteoMont-06-7'],
@@ -57,6 +58,7 @@ const SECOND_SERVICE_REGIONS: Record<string, string[]> = {
   'IT-25-SO-02': ['IT-MeteoMont-04-1'],
   'IT-25-SO-03': ['IT-25-SO-LI', 'IT-MeteoMont-04-1'],
   'IT-25-SO-04': ['IT-MeteoMont-04-1', 'IT-MeteoMont-04-2'],
+  'IT-25-SO-LI': ['IT-MeteoMont-04-1'],
   'IT-34-BL-01': ['IT-MeteoMont-02-1', 'IT-MeteoMont-02-2'],
   'IT-34-BL-02': ['IT-MeteoMont-02-1', 'IT-MeteoMont-02-2'],
   'IT-34-BL-03': ['IT-MeteoMont-02-1'],

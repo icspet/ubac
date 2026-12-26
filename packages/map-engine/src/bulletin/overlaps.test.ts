@@ -31,6 +31,13 @@ describe('ground with two official bulletins', () => {
     expect(paintedRating(como, 'IT-25-CO-01')).toEqual({ level: 3, from: 'IT-MeteoMont-04-1' })
   })
 
+  it('paints a strip of Livigno by the higher of its bulletin and that of METEOMONT', () => {
+    const military = ratings({ 'IT-25-SO-LI': 2, 'IT-MeteoMont-04-1': 3 })
+    expect(paintedLevels(military).get('IT-25-SO-LI')).toBe(3)
+    const local = ratings({ 'IT-25-SO-LI': 3, 'IT-MeteoMont-04-1': 2 })
+    expect(paintedLevels(local).get('IT-25-SO-LI')).toBe(3)
+  })
+
   it('paints the only one there is, also when the regional one is not in the summary', () => {
     expect(paintedLevels(ratings({ 'IT-MeteoMont-02-3': 2 })).get('IT-34-VI-01')).toBe(2)
     expect(paintedLevels(ratings({ 'IT-34-VI-01': 2 })).get('IT-34-VI-01')).toBe(2)

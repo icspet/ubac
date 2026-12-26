@@ -31,6 +31,12 @@ the same sources and code, a second run skips everything.
 
 If the style starts to use another basemap layer, the extract must keep it: it drops the rest.
 
+## Gaps between avalanche regions
+
+`uv run scripts/bulletin_gaps.py --check` compares the hatched strips with the official shapes. Run it
+when a season starts: the services redraw their regions then. If it fails, run it without `--check`
+and commit `apps/web/src/map/bulletin-gaps.geojson`. GitLab answers 429 to many downloads in an hour.
+
 ## After
 
 1. Read the manifests: sources, dates and, for slope, `overscaledTiles`.
