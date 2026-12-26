@@ -11,6 +11,7 @@ import {
   slopeSource,
   type TileCover,
 } from './slope-layer'
+import { FILTER_LAYER } from '../slope/filter-controls'
 
 describe('slope source', () => {
   it('reads tiles from the ubac-slope protocol at 512 px', () => {
@@ -38,6 +39,7 @@ describe('paintedSlopeZoom', () => {
   }
   const covered = (...tiles: { z: number; x: number; y: number }[]): TileCover => ({
     coveringTiles: () => tiles.map((canonical) => ({ canonical })),
+    getLayer: (id) => (id === SLOPE_LAYER ? {} : undefined),
     getLayoutProperty: () => 'visible',
   })
 
@@ -59,6 +61,7 @@ describe('the pixels of z13 on the card', () => {
   const tile = lngLatToTilePixel(point.lng, point.lat, 15)?.tile ?? { z: 0, x: 0, y: 0 }
   const map = (visibility: string): TileCover => ({
     coveringTiles: () => [{ canonical: tile }],
+    getLayer: (id) => (id === SLOPE_LAYER ? {} : undefined),
     getLayoutProperty: () => visibility,
   })
 
@@ -67,8 +70,20 @@ describe('the pixels of z13 on the card', () => {
     expect(paintedSlopeZoom(map('visible'), point, (t) => t === tile)).toBe(13)
   })
 
-  it('are read in the other views, as the terrain filter does', () => {
+  it('are read in the views that paint neither slope nor filter', () => {
     expect(paintedSlopeZoom(map('none'), point, () => false)).toBe(13)
+  })
+
+  it('are not those of the filter view, which paints between them too', () => {
+    const filter = (visibility?: string): TileCover => ({
+      ...map('none'),
+      getLayer: (id) => (id === FILTER_LAYER ? {} : {}),
+      getLayoutProperty: (id) => (id === FILTER_LAYER ? visibility : 'none'),
+    })
+    // Where the elevation of the slope tile failed says nothing of the filter's.
+    expect(paintedSlopeZoom(filter(), point, () => true)).toBe(15)
+    // Given up: nothing is marked.
+    expect(paintedSlopeZoom(filter('none'), point, () => false)).toBe(13)
   })
 })
 
