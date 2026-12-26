@@ -54,10 +54,6 @@ const BITRATE = 8e6
 const KEY_FRAME_SECONDS = 2
 /** Frames waiting for the encoder: more would only take memory. */
 const QUEUE = 4
-/** What is not there by then is said to be missing. */
-const STOP_LIMIT_MS = 8000
-/** For tiles that a frame still lacks, in the whole video. */
-const LATE_LIMIT_MS = 15_000
 
 const SOURCE = 'ubac-video-line'
 const TRAVELLED = 'ubac-video-travelled'
@@ -66,6 +62,10 @@ const hook = import.meta.env.VITE_TEST_HOOKS ? window.__ubacVideo : undefined
 const timing: Timing = hook ?? VIDEO
 /** Places of the line whose terrain and photo are read before the first frame. */
 const STOPS = hook?.stops ?? 12
+/** What is not there by then is said to be missing. */
+const STOP_LIMIT_MS = hook?.limitMs ?? 8000
+/** For tiles that a frame still lacks, in the whole video. */
+const LATE_LIMIT_MS = hook?.limitMs ?? 15_000
 
 async function encoderConfig(): Promise<VideoEncoderConfig | null> {
   if (typeof VideoEncoder === 'undefined') return null
