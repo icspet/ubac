@@ -201,8 +201,11 @@ export async function showTrack(
   for (const [id, value] of Object.entries(data)) {
     const source = map.getSource<GeoJSONSource>(id)
     if (source) source.setData(value)
-    // By default a short line is dropped when zoomed out, and a steep stretch would show as blue.
-    else map.addSource(id, { type: 'geojson', data: value, tolerance: 0 })
+    else {
+      // By default a short line is dropped when zoomed out, and a steep stretch would show as blue.
+      const whole = id === TRACK_STEEP_SOURCE && { tolerance: 0 }
+      map.addSource(id, { type: 'geojson', data: value, ...whole })
+    }
   }
   const before = trackBeforeId(map.getLayersOrder())
   for (const layer of trackLayers()) {

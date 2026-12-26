@@ -105,7 +105,7 @@ L'esquiador no vol que es vegi on aparca. Retalla els primers 300 m de la línia
   - El panell MUST dir què vol dir cada color, també amb els gràfics plegats, fora de la part que es desplaça i a totes les mides de pantalla. Al costat MUST dir «Slope is not avalanche danger.», portar l'enllaç als butlletins i, si part del relleu és més groller, dir-ho.
   - Si el relleu no es pot llegir, tota la línia MUST sortir sense dades.
   - Un tram dret curt MUST NOT desaparèixer en allunyar el mapa.
-  - A la vista d'allaus la línia MUST NOT portar els colors de pendent, que s'hi llegirien com a nivells de perill.
+  - A la vista d'allaus la línia MUST NOT portar els colors de pendent, que s'hi llegirien com a nivells de perill. Al filtre tampoc, perquè el seu panell pot tapar el que els explica.
   - Els trams rectes sense camí (spec 015) MUST continuar a ratlles, també quan són drets.
 
 - **FR-016** (#165): El panell d'una línia, oberta o dibuixada i acabada, MUST tenir un botó «View from the top» que porti la càmera una mica enrere i per sobre del punt més alt de la línia retallada, mirant-la avall. Mentre s'hi és, el botó queda premut i torna a enquadrar la línia; qualsevol altre moviment del mapa o un canvi de la línia deixa la vista.

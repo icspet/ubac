@@ -150,41 +150,48 @@ export function shadeGrid(
   return out
 }
 
-/** A coarse grid under a finer one, with `SHADE_REACH_M` around it. */
-export interface Margin extends HeightGrid {
-  /** Cells of the finer grid across one of this one. */
-  ratio: number
-  /** Cells of the finer grid from the corner of this one to its own. */
+/** A grid with its place among others: in cells of any one size, the same for all. */
+export interface PlacedGrid extends HeightGrid {
+  /** Its corner, and how many of those cells one of its own is across. */
   x: number
   y: number
+  scale: number
 }
 
 /**
- * `shadeGrid` of a view, with the terrain around it read from a coarser grid: ground far away needs
- * less detail, and the pass over it costs little. `far` is the coarse grid's own answer, where the
- * side of the sun is unknown for as far as terrain outside it could cast a shadow.
+ * `shadeGrid` of grids one inside another, finest first, each with the shadows that reach it from
+ * the coarser ones: ground far away needs less detail, and a pass over it costs little. The last
+ * one is `SHADE_REACH_M` wider than the others all round; its own answer is unknown on the side of
+ * the sun, for as far as terrain outside it could cast a shadow.
  */
-export function shadeWithin(
-  view: HeightGrid,
-  margin: Margin,
-  sun: Sun,
-): { near: Uint8Array; far: Uint8Array } {
-  if (sun.altitude <= 0) return { near: shadeGrid(view, sun), far: shadeGrid(margin, sun) }
-  const { width, height, ratio, x: left, y: top } = margin
-  const field = new Float32Array(margin.heights.length)
-  const far = shadeGrid(margin, sun, () => Number.NaN, field)
-  const at = (x: number, y: number) => field[y * width + x] as number
-  const near = shadeGrid(view, sun, (x, y) => {
-    // From the middle of a fine cell to the middles of the coarse ones.
-    const cx = (x + left + 0.5) / ratio - 0.5
-    const cy = (y + top + 0.5) / ratio - 0.5
-    const x0 = Math.floor(cx)
-    const y0 = Math.floor(cy)
-    if (x0 < 0 || y0 < 0 || x0 + 1 >= width || y0 + 1 >= height) return Number.NaN
-    const [px, py] = [cx - x0, cy - y0]
-    const north = at(x0, y0) * (1 - px) + at(x0 + 1, y0) * px
-    const south = at(x0, y0 + 1) * (1 - px) + at(x0 + 1, y0 + 1) * px
-    return north * (1 - py) + south * py
-  })
-  return { near, far }
+export function shadeNested(grids: readonly PlacedGrid[], sun: Sun): Uint8Array[] {
+  if (sun.altitude <= 0) return grids.map((grid) => shadeGrid(grid, sun))
+  /** The shadow over the cells of each grid that is done, finest first. */
+  const fields: { grid: PlacedGrid; field: Float32Array }[] = []
+  const shades: Uint8Array[] = []
+  for (const grid of [...grids].reverse()) {
+    const incoming = (x: number, y: number) => {
+      const wx = grid.x + (x + 0.5) * grid.scale
+      const wy = grid.y + (y + 0.5) * grid.scale
+      for (const { grid: outer, field } of fields) {
+        // From the middle of a fine cell to the middles of the coarse ones.
+        const cx = (wx - outer.x) / outer.scale - 0.5
+        const cy = (wy - outer.y) / outer.scale - 0.5
+        const x0 = Math.floor(cx)
+        const y0 = Math.floor(cy)
+        if (x0 < 0 || y0 < 0 || x0 + 1 >= outer.width || y0 + 1 >= outer.height) continue
+        const at = (i: number, j: number) => field[j * outer.width + i] as number
+        const [px, py] = [cx - x0, cy - y0]
+        const north = at(x0, y0) * (1 - px) + at(x0 + 1, y0) * px
+        const south = at(x0, y0 + 1) * (1 - px) + at(x0 + 1, y0 + 1) * px
+        return north * (1 - py) + south * py
+      }
+      return Number.NaN
+    }
+    // The finest is asked by none.
+    const field = grid === grids[0] ? undefined : new Float32Array(grid.heights.length)
+    shades.unshift(shadeGrid(grid, sun, incoming, field))
+    if (field) fields.unshift({ grid, field })
+  }
+  return shades
 }

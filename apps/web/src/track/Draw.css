@@ -159,13 +159,22 @@
     top: calc(var(--ubac-under-top) + var(--filter-row, 0px));
   }
 
+  /* The free row of the compass goes to what scrolls. */
+  .app:has(.track-panel--drawing .steep-key) {
+    --steep-key: 16px;
+  }
+
+  .app:has(.track-panel--drawing .steep-key ul ~ p) {
+    --steep-key: 68px;
+  }
+
   /* Both charts whole over the buttons, without scrolling. */
   .track-panel--drawing .chart__plot--elevation {
-    height: 44px;
+    height: 36px;
   }
 
   .track-panel--drawing .chart__plot--slope {
-    height: 60px;
+    height: 46px;
   }
 
   .app:has(.track-panel--drawing) .compass,
@@ -201,6 +210,14 @@
 
   .draw-tools__button .button-label {
     display: none;
+  }
+}
+
+/* The key takes two rows more there. */
+@media (--smallest) and (--tall) {
+  .app:has(.track-panel--drawing .steep-key),
+  .app:has(.track-panel--drawing .steep-key ul ~ p) {
+    --steep-key: 96px;
   }
 }
 

@@ -95,9 +95,7 @@ test.describe('line profile', () => {
     expect(await metres(page, 'Ascent')).toBe(0)
     expect(await metres(page, 'Highest')).toBeGreaterThan(await metres(page, 'Lowest'))
     await expect(panel(page)).toContainText('Elevation from the terrain data')
-    await expect(panel(page)).toContainText(
-      'Height: line gradient. Colour: estimated terrain slope.',
-    )
+    await expect(panel(page)).toContainText('Height: line gradient.')
     await expect(panel(page)).toContainText('Slope is not avalanche danger.')
     await expect(panel(page)).toContainText('Short steep faces can read flatter than they are.')
     await expect(panel(page).getByText('Short steep faces')).toBeHidden()
@@ -165,22 +163,35 @@ test.describe('line profile', () => {
       expect(Math.abs(row(placed[i]?.from ?? 0) - from), `mark ${i}`).toBeLessThan(6)
     }
     const key = panel(page).locator('.steep-key')
-    await expect(key).toContainText('Line: estimated slope.')
+    await expect(key).toContainText('Colours: estimated slope.')
     await expect(key.locator('li')).toHaveText(['Under 30°', '30°', '35°', '40°', '45°', 'No data'])
     // Said once, with the charts open or folded.
     const note = panel(page).getByText('Slope is not avalanche danger.')
     await expect(note).toHaveCount(1)
     await toggle(page).click()
     await expect(note).toHaveCount(1)
+  })
 
-    // Among danger levels its colours would read as one of them.
-    await pickView(page, 'Avalanche')
-    await expect.poll(async () => (await marks(page)).length).toBe(0)
-    await expect(key).toHaveCount(0)
-    await toggle(page).click()
-    await expect(note).toBeVisible()
-    await pickView(page, 'Relief')
+  // Among danger levels its colours would read as one of them, and the filter can hide their key.
+  test('leaves the line plain in the avalanche view and in the filter', {
+    tag: '@light-map',
+  }, async ({ page }) => {
+    await mockBulletin(page)
+    await mockSlopedDem(page)
+    await open(page)
+    const key = panel(page).locator('.steep-key')
+    const note = panel(page).getByText('Slope is not avalanche danger.')
     await expect.poll(async () => (await marks(page)).map((m) => m.slope)).toEqual(MARKED)
+    for (const view of ['Avalanche', 'Filter'] as const) {
+      await pickView(page, view)
+      await expect.poll(async () => (await marks(page)).length).toBe(0)
+      await expect(key).toHaveCount(0)
+      // The charts say it, still with their own colours. The filter hides the panel.
+      if (view === 'Avalanche') await expect(note).toHaveCount(1)
+      await pickView(page, 'Relief')
+      await expect.poll(async () => (await marks(page)).map((m) => m.slope)).toEqual(MARKED)
+      await expect(key).toBeVisible()
+    }
   })
 
   test('keeps the key of the colours and its warning in sight on short phones', {
@@ -667,7 +678,8 @@ test.describe('line profile', () => {
             '.open-track',
             width > 720 ? '.search__field' : '.search__open',
             '.compass',
-            '.segmented',
+            // Held sideways it leaves its room to the line's panel.
+            ...(height > 500 ? ['.segmented'] : []),
             '.maplibregl-ctrl-attrib',
             '.legend',
             '.track-panel',
@@ -698,6 +710,8 @@ test.describe('line profile', () => {
             const mine = boxes.at(-1)
             expect((mine?.y ?? 0) + (mine?.height ?? 0)).toBeLessThanOrEqual(height)
           }).toPass({ timeout: 15_000 })
+          // On the lowest screens all of the panel scrolls, and starts with the warnings.
+          await panel(page).evaluate((element) => element.scrollTo(0, 0))
           await expect(panel(page).getByText(AVALANCHE)).toBeInViewport({ ratio: 1 })
           await expect(panel(page).getByText(NOTE)).toBeInViewport({ ratio: 1 })
         }

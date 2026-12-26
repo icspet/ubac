@@ -233,21 +233,27 @@
     flex-basis: 100%;
   }
 
-  .track-panel:not(.track-panel--drawing):has(.steep-key) {
+  .track-panel:has(.steep-key) {
     overflow-y: auto;
+    /* Its bar would run into the rounded corners. */
+    scrollbar-width: none;
   }
 
-  .track-panel:not(.track-panel--drawing) .steep-key ~ .track-panel__note {
+  .track-panel .steep-key ~ .track-panel__note {
     order: 1;
   }
 
-  .track-panel:not(.track-panel--drawing):has(.steep-key) .track-panel__body {
-    flex: none;
+  .track-panel:has(.steep-key) .draw-tools {
     order: 2;
+  }
+
+  .track-panel:has(.steep-key) .track-panel__body {
+    flex: none;
+    order: 3;
     overflow: visible;
   }
 
-  .track-panel:not(.track-panel--drawing) .steep-key .info__panel {
+  .track-panel .steep-key .info__panel {
     /* Over the key and beside its button: what goes past the panel is cut. */
     top: 0;
     right: 44px;

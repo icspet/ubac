@@ -34,7 +34,8 @@ export function LineFigures({ profile, stale, broken }: Props) {
           </div>
         ))}
       </dl>
-      <p className="profile__text">
+      {/* Drawing on a phone hides the first of the two, for its room. */}
+      <p className={broken ? 'profile__status' : 'profile__text'}>
         {current
           ? `Elevation from the ${current.elevationSource === 'file' ? 'file' : 'terrain data'}`
           : broken
