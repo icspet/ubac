@@ -107,6 +107,17 @@ export interface ProtocolOptions {
   slopeColours?: Risc | undefined
 }
 
+/**
+ * Times slope work on the main thread, for the perf e2e to hold it to its budget (constitution V:
+ * under 4 ms).
+ */
+function timed<T>(name: 'ubac:slope-palette' | 'ubac:slope-hand-over', work: () => T): T {
+  const start = performance.now()
+  const result = work()
+  performance.measure(name, { start, duration: performance.now() - start })
+  return result
+}
+
 /** Registers the `pmtiles://`, `ubac-relief://` and `ubac-slope://` protocols once per page. */
 export function registerProtocols(options: ProtocolOptions = {}): void {
   if (registered) return
@@ -132,16 +143,17 @@ export function registerProtocols(options: ProtocolOptions = {}): void {
   )
   // Precomputed class tiles, read from the slope archives.
   const source = createClassSource({ baseUrl: options.slopeBaseUrl })
+  const paint = paintClient(
+    () =>
+      new Worker(new URL('./slope/paint-worker-entry.ts', import.meta.url), {
+        type: 'module',
+      }) as unknown as PaintPort<PaintRequest, PaintReply>,
+  )
   const slope = shareTiles(
     slopeLoader({
       classes: source,
       getDemData: (tile, signal) => demSource().getDemData(tile, signal),
-      paint: paintClient(
-        () =>
-          new Worker(new URL('./slope/paint-worker-entry.ts', import.meta.url), {
-            type: 'module',
-          }) as unknown as PaintPort<PaintRequest, PaintReply>,
-      ),
+      paint: (job, signal) => timed('ubac:slope-hand-over', () => paint(job, signal)),
       colours: options.slopeColours,
       log: (message, error) => console.warn(message, error),
     }),
@@ -155,12 +167,10 @@ export function registerProtocols(options: ProtocolOptions = {}): void {
     const bytes = read.data?.buffer as ArrayBuffer
     if (!read.coarse) return { data: bytes }
     // The archives carry the `risc` colours too; this overrides them, so the tokens are the
-    // only source of what is shown. It runs on the main thread, so the perf e2e reads its time
-    // from the `ubac:slope-palette` measure (constitution V: under 4 ms).
-    const start = performance.now()
-    const data = recolourClassTile(bytes, options.slopeColours)
-    if (data.byteLength > 0)
-      performance.measure('ubac:slope-palette', { start, duration: performance.now() - start })
+    // only source of what is shown.
+    const data = bytes.byteLength
+      ? timed('ubac:slope-palette', () => recolourClassTile(bytes, options.slopeColours))
+      : bytes
     const tile = parseClassUrl(params.url)
     if (tile.z <= SLOPE_BASE_ZOOM) return { data }
     return { data: await enlarge(data, baseWindow(tile), 512) }

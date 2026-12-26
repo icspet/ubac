@@ -34,6 +34,10 @@ test('style is ready within budget', async ({ page }, info) => {
 // those of real class tiles; the counts per screen of a real region follow from them.
 const ANETO: [number, number] = [0.6563, 42.6314]
 const ANETO_TILE = { z: 13, x: 4110, y: 3021 }
+// The finest zoom that shows the class tiles, the ones that go through the palette.
+const CLASSES_ZOOM = 12
+// From here up a worker paints the slope; each zoom brings new tiles, so more samples.
+const PAINTED_ZOOMS = [13, 14, 15]
 const SAMPLES = 20
 const RELOADS = 10
 
@@ -70,13 +74,13 @@ test('a slope screen costs few requests and the palette stays under 4 ms on the 
   await page.goto('/')
   await page.locator('[data-map-ready]').waitFor()
   await page.evaluate(
-    ([center]) => {
+    ([center, zoom]) => {
       const map = window.__ubacMap
       if (!map) throw new Error('map is not exposed')
       map.setLayoutProperty('slope', 'visibility', 'visible')
-      map.jumpTo({ center, zoom: 13, pitch: 0 })
+      map.jumpTo({ center, zoom, pitch: 0 })
     },
-    [ANETO] as const,
+    [ANETO, CLASSES_ZOOM] as const,
   )
   await page.waitForFunction(
     () => performance.getEntriesByName('ubac:slope-palette').length >= 1,
@@ -123,6 +127,35 @@ test('a slope screen costs few requests and the palette stays under 4 ms on the 
   expect(warm.length).toBeGreaterThan(0)
   expect(paletteMedian).toBeLessThan(SLOPE_MAIN_BUDGET_MS)
   expect(paletteMax).toBeLessThan(SLOPE_MAIN_TAIL_MS)
+})
+
+test('close up, painting the slope stays under 4 ms on the main thread', async ({ page }, info) => {
+  if (info.project.name === 'mobile') {
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 })
+  }
+  await page.goto('/')
+  await page.locator('[data-map-ready]').waitFor()
+  await page.evaluate(() => window.__ubacMap?.setLayoutProperty('slope', 'visibility', 'visible'))
+  const times = () =>
+    page.evaluate(() => performance.getEntriesByName('ubac:slope-hand-over').map((e) => e.duration))
+  for (const zoom of PAINTED_ZOOMS) {
+    const before = (await times()).length
+    await page.evaluate(([center, zoom]) => window.__ubacMap?.jumpTo({ center, zoom, pitch: 0 }), [
+      ANETO,
+      zoom,
+    ] as const)
+    await expect.poll(async () => (await times()).length).toBeGreaterThan(before)
+  }
+  // The first one also starts the worker.
+  const [first = 0, ...warm] = await times()
+  const report =
+    `${info.project.name}: slope handed to the worker ${warm.length + 1} times: first ` +
+    `${first.toFixed(2)} ms, then median ${median(warm).toFixed(2)} ms, max ${Math.max(...warm).toFixed(2)} ms`
+  info.annotations.push({ type: 'perf', description: report })
+  console.info(report)
+  expect(median(warm)).toBeLessThan(SLOPE_MAIN_BUDGET_MS)
+  expect(Math.max(...warm)).toBeLessThan(SLOPE_MAIN_TAIL_MS)
 })
 
 test('decoding a class tile image costs the main thread a few milliseconds', async ({
