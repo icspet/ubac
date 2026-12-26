@@ -27,7 +27,7 @@ const GRADIENT_REACH = 15
 const MIN_TERRAIN_RUN = 10
 
 /** A slope this steep is shown even when another point of its column has no data. */
-const PAINTED_FROM = 30
+export const PAINTED_FROM = 30
 
 export interface Sample {
   /** Metres along the line. */
