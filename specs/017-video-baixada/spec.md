@@ -23,7 +23,7 @@ Obre un GPX, prem «Make video», veu com es fa i el desa.
 
 1. **Given** una línia oberta, **When** premo «Make video», **Then** veig la imatge avançar i quant falta, i al final puc desar un MP4.
 2. **Given** que el vídeo s'està fent, **When** el cancel·lo, **Then** no queda cap fitxer i el mapa torna on era.
-3. **Given** una línia retallada, **Then** el vídeo només ensenya el tros que queda, i el fitxer no porta coordenades ni el nom del GPX.
+3. **Given** una línia retallada, **Then** el vídeo només ensenya el tros que queda, i les dades del fitxer no porten coordenades.
 4. **Given** un navegador que no pot fer vídeos, **Then** es llegeix que aquest navegador no pot, i el botó no enganya.
 
 ### User Story 2 - Llegir el pendent al vídeo (Priority: P1)
@@ -51,7 +51,8 @@ Obre un GPX, prem «Make video», veu com es fa i el desa.
 - **FR-003**: Una xifra arrodonida MUST NOT passar a la classe següent ni a l'anterior.
 - **FR-004**: Dins de la imatge i durant tot el vídeo MUST llegir-se «Slope is not avalanche danger.», la llegenda de colors i les fonts del relleu, la foto i el mapa.
 - **FR-005**: Cap text MUST dir ni suggerir que la línia és segura, fàcil o recomanada. No hi ha rècords, velocitat ni comparacions entre línies.
-- **FR-006**: El vídeo MUST respectar el retall de la línia, i el fitxer MUST NOT dur coordenades ni el nom del GPX.
+- **FR-006**: El vídeo MUST respectar el retall de la línia, i les dades del fitxer MUST NOT dur coordenades.
+- **FR-006b**: El nom de la línia MUST llegir-se dins de la imatge quan en té, amb dues línies com a màxim. Abans de fer el vídeo, l'app MUST dir que el nom hi surt.
 - **FR-007**: Els textos MUST tenir un contrast de 4,5:1 sobre qualsevol foto.
 - **FR-008**: Fer, cancel·lar i desar MUST poder-se fer amb teclat i amb controls de 48 px.
 
@@ -68,8 +69,8 @@ Música, text lliure, format horitzontal, triar la durada, fotos pròpies, veloc
 
 ## Decisions
 
-Propostes per a l'Alex:
+Preses amb l'Alex:
 
 1. La càmera mira amunt, cap a la pala que s'ha baixat, i es veu la muntanya sencera. Acceptada el 2026-12-26.
-2. El vídeo es fa sobre la foto aèria, encara que el mapa tingui una altra vista.
-3. No hi surt el nom de la línia: pot dir on o quan s'ha anat.
+2. El vídeo es fa sobre la foto aèria, encara que el mapa tingui una altra vista. Acceptada el 2026-12-26.
+3. Hi surt el nom de la línia. Decidit per l'Alex el 2026-12-26. Pot dir on o quan s'ha anat, i per això l'app avisa que hi surt.
