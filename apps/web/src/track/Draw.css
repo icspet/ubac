@@ -158,6 +158,11 @@
     top: calc(var(--ubac-under-top) + var(--filter-row, 0px));
   }
 
+  /* The free row of the compass goes to what scrolls. */
+  .app:has(.track-panel--drawing .steep-key) {
+    --steep-key: 96px;
+  }
+
   /* Both charts whole over the buttons, without scrolling. */
   .track-panel--drawing .chart__plot--elevation {
     height: 44px;

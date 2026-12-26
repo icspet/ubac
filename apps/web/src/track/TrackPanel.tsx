@@ -44,8 +44,9 @@ const VideoDialog = lazy(() => import('../video/VideoDialog'))
 interface Props {
   /** A terrain filter is set: on a phone its note is said here, where its panel has no room. */
   filtered?: boolean | undefined
-  /** The map shows danger levels: slope colours on the line would read as one of them. */
-  dangerShown?: boolean | undefined
+  /** No slope colours on the line: among danger levels they would read as one of them, and the panel
+      of the filter can take the place of the one that explains them. */
+  plain?: boolean | undefined
   map: MapLibreMap | null
   track: OpenedTrack
   onRemove: () => void
@@ -70,7 +71,7 @@ const TERRAIN_PARTLY = 'Some terrain data could not be loaded: the GPX has no el
 const TERRAIN_UNREAD = 'The terrain data could not be read: the GPX has no elevation.'
 
 export function TrackPanel(props: Props) {
-  const { map, track, onRemove, onFail, drawn, filtered, dangerShown } = props
+  const { map, track, onRemove, onFail, drawn, filtered, plain } = props
   const isDrawn = drawn !== undefined
   // A file's line never changes while its panel is up; a drawn one does, and is never framed.
   const file = useRef(track)
@@ -96,7 +97,7 @@ export function TrackPanel(props: Props) {
   // Of the line as it is now, or none: marks of the line before would leave out a steep stretch.
   const columns = profile.profile?.columns ?? NO_COLUMNS
   // A line that could not be read has no columns, and is marked as no data from end to end.
-  const keyed = !dangerShown && (profile.broken || columns.length > 0)
+  const keyed = !plain && (profile.broken || columns.length > 0)
   const marks = useMemo(
     () => (stale || !keyed ? undefined : steepMarks(shape, lines, columns)),
     [stale, keyed, columns, shape, lines],

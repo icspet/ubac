@@ -219,21 +219,25 @@
 /* All of the panel scrolls, and starts with the key and the warnings: there is no room to keep them
    and the rest in sight. */
 @media (--lowest) {
-  .track-panel:not(.track-panel--drawing):has(.steep-key) {
+  .track-panel:has(.steep-key) {
     overflow-y: auto;
   }
 
-  .track-panel:not(.track-panel--drawing) .steep-key ~ .track-panel__note {
+  .track-panel .steep-key ~ .track-panel__note {
     order: 1;
   }
 
-  .track-panel:not(.track-panel--drawing):has(.steep-key) .track-panel__body {
-    flex: none;
+  .track-panel:has(.steep-key) .draw-tools {
     order: 2;
+  }
+
+  .track-panel:has(.steep-key) .track-panel__body {
+    flex: none;
+    order: 3;
     overflow: visible;
   }
 
-  .track-panel:not(.track-panel--drawing) .steep-key .info__panel {
+  .track-panel .steep-key .info__panel {
     /* Over the key and beside its button: what goes past the panel is cut. */
     top: 0;
     right: 44px;

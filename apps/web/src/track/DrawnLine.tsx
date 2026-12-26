@@ -65,7 +65,7 @@ interface Props {
   /** How many points there are to lose, for who is about to take the line away. */
   onCount: (points: number) => void
   filtered?: boolean | undefined
-  dangerShown?: boolean | undefined
+  plain?: boolean | undefined
 }
 
 /**
@@ -73,7 +73,7 @@ interface Props {
  * map is never moved: the line grows where the user is looking.
  */
 export function DrawnLine(props: Props) {
-  const { map, drawing, onDone, onRemove, onCount, filtered, dangerShown } = props
+  const { map, drawing, onDone, onRemove, onCount, filtered, plain } = props
   const [line, setLine] = useState(EMPTY_DRAWING)
   // Kept for the handles, which are not made again when a search answers.
   const latest = useRef(line)
@@ -391,7 +391,7 @@ export function DrawnLine(props: Props) {
         onRemove={onRemove}
         onFail={onFail}
         filtered={filtered}
-        dangerShown={dangerShown}
+        plain={plain}
         drawn={drawn}
       />
     </>

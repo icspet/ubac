@@ -988,6 +988,43 @@ test.describe('draw a line', () => {
     })
   }
 
+  test('keeps the key and the warnings in sight while drawing on short phones', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'phone layout')
+    await mockSlopedDem(page, { bands: VALLEY, coarse: true })
+    await start(page)
+    await addPoints(page, isMobile, 3)
+    await expect(panel(page).getByText('Coarser elevation data')).toBeVisible()
+    for (const [width, height] of [
+      [320, 568],
+      [390, 664],
+      [667, 375],
+      [568, 320],
+    ] as const) {
+      await page.setViewportSize({ width, height })
+      const at = `${width}x${height}`
+      for (const text of [
+        'Slope is not avalanche danger.',
+        'No data',
+        'Coarser elevation data',
+        'Terrain above and beside the line can avalanche too.',
+      ]) {
+        await expect(panel(page).getByText(text), `${text} at ${at}`).toBeInViewport({
+          ratio: 0.95,
+        })
+      }
+      const done = panel(page).getByRole('button', { name: 'Done' })
+      await done.scrollIntoViewIfNeeded()
+      await expect(done, at).toBeInViewport({ ratio: 0.95 })
+      const body = await panel(page).locator('.track-panel__body').boundingBox()
+      // A row, also with the longest key.
+      expect(body?.height, at).toBeGreaterThan(32)
+      await panel(page).evaluate((element) => element.scrollTo(0, 0))
+    }
+  })
+
   test('says on a phone too that the steepest is not known', async ({ page, isMobile }) => {
     await mockSlopedDem(page, { bands: VALLEY })
     // From farther away, so that the line runs out of the relief there is data for.

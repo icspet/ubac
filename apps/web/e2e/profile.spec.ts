@@ -173,7 +173,11 @@ test.describe('line profile', () => {
     await toggle(page).click()
     await expect(note).toHaveCount(1)
 
-    // Among danger levels its colours would read as one of them.
+    // Among danger levels its colours would read as one of them, and the filter hides their key.
+    await pickView(page, 'Filter')
+    await expect.poll(async () => (await marks(page)).length).toBe(0)
+    await pickView(page, 'Relief')
+    await expect(key).toBeVisible()
     await pickView(page, 'Avalanche')
     await expect.poll(async () => (await marks(page)).length).toBe(0)
     await expect(key).toHaveCount(0)
