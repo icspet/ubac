@@ -102,13 +102,17 @@ function next(map: MapLibreMap, event: 'render' | 'idle', signal: AbortSignal, l
       end()
       reject(signal.reason)
     }
-    const timer =
-      limit === undefined
-        ? undefined
-        : setTimeout(() => {
-            end()
-            resolve(false)
-          }, limit)
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const late = () => {
+      // A hidden page does not draw: the wait starts again until it is seen.
+      if (document.hidden) return wait()
+      end()
+      resolve(false)
+    }
+    const wait = () => {
+      timer = setTimeout(late, limit)
+    }
+    if (limit !== undefined) wait()
     if (signal.aborted) return aborted()
     map.on(event, heard)
     signal.addEventListener('abort', aborted)
@@ -177,11 +181,26 @@ function drawLine(map: MapLibreMap, path: VideoPath, profile: LineProfile) {
   add(TRAVELLED, 7, lineGradient(path, columns, { until: 0 }))
 }
 
+type Part = 'relief' | 'photo'
+
+/** What the map lacks where it looks now: tiles that failed and, after a wait, those not there yet. */
+function lacking(map: MapLibreMap, services: Iterable<AerialServiceId>, waited: boolean): Part[] {
+  const failedTiles = watchFailedTiles(map as unknown as RevealMap)
+  const blank = (source: string) =>
+    failedTiles(source).length > 0 ||
+    (waited && map.getSource(source) !== undefined && !map.isSourceLoaded(source))
+  const photo = [...services].some((id) => blank(aerialSource(id)))
+  return [
+    ...(blank(TERRAIN_SOURCE) ? (['relief'] as const) : []),
+    ...(photo ? (['photo'] as const) : []),
+  ]
+}
+
 /** Reads the ground of the whole line, and says which services' photo it has and what is missing. */
 async function visit(map: MapLibreMap, path: VideoPath, signal: AbortSignal, onStop: () => void) {
   const failedTiles = watchFailedTiles(map as unknown as RevealMap)
   const inView = new Set<AerialServiceId>()
-  const missing = new Set<'relief' | 'photo'>()
+  const missing = new Set<Part>()
   for (let i = 0; i <= STOPS; i++) {
     map.jumpTo(cameraAt(path, i / STOPS))
     const whole = await next(map, 'idle', signal, STOP_LIMIT_MS)
@@ -193,15 +212,14 @@ async function visit(map: MapLibreMap, path: VideoPath, signal: AbortSignal, onS
     ).map((point) => map.unproject(point).toArray())
     const here = servicesIn(footprint).map((service) => service.id)
     for (const id of here) inView.add(id)
-    const sources = [TERRAIN_SOURCE, ...here.map(aerialSource)]
-    const failed = () => sources.filter((source) => failedTiles(source).length > 0)
-    const again = failed()
+    const again = [TERRAIN_SOURCE, ...here.map(aerialSource)].filter(
+      (source) => failedTiles(source).length > 0,
+    )
     if (again.length > 0) {
       for (const source of again) retryFailedTiles(map as unknown as RevealMap, source)
       await next(map, 'idle', signal, STOP_LIMIT_MS)
     }
-    for (const source of failed()) missing.add(source === TERRAIN_SOURCE ? 'relief' : 'photo')
-    if (!whole && !map.areTilesLoaded()) missing.add('relief')
+    for (const part of lacking(map, here, !whole)) missing.add(part)
     onStop()
   }
   return { inView, missing }
@@ -211,9 +229,9 @@ function creditOf(inView: ReadonlySet<AerialServiceId>) {
   const photos = AERIAL_SERVICES.filter((service) => inView.has(service.id))
   const photo = [...new Set(photos.flatMap((service) => service.credit))].map(textOf).join(', ')
   return [
-    'Ubac. Slope estimated from Mapterhorn elevation data: short steep faces can read flatter than they are.',
+    `Ubac. Map: ${textOf(BASEMAP_ATTRIBUTION)}.`,
+    'Slope estimated from Mapterhorn elevation data.',
     photo && `Photo from past flights, not today's snow: ${photo}.`,
-    `Map: ${textOf(BASEMAP_ATTRIBUTION)}.`,
   ]
     .filter(Boolean)
     .join(' ')
@@ -241,6 +259,7 @@ export async function recordVideo(line: VideoLine, options: Options): Promise<Bl
   const signal = AbortSignal.any([options.signal, broken.signal])
 
   const frames: EncodedFrame[] = []
+  let newest = -1
   let description: Uint8Array<ArrayBuffer> | undefined
   const encoder = new VideoEncoder({
     output: (chunk, meta) => {
@@ -251,6 +270,9 @@ export async function recordVideo(line: VideoLine, options: Options): Promise<Bl
           : new Uint8Array(given)
         description = new Uint8Array(view)
       }
+      // The file has no place for frames out of order.
+      if (chunk.timestamp <= newest) broken.abort(new Error('The encoder changed the order'))
+      newest = chunk.timestamp
       const data = new Uint8Array(chunk.byteLength)
       chunk.copyTo(data)
       frames.push({ data, key: chunk.type === 'key' })
@@ -282,9 +304,6 @@ export async function recordVideo(line: VideoLine, options: Options): Promise<Bl
         name: line.name,
         notes: line.notes,
         credit: creditOf(inView),
-        missing: missing.size
-          ? `Part of the ${[...missing].join(' and ')} did not load.`
-          : undefined,
       },
       timing,
     )
@@ -305,13 +324,18 @@ export async function recordVideo(line: VideoLine, options: Options): Promise<Bl
       await next(map, 'render', signal)
       if (late > 0 && !map.areTilesLoaded()) {
         const from = performance.now()
-        await next(map, 'idle', signal, late)
+        const whole = await next(map, 'idle', signal, late)
+        if (!whole) for (const part of lacking(map, inView, true)) missing.add(part)
         late -= performance.now() - from
         await next(map, 'render', signal)
       }
       // In the same task as the render: after it the browser may clear the map's canvas.
       g.drawImage(map.getCanvas(), 0, 0, width, height)
-      paint(frame)
+      for (const part of lacking(map, inView, false)) missing.add(part)
+      paint(
+        frame,
+        missing.size ? `Part of the ${[...missing].sort().join(' and ')} did not load.` : '',
+      )
       const picture = new VideoFrame(canvas, { timestamp: (frame * 1e6) / timing.fps })
       encoder.encode(picture, { keyFrame: frame % every === 0 })
       picture.close()
@@ -323,6 +347,7 @@ export async function recordVideo(line: VideoLine, options: Options): Promise<Bl
     }
     await encoder.flush()
     signal.throwIfAborted()
+    if (frames.length !== count) throw new Error('The encoder lost frames')
     if (!description) throw new Error('The encoder gave no description')
     const { fps } = timing
     return new Blob(mp4Parts({ width, height, fps, description, frames }), { type: 'video/mp4' })

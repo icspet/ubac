@@ -47,10 +47,11 @@ Obre un GPX, prem «Make video», veu com es fa i el desa.
 
 ## Requirements _(mandatory)_
 
-- **FR-001**: El vídeo MUST fer-se al navegador. Cap línia, imatge ni vídeo s'envia enlloc.
+- **FR-001**: El vídeo MUST fer-se al navegador. Cap línia, imatge ni vídeo s'envia enlloc. La foto i el relleu de la zona es demanen als mateixos serveis que el mapa.
 - **FR-002**: El pendent MUST ser el del perfil de la línia, que llegeix les mateixes dades que la targeta del punt. Cada xifra MUST ser la més dreta del tros que representa.
 - **FR-003**: Una xifra arrodonida MUST NOT passar a la classe següent ni a l'anterior.
-- **FR-004**: Dins de la imatge i durant tot el vídeo MUST llegir-se «Slope is not avalanche danger.», la llegenda de colors i les fonts del relleu, la foto i el mapa.
+- **FR-004**: Dins de la imatge i durant tot el vídeo MUST llegir-se «Slope is not avalanche danger.», la llegenda de colors, on trobar els butlletins oficials i les fonts del relleu, la foto i el mapa, senceres. Hi MUST sortir també els avisos que l'app dona per a aquella línia: pales curtes, dades menys fines, línia dibuixada i camins.
+- **FR-004b**: Un tram sense dades, o amb una part que no s'ha pogut llegir, MUST sortir ratllat al perfil i a la llegenda, i mai amb una altitud inventada. Si el relleu o la foto no arriben, abans o mentre es fa el vídeo, la imatge ho MUST dir des d'aquell moment.
 - **FR-005**: Cap text MUST dir ni suggerir que la línia és segura, fàcil o recomanada. No hi ha rècords, velocitat ni comparacions entre línies.
 - **FR-006**: El vídeo MUST respectar el retall de la línia, i les dades del fitxer MUST NOT dur coordenades.
 - **FR-006b**: El nom de la línia MUST llegir-se dins de la imatge quan en té, amb dues línies com a màxim. Abans de fer el vídeo, l'app MUST dir que el nom hi surt.

@@ -1,15 +1,16 @@
 import { readFile } from 'node:fs/promises'
+import { mockAerial } from './aerial-mock'
 import { at, mockSlopedDem } from './sloped-dem'
 import { expect, type Page, test } from './test'
 
 test.use({ map: 'real' })
 
 // Spec 017. A video of a few frames of an invented line, over an invented relief: a runner with no
-// GPU would take many minutes for a whole one.
+// GPU would take many minutes for a whole one. The start of the line has no data.
 const FRAMES = 4
 
 function gpx(name = 'Test line') {
-  const points = [20, 180, 280, 380]
+  const points = [-60, 20, 180, 280, 380]
     .map((row) => at(row))
     .map(([lng, lat]) => `<trkpt lat="${lat.toFixed(7)}" lon="${lng.toFixed(7)}"/>`)
     .join('')
@@ -26,7 +27,8 @@ const button = (page: Page) =>
   page.getByRole('region', { name: 'Open track' }).getByRole('button', { name: 'Make a video' })
 
 async function open(page: Page) {
-  await mockSlopedDem(page)
+  await mockSlopedDem(page, { brokenNorth: true })
+  await mockAerial(page)
   await page.addInitScript((frames) => {
     window.__ubacVideo = { fps: 4, seconds: frames / 4, holdSeconds: 0.25, stops: 2 }
   }, FRAMES)
@@ -36,7 +38,7 @@ async function open(page: Page) {
   await expect(button(page)).toBeEnabled()
 }
 
-test('makes a video of the line on the device, and saves it', async ({ page }) => {
+test('makes a video of the line on the device, and saves it: visual baseline', async ({ page }) => {
   await open(page)
   const camera = () =>
     page.evaluate(() => {
@@ -50,6 +52,7 @@ test('makes a video of the line on the device, and saves it', async ({ page }) =
     if (request.method() !== 'GET') sent.push(request.url())
   })
   await button(page).click()
+  await expect(dialog(page)).toHaveScreenshot('video-dialog.png')
   // The name can say where and when: it is said before the video is made (FR-006b).
   await expect(dialog(page)).toContainText('The name of the line is in it: Test line')
   await dialog(page).getByRole('button', { name: 'Make video' }).click()
@@ -60,6 +63,16 @@ test('makes a video of the line on the device, and saves it', async ({ page }) =
   await expect
     .poll(() => video.evaluate((v: HTMLVideoElement) => [v.videoWidth, v.videoHeight, v.duration]))
     .toEqual([1080, 1920, FRAMES / 4])
+  // Its last frame: the figures of the whole line, and its start hatched.
+  await video.evaluate(async (v: HTMLVideoElement) => {
+    v.pause()
+    v.controls = false
+    await new Promise((resolve) => {
+      v.onseeked = resolve
+      v.currentTime = v.duration - 0.01
+    })
+  })
+  await expect(video).toHaveScreenshot('video-end.png')
   const saved = page.waitForEvent('download')
   await dialog(page).getByRole('button', { name: 'Save video' }).click()
   const download = await saved

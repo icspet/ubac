@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { LineProfile, ProfileColumn } from '../track/profile'
-import { slopeColour } from './line-paint'
+import { columnColour, slopeColour } from './line-paint'
 import { type Canvas2D, frameFigures, panelPainter, TEXT_COLOURS, wrap } from './panel'
 import { VIDEO } from './path'
 
@@ -40,11 +40,14 @@ const profile = (slopes: (number | null)[], more: Partial<ProfileColumn> = {}): 
 function frame(
   of: LineProfile,
   at: number,
-  text: Partial<Parameters<typeof panelPainter>[2]> = {},
+  { missing, ...text }: Partial<Parameters<typeof panelPainter>[2]> & { missing?: string } = {},
 ) {
   const written: { words: string; y: number; size: number }[] = []
   const fills = new Set<unknown>()
   const stops: [number, number][] = []
+  /** The bars of the chart and the boxes hatched: left and width. */
+  const bars: [number, number][] = []
+  const hatched: [number, number][] = []
   const g = {
     font: '',
     set fillStyle(colour: unknown) {
@@ -56,11 +59,13 @@ function frame(
     }),
     measureText: (words: string) => ({ width: words.length * size() * 0.5 }),
     fillText: (words: string, _: number, y: number) => written.push({ words, y, size: size() }),
+    fillRect: (left: number, _: number, wide: number) => bars.push([left, wide]),
+    rect: (left: number, _: number, wide: number) => hatched.push([left, wide]),
     ...Object.fromEntries(
-      ['arc', 'beginPath', 'fill', 'fillRect', 'roundRect', 'stroke'].map((name) => [
-        name,
-        () => {},
-      ]),
+      [
+        ...['arc', 'beginPath', 'clip', 'fill', 'lineTo', 'moveTo'],
+        ...['restore', 'roundRect', 'save', 'stroke'],
+      ].map((name) => [name, () => {}]),
     ),
   }
   const size = () => Number(/(\d+)px/.exec(g.font)?.[1])
@@ -71,8 +76,8 @@ function frame(
     credit: 'Sources',
     ...text,
   }
-  panelPainter(g as unknown as Canvas2D, of, words)(at)
-  return { written, words: written.map((w) => w.words), fills, stops }
+  panelPainter(g as unknown as Canvas2D, of, words)(at, missing)
+  return { written, words: written.map((w) => w.words), fills, stops, bars: bars.slice(1), hatched }
 }
 
 /** The shade drawn at a height, from the stops of the gradient. */
@@ -98,16 +103,43 @@ describe('what a frame says', () => {
   })
 
   it('says no data, and never 0° nor the colour of gentle ground', () => {
-    const { words, fills } = frame(profile([null, null]), 200)
+    const { words, bars, hatched } = frame(profile([null, null]), 200)
     expect(words).toContain('No data')
     expect(words.filter((w) => /^(≥ )?\d+°$/.test(w))).toEqual([])
-    expect(fills).toContain(slopeColour(null))
+    expect(bars).toEqual([])
+    // The figure, the two columns and the legend.
+    expect(hatched).toHaveLength(4)
+  })
+
+  it('hatches what is not known, and draws no bar of a made up height', () => {
+    const known = frame(profile([20, 41]), 0)
+    expect(known.hatched).toEqual([])
+    expect(known.words).not.toContain('No data')
+    const flat = profile([20, 25, 41])
+    const [, middle] = flat.columns
+    if (middle) middle.elevation = null
+    const { bars, hatched, words } = frame(flat, 0)
+    expect(bars).toHaveLength(2)
+    expect(hatched[0]?.[0]).toBeCloseTo(70 + 940 / 3)
+    expect(words).toContain('No data')
+    // Steep ground with a part not read keeps its colour, under the hatch.
+    const partly = frame(profile([41], { incomplete: true }), 0)
+    expect(partly.fills).toContain(slopeColour(41))
+    expect(partly.hatched.length).toBeGreaterThan(0)
+    // Gentle ground with a part not read is no data.
+    expect(columnColour({ ...(middle as ProfileColumn), incomplete: true })).toBe(slopeColour(null))
+  })
+
+  it('says that the drop leaves out a part', () => {
+    const said = 'The drop leaves out the part with no data.'
+    expect(frame({ ...profile([41]), missingElevation: true }, LAST).words).toContain(said)
+    expect(frame(profile([41]), LAST).words).not.toContain(said)
   })
 
   it('ends with the steepest, the whole drop and the length', () => {
     const { words } = frame(profile([20, 41, 33]), LAST)
     expect(words).toEqual(
-      expect.arrayContaining(['Steepest terrain on the line', '41°', '1\u202f234 m', '0.3 km']),
+      expect.arrayContaining(['Steepest on the line, estimated', '41°', '1\u202f234 m', '0.3 km']),
     )
     expect(frame(profile([20, 41, null]), LAST).words).toContain('≥ 41°')
     expect(frame(profile([20, 29, null]), LAST).words).toContain('No data')
@@ -129,13 +161,17 @@ describe('what a frame says', () => {
     expect(Math.max(...all.map(Number))).toBe(49)
   })
 
-  it('keeps every text inside, with a long name, two notes and the longest sources', () => {
+  it('keeps every text inside, with a long name, every note and the longest sources', () => {
+    const credit = 'Photo and map credit, '.repeat(30).trim()
     const { written } = frame(profile([41]), LAST, {
       name: 'A very long name of a line that does not fit '.repeat(4),
-      notes: ['Slope is not avalanche danger.', 'Terrain above can avalanche too. '.repeat(3)],
-      credit: 'Photo and map credit, '.repeat(20),
+      notes: Array(7).fill('Terrain above and beside the line can avalanche too.'),
+      credit,
     })
-    const bottom = written.filter(({ y }) => y > 1660)
+    // Every source is named to the end, however many there are.
+    const small = written.filter(({ size }) => size === 22).map(({ words }) => words)
+    expect(small.join(' ')).toBe(credit)
+    const bottom = written.filter(({ y, size }) => y > 1300 && (size === 32 || size === 22))
     for (const { words, size } of bottom) expect(words.length * size * 0.5).toBeLessThanOrEqual(940)
     for (const { y } of written) expect(y).toBeLessThan(VIDEO.height - 20)
     const [notes, credits] = [32, 22].map((s) => bottom.filter((w) => w.size === s).map((w) => w.y))

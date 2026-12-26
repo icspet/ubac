@@ -97,7 +97,7 @@ export default function VideoDialog({ line, onClose }: { line: VideoLine; onClos
       </div>
       {(state.step === 'ready' || state.step === 'checking') && (
         <div className="video-dialog__text">
-          <p>A 20 second video for sharing, made on this device. Nothing is sent anywhere.</p>
+          <p>A 20 second video for sharing. The line and the video stay on this device.</p>
           {line.name && (
             <p>
               The name of the line is in it: <b dir="auto">{line.name}</b>

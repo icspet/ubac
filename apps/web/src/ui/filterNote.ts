@@ -2,6 +2,11 @@
 export const FILTER_NOTE = 'This filter describes the shape of the ground, not the conditions.'
 /** Said wherever a slope is (constitution I). */
 export const SLOPE_NOTE = 'Slope is not avalanche danger.'
+/** Said where a slope is given away from the map: the data is coarser than the ground. */
+export const STEEP_FACES_NOTE = 'Short steep faces can read flatter than they are.'
+/** Said of a line whose terrain comes in part from the planet archive. */
+export const COARSE_NOTE =
+  'Coarser elevation data for part of the line: slopes can read flatter there.'
 /** Said wherever a line is on the map (constitution I). */
 export const LINE_WARNING = 'Terrain above and beside the line can avalanche too.'
 /** Said wherever the filter marks flat ground alone (spec 003, FR-010; constitution I). */

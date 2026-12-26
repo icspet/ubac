@@ -83,8 +83,8 @@ function hasPhoto(map: MapLibreMap, id: AerialServiceId): boolean {
 /** The worker and the protocol, one for every map with the photo: MapLibre has one of each name. */
 let photo: { users: number; stop: () => void } | undefined
 
-/** Has the photo read with `fetchPhoto` until the last map that asked gives it back. */
-function sharePhoto(fetchPhoto: FetchPhoto): () => void {
+/** Exported for its test. Has the photo read with `fetchPhoto` until the last map that asked gives it back. */
+export function sharePhoto(fetchPhoto: FetchPhoto): () => void {
   if (!photo) {
     const worker = clipClient(
       () =>
@@ -106,7 +106,10 @@ function sharePhoto(fetchPhoto: FetchPhoto): () => void {
   }
   const mine = photo
   mine.users++
+  let mapHasIt = true
   return () => {
+    if (!mapHasIt) return
+    mapHasIt = false
     mine.users--
     if (mine.users > 0) return
     mine.stop()

@@ -15,7 +15,14 @@ import type { Map as MapLibreMap } from 'maplibre-gl'
 import { lazy, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { measureInset } from '../map/inset'
 import { motionQuery, ROOMY } from '../media'
-import { FILTER_NOTE, LINE_WARNING, SKETCH_NOTE, SLOPE_NOTE } from '../ui/filterNote'
+import {
+  COARSE_NOTE,
+  FILTER_NOTE,
+  LINE_WARNING,
+  SKETCH_NOTE,
+  SLOPE_NOTE,
+  STEEP_FACES_NOTE,
+} from '../ui/filterNote'
 import { Icon } from '../ui/Icon'
 import { Info } from '../ui/Info'
 import { publishHeight } from '../ui/publishHeight'
@@ -195,7 +202,15 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn, filtered }: Pr
   const filmed = !stale && (profile.profile?.columns.length ?? 0) > 0 ? profile.profile : null
   const film = () => {
     if (!filmed) return
-    const notes = [SLOPE_NOTE, drawn ? `${SKETCH_NOTE} ${LINE_WARNING}` : LINE_WARNING]
+    const notes = [
+      SLOPE_NOTE,
+      'Avalanche bulletins: avalanches.org',
+      LINE_WARNING,
+      STEEP_FACES_NOTE,
+      profile.coarse && COARSE_NOTE,
+      drawn && SKETCH_NOTE,
+      drawn?.warning,
+    ].filter((note) => typeof note === 'string')
     const name = drawn ? null : track.name
     setVideo({ name, drawn: shape, measured: lines, profile: filmed, notes })
   }
@@ -275,7 +290,7 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn, filtered }: Pr
                       ? 'Line gradient from the file’s elevations.'
                       : 'Line gradient from the same data.'}
                   </p>
-                  <p className="profile__text">Short steep faces can read flatter than they are.</p>
+                  <p className="profile__text">{STEEP_FACES_NOTE}</p>
                 </Info>
               )}
             </div>

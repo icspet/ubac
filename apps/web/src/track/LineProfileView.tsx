@@ -2,7 +2,7 @@ import type { LineProfile } from '@ubac/map-engine/profile'
 import { SAMPLE_STEP } from '@ubac/map-engine/profile'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import type { ReactNode } from 'react'
-import { SLOPE_NOTE } from '../ui/filterNote'
+import { COARSE_NOTE, SLOPE_NOTE } from '../ui/filterNote'
 import { LineCharts } from './LineCharts'
 
 /** The European Avalanche Warning Services, as in the slope legend. An e2e test compares them. */
@@ -87,11 +87,7 @@ export function LineProfileView(props: Props) {
           {profile.elevationSource === 'terrain' && profile.missingElevation && (
             <p className="profile__status">Ascent and descent leave out the part with no data.</p>
           )}
-          {coarse && (
-            <p className="profile__status">
-              Coarser elevation data for part of the line: slopes can read flatter there.
-            </p>
-          )}
+          {coarse && <p className="profile__status">{COARSE_NOTE}</p>}
           {profile.step > SAMPLE_STEP && (
             <p className="profile__status">
               Long line: the terrain is read every {Math.ceil(profile.step)} m.

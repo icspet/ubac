@@ -1,18 +1,22 @@
 import { blau, grafit, risc } from '@ubac/design-tokens'
 import type { ExpressionSpecification } from 'maplibre-gl'
 import { type SlopeClass, slopeClass } from '../slope/classify'
-import type { ProfileColumn } from '../track/profile'
+import { PAINTED_FROM, type ProfileColumn } from '../track/profile'
 import type { VideoPath } from './path'
 
-/** Under 30° is told by its own colour, apart from no data: neither is left out. */
+/** Under 30° has its own pale colour. No data is dark, so that it is not taken for pale ground dimmed. */
 export const GENTLE_COLOUR = blau[100]
-export const NO_DATA_COLOUR = grafit[500]
+export const NO_DATA_COLOUR = grafit[950]
 
 export const slopeColour = (slope: number | null): string => {
   if (slope === null) return NO_DATA_COLOUR
   const steep: SlopeClass | null = slopeClass(slope)
   return steep === null ? GENTLE_COLOUR : risc[steep]
 }
+
+/** A part of it could not be read, and what was read does not reach 30°: it is no data. */
+export const columnColour = ({ slope, incomplete }: ProfileColumn): string =>
+  slopeColour(incomplete && slope !== null && slope < PAINTED_FROM ? null : slope)
 
 const CLEAR = 'rgba(0,0,0,0)'
 
@@ -30,7 +34,7 @@ export function lineGradient(
   columns: readonly ProfileColumn[],
   { alpha = 1, until = 1, colour }: { alpha?: number; until?: number; colour?: string } = {},
 ): ExpressionSpecification {
-  const paint = (column: ProfileColumn) => faded(colour ?? slopeColour(column.slope), alpha)
+  const paint = (column: ProfileColumn) => faded(colour ?? columnColour(column), alpha)
   const stops: [number, string][] = columns.map((column) => [
     path.progress(column.from, 'after'),
     paint(column),
