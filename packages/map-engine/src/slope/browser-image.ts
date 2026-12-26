@@ -1,6 +1,7 @@
 import type { DecodedImage } from './core'
+import { encodePng } from './png'
 
-export { encodePng } from './png'
+export { encodePng }
 
 // Elevation lives in the RGB values, where one more in the red is 256 m: the browser must not
 // colour-manage or premultiply them, and must give back what the picture has. Browsers that guard
@@ -55,7 +56,9 @@ async function isExact(read: Reader): Promise<boolean> {
   const known = Uint8ClampedArray.from({ length: SAMPLE * SAMPLE * 4 }, (_, i) =>
     i % 4 === 3 ? 255 : (i * 37) & 255,
   )
-  const bitmap = await createImageBitmap(new ImageData(known, SAMPLE, SAMPLE), AS_IT_IS)
+  // From a file, as the tiles are, so that the browser's own decoding is tried too.
+  const file = new Blob([await encodePng(known, SAMPLE, SAMPLE)])
+  const bitmap = await createImageBitmap(file, AS_IT_IS)
   try {
     const got = await read(bitmap)
     return known.every((value, i) => value === got[i])
