@@ -343,6 +343,12 @@
   }
 }
 
+@media (--phone-upright) {
+  .filter.filter--folded {
+    right: var(--ubac-edge-right);
+  }
+}
+
 @media (--phone) {
   .filter--folded {
     right: calc(var(--ubac-edge-right) + var(--ubac-credit-room));

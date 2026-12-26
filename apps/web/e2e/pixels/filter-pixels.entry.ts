@@ -193,4 +193,22 @@ async function limits() {
   return results
 }
 
-Object.assign(window, { filterPixels: { relief, limits, flat } })
+/** Every value of a real tile as the browser reads it, for a sum that any change would move. */
+async function sum(url: string) {
+  const read = await new PMTiles(url).getZxy(10, 514, 377)
+  if (!read) throw new Error('No fixture tile 10/514/377')
+  const { data } = await decodeImage(read.data)
+  const hash = await crypto.subtle.digest('SHA-256', new Uint8Array(data))
+  return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join('')
+}
+
+/** What a canvas gives back of one colour: whether this browser adds noise to it. */
+function canvasIsExact() {
+  const ctx = new OffscreenCanvas(8, 8).getContext('2d')
+  if (!ctx) throw new Error('2D canvas is not available')
+  ctx.fillStyle = 'rgb(100 100 100)'
+  ctx.fillRect(0, 0, 8, 8)
+  return ctx.getImageData(0, 0, 8, 8).data.every((value, i) => value === (i % 4 === 3 ? 255 : 100))
+}
+
+Object.assign(window, { filterPixels: { relief, limits, flat, sum, canvasIsExact } })

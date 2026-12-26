@@ -68,7 +68,7 @@
 
 /* In the bottom corner the open credit grows upward, so its "i" stays at the bottom, where it was
    clicked. */
-@media (--wide) and (--tall) {
+@media (--tall) {
   .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib-button {
     top: auto;
     bottom: 0;
@@ -85,18 +85,23 @@
   }
 }
 
-/* A phone held sideways can be wider than 720 px (iPhone 13: 844x390), so low screens count too. */
-@media (--small) {
+/* A phone held sideways: under the compass, away from the legend and the switcher. Open, it grows
+   over the map only. */
+@media (--low) {
   /* At the top of its place there is no margin above, only the gap under the compass. */
   .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib-button::after {
     top: -8px;
     bottom: -16px;
   }
 
-  /* Under the compass, away from the legend and the switcher: open, it grows over the map only. */
   .maplibregl-ctrl-bottom-right {
     top: var(--ubac-under-compass);
     bottom: auto;
+  }
+}
+
+@media (--small) {
+  .maplibregl-ctrl-bottom-right {
     right: env(safe-area-inset-right);
   }
 }
@@ -117,8 +122,8 @@
   }
 }
 
-/* The credit, open, stays in the room under the panel. */
-@media (--wide) and (--tall) {
+/* With a line open, the open credit stays in the room under its panel. */
+@media (--tall) {
   .app:has(.track-panel) .maplibregl-ctrl-attrib-inner {
     max-height: 60px;
     overflow-y: auto;
@@ -137,7 +142,18 @@
 @media (--phone-upright) {
   .maplibregl-ctrl-bottom-right {
     top: auto;
-    bottom: calc(var(--ubac-over-switcher) + var(--legend-height, -8px));
+    /* Over the legend, or the card in its place. Where the panel of a line leaves no room between
+       them, under that panel. */
+    bottom: min(
+      calc(var(--ubac-over-switcher) + max(var(--legend-height, -8px), var(--region-height, -8px))),
+      calc(
+        100dvh -
+        var(--ubac-under-compass) -
+        var(--filter-row, 0px) -
+        var(--track-panel-height, 0px) -
+        44px
+      )
+    );
   }
 
   /* What rises from the bottom covers that place. */

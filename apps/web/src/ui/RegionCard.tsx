@@ -16,6 +16,7 @@ import { DangerMark } from './AvalancheScale'
 import { BULLETINS_URL, NOTES } from './avalancheCopy'
 import { DangerRows, ProblemList, RoseKey, useRegionNames } from './BulletinParts'
 import { Icon } from './Icon'
+import { regionHeight } from './publishHeight'
 import { SheetHandle } from './SheetHandle'
 import { type Detail, type Summary, useDetail } from './useBulletin'
 import type { Tapped } from './useBulletinMap'
@@ -81,7 +82,12 @@ export function RegionCard({ tapped, day, now, asked, summary, onClose }: Props)
   const problemRoses = bulletin?.problems?.some((problem) => problem.aspects) ?? false
 
   return (
-    <section className="region-card surface" aria-label="Region bulletin" data-sheet>
+    <section
+      ref={regionHeight}
+      className="region-card surface"
+      aria-label="Region bulletin"
+      data-sheet
+    >
       <header className="region-card__head">
         {/* The level and what is said beside it stay. */}
         <SheetHandle name="region" keep={120} onClose={onClose} />

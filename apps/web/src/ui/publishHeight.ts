@@ -1,4 +1,4 @@
-type Name = '--filter-height' | '--track-panel-height' | '--legend-height'
+type Name = '--filter-height' | '--track-panel-height' | '--legend-height' | '--region-height'
 
 /** A `ref` that keeps the height of its element in a CSS variable, for what goes beside it. */
 export const publishHeight = (name: Name) => (element: HTMLElement | null) => {
@@ -19,5 +19,7 @@ export const publishHeight = (name: Name) => (element: HTMLElement | null) => {
   }
 }
 
+/** The card of a region, which on a phone takes the place of the legend. */
+export const regionHeight = publishHeight('--region-height')
 /** On every legend: on a phone the scale and the credit of the map go over it (MapView.css). */
 export const legendHeight = publishHeight('--legend-height')

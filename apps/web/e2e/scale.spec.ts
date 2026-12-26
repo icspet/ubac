@@ -1,3 +1,5 @@
+import { mockBulletin, tapRegion } from './bulletin-mock'
+import { pickView } from './map-views'
 import { mockDem, mockMapterhorn } from './mapterhorn-mock'
 import { expect, type Page, test } from './test'
 
@@ -62,24 +64,59 @@ test('the bar measures what it says, and follows every bit of zoom', async ({ pa
   }
 })
 
-test('lies at the bottom right with the "i", clear of the controls', async ({ page, isMobile }) => {
-  if (isMobile) await page.setViewportSize({ width: 390, height: 844 })
-  const box = async (selector: string) => {
-    const found = await page.locator(selector).boundingBox()
-    if (!found) throw new Error(`${selector} is not on screen`)
-    return found
-  }
-  const scale = await box('.map-scale')
-  const info = await box('.maplibregl-ctrl-attrib-button')
-  const { width, height } = page.viewportSize() as { width: number; height: number }
-  expect(scale.x + scale.width).toBeLessThanOrEqual(info.x)
-  expect(width - info.x - info.width).toBeLessThan(24)
-  expect(info.y).toBeGreaterThan(height / 2)
-  for (const selector of ['.legend', '.chrome--bottom .segmented']) {
-    const other = await box(selector)
-    const apart =
-      scale.x >= other.x + other.width ||
-      other.y >= Math.max(scale.y + scale.height, info.y + info.height)
-    expect(apart, selector).toBe(true)
-  }
-})
+// Whatever is at the bottom of an upright phone, a safety note above all, stays clear of them.
+for (const [width, height] of [
+  [1280, 800],
+  [390, 844],
+  [375, 667],
+  [320, 568],
+] as const) {
+  test(`stands at the bottom right with the "i", over nothing, at ${width}x${height}`, async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile !== width < 900, 'one project per size')
+    await page.setViewportSize({ width, height })
+    await mockBulletin(page)
+    const box = async (selector: string) => {
+      const found = await page.locator(selector).boundingBox()
+      if (!found) throw new Error(`${selector} is not on screen`)
+      return found
+    }
+    const clear = async (others: string[]) => {
+      const info = await box('.maplibregl-ctrl-attrib-button')
+      const scale = await box('.map-scale')
+      expect(scale.x + scale.width).toBeLessThanOrEqual(info.x)
+      expect(width - info.x - info.width).toBeLessThan(24)
+      expect(info.y).toBeGreaterThan(height / 4)
+      for (const selector of others) {
+        const b = await box(selector)
+        for (const a of [info, scale]) {
+          const over =
+            a.x < b.x + b.width &&
+            b.x < a.x + a.width &&
+            a.y < b.y + b.height &&
+            b.y < a.y + a.height
+          expect(over, `${selector} ${JSON.stringify([a, b])}`).toBe(false)
+        }
+      }
+    }
+    const always = ['.compass', '.map-tools', '.chrome--bottom .segmented']
+    for (const view of ['Slope', 'Elevation', 'Sun', 'Avalanche'] as const) {
+      await pickView(page, view)
+      await expect(page.locator('.legend')).toBeVisible()
+      await expect(async () => clear([...always, '.legend'])).toPass()
+    }
+    // The card of a region is in the place of the legend.
+    await page.evaluate(() => window.__ubacMap?.jumpTo({ center: [0.8, 42.65], zoom: 8 }))
+    await tapRegion(page, 'ES-CT-RF')
+    await expect(async () => clear([...always, '.region-card'])).toPass()
+    // The open credit grows up from its "i", which does not move.
+    const before = await box('.maplibregl-ctrl-attrib-button')
+    await page.locator('.maplibregl-ctrl-attrib-button').click()
+    await expect(page.locator('.maplibregl-ctrl-attrib-inner')).toBeVisible()
+    const after = await box('.maplibregl-ctrl-attrib-button')
+    expect(Math.abs(after.y - before.y)).toBeLessThan(1)
+    expect(Math.abs(after.x - before.x)).toBeLessThan(1)
+  })
+}

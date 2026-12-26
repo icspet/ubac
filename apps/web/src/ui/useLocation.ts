@@ -93,10 +93,15 @@ export function useLocation(map: MapLibreMap | null) {
       last = next
       if (moved || !dot.current || !onScreen(map, dot.current.at)) leave()
     }
-    map.on('dragstart', leave)
+    const drag = ({ originalEvent }: { originalEvent?: unknown }) => {
+      // Two fingers zoom or turn: `rest` says whether that left.
+      const { touches } = (originalEvent ?? {}) as Partial<TouchEvent>
+      if (!touches || touches.length < 2) leave()
+    }
+    map.on('dragstart', drag)
     map.on('moveend', rest)
     return () => {
-      map.off('dragstart', leave)
+      map.off('dragstart', drag)
       map.off('moveend', rest)
     }
   }, [map, here])
