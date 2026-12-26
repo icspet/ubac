@@ -230,7 +230,6 @@
   /* A finger moving up or down still scrolls the panel. */
   touch-action: pan-y;
   cursor: crosshair;
-  user-select: none;
 }
 
 .chart:focus-visible,

@@ -40,7 +40,6 @@
   border-radius: 2px;
   background: linear-gradient(90deg, var(--ubac-neu) 50%, var(--ubac-grafit-700) 50%);
   box-shadow: 0 0 0 1px color-mix(in oklab, var(--ubac-nit) 60%, transparent);
-  transform-origin: right;
 }
 
 .map-scale__bar > span {
@@ -58,17 +57,6 @@
 .map-scale__bar .map-scale__full {
   left: 100%;
   translate: -50% 0;
-}
-
-.map-scale__half,
-.map-scale__full {
-  animation: scale-figure-in var(--ubac-time-panel) var(--ubac-ease);
-}
-
-@keyframes scale-figure-in {
-  from {
-    opacity: 0;
-  }
 }
 
 /* The open credit takes the room. */
@@ -94,10 +82,5 @@
 @media (prefers-reduced-motion: reduce) {
   .maplibregl-ctrl.map-scale {
     transition: none;
-  }
-
-  .map-scale__half,
-  .map-scale__full {
-    animation: none;
   }
 }

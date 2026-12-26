@@ -167,6 +167,18 @@ body {
   height: 100dvh;
   overflow: hidden;
   color-scheme: dark;
+  /* An app, not a page: a click on a word leaves no caret or selection behind. */
+  cursor: default;
+  user-select: none;
+}
+
+/* What is typed in, which Safari needs to be told of, and what is worth copying. A bulletin whole or
+   not at all: a copy without its danger levels would still read as a complete one. */
+input,
+.readout__coordinates,
+.region-card__body,
+.point-danger {
+  user-select: text;
 }
 
 .visually-hidden {

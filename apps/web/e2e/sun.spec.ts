@@ -12,8 +12,7 @@ test.use({ map: 'light' })
 // Spec 016: which ground is in the sun at an hour, over an invented relief (`sun-dem.ts`).
 
 const screenshotCss = fileURLToPath(new URL('./screenshot.css', import.meta.url))
-const NOTE =
-  'Sun and shade from the terrain, an estimate. Clouds and trees are not counted. It does not describe the snow.'
+const NOTE = 'Sun and shade from the terrain, an estimate. Clouds and trees are not counted.'
 const MIDDAY = String(12 * 60 + 50)
 
 const legend = (page: Page) => page.getByRole('region', { name: 'Sun legend' })
@@ -115,6 +114,59 @@ test.describe('sun view', () => {
     await press(page, IN_SUN)
     await expect(card(page).locator('.readout__figures')).not.toContainText('Light')
     expect(await page.evaluate(() => window.__ubacMap?.getSource('ubac-sun-near'))).toBeUndefined()
+  })
+
+  // It opened over the legend, up to under the logo and the view picker of a low window.
+  test('its calendar is all in sight, under nothing', async ({ page, isMobile }) => {
+    const sizes = isMobile
+      ? [
+          [390, 844],
+          [360, 640],
+        ]
+      : [
+          [1440, 900],
+          [1280, 640],
+          [1024, 520],
+        ]
+    await mockSunDem(page)
+    await open(page)
+    for (const [width, height] of sizes as [number, number][]) {
+      await page.setViewportSize({ width, height })
+      await day(page).click()
+      const calendar = legend(page).getByRole('dialog', { name: 'Choose a day' })
+      await expect(calendar.getByText('December 2026')).toBeVisible()
+      await expect
+        .poll(
+          () =>
+            calendar.evaluate((el) =>
+              [...el.querySelectorAll('button:not(:disabled), p, th')]
+                .filter((part) => {
+                  const box = part.getBoundingClientRect()
+                  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
+                  return !part.contains(document.elementFromPoint(x, y))
+                })
+                .map((part) => part.textContent),
+            ),
+          { message: `at ${width}x${height}` },
+        )
+        .toEqual([])
+      await page.keyboard.press('Escape')
+      await expect(calendar).toBeHidden()
+    }
+  })
+
+  test('a double click on its words, or on a zone, selects nothing', async ({ page }) => {
+    await mockSunDem(page)
+    await open(page)
+    const selected = () => page.evaluate(() => getSelection()?.toString())
+    await day(page).click()
+    await legend(page).getByText('December 2026').dblclick()
+    expect(await selected()).toBe('')
+    await page.keyboard.press('Escape')
+    await legend(page).getByText('Shade', { exact: true }).dblclick()
+    expect(await selected()).toBe('')
+    await page.getByRole('radio', { name: 'Pyrenees' }).dblclick()
+    expect(await selected()).toBe('')
   })
 
   test('its calendar picks a day, with a pointer and with the keyboard', async ({ page }) => {
@@ -288,7 +340,8 @@ test.describe('sun view', () => {
     await legend(page).getByRole('button', { name: 'Sun details' }).click()
     const text = await legend(page).innerText()
     expect(text).toContain('Central European time')
-    expect(text).toContain('Mapterhorn')
+    // The source of the relief is in the credit of the map.
+    await expect(page.locator('.maplibregl-ctrl-attrib-inner')).toContainText('Mapterhorn')
     expect(text).not.toMatch(FORBIDDEN)
     for (const control of [hour(page), day(page)]) {
       expect((await control.boundingBox())?.height).toBeGreaterThan(47.99)

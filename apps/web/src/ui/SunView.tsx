@@ -14,9 +14,9 @@ import { Info } from './Info'
 import { LoadingColours } from './LoadingColours'
 import { legendHeight } from './publishHeight'
 
-/** Always on screen (spec 016, FR-006). */
+/** On screen with the legend; the open calendar covers it for a moment (spec 016, FR-006). */
 export const SUN_NOTE =
-  'Sun and shade from the terrain, an estimate. Clouds and trees are not counted. It does not describe the snow.'
+  'Sun and shade from the terrain, an estimate. Clouds and trees are not counted.'
 const STEP_MINUTES = 10
 
 export type LightAt = (lng: number, lat: number) => Light | undefined
@@ -127,8 +127,6 @@ export function SunView({ map, onLight }: Props) {
           <h2 className="legend__title">Sun</h2>
           <Info label="Sun details">
             <p className="legend__note">Hours are in Central European time.</p>
-            <p className="legend__note">Mountains count up to 20 km towards the sun.</p>
-            <p className="legend__note">Elevation data: Mapterhorn.</p>
           </Info>
           <LoadingColours
             state={!failed && status === 'loading' ? 'loading' : 'shown'}
