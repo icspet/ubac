@@ -2,7 +2,8 @@
 .draw-line[aria-pressed="true"],
 .open-track[data-open],
 .map-tools button[aria-pressed="true"],
-.draw-tools__button[aria-pressed="true"] {
+.draw-tools__button[aria-pressed="true"],
+.track-panel__top[aria-pressed="true"] {
   border-color: var(--ubac-blau-400);
   background: var(--ubac-grafit-700);
 }
