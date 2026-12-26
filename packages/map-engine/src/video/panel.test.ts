@@ -134,7 +134,11 @@ describe('what a frame says', () => {
       return 0.2126 * r + 0.7152 * g + 0.0722 * b
     }
     const hex = (c: string) => [1, 3, 5].map((i) => Number.parseInt(c.slice(i, i + 2), 16))
-    const { written } = frame(profile([41]), 0, { name: 'Two lines of name '.repeat(6) })
+    const { written } = frame(profile([41]), 0, {
+      name: 'Two lines of name '.repeat(6),
+      missing: 'Part of the relief did not load.',
+    })
+    expect(written.map(({ words }) => words)).toContain('Part of the relief did not load.')
     for (const { y, size } of written) {
       const shade = Math.min(shadeAt(y), shadeAt(y - size))
       const ground = lum([14, 15, 18].map((c) => 255 + (c - 255) * shade))

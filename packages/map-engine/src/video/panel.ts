@@ -33,6 +33,8 @@ export interface PanelText {
   font: string
   /** Null for a line with none. */
   name: string | null
+  /** What of the map could not be loaded, said under the name. */
+  missing?: string | undefined
   /** The notes of the app about slope and lines, first the most important. */
   notes: readonly string[]
   credit: string
@@ -57,7 +59,7 @@ const NOTES_Y = 1700
 /** Dark enough for white text over snow: from no shade to this one between the two heights. */
 const SHADE = 0.88
 const BOTTOM_SHADE = { from: 990, to: 1210 }
-const TOP_SHADE = { from: 250, to: 440 }
+const TOP_SHADE = { from: 270, to: 460 }
 /** What the shade is at a height of the frame, 0 to 1. */
 export function shadeAt(y: number): number {
   const part = (from: number, to: number) => Math.min(1, Math.max(0, (y - from) / (to - from)))
@@ -186,8 +188,8 @@ export function panelPainter(
   const shade = g.createLinearGradient(0, 0, 0, height)
   const dark = (part: number) => `rgba(14,15,18,${part})`
   for (const at of [0, TOP_SHADE.from, TOP_SHADE.to, BOTTOM_SHADE.from, BOTTOM_SHADE.to, height]) {
-    // With no name there is nothing at the top to shade.
-    const bare = !text.name && at < BOTTOM_SHADE.from
+    // With nothing written at the top there is nothing to shade.
+    const bare = !text.name && !text.missing && at < BOTTOM_SHADE.from
     shade.addColorStop(at / height, dark(bare ? 0 : shadeAt(at)))
   }
   const nameLines = text.name ? wrapped(text.name, 56, 700, 2) : []
@@ -195,6 +197,8 @@ export function panelPainter(
     wrapped(note, 32, i === 0 ? 700 : 400, 2).map((words) => ({ words, first: i === 0 })),
   )
   const creditLines = wrapped(text.credit, 22, 400, 4)
+
+  const missingLines = text.missing ? wrapped(text.missing, 32, 400, 1) : []
 
   return (frame) => {
     const now = figures(frame)
@@ -204,6 +208,9 @@ export function panelPainter(
     nameLines.forEach((words, i) => {
       write(words, { x: LEFT, y: NAME_Y + i * 66 }, 56, { weight: 700 })
     })
+    for (const words of missingLines) {
+      write(words, { x: LEFT, y: NAME_Y - 10 + nameLines.length * 66 }, 32)
+    }
 
     write(
       now.end ? 'Steepest terrain on the line' : 'Slope of the terrain',

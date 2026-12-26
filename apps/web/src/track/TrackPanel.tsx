@@ -12,13 +12,14 @@ import {
   trimLines,
 } from '@ubac/map-engine/track'
 import type { Map as MapLibreMap } from 'maplibre-gl'
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { measureInset } from '../map/inset'
 import { motionQuery, ROOMY } from '../media'
-import { FILTER_NOTE, LINE_WARNING, SKETCH_NOTE } from '../ui/filterNote'
+import { FILTER_NOTE, LINE_WARNING, SKETCH_NOTE, SLOPE_NOTE } from '../ui/filterNote'
 import { Icon } from '../ui/Icon'
 import { Info } from '../ui/Info'
 import { publishHeight } from '../ui/publishHeight'
+import type { VideoLine } from '../video/record'
 import { ExportButton } from './ExportButton'
 import { holdHash } from './holdHash'
 import { LineFigures } from './LineFigures'
@@ -27,6 +28,8 @@ import { TrimControls } from './TrimControls'
 import type { OpenedTrack } from './trackCode'
 import { useLineProfile } from './useLineProfile'
 import { writeInWorker } from './writeInWorker'
+
+const VideoDialog = lazy(() => import('../video/VideoDialog'))
 
 interface Props {
   /** A terrain filter is set: on a phone its note is said here, where its panel has no room. */
@@ -187,6 +190,15 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn, filtered }: Pr
   const [exportNote, setExportNote] = useState('')
   // biome-ignore lint/correctness/useExhaustiveDependencies: a change of either is what clears it
   useEffect(() => setExportNote(''), [lines])
+  // The line as it is when the button is pressed.
+  const [video, setVideo] = useState<VideoLine | null>(null)
+  const filmed = !stale && (profile.profile?.columns.length ?? 0) > 0 ? profile.profile : null
+  const film = () => {
+    if (!filmed) return
+    const notes = [SLOPE_NOTE, drawn ? `${SKETCH_NOTE} ${LINE_WARNING}` : LINE_WARNING]
+    const name = drawn ? null : track.name
+    setVideo({ name, drawn: shape, measured: lines, profile: filmed, notes })
+  }
   return (
     <section
       ref={panel}
@@ -200,6 +212,18 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn, filtered }: Pr
             {title}
           </h2>
           {/* A drawn line is exported once it is finished, not while its tools are up. */}
+          {measured && !drawn?.tools && (
+            <button
+              type="button"
+              className="track-panel__export icon-button"
+              aria-label="Make a video"
+              title="Make a video"
+              disabled={!filmed}
+              onClick={film}
+            >
+              <Icon name="video" />
+            </button>
+          )}
           {measured && !drawn?.tools && (
             <ExportButton
               disabled={!exportable}
@@ -279,6 +303,11 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn, filtered }: Pr
         {drawn?.warning && <span> {drawn.warning}</span>}
         {filtered && <span className="track-panel__filter"> {FILTER_NOTE}</span>}
       </p>
+      {video && (
+        <Suspense>
+          <VideoDialog line={video} onClose={() => setVideo(null)} />
+        </Suspense>
+      )}
     </section>
   )
 }

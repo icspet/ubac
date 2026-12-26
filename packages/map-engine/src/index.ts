@@ -37,6 +37,7 @@ export * from './forecast'
 export * from './geocode'
 export { isMissingLabelArchive, PEAK_LAYERS } from './labels/label-layers'
 export { addPeakIcon } from './labels/peak-icon'
+export { BASEMAP_ATTRIBUTION } from './labels/sources'
 export { aerialSource, createAerialLayer } from './layers/aerial-layer'
 export { ELEVATION_BANDS, ELEVATION_LAYER } from './layers/elevation-layer'
 export { SLOPE_LAYER, SLOPE_SOURCE } from './layers/slope-layer'
@@ -68,6 +69,7 @@ export {
   REVEAL_FADE_MS,
   REVEAL_LIMIT_MS,
   type RevealMap,
+  retryFailedTiles,
   watchFailedTiles,
 } from './reveal/reveal'
 export { type ReadMap, whenSourceRead } from './reveal/when-read'

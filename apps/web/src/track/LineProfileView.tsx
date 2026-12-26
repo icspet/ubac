@@ -2,6 +2,7 @@ import type { LineProfile } from '@ubac/map-engine/profile'
 import { SAMPLE_STEP } from '@ubac/map-engine/profile'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import type { ReactNode } from 'react'
+import { SLOPE_NOTE } from '../ui/filterNote'
 import { LineCharts } from './LineCharts'
 
 /** The European Avalanche Warning Services, as in the slope legend. An e2e test compares them. */
@@ -55,7 +56,7 @@ export function LineProfileView(props: Props) {
       </div>
       {/* What never changes with the trim stays with the charts (constitution I). */}
       <div className="profile__notes" data-stale={stale} inert={stale}>
-        <p className="profile__text">Slope is not avalanche danger.</p>
+        <p className="profile__text">{SLOPE_NOTE}</p>
         <a className="legend__link" href={BULLETINS_URL} target="_blank" rel="noopener">
           Avalanche bulletins
         </a>

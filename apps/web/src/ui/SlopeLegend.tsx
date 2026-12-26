@@ -1,6 +1,7 @@
 import { type Colours, SLOPE_LAYER, SLOPE_SOURCE } from '@ubac/map-engine'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { BULLETINS_URL } from './avalancheCopy'
+import { SLOPE_NOTE } from './filterNote'
 import { Info } from './Info'
 import { LoadingColours } from './LoadingColours'
 import { legendHeight } from './publishHeight'
@@ -87,7 +88,7 @@ export function SlopeLegend({ map }: Props) {
           </li>
         ))}
       </ul>
-      <p className="legend__note">Slope is not avalanche danger.</p>
+      <p className="legend__note">{SLOPE_NOTE}</p>
       <a className="legend__link" href={BULLETINS_URL} target="_blank" rel="noopener">
         Avalanche bulletins
       </a>

@@ -80,17 +80,42 @@ function hasPhoto(map: MapLibreMap, id: AerialServiceId): boolean {
   return shown?.some(({ canonical }) => coverageOf(area, canonical) !== 'outside') ?? true
 }
 
+/** The worker and the protocol, one for every map with the photo: MapLibre has one of each name. */
+let photo: { users: number; stop: () => void } | undefined
+
+/** Has the photo read with `fetchPhoto` until the last map that asked gives it back. */
+function sharePhoto(fetchPhoto: FetchPhoto): () => void {
+  if (!photo) {
+    const worker = clipClient(
+      () =>
+        new Worker(new URL('../aerial/clip-worker-entry.ts', import.meta.url), {
+          type: 'module',
+        }) as unknown as ReturnType<Parameters<typeof clipClient>[0]>,
+    )
+    const load = createAerialLoader({ fetchPhoto, draw: worker.draw })
+    addProtocol(AERIAL_PROTOCOL, async (params, abort) => ({
+      data: await load(params.url, abort.signal),
+    }))
+    photo = {
+      users: 0,
+      stop() {
+        removeProtocol(AERIAL_PROTOCOL)
+        worker.stop()
+      },
+    }
+  }
+  const mine = photo
+  mine.users++
+  return () => {
+    mine.users--
+    if (mine.users > 0) return
+    mine.stop()
+    photo = undefined
+  }
+}
+
 export function createAerialLayer(map: MapLibreMap, fetchPhoto: FetchPhoto) {
-  const worker = clipClient(
-    () =>
-      new Worker(new URL('../aerial/clip-worker-entry.ts', import.meta.url), {
-        type: 'module',
-      }) as unknown as ReturnType<Parameters<typeof clipClient>[0]>,
-  )
-  const load = createAerialLoader({ fetchPhoto, draw: worker.draw })
-  addProtocol(AERIAL_PROTOCOL, async (params, abort) => ({
-    data: await load(params.url, abort.signal),
-  }))
+  const giveBack = sharePhoto(fetchPhoto)
   const revealMap = map as unknown as RevealMap
   const failedTiles = watchFailedTiles(revealMap)
   /** The layer that was over the water, to put it back under it. */
@@ -121,8 +146,7 @@ export function createAerialLayer(map: MapLibreMap, fetchPhoto: FetchPhoto) {
           map.removeSource(aerialSource(id))
         }
       }
-      removeProtocol(AERIAL_PROTOCOL)
-      worker.stop()
+      giveBack()
     },
   }
 }
