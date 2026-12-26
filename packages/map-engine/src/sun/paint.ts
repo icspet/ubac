@@ -1,4 +1,4 @@
-/** The two answers of the sun worker as pictures. Pure, so that it is tested without a canvas. */
+/** The answers of the sun worker as pictures. Pure, so that it is tested without a canvas. */
 import { blau, grafit } from '@ubac/design-tokens'
 import type { Block } from './ground'
 import { SHADE, UNKNOWN } from './shade'

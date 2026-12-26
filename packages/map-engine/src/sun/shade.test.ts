@@ -5,7 +5,7 @@ import {
   SHADE_REACH_M,
   SUN,
   shadeGrid,
-  shadeWithin,
+  shadeNested,
   UNKNOWN,
 } from './shade'
 
@@ -159,11 +159,18 @@ describe('shadeGrid', () => {
     const margin = {
       ...grid((x, y) => ground((x + 0.5) * RATIO - 0.5, (y + 0.5) * RATIO - 0.5), BIG / RATIO),
       cellM: CELL * RATIO,
-      ratio: RATIO,
-      x: 180,
-      y: 180,
+      scale: RATIO,
+      x: 0,
+      y: 0,
     }
-    const view = grid((x, y) => ground(x + 180, y + 180))
+    const view = { ...grid((x, y) => ground(x + 180, y + 180)), x: 180, y: 180, scale: 1 }
+    /** Between the two: half as fine as the view and a little wider. */
+    const middle = {
+      ...grid((x, y) => ground(140 + 2 * x + 0.5, 140 + 2 * y + 0.5), 100, CELL * 2),
+      x: 140,
+      y: 140,
+      scale: 2,
+    }
 
     it.each([95, 128, 150, 180, 215, 233, 265, 20])(
       'agrees with one fine grid over everything, sun at %i degrees',
@@ -175,25 +182,39 @@ describe('shadeGrid', () => {
           heights: low.heights.map((h) => h + 3600),
         })
         const all = shadeGrid(lifted(whole), sun)
-        const { near: shade } = shadeWithin(lifted(view), lifted(margin), sun)
+        const [shade] = shadeNested([lifted(view), lifted(margin)], sun) as [Uint8Array]
+        const [three, between] = shadeNested(
+          [lifted(view), lifted(middle), lifted(margin)],
+          sun,
+        ) as [Uint8Array, Uint8Array]
         const alone = shadeGrid(lifted(view), sun)
         let differ = 0
         let differAlone = 0
+        let differThree = 0
+        let differBetween = 0
         for (let y = 0; y < SIZE; y++) {
           for (let x = 0; x < SIZE; x++) {
             const right = all[(y + 180) * BIG + x + 180]
             if (shade[y * SIZE + x] !== right) differ++
             if (alone[y * SIZE + x] !== right) differAlone++
+            if (three[y * SIZE + x] !== right) differThree++
+          }
+        }
+        for (let y = 0; y < 100; y++) {
+          for (let x = 0; x < 100; x++) {
+            if (between[y * 100 + x] !== all[(140 + 2 * y) * BIG + 140 + 2 * x]) differBetween++
           }
         }
         expect(differ / SIZE ** 2).toBeLessThan(0.01)
+        expect(differThree / SIZE ** 2).toBeLessThan(0.01)
+        expect(differBetween / 100 ** 2).toBeLessThan(0.03)
         // Without the margin the shadows from outside are missing.
         expect(differAlone).toBeGreaterThan(5 * differ)
       },
     )
 
     it('does not know the far ground beside its edge, on the side of the sun', () => {
-      const { far } = shadeWithin(view, margin, { altitude: 12, azimuth: 180 })
+      const far = shadeNested([view, margin], { altitude: 12, azimuth: 180 })[1] as Uint8Array
       expect(far[far.length - 60]).toBe(UNKNOWN)
     })
 
@@ -201,13 +222,13 @@ describe('shadeGrid', () => {
       const heights = margin.heights.map((h, i) =>
         Math.floor(i / margin.width) >= 80 ? Number.NaN : h,
       )
-      const { near: shade } = shadeWithin(
-        view,
-        { ...margin, heights },
-        { altitude: 12, azimuth: 180 },
-      )
-      expect(shade).not.toContain(SUN)
-      expect(shade).toContain(UNKNOWN)
+      const sun = { altitude: 12, azimuth: 180 }
+      // A grid in between hands it on.
+      for (const inner of [[view], [view, middle]]) {
+        const [shade] = shadeNested([...inner, { ...margin, heights }], sun)
+        expect(shade).not.toContain(SUN)
+        expect(shade).toContain(UNKNOWN)
+      }
     })
   })
 

@@ -70,6 +70,19 @@ describe('the sun worker', () => {
     expect(decodeImage).toHaveBeenCalledTimes(read)
   })
 
+  it('gives a middle picture when it is given its ground', async () => {
+    const mid = { z: 10, x: 513, y: 377, cols: 1, rows: 1 }
+    const given = ground(tile(0))
+    if (!given) throw new Error('no ground')
+    const answer = await setup().run({
+      ground: { ...given, mid: { block: mid, tiles: [tile(1)] } },
+      sun: NOON,
+    })
+    expect(at(answer.mid?.cells as Uint8Array, 150)).toBe(SHADE)
+    expect(at(answer.mid?.cells as Uint8Array, 300)).toBe(SUN)
+    expect(answer.mid?.image).toEqual({ width: TILE, height: TILE })
+  })
+
   it('says unknown, not sun, where a tile is missing', async () => {
     const { near } = await setup().run({ ground: ground(undefined), sun: NOON })
     expect(new Set(near.cells)).toEqual(new Set([UNKNOWN]))
