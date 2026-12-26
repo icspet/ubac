@@ -1,9 +1,10 @@
 import { fileURLToPath } from 'node:url'
 import AxeBuilder from '@axe-core/playwright'
+import { noisyCanvas } from './canvas-noise'
 import { FORBIDDEN } from './forbidden'
 import { pickView } from './map-views'
 import { mockMapterhorn } from './mapterhorn-mock'
-import { FAR_AWAY, IN_SHADE, IN_SUN, mockSunDem, SUN_VIEW } from './sun-dem'
+import { FAR_AWAY, IN_SHADE, IN_SUN, mockSunDem, SUN_VIEW, sunPlace } from './sun-dem'
 import { expect, type Page, test } from './test'
 
 test.use({ map: 'light' })
@@ -175,6 +176,33 @@ test.describe('sun view', () => {
     await hour(page).fill(MIDDAY)
     await computed(page)
     await expect.poll(() => blueness(page, FAR_AWAY)).toBeLessThan(20)
+  })
+
+  // An iPhone drew thin lines of sun and shade over the whole map (2026-12-26).
+  test('is as exact in a browser that adds noise to what a canvas holds', async ({ page }) => {
+    await noisyCanvas(page)
+    await mockSunDem(page)
+    await open(page)
+    await hour(page).fill(MIDDAY)
+    await computed(page)
+    await expect.poll(() => blueness(page, IN_SHADE)).toBeGreaterThan(40)
+    // Flat ground in the sun, row after row: with noise some come out blue.
+    for (let row = 240; row < 400; row += 5) {
+      expect(await blueness(page, sunPlace(row)), `row ${row}`).toBeLessThan(20)
+    }
+    await expectLight(page, IN_SUN, 'Sun')
+  })
+
+  test('says that it cannot compute where no way of reading is exact', async ({ page }) => {
+    await noisyCanvas(page, { noFrames: true })
+    await mockSunDem(page)
+    await open(page)
+    await hour(page).fill(MIDDAY)
+    await expect(said(page)).toHaveText('Cannot compute sun and shade.')
+    // No figure is better than a wrong one. This place is clear of the legend on a phone too.
+    await press(page, IN_SHADE)
+    await expect(card(page)).toContainText('No data')
+    await expect(card(page).locator('.readout__figures')).toHaveCount(0)
   })
 
   test('says that the sun is down, and all is shade', async ({ page }) => {

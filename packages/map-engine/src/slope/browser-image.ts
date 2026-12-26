@@ -1,38 +1,94 @@
 import type { DecodedImage } from './core'
 
-// Elevation lives in the RGB values, so the browser must not colour-manage or premultiply them.
-// Browsers that add fingerprinting noise to getImageData (Brave, Firefox with
-// resistFingerprinting) will corrupt elevation here.
-export async function decodeImage(bytes: ArrayBuffer): Promise<DecodedImage> {
-  const bitmap = await createImageBitmap(new Blob([bytes]), {
-    colorSpaceConversion: 'none',
-    premultiplyAlpha: 'none',
-  })
-  const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
-  const ctx = canvas.getContext('2d', { willReadFrequently: true })
+export { encodePng } from './png'
+
+// Elevation lives in the RGB values, where one more in the red is 256 m: the browser must not
+// colour-manage or premultiply them, and must give back what the picture has. Browsers that guard
+// against fingerprinting (Safari 26, Brave, Firefox when asked to) add noise to what is read from a
+// canvas. A `VideoFrame` has none: MapLibre reads its elevation that way in them too.
+
+const AS_IT_IS = { colorSpaceConversion: 'none', premultiplyAlpha: 'none' } as const
+
+type Reader = (bitmap: ImageBitmap) => Promise<Uint8ClampedArray>
+
+const readCanvas: Reader = async (bitmap) => {
+  const { width, height } = bitmap
+  const ctx = new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently: true })
   if (!ctx) throw new Error('2D canvas is not available')
   ctx.drawImage(bitmap, 0, 0)
-  bitmap.close()
-  const { data, width, height } = ctx.getImageData(0, 0, canvas.width, canvas.height)
-  return { data, width, height }
+  return ctx.getImageData(0, 0, width, height).data
 }
 
-export async function encodePng(rgba: Uint8ClampedArray, width: number, height: number) {
-  const image = new ImageData(new Uint8ClampedArray(rgba), width, height)
-  if (typeof OffscreenCanvas !== 'undefined') {
-    const canvas = new OffscreenCanvas(width, height)
-    const ctx = canvas.getContext('2d')
-    if (!ctx) throw new Error('2D canvas is not available')
-    ctx.putImageData(image, 0, 0)
-    return (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer()
+const readVideoFrame: Reader = async (bitmap) => {
+  const { width, height } = bitmap
+  const frame = new VideoFrame(bitmap, { timestamp: 0 })
+  try {
+    const { format } = frame
+    if (!format || !/^(RGB|BGR)[AX]$/.test(format)) throw new Error(`Cannot read ${format} pixels`)
+    const bytes = new Uint8Array(frame.allocationSize())
+    const [plane] = await frame.copyTo(bytes)
+    if (!plane) throw new Error('The picture has no pixels')
+    const red = format.startsWith('BGR') ? 2 : 0
+    const opaque = format.endsWith('X')
+    const data = new Uint8ClampedArray(width * height * 4)
+    for (let y = 0; y < height; y++) {
+      let from = plane.offset + y * plane.stride
+      let to = y * width * 4
+      for (let x = 0; x < width; x++, from += 4, to += 4) {
+        data[to] = bytes[from + red] as number
+        data[to + 1] = bytes[from + 1] as number
+        data[to + 2] = bytes[from + 2 - red] as number
+        data[to + 3] = opaque ? 255 : (bytes[from + 3] as number)
+      }
+    }
+    return data
+  } finally {
+    frame.close()
   }
-  const canvas = document.createElement('canvas')
-  canvas.width = width
-  canvas.height = height
-  const ctx = canvas.getContext('2d')
-  if (!ctx) throw new Error('2D canvas is not available')
-  ctx.putImageData(image, 0, 0)
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
-  if (!blob) throw new Error('PNG encoding failed')
-  return blob.arrayBuffer()
+}
+
+/** The side of the picture that a reader is tried on. */
+const SAMPLE = 16
+
+/** Whether a reader gives back every value of a picture that is known. */
+async function isExact(read: Reader): Promise<boolean> {
+  const known = Uint8ClampedArray.from({ length: SAMPLE * SAMPLE * 4 }, (_, i) =>
+    i % 4 === 3 ? 255 : (i * 37) & 255,
+  )
+  const bitmap = await createImageBitmap(new ImageData(known, SAMPLE, SAMPLE), AS_IT_IS)
+  try {
+    const got = await read(bitmap)
+    return known.every((value, i) => value === got[i])
+  } finally {
+    bitmap.close()
+  }
+}
+
+let reader: Promise<Reader> | undefined
+
+async function findReader(): Promise<Reader> {
+  if (await isExact(readCanvas)) return readCanvas
+  if (typeof VideoFrame !== 'undefined' && (await isExact(readVideoFrame))) return readVideoFrame
+  // Better no figure than a wrong one.
+  throw new Error('This browser changes the pixels it reads: elevation cannot be read')
+}
+
+/** The first way of reading that is exact in this browser. Asked once, and again if it failed. */
+function exactReader(): Promise<Reader> {
+  reader ??= findReader().catch((error) => {
+    reader = undefined
+    throw error
+  })
+  return reader
+}
+
+export async function decodeImage(bytes: ArrayBuffer): Promise<DecodedImage> {
+  const read = await exactReader()
+  const bitmap = await createImageBitmap(new Blob([bytes]), AS_IT_IS)
+  try {
+    const { width, height } = bitmap
+    return { data: await read(bitmap), width, height }
+  } finally {
+    bitmap.close()
+  }
 }
