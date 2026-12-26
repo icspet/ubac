@@ -1,6 +1,6 @@
 import type { Trim } from '@ubac/map-engine/profile'
 import { clampTrim, TRIM_STEP } from '@ubac/map-engine/track'
-import type { PointerEvent } from 'react'
+import type { CSSProperties, PointerEvent } from 'react'
 import { Icon } from '../ui/Icon'
 import { formatDistance } from './format'
 
@@ -28,7 +28,7 @@ interface Props {
   onChange: (trim: Trim) => void
 }
 
-/** Hides metres at the start and the end. The file's line is not changed. */
+/** One line with a handle at each end: hides metres at the start and the end. The file's line is not changed. */
 export function TrimControls({ length, trim, onChange }: Props) {
   const max = Math.ceil(length / TRIM_STEP) * TRIM_STEP
   const controls = [
@@ -38,12 +38,31 @@ export function TrimControls({ length, trim, onChange }: Props) {
   return (
     <fieldset className="trim" onPointerDown={holdSize}>
       <legend className="visually-hidden">Trim the line</legend>
-      {controls.map(([key, name]) => (
-        <label key={key} className="trim__control">
-          <span>{name}</span>
-          <span className="trim__value">{formatDistance(trim[key])}</span>
+      <div className="trim__names" aria-hidden="true">
+        {controls.map(([key, name]) => (
+          <span key={key}>
+            {name} <span className="trim__value">{formatDistance(trim[key])}</span>
+          </span>
+        ))}
+      </div>
+      <div
+        className="trim__line"
+        style={
+          {
+            '--start': trim.start / max,
+            '--end': trim.end / max,
+          } as CSSProperties
+        }
+      >
+        {controls.map(([key, name]) => (
           <input
+            key={key}
             type="range"
+            className={`trim__${key}`}
+            // The end is measured back from the end of the line: 0 is on the right.
+            dir={key === 'end' ? 'rtl' : 'ltr'}
+            // With the two together, the one that still has room to go back is on top.
+            data-over={key === 'start' ? trim.start > length / 2 : trim.start <= length / 2}
             aria-label={name}
             aria-valuetext={formatDistance(trim[key])}
             min={0}
@@ -54,8 +73,8 @@ export function TrimControls({ length, trim, onChange }: Props) {
               onChange(clampTrim({ ...trim, [key]: Number(event.target.value) }, key, length))
             }
           />
-        </label>
-      ))}
+        ))}
+      </div>
       <button
         type="button"
         className="profile__button"

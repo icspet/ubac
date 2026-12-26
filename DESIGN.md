@@ -144,6 +144,12 @@ of the top row, the text of an "i" and the calendar. The open map credit has the
 - Map scale: a bar in two halves with its figures, beside the "i" of the credit at the bottom right.
   Its length follows every bit of zoom, between 60 and 120 px. `apps/web/src/ui/MapScale.tsx`.
   On a phone held upright both stand over the legend.
+- Panels at the bottom of a phone (terrain filter, region bulletin, a point on a short screen): the
+  head has a 36 px grabber and is dragged down to see the map. The filter and the bulletin stop
+  small, with their safety notes, danger level and alerts on screen; further down, or with a flick,
+  they close. The grabber is a button too, for the keyboard. `apps/web/src/ui/SheetHandle.tsx`.
+- Trim: one line with a handle at each end, and what is left between them in the accent colour.
+  `apps/web/src/track/TrimControls.tsx`.
 - Compass: a round 48 px glass button, top centre. The N, E, S and W letters stay still and only
   the needle turns with the bearing. A tap turns the map back to north in 250 ms and keeps the
   pitch; with reduced motion it jumps. `apps/web/src/ui/Compass.tsx`.

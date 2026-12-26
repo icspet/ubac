@@ -31,6 +31,7 @@ import { Icon } from './Icon'
 import { Info } from './Info'
 import { publishHeight } from './publishHeight'
 import { Segmented } from './Segmented'
+import { SheetHandle } from './SheetHandle'
 import { useViewSource } from './useViewSource'
 import { loadFilter, saveFilter } from './viewState'
 
@@ -279,6 +280,7 @@ export function TerrainFilterPanel({ state, map, view, point, line }: Props) {
       className="filter filter--open surface"
       aria-label="Filter terrain"
       data-tab={tab}
+      data-sheet
       onKeyDown={(e) => {
         // Open details take Escape for themselves.
         if (
@@ -291,6 +293,7 @@ export function TerrainFilterPanel({ state, map, view, point, line }: Props) {
       }}
     >
       <div className="filter-head">
+        <SheetHandle name="filter" onClose={state.fold} />
         <h2>Filter terrain</h2>
         <Info label="Filter details">
           {source?.status === 'known' && (
@@ -334,7 +337,7 @@ export function TerrainFilterPanel({ state, map, view, point, line }: Props) {
           },
         ]}
       />
-      <div className="filter-body panel-scroll">
+      <div className="filter-body panel-scroll" data-sheet-gives>
         <fieldset data-part="aspect">
           <legend>
             Aspect <b>{aspects}</b>

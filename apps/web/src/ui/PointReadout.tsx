@@ -16,12 +16,13 @@ import { slopeClass } from '@ubac/map-engine/slope-class'
 import type { Map as MapLibreMap, MapMouseEvent } from 'maplibre-gl'
 import { useEffect, useRef, useState } from 'react'
 import { showOverSheet } from '../map/inset'
-import { DOCKED } from '../media'
+import { DOCKED, DOCKED_UPRIGHT } from '../media'
 import { CopyButton } from './CopyButton'
 import { Icon } from './Icon'
 import { PointDanger } from './PointDanger'
 import { PointForecast } from './PointForecast'
 import { EDGE } from './placeDetail'
+import { SheetHandle } from './SheetHandle'
 import { SlopeSwatch } from './SlopeSwatch'
 import type { LightAt } from './SunView'
 import { useEscape } from './useEscape'
@@ -272,8 +273,13 @@ export function PointReadout({ map, pinned, onPin, lightAt }: Props) {
             className="readout__card surface"
             data-pinned={at.pinned}
             aria-label="Point readout"
+            data-sheet={at.pinned || undefined}
           >
             <div className="readout__row">
+              {at.pinned && (
+                // The level of the bulletin stays in sight for as long as the point does (spec 014).
+                <SheetHandle name="point" media={DOCKED_UPRIGHT} whole onClose={dismiss} />
+              )}
               {reading ? (
                 <dl className="readout__figures">
                   <div>

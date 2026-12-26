@@ -21,6 +21,7 @@
 
 /* A short screen, phones held sideways included: a pinned point's card is docked at the bottom. */
 @custom-media --docked (max-width: 720px) and (max-height: 799px), (max-height: 500px);
+@custom-media --docked-upright (max-width: 720px) and (min-height: 501px) and (max-height: 799px);
 
 /* The top row, narrowing. The full logo goes first (950, above). Then less room between and inside
    its buttons (1199), the verb of "Open GPX" (--under-1060, below), and the text of Draw and GPX
