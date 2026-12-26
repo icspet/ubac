@@ -169,7 +169,6 @@
     display: none;
   }
 
-
   /* Its note adds lines to the panel: the figures over the tools keep a row to scroll in. */
   .app:has(.filter--folded) .track-panel.track-panel--drawing {
     max-height: max(

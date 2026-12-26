@@ -143,9 +143,41 @@ test.describe('details behind an "i"', () => {
     await expect(button).toBeFocused()
     await page.keyboard.press('Enter')
     await expect(text).toBeVisible()
-    await button.click()
+    await page.keyboard.press('Enter')
     await expect(text).toBeHidden()
   }
+
+  test('a mouse opens it by passing over it, and can reach what it says', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'a finger has no hover')
+    await open(page)
+    await pickView(page, 'Slope')
+    const button = slope(page).getByRole('button', { name: 'Slope details' })
+    const text = slope(page).getByText(SHORT_FACES)
+    await button.hover()
+    await expect(text).toBeVisible()
+    // A click out of habit does not close it.
+    await button.click()
+    await expect(text).toBeVisible()
+    await text.hover()
+    await expect(text).toBeVisible()
+    await page.mouse.move(700, 450)
+    await expect(text).toBeHidden()
+  })
+
+  test('a tap opens it and closes it', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'touch')
+    await open(page)
+    await pickView(page, 'Slope')
+    const button = slope(page).getByRole('button', { name: 'Slope details' })
+    const text = slope(page).getByText(SHORT_FACES)
+    await button.tap()
+    await expect(text).toBeVisible()
+    await button.tap()
+    await expect(text).toBeHidden()
+  })
 
   test('slope legend: only the warning and the bulletins stay', async ({ page }) => {
     await open(page)
@@ -353,8 +385,9 @@ test.describe('details behind an "i"', () => {
     await openLine(page)
     const first = slope(page).getByRole('button', { name: 'Slope details' })
     const second = line(page).getByRole('button', { name: 'Chart details' })
-    await first.click()
-    await second.click()
+    // By keyboard: a mouse that leaves the first closes it.
+    await first.press('Enter')
+    await second.press('Enter')
     // Zoomed out, the legend renders again, with a new callback for its "i".
     await page.evaluate(() => window.__ubacMap?.jumpTo({ zoom: 9 }))
     await expect(slope(page).getByRole('status')).toHaveText('Zoom in to see slope')
@@ -529,11 +562,24 @@ const onCorners = (page: Page) =>
       const clear =
         panel !== element &&
         ((mine.top >= its.top + radius && mine.bottom <= its.bottom - radius) ||
-          mine.right <= its.right - radius)
+          mine.right <= its.right - radius ||
+          // The bar itself starts and ends further in than its element.
+          Number.parseFloat(getComputedStyle(element, '::-webkit-scrollbar-track').marginTop) >=
+            radius)
       found.push({ name: element.className, clear })
     }
     return found
   })
+
+/** How far the bar of a side panel is from the panel's edge. Alex, 2026-12-26: never further in. */
+async function expectBarByEdge(page: Page, scroller: string) {
+  const gap = await page.locator(`.${scroller}`).evaluate((element) => {
+    const panel = element.closest('.surface') as HTMLElement
+    return panel.getBoundingClientRect().right - element.getBoundingClientRect().right
+  })
+  expect(gap).toBeGreaterThan(0)
+  expect(gap).toBeLessThanOrEqual(4)
+}
 
 async function expectClearCorners(page: Page, scroller: string) {
   await expect
@@ -562,6 +608,7 @@ test.describe('no scrollbar on a rounded corner', () => {
       if (await back.isVisible()) await back.click()
       await openLine(page)
       await expectClearCorners(page, 'track-panel__body')
+      if (!isMobile) await expectBarByEdge(page, 'track-panel__body')
     })
 
     test(`the filter panel at ${at}`, async ({ page, isMobile }) => {
@@ -570,6 +617,7 @@ test.describe('no scrollbar on a rounded corner', () => {
       await open(page, '/')
       await pickView(page, 'Filter')
       await expectClearCorners(page, 'filter-body')
+      if (!isMobile) await expectBarByEdge(page, 'filter-body')
     })
 
     test(`the avalanche legend and the region card at ${at}`, async ({ page, isMobile }) => {
@@ -587,6 +635,7 @@ test.describe('no scrollbar on a rounded corner', () => {
       if (size.height <= 500) await expectClearCorners(page, 'legend__scroll')
       await tapRegion(page, 'ES-CT-RF')
       await expectClearCorners(page, 'region-card__body')
+      if (!isMobile) await expectBarByEdge(page, 'region-card__body')
     })
   }
 })

@@ -49,7 +49,8 @@ Una esquiadora mira una vall, tanca la pàgina i l'endemà la torna a obrir a la
 2. **When** el premo i dono permís, **Then** surt un punt on soc, amb un cercle de la precisió, i el mapa hi va.
 3. **Given** permís denegat, cap senyal o massa espera, **Then** un missatge curt ho diu i el mapa no es mou.
 4. **Given** que el punt ha quedat fora de la pantalla, **When** el torno a prémer, **Then** es llegeix una posició nova.
-5. **Given** que el punt és a la vista, **When** el torno a prémer, **Then** el punt desapareix.
+5. **Given** que el mapa és on l'ha portat el botó, **When** el torno a prémer, **Then** el punt desapareix.
+6. **Given** que he arrossegat el mapa, **Then** el botó torna a la forma buida encara que el punt es vegi. **When** el premo, **Then** es llegeix una posició nova i el mapa hi torna.
 
 ### User Story 4 - Ensenyar un punt a algú (Priority: P2)
 
@@ -129,3 +130,5 @@ Un esquiador toca una pala, copia l'enllaç o les coordenades i les envia al com
 18. Desplaçar el mapa no treu el punt: l'adreça el porta mentre la targeta no es tanca, encara que quedi fora de la pantalla.
 19. El pressupost de JS puja de 420 a 450 KB gzip. Això ho ha decidit l'Alex; la resta d'aquesta llista no.
 20. Amb una línia GPX acabada d'obrir, el punt no va a l'adreça ni a «Copy link» fins que mous el mapa: l'enllaç obriria en un altre lloc i diria un punt de la línia. La targeta i les coordenades funcionen igual.
+21. El botó «on soc» diu si el mapa és on ets, no si hi ha el punt. Acostar-se o girar no compta com a marxar-ne mentre el punt es veu. L'Alex ho va demanar el 2026-12-26.
+22. L'escala del mapa va a baix a la dreta, amb la «i» dels crèdits, i creix amb cada pas del zoom. Mesura el terreny al mig de la pantalla.

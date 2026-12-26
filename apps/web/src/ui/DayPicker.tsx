@@ -91,7 +91,7 @@ export function DayPicker({ value, today, onChange }: Props) {
         ref={button}
         type="button"
         className="day-picker__button"
-        aria-label={`Day: ${longDayText(value)}`}
+        aria-label={`Day: ${dayText(value)}`}
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={toggle}
