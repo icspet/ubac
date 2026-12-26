@@ -2,7 +2,7 @@
 
 **Feature Branch**: `162-descent-video`
 **Created**: 2026-12-26
-**Status**: Esborrany. Les propostes de «Decisions» esperen l'Alex.
+**Status**: Esborrany. L'Alex ha acceptat la primera decisió; la 2 i la 3 esperen resposta.
 **Input**: Targeta #162
 
 ## Context
@@ -70,6 +70,6 @@ Música, text lliure, format horitzontal, triar la durada, fotos pròpies, veloc
 
 Propostes per a l'Alex:
 
-1. La càmera mira amunt, cap a la pala que s'ha baixat, i es veu la muntanya sencera.
+1. La càmera mira amunt, cap a la pala que s'ha baixat, i es veu la muntanya sencera. Acceptada el 2026-12-26.
 2. El vídeo es fa sobre la foto aèria, encara que el mapa tingui una altra vista.
 3. No hi surt el nom de la línia: pot dir on o quan s'ha anat.
