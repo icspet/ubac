@@ -1,10 +1,12 @@
 /**
- * The contour lines of a map tile, from the elevation the app reads. The tile takes one sample
- * beyond each side from its neighbours, so both sides of a border trace the same ground and their
- * lines meet (spec 011).
+ * The contour lines of a map tile, from the elevation the app reads (spec 011).
  *
- * The elevation is read one zoom lower than the tile: a quarter of an elevation tile, one sample a
- * pixel. It is about what the relief has already loaded, and at z14 it is the readout's zoom.
+ * The elevation is that of the tile's own zoom, up to the readout's: about what the relief loads. So
+ * a line keeps its shape as the map zooms in: from z13 on it is the same ground, and at z12 it is
+ * drawn with a sample a pixel. Read coarser, the lines jumped at each zoom.
+ *
+ * A tile takes one sample beyond each side from its neighbours, so both sides of a border trace the
+ * same ground and their lines meet.
  */
 import type { TileId } from '../slope/core'
 import { READOUT_ZOOM } from '../slope/zooms'
@@ -14,36 +16,41 @@ import { EXTENT, encodeContours, type Line } from './mvt'
 /** Deepest tile zoom of the source; the map stretches it past that. */
 export const CONTOUR_MAX_ZOOM = READOUT_ZOOM + 1
 export const DEM_SIZE = 512
-/** Samples across a tile. */
-const CELLS = DEM_SIZE / 2
-/** With one more on each side. */
-const GRID = CELLS + 2
 /** In samples. */
 const SIMPLIFY = 0.25
 
-/**
- * The points of the cells that lie across a border. Both sides keep them all, so their lines cross
- * the border at the same place.
- */
-const atBorder = ([x, y]: Point) => x <= 1 || y <= 1 || x >= CELLS || y >= CELLS
+/** The zoom of the elevation a tile is traced from. */
+const demZoom = (z: number) => Math.min(z, READOUT_ZOOM)
+/** Samples across a tile. */
+const cellsOf = (z: number) => DEM_SIZE / 2 ** (z - demZoom(z))
 
-/** The elevation tiles a map tile is traced from. */
-export function demTilesFor({ z, x, y }: TileId): TileId[] {
-  const across = 2 ** (z - 1)
-  const span = (tile: number) => {
-    const first = Math.floor((tile * CELLS - 1) / DEM_SIZE)
-    return [first, first + 1]
-  }
-  return span(y)
-    .filter((row) => row >= 0 && row < across)
-    .flatMap((row) =>
-      span(x).map((column) => ({ z: z - 1, x: (column + across) % across, y: row })),
-    )
+/** The elevation tile that a map tile is, or is a part of. */
+export function ownDemTile({ z, x, y }: TileId): TileId {
+  const deeper = z - demZoom(z)
+  return { z: z - deeper, x: x >> deeper, y: y >> deeper }
+}
+
+/**
+ * The elevation tiles a map tile is traced from: its own and those at the sides it touches. Not the
+ * ones at the corners, for the one sample each would give (see `contourTile`).
+ */
+export function demTilesFor(tile: TileId): TileId[] {
+  const own = ownDemTile(tile)
+  const across = 2 ** own.z
+  const cells = cellsOf(tile.z)
+  const span = (at: number) => [
+    ...new Set([at * cells - 1, (at + 1) * cells].map((sample) => Math.floor(sample / DEM_SIZE))),
+  ]
+  const beside = [
+    ...span(tile.x).map((x) => ({ ...own, x: (x + across) % across })),
+    ...span(tile.y).map((y) => ({ ...own, y })),
+  ].filter(({ x, y }) => (x !== own.x || y !== own.y) && y >= 0 && y < across)
+  return [own, ...beside]
 }
 
 /**
  * The vector tile of a map tile. `elevationAt` reads a pixel of the world at the zoom of
- * `demTilesFor`, in metres, NaN where there is none. `coarse`: the elevation of the tile was
+ * `ownDemTile`, in metres, NaN where there is none. `coarse`: the elevation of the tile was
  * upsampled from a coarser one.
  */
 export function contourTile(
@@ -53,16 +60,36 @@ export function contourTile(
 ): Uint8Array {
   const levels = contourInterval(z, coarse)
   if (!levels) return new Uint8Array(0)
-  const grid = new Float32Array(GRID * GRID)
-  for (let j = 0; j < GRID; j++) {
-    for (let i = 0; i < GRID; i++) {
-      const metres = elevationAt(x * CELLS + i - 1, y * CELLS + j - 1)
+  const cells = cellsOf(z)
+  const size = cells + 2
+  const grid = new Float32Array(size * size)
+  for (let j = 0; j < size; j++) {
+    for (let i = 0; i < size; i++) {
+      const metres = elevationAt(x * cells + i - 1, y * cells + j - 1)
       // Exactly 0 m, or far below any ground, is how a source fills what it does not have.
-      grid[j * GRID + i] = metres === 0 || metres < -1000 ? Number.NaN : metres
+      grid[j * size + i] = metres === 0 || metres < -1000 ? Number.NaN : metres
     }
   }
-  const unit = EXTENT / CELLS
-  const lines: Line[] = traceContours(grid, GRID, levels.interval).flatMap(({ level, points }) => {
+  // A corner is of a tile that is not read: the plane of the three samples beside it.
+  const sample = (i: number, j: number) => grid[j * size + i] as number
+  const last = size - 1
+  for (const [i, inX] of [
+    [0, 1],
+    [last, last - 1],
+  ] as const) {
+    for (const [j, inY] of [
+      [0, 1],
+      [last, last - 1],
+    ] as const) {
+      if (Number.isNaN(sample(i, j))) {
+        grid[j * size + i] = sample(inX, j) + sample(i, inY) - sample(inX, inY)
+      }
+    }
+  }
+  const unit = EXTENT / cells
+  /** The points across a border are kept by both sides, so their lines cross it at the same place. */
+  const atBorder = ([px, py]: Point) => px <= 1 || py <= 1 || px >= cells || py >= cells
+  const lines: Line[] = traceContours(grid, size, levels.interval).flatMap(({ level, points }) => {
     const rounded = simplify(points, SIMPLIFY, atBorder)
       // Sample 0 is half a sample before the tile.
       .map(([px, py]): [number, number] => [
