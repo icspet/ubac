@@ -2,7 +2,15 @@ import { formatReadingElevation, formatSlope } from '@ubac/map-engine'
 import type { LineProfile, ProfileColumn } from '@ubac/map-engine/profile'
 import { slopeClass } from '@ubac/map-engine/slope-class'
 import { type Map as MapLibreMap, Marker } from 'maplibre-gl'
-import { type KeyboardEvent, memo, type PointerEvent, useEffect, useMemo, useRef } from 'react'
+import {
+  type KeyboardEvent,
+  memo,
+  type PointerEvent,
+  type RefObject,
+  useEffect,
+  useMemo,
+  useRef,
+} from 'react'
 import { formatDistance, formatKm } from './format'
 
 /** Chart units; the drawing is stretched to the panel's width. */
@@ -127,13 +135,15 @@ interface Props {
   map: MapLibreMap | null
   /** The profile is of the line before: its place on the map may be off the line shown. */
   stale: boolean
+  /** Set to what reads a column, for a button outside the chart. */
+  go: RefObject<((column: number) => void) | null>
 }
 
 /**
  * Elevation and slope along a line, followed by pointer, finger or arrow keys with a mark
  * on the map. Moving writes to the page directly: no React render (constitution V).
  */
-export const LineCharts = memo(function LineCharts({ profile, map, stale }: Props) {
+export const LineCharts = memo(function LineCharts({ profile, map, stale, go }: Props) {
   const root = useRef<HTMLDivElement>(null)
   const cursor = useRef<HTMLDivElement>(null)
   const readout = useRef<HTMLParagraphElement>(null)
@@ -202,6 +212,10 @@ export const LineCharts = memo(function LineCharts({ profile, map, stale }: Prop
     dataset.lng = String(column.lng)
     dataset.lat = String(column.lat)
   }
+
+  useEffect(() => {
+    go.current = show
+  })
 
   const follow = (event: PointerEvent<HTMLDivElement>) => {
     const box = event.currentTarget.getBoundingClientRect()

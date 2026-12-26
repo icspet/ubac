@@ -10,13 +10,16 @@ import {
   READOUT_ZOOM,
 } from '../slope/point'
 
-type Reading = Pick<PointReading, 'elevation' | 'slope'> & { aspect?: number | null }
+type Reading = Pick<PointReading, 'elevation'> & GroundReading
 
 import { between, hasElevation, lineLength, metresBetween } from './line'
 import { type Climb, climb, interpolateElevations } from './summary'
+import { type GroundReading, type LineTerrain, terrainAlong } from './terrain'
 import type { TrackLines, TrackPosition } from './track-layer'
 import { trimLines } from './trim'
 import { groundElevation } from './uphill'
+
+export { type LineTerrain, steepestColumn } from './terrain'
 
 /** Under the 7 m of a DEM pixel at these latitudes, so a line does not step over one. */
 export const SAMPLE_STEP = 5
@@ -106,6 +109,7 @@ export interface LineProfile {
   elevationSource: ElevationSource
   /** Metres between the points read. */
   step: number
+  terrain: LineTerrain
   columns: ProfileColumn[]
   missingTerrain: boolean
   missingElevation: boolean
@@ -271,6 +275,7 @@ export async function buildProfile(
     summary: { distance: length, ...climb(runs) },
     elevationSource,
     step,
+    terrain: terrainAlong(samples, readings),
     columns: columns(
       samples,
       readings,

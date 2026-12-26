@@ -99,6 +99,43 @@ test.describe('line profile', () => {
     await expect(panel(page)).not.toContainText(/safe|easy|recommended|max(imum)? slope/i)
   })
 
+  test('sums up the terrain under the line, and shows where it is steepest', async ({ page }) => {
+    await mockSlopedDem(page)
+    // Down the bands of 20, 33, 38, 43 and 48 degrees, all of it with data.
+    await open(page, gpx({ rows: [20, 180, 280, 380, 390] }))
+    const terrain = panel(page).getByRole('region', { name: 'Terrain under the line' })
+    await expect(terrain).toContainText('Terrain dataWhole line')
+    await expect(terrain).not.toContainText('≥')
+    const [over30, over35] = [await metres(page, '30° or more'), await metres(page, '35° or more')]
+    // 240 rows and 140 rows of about 7 m.
+    expect(over30).toBeGreaterThan(1600)
+    expect(over30).toBeLessThan(1800)
+    expect(over35).toBeGreaterThan(920)
+    expect(over35).toBeLessThan(1080)
+    await expect(terrain).toContainText('Mostly facesS, 100%')
+    const steepest = terrain.getByRole('button', { name: /^Steepest: 4[78]\.\d° at \d\.\d\d km$/ })
+    await steepest.click()
+    await expect(mark(page)).toBeVisible()
+    const [, degrees, place] = /: (.*)° at (.*)/.exec(await steepest.innerText()) ?? []
+    await expect(panel(page).locator('.profile__readout')).toContainText(`${place}`)
+    await expect(panel(page).locator('.profile__readout')).toContainText(`Terrain ${degrees}°`)
+
+    // It is that of the line as trimmed.
+    await panel(page).getByRole('slider', { name: 'Trim end' }).fill('500')
+    await expect.poll(() => metres(page, '35° or more')).toBeLessThan(over35 - 450)
+  })
+
+  test('says that the terrain it sums up could be steeper where it has no data', async ({
+    page,
+  }) => {
+    await mockSlopedDem(page)
+    await open(page)
+    const terrain = panel(page).getByRole('region', { name: 'Terrain under the line' })
+    await expect(terrain.locator('dd').first()).toHaveText(/^≥ \d/)
+    await expect(terrain).toContainText(/Terrain data\d\d% of line/)
+    await expect(terrain.getByRole('button')).toHaveText(/^Steepest: ≥ 4\d\.\d°/)
+  })
+
   test('takes the elevation from the file when it has one', async ({ page }) => {
     await mockSlopedDem(page)
     await open(page, gpx({ elevations: true }))
