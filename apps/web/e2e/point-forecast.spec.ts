@@ -5,7 +5,7 @@ import { mockBulletin } from './bulletin-mock'
 import { forecastResponse, type Hours, mockForecast } from './forecast-mock'
 import { pickView } from './map-views'
 import { mockDem, mockMapterhorn } from './mapterhorn-mock'
-import { expect, type Locator, type Page, test } from './test'
+import { expect, grown, type Locator, type Page, test } from './test'
 
 test.use({ map: 'light' })
 
@@ -182,6 +182,7 @@ test('shows the forecast without waiting for the run times', async ({ page }) =>
   await expect(value(page)).toHaveText('1–4 cm')
   await details(page).click()
   await expect(panel(page)).toContainText(/ICON-EU, asked/)
+  await grown(panel(page))
   const before = await box(panel(page))
   await expect.poll(() => held.length).toBe(2)
   for (const route of held) {
@@ -423,6 +424,7 @@ for (const size of [
     await page.screenshot({ path: test.info().outputPath(`line-${size.width}.png`) })
 
     await details(page).click()
+    await grown(panel(page))
     const p = await box(panel(page))
     await page.screenshot({ path: test.info().outputPath(`detail-${size.width}.png`) })
     expect(p.x).toBeGreaterThanOrEqual(0)
@@ -431,7 +433,8 @@ for (const size of [
     expect(p.y + p.height).toBeLessThanOrEqual(size.height)
     // The "i" that closes it is still there to press.
     await uncovered(details(page))
-    await details(page).click()
+    // By keyboard: a click of the mouse that opened it leaves it open.
+    await details(page).press('Enter')
     await expect(panel(page)).toBeHidden()
 
     // The longest label, of one model alone, stays inside its row and clear of the "i".

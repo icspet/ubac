@@ -1,4 +1,4 @@
-import { test as base } from '@playwright/test'
+import { test as base, type Locator } from '@playwright/test'
 import { mockBulletinFiles } from './bulletin-mock'
 import { mockForecast } from './forecast-mock'
 
@@ -32,3 +32,7 @@ export const test = base.extend<{ map: MapKind }>({
     await use(page)
   },
 })
+
+/** Once what opens has finished growing in: until then it measures less than it is. */
+export const grown = (locator: Locator) =>
+  locator.evaluate((element) => Promise.all(element.getAnimations().map((a) => a.finished)))
