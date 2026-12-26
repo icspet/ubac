@@ -48,7 +48,7 @@ export function showBulletinLayers(map: BulletinMap, state: BulletinLayerState, 
       layout?: Record<string, unknown>
       paint?: Record<string, unknown>
     }
-    map.setFilter(layer.id, filter as never, UNCHECKED)
+    if (filter) map.setFilter(layer.id, filter as never, UNCHECKED)
     map.setLayoutProperty(layer.id, 'visibility', layout?.visibility ?? 'visible')
     if (layout?.['text-field']) {
       map.setLayoutProperty(layer.id, 'text-field', layout['text-field'], UNCHECKED)

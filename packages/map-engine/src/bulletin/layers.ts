@@ -8,6 +8,8 @@ import { NAME_FONT, NAME_FONT_BOLD } from '../labels/fonts'
 import type { DangerLevel } from './read'
 
 export const BULLETIN_SOURCE = 'ubac-bulletin'
+/** The ground between two regions that neither covers (`scripts/bulletin_gaps.py`). */
+export const BULLETIN_GAPS_SOURCE = 'ubac-bulletin-gaps'
 export const REGIONS_URL = 'https://static.avalanche.report/eaws-regions.pmtiles'
 
 /** Ids start with `ubac-`, so that an open line stays above them (`trackBeforeId`).
@@ -113,6 +115,14 @@ export function bulletinLayers({ day, levels, loading }: BulletinLayerState): La
       type: 'fill',
       ...source,
       filter: shown(['!', among(rated)]),
+      layout: hidden,
+      paint: { 'fill-pattern': HATCH_IMAGE },
+    },
+    {
+      // No tap finds it: there is no region to open.
+      id: 'ubac-bulletin-gap',
+      type: 'fill',
+      source: BULLETIN_GAPS_SOURCE,
       layout: hidden,
       paint: { 'fill-pattern': HATCH_IMAGE },
     },

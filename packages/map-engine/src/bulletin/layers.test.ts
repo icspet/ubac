@@ -5,7 +5,7 @@ import { perill } from '@ubac/design-tokens'
 import { describe, expect, it } from 'vitest'
 import { trackBeforeId } from '../track/track-layer'
 import { bulletinDay, nextDay, summaryUrl } from './day'
-import { BULLETIN_SOURCE, bulletinLayers } from './layers'
+import { BULLETIN_GAPS_SOURCE, BULLETIN_SOURCE, bulletinLayers } from './layers'
 import type { DangerLevel } from './read'
 import { hasReadableFile, serviceOf } from './services'
 
@@ -40,7 +40,10 @@ describe('bulletin layers', () => {
       const errors = validateStyleMin({
         version: 8,
         glyphs: '/{fontstack}/{range}.pbf',
-        sources: { [BULLETIN_SOURCE]: { type: 'vector', url: 'pmtiles://x' } },
+        sources: {
+          [BULLETIN_SOURCE]: { type: 'vector', url: 'pmtiles://x' },
+          [BULLETIN_GAPS_SOURCE]: { type: 'geojson', data: '/gaps.geojson' },
+        },
         layers: bulletinLayers({ day: DAY, levels: map, loading: false }),
       })
       expect(errors).toEqual([])
@@ -66,6 +69,16 @@ describe('bulletin layers', () => {
     ])
     const paint = JSON.stringify(shown.map((l) => l.paint))
     for (const colour of Object.values(perill)) expect(paint).not.toContain(colour)
+  })
+
+  it('hatches the ground between two regions as one with no bulletin, whatever theirs say', () => {
+    const find = (id: string, state?: Parameters<typeof layers>[0]) =>
+      layers(state).find((l) => l.id === id)
+    const gap = find('ubac-bulletin-gap')
+    expect(gap).toMatchObject({ source: BULLETIN_GAPS_SOURCE, layout: { visibility: 'visible' } })
+    expect(gap?.paint).toEqual(find('ubac-bulletin-none')?.paint)
+    const loading = { day: DAY, levels, loading: true }
+    expect(find('ubac-bulletin-gap', loading)?.layout?.visibility).toBe('none')
   })
 
   it('marks nothing while the ratings load', () => {
