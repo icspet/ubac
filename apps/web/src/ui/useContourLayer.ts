@@ -23,7 +23,7 @@ export function useContourLayer(map: MapLibreMap | null, on: boolean, painted: b
         const options = {
           readDem: reliefImage,
           painted: latest.current,
-          onFailed: () => setFailed(true),
+          onMissing: setFailed,
         }
         layer.current = createContourLayer(map, options)
       })

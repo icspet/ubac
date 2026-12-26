@@ -54,3 +54,25 @@ test('the other way answers at once, and pressing the map stops it', async ({ pa
   await still(page)
   expect(Math.abs((await zoom(page)) - pressed)).toBeLessThan(0.1)
 })
+
+test('gives way at once to another move of the map', async ({ page }) => {
+  await open(page)
+  await page.evaluate(() => window.__ubacMap?.jumpTo({ bearing: 90 }))
+  await page.evaluate(async () => {
+    const map = window.__ubacMap
+    const canvas = map?.getCanvasContainer()
+    const wheel = new WheelEvent('wheel', {
+      deltaY: -100,
+      clientX: 700,
+      clientY: 500,
+      cancelable: true,
+    })
+    Object.defineProperty(wheel, 'wheelDeltaY', { value: 120 })
+    for (let i = 0; i < 4; i++) canvas?.dispatchEvent(wheel)
+    // A tenth of a second later most of the turn is still to be given.
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    map?.easeTo({ bearing: 0, duration: 400 })
+  })
+  await still(page)
+  expect(await page.evaluate(() => window.__ubacMap?.getBearing())).toBeCloseTo(0, 3)
+})

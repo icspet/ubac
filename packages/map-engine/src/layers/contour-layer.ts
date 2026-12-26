@@ -18,6 +18,7 @@ import { CONTOUR_SOURCE_LAYER } from '../contours/mvt'
 import { CONTOUR_MAX_ZOOM, demTilesFor, ownDemTile } from '../contours/tile'
 import { ELEVATION_FONT } from '../labels/fonts'
 import { PEAK_ELEVATION_SIZE } from '../labels/peak-label'
+import { type RevealMap, watchFailedTiles } from '../reveal/reveal'
 import type { TileId } from '../slope/core'
 import { workerJobs } from '../worker-jobs'
 import { firstAboveSlope, firstName, SLOPE_LAYER } from './slope-layer'
@@ -66,8 +67,8 @@ export interface ContourLayerOptions {
   painted: boolean
   /** The relief's own tile, so the lines lie on the ground the map draws. Null: there is none. */
   readDem: (tile: TileId, signal: AbortSignal) => Promise<ReliefImage | null>
-  /** A tile has no lines because its elevation could not be read, not because it has none. */
-  onFailed?: () => void
+  /** Whether a tile in view has no lines because its elevation could not be read. */
+  onMissing?: (missing: boolean) => void
 }
 
 export function createContourLayer(map: MapLibreMap, options: ContourLayerOptions) {
@@ -106,12 +107,19 @@ export function createContourLayer(map: MapLibreMap, options: ContourLayerOption
     )
     return { data }
   }
-  addProtocol(CONTOUR_SOURCE, (params, abort) =>
-    load(params, abort).catch((error) => {
-      if (!abort.signal.aborted) options.onFailed?.()
-      throw error
-    }),
-  )
+  addProtocol(CONTOUR_SOURCE, load)
+
+  const failedTiles = watchFailedTiles(map as unknown as RevealMap)
+  let missing = false
+  // A tile that is read later, or leaves the view, is no longer in the list.
+  const tell = () => {
+    const now = failedTiles(CONTOUR_SOURCE).length > 0
+    if (now === missing) return
+    missing = now
+    options.onMissing?.(now)
+  }
+  map.on('error', tell)
+  map.on('idle', tell)
 
   const add = () => {
     map.addSource(CONTOUR_SOURCE, {
@@ -184,6 +192,8 @@ export function createContourLayer(map: MapLibreMap, options: ContourLayerOption
     },
     destroy() {
       map.off('style.load', add)
+      map.off('error', tell)
+      map.off('idle', tell)
       // A map that has been removed has no style left to take them from.
       if (map.style) {
         for (const id of [CONTOUR_LABEL_LAYER, CONTOUR_LINE_LAYER]) {

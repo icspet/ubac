@@ -1,9 +1,6 @@
-import { isNotch, WHEEL_SHARE, wheelStep } from '@ubac/map-engine'
+import { NOTCH_PIXELS, notchesOf, type WheelTurn, wheelStep } from '@ubac/map-engine'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { motionQuery } from '../media'
-
-/** Pixels of a line, where a browser counts the wheel in lines. As MapLibre does. */
-const LINE = 40
 
 /**
  * Gives the notches of a mouse wheel to the map as one continuous scroll (`wheelStep`). The map
@@ -41,33 +38,43 @@ export function smoothWheel(map: MapLibreMap): () => void {
   }
   const onWheel = (event: WheelEvent) => {
     if (ours.has(event)) return
-    const { wheelDeltaY } = event as WheelEvent & { wheelDeltaY?: number }
-    if (!isNotch(wheelDeltaY, event.ctrlKey) || motionQuery().matches) return
+    const notches = notchesOf(event as WheelTurn)
+    if (notches === 0 || motionQuery().matches) return
     event.preventDefault()
     event.stopPropagation()
     at = event
-    const pixels = event.deltaY * (event.deltaMode === WheelEvent.DOM_DELTA_LINE ? LINE : 1)
+    // Shift is for precision, as in MapLibre.
+    const pixels = (notches * NOTCH_PIXELS) / (event.shiftKey ? 4 : 1)
     // Turned the other way: what was left is dropped, so it answers at once.
     if (pixels * rest < 0) rest = 0
-    // Shift is for precision, as in MapLibre.
-    rest += (pixels * WHEEL_SHARE) / (event.shiftKey ? 4 : 1)
+    rest += pixels
     if (frame) return
     // MapLibre takes a scroll that begins this small for a trackpad's, and adds no easing of its own.
     give(Math.sign(pixels) * 0.01)
     last = performance.now()
     frame = requestAnimationFrame(step)
   }
-  // Pressing the map stops it, as it stops a flight.
+  // What is left would cancel any other move: a press or a key anywhere, or a flight, ends it.
   const stop = () => {
     cancelAnimationFrame(frame)
     frame = 0
     rest = 0
   }
   container.addEventListener('wheel', onWheel, { capture: true, passive: false })
-  container.addEventListener('pointerdown', stop)
+  const onMoveStart = (event: { originalEvent?: unknown }) => {
+    if (event.originalEvent) return
+    stop()
+    // The map eases in what it was given last, over the move that starts.
+    if (map.scrollZoom.isActive()) map.scrollZoom.reset()
+  }
+  map.on('movestart', onMoveStart)
+  window.addEventListener('pointerdown', stop, true)
+  window.addEventListener('keydown', stop, true)
   return () => {
     stop()
+    map.off('movestart', onMoveStart)
     container.removeEventListener('wheel', onWheel, { capture: true })
-    container.removeEventListener('pointerdown', stop)
+    window.removeEventListener('pointerdown', stop, true)
+    window.removeEventListener('keydown', stop, true)
   }
 }

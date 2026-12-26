@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isNotch, WHEEL_FADE_MS, wheelStep } from './wheel'
+import { notchesOf, WHEEL_FADE_MS, wheelStep } from './wheel'
 
 describe('wheelStep', () => {
   it('gives the whole of a notch, less each frame, and ends', () => {
@@ -20,19 +20,32 @@ describe('wheelStep', () => {
   })
 
   it('goes as far in a time whatever the frame rate', () => {
-    let rest = 100
-    for (let i = 0; i < 12; i++) rest = wheelStep(rest, WHEEL_FADE_MS / 12).rest
-    expect(rest).toBeCloseTo(wheelStep(100, WHEEL_FADE_MS).rest)
+    const after = (frames: number) => {
+      let rest = 100
+      for (let i = 0; i < frames; i++) rest = wheelStep(rest, WHEEL_FADE_MS / frames).rest
+      return rest
+    }
+    expect(after(12)).toBeCloseTo(after(4))
+  })
+
+  it('gives no big scroll after a frame that took long', () => {
+    expect(wheelStep(100, 600)).toEqual(wheelStep(100, 40))
   })
 })
 
-describe('isNotch', () => {
-  it('tells a wheel with notches from a trackpad and from a pinch', () => {
-    expect(isNotch(-120, false)).toBe(true)
-    expect(isNotch(240, false)).toBe(true)
-    expect(isNotch(-9, false)).toBe(false)
-    expect(isNotch(0, false)).toBe(false)
-    expect(isNotch(undefined, false)).toBe(false)
-    expect(isNotch(120, true)).toBe(false)
+describe('notchesOf', () => {
+  const turn = { deltaY: 100, deltaMode: 0, ctrlKey: false }
+
+  it('counts the notches of a wheel, whatever the pixels of each', () => {
+    expect(notchesOf({ ...turn, wheelDeltaY: -120 })).toBe(1)
+    expect(notchesOf({ ...turn, deltaY: -80, wheelDeltaY: 120 })).toBe(-1)
+    expect(notchesOf({ ...turn, deltaY: 6, deltaMode: 1, wheelDeltaY: -240 })).toBe(2)
+  })
+
+  it('leaves a trackpad and a pinch alone', () => {
+    expect(notchesOf({ ...turn, deltaY: 3, wheelDeltaY: -9 })).toBe(0)
+    expect(notchesOf({ ...turn, deltaY: 40, wheelDeltaY: -120 })).toBe(0)
+    expect(notchesOf({ ...turn, wheelDeltaY: -120, ctrlKey: true })).toBe(0)
+    expect(notchesOf(turn)).toBe(0)
   })
 })

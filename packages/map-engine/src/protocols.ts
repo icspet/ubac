@@ -139,12 +139,13 @@ export function registerProtocols(options: ProtocolOptions = {}): void {
 /**
  * The Terrarium image `ubac-relief://` gives the map for a tile, through the same reads and the
  * same resampling, or null where there is no elevation. `coarse` when it was upsampled. For the
- * contour lines.
+ * contour lines. Rejects when only a coarser one could be read in place of one that exists.
  */
 export async function reliefImage(tile: TileId, signal: AbortSignal) {
   if (!loaders) throw new Error('registerProtocols has not run')
   const url = `ubac-relief://${tile.z}/${tile.x}/${tile.y}`
-  const { data, coarse = false } = await loaders.elevation(url, signal)
+  const { data, coarse = false, keep } = await loaders.elevation(url, signal)
+  if (coarse && keep === false) throw new Error(`Only a coarser elevation could be read for ${url}`)
   return data && { data: data.buffer as ArrayBuffer, coarse }
 }
 
