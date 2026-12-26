@@ -121,4 +121,4 @@ Mesurat al navegador amb el DEM de Mapterhorn, a la tessel·la z13 sencera de ca
 - **SC-002**: ho comproven un test unitari a z13, z14 i z15, amb les cantonades de la tessel·la, i un e2e amb punts a tocar de cada llindar.
 - **SC-004**: a z13 el valor és exactament el d'avui (test unitari).
 - **SC-005**: pintar una tessel·la costa entre 21 i 34 ms en un ordinador, i es fa en un worker.
-- **Pendent**: mesurar-ho en un mòbil de veritat, i que l'Alex triï els colors amb les captures (T010).
+- **Pendent**: mesurar-ho en un mòbil de veritat. L'Alex va aprovar els colors el 2026-12-26 (T010).

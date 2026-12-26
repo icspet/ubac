@@ -2,7 +2,7 @@
 
 **Feature Branch**: una per targeta (#139 i #170)
 **Created**: 2026-12-22
-**Status**: Aprovada per l'Alex el 2026-12-22 en els punts de «Decisions de l'Alex»; una pregunta oberta al final, que no bloqueja l'inici
+**Status**: Aprovada per l'Alex el 2026-12-22 en els punts de «Decisions de l'Alex». La pregunta del final, resposta el 2026-12-26
 **Input**: Targetes #139 i #170. Petició de l'Alex: «a molt zoom es veu borros. el nivell de detall ha de ser brutal! igual amb el relleu del mapa!!!»
 
 ## Context
@@ -20,7 +20,7 @@ La comparació es va fer a l'Aneto, l'Aiguille du Midi i el Bec des Rosses, a zo
 
 1. **Relleu a z15.** z16 es descarta: a l'Aneto mostra ratlles falses del vol làser.
 2. **Vores netes.** Accepta que una part del que avui es pinta de 45° o més baixi un color a tocar d'una vora: el 6,6 % a l'Aneto, el 4,9 % a la Midi i el 7,7 % al Bec des Rosses, a menys d'un píxel de z13. Hi ha punts que pugen, i la superfície total de 45° o més canvia 0,3 punts o menys.
-3. **Colors graduals dins de cada tram**, amb un salt clar a 30, 35, 40 i 45°. L'Alex va dir «potser»: ho confirma amb una captura de l'app abans de fusionar #170.
+3. **Colors graduals dins de cada tram**, amb un salt clar a 30, 35, 40 i 45°. De 45° en amunt, el violeta és pla. L'Alex va dir «potser» i ho va aprovar el 2026-12-26, amb una captura de l'app abans i després.
 4. **Colors opacs** (#154, tancada). Amb el pendent activat, el relleu fi es nota en la forma 3D i no en l'ombrejat.
 
 ## User Scenarios & Testing _(mandatory)_
@@ -113,6 +113,6 @@ Una esquiadora s'acosta a una pala i veu on passa de 35 a 40° amb una vora neta
 - Allotjar la còpia del relleu: va amb el desplegament (#66).
 - Corbes de nivell i imatge aèria.
 
-## Pregunta per a l'Alex
+## Pregunta resposta
 
-1. **Com es pinta de 45° en amunt?** El violeta fosc del prototip feia que el terreny més dret semblés el menys marcat. Proposta: violeta pla, com ara, i provar una variant que s'aclareixi cap amunt. Tries amb les captures, abans de fusionar #170.
+1. **Com es pinta de 45° en amunt?** El violeta fosc del prototip feia que el terreny més dret semblés el menys marcat. L'Alex va aprovar el violeta pla, com ara, el 2026-12-26 amb captures dels tres llocs a zoom 15. La variant que s'aclareix cap amunt no es va arribar a fer.
