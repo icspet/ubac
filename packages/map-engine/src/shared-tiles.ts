@@ -3,7 +3,7 @@ export interface TileResponse {
   data: Uint8Array | null
   cacheControl?: string | null
   expires?: string | null
-  /** False: the requests waiting get it, and the next one reads again. */
+  /** False: the requests waiting get it, and the next one reads again. With `coarse`, a read failed. */
   keep?: boolean
   /** Set by the relief loader: the tile was upsampled from a coarser one. */
   coarse?: boolean

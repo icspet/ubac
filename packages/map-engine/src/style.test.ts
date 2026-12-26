@@ -42,6 +42,11 @@ describe('baseStyle', () => {
     })
   })
 
+  it('lights the ground from the same side however the map is turned', () => {
+    const layer = baseStyle().layers.find((l) => l.id === 'hillshade')
+    expect(layer?.paint).toMatchObject({ 'hillshade-illumination-anchor': 'map' })
+  })
+
   it('shades the finer layer just as strongly, so the swap changes no brightness', () => {
     const { layers } = baseStyle({ sharpRelief: true })
     const paint = (id: string) => layers.find((l) => l.id === id)?.paint

@@ -710,7 +710,9 @@ test.describe('avalanche view', () => {
         // The tiles recorded for these tests end before the zoom of a line.
         await page.evaluate(() => window.__ubacMap?.jumpTo({ zoom: 8, pitch: 0, bearing: 0 }))
       }
-      const clear = async (panel: string) => {
+      // What sits on a card follows its height when the browser next draws, late on a busy machine.
+      const clear = (panel: string) => expect(() => apart(panel)).toPass()
+      const apart = async (panel: string) => {
         await frameDrawn(page)
         const controls = [
           panel,
