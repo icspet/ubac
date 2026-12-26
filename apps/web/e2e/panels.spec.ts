@@ -510,7 +510,11 @@ test.describe('no button changes place when clicked', () => {
       // A region flight left running makes every later click slow on a machine with no GPU.
       await page.evaluate(() => window.__ubacMap?.stop())
       if (after && after !== before) failures.push(`${name}: ${before} to ${after}`)
+      // Its dialog is downloaded on demand, and would open after the Escape meant to close it.
+      const dialog = page.locator('.video-dialog')
+      if (name === 'Make a video') await expect(dialog).toBeVisible()
       await page.keyboard.press('Escape')
+      await expect(dialog).toBeHidden()
       await restore()
     }
     return failures
