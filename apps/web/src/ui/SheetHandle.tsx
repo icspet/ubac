@@ -1,0 +1,175 @@
+import { useEffect, useRef, useState } from 'react'
+import { motionQuery, PHONE_UPRIGHT } from '../media'
+import { advance, atRest, type Spring } from './spring'
+
+/** A press moves this much before it is a drag, so that the buttons beside the handle still work. */
+const SLOP = 6
+/** How far ahead a flick is followed to choose where the panel stops, in seconds. */
+const AHEAD = 0.18
+
+interface Props {
+  /** What the panel is, for the button's name: "filter", "point". */
+  name: string
+  /** Pixels that stay of the part that gives way. */
+  keep?: number
+  /** Where the panel is at the bottom of the screen. */
+  media?: string
+  /** Dragged off the screen. */
+  onClose: () => void
+}
+
+/**
+ * Lets a panel at the bottom of a phone be dragged down to see the map. It goes in the head of the
+ * panel, which is what the finger drags. The panel has `data-sheet`, and the part of it that gives
+ * way `data-sheet-gives`: everything else, the safety notes among it, stays on screen. Past that,
+ * the whole panel goes down and closes.
+ */
+export function SheetHandle({ name, keep = 0, media = PHONE_UPRIGHT, onClose }: Props) {
+  const button = useRef<HTMLButtonElement>(null)
+  const [small, setSmall] = useState(false)
+  const toggle = useRef(() => {})
+  const close = useRef(onClose)
+  close.current = onClose
+
+  useEffect(() => {
+    const head = button.current?.parentElement
+    const panel = head?.closest<HTMLElement>('[data-sheet]')
+    const part = panel?.querySelector<HTMLElement>('[data-sheet-gives]')
+    if (!head || !panel || !part) return
+    const phone = window.matchMedia(media)
+    /** How far down it is, in pixels, and its speed. */
+    let at: Spring = { x: 0, v: 0, target: 0 }
+    /** The part whole, and the panel once the part has given way. */
+    let whole = 0
+    let rest = 0
+    let frame = 0
+
+    const given = () => Math.max(0, whole - keep)
+    const measure = () => {
+      const { height } = part.style
+      part.style.height = ''
+      whole = part.offsetHeight
+      rest = panel.offsetHeight - given()
+      part.style.height = height
+    }
+    const draw = () => {
+      const down = Math.max(0, at.x)
+      panel.toggleAttribute('data-sheet-moved', down > 0)
+      part.style.height = down > 0 ? `${Math.max(whole - down, Math.min(keep, whole))}px` : ''
+      const past = down - given()
+      panel.style.translate = past > 0 ? `0 ${past}px` : ''
+    }
+    const settle = (target: number) => {
+      cancelAnimationFrame(frame)
+      setSmall(target > 0)
+      at = { ...at, target }
+      const end = () => {
+        at = { x: target, v: 0, target }
+        draw()
+        if (target > given()) close.current()
+      }
+      if (motionQuery().matches) return end()
+      let last = performance.now()
+      const step = (now: number) => {
+        at = advance(at, (now - last) / 1000)
+        last = now
+        if (atRest(at)) return end()
+        draw()
+        frame = requestAnimationFrame(step)
+      }
+      frame = requestAnimationFrame(step)
+    }
+    toggle.current = () => {
+      if (at.target === 0) measure()
+      settle(at.target === 0 ? given() : 0)
+    }
+
+    let drag: { id: number; from: number; x: number; moving: boolean } | null = null
+    let trail: { y: number; t: number }[] = []
+    const down = (event: PointerEvent) => {
+      if (!phone.matches || drag || !event.isPrimary || event.button !== 0) return
+      drag = { id: event.pointerId, from: event.clientY, x: at.x, moving: false }
+      trail = [{ y: event.clientY, t: event.timeStamp }]
+    }
+    const move = (event: PointerEvent) => {
+      if (event.pointerId !== drag?.id) return
+      const by = event.clientY - drag.from
+      if (!drag.moving) {
+        if (Math.abs(by) < SLOP) return
+        // Caught on its way too: it goes on from where it is.
+        cancelAnimationFrame(frame)
+        if (at.x === 0) measure()
+        drag = { ...drag, from: event.clientY, x: at.x, moving: true }
+        head.setPointerCapture(event.pointerId)
+        return
+      }
+      at = { ...at, x: Math.max(0, drag.x + by), v: 0 }
+      trail = [
+        ...trail.filter(({ t }) => event.timeStamp - t < 80),
+        { y: event.clientY, t: event.timeStamp },
+      ]
+      draw()
+    }
+    const up = (event: PointerEvent) => {
+      if (event.pointerId !== drag?.id) return
+      const { moving } = drag
+      drag = null
+      if (!moving) return
+      const [first, last] = [trail[0], trail.at(-1)]
+      const time = first && last ? (last.t - first.t) / 1000 : 0
+      const still = !last || event.timeStamp - last.t > 80
+      const v = first && last && time > 0 && !still ? (last.y - first.y) / time : 0
+      at = { ...at, v }
+      const ahead = at.x + v * AHEAD
+      const stops = [0, given(), given() + rest]
+      settle(stops.reduce((a, b) => (Math.abs(b - ahead) < Math.abs(a - ahead) ? b : a)))
+      // The click that ends a drag is not a press of the button under the finger.
+      const swallow = (click: Event) => {
+        click.preventDefault()
+        click.stopPropagation()
+      }
+      head.addEventListener('click', swallow, { capture: true, once: true })
+      window.setTimeout(() => head.removeEventListener('click', swallow, { capture: true }))
+    }
+    const whenSmall = () => at.target > 0 && settle(0)
+    const reset = () => {
+      cancelAnimationFrame(frame)
+      at = { x: 0, v: 0, target: 0 }
+      drag = null
+      setSmall(false)
+      draw()
+    }
+
+    head.addEventListener('pointerdown', down)
+    head.addEventListener('pointermove', move)
+    head.addEventListener('pointerup', up)
+    head.addEventListener('pointercancel', up)
+    // Something in the part is used, or another of its tabs is asked for: it opens again.
+    part.addEventListener('focusin', whenSmall)
+    panel.addEventListener('change', whenSmall)
+    phone.addEventListener('change', reset)
+    return () => {
+      reset()
+      head.removeEventListener('pointerdown', down)
+      head.removeEventListener('pointermove', move)
+      head.removeEventListener('pointerup', up)
+      head.removeEventListener('pointercancel', up)
+      part.removeEventListener('focusin', whenSmall)
+      panel.removeEventListener('change', whenSmall)
+      phone.removeEventListener('change', reset)
+    }
+  }, [keep, media])
+
+  return (
+    <button
+      ref={button}
+      type="button"
+      className="sheet-handle"
+      aria-label={
+        small ? `Show the whole ${name} panel` : `Shrink the ${name} panel to see the map`
+      }
+      aria-expanded={!small}
+      onClick={() => toggle.current()}
+    />
+  )
+}

@@ -1,0 +1,71 @@
+/* The grabber of a panel at the bottom of a phone held upright (SheetHandle.tsx). */
+.sheet-handle {
+  display: none;
+}
+
+@media (--phone-upright) {
+  [data-sheet] > :has(> .sheet-handle) {
+    position: relative;
+    /* The finger drags the head; the page does not scroll with it. */
+    touch-action: none;
+  }
+
+  .sheet-handle {
+    position: absolute;
+    z-index: 1;
+    top: -4px;
+    left: 50%;
+    display: block;
+    width: 72px;
+    height: 20px;
+    margin-left: -36px;
+    padding: 0;
+    cursor: grab;
+  }
+
+  .sheet-handle::before {
+    content: "";
+    position: absolute;
+    top: 6px;
+    left: 18px;
+    width: 36px;
+    height: 4px;
+    border-radius: var(--ubac-radius-full);
+    background: var(--ubac-grafit-500);
+  }
+
+  /* Up over the map, where there is nothing else to press. */
+  .sheet-handle::after {
+    content: "";
+    position: absolute;
+    inset: -28px 0 0;
+  }
+
+  /* On a taller phone the card of a point is beside it, not at the bottom. */
+  .readout__card .sheet-handle {
+    display: none;
+  }
+
+  .sheet-handle:focus-visible {
+    border-radius: var(--ubac-radius-chip);
+    outline: var(--ubac-focus-ring);
+    outline-offset: -2px;
+  }
+
+  [data-sheet][data-sheet-moved] {
+    height: auto;
+    min-height: 0;
+  }
+
+  [data-sheet][data-sheet-moved] [data-sheet-gives] {
+    flex: none;
+    min-height: 0;
+    overflow-y: hidden;
+  }
+}
+
+@media (--phone-upright) and (--docked) {
+  .readout__card .sheet-handle {
+    display: block;
+  }
+}
