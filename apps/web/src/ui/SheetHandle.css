@@ -71,4 +71,10 @@
     top: -12px;
     display: block;
   }
+
+  /* The point can be just above its card: nothing over the map takes the press meant for it. The
+     whole head can be dragged all the same. */
+  .readout__card .sheet-handle::after {
+    content: none;
+  }
 }
