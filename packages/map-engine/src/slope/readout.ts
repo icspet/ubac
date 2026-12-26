@@ -1,8 +1,11 @@
-import { formatSlope, type PointReading } from './point'
+import { formatSlope, type PointAnswer, type PointReading } from './point'
 
 /** A shift smaller than this is terrain rounding, not a different place. */
 const MOVED_METRES = 5
 const METRES_PER_DEGREE = 111_320
+
+export const TERRAIN_FAILED = 'The terrain here could not be read'
+export const TERRAIN_PARTLY_FAILED = 'Part of the terrain here could not be read'
 
 interface LngLat {
   lng: number
@@ -23,8 +26,11 @@ export function formatReadingElevation(metres: number): string {
 
 /** The sentence a screen reader hears when a point is pinned. */
 export function readoutAnnouncement(
-  reading: Pick<PointReading, 'elevation' | 'slope'> | undefined,
+  reading: Pick<PointReading, 'elevation' | 'slope'> | Exclude<PointAnswer, PointReading>,
 ): string {
   if (!reading) return 'No data for this point.'
-  return `Elevation ${formatReadingElevation(reading.elevation)}. Slope ${formatSlope(reading.slope)}°.`
+  if (reading === 'failed') return `${TERRAIN_FAILED}.`
+  const elevation = `Elevation ${formatReadingElevation(reading.elevation)}.`
+  if (reading.slope === null) return `${elevation} Slope unknown. ${TERRAIN_PARTLY_FAILED}.`
+  return `${elevation} Slope ${formatSlope(reading.slope)}°.`
 }

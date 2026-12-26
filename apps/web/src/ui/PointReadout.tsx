@@ -5,10 +5,12 @@ import {
   formatReadingElevation,
   formatSlope,
   type LinkedPoint,
-  type PointReading,
+  type PointAnswer,
   pointMoved,
   readoutAnnouncement,
   roundPoint,
+  TERRAIN_FAILED,
+  TERRAIN_PARTLY_FAILED,
 } from '@ubac/map-engine'
 import { slopeClass } from '@ubac/map-engine/slope-class'
 import type { Map as MapLibreMap, MapMouseEvent } from 'maplibre-gl'
@@ -44,8 +46,7 @@ interface Target {
 
 interface Shown {
   target: Target
-  /** Undefined means the archive has no data for this point. */
-  reading: PointReading | undefined
+  answer: PointAnswer
 }
 
 const HOVER_INTERVAL_MS = 80
@@ -165,8 +166,8 @@ export function PointReadout({ map, pinned, onPin, lightAt }: Props) {
       return
     }
     const abort = new AbortController()
-    readPoint(target.lng, target.lat, abort.signal).then((reading) => {
-      if (!abort.signal.aborted) setShown({ target, reading })
+    readPoint(target.lng, target.lat, abort.signal).then((answer) => {
+      if (!abort.signal.aborted) setShown({ target, answer })
     })
     return () => abort.abort()
   }, [map, target])
@@ -242,11 +243,13 @@ export function PointReadout({ map, pinned, onPin, lightAt }: Props) {
   }, [shown])
 
   // One region that is always in the page, so a screen reader hears its text change.
-  const facing = shown?.reading ? ` Aspect ${formatAspect(shown.reading.aspect)}.` : ''
+  const reading = shown?.answer === 'failed' ? undefined : shown?.answer
+  const facing =
+    reading && reading.aspect !== null ? ` Aspect ${formatAspect(reading.aspect)}.` : ''
   const light =
     shown && lightAt ? LIGHT[lightAt(shown.target.lng, shown.target.lat) ?? 'unknown'] : ''
   const announcement = shown?.target.pinned
-    ? readoutAnnouncement(shown.reading) + facing + (light && ` ${light}.`)
+    ? readoutAnnouncement(shown.answer) + facing + (light && ` ${light}.`)
     : ''
   const live = (
     <div className="visually-hidden" role="status" data-readout-status>
@@ -255,9 +258,10 @@ export function PointReadout({ map, pinned, onPin, lightAt }: Props) {
   )
 
   if (!shown) return live
-  const { reading, target: at } = shown
+  const { answer, target: at } = shown
   const coordinates = formatCoordinates(at)
-  const cls = reading ? slopeClass(reading.slope) : null
+  const steep = reading?.slope ?? null
+  const cls = steep === null ? null : slopeClass(steep)
 
   return (
     <>
@@ -285,12 +289,13 @@ export function PointReadout({ map, pinned, onPin, lightAt }: Props) {
                   <div>
                     <dt>Slope</dt>
                     <dd>
-                      {formatSlope(reading.slope)}°{cls !== null && <SlopeSwatch cls={cls} />}
+                      {steep === null ? 'Unknown' : `${formatSlope(steep)}°`}
+                      {cls !== null && <SlopeSwatch cls={cls} />}
                     </dd>
                   </div>
                   <div>
                     <dt>Aspect</dt>
-                    <dd>{formatAspect(reading.aspect)}</dd>
+                    <dd>{reading.aspect === null ? 'Unknown' : formatAspect(reading.aspect)}</dd>
                   </div>
                   {light && (
                     <div>
@@ -300,7 +305,7 @@ export function PointReadout({ map, pinned, onPin, lightAt }: Props) {
                   )}
                 </dl>
               ) : (
-                <p className="readout__empty">No data</p>
+                <p className="readout__empty">{answer === 'failed' ? TERRAIN_FAILED : 'No data'}</p>
               )}
               {at.pinned && (
                 <button
@@ -314,6 +319,7 @@ export function PointReadout({ map, pinned, onPin, lightAt }: Props) {
                 </button>
               )}
             </div>
+            {reading && steep === null && <p className="readout__empty">{TERRAIN_PARTLY_FAILED}</p>}
             {at.pinned && (
               <div className="readout__body" ref={body.ref}>
                 <div className="readout__more">

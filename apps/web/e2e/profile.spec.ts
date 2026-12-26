@@ -130,7 +130,7 @@ test.describe('line profile', () => {
     await page.keyboard.press('ArrowRight')
     await expect(chart(page)).not.toHaveAttribute('aria-valuetext', start ?? '')
     await page.keyboard.press('End')
-    await expect(chart(page)).toHaveAttribute('aria-valuetext', /no terrain data/i)
+    await expect(chart(page)).toHaveAttribute('aria-valuetext', /terrain slope unknown/)
 
     const box = await chart(page).boundingBox()
     if (!box) throw new Error('no chart')

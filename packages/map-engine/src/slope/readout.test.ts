@@ -43,6 +43,13 @@ describe('readoutAnnouncement', () => {
     expect(readoutAnnouncement(undefined)).toBe('No data for this point.')
   })
 
+  it('says what did not load, and gives no slope', () => {
+    expect(readoutAnnouncement('failed')).toBe('The terrain here could not be read.')
+    expect(readoutAnnouncement({ elevation: 3404.2, slope: null })).toBe(
+      'Elevation 3404 m. Slope unknown. Part of the terrain here could not be read.',
+    )
+  })
+
   it('never calls the ground safe', () => {
     for (const slope of [0, 12, 29.96, 50]) {
       expect(readoutAnnouncement({ elevation: 100, slope })).not.toMatch(/safe|segur|risk-free/i)
