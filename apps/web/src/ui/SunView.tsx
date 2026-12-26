@@ -9,8 +9,10 @@ import {
 import type { createSunLayer, Light, SunState } from '@ubac/map-engine/sun-layer'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { useEffect, useRef, useState } from 'react'
+import { DayPicker } from './DayPicker'
 import { Info } from './Info'
 import { LoadingColours } from './LoadingColours'
+import { legendHeight } from './publishHeight'
 
 /** Always on screen (spec 016, FR-006). */
 export const SUN_NOTE =
@@ -90,6 +92,7 @@ interface Props {
 /** The legend of the sun view, with its day and hour. It opens on now, in the place's time. */
 export function SunView({ map, onLight }: Props) {
   const [picked, setPicked] = useState(now)
+  const today = placeTime(new Date()).day
   const at = momentOf(picked) ?? new Date()
   const { status, missing, incomplete, down, broken, retry } = useSunLayer(map, at, onLight)
   const failed = broken || status === 'failed'
@@ -108,7 +111,7 @@ export function SunView({ map, onLight }: Props) {
           .join(' ')
 
   return (
-    <section className="legend legend--sun surface" aria-label="Sun legend">
+    <section ref={legendHeight} className="legend legend--sun surface" aria-label="Sun legend">
       <div className="legend__trouble">
         <p className="legend__status" role="status">
           {said}
@@ -133,19 +136,10 @@ export function SunView({ map, onLight }: Props) {
           />
         </div>
         <div className="sun-when">
-          <input
-            type="date"
-            aria-label="Day"
-            // It keeps what is being typed: put back at each key, "01" would lose its zero.
-            defaultValue={picked.day}
-            onChange={(e) => {
-              const next = { ...picked, day: e.target.value }
-              if (momentOf(next)) setPicked(next)
-            }}
-            // Left empty, it says again the day that is on the map.
-            onBlur={(e) => {
-              e.target.value = picked.day
-            }}
+          <DayPicker
+            value={picked.day}
+            today={today}
+            onChange={(day) => setPicked({ ...picked, day })}
           />
           {/* The slider says it to a screen reader. */}
           <span className="legend__figure" aria-hidden="true">

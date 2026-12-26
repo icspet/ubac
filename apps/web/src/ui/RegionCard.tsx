@@ -16,6 +16,7 @@ import { DangerMark } from './AvalancheScale'
 import { BULLETINS_URL, NOTES } from './avalancheCopy'
 import { DangerRows, ProblemList, RoseKey, useRegionNames } from './BulletinParts'
 import { Icon } from './Icon'
+import { regionHeight } from './publishHeight'
 import { type Detail, type Summary, useDetail } from './useBulletin'
 import type { Tapped } from './useBulletinMap'
 
@@ -80,7 +81,7 @@ export function RegionCard({ tapped, day, now, asked, summary, onClose }: Props)
   const problemRoses = bulletin?.problems?.some((problem) => problem.aspects) ?? false
 
   return (
-    <section className="region-card surface" aria-label="Region bulletin">
+    <section ref={regionHeight} className="region-card surface" aria-label="Region bulletin">
       <header className="region-card__head">
         <div>
           <h2 className="region-card__name">{name}</h2>

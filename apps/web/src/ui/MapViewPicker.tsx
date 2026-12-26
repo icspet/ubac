@@ -3,6 +3,7 @@ import type { Map as MapLibreMap } from 'maplibre-gl'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Icon } from './Icon'
 import { useEscape } from './useEscape'
+import { useOutside } from './useOutside'
 
 interface Props {
   value: MapViewId
@@ -42,17 +43,8 @@ export function MapViewPicker({ value, onChange, unavailable, contours, onContou
   useEffect(() => {
     if (!open) return
     root.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus()
-    const onOutside = (event: Event) => {
-      if (!root.current?.contains(event.target as Node)) setOpen(false)
-    }
-    // A press or a Tab that lands elsewhere closes the list.
-    document.addEventListener('pointerdown', onOutside)
-    document.addEventListener('focusin', onOutside)
-    return () => {
-      document.removeEventListener('pointerdown', onOutside)
-      document.removeEventListener('focusin', onOutside)
-    }
   }, [open])
+  useOutside(root, open, () => setOpen(false))
 
   // The point readout also listens for Escape, on the window: this one is for the list only.
   useEscape(open, (event) => {
@@ -85,7 +77,7 @@ export function MapViewPicker({ value, onChange, unavailable, contours, onContou
         </span>
         <Icon name="chevron" />
       </button>
-      <div id="view-picker-list" className="view-picker__list surface" hidden={!open}>
+      <div id="view-picker-list" className="view-picker__list raised" hidden={!open}>
         <fieldset className="view-picker__views">
           <legend className="visually-hidden">Map view</legend>
           {mapViews.map((view) => (

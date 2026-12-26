@@ -283,6 +283,30 @@ test.describe('where I am', () => {
     expect(await reads()).toBe(2)
   })
 
+  test('stops saying that the map is there once it is dragged away, and goes back', async ({
+    page,
+  }) => {
+    await allow(page)
+    await open(page, '/#8/46/10')
+    await locate(page).click()
+    await dotInView(page)
+    await expect(locate(page)).toHaveAttribute('aria-pressed', 'true')
+    // Nearer or turned round, it is still there.
+    await page.evaluate(() => {
+      const map = window.__ubacMap
+      map?.jumpTo({ zoom: map.getZoom() + 0.5, bearing: 30 })
+    })
+    await expect(locate(page)).toHaveAttribute('aria-pressed', 'true')
+    await page.evaluate(() => window.__ubacMap?.panBy([120, 0], { duration: 0 }))
+    await expect(locate(page)).toHaveAttribute('aria-pressed', 'false')
+    await expect(locate(page).locator('svg')).not.toHaveAttribute('data-filled', 'true')
+    // The dot is still in sight, and a press takes the map back to it.
+    expect(await hasDot(page)).toBe(true)
+    await locate(page).click()
+    await dotInView(page)
+    await expect(locate(page)).toHaveAttribute('aria-pressed', 'true')
+  })
+
   test('does not stack presses while it reads', async ({ page }) => {
     await page.addInitScript(() => {
       const w = window as unknown as { reads: number }

@@ -18,11 +18,9 @@
   left: 0;
   width: 264px;
   padding: 12px 16px;
-  border: var(--ubac-hairline);
   border-radius: var(--ubac-radius-panel);
   corner-shape: var(--ubac-corner);
-  background: var(--ubac-grafit-900);
-  box-shadow: var(--ubac-shadow-float);
+  --from: bottom left;
 }
 
 .info__panel p + p {
@@ -34,6 +32,7 @@
 }
 
 .profile__head .info__panel {
+  --from: top left;
   top: 100%;
   right: 12px;
   bottom: auto;
