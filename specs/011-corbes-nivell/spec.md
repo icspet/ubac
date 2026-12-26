@@ -47,7 +47,7 @@ A la llista de vistes hi ha, a sota i a part, l'interruptor «Contour lines».
 - **FR-003**: Les línies MUST sortir del mateix model d'elevació que l'app ja llegeix (Mapterhorn), per la mateixa memòria cau. Cada tessel·la de corbes llegeix l'elevació del seu mateix zoom (fins al 13), perquè la forma no salti quan arriba la següent. Cap font de dades nova i cap crèdit nou: el de Mapterhorn ja surt al mapa.
 - **FR-004**: El càlcul MUST anar fora del fil principal. El codi es carrega la primera vegada que s'encén.
 - **FR-005**: Color neutre dels tokens, línies amb un gruix que depèn de l'altitud i no del zoom (cada 500 m, cada 100 m i la resta), sota els noms i la línia de l'usuari. No han de tapar el color de les classes de pendent. Sobre el relleu gris (Relief i Filter) són clares (`grafit-400`); sobre el terreny pintat (Slope, Elevation i Avalanche), fosques (`grafit-950`). La línia de l'usuari MUST quedar sobre les corbes, i l'ordre de les altres capes no canvia. Una xifra pot caure sobre la línia.
-- **FR-007**: Si no s'ha pogut llegir l'elevació d'alguna tessel·la, l'interruptor MUST dir «Some are missing», sense moure res.
+- **FR-007**: Si no s'ha pogut llegir l'elevació d'alguna tessel·la, l'interruptor MUST dir «Some missing», sense moure res.
 - **FR-006**: L'altitud s'escriu en metres, com la dels cims («2400 m»), en Mono.
 
 ## Success Criteria _(mandatory)_

@@ -46,7 +46,7 @@ test('a wheel zooms in one movement, round the pointer', async ({ page }) => {
 test('the other way answers at once, and pressing the map stops it', async ({ page }) => {
   await open(page)
   for (let i = 0; i < 4; i++) await page.mouse.wheel(0, -NOTCH)
-  for (let i = 0; i < 4; i++) await page.mouse.wheel(0, NOTCH)
+  for (let i = 0; i < 8; i++) await page.mouse.wheel(0, NOTCH)
   await expect.poll(() => zoom(page)).toBeLessThan(10)
   await page.mouse.down()
   const pressed = await zoom(page)

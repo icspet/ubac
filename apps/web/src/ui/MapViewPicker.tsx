@@ -127,7 +127,7 @@ export function MapViewPicker({
           <Icon name="contours" filled={contours} />
           <span className="view-picker__label">
             Contour lines
-            {far ? <small>Zoom in</small> : contoursFailed && <small>Some are missing</small>}
+            {far ? <small>Zoom in</small> : contoursFailed && <small>Some missing</small>}
           </span>
           <span className="view-picker__knob" aria-hidden="true" />
         </button>
