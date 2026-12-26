@@ -44,8 +44,8 @@
   --ubac-pista-verd: #2fb36a;
   --ubac-pista-blau: #2f6fe4;
   --ubac-pista-vermell: #e0315e;
-  --ubac-pista-negre: #0e0f12;
-  --ubac-pista-vora: #e8e8e5;
+  --ubac-pista-negre: var(--ubac-grafit-950);
+  --ubac-pista-vora: var(--ubac-grafit-100);
   /* Elevation bands, lowest first: cool colours only */
   --ubac-alt-0: var(--ubac-blau-950);
   --ubac-alt-1: var(--ubac-blau-900);

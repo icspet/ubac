@@ -16,8 +16,8 @@ The bar is Flighty: calm, precise, nothing generic. Every visible change uses th
 `docs/brand/GUIA.md`. No hard-coded colours or fonts in components. No default component-library
 look, no gradients for decoration, no emoji in UI. Warm colours (yellow, orange, red, purple) are
 reserved for slope and avalanche data, with one exception: a resort ski piste may carry the colour
-of the resort's own grade, only while neither slope nor avalanche colours are on the map. Every UI
-change ships a visual baseline.
+of the resort's own grade, only in the Relief view and only while neither slope nor avalanche
+colours are on the map. Every UI change ships a visual baseline.
 
 ### III. Specs drive the work
 No feature code without a spec in `specs/NNN-name/` (spec.md, plan.md, tasks.md). One backlog

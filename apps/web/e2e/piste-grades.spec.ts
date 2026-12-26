@@ -4,11 +4,13 @@ import { encodeLines } from '../../../packages/map-engine/src/fixtures/encode-ti
 import { writePmtiles } from '../../../packages/slope-build/src/pmtiles-writer'
 import { pickView } from './map-views'
 import { serveRanges } from './mapterhorn-mock'
-import { expect, test } from './test'
+import { expect, frameDrawn, test } from './test'
 
 test.use({ map: 'light' })
 
-const NOTE = "Piste colours: the resort's own grade. Grey: no colour grade."
+const NOTE = "Piste colours: the resort's own grade. Grey: another grade, or none in the map data."
+/** However it goes on: an absent line must not pass for a reworded one. */
+const ANY_NOTE = /^Piste colours/
 // A chairlift of the Cerler ski area (e2e/fixtures/basemap). [lng, lat].
 const RESORT: [number, number] = [0.5451, 42.5742]
 const ZOOM = 14.3
@@ -60,6 +62,18 @@ const drawn = (page: Page, kind: 'grade' | 'piste') =>
     return [...new Set(names)].sort()
   }, kind)
 
+/** Once the map rests, which is when the legend looks at what is on it. */
+async function rested(page: Page) {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        window.__ubacMap?.once('idle', () => resolve())
+        window.__ubacMap?.triggerRepaint()
+      }),
+  )
+  await frameDrawn(page)
+}
+
 const COLOURED = ['advanced', 'easy', 'intermediate', 'novice']
 
 test.describe('piste colours by grade (#144)', () => {
@@ -81,7 +95,7 @@ test.describe('piste colours by grade (#144)', () => {
       await pickView(page, view)
       await expect.poll(() => drawn(page, 'grade'), view).toEqual([])
       await expect.poll(() => drawn(page, 'piste'), view).toContain('intermediate')
-      await expect(page.getByText(NOTE)).toBeHidden()
+      await expect(page.getByText(ANY_NOTE)).toBeHidden()
     }
     await pickView(page, 'Relief')
     await expect.poll(() => drawn(page, 'grade')).toEqual(COLOURED)
@@ -93,19 +107,23 @@ test.describe('piste colours by grade (#144)', () => {
     await expect.poll(() => drawn(page, 'grade')).toEqual(COLOURED)
     await page.getByRole('button', { name: 'Draw' }).click()
     await expect.poll(() => drawn(page, 'grade')).toEqual([])
-    await expect(page.getByText(NOTE)).toBeHidden()
+    await expect(page.getByText(ANY_NOTE)).toBeHidden()
   })
 
   test('stays grey over an archive built without grades', async ({ page }) => {
     await open(page)
     await expect.poll(async () => (await drawn(page, 'piste'))?.length).toBeGreaterThan(0)
-    await expect.poll(() => drawn(page, 'grade')).toEqual([])
+    await rested(page)
+    expect(await drawn(page, 'grade')).toEqual([])
+    await expect(page.getByText('Shading shows relief')).toBeVisible()
+    await expect(page.getByText(ANY_NOTE)).toBeHidden()
   })
 
   test('draws the grades as in the visual baseline', async ({ page }) => {
     await mockGradedPistes(page)
     await open(page)
     await expect.poll(() => drawn(page, 'grade')).toEqual(COLOURED)
+    await expect(page.getByText(NOTE)).toBeVisible()
     await expect(page).toHaveScreenshot('piste-grades-relief.png', { maxDiffPixels: 400 })
   })
 })
