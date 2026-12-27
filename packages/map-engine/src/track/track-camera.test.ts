@@ -29,6 +29,13 @@ const onePlace: TrackLines = [
 const north = { bearing: 0 }
 
 describe('cameraForTrack', () => {
+  it('frames a line on a flat map when asked to', () => {
+    const flat = cameraForTrack(long, desktop, inset, { bearing: 0, pitch: 0 }, false)
+    expect(flat.pitch).toBe(0)
+    expect(flat.center[0]).toBeCloseTo(0.55, 2)
+    expect(flat.zoom).toBeGreaterThan(8)
+  })
+
   it('turns to look up the slope', () => {
     expect(cameraForTrack(long, desktop, inset, { bearing: 40 }, false).bearing).toBe(40)
     const turned = cameraForTrack(long, phone, inset, { bearing: 40, uphill: 180 }, false)

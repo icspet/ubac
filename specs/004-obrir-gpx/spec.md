@@ -108,6 +108,13 @@ L'esquiador no vol que es vegi on aparca. Retalla els primers 300 m de la línia
   - A la vista d'allaus la línia MUST NOT portar els colors de pendent, que s'hi llegirien com a nivells de perill. Al filtre tampoc, perquè el seu panell pot tapar el que els explica.
   - Els trams rectes sense camí (spec 015) MUST continuar a ratlles, també quan són drets.
 
+- **FR-016** (#165): El panell d'una línia, oberta o dibuixada i acabada, MUST tenir un botó «View from the top» que porti la càmera enrere i per sobre del punt més alt de la línia retallada, mirant-la avall: aquest punt i els primers metres de la baixada MUST quedar a la part lliure de la pantalla, a prop de baix, i la línia puja per la pantalla des d'allà. Mentre s'hi és, el botó queda premut i torna a enquadrar la línia; qualsevol altre moviment del mapa o un canvi de la línia deixa la vista.
+  - Quin extrem és amunt MUST sortir de les altituds del fitxer, o del perfil mesurat quan no en porta. Sense cap de les dues, o si al perfil li falten altituds d'una part, el botó MUST estar desactivat.
+  - Una línia amb el punt més alt al mig mira avall pel camí més llarg. Amb diversos trams, val el del punt més alt.
+  - La càmera MUST NOT quedar sota el terreny, tampoc si es parteix d'un mapa allunyat. Puja fins a 200 m més (mides del dibuix) per passar 10 m per sobre d'una cresta; una de més alta es queda davant.
+  - El moviment és un vol, o un salt amb `prefers-reduced-motion`, no s'escriu a l'enllaç i posa el mapa en 3D; en tornar, un mapa que era pla torna a ser-ho.
+  - La clau dels colors i els avisos del panell no canvien, i la vista MUST NOT suggerir que la línia és segura, fàcil o recomanada (FR-008).
+
 ### Key Entities
 
 - **Línia**: trams, cadascun una llista de punts amb posició i, si hi són, altitud i hora.
