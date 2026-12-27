@@ -192,10 +192,12 @@ export function TrackPanel(props: Props) {
   // and if that cannot be read at all it is written without elevation, and said so.
   const own = useMemo(() => hasElevation(track.lines), [track])
   const exportable = own || profile.broken || (profile.profile !== null && !stale)
-  // Which end is up: the file's elevations, or those measured along a line without them.
+  // Which end is up: the file's elevations, or those measured along a line without them. With
+  // part of those missing, the highest known point may not be the top.
+  const whole = !stale && profile.profile?.missingElevation === false && columns.length > 0
   const relief = useMemo(
-    () => (own ? lines : stale || columns.length === 0 ? null : linesOfColumns(columns)),
-    [own, lines, stale, columns],
+    () => (own ? lines : whole ? linesOfColumns(columns) : null),
+    [own, lines, whole, columns],
   )
   const top = useTopView(map, panel, relief, lines, {
     lines: () => (isDrawn ? latest.current : file.current.lines),
