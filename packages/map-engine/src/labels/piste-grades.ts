@@ -17,8 +17,7 @@ export const GRADE_COLOURS = {
 
 /**
  * The layer of `ubac-muntanya` with the resort pistes of those grades. A `backcountry` one is left
- * out there: no resort prepares it, so a grade on it is not the resort's (constitution I). Older
- * archives have no such layer.
+ * out there: no resort prepares it, so a grade on it is not the resort's (constitution I).
  */
 export const GRADE_SOURCE_LAYER = 'piste_grade'
 

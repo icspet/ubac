@@ -9,7 +9,7 @@ import {
 import { MOUNTAIN_MIN_ZOOM } from '../labels/zoom-bands'
 import type { MapViewId } from '../views'
 
-/** The layer of `ubac-muntanya` with the surface of each glacier. Older archives have none. */
+/** The layer of `ubac-muntanya` with the surface of each glacier. */
 export const GLACIER_SOURCE_LAYER = 'glacier_area'
 export const GLACIER_IMAGE = 'ubac-glacier-hatch'
 

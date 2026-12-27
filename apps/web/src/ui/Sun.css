@@ -3,6 +3,10 @@
   width: 300px;
 }
 
+.legend--sun .glacier-note {
+  margin-bottom: 8px;
+}
+
 .sun-when {
   display: flex;
   align-items: center;
@@ -50,10 +54,18 @@
 
 @media (--low) {
   .legend--sun {
+    display: flex;
+    flex-direction: column;
     right: auto;
     bottom: var(--ubac-edge-bottom-tight);
     width: var(--ubac-half-width);
+    max-height: var(--ubac-low-legend-height);
     padding: 4px 10px 8px;
+  }
+
+  /* The warnings give way, never the day and the hour. */
+  .legend--sun > :not(.legend__scroll) {
+    flex: none;
   }
 
   /* One line for the "i", the day and the hour. The view picker has the title. */

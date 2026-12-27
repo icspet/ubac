@@ -43,10 +43,11 @@ export function sunPlace(row: number): [number, number] {
 }
 /** Behind the wall, and before it, at midday. */
 export const IN_SHADE = sunPlace(140)
-export const IN_SUN = sunPlace(300)
+export const IN_SUN = sunPlace(255)
 /** In view when the map is tilted, and only in a coarser picture. */
 export const FAR_AWAY = sunPlace(-1000)
-export const SUN_VIEW = `#12/${sunPlace(250)[1].toFixed(5)}/${sunPlace(250)[0].toFixed(5)}`
+/** South of both, so that on a phone they stand over the legend and the map's credit. */
+export const SUN_VIEW = `#12/${sunPlace(320)[1].toFixed(5)}/${sunPlace(320)[0].toFixed(5)}`
 
 /** `hole`: there is no elevation in the middle tile. */
 export async function mockSunDem(page: Page, { hole = false } = {}) {

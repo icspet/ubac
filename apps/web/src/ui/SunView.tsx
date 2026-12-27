@@ -113,17 +113,20 @@ export function SunView({ map, onLight }: Props) {
 
   return (
     <section ref={legendHeight} className="legend legend--sun surface" aria-label="Sun legend">
-      <div className="legend__trouble">
-        <p className="legend__status" role="status">
-          {said}
-        </p>
-        {!broken && (failed || (missing && status === 'shown')) && (
-          <button type="button" className="retry-button legend__retry" onClick={retry}>
-            Try again
-          </button>
-        )}
+      {/* What scrolls on a very low screen. The calendar opens over the legend, so it stays out. */}
+      <div className="legend__scroll">
+        <div className="legend__trouble">
+          <p className="legend__status" role="status">
+            {said}
+          </p>
+          {!broken && (failed || (missing && status === 'shown')) && (
+            <button type="button" className="retry-button legend__retry" onClick={retry}>
+              Try again
+            </button>
+          )}
+        </div>
+        <GlacierNote map={map} view="sun" />
       </div>
-      <GlacierNote map={map} view="sun" />
       <div className="sun-top">
         <div className="legend__head">
           <h2 className="legend__title">Sun</h2>

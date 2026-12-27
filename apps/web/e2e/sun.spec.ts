@@ -277,6 +277,8 @@ test.describe('sun view', () => {
   // An iPhone drew thin lines of sun and shade over the whole map (2026-12-26).
   test('is as exact in a browser that adds noise to what a canvas holds', async ({ page }) => {
     await noisyCanvas(page)
+    // No ice: the dashes of its hatch are blue too.
+    await page.route('**/basemap-data/ubac-muntanya-*', (route) => route.fulfill({ status: 404 }))
     await mockSunDem(page)
     await open(page)
     await hour(page).fill(MIDDAY)
