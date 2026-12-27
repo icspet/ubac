@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { LineProfile } from '../track/profile'
-import { POSTER, type PosterCanvas, posterFigures, posterPanel } from './poster'
+import {
+  POSTER,
+  type PosterCanvas,
+  photoNotice,
+  pointsAlong,
+  posterFigures,
+  posterPanel,
+} from './poster'
 
 const profile = (slopes: (number | null)[], summary: Partial<LineProfile['summary']> = {}) =>
   ({
@@ -116,6 +123,57 @@ describe('posterPanel', () => {
     expect(all).toContain('No data')
     expect(all).toContain('Part of the photo did not load.')
     expect(all).toContain('Dark parts of the line have no slope data.')
+  })
+})
+
+describe('the steepest on the line', () => {
+  it('is written whatever the view shows of it', () => {
+    expect(drawn(profile([33, 47, 12]), text).all).toContain('Steepest on the line, estimated')
+    expect(drawn(profile([33, 47, 12]), text).panel.words.join(' ')).toContain('estimated 47°')
+  })
+
+  it('never passes the next class, and says when a part with no data could be steeper', () => {
+    expect(drawn(profile([39.97]), text).panel.words.join(' ')).toContain('estimated 39°')
+    expect(drawn(profile([33, null]), text).panel.words.join(' ')).toContain('estimated ≥ 33°')
+  })
+
+  it('is not known when what has no data could hide a steep one', () => {
+    expect(drawn(profile([12, null]), text).panel.words.join(' ')).toContain('estimated No data')
+  })
+})
+
+describe('photoNotice', () => {
+  const aneto: [number, number][] = [[0.65, 42.63]]
+  const london: [number, number][] = [[-0.12, 51.5]]
+
+  it('says nothing where the whole view has photo', () => {
+    expect(photoNotice(13, aneto)).toBe('')
+  })
+
+  it('says it where no service has ground, or only part of the view', () => {
+    expect(photoNotice(13, london)).toBe('No aerial photo here.')
+    expect(photoNotice(13, [...aneto, ...london])).toBe('No aerial photo for part of this view.')
+  })
+
+  it('says it too far out for the photo, where a service still has the ground', () => {
+    expect(photoNotice(8.5, aneto)).toContain('No aerial photo')
+  })
+})
+
+describe('pointsAlong', () => {
+  it('leaves no gap wider than asked, and keeps the ends', () => {
+    const points = pointsAlong(
+      [
+        [
+          [0, 42],
+          [0, 42.01],
+        ],
+      ],
+      100,
+    )
+    expect(points).toHaveLength(13)
+    expect(points[0]).toEqual([0, 42])
+    expect(points.at(-1)?.[1]).toBeCloseTo(42.01)
   })
 })
 

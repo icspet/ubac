@@ -61,8 +61,9 @@ test('makes a poster with the typed name, its warning and sources, and saves a P
     'North face',
     'Distance',
     'Slope is not avalanche danger.',
-    '© OpenStreetMap contributors',
-    'Mapterhorn',
+    'Steepest on the line, estimated',
+    '(openstreetmap.org/copyright)',
+    '© Mapterhorn (mapterhorn.com/attribution)',
     'PNOA',
   ]) {
     expect(alt).toContain(words)
@@ -90,4 +91,40 @@ test('says when the photo did not load', async ({ page }) => {
   await make(page)
   await expect(dialog(page).getByRole('status')).toContainText('Part of the photo did not load.')
   await expect(preview(page)).toHaveAttribute('alt', /Part of the photo did not load\./)
+})
+
+test('makes it smaller where the device cannot write the large one', async ({ page }) => {
+  await page.addInitScript(() => {
+    const write = HTMLCanvasElement.prototype.toBlob
+    HTMLCanvasElement.prototype.toBlob = function (done, ...rest) {
+      if (this.width === 2400) done(null)
+      else write.call(this, done, ...rest)
+    }
+  })
+  await openPoster(page)
+  await make(page)
+  const size = () =>
+    preview(page).evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight])
+  await expect.poll(size).toEqual([1800, 2400])
+})
+
+test('stops when it is cancelled', async ({ page }) => {
+  await openPoster(page)
+  await dialog(page).getByRole('button', { name: 'Make poster' }).click()
+  await dialog(page).getByRole('button', { name: 'Cancel' }).click()
+  await expect(dialog(page).getByRole('button', { name: 'Make poster' })).toBeEnabled()
+  await expect(dialog(page).locator('.maplibregl-canvas')).toHaveCount(0)
+  await expect(preview(page)).toHaveCount(0)
+})
+
+test('keeps the line when its code does not arrive, and tries again', async ({ page }) => {
+  const code = '**/assets/PosterMaker-*.js'
+  await page.route(code, (route) => route.abort())
+  await openPoster(page)
+  const failed = page.getByRole('dialog').getByRole('alert')
+  await expect(failed).toContainText('could not be loaded')
+  await expect(page.getByRole('region', { name: 'Open track' })).toBeVisible()
+  await page.unroute(code)
+  await failed.getByRole('button', { name: 'Try again' }).click()
+  await expect(dialog(page).getByRole('button', { name: 'Make poster' })).toBeEnabled()
 })

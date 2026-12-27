@@ -74,10 +74,11 @@ Al mateix diàleg del vídeo tria «Poster», hi escriu un nom i una data si vol
 ### Pòster
 
 - **FR-009**: El pòster MUST fer-se al navegador, amb la línia retallada, sense enviar ni publicar res.
-- **FR-010**: Dins de la imatge MUST llegir-se «Slope is not avalanche danger.», la llegenda, on trobar els butlletins, els avisos de la línia, que el relleu pot amagar trossos de la línia en aquesta vista, i les fonts, amb el contrast de FR-007. FR-005 també val per al pòster.
+- **FR-010**: Dins de la imatge MUST llegir-se «Slope is not avalanche danger.», la llegenda, on trobar els butlletins, els avisos de la línia, que el relleu pot amagar trossos de la línia, també els més drets, i les fonts, amb el contrast de FR-007. MUST dur el pendent més dret de la línia («Steepest on the line, estimated»), el mateix que el final del vídeo: «≥» si hi falten dades i «No data» si no se sap. A la imatge només hi ha noms de cims, pocs, i cap tapa la línia. Un tram dibuixat recte perquè no hi ha camí s'hi diu, com al panell. FR-005 també val per al pòster.
 - **FR-011**: El nom i la data MUST ser els que escriu l'usuari, opcionals i buits d'entrada. El PNG MUST NOT dur coordenades a les dades del fitxer.
 - **FR-012**: La càmera MUST mirar la pala amunt, com l'enquadrament d'un GPX, inclinada 40° perquè una cresta amagui menys.
-- **FR-013**: La foto i el relleu MUST haver carregat abans de dibuixar. El que no arriba o no té foto es diu; mai un buit en silenci.
+- **FR-013**: La foto i el relleu MUST haver carregat abans de dibuixar. El que no arriba o no té foto es diu; mai un buit en silenci. Massa lluny per a la foto (per sota de z9), no se n'acredita cap i es diu.
+- **FR-014**: Les fonts del vídeo i del pòster MUST escriure les adreces `openstreetmap.org/copyright` i `mapterhorn.com/attribution`.
 
 ## Success Criteria _(mandatory)_
 

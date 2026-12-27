@@ -28,6 +28,8 @@
   /* What is left under the fields. */
   height: clamp(160px, calc(100dvh - 430px), 480px);
   aspect-ratio: 3 / 4;
+  /* Where the dialog is narrower than the shape asks, the picture is not stretched. */
+  object-fit: contain;
   border-radius: var(--ubac-radius-chip);
   corner-shape: var(--ubac-corner);
   background: var(--ubac-grafit-950);

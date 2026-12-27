@@ -1,6 +1,7 @@
 /** The map out of sight that the video and the poster take their pictures from. */
 import { grafit } from '@ubac/design-tokens'
 import {
+  AERIAL_MIN_ZOOM,
   AERIAL_SERVICES,
   type AerialServiceId,
   addPeakIcon,
@@ -8,6 +9,7 @@ import {
   BASEMAP_ATTRIBUTION,
   baseStyle,
   createAerialLayer,
+  DEM_ATTRIBUTION,
   MAP_MAX_PITCH,
   type RevealMap,
   retryFailedTiles,
@@ -182,7 +184,9 @@ export function footprintOf(map: MapLibreMap): [number, number][] {
 export async function readView(map: MapLibreMap, signal: AbortSignal, limit: number) {
   const failedTiles = watchFailedTiles(map as unknown as RevealMap)
   const whole = await next(map, 'idle', signal, limit)
-  const here = servicesIn(footprintOf(map)).map((service) => service.id)
+  // Too far out the map draws no photo: none is credited.
+  const far = map.getZoom() < AERIAL_MIN_ZOOM
+  const here = far ? [] : servicesIn(footprintOf(map)).map((service) => service.id)
   const again = [TERRAIN_SOURCE, ...here.map(aerialSource)].filter(
     (source) => failedTiles(source).length > 0,
   )
@@ -196,13 +200,19 @@ export async function readView(map: MapLibreMap, signal: AbortSignal, limit: num
 const textOf = (html: string) =>
   new DOMParser().parseFromString(html, 'text/html').body.textContent ?? ''
 
-/** The sources of the picture, as written on it. */
+/**
+ * The sources of the picture, as written on it. With their addresses: nothing can be pressed on a
+ * printed picture or a video, and OpenStreetMap asks for its own to be written out.
+ */
 export function creditOf(inView: ReadonlySet<AerialServiceId>) {
   const photos = AERIAL_SERVICES.filter((service) => inView.has(service.id))
   const photo = [...new Set(photos.flatMap((service) => service.credit))].map(textOf).join(', ')
   return [
-    `Ubac. Map: ${textOf(BASEMAP_ATTRIBUTION)}.`,
-    'Slope estimated from Mapterhorn elevation data.',
+    `Ubac. Map: ${textOf(BASEMAP_ATTRIBUTION).replace(
+      'contributors',
+      'contributors (openstreetmap.org/copyright)',
+    )}.`,
+    `Relief and estimated slope: ${textOf(DEM_ATTRIBUTION)} (mapterhorn.com/attribution).`,
     photo && `Photo from past flights, not today's snow: ${photo}.`,
   ]
     .filter(Boolean)

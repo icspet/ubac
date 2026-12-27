@@ -2,10 +2,9 @@
 import { grafit } from '@ubac/design-tokens'
 import type { Aspect } from '../bulletin/read'
 import { aspectSector } from '../slope/filter'
-import { formatSlope } from '../slope/point'
 import type { LineProfile } from '../track/profile'
 import { steepestColumn } from '../track/terrain'
-import { type Canvas2D, hatch, LEGEND, metres, swatch, wrap } from './canvas'
+import { type Canvas2D, degreesText, hatch, LEGEND, metres, swatch, wrap } from './canvas'
 import { dropAlong } from './figures'
 import { columnColour, slopeColour } from './line-paint'
 import { shareAt, type Timing, VIDEO } from './path'
@@ -185,7 +184,7 @@ export function panelPainter(
       write('No data', { x: LEFT + 50, y: FIGURE_Y - up }, 74, { weight: 700 })
     } else {
       swatch(g, slopeColour(now.slope), LEFT, FIGURE_Y - 108 - up, [26, 112], 13)
-      const degrees = `${now.incomplete ? '≥ ' : ''}${formatSlope(now.slope, 0)}°`
+      const degrees = degreesText(now.slope, now.incomplete)
       const wide = write(degrees, { x: LEFT + 50, y: FIGURE_Y - up }, 150, { weight: 700 })
       if (now.faces) {
         const left = LEFT + 50 + wide + 26

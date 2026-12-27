@@ -13,7 +13,7 @@ import {
   trimLines,
 } from '@ubac/map-engine/track'
 import type { Map as MapLibreMap } from 'maplibre-gl'
-import { lazy, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { ROOMY } from '../media'
 import {
   COARSE_NOTE,
@@ -26,6 +26,7 @@ import {
 } from '../ui/filterNote'
 import { Icon } from '../ui/Icon'
 import { Info } from '../ui/Info'
+import { LazyPart } from '../ui/lazyPart'
 import { publishHeight } from '../ui/publishHeight'
 import type { VideoLine } from '../video/record'
 import { ExportButton } from './ExportButton'
@@ -39,7 +40,7 @@ import { useLineProfile } from './useLineProfile'
 import { useTopView } from './useTopView'
 import { writeInWorker } from './writeInWorker'
 
-const VideoDialog = lazy(() => import('../video/VideoDialog'))
+const loadVideoDialog = () => import('../video/VideoDialog')
 
 interface Props {
   /** A terrain filter is set: on a phone its note is said here, where its panel has no room. */
@@ -225,8 +226,10 @@ export function TrackPanel(props: Props) {
       profile.coarse && COARSE_NOTE,
       filmed.step > SAMPLE_STEP && longLineNote(filmed.step),
       drawn && SKETCH_NOTE,
+      // A stretch drawn straight for lack of a path, as the panel says it.
+      drawn?.notice,
       drawn?.warning,
-    ].filter((note) => typeof note === 'string')
+    ].filter((note): note is string => Boolean(note))
     const name = drawn ? null : track.name
     setVideo({ name, drawn: shape, measured: lines, profile: filmed, notes })
   }
@@ -357,9 +360,7 @@ export function TrackPanel(props: Props) {
         {filtered && <span className="track-panel__filter"> {FILTER_NOTE}</span>}
       </p>
       {video && (
-        <Suspense>
-          <VideoDialog line={video} onClose={() => setVideo(null)} />
-        </Suspense>
+        <LazyPart load={loadVideoDialog} props={{ line: video, onClose: () => setVideo(null) }} />
       )}
     </section>
   )

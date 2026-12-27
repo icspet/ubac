@@ -1,13 +1,14 @@
 import { gpxFileName } from '@ubac/map-engine/track'
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { download } from '../track/download'
 import { Icon } from '../ui/Icon'
+import { LazyPart } from '../ui/lazyPart'
 import { Segmented } from '../ui/Segmented'
 import { canMakeVideos, type Progress, recordVideo, type VideoLine } from './record'
 import { canShare, shareFile } from './share'
 import './VideoDialog.css'
 
-const PosterMaker = lazy(() => import('../poster/PosterMaker'))
+const loadPosterMaker = () => import('../poster/PosterMaker')
 const KINDS = [
   { id: 'video', label: 'Video' },
   { id: 'poster', label: 'Poster' },
@@ -186,9 +187,7 @@ export default function VideoDialog({ line, onClose }: { line: VideoLine; onClos
       </div>
       {postered && (
         <div className="video-dialog__body" hidden={kind !== 'poster'}>
-          <Suspense>
-            <PosterMaker line={line} onBusy={setPosterBusy} />
-          </Suspense>
+          <LazyPart load={loadPosterMaker} props={{ line, onBusy: setPosterBusy }} />
         </div>
       )}
     </dialog>

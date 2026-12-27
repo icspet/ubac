@@ -1,5 +1,6 @@
 /** What is drawn alike on the video and on the poster. */
 import { grafit } from '@ubac/design-tokens'
+import { formatSlope } from '../slope/point'
 
 /** The part of a 2D canvas the panel uses. */
 export type Canvas2D = Pick<
@@ -30,6 +31,10 @@ export type Canvas2D = Pick<
 /** Metres with a thin gap for the thousands, which no country reads as decimals. */
 export const metres = (value: number) =>
   `${String(Math.round(value)).replace(/\B(?=(\d{3})+$)/g, '\u202f')} m`
+
+/** A terrain slope in whole degrees; "≥" where a part with no data could be steeper. */
+export const degreesText = (slope: number, incomplete: boolean) =>
+  `${incomplete ? '≥ ' : ''}${formatSlope(slope, 0)}°`
 
 /** The classes in the words of the slope legend, with the slope each colour starts at. */
 export const LEGEND = [

@@ -99,6 +99,17 @@ summary:active,
 .track-panel__export,
 .track-panel__remove,
 .track-message__dismiss,
+.lazy-failed {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding: 8px 16px;
+}
+
+.lazy-failed p {
+  margin: 0;
+}
+
 .retry-button,
 .profile__toggle,
 .profile__button {
