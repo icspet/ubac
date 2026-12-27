@@ -152,14 +152,19 @@ describe('a link with a line', () => {
     ['2 km', 12],
     ['10 km', 70],
     ['30 km', 210],
-  ])('keeps zigzags of %s within the tolerance and the length', (_, legs) => {
-    const line = zigzags(legs)
-    const url = link([line], 'n'.repeat(LINK_MAX_NAME)) as string
-    expect(url.length).toBeLessThanOrEqual(LINK_MAX_LENGTH)
-    const got = read(url).lines[0] as TrackPosition[]
-    const worst = deviation(line, got)
-    expect(worst).toBeLessThanOrEqual(LINK_MAX_DEVIATION)
-  })
+  ])(
+    'keeps zigzags of %s within the tolerance and the length',
+    (_, legs) => {
+      const line = zigzags(legs)
+      const url = link([line], 'n'.repeat(LINK_MAX_NAME)) as string
+      expect(url.length).toBeLessThanOrEqual(LINK_MAX_LENGTH)
+      const got = read(url).lines[0] as TrackPosition[]
+      const worst = deviation(line, got)
+      expect(worst).toBeLessThanOrEqual(LINK_MAX_DEVIATION)
+      // The measure compares every point with every stretch: slow on a busy machine.
+    },
+    60_000,
+  )
 
   it('leaves a short line point for point', () => {
     const line = zigzags(4)
