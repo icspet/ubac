@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { GRADE_COLOURS } from '../../map-engine/src/labels/piste-grades'
 import { REGIONS as SLOPE_REGIONS } from '../../slope-build/src/regions'
 import { PBF_ROUTES, PLANETILER_VERSION, planetilerArgs, schemaText, sourcesYaml } from './muntanya'
 import { REGIONS } from './regions'
@@ -71,6 +72,8 @@ describe('schemaText', () => {
     const grade = schema.split(/^ {2}- id: /m).find((part) => part.startsWith('piste_grade\n'))
     expect(grade).toMatch(/- key: piste:difficulty\s+tag_value: piste:difficulty/)
     expect(grade).toMatch(/__all__:\s+- piste:type: downhill\s+- piste:difficulty:/)
+    const listed = grade?.match(/- piste:difficulty:\n((?: +- \w+\n)+)/)?.[1]?.match(/\w+/g)
+    expect(listed).toEqual(Object.keys(GRADE_COLOURS))
     expect(grade).toMatch(/exclude_when:\s+piste:grooming: backcountry/)
     expect(grade).toMatch(/^ {8}min_size: 0$/m)
   })

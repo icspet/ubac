@@ -8,7 +8,7 @@ import { MOUNTAIN_MIN_ZOOM } from './zoom-bands'
  * The colour of each `piste:difficulty` of the European resort scale. `expert`, `freeride` and
  * `extreme` are not on it, and their usual orange and yellow are slope colours: they stay grey.
  */
-const GRADE_COLOURS = {
+export const GRADE_COLOURS = {
   novice: pista.verd,
   easy: pista.blau,
   intermediate: pista.vermell,
