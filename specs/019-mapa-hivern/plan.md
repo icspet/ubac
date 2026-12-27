@@ -1,0 +1,135 @@
+# Pla: mapa d'hivern dibuixat
+
+Spec: [spec.md](spec.md). Cap dependència nova al navegador. El programa de dades fa servir Python amb `rasterio`, `numpy` i `pmtiles` (aquest últim, nou), amb `uv run --with`.
+
+## Recomanació
+
+Dibuixar al navegador, tessel·la a tessel·la, a partir del relleu que el mapa ja llegeix, dins del worker que avui pinta el pendent. Els boscos i l'aigua arriben en un arxiu PMTiles petit fet abans. Primer PR: neu i roca, sense boscos.
+
+## Peces que ja hi ha
+
+| Peça | Què fa avui | Aquí |
+|---|---|---|
+| `reliefImage` de `protocols.ts` | Dona el relleu d'una tessel·la qualsevol, amb les lectures i la memòria del mapa. Les corbes de nivell el fan servir | Entrada del dibuix, la tessel·la i les quatre veïnes |
+| `slope/paint-worker.ts` | Descodifica relleu, guarda 12 tessel·les i torna un PNG | Hi entra un segon tipus de feina. És la manera que gasta menys JS |
+| `slope/pad.ts`, `slopeDegreesPadded` | Vora de les veïnes, pendent i direcció | Pendent per a la roca i normal per a la llum |
+| `layers/aerial-layer.ts` | Capa ràster afegida en triar la vista, amb l'aigua del mapa base a sota | Mateix patró, però per sota de la trama de glacera |
+| `worker-jobs.ts` | Missatges amb cancel·lació | Tal com és |
+| Pintor del filtre (`filter-painter.ts`, WebGL2) | Pinta una tessel·la a la GPU | No es reaprofita: els shaders són del filtre, el seu worker fa 7,07 KB i no es pot provar amb proves unitàries |
+| Vista «Sun» (`sun-layer.ts`) | Imatges grans sobre el relleu | No: són per a una ombra que creua tessel·les |
+
+## Al navegador o imatges fetes abans
+
+Mides mesurades el 2026-12-27 pintant nou tessel·les de 512 px amb l'algorisme de la prova a l'Aneto i a Chamonix, z13 i z14, en WebP de qualitat 80: 47,1, 45,3, 51,9 i 31,5 KB de mitjana. Es pren 44 KB. Les tessel·les de relleu d'aquests llocs fan de 150 a 161 KB.
+
+Els requadres del pendent (`packages/slope-build`) tenen 10.240 tessel·les z13 als Pirineus i 55.296 als Alps: 65.536.
+
+| Piràmide des de z9 | Tessel·les | Mida (estimada) | Pirineus | Alps |
+|---|---:|---:|---:|---:|
+| fins a z13 | 87.296 | 3,9 GB | 0,6 GB | 3,3 GB |
+| fins a z14 | 349.440 (262.144 a z14) | 15,7 GB | 2,5 GB | 13,2 GB |
+| fins a z15 | 1.398.016 | 63 GB | 9,8 GB | 53 GB |
+
+Per fer-les fins a z14 caldria baixar 262.144 tessel·les de relleu de 156 KB: uns 42 GB. A [Cloudflare R2](https://developers.cloudflare.com/r2/pricing/) (0,0185 $ per GB i mes des del 2027, 10 GB de franc) guardar-les costaria uns 0,10 $ al mes fins a z14 i 1 $ fins a z15: el cost no és el problema.
+
+| | Al navegador | Imatges fetes abans |
+|---|---|---|
+| Baixada de més per pantalla (unes 20 tessel·les, estimat) | Boscos: 0,15 MB. Relleu: el que el mapa ja té, més veïnes a les vores | Uns 0,9 MB |
+| JS | Uns 3,8 KB (estimat) | Menys d'1 KB (estimat) |
+| Canviar l'aspecte | Un PR | Refer i tornar a pujar 16 GB des de l'ordinador de l'Alex |
+| Qualitat | La que dona una tessel·la i les veïnes | Qualsevol efecte |
+| Allotjament | El dels boscos | Depèn de #66 |
+
+Es recomana el navegador. Les imatges fetes abans queden com a sortida si el JS no hi cap o si el mòbil és massa lent.
+
+També s'ha descartat fer-ho només amb capes de MapLibre (ombrejat blanc, bosc ràster i roca treta de l'arxiu de pendent, classe de 45°): gasta uns 1,5 KB (estimat), però la roca surt a blocs i sense textura.
+
+## JS
+
+`main` mesurat: 494,2 KB dels 500 (un `dist` d'una altra branca del mateix dia en dona 494,4). Queden 5,6 a 5,8 KB. El límit compta tots els `.js`, també els que es carreguen després i els workers, i no s'apuja.
+
+Estimació, a partir de peces semblants ja construïdes (`sun-layer` 3,46 KB, `clip-worker-entry` 0,67 KB, `paint-worker-entry` 4,21 KB):
+
+| Part | KB |
+|---|---:|
+| Capa i lectura, en un tros carregat en triar la vista | 1,2 |
+| Pintat, dins del worker del pendent | 1,3 |
+| Vista, icona, llegenda i textos | 1,0 |
+| Lectura de l'arxiu de boscos (PMTiles ja hi és) | 0,3 |
+| Total | 3,8 |
+
+El marge és just i la primera tasca el mesura. Un worker nou que tornés a portar la descodificació o PMTiles se'l menjaria. Si no hi cap, es para i decideix l'Alex: retallar JS en un altre lloc o passar a imatges fetes abans.
+
+## Com es pinta
+
+Funció pura a `packages/map-engine/src/winter/paint.ts`: altures amb vora, mida de píxel, posició de la tessel·la i bosc, i en surt RGBA.
+
+- **Llum**: normal del terreny contra un sol fix (135°, 38°). Neu entre un blau d'ombra i un blanc fred.
+- **Roca**: a partir d'uns 47° amb soroll a la vora, com a `winter.py`.
+- **Bosc i aigua** (segon PR): de l'arxiu, amb la vora trencada pel mateix soroll.
+- **Colors**: entrada `hivern` a `design-tokens`.
+
+### Costures i soroll
+
+La prova fa servir desenfocaments de fins a 60 píxels i soroll aleatori sobre tota la imatge, i cap dels dos serveix per tessel·les.
+
+- El pendent llegeix un píxel de les quatre veïnes, com el pendent d'ara. Una veïna que falla fa fallar la tessel·la.
+- El soroll és una funció de la posició al món: un enreixat fix de coordenades Mercator (cel·les d'uns 5 i 20 m) i una funció hash amb enters. Cada octava s'apaga quan la seva cel·la fa menys de dos píxels, de manera que de lluny queda la mitjana.
+- Les clotes més fosques i la rugositat de la roca necessiten un radi en metres més gran que la vora d'un píxel. Van en un tercer PR, amb un radi fix en metres.
+- L'arxiu de boscos porta un píxel de més a cada costat (514 px), i no cal llegir les veïnes.
+
+### Zooms
+
+Tessel·les de 512 px, del 9 al 15. Cada zoom llegeix el relleu del mateix zoom: de 7 m per píxel a z13 i 1,7 m a z15 (latitud 43°). Sota el 9 no es pinta.
+
+De lluny el pendent baixa i desapareix roca. Es mesura quina part del terreny amb roca a z13 la perd a z12 i z11. Si és molta, la roca de sota z13 pot venir de la classe de 45° de l'arxiu de pendent, que guarda la més alta de cada píxel.
+
+## Boscos
+
+`scripts/forest_tiles.py` llegeix per trossos les tessel·les de 3° de WorldCover (sense baixar-les senceres) i escriu `forest-pyrenees.pmtiles` i `forest-alps.pmtiles` a `ubac-data/forest`, amb quatre valors: sense dada, obert, arbres i aigua. Zooms 9 a 12; per sobre s'amplia. A z12 un píxel fa 14 m i l'origen 10 m.
+
+Totes les tessel·les de la zona hi són, també les d'un sol valor: una tessel·la absent vol dir sense dada i no es pinta.
+
+Mesurat el 2026-12-27 sobre una tessel·la z9 a cada lloc (64 tessel·les):
+
+| Zoom | PNG de 2 bits, per tessel·la | WebP sense pèrdua | Bosc |
+|---|---:|---:|---:|
+| 12, Aneto | 9.250 B | 6.603 B | 47 % |
+| 12, Chamonix | 10.122 B | 7.430 B | 41 % |
+| 13, Aneto (1 de cada 4) | 5.047 B | 3.356 B | 48 % |
+| 13, Chamonix (1 de cada 4) | 5.714 B | 3.911 B | 43 % |
+
+Estimat per a les dues serralades, amb WebP a 7 KB i 21.760 tessel·les (z9 a z12): uns 150 MB, dels quals uns 25 MB als Pirineus. Les dues mostres són de muntanya amb molt de bosc, i als nivells de lluny no s'ha mesurat res. Z13 afegiria uns 240 MB i no dona més detall que l'origen.
+
+Llicència i crèdit: vegeu la spec. L'arxiu se serveix en local amb el `plugin` que ja serveix els de pendent, i a R2 quan hi hagi #66.
+
+## Cost per tessel·la
+
+- **Fil principal**: demanar el relleu, llegir el bosc, passar els `ArrayBuffer` al worker i rebre el PNG. Estimat per sota d'1 ms. La pujada de la textura és la de qualsevol capa ràster. Es mesura amb `performance.measure`, com `ubac:slope-hand-over`, contra els 4 ms.
+- **Worker**: 19 ms de mediana (pitjor, 34 ms) per a 512 x 512 en JavaScript, mesurat a Node a l'ordinador amb relleu inventat, sense descodificar ni codificar el PNG. Al mòbil, de tres a cinc vegades més (estimat).
+- **Xarxa**: les veïnes de les vores de la pantalla són lectures de més. El filtre les evita repintant; aquí es comença sense, i es compten a la primera tasca.
+
+## Pantalla
+
+- `mapViews` guanya `winter`. La capa i la llegenda es carreguen en triar la vista.
+- El ràster va per sota de la primera capa de glacera i `glacierHatched` inclou `winter`. L'aigua del mapa base passa a sota, com a «Aerial».
+- La llegenda reaprofita les classes d'ara, `GlacierNote`, `BULLETINS_URL`, `setCredit` i el botó de tornar-ho a provar.
+- Zona, al primer PR: la cobertura dels arxius de pendent (`hasClassTile`), sense constants noves. Al segon, l'arxiu de boscos.
+
+## PR
+
+1. **Neu i roca** (revisable en mitja hora): el pintat i les seves proves, la feina al worker, la capa, la vista, la llegenda amb les dues frases i els estats, i les mides de JS i de temps. La llegenda hi diu també «Forests and lakes are not drawn yet.»
+2. **Boscos i aigua**: el programa de dades, l'arxiu, la lectura i el crèdit. Treu la frase de dalt.
+3. **Detall**: clotes, rugositat de la roca i comparació amb les captures de la prova.
+
+El primer PR porta l'ADR-0007 amb la decisió de dibuixar al navegador.
+
+**Proves**: unitàries per al pintat (dues tessel·les veïnes donen la mateixa vora, el mateix soroll a dos zooms, sense dada no surt blanc, cap color càlid). Al navegador, amb relleu gravat: vista, estats, frases, 390 px i captures base fetes a CI.
+
+**Riscos**: el JS, el temps al mòbil i la roca que desapareix de lluny.
+
+**Revisió**: Opus, perquè el dibuix sembla una foto i la llegenda parla de neu.
+
+## No comprovat
+
+Cap navegador ni cap mòbil. El pintat en un worker, el PNG i la textura no s'han cronometrat. No s'ha compilat res: les mides de JS són estimacions. No s'ha mirat com es llegeixen els noms ni la trama sobre el blanc, ni si el hash del codi de `slope-build` o el `plugin` de dades necessiten canvis.
