@@ -21,13 +21,32 @@ const lines: [number, number][][] = [
   ],
 ]
 
+const mapWith = (layers: readonly { id: string; type: string }[]) => ({
+  getLayersOrder: () => layers.map((l) => l.id),
+  getLayer: (id: string) => layers.find((l) => l.id === id),
+})
+
 describe('track layers', () => {
-  it('draws the line above the slope and below every label, casing first', () => {
-    const ids = baseStyle().layers.map((l) => l.id)
-    const at = ids.indexOf(trackBeforeId(ids) ?? '')
+  it('stays under the contour figures and the dot of the location', () => {
+    const map = mapWith([
+      { id: 'slope', type: 'raster' },
+      { id: 'basemap-water', type: 'fill' },
+      { id: 'ubac-contour-label', type: 'symbol' },
+      { id: 'ubac-location-accuracy', type: 'fill' },
+      { id: 'peak', type: 'symbol' },
+    ])
+    expect(trackBeforeId(map)).toBe('ubac-contour-label')
+  })
+
+  it('draws the line above the ground and below every label, casing first', () => {
+    const { layers } = baseStyle()
+    const ids = layers.map((l) => l.id)
+    const at = ids.indexOf(trackBeforeId(mapWith(layers)) ?? '')
     expect(at).toBeGreaterThan(ids.indexOf('slope'))
-    for (const layer of baseStyle().layers) {
+    for (const layer of layers) {
+      // Water, roads and lifts over a steep stretch would dim its colour.
       if (layer.type === 'symbol') expect(ids.indexOf(layer.id)).toBeGreaterThanOrEqual(at)
+      else expect(ids.indexOf(layer.id)).toBeLessThan(at)
     }
     expect(trackLayers().map((l) => [l.id, l.type])).toEqual([
       ['ubac-track-casing', 'line'],

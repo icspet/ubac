@@ -150,7 +150,8 @@ test('stays under the line the user draws, whichever comes first', async ({ page
     page.evaluate(() => {
       const order = window.__ubacMap?.getLayersOrder() ?? []
       const at = (id: string) => order.indexOf(id)
-      return at('ubac-track-casing') > at('ubac-contour-line') && at('ubac-contour-line') >= 0
+      const line = at('ubac-contour-line')
+      return line >= 0 && line < at('basemap-water') && line < at('ubac-track-casing')
     })
   await page.getByRole('button', { name: 'Draw', exact: true }).click()
   const { width, height } = page.viewportSize() ?? { width: 0, height: 0 }
