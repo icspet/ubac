@@ -10,6 +10,7 @@ const SELECTABLE = [
   'contours',
   'tilt',
   'location',
+  'eye',
 ] as const
 const ACTIONS = [
   'search',
@@ -30,7 +31,7 @@ describe('the icon set', () => {
     for (const drawing of Object.values(icons)) expect(drawing.line).toMatch(/^M/)
   })
 
-  it('has a filled drawing for each view, Draw, GPX, the contour lines, 3D and the location', () => {
+  it('has a filled drawing for each view, Draw, GPX, the contour lines, 3D, the location and the view from the top', () => {
     for (const name of SELECTABLE) expect(icons[name]).toHaveProperty('filled')
   })
 

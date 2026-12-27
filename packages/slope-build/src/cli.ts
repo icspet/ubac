@@ -45,6 +45,8 @@ async function main() {
       `${http.stats.requests} requests, ${(http.stats.bytes / 1e6).toFixed(1)} MB, ` +
       `${http.stats.retries} retries.`,
   )
+  // Last, so that the lines of the build do not hide them.
+  for (const warning of report.warnings) console.warn(warning)
 }
 
 main().catch((error) => {

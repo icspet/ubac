@@ -146,6 +146,20 @@ describe('runBuild', () => {
     expect(readFileSync(join(dir, 'manifest.json'), 'utf8')).toBe(manifest)
   })
 
+  it('warns about an archive over the size limit, built now or skipped as up to date', async () => {
+    const { run } = world()
+    const built = await run({ maxArchiveBytes: 100 })
+    expect(built.warnings).toEqual([expect.stringContaining('slope-6-32-23.pmtiles')])
+    const skipped = await run({ maxArchiveBytes: 100 })
+    expect(skipped.built).toEqual([])
+    expect(skipped.warnings).toEqual(built.warnings)
+  })
+
+  it('gives no size warning for archives within the limit', async () => {
+    const { run } = world()
+    expect((await run()).warnings).toEqual([])
+  })
+
   it('rebuilds when the ETag changes, and downloads the tiles again', async () => {
     const first = world('"v1"')
     await first.run()

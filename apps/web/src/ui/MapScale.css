@@ -28,7 +28,10 @@
     0 0 4px var(--ubac-nit),
     0 0 6px var(--ubac-nit);
   pointer-events: none;
-  transition: opacity var(--ubac-time-state) var(--ubac-ease);
+  /* It comes back once the credit's text has gone and its box is small again. */
+  transition:
+    opacity var(--ubac-time-state) var(--ubac-ease) var(--ubac-time-state),
+    position 0s var(--ubac-time-state) allow-discrete;
 }
 
 /* The bar ends beside the "i" and grows away from it. */
@@ -63,6 +66,7 @@
 .maplibregl-ctrl-bottom-right:has(.maplibregl-compact-show) .map-scale {
   position: absolute;
   opacity: 0;
+  transition: opacity var(--ubac-time-state) var(--ubac-ease);
 }
 
 /* Held sideways, the panel of a line and a legend leave no room between them for more than the "i". */
@@ -80,7 +84,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .maplibregl-ctrl.map-scale {
+  .maplibregl-ctrl.map-scale,
+  .maplibregl-ctrl-bottom-right:has(.maplibregl-compact-show) .map-scale {
     transition: none;
   }
 }

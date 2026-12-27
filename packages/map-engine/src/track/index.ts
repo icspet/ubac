@@ -20,7 +20,17 @@ export {
   straightReasons,
   undo,
 } from './draw'
+export { type DrawnGround, linesOfColumns, type TopView, viewFromTop } from './from-the-top'
 export { hasElevation, metresBetween } from './line'
+export {
+  cleanName,
+  LINK_MAX_METRES,
+  LINK_MAX_NAME,
+  type LineToLink,
+  type LinkedLine,
+  type LinkResult,
+  readLink,
+} from './link'
 export { GpxError, type GpxErrorReason, MAX_GPX_BYTES, type Track } from './parse-gpx'
 export { columnClass, type SteepMark, steepMarks } from './steep'
 export { cameraForTrack, type Inset } from './track-camera'

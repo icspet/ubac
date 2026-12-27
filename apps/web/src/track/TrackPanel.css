@@ -46,10 +46,12 @@
 }
 
 .track-panel__remove,
+.track-panel__top,
 .track-panel__export {
   color: var(--ubac-grafit-300);
 }
 
+.track-panel__top:disabled,
 .track-panel__export:disabled {
   opacity: var(--ubac-disabled-opacity);
   cursor: default;
@@ -119,6 +121,7 @@
 .draw-tools__button:focus-visible,
 .track-panel__remove:focus-visible,
 .track-panel__export:focus-visible,
+.track-panel__top:focus-visible,
 .track-message__dismiss:focus-visible {
   outline: var(--ubac-focus-ring);
   outline-offset: var(--ubac-focus-offset);
@@ -126,6 +129,7 @@
 
 .track-panel__remove:hover,
 .track-panel__export:hover:enabled,
+.track-panel__top:hover:enabled,
 .track-message__dismiss:hover {
   background: var(--ubac-grafit-700);
   color: var(--ubac-neu);
@@ -219,6 +223,16 @@
 /* All of the panel scrolls, and starts with the key and the warnings: there is no room to keep them
    and the rest in sight. */
 @media (--lowest) {
+  /* Four buttons and the name do not fit one row of the narrow panel. */
+  .track-panel__head {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .track-panel__name {
+    flex-basis: 100%;
+  }
+
   .track-panel:has(.steep-key) {
     overflow-y: auto;
     /* Its bar would run into the rounded corners. */
@@ -245,6 +259,17 @@
     right: 44px;
     bottom: auto;
     z-index: 2;
+  }
+}
+
+/* The name keeps some room beside four buttons, on two lines. */
+@media (--smallest) and (--tall) {
+  .track-panel__head {
+    gap: 0;
+  }
+
+  .track-panel__name {
+    -webkit-line-clamp: 2;
   }
 }
 

@@ -2,6 +2,7 @@ import { type CameraState, FLIGHT, sameCamera, type ViewName, views } from '@uba
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { cameraOf } from '../map/cameraOf'
+import { followCamera } from '../map/followCamera'
 
 const cameraOfView = (name: ViewName): CameraState => {
   const { center, zoom, pitch, bearing } = views[name]
@@ -15,44 +16,17 @@ const cameraOfView = (name: ViewName): CameraState => {
 export function useViewAt(map: MapLibreMap | null): [ViewName | null, (view: ViewName) => void] {
   // The map opens on Europe unless a deep link says otherwise, checked once it exists.
   const [at, setAt] = useState<ViewName | null>('europe')
-  const rest = useRef<CameraState | null>(null)
-  /** The view a flight is heading for. */
-  const flying = useRef<ViewName | null>(null)
+  const follower = useRef<ReturnType<typeof followCamera> | null>(null)
 
   useEffect(() => {
     if (!map) return
-    const leave = () => {
-      flying.current = null
-      rest.current = null
-      setAt(null)
-    }
-    if (sameCamera(cameraOfView('europe'), cameraOf(map))) rest.current = cameraOf(map)
-    else leave()
-
-    // Any other move during a flight (a drag, a search pick, a deep link) takes over from it.
-    const onStart = (event: object) => {
-      if (flying.current && !('ubacView' in event)) leave()
-    }
-    let frame = 0
-    const onEnd = (event: object) => {
-      cancelAnimationFrame(frame)
-      // A frame later: `flyTo` ends the move it replaces before it starts its own.
-      frame = requestAnimationFrame(() => {
-        if (map.isMoving()) return
-        if (flying.current) {
-          if (!('ubacView' in event)) return
-          if (!sameCamera(cameraOfView(flying.current), cameraOf(map))) return leave()
-          flying.current = null
-          rest.current = cameraOf(map)
-        } else if (!rest.current || !sameCamera(rest.current, cameraOf(map))) leave()
-      })
-    }
-    map.on('movestart', onStart)
-    map.on('moveend', onEnd)
+    const following = followCamera(map, 'ubacView', () => setAt(null))
+    follower.current = following
+    if (sameCamera(cameraOfView('europe'), cameraOf(map))) following.rest(cameraOf(map))
+    else setAt(null)
     return () => {
-      cancelAnimationFrame(frame)
-      map.off('movestart', onStart)
-      map.off('moveend', onEnd)
+      following.stop()
+      follower.current = null
     }
   }, [map])
 
@@ -62,8 +36,7 @@ export function useViewAt(map: MapLibreMap | null): [ViewName | null, (view: Vie
       if (!map) return
       // Stop first, so the end of an earlier flight is not taken for the end of this one.
       map.stop()
-      flying.current = view
-      rest.current = null
+      follower.current?.expect(cameraOfView(view))
       map.flyTo(
         { ...views[view], duration: 2400, essential: true },
         { ubacView: view, [FLIGHT]: views[view] },

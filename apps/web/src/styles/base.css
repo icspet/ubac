@@ -78,8 +78,20 @@ summary:active,
   }
 }
 
+.lazy-failed {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding: 8px 16px;
+}
+
+.lazy-failed p {
+  margin: 0;
+}
+
 /* Buttons with no border or fill of their own. One that gains a hover or pressed fill keeps that
-   rule in its own file. A new one joins this list. */
+   rule in its own file. A new one joins this list, unless it is an icon button. */
+:where(.icon-button:not(.surface)),
 .info__button,
 .view-picker__option,
 .day-picker__button,
@@ -95,6 +107,7 @@ summary:active,
 .filter-text,
 .filter-step button,
 .filter-chip,
+.track-panel__top,
 .track-panel__export,
 .track-panel__remove,
 .track-message__dismiss,

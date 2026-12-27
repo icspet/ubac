@@ -1,0 +1,76 @@
+.share {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 8px;
+  margin: 4px 0 8px;
+}
+
+.share:focus {
+  outline: none;
+}
+
+.share__warning,
+.share__simplified,
+.share__long {
+  margin: 0;
+  font: var(--ubac-type-text);
+  text-wrap: pretty;
+}
+
+.share__close {
+  color: var(--ubac-grafit-300);
+}
+
+.share__name {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 8px;
+  font: var(--ubac-type-text);
+}
+
+.share__name input {
+  flex: 1;
+  min-width: 0;
+  height: var(--ubac-touch);
+  padding: 0 12px;
+  border: 1px solid var(--ubac-grafit-600);
+  border-radius: var(--ubac-radius-chip);
+  corner-shape: var(--ubac-corner);
+  background: transparent;
+  color: var(--ubac-neu);
+  /* Under 16 px a phone zooms in on the field. */
+  font: var(--ubac-type-body);
+}
+
+.share__name input:focus-visible {
+  border-color: var(--ubac-blau-400);
+  outline: var(--ubac-focus-ring);
+  outline-offset: -2px;
+}
+
+.share > .profile__button,
+.share__simplified,
+.share__long {
+  grid-column: 1 / -1;
+}
+
+.share > .profile__button {
+  justify-self: start;
+}
+
+/* At the far end of the row of the charts, and as plain as their toggle. */
+.share__open {
+  margin-left: auto;
+  border: 0;
+}
+
+/* A short phone: the longer warnings of a shared line, and the box of a link, need more of the
+   map's room for a row of the panel to stay in sight. */
+@media (--smallest) and (--tall) {
+  .app:has(.track-panel--shared .steep-key),
+  .app:has(.share) {
+    --steep-key: 120px;
+  }
+}

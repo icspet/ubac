@@ -127,6 +127,7 @@ export { type MapViewId, mapViews, setMapView } from './views'
 export {
   filterQuery,
   formatCoordinates,
+  LINE_HASH,
   pointHash,
   readFilter,
   readLinkedPoint,

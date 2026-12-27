@@ -17,6 +17,9 @@ import { allowsLimit, type FilterLimit } from '../slope/filter-controls'
 import { type LinkedPoint, pointFigures, roundPoint } from '../slope/point'
 import { type MapViewId, mapViews } from './index'
 
+/** What a fragment that carries a line starts with (spec 018, `track/link.ts`). */
+export const LINE_HASH = '#line='
+
 const VIEW = 'view'
 const POINT = 'point'
 /** Every parameter that is ours; any other one in the address is left as it is. */

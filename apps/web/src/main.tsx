@@ -11,8 +11,11 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import { iconUrl } from './ui/icons'
+import { watchLinks } from './ui/linkedLine'
 
 openRelief(import.meta.env.VITE_DEM_BASE_URL)
+// Before the map, which would read the line's part of the address as a place.
+watchLinks()
 // The map credit's button is MapLibre's: its "i" is painted from ours (MapView.css).
 document.documentElement.style.setProperty('--icon-info', iconUrl('info'))
 
