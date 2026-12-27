@@ -37,7 +37,15 @@ export function isMissingLabelArchive(msg: ConsoleMessage): boolean {
   return msg.location().url.includes('/basemap-data/') && msg.text().includes('status of 404')
 }
 
-/** A 404 on any archive folder the app reads and tolerates missing: slope or labels. */
+/**
+ * The same for the forest archives of the winter view (spec 019): a region with no archive answers
+ * 404, and the winter map is not drawn there.
+ */
+export function isMissingForestArchive(msg: ConsoleMessage): boolean {
+  return msg.location().url.includes('/forest-data/') && msg.text().includes('status of 404')
+}
+
+/** A 404 on any archive folder the app reads and tolerates missing: slope, labels or forest. */
 export function isMissingArchive(msg: ConsoleMessage): boolean {
-  return isMissingSlopeArchive(msg) || isMissingLabelArchive(msg)
+  return isMissingSlopeArchive(msg) || isMissingLabelArchive(msg) || isMissingForestArchive(msg)
 }

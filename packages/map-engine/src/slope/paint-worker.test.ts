@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { groundCover } from '../winter/cover'
 import { paintWinter } from '../winter/paint'
 import { workerJobs } from '../worker-jobs'
 import { type DecodedImage, tileCentreLatitude } from './core'
@@ -82,6 +83,7 @@ describe('painting the slope in a worker', () => {
 describe('drawing the winter map in the same worker', () => {
   it('paints a tile from its relief, its sides and, far out, its steepest classes', async () => {
     const decode = async (bytes: ArrayBuffer) => {
+      if (new Uint8Array(bytes)[0] === FOREST) return forestImage()
       if (new Uint8Array(bytes)[0] !== CLASSES) return image()
       // The 45 class in the west half, as its index in the red.
       const data = new Uint8ClampedArray(512 * 512 * 4)
@@ -94,6 +96,7 @@ describe('drawing the winter map in the same worker', () => {
       centre: new ArrayBuffer(4),
       sides: { east: new ArrayBuffer(4) },
       classes: classTile(),
+      forest: new Uint8Array([FOREST]).buffer,
     }
     const got = await draw(job, signal)
     const wanted = paintWinter(
@@ -101,10 +104,19 @@ describe('drawing the winter map in the same worker', () => {
       imageGrid(image()),
       { east: imageGrid(image()) },
       (x) => x < 256,
+      groundCover(forestImage(), job.winter, 512),
     )
     expect(Buffer.from(got).equals(Buffer.from(wanted.buffer))).toBe(true)
   })
 })
+
+const FOREST = 7
+/** A forest tile with trees in its north half. */
+const forestImage = () => {
+  const data = new Uint8ClampedArray(514 * 514 * 4)
+  for (let i = 0; i < 514 * 514; i++) data[i * 4] = i < 514 * 257 ? 2 : 1
+  return { data, width: 514, height: 514 }
+}
 
 /** What marks the class tile apart from an elevation image in the fake decoder. */
 const CLASSES = 0x89

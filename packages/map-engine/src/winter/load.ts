@@ -4,18 +4,21 @@ import { neighbourTile, type TileId } from '../slope/core'
 import { neighbourOffset } from '../slope/interpolate'
 import type { Side, WinterJob } from '../slope/paint-worker'
 import { SLOPE_BASE_ZOOM } from '../slope/zooms'
+import type { ForestSource } from './forest-source'
 
 const SIDES: readonly Side[] = ['north', 'south', 'west', 'east']
 
 export interface WinterReads {
-  /** The slope archives: the region that is drawn is theirs, and far out the rock too. */
+  /** The slope archives: what is drawn lies in their region, and far out the rock is theirs. */
   classes: Pick<ClassSource, 'hasClassTile' | 'getClassTile'>
+  /** The forest archives: nothing is drawn where they have no tile. */
+  forest: Pick<ForestSource, 'read'>
   /** The elevation image of a tile, or null where there is none. */
   relief: (tile: TileId, signal: AbortSignal) => Promise<{ data: ArrayBuffer } | null>
   draw: (job: WinterJob, signal: AbortSignal) => Promise<ArrayBuffer>
 }
 
-export function createWinterLoader({ classes, relief, draw }: WinterReads) {
+export function createWinterLoader({ classes, forest, relief, draw }: WinterReads) {
   /** What the archives say of a tile: nothing outside the region. */
   const region = async (
     tile: TileId,
@@ -36,8 +39,8 @@ export function createWinterLoader({ classes, relief, draw }: WinterReads) {
     const tile: TileId = { z: Number(match[1]), x: Number(match[2]), y: Number(match[3]) }
     // MapLibre draws an empty answer as a clear tile: the relief shows, and nothing is white.
     const nothing = new ArrayBuffer(0)
-    const covered = await region(tile, signal)
-    if (!covered) return nothing
+    const [wood, covered] = await Promise.all([forest.read(tile, signal), region(tile, signal)])
+    if (!wood || !covered) return nothing
     const sides: WinterJob['sides'] = {}
     const [centre] = await Promise.all([
       relief(tile, signal),
@@ -48,6 +51,6 @@ export function createWinterLoader({ classes, relief, draw }: WinterReads) {
       }),
     ])
     if (!centre) return nothing
-    return draw({ winter: tile, centre: centre.data, sides, ...covered }, signal)
+    return draw({ winter: tile, centre: centre.data, sides, forest: wood, ...covered }, signal)
   }
 }

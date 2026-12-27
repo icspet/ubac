@@ -5,14 +5,17 @@ import { WINTER_SOURCE } from '../winter/source'
 
 const protocol = vi.hoisted(() => ({ addProtocol: vi.fn(), removeProtocol: vi.fn() }))
 vi.mock('maplibre-gl', () => protocol)
-vi.mock('../protocols', () => ({ reliefImage: vi.fn(), slopeClassSource: () => ({}) }))
+const classes = vi.hoisted(() => ({ hasClassTile: vi.fn(), getClassTile: vi.fn() }))
+vi.mock('../protocols', () => ({ reliefImage: vi.fn(), slopeClassSource: () => classes }))
+const forest = vi.hoisted(() => ({ has: vi.fn(), read: vi.fn() }))
+vi.mock('../winter/forest-source', () => ({ createForestSource: () => forest }))
 
-const { createWinterLayer } = await import('./winter-layer')
+const { createWinterLayer, winterCoverage } = await import('./winter-layer')
 
 /** A map with only the order of its layers. */
 function fakeMap(layers: string[]) {
   const order = [...layers]
-  const sources = new Set<string>()
+  const sources = new Map<string, unknown>()
   const put = (id: string, before?: string) =>
     order.splice(before === undefined ? order.length : order.indexOf(before), 0, id)
   const drop = (id: string) => order.splice(order.indexOf(id), 1)
@@ -23,7 +26,7 @@ function fakeMap(layers: string[]) {
     off: vi.fn(),
     getLayer: (id: string) => (order.includes(id) ? {} : undefined),
     getLayersOrder: () => [...order],
-    addSource: (id: string) => sources.add(id),
+    addSource: (id: string, source: unknown) => sources.set(id, source),
     getSource: (id: string) => (sources.has(id) ? {} : undefined),
     removeSource: (id: string) => sources.delete(id),
     addLayer: ({ id }: { id: string }, before?: string) => put(id, before),
@@ -40,22 +43,47 @@ describe('the winter layer', () => {
   const glacier = glacierLayerIds()
   const style = ['hillshade', ...glacier, 'slope', 'basemap-water', 'basemap-rivers', 'names']
 
-  it('lies under the glacier hatch and under the water, and leaves the map as it was', () => {
+  it('lies under the glacier hatch and over the water, and leaves the map as it was', () => {
     const { map, order, sources } = fakeMap(style)
     const layer = createWinterLayer(map)
     expect(order).toEqual([
       'hillshade',
+      // Under the drawing, which paints its own lakes and leaves the sea clear.
+      'basemap-water',
+      'basemap-rivers',
       WINTER_SOURCE,
       ...glacier,
       'slope',
-      // Over the drawing, so that lakes and the coast do not read as snow.
-      'basemap-water',
-      'basemap-rivers',
       'names',
     ])
     layer.destroy()
     expect(order).toEqual(style)
     expect(sources.size).toBe(0)
     expect(protocol.removeProtocol).toHaveBeenCalledWith(WINTER_SOURCE)
+  })
+
+  it('credits ESA WorldCover while it is on the map', () => {
+    const { map, sources } = fakeMap(style)
+    createWinterLayer(map)
+    expect(sources.get(WINTER_SOURCE)).toMatchObject({
+      attribution:
+        'Adapted from © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium',
+    })
+  })
+})
+
+describe('where the winter map is drawn', () => {
+  // [lng, lat]
+  const at = (lng: number): [number, number][] => [[lng, 42.6]]
+
+  it.each([
+    ['data', true, 'covered'],
+    ['data', false, 'outside'],
+    ['no-data', true, 'outside'],
+  ] as const)('needs the slope classes (%s) and the forest (%s)', async (slope, wood, said) => {
+    classes.hasClassTile.mockResolvedValue(slope)
+    forest.has.mockResolvedValue(wood)
+    // Another place each time: what is found of a tile is kept.
+    expect(await winterCoverage(at(wood ? (slope === 'data' ? 0.1 : 1.1) : 2.1))).toBe(said)
   })
 })

@@ -13,9 +13,13 @@ import { winterStatus } from './winterStatus'
 export const WINTER_NOTE = "Simulated snow, not today's. It says nothing of depth or stability."
 export const WINTER_ROCK_NOTE =
   'White does not mean skiable. Rock is an estimate from steepness, not a danger limit.'
-const MISSING_NOTE = 'Forests and lakes are not drawn yet.'
+const SOURCE_NOTE = 'Forest and water: ESA WorldCover 2021.'
 
 const COLOURS: Colours = { source: WINTER_SOURCE, layers: [[WINTER_SOURCE, 'raster-opacity']] }
+
+/** Where the view is drawn. Its code comes with the layer's. */
+const covers = async (points: readonly (readonly [number, number])[], signal?: AbortSignal) =>
+  (await import('@ubac/map-engine/winter-layer')).winterCoverage(points, signal)
 
 /** The layer is there while this is mounted, and its code is loaded with it. */
 function useWinterLayer(map: MapLibreMap | null) {
@@ -47,7 +51,7 @@ function useWinterLayer(map: MapLibreMap | null) {
 export function WinterView({ map }: { map: MapLibreMap | null }) {
   const { broken, retry } = useWinterLayer(map)
   const drawn = useReveal(map, COLOURS)
-  const coverage = useSlopeCoverage(map, WINTER_MIN_ZOOM)
+  const coverage = useSlopeCoverage(map, WINTER_MIN_ZOOM, covers)
   const status = winterStatus(broken, coverage, drawn)
 
   return (
@@ -81,7 +85,7 @@ export function WinterView({ map }: { map: MapLibreMap | null }) {
         </div>
         <p className="legend__note">{WINTER_NOTE}</p>
         <p className="legend__note">{WINTER_ROCK_NOTE}</p>
-        <p className="legend__note">{MISSING_NOTE}</p>
+        <p className="legend__note">{SOURCE_NOTE}</p>
         <a className="legend__link" href={BULLETINS_URL} target="_blank" rel="noopener">
           Avalanche bulletins
         </a>

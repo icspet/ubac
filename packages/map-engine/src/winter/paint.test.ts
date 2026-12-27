@@ -188,6 +188,15 @@ describe('forest and water', () => {
     expect(pixels(covered(undefined)).every(([, , , a]) => a === 0)).toBe(true)
   })
 
+  it('lets the rock of the relief show through the forest', () => {
+    const cliff = plane(65, 315)
+    const forest = paintWinter(tile, gridOf(cliff), sidesOf(cliff), undefined, () => ({
+      trees: 1,
+      water: 0,
+    }))
+    expect(Math.abs(meanLight(forest) - meanLight(paint(cliff)))).toBeLessThan(12)
+  })
+
   it('keeps the rock of a marked pixel clear of trees and water', () => {
     const marked = () => true
     expect(covered({ trees: 1, water: 0 }, marked)).toEqual(paint(surface, tile, 0, marked))

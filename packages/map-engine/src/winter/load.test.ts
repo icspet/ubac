@@ -11,6 +11,7 @@ function loader(over: Partial<WinterReads> = {}) {
       hasClassTile: vi.fn(async () => 'data' as const),
       getClassTile: vi.fn(async () => ({ coverage: 'data' as const, data: bytes(4) })),
     },
+    forest: { read: vi.fn(async () => bytes(6)) },
     relief: vi.fn(async () => ({ data: bytes(1) })),
     draw: vi.fn(async () => painted),
     ...over,
@@ -31,6 +32,20 @@ describe('a tile of the winter map', () => {
     // From z13 up the rock comes from the relief.
     expect(job?.classes).toBeUndefined()
     expect(reads.classes.getClassTile).not.toHaveBeenCalled()
+  })
+
+  it('hands over the forest of the tile', async () => {
+    const { reads, load } = loader()
+    await load('ubac-winter://14/8222/6049', signal)
+    const [job] = vi.mocked(reads.draw).mock.calls[0] ?? []
+    expect(job?.forest).toEqual(bytes(6))
+  })
+
+  it.each([12, 14])('is clear where there is no forest data (z%i)', async (z) => {
+    const { reads, load } = loader({ forest: { read: vi.fn(async () => null) } })
+    expect((await load(`ubac-winter://${z}/1/1`, signal)).byteLength).toBe(0)
+    expect(reads.relief).not.toHaveBeenCalled()
+    expect(reads.draw).not.toHaveBeenCalled()
   })
 
   it('takes a copy of its slope classes under z13', async () => {
@@ -76,6 +91,7 @@ describe('a tile of the winter map', () => {
   })
 
   it.each([
+    ['the forest', { forest: { read: vi.fn(async () => Promise.reject(new Error('503'))) } }],
     ['the relief of a side', { relief: vi.fn(async () => Promise.reject(new Error('503'))) }],
     [
       'the slope classes',
