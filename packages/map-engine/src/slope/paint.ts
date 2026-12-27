@@ -4,12 +4,12 @@ import type { TileId } from './core'
 import {
   type AroundGrids,
   baseWindow,
+  bilinear,
   groundAround,
   type Neighbour,
   neighboursFor,
   onBase,
-  slopeAround,
-  slopeBetween,
+  pixelAround,
   slopeBlock,
 } from './interpolate'
 import type { Risc } from './palette'
@@ -31,12 +31,12 @@ export function closeUpSlope(
   // One pixel more on each side, to interpolate up to the border.
   const width = size + 2
   const block = new Float32Array(width * width)
-  const slopeOf = slopeAround(centre, around, cellSize)
+  const pixelAt = pixelAround(centre, around, cellSize)
   for (let j = 0; j < width; j++) {
     for (let i = 0; i < width; i++) {
       const edge = i === 0 || j === 0 || i > size || j > size
       block[j * width + i] = edge
-        ? slopeOf(x0 + i - 1, y0 + j - 1)
+        ? pixelAt(x0 + i - 1, y0 + j - 1).slope
         : (inside[(j - 1) * size + i - 1] as number)
     }
   }
@@ -45,7 +45,7 @@ export function closeUpSlope(
   for (let j = 0; j < TILE_SIZE; j++) {
     const y = onBase(y0, size, j)
     for (let i = 0; i < TILE_SIZE; i++) {
-      out[j * TILE_SIZE + i] = slopeBetween(slopeAt, onBase(x0, size, i), y)
+      out[j * TILE_SIZE + i] = bilinear(slopeAt, onBase(x0, size, i), y)
     }
   }
   return out

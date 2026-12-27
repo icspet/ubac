@@ -496,40 +496,61 @@ test.describe('on the map', { tag: '@real-map' }, () => {
     }
   })
 
-  test('paints nothing new while zooming, and is never off the map', async ({ page }) => {
-    await open(page, undefined, `/#14/${LAT}/${LNG}/0/0`)
+  test('stays on the map while finer tiles are painted over it, and says nothing new', async ({
+    page,
+  }) => {
+    await open(page, undefined, STEEP)
     await setFilter(page)
     // Also past the data here: what is said of the view must not change with the zoom.
     const said = folded(page).locator('.filter-status')
     await shot(page)
     const before = await said.innerText()
-    expect(before).not.toContain('Loading')
     const seen = await page.evaluate(async () => {
       const map = window.__ubacMap
       if (!map) throw new Error('No map')
-      let asked = 0
-      let off = 0
+      const canvas = map.getCanvas()
+      const probe = new OffscreenCanvas(64, 64).getContext('2d', { willReadFrequently: true })
+      if (!probe) throw new Error('No 2D canvas')
+      /** Blue pixels of a square at the middle of the map, read as the frame is drawn. */
+      const marked = () => {
+        probe.drawImage(
+          canvas,
+          (canvas.width - 64) / 2,
+          (canvas.height - 64) / 2,
+          64,
+          64,
+          0,
+          0,
+          64,
+          64,
+        )
+        const { data } = probe.getImageData(0, 0, 64, 64)
+        let blue = 0
+        for (let i = 0; i < data.length; i += 4) {
+          if ((data[i + 2] as number) - (data[i] as number) > 30) blue += 1
+        }
+        return blue
+      }
+      const frames: number[] = []
+      const finest = new Set<number>()
+      map.on('render', () => frames.push(marked()))
       map.on('dataloading', (event) => {
-        const { sourceId, tile } = event as { sourceId?: string; tile?: unknown }
-        if (sourceId === 'ubac-filter' && tile) asked += 1
+        const { sourceId, tile } = event as {
+          sourceId?: string
+          tile?: { tileID: { canonical: { z: number } } }
+        }
+        if (sourceId === 'ubac-filter' && tile) finest.add(tile.tileID.canonical.z)
       })
-      map.on('render', () => {
-        if (!map.isSourceLoaded('ubac-filter')) off += 1
-      })
-      for (const zoom of [15, 17, 14.4, 16, 14]) {
+      for (const zoom of [15, 16, 14, 13, 15]) {
         await new Promise<void>((resolve) => {
-          map.once('moveend', () => resolve())
+          map.once('idle', () => resolve())
           map.easeTo({ zoom, duration: 200 })
         })
       }
-      await new Promise<void>((resolve) => {
-        map.once('idle', () => resolve())
-        map.triggerRepaint()
-      })
-      return { asked, off }
+      return { bare: frames.filter((blue) => blue === 0).length, finest: Math.max(...finest) }
     })
-    expect(seen).toEqual({ asked: 0, off: 0 })
-    expect(await said.innerText()).toBe(before)
+    expect(seen).toEqual({ bare: 0, finest: 15 })
+    await expect(said).toHaveText(before)
   })
 
   test('takes a new context when it is lost, and says when it gives up', async ({ page }) => {
@@ -562,6 +583,32 @@ test.describe('on the map', { tag: '@real-map' }, () => {
     await enter(page)
     await expect(status(page)).toHaveText('The filter cannot be shown on this device')
   })
+
+  // A phone short of GPU memory: a texture that is not there reads as zeros, which is flat ground.
+  const real = (method: string, patched: string) =>
+    `{ const real = WebGL2RenderingContext.prototype.${method}; ` +
+    `WebGL2RenderingContext.prototype.${method} = ${patched}; }`
+  const noRoom = (format: number) =>
+    real(
+      'texImage2D',
+      // Level -1 is refused: nothing is allocated, and the error is there to be read.
+      `function (target, level, format, ...rest) { real.call(this, target, format === ${format} ? -1 : level, format, ...rest) }`,
+    )
+  for (const [what, broken] of [
+    ['the elevation texture', noRoom(0x8058)],
+    ['the texture of the first pass', noRoom(0x8d82)],
+    ['its framebuffer', real('framebufferTexture2D', 'function () {}')],
+  ] as const) {
+    test(`says part could not load where there is no room for ${what}`, async ({ page }) => {
+      await page.route('**/assets/filter-worker-entry*.js', async (route) => {
+        const response = await route.fetch()
+        await route.fulfill({ response, body: `${broken}\n${await response.text()}` })
+      })
+      await open(page, undefined, STEEP)
+      await enter(page)
+      await expect(status(page)).toHaveText('Part of the filter could not load')
+    })
+  }
 
   test('asks to zoom in and paints nothing below zoom 13', async ({ page }) => {
     await open(page, undefined, `/#12/${LAT}/${LNG}/0/0`)

@@ -20,6 +20,10 @@
 
 - [x] T008 [US3] "Flat" preset in the filter panel: slope under 5 degrees with the filter's own mark, "Flat ground can lie below slopes that avalanche." always in view, no data never shown as flat; tests. The threshold is still to be checked with Alex on places Alex knows (`packages/map-engine/src/slope/`, `apps/web/src/ui/`)
 
+## Phase 3: sharper mark, card #315
+
+- [x] T010 [US1] Paint the filter at z14 and z15 between the z13 pixels, as the slope colours are, with the point card reading there; pixel tests against the CPU at both zooms and at tile borders (`packages/map-engine/src/slope/`, `apps/web/e2e/filter-pixels.spec.ts`)
+
 ## Dependencies
 
 - T001, T002 and T003 can run in parallel. The tile worker (T002 of spec 005, #203) comes with this card.

@@ -4,6 +4,20 @@ const TILE_SIZE = 512
 /** Ground gentler than this, in degrees, has no aspect: it would swing with the noise. */
 export const ASPECT_MIN_SLOPE = 5
 
+/** The same limit as a gradient, rise over run. */
+export const ASPECT_MIN_GRADIENT = Math.tan((ASPECT_MIN_SLOPE * Math.PI) / 180)
+
+/**
+ * The compass bearing of a gradient towards `east` and `north`, in degrees clockwise from north,
+ * [0, 360).
+ */
+export function bearingOf(east: number, north: number): number {
+  const bearing = (Math.atan2(east, north) * 180) / Math.PI
+  // Rounding to Float32 can turn a bearing just west of north into 360.
+  const stored = Math.fround(bearing < 0 ? bearing + 360 : bearing)
+  return stored < 360 ? stored : 0
+}
+
 /** Ground size of one 512 px Web Mercator pixel, in metres, at a latitude and zoom. */
 export function metersPerPixel(latitudeDeg: number, zoom: number): number {
   return (EARTH_CIRCUMFERENCE_M * Math.cos((latitudeDeg * Math.PI) / 180)) / (2 ** zoom * TILE_SIZE)
@@ -40,6 +54,7 @@ export function slopeDegrees(
  *
  * `aspect`, `width * height` long, is filled from the same gradient: the compass bearing the
  * ground falls towards, in degrees clockwise from north, [0, 360). NaN under `ASPECT_MIN_SLOPE`.
+ * `downhill`, twice as long, is filled with that gradient, rise over run: east, then north.
  */
 export function slopeDegreesPadded(
   padded: Float32Array,
@@ -47,6 +62,7 @@ export function slopeDegreesPadded(
   height: number,
   cellSize: number,
   aspect?: Float32Array,
+  downhill?: Float32Array,
 ): Float32Array {
   const stride = width + 2
   if (padded.length !== stride * (height + 2)) {
@@ -72,14 +88,13 @@ export function slopeDegreesPadded(
       const dzdy = (g + 2 * h + j - (a + 2 * b + c)) / k
       const at = y * width + x
       out[at] = (Math.atan(Math.hypot(dzdx, dzdy)) * 180) / Math.PI
+      // Rows grow southwards, so downhill is (-dzdx) to the east and (+dzdy) to the north.
+      if (downhill) {
+        downhill[2 * at] = -dzdx
+        downhill[2 * at + 1] = dzdy
+      }
       if (!aspect) continue
-      if ((out[at] as number) >= ASPECT_MIN_SLOPE) {
-        // Rows grow southwards, so downhill is (-dzdx) to the east and (+dzdy) to the north.
-        const bearing = (Math.atan2(-dzdx, dzdy) * 180) / Math.PI
-        // Rounding to Float32 can turn a bearing just west of north into 360.
-        const stored = Math.fround(bearing < 0 ? bearing + 360 : bearing)
-        aspect[at] = stored < 360 ? stored : 0
-      } else aspect[at] = Number.NaN
+      aspect[at] = (out[at] as number) >= ASPECT_MIN_SLOPE ? bearingOf(-dzdx, dzdy) : Number.NaN
     }
   }
   return out
