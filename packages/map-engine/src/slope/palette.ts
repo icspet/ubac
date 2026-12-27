@@ -2,6 +2,12 @@ import { risc } from '@ubac/design-tokens'
 
 export type Risc = Readonly<Record<30 | 35 | 40 | 45, string>>
 
+/**
+ * Colours that give each class its index in the red, for a worker that reads the classes of a tile
+ * back from its picture.
+ */
+export const CLASS_IN_RED: Risc = { 30: '#010000', 35: '#020000', 40: '#030000', 45: '#040000' }
+
 const SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
 
 const TABLE = Uint32Array.from({ length: 256 }, (_, n) => {

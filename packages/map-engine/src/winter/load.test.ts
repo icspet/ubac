@@ -1,0 +1,94 @@
+import { describe, expect, it, vi } from 'vitest'
+import { createWinterLoader, type WinterReads } from './load'
+
+const signal = new AbortController().signal
+const bytes = (value: number) => new Uint8Array([value]).buffer
+const painted = bytes(9)
+
+function loader(over: Partial<WinterReads> = {}) {
+  const reads: WinterReads = {
+    classes: {
+      hasClassTile: vi.fn(async () => 'data' as const),
+      getClassTile: vi.fn(async () => ({ coverage: 'data' as const, data: bytes(4) })),
+    },
+    relief: vi.fn(async () => ({ data: bytes(1) })),
+    draw: vi.fn(async () => painted),
+    ...over,
+  }
+  return { reads, load: createWinterLoader(reads) }
+}
+
+describe('a tile of the winter map', () => {
+  it('is drawn from its relief and that of its four sides', async () => {
+    const { reads, load } = loader()
+    expect(await load('ubac-winter://14/8222/6049', signal)).toBe(painted)
+    const asked = vi.mocked(reads.relief).mock.calls.map(([t]) => `${t.x}/${t.y}`)
+    expect(asked.sort()).toEqual(
+      ['8221/6049', '8222/6048', '8222/6049', '8222/6050', '8223/6049'].sort(),
+    )
+    const [job] = vi.mocked(reads.draw).mock.calls[0] ?? []
+    expect(Object.keys(job?.sides ?? {}).sort()).toEqual(['east', 'north', 'south', 'west'])
+    // From z13 up the rock comes from the relief.
+    expect(job?.classes).toBeUndefined()
+    expect(reads.classes.getClassTile).not.toHaveBeenCalled()
+  })
+
+  it('takes a copy of its slope classes under z13', async () => {
+    const kept = bytes(4)
+    const { reads, load } = loader({
+      classes: {
+        hasClassTile: vi.fn(async () => 'data' as const),
+        getClassTile: vi.fn(async () => ({ coverage: 'data' as const, data: kept })),
+      },
+    })
+    await load('ubac-winter://12/2055/1512', signal)
+    const [job] = vi.mocked(reads.draw).mock.calls[0] ?? []
+    expect(job?.classes).toEqual(kept)
+    // The bytes are moved to the worker, and others may hold the same read.
+    expect(job?.classes).not.toBe(kept)
+  })
+
+  it.each([12, 14])('is clear outside the region, with nothing read (z%i)', async (z) => {
+    const { reads, load } = loader({
+      classes: {
+        hasClassTile: vi.fn(async () => 'no-data' as const),
+        getClassTile: vi.fn(async () => ({ coverage: 'no-data' as const })),
+      },
+    })
+    expect((await load(`ubac-winter://${z}/1/1`, signal)).byteLength).toBe(0)
+    expect(reads.relief).not.toHaveBeenCalled()
+    expect(reads.draw).not.toHaveBeenCalled()
+  })
+
+  it('is clear where there is no elevation', async () => {
+    const { reads, load } = loader({ relief: vi.fn(async () => null) })
+    expect((await load('ubac-winter://14/1/1', signal)).byteLength).toBe(0)
+    expect(reads.draw).not.toHaveBeenCalled()
+  })
+
+  it('leaves out a side that does not exist', async () => {
+    const { reads, load } = loader({
+      relief: vi.fn(async (t) => (t.x === 8223 ? null : { data: bytes(1) })),
+    })
+    await load('ubac-winter://14/8222/6049', signal)
+    const [job] = vi.mocked(reads.draw).mock.calls[0] ?? []
+    expect(Object.keys(job?.sides ?? {}).sort()).toEqual(['north', 'south', 'west'])
+  })
+
+  it.each([
+    ['the relief of a side', { relief: vi.fn(async () => Promise.reject(new Error('503'))) }],
+    [
+      'the slope classes',
+      {
+        classes: {
+          hasClassTile: vi.fn(),
+          getClassTile: vi.fn(async () => Promise.reject(new Error('503'))),
+        },
+      },
+    ],
+  ])('fails, never drawn in part, when %s cannot be read', async (_, over) => {
+    const { reads, load } = loader(over as Partial<WinterReads>)
+    await expect(load('ubac-winter://12/2055/1512', signal)).rejects.toThrow('503')
+    expect(reads.draw).not.toHaveBeenCalled()
+  })
+})

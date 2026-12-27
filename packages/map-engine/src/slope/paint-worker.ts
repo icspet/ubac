@@ -9,7 +9,7 @@ import { type DecodedImage, neighbourTile, type TileId, tileCentreLatitude } fro
 import type { DemData } from './dem-source'
 import { type Neighbour, neighbourOffset } from './interpolate'
 import { closeUpSlope, paintSlope } from './paint'
-import type { Risc } from './palette'
+import { CLASS_IN_RED, type Risc, recolourClassTile } from './palette'
 import { type ElevationGrid, imageGrid, overscaledGrid } from './point'
 import { metersPerPixel } from './slope'
 
@@ -36,7 +36,12 @@ export interface WinterJob {
   winter: TileId
   centre: ArrayBuffer
   sides: Partial<Record<Side, ArrayBuffer>>
+  /** Under z13, the slope classes of the tile as the archives hold them: its rock comes from them. */
+  classes?: ArrayBuffer | undefined
 }
+
+/** The index of the steepest class, 45° and over, in the red of a tile painted `CLASS_IN_RED`. */
+const STEEPEST = 4
 
 export type PaintPort<Out, In> = JobPort<Out, In>
 export type PaintRequest = ((PaintJob | WinterJob) & { id: number }) | Cancel
@@ -63,7 +68,12 @@ export function servePaint(port: PaintPort<PaintReply, PaintRequest>, deps: Pain
     return overscaledGrid(await decoded(nameOf(dem.window.parent), dem.parent), dem.window)
   }
 
-  const drawWinter = async ({ winter, centre, sides }: WinterJob, cancelled: () => boolean) => {
+  const steepestOf = async (classes: ArrayBuffer) => {
+    const { data, width } = await deps.decodeImage(recolourClassTile(classes, CLASS_IN_RED))
+    return (x: number, y: number) => data[(y * width + x) * 4] === STEEPEST
+  }
+  const drawWinter = async (job: WinterJob, cancelled: () => boolean) => {
+    const { winter, centre, sides, classes } = job
     const { z, x, y } = winter
     // Apart from the tiles of the slope, which are kept by the same names.
     const read = async (name: string, bytes: ArrayBuffer) =>
@@ -72,12 +82,13 @@ export function servePaint(port: PaintPort<PaintReply, PaintRequest>, deps: Pain
       const [dx, dy] = neighbourOffset(side as Side)
       return [side, await read(`${z}/${x + dx}/${y + dy}`, bytes)] as const
     }
-    const [ground, ...others] = await Promise.all([
+    const [ground, steep, ...others] = await Promise.all([
       read(`${z}/${x}/${y}`, centre),
+      classes && steepestOf(classes),
       ...Object.entries(sides).map(beside),
     ])
     if (cancelled()) return
-    const rgba = paintWinter(winter, ground, Object.fromEntries(others))
+    const rgba = paintWinter(winter, ground, Object.fromEntries(others), steep)
     return deps.encodePng(rgba, ground.size, ground.size)
   }
 

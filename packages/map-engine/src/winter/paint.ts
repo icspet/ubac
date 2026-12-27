@@ -17,8 +17,12 @@ const SUN_ALTITUDE = 38
 const ROCK_FROM = 47
 const ROCK_RAMP = 9
 const ROCK_COVER = 0.9
-/** The slope that ground counts as when it is only known to be in the steepest class. */
-const ROCK_MARKED = 52
+/**
+ * The cover of rock marked from the slope classes, far out. Lighter than rock at its fullest, as
+ * each marked pixel stands for more ground than is steep. Neither grain nor roughness thins it:
+ * on coarse ground they would take away rock that is there.
+ */
+const ROCK_FAR_COVER = 0.6
 /** Degrees that the grain and the roughness of the ground move the edge of the rock by. */
 const ROCK_GRAIN = 3.5
 const ROCK_ROUGH = 8
@@ -187,9 +191,11 @@ export function paintWinter(
 
       // Fades out where the radius is under a pixel.
       const rough = roughAt > 0 ? clamp(over(at, roughAt) / ROUGH_HEIGHT, -1, 1) : 0
-      const degrees = steep ? (steep(x, y) ? ROCK_MARKED : 0) : (slope[i] as number)
+      const degrees = slope[i] as number
       let bare = 0
-      if (degrees > ROCK_FROM - 2 * ROCK_GRAIN - ROCK_ROUGH) {
+      if (steep) {
+        bare = steep(x, y) ? ROCK_FAR_COVER : 0
+      } else if (degrees > ROCK_FROM - 2 * ROCK_GRAIN - ROCK_ROUGH) {
         const speckle = grain((column * size + x + 0.5) * pixel, south, pixel)
         const past = degrees + ROCK_GRAIN * speckle + ROCK_ROUGH * rough - ROCK_FROM
         bare = clamp(past / ROCK_RAMP, 0, 1) * ROCK_COVER

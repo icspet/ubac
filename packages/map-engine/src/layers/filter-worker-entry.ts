@@ -5,13 +5,11 @@ import { createFilterPainter } from '../slope/filter-painter'
 import { MARK } from '../slope/filter-shader'
 import type { Neighbour } from '../slope/interpolate'
 import { overscaleTerrarium } from '../slope/overscale'
-import { recolourClassTile } from '../slope/palette'
+import { CLASS_IN_RED, recolourClassTile } from '../slope/palette'
 import type { FilterReply, FilterRequest, TileInput } from './filter-layer'
 
 /** The side of an elevation tile. */
 const DEM_SIZE = 512
-/** Class tiles are painted with their index in the red, which the shader reads back. */
-const CLASS_IN_RED = { 30: '#010000', 35: '#020000', 40: '#030000', 45: '#040000' }
 const port = self as unknown as {
   onmessage: (event: MessageEvent<FilterRequest>) => void
   postMessage: (reply: FilterReply, transfer?: Transferable[]) => void

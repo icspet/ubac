@@ -1,26 +1,43 @@
 /** What the winter source gets for a tile: its picture, or nothing where there is none to draw. */
+import type { ClassSource } from '../slope/class-source'
 import { neighbourTile, type TileId } from '../slope/core'
 import { neighbourOffset } from '../slope/interpolate'
 import type { Side, WinterJob } from '../slope/paint-worker'
+import { SLOPE_BASE_ZOOM } from '../slope/zooms'
 
 const SIDES: readonly Side[] = ['north', 'south', 'west', 'east']
 
 export interface WinterReads {
-  /** Whether the tile is in the region that is drawn. */
-  covered: (tile: TileId, signal: AbortSignal) => Promise<boolean>
+  /** The slope archives: the region that is drawn is theirs, and far out the rock too. */
+  classes: Pick<ClassSource, 'hasClassTile' | 'getClassTile'>
   /** The elevation image of a tile, or null where there is none. */
   relief: (tile: TileId, signal: AbortSignal) => Promise<{ data: ArrayBuffer } | null>
   draw: (job: WinterJob, signal: AbortSignal) => Promise<ArrayBuffer>
 }
 
-export function createWinterLoader({ covered, relief, draw }: WinterReads) {
+export function createWinterLoader({ classes, relief, draw }: WinterReads) {
+  /** What the archives say of a tile: nothing outside the region. */
+  const region = async (
+    tile: TileId,
+    signal: AbortSignal,
+  ): Promise<{ classes?: ArrayBuffer } | undefined> => {
+    if (tile.z >= SLOPE_BASE_ZOOM) {
+      return (await classes.hasClassTile(tile, signal)) === 'data' ? {} : undefined
+    }
+    const read = await classes.getClassTile(tile, signal)
+    if (read.coverage !== 'data' || !read.data.byteLength) return undefined
+    // A copy: the bytes are moved to the worker, and others may hold the same read.
+    return { classes: read.data.slice(0) }
+  }
+
   return async (url: string, signal: AbortSignal): Promise<ArrayBuffer> => {
     const match = /:\/\/(\d+)\/(\d+)\/(\d+)$/.exec(url)
     if (!match) throw new Error(`Not a winter tile: ${url}`)
     const tile: TileId = { z: Number(match[1]), x: Number(match[2]), y: Number(match[3]) }
     // MapLibre draws an empty answer as a clear tile: the relief shows, and nothing is white.
     const nothing = new ArrayBuffer(0)
-    if (!(await covered(tile, signal))) return nothing
+    const covered = await region(tile, signal)
+    if (!covered) return nothing
     const sides: WinterJob['sides'] = {}
     const [centre] = await Promise.all([
       relief(tile, signal),
@@ -30,6 +47,7 @@ export function createWinterLoader({ covered, relief, draw }: WinterReads) {
         if (image) sides[side] = image.data
       }),
     ])
-    return centre ? draw({ winter: tile, centre: centre.data, sides }, signal) : nothing
+    if (!centre) return nothing
+    return draw({ winter: tile, centre: centre.data, sides, ...covered }, signal)
   }
 }

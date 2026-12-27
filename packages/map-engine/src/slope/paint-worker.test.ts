@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import { tileCentreLatitude } from './core'
+import { paintWinter } from '../winter/paint'
+import { workerJobs } from '../worker-jobs'
+import { type DecodedImage, tileCentreLatitude } from './core'
 import { overscaleTerrarium, overscaleWindow } from './overscale'
 import { closeUpSlope, paintSlope } from './paint'
 import {
@@ -8,6 +10,7 @@ import {
   type PaintRequest,
   paintClient,
   servePaint,
+  type WinterJob,
 } from './paint-worker'
 import { imageGrid } from './point'
 import { metersPerPixel } from './slope'
@@ -75,3 +78,80 @@ describe('painting the slope in a worker', () => {
     expect(new Uint8ClampedArray(got)).toEqual(wanted)
   })
 })
+
+describe('drawing the winter map in the same worker', () => {
+  it('paints a tile from its relief, its sides and, far out, its steepest classes', async () => {
+    const decode = async (bytes: ArrayBuffer) => {
+      if (new Uint8Array(bytes)[0] !== CLASSES) return image()
+      // The 45 class in the west half, as its index in the red.
+      const data = new Uint8ClampedArray(512 * 512 * 4)
+      for (let i = 0; i < 512 * 512; i++) data[i * 4] = i % 512 < 256 ? 4 : 0
+      return { data, width: 512, height: 512 }
+    }
+    const { draw } = winter(decode)
+    const job = {
+      winter: { z: 12, x: 2055, y: 1510 },
+      centre: new ArrayBuffer(4),
+      sides: { east: new ArrayBuffer(4) },
+      classes: classTile(),
+    }
+    const got = await draw(job, signal)
+    const wanted = paintWinter(
+      job.winter,
+      imageGrid(image()),
+      { east: imageGrid(image()) },
+      (x) => x < 256,
+    )
+    expect(Buffer.from(got).equals(Buffer.from(wanted.buffer))).toBe(true)
+  })
+})
+
+/** What marks the class tile apart from an elevation image in the fake decoder. */
+const CLASSES = 0x89
+
+function winter(decode: (bytes: ArrayBuffer) => Promise<DecodedImage>) {
+  const page: PaintPort<PaintRequest, PaintReply> = {
+    onmessage: null,
+    onerror: null,
+    postMessage: (data) => queueMicrotask(() => worker.onmessage?.({ data })),
+  }
+  const worker: PaintPort<PaintReply, PaintRequest> = {
+    onmessage: null,
+    onerror: null,
+    postMessage: (data) => queueMicrotask(() => page.onmessage?.({ data })),
+  }
+  servePaint(worker, { decodeImage: decode, encodePng: async (rgba) => rgba.slice().buffer })
+  const draw = workerJobs<WinterJob>(() => page, { cannot: 'Cannot', failed: 'Failed' })
+  return { draw }
+}
+
+/** The smallest class tile that can be given its colours: one pixel of the build's layout. */
+function classTile(): ArrayBuffer {
+  const chunk = (type: string, data: number[]) => [
+    0,
+    0,
+    0,
+    data.length,
+    ...[...type].map((c) => c.charCodeAt(0)),
+    ...data,
+    0,
+    0,
+    0,
+    0,
+  ]
+  return new Uint8Array([
+    CLASSES,
+    0x50,
+    0x4e,
+    0x47,
+    0x0d,
+    0x0a,
+    0x1a,
+    0x0a,
+    ...chunk('IHDR', [0, 0, 0, 1, 0, 0, 0, 1, 4, 3, 0, 0, 0]),
+    ...chunk('PLTE', new Array(15).fill(0)),
+    ...chunk('tRNS', [0]),
+    ...chunk('IDAT', [0]),
+    ...chunk('IEND', []),
+  ]).buffer
+}

@@ -18,6 +18,8 @@ export const WINTER_MIN_ZOOM = 9
 export const WINTER_MAX_ZOOM = 15
 
 export function createWinterLayer(map: MapLibreMap) {
+  const classes = slopeClassSource()
+  if (!classes) throw new Error('registerProtocols has not run')
   const draw = workerJobs<WinterJob>(
     () =>
       new Worker(new URL('../slope/paint-worker-entry.ts', import.meta.url), {
@@ -26,14 +28,16 @@ export function createWinterLayer(map: MapLibreMap) {
     { cannot: 'Cannot draw the winter map', failed: 'The winter worker failed' },
   )
   const load = createWinterLoader({
-    covered: async (tile, signal) => {
-      const classes = slopeClassSource()
-      if (!classes) throw new Error('registerProtocols has not run')
-      return (await classes.hasClassTile(tile, signal)) === 'data'
-    },
+    classes,
     relief: reliefImage,
-    draw: (job, signal) =>
-      draw(job, signal, [job.centre, ...(Object.values(job.sides) as ArrayBuffer[])]),
+    draw: (job, signal) => {
+      const read = [job.centre, job.classes, ...Object.values(job.sides)]
+      return draw(
+        job,
+        signal,
+        read.filter((bytes) => bytes !== undefined),
+      )
+    },
   })
   addProtocol(WINTER_SOURCE, async (params, abort) => ({
     data: await load(params.url, abort.signal),
