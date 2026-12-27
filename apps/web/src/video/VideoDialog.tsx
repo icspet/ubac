@@ -8,10 +8,11 @@ import { canMakeVideos, type Progress, recordVideo, type VideoLine } from './rec
 import { canShare, shareFile } from './share'
 import './VideoDialog.css'
 
-const loadPosterMaker = () => import('../poster/PosterMaker')
+const loadLineMaker = () => import('../poster/LineMaker')
 const KINDS = [
   { id: 'video', label: 'Video' },
   { id: 'poster', label: 'Poster' },
+  { id: 'card', label: 'Card' },
 ] as const
 type Kind = (typeof KINDS)[number]['id']
 
@@ -25,7 +26,7 @@ const videoFileName = (name: string | null) => gpxFileName(name).replace(/\.gpx$
 const working = ({ stage, share }: Progress) =>
   `${stage === 'loading' ? 'Loading the map' : 'Making the video'}: ${Math.floor(share * 100)}%`
 
-/** Makes a video or a poster of the line, shows it and saves it. Closing it stops the work. */
+/** Makes a video, a poster or a pocket card of the line, shows it and saves it. Closing it stops the work. */
 export default function VideoDialog({ line, onClose }: { line: VideoLine; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -33,9 +34,9 @@ export default function VideoDialog({ line, onClose }: { line: VideoLine; onClos
   const work = useRef<AbortController | null>(null)
   const [state, setState] = useState<State>({ step: 'checking' })
   const [kind, setKind] = useState<Kind>('video')
-  // Once chosen it stays, hidden, so that going back to the video loses neither.
-  const [postered, setPostered] = useState(false)
-  const [posterBusy, setPosterBusy] = useState(false)
+  // Once chosen one stays, hidden, so that going back to another loses neither.
+  const [chosen, setChosen] = useState<Exclude<Kind, 'video'>[]>([])
+  const [pictureBusy, setPictureBusy] = useState(false)
 
   useEffect(() => {
     let gone = false
@@ -91,7 +92,7 @@ export default function VideoDialog({ line, onClose }: { line: VideoLine; onClos
       onClose={onClose}
     >
       <div className="video-dialog__head">
-        <h2 id="video-title">{kind === 'video' ? 'Video' : 'Poster'} of the line</h2>
+        <h2 id="video-title">{KINDS.find((k) => k.id === kind)?.label} of the line</h2>
         <button
           type="button"
           className="icon-button"
@@ -102,7 +103,7 @@ export default function VideoDialog({ line, onClose }: { line: VideoLine; onClos
         </button>
       </div>
       {/* One map at a time: the choice waits while one is being drawn. */}
-      <fieldset className="video-dialog__kind" disabled={making || posterBusy}>
+      <fieldset className="video-dialog__kind" disabled={making || pictureBusy}>
         <Segmented
           legend="What to make"
           name="ubac-share"
@@ -110,7 +111,7 @@ export default function VideoDialog({ line, onClose }: { line: VideoLine; onClos
           value={kind}
           onChange={(next) => {
             setKind(next)
-            if (next === 'poster') setPostered(true)
+            if (next !== 'video' && !chosen.includes(next)) setChosen([...chosen, next])
           }}
         />
       </fieldset>
@@ -185,11 +186,11 @@ export default function VideoDialog({ line, onClose }: { line: VideoLine; onClos
           )}
         </div>
       </div>
-      {postered && (
-        <div className="video-dialog__body" hidden={kind !== 'poster'}>
-          <LazyPart load={loadPosterMaker} props={{ line, onBusy: setPosterBusy }} />
+      {chosen.map((picture) => (
+        <div key={picture} className="video-dialog__body" hidden={kind !== picture}>
+          <LazyPart load={loadLineMaker} props={{ kind: picture, line, onBusy: setPictureBusy }} />
         </div>
-      )}
+      ))}
     </dialog>
   )
 }

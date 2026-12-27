@@ -1,5 +1,12 @@
+import { EAWS_URL } from '@ubac/map-engine'
 import type { LineProfile } from '@ubac/map-engine/profile'
-import { SAMPLE_STEP } from '@ubac/map-engine/profile'
+import {
+  FILE_ELEVATION_GAP,
+  SAMPLE_STEP,
+  TERRAIN_ELEVATION_GAP,
+  TERRAIN_FAILED,
+  TERRAIN_GAP,
+} from '@ubac/map-engine/profile'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { type ReactNode, useRef } from 'react'
 import { COARSE_NOTE, longLineNote, SLOPE_NOTE } from '../ui/filterNote'
@@ -7,7 +14,7 @@ import { LineCharts } from './LineCharts'
 import { TerrainFigures } from './TerrainFigures'
 
 /** The European Avalanche Warning Services, as in the slope legend. An e2e test compares them. */
-export const BULLETINS_URL = 'https://www.avalanches.org/'
+export const BULLETINS_URL = EAWS_URL
 
 interface Props {
   map: MapLibreMap | null
@@ -75,13 +82,9 @@ export function LineProfileView(props: Props) {
       <div className="profile__notes" data-stale={stale} inert={stale}>
         <div role="status">
           {failed ? (
-            <p className="profile__status">Some terrain data could not be loaded.</p>
+            <p className="profile__status">{TERRAIN_FAILED}</p>
           ) : (
-            profile.missingTerrain && (
-              <p className="profile__status">
-                No terrain data for part of the line: the chart is hatched there.
-              </p>
-            )
+            profile.missingTerrain && <p className="profile__status">{TERRAIN_GAP}</p>
           )}
           {profile.columns.some((c) => c.slope !== null && c.gradient === null) && (
             <p className="profile__status">
@@ -90,12 +93,10 @@ export function LineProfileView(props: Props) {
             </p>
           )}
           {profile.elevationSource === 'file' && profile.missingElevation && (
-            <p className="profile__status">
-              No elevation for part of the line: ascent and descent leave it out.
-            </p>
+            <p className="profile__status">{FILE_ELEVATION_GAP}</p>
           )}
           {profile.elevationSource === 'terrain' && profile.missingElevation && (
-            <p className="profile__status">Ascent and descent leave out the part with no data.</p>
+            <p className="profile__status">{TERRAIN_ELEVATION_GAP}</p>
           )}
           {coarse && !keyed && <p className="profile__status">{COARSE_NOTE}</p>}
           {profile.step > SAMPLE_STEP && (

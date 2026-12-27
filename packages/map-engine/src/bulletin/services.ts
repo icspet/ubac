@@ -65,6 +65,9 @@ export const SERVICES: Record<string, { name: string; url: string }> = {
   },
 }
 
+/** The European Avalanche Warning Services, where every bulletin can be found. */
+export const EAWS_URL = 'https://www.avalanches.org/'
+
 /** ICGC, not Lauegi, publishes the northern fringe of Aran, despite its id. */
 const PUBLISHED_BY: Record<string, string> = { 'ES-CT-L-04': 'ES-CT' }
 

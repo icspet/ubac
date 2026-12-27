@@ -1,30 +1,46 @@
 import { gpxFileName } from '@ubac/map-engine/track'
-import { useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { download } from '../track/download'
-import type { VideoLine } from '../video/record'
 import { canShare, shareFile } from '../video/share'
-import { makePoster, type Poster } from './makePoster'
-import './PosterMaker.css'
+import './PictureMaker.css'
+
+export interface Picture {
+  blob: Blob
+  /** What of the map or the line's places is not in the picture; empty for none. */
+  missing: string
+  /** All the words written on it. */
+  words: string
+}
+
+export interface Field {
+  label: string
+  initial?: string
+  length: number
+}
+
+interface Props {
+  /** "poster" or "card", as written in its buttons. */
+  noun: 'poster' | 'card'
+  /** How it is named to who cannot see it. */
+  alt: string
+  intro: ReactNode
+  /** The first one is the name, which the file is named after. */
+  fields: readonly Field[]
+  make: (values: string[], options: { stage: HTMLElement; signal: AbortSignal }) => Promise<Picture>
+  onBusy: (busy: boolean) => void
+}
 
 type State =
   | { step: 'ready' | 'making' | 'failed' }
-  | { step: 'done'; file: File; url: string; poster: Poster }
+  | { step: 'done'; file: File; url: string; picture: Picture }
 
-const posterFileName = (name: string) => gpxFileName(name || null).replace(/\.gpx$/, '.png')
+const pictureFileName = (name: string) => gpxFileName(name || null).replace(/\.gpx$/, '.png')
 
-/** Makes a poster of the line, shows it and saves it. Leaving the dialog stops the work. */
-export default function PosterMaker({
-  line,
-  onBusy,
-}: {
-  line: VideoLine
-  onBusy: (busy: boolean) => void
-}) {
+/** Makes a picture of the line, shows it and saves it. Leaving the dialog stops the work. */
+export function PictureMaker({ noun, alt, intro, fields, make, onBusy }: Props) {
   const stage = useRef<HTMLDivElement>(null)
   const work = useRef<AbortController | null>(null)
-  // Typed here, and never filled in from the file: both can say where and when.
-  const [name, setName] = useState('')
-  const [date, setDate] = useState('')
+  const [values, setValues] = useState(() => fields.map((field) => field.initial ?? ''))
   const [state, setState] = useState<State>({ step: 'ready' })
 
   useEffect(() => () => work.current?.abort(), [])
@@ -36,16 +52,16 @@ export default function PosterMaker({
   const making = state.step === 'making'
   useEffect(() => onBusy(making), [making, onBusy])
 
-  const make = async () => {
+  const start = async () => {
     if (!stage.current) return
     const abort = new AbortController()
     work.current = abort
     setState({ step: 'making' })
     try {
-      const title = { name, date }
-      const poster = await makePoster(line, title, { stage: stage.current, signal: abort.signal })
-      const file = new File([poster.blob], posterFileName(name.trim()), { type: 'image/png' })
-      setState({ step: 'done', file, url: URL.createObjectURL(file), poster })
+      const picture = await make(values, { stage: stage.current, signal: abort.signal })
+      const name = pictureFileName(values[0]?.trim() ?? '')
+      const file = new File([picture.blob], name, { type: 'image/png' })
+      setState({ step: 'done', file, url: URL.createObjectURL(file), picture })
     } catch {
       // Not logged: an error may quote the places of the line.
       if (!abort.signal.aborted) setState({ step: 'failed' })
@@ -56,31 +72,22 @@ export default function PosterMaker({
     setState({ step: 'ready' })
   }
   /** New words make the picture shown an old one. */
-  const retype = (set: (value: string) => void) => (value: string) => {
-    set(value)
+  const retype = (at: number, value: string) => {
+    setValues((were) => were.map((was, i) => (i === at ? value : was)))
     setState({ step: 'ready' })
   }
-  const fields = [
-    { label: 'Name, optional', value: name, set: retype(setName), length: 60 },
-    { label: 'Date, optional', value: date, set: retype(setDate), length: 40 },
-  ]
 
   return (
     <>
-      {state.step !== 'done' && (
-        <div className="video-dialog__text">
-          <p>A 3:4 picture for printing. The line and the picture stay on this device.</p>
-          <p>It shows where the line goes. Trim it first to leave out the start or the end.</p>
-        </div>
-      )}
+      {state.step !== 'done' && <div className="video-dialog__text">{intro}</div>}
       <form
         className="poster-form"
         onSubmit={(event) => {
           event.preventDefault()
-          if (!making) void make()
+          if (!making) void start()
         }}
       >
-        {fields.map(({ label, value, set, length }) => (
+        {fields.map(({ label, length }, i) => (
           <label key={label}>
             {label}
             <input
@@ -88,13 +95,13 @@ export default function PosterMaker({
               dir="auto"
               autoComplete="off"
               maxLength={length}
-              value={value}
+              value={values[i]}
               disabled={making}
-              onChange={(event) => set(event.target.value)}
+              onChange={(event) => retype(i, event.target.value)}
             />
           </label>
         ))}
-        {/* Enter in a field makes the poster. */}
+        {/* Enter in a field makes the picture. */}
         <button type="submit" hidden />
       </form>
       {/* The map the picture is taken from: it needs its size, and nobody needs to see it. */}
@@ -102,11 +109,15 @@ export default function PosterMaker({
         <div ref={stage} />
       </div>
       {state.step === 'done' && (
-        <img className="poster-preview" src={state.url} alt={`Poster. ${state.poster.words}`} />
+        <img
+          className={`poster-preview poster-preview--${noun}`}
+          src={state.url}
+          alt={`${alt}. ${state.picture.words}`}
+        />
       )}
       <p className="video-dialog__status" role="status">
-        {state.step === 'failed' && 'The poster could not be made.'}
-        {state.step === 'done' && `The poster is ready. ${state.poster.missing}`}
+        {state.step === 'failed' && `The ${noun} could not be made.`}
+        {state.step === 'done' && `The ${noun} is ready. ${state.picture.missing}`}
         {making && 'Keep this page open.'}
       </p>
       {making && (
@@ -117,8 +128,8 @@ export default function PosterMaker({
       )}
       <div className="video-dialog__actions">
         {(state.step === 'ready' || state.step === 'failed') && (
-          <button type="button" className="video-dialog__main" onClick={() => void make()}>
-            {state.step === 'failed' ? 'Try again' : 'Make poster'}
+          <button type="button" className="video-dialog__main" onClick={() => void start()}>
+            {state.step === 'failed' ? 'Try again' : `Make ${noun}`}
           </button>
         )}
         {making && (
@@ -138,7 +149,7 @@ export default function PosterMaker({
               className="video-dialog__main"
               onClick={() => download(state.file.name, state.file)}
             >
-              Save poster
+              Save {noun}
             </button>
           </>
         )}

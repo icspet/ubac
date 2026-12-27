@@ -512,7 +512,7 @@ test.describe('no button changes place when clicked', () => {
       if (after && after !== before) failures.push(`${name}: ${before} to ${after}`)
       // Its dialog is downloaded on demand, and would open after the Escape meant to close it.
       const dialog = page.locator('.video-dialog')
-      if (name === 'Make a video or poster') await expect(dialog).toBeVisible()
+      if (name === 'Make a video, poster or card') await expect(dialog).toBeVisible()
       await page.keyboard.press('Escape')
       await expect(dialog).toBeHidden()
       await restore()

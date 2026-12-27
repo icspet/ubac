@@ -1,6 +1,6 @@
 import { formatReadingElevation } from '@ubac/map-engine'
 import type { LineProfile } from '@ubac/map-engine/profile'
-import { formatDistance } from './format'
+import { formatDistance } from '@ubac/map-engine/profile'
 
 const NONE = '–'
 

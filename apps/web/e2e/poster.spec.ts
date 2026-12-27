@@ -27,7 +27,7 @@ async function openPoster(page: Page) {
   await page.goto('/')
   await page.locator('[data-map-ready]').waitFor()
   await page.locator('input[type=file]').setInputFiles(line())
-  const button = page.getByRole('button', { name: 'Make a video or poster' })
+  const button = page.getByRole('button', { name: 'Make a video, poster or card' })
   await expect(button).toBeEnabled()
   await button.click()
   await page.getByRole('dialog').getByRole('radio', { name: 'Poster' }).check()
@@ -118,7 +118,7 @@ test('stops when it is cancelled', async ({ page }) => {
 })
 
 test('keeps the line when its code does not arrive, and tries again', async ({ page }) => {
-  const code = '**/assets/PosterMaker-*.js'
+  const code = '**/assets/LineMaker-*.js'
   await page.route(code, (route) => route.abort())
   await openPoster(page)
   const failed = page.getByRole('dialog').getByRole('alert')

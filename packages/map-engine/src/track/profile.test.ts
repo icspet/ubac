@@ -67,6 +67,33 @@ describe('buildProfile', () => {
     expect(profile.missingTerrain).toBe(false)
   })
 
+  it('says where the start, the end, the highest and the lowest point are', async () => {
+    const up: TrackLines = [
+      [
+        [...north(0), 2000],
+        [...north(500), 2400],
+        [...north(1000), 1800],
+      ],
+    ]
+    const { points, summary } = await build(up)
+    expect(points.start).toMatchObject({ lat: north(0)[1], elevation: 2000, distance: 0 })
+    expect(points.end).toMatchObject({ lat: north(1000)[1], elevation: 1800 })
+    expect(points.highest).toMatchObject({ lat: north(500)[1], elevation: summary.highest })
+    expect(points.highest?.distance).toBeCloseTo(500, 0)
+    expect(points.lowest).toMatchObject({ lat: north(1000)[1], elevation: summary.lowest })
+  })
+
+  it('gives no highest or lowest point where no elevation is known', async () => {
+    const { points } = await buildProfile(
+      [[north(0), north(100)]],
+      { start: 0, end: 0 },
+      async () => 'failed',
+      signal,
+    )
+    expect(points.start).toMatchObject({ lat: north(0)[1], elevation: null })
+    expect([points.highest, points.lowest]).toEqual([null, null])
+  })
+
   it('keeps the steepest sample of each column, however long the line', async () => {
     // 20 km: each column covers many samples, and the 20 m face is one of them.
     const profile = await build([[north(0), north(20_000)]])
