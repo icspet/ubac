@@ -138,16 +138,21 @@ const SAME_PIXELS = 4
 const SAME_ZOOM = 0.02
 const SAME_DEGREES = 0.5
 
-/** Whether two cameras show the same view, give or take a few pixels. */
-export function sameCamera(a: CameraState, b: CameraState): boolean {
+/** Whether two cameras look at the same point from the same side, at any zoom and tilt. */
+export function samePlace(a: CameraState, b: CameraState): boolean {
   const reach = (360 / (TILE_SIZE * 2 ** a.zoom)) * SAME_PIXELS
   const turn = Math.abs(((((b.bearing - a.bearing) % 360) + 540) % 360) - 180)
   return (
-    Math.abs(a.lng - b.lng) <= reach &&
-    Math.abs(a.lat - b.lat) <= reach &&
+    Math.abs(a.lng - b.lng) <= reach && Math.abs(a.lat - b.lat) <= reach && turn <= SAME_DEGREES
+  )
+}
+
+/** Whether two cameras show the same view, give or take a few pixels. */
+export function sameCamera(a: CameraState, b: CameraState): boolean {
+  return (
+    samePlace(a, b) &&
     Math.abs(a.zoom - b.zoom) <= SAME_ZOOM &&
-    Math.abs(a.pitch - b.pitch) <= SAME_DEGREES &&
-    turn <= SAME_DEGREES
+    Math.abs(a.pitch - b.pitch) <= SAME_DEGREES
   )
 }
 

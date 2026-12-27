@@ -8,6 +8,7 @@ import {
   isTilted,
   MAP_MIN_ZOOM,
   sameCamera,
+  samePlace,
   views,
 } from './camera'
 import type { SearchResult } from './geocode/types'
@@ -165,6 +166,19 @@ describe('sameCamera', () => {
     expect(sameCamera(camera, { ...camera, zoom: 11 })).toBe(false)
     expect(sameCamera(camera, { ...camera, pitch: 40 })).toBe(false)
     expect(sameCamera(camera, { ...camera, bearing: 0 })).toBe(false)
+  })
+})
+
+describe('samePlace', () => {
+  const camera = { lng: 1.55, lat: 42.62, zoom: 11.6, pitch: 62, bearing: -18 }
+
+  it('leaves out the zoom and the tilt, which the terrain changes on its own', () => {
+    expect(samePlace(camera, { ...camera, zoom: 11, pitch: 40 })).toBe(true)
+  })
+
+  it('sees a pan and a turn', () => {
+    expect(samePlace(camera, { ...camera, lng: 1.56 })).toBe(false)
+    expect(samePlace(camera, { ...camera, bearing: 0 })).toBe(false)
   })
 })
 
