@@ -21,6 +21,7 @@
     "./browser-image": "./src/slope/browser-image.ts",
     "./profile": "./src/track/profile.ts",
     "./video": "./src/video/index.ts",
+    "./poster": "./src/poster/index.ts",
     "./write-gpx": "./src/track/write-gpx.ts",
     "./slope-class": "./src/slope/classify.ts"
   },

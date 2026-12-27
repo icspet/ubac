@@ -1,21 +1,4 @@
-import { grafit } from '@ubac/design-tokens'
-import {
-  AERIAL_SERVICES,
-  type AerialServiceId,
-  addPeakIcon,
-  aerialSource,
-  BASEMAP_ATTRIBUTION,
-  baseStyle,
-  createAerialLayer,
-  MAP_MAX_PITCH,
-  type RevealMap,
-  retryFailedTiles,
-  servicesIn,
-  setMapView,
-  TERRAIN_SOURCE,
-  viewFootprint,
-  watchFailedTiles,
-} from '@ubac/map-engine'
+import type { AerialServiceId } from '@ubac/map-engine'
 import type { LineProfile } from '@ubac/map-engine/profile'
 import type { TrackLines } from '@ubac/map-engine/track'
 import {
@@ -27,14 +10,23 @@ import {
   panelPainter,
   shareAt,
   type Timing,
-  trackBeforeId,
   VIDEO,
   VIDEO_PIXEL_RATIO,
   type VideoPath,
   videoPath,
 } from '@ubac/map-engine/video'
-import { Map as MapLibreMap } from 'maplibre-gl'
-import { fetchPhoto } from '../ui/AerialView'
+import type { Map as MapLibreMap } from 'maplibre-gl'
+import {
+  creditOf,
+  drawLine,
+  lacking,
+  missingNote,
+  next,
+  openMap,
+  type Part,
+  readView,
+  TRAVELLED,
+} from './off-map'
 
 export interface VideoLine {
   name: string | null
@@ -54,9 +46,6 @@ const BITRATE = 8e6
 const KEY_FRAME_SECONDS = 2
 /** Frames waiting for the encoder: more would only take memory. */
 const QUEUE = 4
-
-const SOURCE = 'ubac-video-line'
-const TRAVELLED = 'ubac-video-travelled'
 
 const hook = import.meta.env.VITE_TEST_HOOKS ? window.__ubacVideo : undefined
 const timing: Timing = hook ?? VIDEO
@@ -86,40 +75,6 @@ async function encoderConfig(): Promise<VideoEncoderConfig | null> {
 
 export const canMakeVideos = async () => (await encoderConfig()) !== null
 
-/** The next time the map says `event`, or false after `limit`. Rejects when `signal` aborts. */
-function next(map: MapLibreMap, event: 'render' | 'idle', signal: AbortSignal, limit?: number) {
-  return new Promise<boolean>((resolve, reject) => {
-    const end = () => {
-      clearTimeout(timer)
-      map.off(event, heard)
-      signal.removeEventListener('abort', aborted)
-    }
-    const heard = () => {
-      end()
-      resolve(true)
-    }
-    const aborted = () => {
-      end()
-      reject(signal.reason)
-    }
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const late = () => {
-      // A hidden page does not draw: the wait starts again until it is seen.
-      if (document.hidden) return wait()
-      end()
-      resolve(false)
-    }
-    const wait = () => {
-      timer = setTimeout(late, limit)
-    }
-    if (limit !== undefined) wait()
-    if (signal.aborted) return aborted()
-    map.on(event, heard)
-    signal.addEventListener('abort', aborted)
-    map.triggerRepaint()
-  })
-}
-
 /** Milliseconds that the page has been seen: a hidden one does not draw. Counts until `signal` aborts. */
 function seenClock(signal: AbortSignal) {
   let seen = 0
@@ -136,121 +91,18 @@ function seenClock(signal: AbortSignal) {
   return now
 }
 
-const textOf = (html: string) =>
-  new DOMParser().parseFromString(html, 'text/html').body.textContent ?? ''
-
-/** A map of its own, so that the one on screen stays where it is. */
-async function openMap(container: HTMLElement, path: VideoPath, signal: AbortSignal) {
-  const style = baseStyle({ labels: { baseUrl: import.meta.env.VITE_BASEMAP_BASE_URL } })
-  if (import.meta.env.VITE_TEST_HOOKS && window.__ubacLightMap) delete style.terrain
-  const map = new MapLibreMap({
-    container,
-    style,
-    ...cameraAt(path, 0),
-    maxPitch: MAP_MAX_PITCH,
-    pixelRatio: VIDEO_PIXEL_RATIO,
-    interactive: false,
-    attributionControl: false,
-    fadeDuration: 0,
-  })
-  // With a listener MapLibre does not log. The tiles that fail are looked up after each stop.
-  map.on('error', () => {})
-  try {
-    await new Promise<void>((resolve, reject) => {
-      map.once('style.load', () => resolve())
-      signal.addEventListener('abort', () => reject(signal.reason), { once: true })
-    })
-    setMapView(map, 'aerial')
-    addPeakIcon(map, signal).catch(() => {})
-  } catch (error) {
-    map.remove()
-    throw error
-  }
-  return map
-}
-
-function drawLine(map: MapLibreMap, path: VideoPath, profile: LineProfile) {
-  const { columns } = profile
-  map.addSource(SOURCE, {
-    type: 'geojson',
-    lineMetrics: true,
-    data: {
-      type: 'Feature',
-      properties: {},
-      geometry: { type: 'LineString', coordinates: path.coordinates },
-    },
-  })
-  const before = trackBeforeId(map.getLayersOrder())
-  const add = (id: string, wide: number, gradient: ReturnType<typeof lineGradient>) =>
-    map.addLayer(
-      {
-        id,
-        type: 'line',
-        source: SOURCE,
-        layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-width': wide, 'line-gradient': gradient },
-      },
-      before,
-    )
-  add('ubac-video-case', 11, lineGradient(path, columns, { alpha: 0.7, colour: grafit[950] }))
-  add('ubac-video-whole', 6, lineGradient(path, columns, { alpha: 0.4 }))
-  add(TRAVELLED, 7, lineGradient(path, columns, { until: 0 }))
-}
-
-type Part = 'relief' | 'photo'
-
-/** What the map lacks where it looks now: tiles that failed and, after a wait, those not there yet. */
-function lacking(map: MapLibreMap, services: Iterable<AerialServiceId>, waited: boolean): Part[] {
-  const failedTiles = watchFailedTiles(map as unknown as RevealMap)
-  const blank = (source: string) =>
-    failedTiles(source).length > 0 ||
-    (waited && map.getSource(source) !== undefined && !map.isSourceLoaded(source))
-  const photo = [...services].some((id) => blank(aerialSource(id)))
-  return [
-    ...(blank(TERRAIN_SOURCE) ? (['relief'] as const) : []),
-    ...(photo ? (['photo'] as const) : []),
-  ]
-}
-
 /** Reads the ground of the whole line, and says which services' photo it has and what is missing. */
 async function visit(map: MapLibreMap, path: VideoPath, signal: AbortSignal, onStop: () => void) {
-  const failedTiles = watchFailedTiles(map as unknown as RevealMap)
   const inView = new Set<AerialServiceId>()
   const missing = new Set<Part>()
   for (let i = 0; i <= STOPS; i++) {
     map.jumpTo(cameraAt(path, i / STOPS))
-    const whole = await next(map, 'idle', signal, STOP_LIMIT_MS)
-    const footprint = viewFootprint(
-      width / VIDEO_PIXEL_RATIO,
-      height / VIDEO_PIXEL_RATIO,
-      map.getPitch(),
-      map.getVerticalFieldOfView(),
-    ).map((point) => map.unproject(point).toArray())
-    const here = servicesIn(footprint).map((service) => service.id)
-    for (const id of here) inView.add(id)
-    const again = [TERRAIN_SOURCE, ...here.map(aerialSource)].filter(
-      (source) => failedTiles(source).length > 0,
-    )
-    if (again.length > 0) {
-      for (const source of again) retryFailedTiles(map as unknown as RevealMap, source)
-      await next(map, 'idle', signal, STOP_LIMIT_MS)
-    }
-    for (const part of lacking(map, here, !whole)) missing.add(part)
+    const view = await readView(map, signal, STOP_LIMIT_MS)
+    for (const id of view.here) inView.add(id)
+    for (const part of view.missing) missing.add(part)
     onStop()
   }
   return { inView, missing }
-}
-
-function creditOf(inView: ReadonlySet<AerialServiceId>) {
-  const photos = AERIAL_SERVICES.filter((service) => inView.has(service.id))
-  const photo = [...new Set(photos.flatMap((service) => service.credit))].map(textOf).join(', ')
-  return [
-    `Ubac. Map: ${textOf(BASEMAP_ATTRIBUTION)}.`,
-    'Slope estimated from Mapterhorn elevation data.',
-    photo && `Photo from past flights, not today's snow: ${photo}.`,
-  ]
-    .filter(Boolean)
-    .join(' ')
 }
 
 export type Progress = { stage: 'loading' | 'making'; share: number }
@@ -298,13 +150,12 @@ export async function recordVideo(line: VideoLine, options: Options): Promise<Bl
     error: (error) => broken.abort(error),
   })
   let map: MapLibreMap | undefined
-  let photo: ReturnType<typeof createAerialLayer> | undefined
+  let close: (() => void) | undefined
   try {
     encoder.configure(config)
-    map = await openMap(stage, path, signal)
+    ;({ map, close } = await openMap(stage, cameraAt(path, 0), VIDEO_PIXEL_RATIO, signal))
     map.on('webglcontextlost', () => broken.abort(new Error('The map was lost')))
-    photo = createAerialLayer(map, fetchPhoto)
-    drawLine(map, path, line.profile)
+    drawLine(map, path, line.profile, { casing: 11, whole: 6, travelled: 7 })
 
     let stops = 0
     onProgress({ stage: 'loading', share: 0 })
@@ -350,10 +201,7 @@ export async function recordVideo(line: VideoLine, options: Options): Promise<Bl
       // In the same task as the render: after it the browser may clear the map's canvas.
       g.drawImage(map.getCanvas(), 0, 0, width, height)
       for (const part of lacking(map, inView, true)) missing.add(part)
-      paint(
-        frame,
-        missing.size ? `Part of the ${[...missing].sort().join(' and ')} did not load.` : '',
-      )
+      paint(frame, missingNote(missing))
       const picture = new VideoFrame(canvas, { timestamp: (frame * 1e6) / timing.fps })
       encoder.encode(picture, { keyFrame: frame % every === 0 })
       picture.close()
@@ -372,7 +220,6 @@ export async function recordVideo(line: VideoLine, options: Options): Promise<Bl
   } finally {
     ended.abort()
     if (encoder.state !== 'closed') encoder.close()
-    photo?.destroy()
-    map?.remove()
+    close?.()
   }
 }
