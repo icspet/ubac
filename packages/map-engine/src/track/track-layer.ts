@@ -1,6 +1,5 @@
 import { blau, grafit, risc } from '@ubac/design-tokens'
 import type { GeoJSONSource, LayerSpecification, Map as MapLibreMap } from 'maplibre-gl'
-import { firstAboveSlope } from '../layers/slope-layer'
 import type { Dashing } from './draw'
 import type { SteepMark } from './steep'
 
@@ -167,8 +166,21 @@ export function trackEnds(lines: TrackLines) {
   }
 }
 
-/** The layer the track goes under: the first one above the slope, so names stay on top. */
-export const trackBeforeId = firstAboveSlope
+/**
+ * The layer the track goes under: the one above the last fill or line of the basemap. A lake or a
+ * road over it would dim the colour of a steep stretch; names, contour figures and the dot of the
+ * location stay on top.
+ */
+export function trackBeforeId(map: {
+  getLayersOrder: () => string[]
+  getLayer: (id: string) => { type: string } | undefined
+}): string | undefined {
+  const ids = map.getLayersOrder()
+  const ground = ids.findLastIndex(
+    (id) => !id.startsWith('ubac-') && map.getLayer(id)?.type !== 'symbol',
+  )
+  return ids[ground + 1]
+}
 
 async function addEndIcons(map: MapLibreMap, signal: AbortSignal): Promise<void> {
   for (const end of ['start', 'end'] as const) {
@@ -207,7 +219,7 @@ export async function showTrack(
       map.addSource(id, { type: 'geojson', data: value, ...whole })
     }
   }
-  const before = trackBeforeId(map.getLayersOrder())
+  const before = trackBeforeId(map)
   for (const layer of trackLayers()) {
     // The marks go on top of everything: a descent often starts right under a summit's triangle.
     if (!map.getLayer(layer.id)) map.addLayer(layer, layer.type === 'line' ? before : undefined)
