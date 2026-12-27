@@ -14,7 +14,7 @@ Card #172. Three PRs, in order. Each one stops and asks Alex if the JS total pas
 
 ## PR 2: forest and water
 
-- [ ] T008 `scripts/forest_tiles.py`: PMTiles per region from ESA WorldCover 2021, z9 to z12, 514 px, every tile of the region stored; real sizes written in the plan
+- [x] T008 `scripts/forest_tiles.py`: PMTiles per region from ESA WorldCover 2021, z9 to z12, 514 px, every tile of the region stored; real sizes written in the plan
 - [ ] T009 [US1] Read the forest tile and paint trees and water, tests first; a tile with no forest data is not painted
 - [ ] T010 [US2] Region taken from the forest archive, credit of FR-012, drop "Forests and lakes are not drawn yet."
 

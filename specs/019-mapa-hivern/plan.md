@@ -114,7 +114,19 @@ Mesurat el 2026-12-27 sobre una tessel·la z9 a cada lloc (64 tessel·les):
 | 13, Aneto (1 de cada 4) | 5.047 B | 3.356 B | 48 % |
 | 13, Chamonix (1 de cada 4) | 5.714 B | 3.911 B | 43 % |
 
-Estimat per a les dues serralades, amb WebP a 7 KB i 21.760 tessel·les (z9 a z12): uns 150 MB, dels quals uns 25 MB als Pirineus. Les dues mostres són de muntanya amb molt de bosc, i als nivells de lluny no s'ha mesurat res. Z13 afegiria uns 240 MB i no dona més detall que l'origen.
+Arxius generats el 2026-12-27 (`forest_tiles.py`, una tessel·la z9 de terreny cada cop, 3 a 10 s cadascuna, uns 20 minuts en total). WebP sense pèrdua:
+
+| Zoom | Pirineus | Alps |
+|---|---:|---:|
+| 9 | 24 tessel·les, 0,4 MB | 160 tessel·les, 2,7 MB |
+| 10 | 80, 1,2 MB | 570, 8,0 MB |
+| 11 | 256, 3,0 MB | 2.088, 22,8 MB |
+| 12 | 930, 7,3 MB (7.886 B per tessel·la) | 8.050, 59,0 MB (7.324 B per tessel·la) |
+| Arxiu | 12,0 MB | 92,4 MB |
+
+En total 104 MB. A z12 els Pirineus surten amb un 50 % d'arbres i un 6 % d'aigua, els Alps amb un 45 % i un 9 %; el 4 % dels Alps sense dada és mar oberta. Les vores de dues tessel·les z12 veïnes coincideixen a totes. Z13 afegiria uns 240 MB i no dona més detall que l'origen.
+
+La pintura d'arbres i aigua (`paintWinter`, paràmetre `cover`) ja hi és i encara no la crida ningú: T009 ha de llegir l'arxiu. Un píxel marcat com a roca per les classes de pendent no rep ni arbres ni aigua. Comparada amb la prova a z13, la vora del bosc surt més esglaonada: l'origen arriba a 14 m per píxel i la prova el llegia a 10 m i el suavitzava. Un mostreig més suau (3×3) no ho ha canviat a ull.
 
 Llicència i crèdit: vegeu la spec. L'arxiu se serveix en local amb el `plugin` que ja serveix els de pendent, i a R2 quan hi hagi #66.
 
