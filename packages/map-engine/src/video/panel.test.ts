@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { LineProfile, ProfileColumn } from '../track/profile'
+import { type Canvas2D, wrap } from './canvas'
 import { columnColour, slopeColour } from './line-paint'
-import { type Canvas2D, frameFigures, panelPainter, TEXT_COLOURS, wrap } from './panel'
+import { frameFigures, panelPainter, TEXT_COLOURS } from './panel'
 import { VIDEO } from './path'
 
 const profile = (slopes: (number | null)[], more: Partial<ProfileColumn> = {}): LineProfile => {
