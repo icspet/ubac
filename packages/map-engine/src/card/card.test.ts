@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { LineProfile } from '../track/profile'
 import {
+  besideLine,
   bulletinLines,
   CARD,
   type CardCanvas,
@@ -77,14 +78,15 @@ const text = (more: Partial<CardText> = {}): CardText => ({
 
 /** A canvas whose letters are half as wide as they are tall. */
 function canvas() {
-  const written: { words: string; x: number; y: number; size: number }[] = []
+  const written: { words: string; x: number; y: number; size: number; right: boolean }[] = []
   const g = {
     font: '',
     measureText(words: string) {
       return { width: (words.length * Number(/(\d+)px/.exec(String(this.font))?.[1])) / 2 }
     },
     fillText(words: string, x: number, y: number) {
-      written.push({ words, x, y, size: Number(/(\d+)px/.exec(String(this.font))?.[1]) })
+      const size = Number(/(\d+)px/.exec(String(this.font))?.[1])
+      written.push({ words, x, y, size, right: this.textAlign === 'right' })
     },
   } as Record<string, unknown>
   for (const name of [
@@ -163,6 +165,18 @@ describe('the key points', () => {
     expect(rows[0]?.elevation).toBe('No data')
   })
 
+  it('stand beside the line, never over it', () => {
+    const line = [0, 1, 2, 3, 4, 5].map((i) => ({ x: 100 + i * 20, y: 100 }))
+    // At the start: further back than the line.
+    const start = besideLine({ letters: 'S', x: 100, y: 100 }, line)
+    expect(start.x).toBeLessThan(70)
+    expect(start.y).toBeCloseTo(100)
+    expect(start.at).toEqual({ x: 100, y: 100 })
+    // In the middle of a straight stretch: across it.
+    const middle = besideLine({ letters: 'H', x: 150, y: 100 }, line)
+    expect(Math.abs(middle.y - 100)).toBeGreaterThan(40)
+  })
+
   it('share one badge where they fall on each other', () => {
     expect(
       groupMarks(
@@ -199,7 +213,11 @@ describe('the bulletin', () => {
     expect(servicesAlong([['AD-01'], []]).uncovered).toBe(true)
     const none = bulletinLines({ services: [], uncovered: true, failed: false })
     expect(none.join(' ')).toContain('No avalanche bulletin known to Ubac for this place.')
-    const part = bulletinLines({ services: [{ name: 'SMA', url: 'u' }], uncovered: true, failed: false })
+    const part = bulletinLines({
+      services: [{ name: 'SMA', url: 'u' }],
+      uncovered: true,
+      failed: false,
+    })
     expect(part).toContain('No avalanche bulletin known to Ubac for part of the line.')
     const failed = bulletinLines({ services: [], uncovered: false, failed: true })
     expect(failed.join(' ')).toContain('Ubac could not check')
@@ -236,8 +254,10 @@ describe('the layout', () => {
 
   it('keeps a map and every line inside the picture, at its worst', () => {
     const long = 'A very long name of a line '.repeat(6)
-    const notes = Array.from({ length: 10 }, (_, i) =>
-      `Note number ${i} about the line, as long as the longest one the panel writes on a line.`,
+    const notes = Array.from(
+      { length: 10 },
+      (_, i) =>
+        `Note number ${i} about the line, as long as the longest one the panel writes on a line.`,
     )
     const bulletin = {
       services: [
@@ -253,7 +273,11 @@ describe('the layout', () => {
     for (const words of [text(), text({ name: long, notes, bulletin })]) {
       const { written, panel } = drawn(profile([null, 33], { missingElevation: true }), words)
       expect(panel.map.height).toBeGreaterThanOrEqual(MIN_MAP_HEIGHT)
-      for (const { x, y } of written) {
+      for (const { x, y, words: said, size, right } of written) {
+        // Half as wide as tall on this canvas; the badges, a letter or two, are centred.
+        if (!right && said.length > 3) {
+          expect(x + (said.length * size) / 2).toBeLessThanOrEqual(CARD.width)
+        }
         expect(x).toBeLessThan(CARD.width)
         expect(y).toBeLessThan(CARD.height)
       }

@@ -58,7 +58,13 @@ export {
   parseSummary,
   type RegionRating,
 } from './read'
-export { BORDER_MARGIN_M, openRegions, type RegionArchive, regionsAt } from './region-at'
+export {
+  BORDER_MARGIN_M,
+  openRegions,
+  type RegionArchive,
+  regionsAlong,
+  regionsAt,
+} from './region-at'
 export { type RoseSector, roseSectors } from './rose'
-export { hasReadableFile, SERVICES, serviceOf } from './services'
+export { EAWS_URL, hasReadableFile, SERVICES, serviceOf } from './services'
 export { type BulletinMap, hideBulletinLayers, showBulletinLayers } from './show'

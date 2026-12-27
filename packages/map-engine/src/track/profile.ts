@@ -19,6 +19,15 @@ import type { TrackLines, TrackPosition } from './track-layer'
 import { trimLines } from './trim'
 import { groundElevation } from './uphill'
 
+export {
+  FILE_ELEVATION_GAP,
+  formatDistance,
+  formatKm,
+  steepestText,
+  TERRAIN_ELEVATION_GAP,
+  TERRAIN_FAILED,
+  TERRAIN_GAP,
+} from './format'
 export { type LineTerrain, steepestColumn } from './terrain'
 
 /** Under the 7 m of a DEM pixel at these latitudes, so a line does not step over one. */
@@ -102,6 +111,46 @@ export interface LineSummary extends Climb {
 
 export type ElevationSource = 'file' | 'terrain'
 
+export interface KeyPoint {
+  lng: number
+  lat: number
+  /** Null is no data. */
+  elevation: number | null
+  /** Metres along the line. */
+  distance: number
+}
+
+export interface KeyPoints {
+  start: KeyPoint | null
+  end: KeyPoint | null
+  /** Null where no elevation is known: they are of the known part only. */
+  highest: KeyPoint | null
+  lowest: KeyPoint | null
+}
+
+type Run = { lng: number; lat: number; elevation: number | undefined }[]
+
+/** The points of the runs whose elevations give the summary, so that the two agree. */
+function keyPoints(runs: Run[]): KeyPoints {
+  let distance = 0
+  const points = runs.flatMap((run) =>
+    run.map(({ lng, lat, elevation }, i): KeyPoint => {
+      const last = run[i - 1]
+      if (last) distance += metresBetween([last.lng, last.lat], [lng, lat])
+      return { lng, lat, elevation: elevation ?? null, distance }
+    }),
+  )
+  let highest: KeyPoint | null = null
+  let lowest: KeyPoint | null = null
+  for (const point of points) {
+    const { elevation } = point
+    if (elevation === null) continue
+    if (!highest || elevation > (highest.elevation as number)) highest = point
+    if (!lowest || elevation < (lowest.elevation as number)) lowest = point
+  }
+  return { start: points[0] ?? null, end: points.at(-1) ?? null, highest, lowest }
+}
+
 export interface LineProfile {
   /** Length of the whole line, the range of the trim. */
   fullLength: number
@@ -111,6 +160,7 @@ export interface LineProfile {
   step: number
   terrain: LineTerrain
   columns: ProfileColumn[]
+  points: KeyPoints
   missingTerrain: boolean
   missingElevation: boolean
 }
@@ -263,16 +313,18 @@ export async function buildProfile(
     elevationSource === 'file' ? samples[i]?.ele : readings[i]?.elevation
 
   // The file's own points give its climb; the terrain's is that of the samples.
-  const runs: (number | undefined)[][] =
-    elevationSource === 'file' ? lines.map((line) => line.map((p) => p[2])) : lines.map(() => [])
+  const runs: Run[] =
+    elevationSource === 'file'
+      ? lines.map((line) => line.map(([lng, lat, ele]) => ({ lng, lat, elevation: ele })))
+      : lines.map(() => [])
   if (elevationSource === 'terrain') {
-    samples.forEach((s, i) => {
-      runs[s.segment]?.push(elevationOf(i))
+    samples.forEach(({ lng, lat, segment }, i) => {
+      runs[segment]?.push({ lng, lat, elevation: elevationOf(i) })
     })
   }
   return {
     fullLength: lineLength(original),
-    summary: { distance: length, ...climb(runs) },
+    summary: { distance: length, ...climb(runs.map((run) => run.map((p) => p.elevation))) },
     elevationSource,
     step,
     terrain: terrainAlong(samples, readings),
@@ -283,6 +335,7 @@ export async function buildProfile(
       elevationOf,
       elevationSource === 'terrain' ? MIN_TERRAIN_RUN : 0,
     ),
+    points: keyPoints(runs),
     missingTerrain: readings.some((r) => (r?.slope ?? null) === null),
     missingElevation: samples.some((_, i) => elevationOf(i) === undefined),
   }

@@ -1,8 +1,8 @@
 import type { Trim } from '@ubac/map-engine/profile'
+import { formatDistance } from '@ubac/map-engine/profile'
 import { clampTrim, TRIM_STEP } from '@ubac/map-engine/track'
 import type { CSSProperties, PointerEvent } from 'react'
 import { Icon } from '../ui/Icon'
-import { formatDistance } from './format'
 
 /**
  * The panel keeps its size while a control is dragged: what is said about the line changes with

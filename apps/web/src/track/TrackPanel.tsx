@@ -16,11 +16,13 @@ import type { Map as MapLibreMap } from 'maplibre-gl'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { ROOMY } from '../media'
 import {
+  BULLETINS_NOTE,
   COARSE_NOTE,
   FILTER_NOTE,
   LINE_WARNING,
   longLineNote,
   PATHS_NOTE,
+  RECORDED_NOTE,
   SHARED_NOTE,
   SIMPLIFIED_NOTE,
   SKETCH_NOTE,
@@ -238,7 +240,7 @@ export function TrackPanel(props: Props) {
     if (!filmed) return
     const notes = [
       SLOPE_NOTE,
-      'Avalanche bulletins: avalanches.org',
+      BULLETINS_NOTE,
       LINE_WARNING,
       STEEP_FACES_NOTE,
       profile.coarse && COARSE_NOTE,
@@ -251,7 +253,16 @@ export function TrackPanel(props: Props) {
       pathsNote,
     ].filter((note): note is string => Boolean(note))
     const name = drawn ? null : (sharedTitle ?? track.name)
-    setVideo({ name, drawn: shape, measured: lines, profile: filmed, notes })
+    setVideo({
+      name,
+      drawn: shape,
+      measured: lines,
+      profile: filmed,
+      notes,
+      origin: drawn ? 'drawn' : shared ? 'shared' : 'file',
+      failed: profile.failed,
+      dashes: track.dashes,
+    })
   }
   const [sharing, setSharing] = useState(false)
   const shareButton = useRef<HTMLButtonElement>(null)
@@ -316,8 +327,8 @@ export function TrackPanel(props: Props) {
             <button
               type="button"
               className="track-panel__export icon-button"
-              aria-label="Make a video or poster"
-              title="Make a video or poster"
+              aria-label="Make a video, poster or card"
+              title="Make a video, poster or card"
               disabled={!filmed}
               onClick={film}
             >
@@ -414,13 +425,7 @@ export function TrackPanel(props: Props) {
       {drawn?.tools}
       {/* Always shown while a line is open, outside what scrolls (constitution I). */}
       <p className="track-panel__note">
-        <span>
-          {drawn
-            ? SKETCH_NOTE
-            : shared
-              ? SHARED_NOTE
-              : 'A recorded track says where someone went, not that it can be skied today.'}
-        </span>{' '}
+        <span>{drawn ? SKETCH_NOTE : shared ? SHARED_NOTE : RECORDED_NOTE}</span>{' '}
         <span>{LINE_WARNING}</span>
         {simplifiedNote && <span> {simplifiedNote}</span>}
         {shared?.drawn && <span> {SKETCH_NOTE}</span>}

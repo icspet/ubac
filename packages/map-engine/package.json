@@ -22,6 +22,7 @@
     "./profile": "./src/track/profile.ts",
     "./video": "./src/video/index.ts",
     "./poster": "./src/poster/index.ts",
+    "./card": "./src/card/card.ts",
     "./write-gpx": "./src/track/write-gpx.ts",
     "./slope-class": "./src/slope/classify.ts"
   },

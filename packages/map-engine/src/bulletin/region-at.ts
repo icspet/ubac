@@ -115,7 +115,16 @@ export function regionsInTile(
   margin: number,
   day: string,
 ): string[] {
-  const found = new Set<string>()
+  return regionsInTileAt(tile, [{ ...at, margin }], day)[0] ?? []
+}
+
+/** The same for several points of the tile, decoded once. */
+function regionsInTileAt(
+  tile: Uint8Array,
+  points: readonly { x: number; y: number; margin: number }[],
+  day: string,
+): string[][] {
+  const found = points.map(() => new Set<string>())
   for (const layer of bytesOf(tile, 3)) {
     if (utf8.decode(bytesOf(layer, 1)[0]) !== LAYER) continue
     const keys = bytesOf(layer, 3).map((key) => utf8.decode(key))
@@ -135,10 +144,12 @@ export function regionsInTile(
       // Shapes carry their own dates, as the map layers filter them.
       if (!id || (from && from > day) || (to && to <= day)) continue
       const shape = rings(bytesOf(feature, 4).flatMap(packed))
-      if (touches(shape, [at.x * size, at.y * size], margin * size)) found.add(id)
+      points.forEach(({ x, y, margin }, i) => {
+        if (touches(shape, [x * size, y * size], margin * size)) found[i]?.add(id)
+      })
     }
   }
-  return [...found]
+  return found.map((ids) => [...ids])
 }
 
 export type RegionArchive = Pick<PMTiles, 'getHeader' | 'getZxy'>
@@ -175,19 +186,39 @@ export async function regionsAt(
   day: string,
   signal?: AbortSignal,
 ): Promise<string[]> {
+  return (await regionsAlong(archive, [[lng, lat]], day, signal))[0] ?? []
+}
+
+/** The region ids of each point, reading each tile once. */
+export async function regionsAlong(
+  archive: RegionArchive,
+  points: readonly (readonly [lng: number, lat: number])[],
+  day: string,
+  signal?: AbortSignal,
+): Promise<string[][]> {
   const { maxZoom } = await archive.getHeader()
   const n = 2 ** maxZoom
-  const sine = Math.sin((lat * Math.PI) / 180)
-  const x = ((lng + 180) / 360) * n
-  const y = (0.5 - Math.log((1 + sine) / (1 - sine)) / (4 * Math.PI)) * n
-  const [tx, ty] = [Math.floor(x), Math.floor(y)]
-  const tile = await archive.getZxy(maxZoom, tx, ty, signal)
-  if (!tile) return []
-  const tileMetres = (EARTH_CIRCUMFERENCE_M * Math.cos((lat * Math.PI) / 180)) / n
-  return regionsInTile(
-    new Uint8Array(tile.data),
-    { x: x - tx, y: y - ty },
-    BORDER_MARGIN_M / tileMetres,
-    day,
-  )
+  const tiles = new Map<string, { i: number; x: number; y: number; margin: number }[]>()
+  points.forEach(([lng, lat], i) => {
+    const sine = Math.sin((lat * Math.PI) / 180)
+    const x = ((lng + 180) / 360) * n
+    const y = (0.5 - Math.log((1 + sine) / (1 - sine)) / (4 * Math.PI)) * n
+    const [tx, ty] = [Math.floor(x), Math.floor(y)]
+    const tileMetres = (EARTH_CIRCUMFERENCE_M * Math.cos((lat * Math.PI) / 180)) / n
+    const at = { i, x: x - tx, y: y - ty, margin: BORDER_MARGIN_M / tileMetres }
+    const key = `${tx}/${ty}`
+    const list = tiles.get(key)
+    if (list) list.push(at)
+    else tiles.set(key, [at])
+  })
+  const out: string[][] = points.map(() => [])
+  for (const [key, inTile] of tiles) {
+    const [tx, ty] = key.split('/').map(Number) as [number, number]
+    const tile = await archive.getZxy(maxZoom, tx, ty, signal)
+    if (!tile) continue
+    regionsInTileAt(new Uint8Array(tile.data), inTile, day).forEach((ids, k) => {
+      out[inTile[k]?.i as number] = ids
+    })
+  }
+  return out
 }

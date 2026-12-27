@@ -26,6 +26,12 @@ const card = (page: Page) => dialog(page).getByRole('img', { name: /^Pocket card
 const nameField = (page: Page) => dialog(page).getByRole('textbox', { name: 'Name, optional' })
 
 async function openCard(page: Page, file = gpx(sloped())) {
+  // No elevation but the invented tile: no other archive is asked. The later route wins.
+  await page
+    .context()
+    .route('https://download.mapterhorn.com/*.pmtiles', (route) =>
+      route.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' } }),
+    )
   await mockSlopedDem(page)
   await page.goto('/')
   await page.locator('[data-map-ready]').waitFor()
@@ -92,8 +98,10 @@ test('says when part of the line has no elevation data', async ({ page }) => {
   // From row 512 on there is no tile: no data.
   await openCard(page, gpx([at(300), at(500), at(700)]))
   const words = await make(page)
-  expect(words).toContain('No terrain data for part of the line')
-  expect(words).toContain('ascent and descent leave out the part with no data')
+  expect(words).toContain('Some terrain data could not be loaded.')
+  expect(words).toContain('Ascent and descent leave out the part with no data.')
+  expect(words).toContain('Highest and lowest are of the known part only.')
+  expect(words).toContain('End No data')
 })
 
 test('says that no bulletin is known where there is no service', async ({ page }) => {
@@ -125,7 +133,7 @@ test('names both services of a line that crosses a border, under a very long nam
   const words = await make(page)
   expect(words).toContain('https://www.meteo.ad/en/snowstate')
   expect(words).toContain('https://bpa.icgc.cat')
-  expect(words).toContain('…')
+  expect(words).toContain('An invented name of a line')
 })
 
 test('says when the warning regions could not be read, and still gives an address', async ({
