@@ -37,6 +37,11 @@
   }
 }
 
+/* Between its notes, not first as in the other legends. */
+.legend--winter .glacier-note {
+  margin-top: 8px;
+}
+
 @media (--low) {
   /* Its notes do not fit under the top row: they scroll. */
   .legend--winter {

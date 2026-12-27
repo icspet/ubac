@@ -28,6 +28,7 @@ export function createWinterLayer(map: MapLibreMap) {
     relief: reliefImage,
     draw: (job, signal) => {
       const read = [job.centre, job.classes, ...Object.values(job.sides)]
+      if (job.base) read.push(job.base.centre, ...Object.values(job.base.around))
       return draw(
         job,
         signal,

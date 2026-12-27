@@ -22,15 +22,41 @@ describe('a tile of the winter map', () => {
   it('is drawn from its relief and that of its four sides', async () => {
     const { reads, load } = loader()
     expect(await load('ubac-winter://14/8222/6049', signal)).toBe(painted)
-    const asked = vi.mocked(reads.relief).mock.calls.map(([t]) => `${t.x}/${t.y}`)
+    const calls = vi.mocked(reads.relief).mock.calls.filter(([t]) => t.z === 14)
+    const asked = calls.map(([t]) => `${t.x}/${t.y}`)
     expect(asked.sort()).toEqual(
       ['8221/6049', '8222/6048', '8222/6049', '8222/6050', '8223/6049'].sort(),
     )
     const [job] = vi.mocked(reads.draw).mock.calls[0] ?? []
     expect(Object.keys(job?.sides ?? {}).sort()).toEqual(['east', 'north', 'south', 'west'])
-    // From z13 up the rock comes from the relief.
+    // From z13 up no classes are read: the relief says where the rock is.
     expect(job?.classes).toBeUndefined()
     expect(reads.classes.getClassTile).not.toHaveBeenCalled()
+  })
+
+  it('reads the z13 relief of the slope of the app over z13', async () => {
+    const { reads, load } = loader()
+    await load('ubac-winter://15/32888/24196', signal)
+    const [job] = vi.mocked(reads.draw).mock.calls[0] ?? []
+    expect(job?.base?.tile).toEqual({ z: 13, x: 8222, y: 6049 })
+    const asked = vi.mocked(reads.relief).mock.calls.map(([t]) => `${t.z}/${t.x}/${t.y}`)
+    expect(asked).toContain('13/8222/6049')
+  })
+
+  it.each([12, 13])('needs no other relief for it at z%i', async (z) => {
+    const { reads, load } = loader()
+    await load(`ubac-winter://${z}/100/100`, signal)
+    const [job] = vi.mocked(reads.draw).mock.calls[0] ?? []
+    expect(job?.base).toBeUndefined()
+    expect(reads.relief).toHaveBeenCalledTimes(5)
+  })
+
+  it('is clear over z13 where the z13 relief is missing: the slope is not known', async () => {
+    const { reads, load } = loader({
+      relief: vi.fn(async (t) => (t.z === 13 ? null : { data: bytes(1) })),
+    })
+    expect((await load('ubac-winter://15/32888/24196', signal)).byteLength).toBe(0)
+    expect(reads.draw).not.toHaveBeenCalled()
   })
 
   it('takes a copy of its slope classes under z13', async () => {

@@ -1,7 +1,8 @@
 /** What the winter source gets for a tile: its picture, or nothing where there is none to draw. */
 import type { ClassSource } from '../slope/class-source'
 import { neighbourTile, type TileId } from '../slope/core'
-import { neighbourOffset } from '../slope/interpolate'
+import { baseWindow, neighbourOffset } from '../slope/interpolate'
+import { neighboursOfTile } from '../slope/paint'
 import type { Side, WinterJob } from '../slope/paint-worker'
 import { SLOPE_BASE_ZOOM } from '../slope/zooms'
 
@@ -30,6 +31,26 @@ export function createWinterLoader({ classes, relief, draw }: WinterReads) {
     return { classes: read.data.slice(0) }
   }
 
+  /**
+   * The z13 relief that the slope of a tile over z13 comes from, or nothing where there is none.
+   */
+  const baseOf = async (
+    tile: TileId,
+    signal: AbortSignal,
+  ): Promise<WinterJob['base'] | undefined> => {
+    const over = baseWindow(tile).tile
+    const around: NonNullable<WinterJob['base']>['around'] = {}
+    const [centre] = await Promise.all([
+      relief(over, signal),
+      ...neighboursOfTile(tile).map(async (name) => {
+        const next = neighbourTile(over, ...neighbourOffset(name))
+        const image = next && (await relief(next, signal))
+        if (image) around[name] = image.data
+      }),
+    ])
+    return centre ? { tile: over, centre: centre.data, around } : undefined
+  }
+
   return async (url: string, signal: AbortSignal): Promise<ArrayBuffer> => {
     const match = /:\/\/(\d+)\/(\d+)\/(\d+)$/.exec(url)
     if (!match) throw new Error(`Not a winter tile: ${url}`)
@@ -39,15 +60,21 @@ export function createWinterLoader({ classes, relief, draw }: WinterReads) {
     const covered = await region(tile, signal)
     if (!covered) return nothing
     const sides: WinterJob['sides'] = {}
-    const [centre] = await Promise.all([
+    const finer = tile.z > SLOPE_BASE_ZOOM
+    const [centre, base] = await Promise.all([
       relief(tile, signal),
+      finer ? baseOf(tile, signal) : undefined,
       ...SIDES.map(async (side) => {
         const next = neighbourTile(tile, ...neighbourOffset(side))
         const image = next && (await relief(next, signal))
         if (image) sides[side] = image.data
       }),
     ])
-    if (!centre) return nothing
-    return draw({ winter: tile, centre: centre.data, sides, ...covered }, signal)
+    // Without the z13 relief the slope is not known, and no snow is drawn over it.
+    if (!centre || (finer && !base)) return nothing
+    return draw(
+      { winter: tile, centre: centre.data, sides, base: base || undefined, ...covered },
+      signal,
+    )
   }
 }

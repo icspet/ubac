@@ -8,12 +8,10 @@ import { LoadingColours } from './LoadingColours'
 import { legendHeight } from './publishHeight'
 import { useReveal } from './useReveal'
 import { useSlopeCoverage } from './useSlopeCoverage'
+import { WinterNotes } from './WinterNotes'
 import { winterStatus } from './winterStatus'
 
-export const WINTER_NOTE = "Simulated snow, not today's. It says nothing of depth or stability."
-export const WINTER_ROCK_NOTE =
-  'White does not mean skiable. Rock is an estimate from steepness, not a danger limit.'
-const MISSING_NOTE = 'Forests and lakes are not drawn yet.'
+const MISSING_NOTE = 'Forests and lakes are not drawn yet. Ground at sea level is not drawn.'
 
 const COLOURS: Colours = { source: WINTER_SOURCE, layers: [[WINTER_SOURCE, 'raster-opacity']] }
 
@@ -70,17 +68,13 @@ export function WinterView({ map }: { map: MapLibreMap | null }) {
             </button>
           )}
         </div>
-        <GlacierNote map={map} view="winter" />
         <div className="legend__head">
           <h2 className="legend__title">Winter</h2>
-          <LoadingColours
-            state={broken || coverage === 'zoomed-out' ? 'shown' : drawn}
-            loading="Drawing"
-            incomplete="Incomplete"
-          />
+          <LoadingColours state={status.state} loading="Drawing" incomplete="Incomplete" />
         </div>
-        <p className="legend__note">{WINTER_NOTE}</p>
-        <p className="legend__note">{WINTER_ROCK_NOTE}</p>
+        {/* First, so that a low screen shows them without scrolling. */}
+        <WinterNotes />
+        <GlacierNote map={map} view="winter" />
         <p className="legend__note">{MISSING_NOTE}</p>
         <a className="legend__link" href={BULLETINS_URL} target="_blank" rel="noopener">
           Avalanche bulletins

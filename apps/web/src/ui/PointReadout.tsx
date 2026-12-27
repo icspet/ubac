@@ -33,6 +33,7 @@ import type { LightAt } from './SunView'
 import { useEscape } from './useEscape'
 import { useMoreBelow } from './useMoreBelow'
 import { useOnGlacier } from './useOnGlacier'
+import { WinterNotes } from './WinterNotes'
 
 interface Props {
   map: MapLibreMap | null
@@ -355,6 +356,12 @@ export function PointReadout({ map, view, pinned, onPin, lightAt }: Props) {
             {reading && steep === null && <p className="readout__empty">{TERRAIN_PARTLY_FAILED}</p>}
             {/* Out of the part that scrolls, so that it is read on a docked card too. */}
             {at.pinned && glacierLine && <p className="readout__glacier">{glacierLine}</p>}
+            {/* A docked card puts the legend away, and the drawn snow stays in sight. */}
+            {at.pinned && view === 'winter' && (
+              <div className="readout__winter">
+                <WinterNotes />
+              </div>
+            )}
             {/* A docked card puts the legend away: what it says of a glacier in view goes here. */}
             {at.pinned && glacier !== 'on' && (
               <div className="readout__glacier-view">

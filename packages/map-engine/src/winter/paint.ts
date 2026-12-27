@@ -36,6 +36,19 @@ const FAR_GLOW = 0.25
 const FAR_ROUGH = 0.3
 const FAR_ROUGH_HEIGHT = 0.15
 
+/**
+ * Ground of this slope or more always shows rock, at every zoom and whatever the noise says, or a
+ * steep face would read as a snow slope. It covers at least as much as far out, and more as the
+ * ground gets steeper and where the grain and the ribs say so, so that it is not one flat tone.
+ * Over the degrees before it the noise brings it in, so that its edge is no line.
+ */
+const STEEP_FROM = 45
+const STEEP_FADE = 5
+const STEEP_COVER = FAR_COVER[0]
+/** How much the slope (up to `FAR_SLOPE[1]`), the grain and the ribs add to it. */
+const STEEP_TILT = 0.25
+const STEEP_ROUGH = 0.2
+
 /** Degrees that the grain and the roughness of the ground move the edge of the rock by. */
 const ROCK_GRAIN = 3.5
 const ROCK_ROUGH = 8
@@ -123,16 +136,27 @@ function heightsAround(centre: ElevationGrid, sides: SideGrids, reach: number) {
   return { heights, stride, holed }
 }
 
+/** What is known of the ground of a tile besides its own relief. */
+export interface KnownSlopes {
+  /** Pixels that hold ground of the steepest class, for far out: the rock then comes from it. */
+  steep?: ((x: number, y: number) => boolean) | undefined
+  /**
+   * Over z13, the degrees of each pixel as the slope view and the point card have them, from the
+   * z13 relief. The finer relief of the tile can be smoother than that.
+   */
+  slopes?: Float32Array | undefined
+}
+
 /**
  * The RGBA pixels of a tile, row by row. `sides` are the four tiles that share a side with it,
- * less those that do not exist. `steep` marks the pixels that hold ground of the steepest class,
- * for far out, where the relief is smoother than the ground: the rock then comes from it alone.
+ * less those that do not exist. Far out the relief is smoother than the ground, so `steep` says
+ * where the rock is.
  */
 export function paintWinter(
   { z, x: column, y: row }: TileId,
   centre: ElevationGrid,
   sides: SideGrids,
-  steep?: (x: number, y: number) => boolean,
+  { steep, slopes }: KnownSlopes = {},
 ): Uint8ClampedArray {
   const size = centre.size
   const cell = (metersPerPixel(tileCentreLatitude(z, row), z) * 512) / size
@@ -210,23 +234,35 @@ export function paintWinter(
       const degrees = slope[i] as number
       const marked = steep?.(x, y)
       let bare = 0
-      // With the classes, they say where the rock is, and the relief only how it looks.
-      if (marked !== false && degrees > ROCK_FROM - 2 * ROCK_GRAIN - ROCK_ROUGH) {
+      // The least that very steep ground shows.
+      let least = 0
+      const steepest = slopes ? Math.max(degrees, slopes[i] as number) : degrees
+      if (steepest > ROCK_FROM - 2 * ROCK_GRAIN - ROCK_ROUGH) {
         const speckle = grain((column * size + x + 0.5) * pixel, south, pixel)
-        const past = degrees + ROCK_GRAIN * speckle + ROCK_ROUGH * rough - ROCK_FROM
-        bare = clamp(past / ROCK_RAMP, 0, 1) * ROCK_COVER
+        // With the classes, they say where the rock is, and the relief only how it looks.
+        if (marked !== false) {
+          const past = degrees + ROCK_GRAIN * speckle + ROCK_ROUGH * rough - ROCK_FROM
+          bare = clamp(past / ROCK_RAMP, 0, 1) * ROCK_COVER
+        }
+        const into = steepest + ROCK_GRAIN * clamp(speckle, -1, 1) - (STEEP_FROM - STEEP_FADE)
+        const there = steepest >= STEEP_FROM ? 1 : clamp(into / STEEP_FADE, 0, 1)
+        const tilt = clamp((steepest - STEEP_FROM) / (FAR_SLOPE[1] - STEEP_FROM), 0, 1)
+        const texture = clamp(speckle * 0.5 + rough, -1, 1)
+        const more = STEEP_TILT * tilt + STEEP_ROUGH * Math.max(0, texture)
+        least = there * (STEEP_COVER + more)
       }
       let glow = ROCK_GLOW
       if (marked) {
         // From rock that only the classes know of to rock that the relief shows, with no step.
         const shown = bare / ROCK_COVER
-        const [least, most] = FAR_COVER
+        const [lowest, most] = FAR_COVER
         const tilt = clamp((degrees - FAR_SLOPE[0]) / (FAR_SLOPE[1] - FAR_SLOPE[0]), 0, 1)
         const ribs = clamp(over(at, 1) / (cell * FAR_ROUGH_HEIGHT), -1, 1)
-        const cover = clamp(least + (most - least) * tilt + FAR_ROUGH * ribs, least, most)
+        const cover = clamp(lowest + (most - lowest) * tilt + FAR_ROUGH * ribs, lowest, most)
         bare = Math.max(bare, cover)
         glow = FAR_GLOW + (ROCK_GLOW - FAR_GLOW) * shown
       }
+      bare = Math.max(bare, least)
 
       const towards = clamp((lit - 0.3) / 0.75, 0, 1)
       for (let c = 0; c < 3; c++) {
