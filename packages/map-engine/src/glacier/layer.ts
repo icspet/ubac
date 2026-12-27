@@ -1,5 +1,5 @@
 import { glacera, grafit } from '@ubac/design-tokens'
-import type { FillLayerSpecification } from 'maplibre-gl'
+import type { FillLayerSpecification, Map as MapLibreMap, StyleImageInterface } from 'maplibre-gl'
 import {
   MUNTANYA_REGIONS,
   MUNTANYA_SOURCES,
@@ -52,58 +52,110 @@ export function isArchiveWithoutGlaciers(event: object): boolean {
 export const glacierLayerIds = (): string[] =>
   MUNTANYA_REGIONS.map((region) => glacierLayer(region).id)
 
-/** Device pixels per CSS pixel of the hatch image, and its side in device pixels. */
-const RATIO = 2
-const SIDE = 32
-/** Short level dashes in two rows, set apart, unlike the slanted stripes of "no data". */
-const DASHES = [
-  { x: 2, y: 6 },
-  { x: 18, y: 22 },
-] as const
-const DASH = { width: 12, height: 3 }
-/** A dark rim of one CSS pixel round each dash, so that it shows on bright relief too. */
-const EDGE = RATIO
+/** Image pixels per CSS pixel, and the side of the image in CSS pixels. */
+const RATIO = 4
+const SIDE = 16
+/** Short level dashes in staggered rows, unlike the slanted stripes of "no data". In CSS pixels. */
+const DASH = { width: 6, height: 1.5 }
+/** A dark rim round each dash, so that it shows on bright relief too. */
+const EDGE = 1
+const [ALONG, DOWN] = [SIDE / 2, SIDE / 4]
+/**
+ * The middles of the dashes in the image. The `old` ones fall where all of them did a zoom level
+ * before, when the ground was half as wide, so a dash never leaves its place on the ice.
+ */
+const DASHES = [0, 1, 2, 3].flatMap((row) =>
+  [0, 1].map((column) => ({
+    x: (column + (row % 2) / 2) * ALONG,
+    y: row * DOWN,
+    old: row % 2 === 0 && column === row / 2,
+  })),
+)
 const TINT_ALPHA = 30
 const DASH_ALPHA = 165
 const EDGE_ALPHA = 150
+/** The image is drawn again this many times in a zoom level. */
+const STEPS = 32
 
-const rgbOf = (hex: string) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16))
+type Rgba = readonly [number, number, number, number]
+const rgbOf = (hex: string) =>
+  [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16)) as [number, number, number]
+const TINT: Rgba = [...rgbOf(glacera), TINT_ALPHA]
+const ICE: Rgba = [...rgbOf(glacera), DASH_ALPHA]
+const RIM: Rgba = [...rgbOf(grafit[950]), EDGE_ALPHA]
 
-/** Whether a pixel is on a dash, or within `margin` pixels of one. */
-const onDash = (x: number, y: number, margin = 0) =>
-  DASHES.some(
-    (d) =>
-      x >= d.x - margin &&
-      x < d.x + DASH.width + margin &&
-      y >= d.y - margin &&
-      y < d.y + DASH.height + margin,
-  )
-
-/** The hatch, drawn here so that its colours come from the tokens. */
-export function glacierImage() {
-  const [ice, dark] = [rgbOf(glacera), rgbOf(grafit[950])]
-  const data = new Uint8Array(SIDE * SIDE * 4)
-  for (let y = 0; y < SIDE; y++) {
-    for (let x = 0; x < SIDE; x++) {
-      const pixel = onDash(x, y)
-        ? [...ice, DASH_ALPHA]
-        : onDash(x, y, EDGE)
-          ? [...dark, EDGE_ALPHA]
-          : [...ice, TINT_ALPHA]
-      data.set(pixel, (y * SIDE + x) * 4)
-    }
-  }
-  return { width: SIDE, height: SIDE, data }
+/** From one colour to the other, each weighed by how much it covers. */
+function blend(from: Rgba, to: Rgba, part: number): Rgba {
+  const alpha = from[3] + (to[3] - from[3]) * part
+  const mix = (i: 0 | 1 | 2) => (from[i] * from[3] * (1 - part) + to[i] * to[3] * part) / alpha
+  return [mix(0), mix(1), mix(2), alpha]
 }
 
-export function addGlacierImage(map: {
-  addImage: (
-    id: string,
-    image: ReturnType<typeof glacierImage>,
-    options: { pixelRatio: number },
-  ) => unknown
-}): void {
-  map.addImage(GLACIER_IMAGE, glacierImage(), { pixelRatio: RATIO })
+/** The distance between two places on an image that repeats. */
+const apart = (a: number, b: number) => {
+  const d = Math.abs(a - b) % SIDE
+  return Math.min(d, SIDE - d)
+}
+
+/**
+ * The hatch at a point of a zoom level, 0 to 1, drawn here so that its colours come from the tokens.
+ * MapLibre widens a pattern to twice its size along a level and then goes back at once. Here the
+ * dashes shrink as it widens, so that they stay the same on screen, and new ones come up between
+ * them: at 1 it looks as at 0 of the next level.
+ */
+export function glacierImage(within = 0) {
+  const shrink = 2 ** within
+  const [width, height, edge] = [DASH.width, DASH.height, EDGE].map((v) => v / shrink) as [
+    number,
+    number,
+    number,
+  ]
+  const side = SIDE * RATIO
+  const data = new Uint8Array(side * side * 4)
+  for (let row = 0; row < side; row++) {
+    for (let column = 0; column < side; column++) {
+      const [x, y] = [(column + 0.5) / RATIO, (row + 0.5) / RATIO]
+      let pixel = TINT
+      for (const dash of DASHES) {
+        const past = Math.max(apart(x, dash.x) - width / 2, apart(y, dash.y) - height / 2)
+        if (past < edge) pixel = blend(TINT, past < 0 ? ICE : RIM, dash.old ? 1 : within)
+      }
+      data.set(pixel.map(Math.round), (row * side + column) * 4)
+    }
+  }
+  return { width: side, height: side, data }
+}
+
+export function addGlacierImage(map: Pick<MapLibreMap, 'addImage' | 'getLayer' | 'getZoom'>): void {
+  const step = () => {
+    const zoom = map.getZoom()
+    return Math.floor((zoom - Math.floor(zoom)) * STEPS)
+  }
+  /** Each one is drawn once: a slow phone would take a good part of a frame. */
+  const images: ReturnType<typeof glacierImage>[] = []
+  const imageAt = (at: number) => {
+    images[at] ??= glacierImage(at / STEPS)
+    return images[at]
+  }
+  let drawn = step()
+  const image: StyleImageInterface = {
+    ...imageAt(drawn),
+    // MapLibre asks before it paints with the image.
+    render() {
+      const now = step()
+      if (now === drawn) return false
+      drawn = now
+      image.data = imageAt(now).data
+      return true
+    },
+  }
+  map.addImage(GLACIER_IMAGE, image, { pixelRatio: RATIO })
+  for (const id of glacierLayerIds()) {
+    const layer = map.getLayer(id) as { getCrossfadeParameters?: () => object } | undefined
+    // On a new zoom level MapLibre fades from the pattern at twice or half its size, and a tile
+    // drawn on the 3D terrain meanwhile keeps that size.
+    if (layer) layer.getCrossfadeParameters = () => ({ fromScale: 1, toScale: 1, t: 1 })
+  }
 }
 
 /**
