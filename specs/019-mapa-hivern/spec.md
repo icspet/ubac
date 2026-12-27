@@ -58,7 +58,8 @@ Tria «Winter» i reconeix les canals, les bandes de roca i on comença el bosc.
 - **Vist de lluny**: el relleu és més gruixut i hi desapareix roca. Per sota del zoom 13 la roca surt de la classe de 45° dels arxius de pendent, i ocupa més que de prop (de 2 a 8 vegades). Les mides són al pla.
 - **Vora de la zona**: la neu s'acaba en una línia recta i fora hi ha el relleu fosc. Les planes que cauen dins dels requadres dels Alps i dels Pirineus també surten blanques.
 - **Pendent sense LiDAR**: per damunt del zoom 12 el relleu s'interpola i la roca surt més llisa.
-- **Llacs**: surten com una superfície plana blau pàl·lid. No diu si estan glaçats.
+- **Llacs**: porten a sobre l'aigua del mapa base, un vel gris blavós. No diu si estan glaçats.
+- **Mar**: no es pinta. El terreny a 0,5 m o menys es pren per mar.
 - **Sense dada de bosc** (a partir del segon PR): la tessel·la no es pinta. No es dibuixa neu on no se sap si hi ha arbres o aigua.
 - **Sense WebWorker o amb el worker caigut**: estat d'error, amb el relleu a sota.
 

@@ -127,7 +127,9 @@ Llicència i crèdit: vegeu la spec. L'arxiu se serveix en local amb el `plugin`
 ## Pantalla
 
 - `mapViews` guanya `winter`. La capa i la llegenda es carreguen en triar la vista.
-- El ràster va per sota de la primera capa de glacera i `glacierHatched` inclou `winter`. L'aigua del mapa base passa a sota, com a «Aerial».
+- El ràster va per sota de la primera capa de glacera i `glacierHatched` inclou `winter`. L'aigua del mapa base es queda per damunt del dibuix (a «Aerial» passa a sota): així els llacs i la costa no es llegeixen com a neu.
+
+Els arxius de pendent arriben al mar (el requadre dels Alps té les costes de la Ligúria i de l'Adriàtic) i als llacs grans. Mapterhorn dona el mar a 0 m, i el pintat deixa sense pintar el terreny a 0,5 m o menys. Hi cau també terreny per sota del nivell del mar, com el delta del Po.
 - La llegenda reaprofita les classes d'ara, `GlacierNote`, `BULLETINS_URL`, `setCredit` i el botó de tornar-ho a provar.
 - Zona, al primer PR: la cobertura dels arxius de pendent (`hasClassTile`), sense constants noves. Al segon, l'arxiu de boscos.
 

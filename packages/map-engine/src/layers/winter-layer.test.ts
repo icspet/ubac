@@ -40,16 +40,17 @@ describe('the winter layer', () => {
   const glacier = glacierLayerIds()
   const style = ['hillshade', ...glacier, 'slope', 'basemap-water', 'basemap-rivers', 'names']
 
-  it('lies over the water and under the glacier hatch, and leaves the map as it was', () => {
+  it('lies under the glacier hatch and under the water, and leaves the map as it was', () => {
     const { map, order, sources } = fakeMap(style)
     const layer = createWinterLayer(map)
     expect(order).toEqual([
       'hillshade',
-      'basemap-water',
-      'basemap-rivers',
       WINTER_SOURCE,
       ...glacier,
       'slope',
+      // Over the drawing, so that lakes and the coast do not read as snow.
+      'basemap-water',
+      'basemap-rivers',
       'names',
     ])
     layer.destroy()

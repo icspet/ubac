@@ -48,6 +48,8 @@ const HOLLOW_RADII = [30, 100, 300] as const
 
 /** Lower than any ground: what an image holds where there is no elevation. */
 const NO_ELEVATION = -12_000
+/** Ground this low, in metres, is taken for the sea, which the elevation gives as 0: left clear. */
+const SEA_LEVEL = 0.5
 
 const EARTH = 40_075_016.686
 
@@ -191,6 +193,7 @@ export function paintWinter(
       if (holed && unknown(x, y)) continue
       const i = y * size + x
       const at = (y + reach) * stride + x + reach
+      if ((heights[at] as number) <= SEA_LEVEL) continue
       const east = downhill[2 * i] as number
       const north = downhill[2 * i + 1] as number
       const facing =

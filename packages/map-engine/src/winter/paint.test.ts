@@ -67,6 +67,15 @@ describe('the drawn winter map', () => {
     }
   })
 
+  it('leaves the sea clear, never white', () => {
+    // Mapterhorn gives the sea as 0 m.
+    const coast: Surface = (x) => (x < 64 ? 0 : 30)
+    const rgba = paint(coast)
+    expect(pixel(rgba, 10, 60)).toEqual([0, 0, 0, 0])
+    expect(pixel(rgba, 100, 60)[3]).toBe(255)
+    expect(pixels(paint(() => 0.4)).every(([, , , a]) => a === 0)).toBe(true)
+  })
+
   it('is brighter towards the sun of the south-east than away from it', () => {
     expect(meanLight(paint(plane(30, 135)))).toBeGreaterThan(meanLight(paint(plane(30, 315))) + 40)
   })
