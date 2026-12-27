@@ -343,6 +343,21 @@ async function shot(page: Page) {
   })
 }
 
+/**
+ * The map with nothing on it, to compare with. The shading is drawn once more at rest: before that
+ * its tiles can be missing, or leave a dark line between them.
+ */
+async function bareShot(page: Page) {
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        window.__ubacMap?.getFeatureState({ source: 'ubac-dem-hillshade', id: 0 }),
+      ),
+    )
+    .toEqual({ redrawn: true })
+  return shot(page)
+}
+
 /** Pixels that differ by more than the dithering of a repaint. */
 async function differing(page: Page, a: Buffer, b: Buffer) {
   return page.evaluate(
@@ -420,15 +435,7 @@ test.describe('on the map', { tag: '@real-map' }, () => {
     page,
   }) => {
     await open(page, undefined, STEEP)
-    // The shading is drawn once more at rest, or a dark line can stay between its tiles.
-    await expect
-      .poll(() =>
-        page.evaluate(() =>
-          window.__ubacMap?.getFeatureState({ source: 'ubac-dem-hillshade', id: 0 }),
-        ),
-      )
-      .toEqual({ redrawn: true })
-    const bare = await shot(page)
+    const bare = await bareShot(page)
     await setFilter(page)
     await expect(folded(page).locator('.filter-status')).toHaveText('')
     await expectMap(page, bare, false)
@@ -469,7 +476,7 @@ test.describe('on the map', { tag: '@real-map' }, () => {
       const [lng, lat] = at(row)
       await open(page, undefined, `/#15.5/${lat}/${lng}/0/0`)
       await pickView(page, 'Relief')
-      const bare = await shot(page)
+      const bare = await bareShot(page)
       await enter(page)
       await showPart(page, 'Slope')
       await panel(page).getByRole('button', { name: 'Flat', exact: true }).click()
@@ -484,6 +491,8 @@ test.describe('on the map', { tag: '@real-map' }, () => {
         )
       }
       await page.evaluate(() => localStorage.clear())
+      // Only the hash changes: without leaving, the page would keep the relief of the last place.
+      await page.goto('about:blank')
     }
   })
 
