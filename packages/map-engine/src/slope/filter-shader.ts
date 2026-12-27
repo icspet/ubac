@@ -94,7 +94,7 @@ void main() {
   gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
 }`
 
-/** The place of a tile in the 3 x 3 around the centre one, as \`filter-painter.ts\` binds them. */
+/** The place of a tile in the 3 x 3 around the centre one, as `filter-painter.ts` binds them. */
 const PLACES = 9
 
 /** What both passes need to know of the tiles around the centre one. */

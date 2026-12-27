@@ -1,4 +1,5 @@
 /** The terrain filter worker: elevation bytes in, painted tiles out. See `filter-layer.ts`. */
+import { sharedWhileRunning } from '../recent'
 import { decodeImage } from '../slope/browser-image'
 import { createFilterPainter } from '../slope/filter-painter'
 import { MARK } from '../slope/filter-shader'
@@ -17,19 +18,28 @@ const canvas = new OffscreenCanvas(MARK.size, MARK.size)
 let painter: ReturnType<typeof createFilterPainter> | undefined
 canvas.addEventListener('webglcontextlost', () => port.postMessage({ type: 'lost' }))
 
+/** The tiles of one z13 tile arrive together: its elevation is decoded once for all of them. */
+const decoding = sharedWhileRunning<string>()
+
 async function upload(tiles: ReturnType<typeof createFilterPainter>, tile: TileInput) {
-  if (tiles.has(tile.key) || !tile.data) return
-  if (tile.window) {
-    const parent = await decodeImage(tile.data)
-    tiles.upload(tile.key, { data: overscaleTerrarium(parent, tile.window), size: DEM_SIZE })
-    return
-  }
-  const bitmap = await createImageBitmap(new Blob([tile.data]), {
-    colorSpaceConversion: 'none',
-    premultiplyAlpha: 'none',
+  const { key, data, window } = tile
+  if (tiles.has(key) || !data) return
+  await decoding(key, async () => {
+    if (window) {
+      const parent = await decodeImage(data)
+      tiles.upload(key, { data: overscaleTerrarium(parent, window), size: DEM_SIZE })
+      return
+    }
+    const bitmap = await createImageBitmap(new Blob([data]), {
+      colorSpaceConversion: 'none',
+      premultiplyAlpha: 'none',
+    })
+    try {
+      tiles.upload(key, bitmap)
+    } finally {
+      bitmap.close()
+    }
   })
-  tiles.upload(tile.key, bitmap)
-  bitmap.close()
 }
 
 port.onmessage = async ({ data: request }) => {

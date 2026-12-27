@@ -59,6 +59,17 @@ export function createFilterPainter(canvas: OffscreenCanvas) {
   gl.useProgram(marking.program)
   gl.uniform1i(marking.at('grounds'), 9)
 
+  /**
+   * A texture that could not be allocated reads as zeros with no exception, and zeros are flat
+   * ground: what failed is thrown, so that the tile is said to have failed.
+   */
+  const check = (what: string, complete = true) => {
+    const error = gl.getError()
+    if (error !== gl.NO_ERROR || !complete) {
+      throw new Error(`No room for ${what}: WebGL error ${error}`)
+    }
+  }
+
   const grounds = gl.createTexture()
   const found = gl.createFramebuffer()
   let foundSide = 0
@@ -67,13 +78,16 @@ export function createFilterPainter(canvas: OffscreenCanvas) {
     gl.activeTexture(gl.TEXTURE9)
     gl.bindTexture(gl.TEXTURE_2D, grounds)
     if (side === foundSide) return
-    foundSide = side
+    foundSide = 0
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32I, side, side, 0, gl.RGBA_INTEGER, gl.INT, null)
     // An integer texture cannot be filtered.
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
     gl.bindFramebuffer(gl.FRAMEBUFFER, found)
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, grounds, 0)
+    const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER)
+    check('the ground of the filter', status === gl.FRAMEBUFFER_COMPLETE)
+    foundSide = side
   }
 
   // Oldest first, as a Map keeps the order of insertion.
@@ -106,6 +120,7 @@ export function createFilterPainter(canvas: OffscreenCanvas) {
         const { size } = image
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, bytes)
       } else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, image)
+      check(`the elevation texture ${key}`)
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
       textures.set(key, { texture, size: 'size' in image ? image.size : image.width })
