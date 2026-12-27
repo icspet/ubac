@@ -1,7 +1,8 @@
 import { blau, grafit, risc } from '@ubac/design-tokens'
 import type { ExpressionSpecification } from 'maplibre-gl'
 import { type SlopeClass, slopeClass } from '../slope/classify'
-import { PAINTED_FROM, type ProfileColumn } from '../track/profile'
+import type { ProfileColumn } from '../track/profile'
+import { columnClass } from '../track/steep'
 import type { VideoPath } from './path'
 
 /** Under 30° has its own pale colour. No data is dark, so that it is not taken for pale ground dimmed. */
@@ -14,9 +15,7 @@ export const slopeColour = (slope: number | null): string => {
   return steep === null ? GENTLE_COLOUR : risc[steep]
 }
 
-/** A part of it could not be read, and what was read does not reach 30°: it is no data. */
-export const columnColour = ({ slope, incomplete }: ProfileColumn): string =>
-  slopeColour(incomplete && slope !== null && slope < PAINTED_FROM ? null : slope)
+export const columnColour = (column: ProfileColumn): string => slopeColour(columnClass(column))
 
 const CLEAR = 'rgba(0,0,0,0)'
 

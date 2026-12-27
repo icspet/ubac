@@ -61,6 +61,23 @@ Relleu real de la prova anterior (3.584 x 3.584 a z11). Un quadre central de 1.5
 
 A Node i a l'ordinador, sense llegir ni descodificar tessel·les. Falta el worker (T003) i la mesura al mòbil.
 
+### Tres graelles: el detall fins a z15 (2026-12-26, #315)
+
+La vista es calcula al zoom del mapa, fins a z15 (abans, fins a z13). Entre la vista i els 20 km n'hi ha una de mitjana, dos zooms per sota de la vista: sense ella, tot el que quedava fora de la vista es pintava a z9, amb punts de més de 200 m. La mitjana surt a partir de z12. `shadeNested` passa de la més grollera a la més fina, i cada una comença amb l'ombra que li arriba de l'altra.
+
+Temps des que es mou l'hora fins que surt la nova ombra, a l'Aneto, al navegador de l'ordinador (mediana de nou canvis; entre parèntesis, el pitjor):
+
+| Pantalla | Zoom | Abans | Ara |
+|---|---|---|---|
+| 1280 x 800 | 12,6 | 116 ms (182) | 135 ms (202) |
+| 1280 x 800 | 14 | 52 ms (79) | 102 ms (152) |
+| 1280 x 800 | 15 | 57 ms (94) | 128 ms (144) |
+| 390 x 844 | 12,6 | 93 ms (127) | 82 ms (139) |
+| 390 x 844 | 14 | 57 ms (72) | 64 ms (108) |
+| 390 x 844 | 15 | 48 ms (62) | 84 ms (137) |
+
+Falta mesurar-ho a l'iPhone 13 i a l'OPPO.
+
 ## Peces
 
 1. **Sol**, `packages/map-engine/src/sun/position.ts`: funció pura, de dia, hora i lloc a altura i direcció del sol.

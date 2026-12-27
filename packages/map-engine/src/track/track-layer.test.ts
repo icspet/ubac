@@ -21,17 +21,39 @@ const lines: [number, number][][] = [
   ],
 ]
 
+const mapWith = (layers: readonly { id: string; type: string }[]) => ({
+  getLayersOrder: () => layers.map((l) => l.id),
+  getLayer: (id: string) => layers.find((l) => l.id === id),
+})
+
 describe('track layers', () => {
-  it('draws the line above the slope and below every label, casing first', () => {
-    const ids = baseStyle().layers.map((l) => l.id)
-    const at = ids.indexOf(trackBeforeId(ids) ?? '')
+  it('stays under the contour figures and the dot of the location', () => {
+    const map = mapWith([
+      { id: 'slope', type: 'raster' },
+      { id: 'basemap-water', type: 'fill' },
+      { id: 'ubac-contour-label', type: 'symbol' },
+      { id: 'ubac-location-accuracy', type: 'fill' },
+      { id: 'peak', type: 'symbol' },
+    ])
+    expect(trackBeforeId(map)).toBe('ubac-contour-label')
+  })
+
+  it('draws the line above the ground and below every label, casing first', () => {
+    const { layers } = baseStyle()
+    const ids = layers.map((l) => l.id)
+    const at = ids.indexOf(trackBeforeId(mapWith(layers)) ?? '')
     expect(at).toBeGreaterThan(ids.indexOf('slope'))
-    for (const layer of baseStyle().layers) {
+    for (const layer of layers) {
+      // Water, roads and lifts over a steep stretch would dim its colour.
       if (layer.type === 'symbol') expect(ids.indexOf(layer.id)).toBeGreaterThanOrEqual(at)
+      else expect(ids.indexOf(layer.id)).toBeLessThan(at)
     }
     expect(trackLayers().map((l) => [l.id, l.type])).toEqual([
       ['ubac-track-casing', 'line'],
       ['ubac-track-line', 'line'],
+      ['ubac-track-unknown', 'line'],
+      ['ubac-track-unknown-dots', 'line'],
+      ['ubac-track-steep', 'line'],
       ['ubac-track-straight', 'line'],
       ['ubac-track-ends', 'symbol'],
     ])
@@ -46,9 +68,12 @@ describe('track layers', () => {
     expect(width(casing)).toBeGreaterThan(width(line))
   })
 
-  it('uses only neutral and blue tokens: nothing warm and nothing green', () => {
+  it('keeps the slope colours for the steep stretches: the rest is neutral and blue', () => {
     const allowed = new Set<string>([...Object.values(grafit), ...Object.values(blau)])
-    const text = JSON.stringify(trackLayers()) + trackEndIconSvg('start') + trackEndIconSvg('end')
+    const steep = trackLayers().find(({ id }) => id === 'ubac-track-steep')
+    for (const colour of Object.values(risc)) expect(JSON.stringify(steep)).toContain(colour)
+    const rest = trackLayers().filter(({ id }) => id !== 'ubac-track-steep')
+    const text = JSON.stringify(rest) + trackEndIconSvg('start') + trackEndIconSvg('end')
     const used = text.match(/#[0-9a-f]{6}/gi) ?? []
     expect(used.length).toBeGreaterThan(0)
     for (const colour of used) expect(allowed).toContain(colour)

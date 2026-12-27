@@ -21,6 +21,7 @@ export {
   MAP_MAX_PITCH,
   MAP_MIN_ZOOM,
   sameCamera,
+  samePlace,
   TILT_PITCH,
   TURN_MS,
   type ViewName,
@@ -128,6 +129,7 @@ export { type MapViewId, mapViews, setMapView } from './views'
 export {
   filterQuery,
   formatCoordinates,
+  LINE_HASH,
   pointHash,
   readFilter,
   readLinkedPoint,

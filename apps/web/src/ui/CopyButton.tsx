@@ -18,13 +18,15 @@ interface Props {
   /** What the text is about: once that changes, the button no longer says it has copied. */
   about: unknown
   text: () => string
+  disabled?: boolean | undefined
 }
 
 /**
  * Copies a text and says so without moving anything. A refused clipboard shows the text to copy by
  * hand.
  */
-export function CopyButton({ className, icon, label, done, said, ask, about, text }: Props) {
+export function CopyButton(props: Props) {
+  const { className, icon, label, done, said, ask, about, text, disabled } = props
   const [sent, setSent] = useState<{ about: unknown } | null>(null)
   const copied = sent !== null && Object.is(sent.about, about)
   useEffect(() => {
@@ -46,7 +48,12 @@ export function CopyButton({ className, icon, label, done, said, ask, about, tex
 
   return (
     <>
-      <button type="button" className={`${className} copy-button`} onClick={copy}>
+      <button
+        type="button"
+        className={`${className} copy-button`}
+        disabled={disabled}
+        onClick={copy}
+      >
         <Icon name={icon} />
         <span className="copy-button__words">
           <span style={{ visibility: copied ? 'hidden' : 'visible' }}>{label}</span>

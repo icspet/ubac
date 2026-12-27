@@ -8,9 +8,11 @@ interface Props {
   profile: LineProfile | null
   /** The profile is of the line or trim before: none of its numbers is shown. */
   stale: boolean
+  /** The terrain could not be read at all. */
+  broken: boolean
 }
 
-export function LineFigures({ profile, stale }: Props) {
+export function LineFigures({ profile, stale, broken }: Props) {
   const current = stale ? null : profile
   const summary = current?.summary
   const metres = (value: number | null | undefined) =>
@@ -24,7 +26,7 @@ export function LineFigures({ profile, stale }: Props) {
   ]
   return (
     <>
-      <dl className="profile__figures" data-reading={current === null}>
+      <dl className="profile__figures" data-reading={current === null && !broken}>
         {figures.map(([name, value]) => (
           <div key={name} className="profile__figure">
             <dt>{name}</dt>
@@ -32,10 +34,13 @@ export function LineFigures({ profile, stale }: Props) {
           </div>
         ))}
       </dl>
-      <p className="profile__text">
+      {/* Drawing on a phone hides the first of the two, for its room. */}
+      <p className={broken ? 'profile__status' : 'profile__text'}>
         {current
           ? `Elevation from the ${current.elevationSource === 'file' ? 'file' : 'terrain data'}`
-          : 'Reading terrain data'}
+          : broken
+            ? 'The terrain could not be read'
+            : 'Reading terrain data'}
       </p>
     </>
   )

@@ -1,10 +1,11 @@
-import { blau, grafit } from '@ubac/design-tokens'
+import { blau, grafit, risc } from '@ubac/design-tokens'
 import type { GeoJSONSource, LayerSpecification, Map as MapLibreMap } from 'maplibre-gl'
-import { firstAboveSlope } from '../layers/slope-layer'
 import type { Dashing } from './draw'
+import type { SteepMark } from './steep'
 
 export const TRACK_SOURCE = 'ubac-track'
 export const TRACK_ENDS_SOURCE = 'ubac-track-ends'
+export const TRACK_STEEP_SOURCE = 'ubac-track-steep'
 
 /** `[lng, lat]`, and the elevation in metres when the file has it. */
 export type TrackPosition = [number, number] | [number, number, number]
@@ -30,9 +31,13 @@ export function trackEndIconSvg(end: End): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">${shape}</svg>`
 }
 
+const LINE_WIDTH = 3.5
+/** What covers the line leaves none of its blue at the edges, inside the casing. */
+const COVER_WIDTH = 4.5
+
 /**
- * A dark casing and the line in the data blue on it, both under the names; then the two ends, which
- * go over them.
+ * A dark casing and the line in the data blue on it, then the marks of its steep stretches, all under
+ * the names; then the two ends, which go over them.
  */
 export function trackLayers(): LayerSpecification[] {
   const layout = { 'line-cap': 'round', 'line-join': 'round' } as const
@@ -48,19 +53,60 @@ export function trackLayers(): LayerSpecification[] {
       id: 'ubac-track-line',
       type: 'line',
       source: TRACK_SOURCE,
-      filter: ['!=', ['get', 'straight'], true],
       layout,
-      paint: { 'line-color': blau[400], 'line-width': 3.5 },
+      paint: { 'line-color': blau[400], 'line-width': LINE_WIDTH },
     },
-    // A stretch that found no path to follow: dashes, so it is told apart without its colour.
+    // No data is not gentle ground: light dots on dark, told apart without colour.
+    {
+      id: 'ubac-track-unknown',
+      type: 'line',
+      source: TRACK_STEEP_SOURCE,
+      filter: ['==', ['get', 'slope'], null],
+      layout,
+      paint: { 'line-color': grafit[950], 'line-width': COVER_WIDTH },
+    },
+    {
+      id: 'ubac-track-unknown-dots',
+      type: 'line',
+      source: TRACK_STEEP_SOURCE,
+      filter: ['==', ['get', 'slope'], null],
+      layout,
+      paint: { 'line-color': grafit[200], 'line-width': LINE_WIDTH, 'line-dasharray': [0, 2] },
+    },
+    {
+      id: 'ubac-track-steep',
+      type: 'line',
+      source: TRACK_STEEP_SOURCE,
+      filter: ['!=', ['get', 'slope'], null],
+      // Where two meet, the steeper goes over the other.
+      layout: { ...layout, 'line-sort-key': ['get', 'slope'] },
+      paint: {
+        'line-color': [
+          'match',
+          ['get', 'slope'],
+          30,
+          risc[30],
+          35,
+          risc[35],
+          40,
+          risc[40],
+          risc[45],
+        ],
+        'line-width': COVER_WIDTH,
+      },
+    },
+    // A stretch that found no path to follow: cut into dashes, whatever the colour under them.
     {
       id: 'ubac-track-straight',
       type: 'line',
       source: TRACK_SOURCE,
       filter: ['==', ['get', 'straight'], true],
-      // Butt ends: round ones would close the gaps.
       layout: { 'line-cap': 'butt' },
-      paint: { 'line-color': blau[400], 'line-width': 3.5, 'line-dasharray': [2, 1.5] },
+      paint: {
+        'line-color': grafit[950],
+        'line-width': COVER_WIDTH,
+        'line-dasharray': [1.2, 1.6],
+      },
     },
     {
       id: 'ubac-track-ends',
@@ -90,6 +136,15 @@ export const dashedTrackData = ({ solid, straight }: Dashing) => ({
   features: [trackData(solid), trackData(straight, { straight: true })],
 })
 
+export const steepData = (marks: readonly SteepMark[]) => ({
+  type: 'FeatureCollection' as const,
+  features: marks.map(({ slope, line }) => ({
+    type: 'Feature' as const,
+    properties: { slope },
+    geometry: { type: 'LineString' as const, coordinates: line },
+  })),
+})
+
 export function trackEnds(lines: TrackLines) {
   const ends: [End, TrackPosition | undefined][] = [
     ['start', lines[0]?.[0]],
@@ -111,8 +166,21 @@ export function trackEnds(lines: TrackLines) {
   }
 }
 
-/** The layer the track goes under: the first one above the slope, so names stay on top. */
-export const trackBeforeId = firstAboveSlope
+/**
+ * The layer the track goes under: the one above the last fill or line of the basemap. A lake or a
+ * road over it would dim the colour of a steep stretch; names, contour figures and the dot of the
+ * location stay on top.
+ */
+export function trackBeforeId(map: {
+  getLayersOrder: () => string[]
+  getLayer: (id: string) => { type: string } | undefined
+}): string | undefined {
+  const ids = map.getLayersOrder()
+  const ground = ids.findLastIndex(
+    (id) => !id.startsWith('ubac-') && map.getLayer(id)?.type !== 'symbol',
+  )
+  return ids[ground + 1]
+}
 
 async function addEndIcons(map: MapLibreMap, signal: AbortSignal): Promise<void> {
   for (const end of ['start', 'end'] as const) {
@@ -125,25 +193,33 @@ async function addEndIcons(map: MapLibreMap, signal: AbortSignal): Promise<void>
   }
 }
 
-/** Draws the line, or replaces the one there. The style must be parsed. */
+/** Draws the line with its marks, or replaces the one there. The style must be parsed. */
 export async function showTrack(
   map: MapLibreMap,
   lines: TrackLines,
   signal: AbortSignal,
-  dashes?: Dashing,
+  {
+    dashes,
+    marks = [],
+  }: { dashes?: Dashing | undefined; marks?: readonly SteepMark[] | undefined } = {},
 ): Promise<void> {
   await addEndIcons(map, signal)
   if (signal.aborted) return
   const data = {
     [TRACK_SOURCE]: dashes ? dashedTrackData(dashes) : trackData(lines),
+    [TRACK_STEEP_SOURCE]: steepData(marks),
     [TRACK_ENDS_SOURCE]: trackEnds(lines),
   }
   for (const [id, value] of Object.entries(data)) {
     const source = map.getSource<GeoJSONSource>(id)
     if (source) source.setData(value)
-    else map.addSource(id, { type: 'geojson', data: value })
+    else {
+      // By default a short line is dropped when zoomed out, and a steep stretch would show as blue.
+      const whole = id === TRACK_STEEP_SOURCE && { tolerance: 0 }
+      map.addSource(id, { type: 'geojson', data: value, ...whole })
+    }
   }
-  const before = trackBeforeId(map.getLayersOrder())
+  const before = trackBeforeId(map)
   for (const layer of trackLayers()) {
     // The marks go on top of everything: a descent often starts right under a summit's triangle.
     if (!map.getLayer(layer.id)) map.addLayer(layer, layer.type === 'line' ? before : undefined)
@@ -153,7 +229,7 @@ export async function showTrack(
 /** Takes the line off the map, with its data. Does nothing if there is none. */
 export function removeTrack(map: MapLibreMap): void {
   for (const { id } of trackLayers()) if (map.getLayer(id)) map.removeLayer(id)
-  for (const id of [TRACK_SOURCE, TRACK_ENDS_SOURCE]) {
+  for (const id of [TRACK_SOURCE, TRACK_STEEP_SOURCE, TRACK_ENDS_SOURCE]) {
     if (map.getSource(id)) map.removeSource(id)
   }
 }
