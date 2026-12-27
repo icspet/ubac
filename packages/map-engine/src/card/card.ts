@@ -421,7 +421,7 @@ function layout(g: CardCanvas, profile: LineProfile, text: CardText, failed: boo
         swatch(g, colour, x, at + 14, [side, side], 6)
       }
       write(label, x + side + 8, at + 14 + side - 4, px(28))
-      x += side + 8 + g.measureText(label).width + px(24)
+      x += side + 8 + g.measureText(label).width + px(18)
     }
   })
 
