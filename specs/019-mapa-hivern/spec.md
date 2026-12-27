@@ -55,7 +55,8 @@ Tria «Winter» i reconeix les canals, les bandes de roca i on comença el bosc.
 
 - **Per sota del zoom 9**: es veu el relleu i la llegenda diu «Zoom in to see the winter drawing».
 - **Per sobre del zoom 15**: s'amplia l'últim dibuix.
-- **Vist de lluny**: el relleu és més gruixut i hi desapareix roca. Per sota del zoom 13 la roca surt de la classe de 45° dels arxius de pendent, i ocupa més que de prop (de 2 a 8 vegades). Les mides són al pla.
+- **Terreny de 45° o més**: ensenya roca a tots els zooms, amb una cobertura mínima visible. El pendent és el de la vista «Slope» i la targeta del punt.
+- **Vist de lluny**: el relleu és més gruixut i hi desapareix roca. Per sota del zoom 13 la roca surt de la classe de 45° dels arxius de pendent, i ocupa més que de prop (fins a 2,7 vegades a z9). Les mides són al pla.
 - **Vora de la zona**: la neu s'acaba en una línia recta i fora hi ha el relleu fosc. Les planes que cauen dins dels requadres dels Alps i dels Pirineus també surten blanques.
 - **Pendent sense LiDAR**: per damunt del zoom 12 el relleu s'interpola i la roca surt més llisa.
 - **Llacs**: porten a sobre l'aigua del mapa base, un vel gris blavós. No diu si estan glaçats.
@@ -66,7 +67,7 @@ Tria «Winter» i reconeix les canals, les bandes de roca i on comença el bosc.
 ## Requirements _(mandatory)_
 
 - **FR-001**: «Winter» MUST ser una entrada més del selector de vistes (spec 006), també a l'adreça de la pàgina.
-- **FR-002**: La llegenda MUST mostrar sempre: «Simulated snow, not today's. It says nothing of depth or stability.» i «White does not mean skiable. Rock is an estimate from steepness, not a danger limit.»
+- **FR-002**: La llegenda MUST mostrar sempre: «Simulated snow, not today's. It says nothing of depth or stability.» i «White does not mean skiable. Rock is an estimate from steepness, not a danger limit.» On la targeta d'un punt amaga la llegenda (mòbil), la targeta les porta.
 - **FR-003**: La llegenda MUST enllaçar el butlletí oficial (constitució I), dir la font i l'any dels boscos («Forest and water: ESA WorldCover 2021.») quan es dibuixen, i portar l'avís de glacera quan n'hi ha una a la vista.
 - **FR-004**: El dibuix MUST fer servir només colors freds i neutres, definits a `design-tokens` (constitució II).
 - **FR-005**: Lloc fora de la zona, càrrega en curs i error MUST veure's diferents, i cap dels tres MUST pintar blanc.

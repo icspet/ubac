@@ -1,6 +1,6 @@
 import { hivern } from '@ubac/design-tokens'
 import { describe, expect, it } from 'vitest'
-import type { TileId } from '../slope/core'
+import { type TileId, tileCentreLatitude } from '../slope/core'
 import type { ElevationGrid, SideGrids } from '../slope/point'
 import { metersPerPixel } from '../slope/slope'
 import { type GroundCover, grain, paintWinter } from './paint'
@@ -25,7 +25,7 @@ const sidesOf = (surface: Surface, dx = 0): SideGrids => ({
   south: gridOf(surface, dx, 1),
 })
 const paint = (surface: Surface, at = tile, dx = 0, steep?: (x: number, y: number) => boolean) =>
-  paintWinter(at, gridOf(surface, dx), sidesOf(surface, dx), steep)
+  paintWinter(at, gridOf(surface, dx), sidesOf(surface, dx), { steep })
 
 /** A plane of `degrees` that falls towards a compass bearing. */
 const plane = (degrees: number, towards: number, base = 2500): Surface => {
@@ -46,6 +46,18 @@ const rgbOf = (hex: string) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i,
 const rough: Surface = (x, y) =>
   2400 + 260 * Math.sin(x / 23) * Math.cos(y / 31) + 30 * Math.sin((x + 2 * y) / 7)
 
+/** The colour that snow has on such a plane, with no rock: from its sun alone. */
+const snowOn = (degrees: number, towards: number) => {
+  const rad = (d: number) => (d * Math.PI) / 180
+  const facing =
+    Math.sin(rad(degrees)) * Math.cos(rad(38)) * Math.cos(rad(towards - 135)) +
+    Math.cos(rad(degrees)) * Math.sin(rad(38))
+  // Level ground round a pixel of a plane: neither a hollow nor a crest.
+  const lit = (0.3 + 0.85 * Math.max(0, facing)) * 0.85
+  const t = Math.min(1, Math.max(0, (lit - 0.3) / 0.75))
+  const [from, to] = [rgbOf(hivern.ombra), rgbOf(hivern.neu)]
+  return light(from.map((c, i) => c + ((to[i] as number) - c) * t))
+}
 describe('the drawn winter map', () => {
   it('has only cool and neutral colours in its token', () => {
     for (const colour of Object.values(hivern)) {
@@ -98,8 +110,8 @@ describe('the drawn winter map', () => {
     const rockless = paint(gentle)
     expect(light(pixel(marked, 10, 60))).toBeLessThan(light(pixel(rockless, 10, 60)) - 20)
     expect(pixel(marked, 100, 60)).toEqual(pixel(rockless, 100, 60))
-    // Steep in the coarse relief but not marked: snow.
-    const unmarked = paint(plane(62, 315), tile, 0, () => false)
+    // Not marked, and not very steep in the coarse relief either: snow.
+    const unmarked = paint(plane(36, 315), tile, 0, () => false)
     expect(Math.min(...pixels(unmarked).map(([r, , b]) => b - r))).toBeGreaterThan(45)
   })
 
@@ -107,10 +119,7 @@ describe('the drawn winter map', () => {
     const everywhere = () => true
     for (const degrees of [0, 20, 35, 50, 62]) {
       const marked = paint(plane(degrees, 315), tile, 0, everywhere)
-      const snow = paint(plane(degrees, 315), tile, 0, () => false)
-      const dimmer = pixels(snow).map(
-        (p, i) => light(p) - light(pixel(marked, i % SIZE, Math.floor(i / SIZE))),
-      )
+      const dimmer = pixels(marked).map((p) => snowOn(degrees, 315) - light(p))
       expect(Math.min(...dimmer), `${degrees} degrees`).toBeGreaterThan(20)
     }
   })
@@ -163,7 +172,7 @@ describe('the drawn winter map', () => {
 describe('forest and water', () => {
   const surface = plane(20, 135)
   const covered = (cover: GroundCover | undefined, steep?: (x: number, y: number) => boolean) =>
-    paintWinter(tile, gridOf(surface), sidesOf(surface), steep, () => cover)
+    paintWinter(tile, gridOf(surface), sidesOf(surface), { steep, cover: () => cover })
 
   it('leaves open ground as it was', () => {
     expect(covered({ trees: 0, water: 0 })).toEqual(paint(surface))
@@ -190,10 +199,9 @@ describe('forest and water', () => {
 
   it('lets the rock of the relief show through the forest', () => {
     const cliff = plane(65, 315)
-    const forest = paintWinter(tile, gridOf(cliff), sidesOf(cliff), undefined, () => ({
-      trees: 1,
-      water: 0,
-    }))
+    const forest = paintWinter(tile, gridOf(cliff), sidesOf(cliff), {
+      cover: () => ({ trees: 1, water: 0 }),
+    })
     expect(Math.abs(meanLight(forest) - meanLight(paint(cliff)))).toBeLessThan(12)
   })
 
@@ -201,6 +209,79 @@ describe('forest and water', () => {
     const marked = () => true
     expect(covered({ trees: 1, water: 0 }, marked)).toEqual(paint(surface, tile, 0, marked))
     expect(covered({ trees: 0, water: 1 }, marked)).toEqual(paint(surface, tile, 0, marked))
+  })
+
+  it.each([45, 46, 50])(
+    'never leaves steep ground as snow, with trees or water (%i)',
+    (degrees) => {
+      const face = plane(degrees + 0.01, 315)
+      const under = (trees: number, water: number) =>
+        paintWinter(tile, gridOf(face), sidesOf(face), { cover: () => ({ trees, water }) })
+      for (const rgba of [under(1, 0), under(0.5, 0)]) {
+        expect(meanLight(rgba)).toBeLessThan(meanLight(paint(face)) + 1)
+      }
+      expect(under(0, 1)).toEqual(under(0, 0))
+    },
+  )
+})
+
+describe('very steep ground', () => {
+  /** A plane of `degrees` falling towards a bearing, on the pixels of a tile of zoom `z`. */
+  const face = (zoom: number, degrees: number, towards: number) => {
+    // A tile of 128 px two zooms down has the pixels, and so the noise, of a real tile of `zoom`.
+    const z = zoom + 2
+    const at = { z, x: tile.x * 2 ** (z - tile.z), y: tile.y * 2 ** (z - tile.z) }
+    at.x = Math.floor(at.x)
+    at.y = Math.floor(at.y)
+    const step = (metersPerPixel(tileCentreLatitude(z, at.y), z) * 512) / SIZE
+    const rise = Math.tan((degrees * Math.PI) / 180) * step
+    const [e, n] = [Math.sin((towards * Math.PI) / 180), Math.cos((towards * Math.PI) / 180)]
+    return (steep?: (x: number, y: number) => boolean) =>
+      paint((x, y) => 2500 - rise * (e * x - n * y), at, 0, steep)
+  }
+  /**
+   * How many levels of light the pixel closest to snow is from it. Less the four corners of the
+   * tile, whose slope reads a corner that no side tile holds (`groundAround`).
+   */
+  const clearOfSnow = (rgba: Uint8ClampedArray, degrees: number, towards: number) => {
+    const corners = [0, SIZE - 1, SIZE * (SIZE - 1), SIZE * SIZE - 1]
+    const inner = pixels(rgba).filter((_, i) => !corners.includes(i))
+    return Math.min(...inner.map((p) => snowOn(degrees, towards) - light(p)))
+  }
+
+  const cases = [13, 14, 15].flatMap((z) =>
+    [45, 46, 50, 55].flatMap((degrees) =>
+      [
+        ['in the sun', 135],
+        ['in the shade', 315],
+      ].map(([how, towards]) => [z, degrees, how, towards] as [number, number, string, number]),
+    ),
+  )
+
+  it.each(cases)('shows rock on every pixel, z%i, %i degrees %s', (z, degrees, _, towards) => {
+    expect(clearOfSnow(face(z, degrees + 0.01, towards)(), degrees, towards)).toBeGreaterThan(25)
+  })
+
+  it('shows rock there too where the classes of far out did not mark it', () => {
+    const rgba = face(12, 50, 315)(() => false)
+    expect(clearOfSnow(rgba, 50, 315)).toBeGreaterThan(25)
+  })
+
+  it('shows rock where the slope of the app says 45, however smooth the relief here', () => {
+    const gentle = plane(20, 315)
+    const knowing = (degrees: number) =>
+      paintWinter(tile, gridOf(gentle), sidesOf(gentle), {
+        slopes: new Float32Array(SIZE * SIZE).fill(degrees),
+      })
+    expect(clearOfSnow(knowing(45), 20, 315)).toBeGreaterThan(25)
+    expect(knowing(30)).toEqual(paint(gentle))
+  })
+
+  it('comes in under 45 degrees broken up by the noise, not as a line', () => {
+    const rocky = pixels(face(14, 43, 315)()).filter((p) => snowOn(43, 315) - light(p) > 20).length
+    expect(rocky).toBeGreaterThan(SIZE * SIZE * 0.1)
+    expect(rocky).toBeLessThan(SIZE * SIZE * 0.95)
+    expect(clearOfSnow(face(14, 35, 315)(), 35, 315)).toBeLessThan(1)
   })
 })
 

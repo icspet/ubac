@@ -41,6 +41,10 @@ export interface WinterJob {
   classes?: ArrayBuffer | undefined
   /** The forest tile that covers it (`winter/cover.ts`). */
   forest: ArrayBuffer
+  /** Over z13, the elevation of the z13 tile over it: the slope of the app is that relief's. */
+  base?:
+    | { tile: TileId; centre: ArrayBuffer; around: Partial<Record<Neighbour, ArrayBuffer>> }
+    | undefined
 }
 
 /** The index of the steepest class, 45° and over, in the red of a tile painted `CLASS_IN_RED`. */
@@ -75,6 +79,23 @@ export function servePaint(port: PaintPort<PaintReply, PaintRequest>, deps: Pain
     const { data, width } = await deps.decodeImage(recolourClassTile(classes, CLASS_IN_RED))
     return (x: number, y: number) => data[(y * width + x) * 4] === STEEPEST
   }
+  /** The degrees of each pixel of a tile over z13, as the slope view has them. */
+  const slopesOf = async (
+    tile: TileId,
+    { tile: over, centre, around }: NonNullable<WinterJob['base']>,
+    read: (name: string, bytes: ArrayBuffer) => Promise<ElevationGrid>,
+  ) => {
+    const beside = async ([name, bytes]: [string, ArrayBuffer]) => {
+      const [dx, dy] = neighbourOffset(name as Neighbour)
+      return [name, await read(`${over.z}/${over.x + dx}/${over.y + dy}`, bytes)] as const
+    }
+    const [ground, ...others] = await Promise.all([
+      read(`${over.z}/${over.x}/${over.y}`, centre),
+      ...Object.entries(around).map(beside),
+    ])
+    const cell = metersPerPixel(tileCentreLatitude(over.z, over.y), over.z)
+    return closeUpSlope(tile, ground, Object.fromEntries(others), cell)
+  }
   const drawWinter = async (job: WinterJob, cancelled: () => boolean) => {
     const { winter, centre, sides, classes, forest } = job
     const { z, x, y } = winter
@@ -86,20 +107,36 @@ export function servePaint(port: PaintPort<PaintReply, PaintRequest>, deps: Pain
       const [dx, dy] = neighbourOffset(side as Side)
       return [side, await read(`${z}/${x + dx}/${y + dy}`, bytes)] as const
     }
-    const [ground, steep, wood, ...others] = await Promise.all([
+    const [ground, steep, wood, slopes, ...others] = await Promise.all([
       read(`${z}/${x}/${y}`, centre),
       classes && steepestOf(classes),
       decoded(`forest ${over.z}/${over.x}/${over.y}`, forest),
+      job.base && slopesOf(winter, job.base, read),
       ...Object.entries(sides).map(beside),
     ])
     if (cancelled()) return
     const cover = groundCover(wood, winter, ground.size)
-    const rgba = paintWinter(winter, ground, Object.fromEntries(others), steep, cover)
+    const known = { steep, slopes, cover }
+    const rgba = paintWinter(winter, ground, Object.fromEntries(others), known)
     return deps.encodePng(rgba, ground.size, ground.size)
   }
 
+  /**
+   * Winter tiles go one at a time: each reads up to five elevation pictures of 1 MB once decoded,
+   * and a screen asks for some twenty tiles together.
+   */
+  let turn: Promise<unknown> = Promise.resolve()
+  const inTurn = <T>(work: () => Promise<T>) => {
+    const done = turn.then(work)
+    // Its own caller gets the failure; the next job does not.
+    turn = done.catch(() => {})
+    return done
+  }
+
   serveJobs<PaintJob | WinterJob>(port, async (job, cancelled) => {
-    if ('winter' in job) return drawWinter(job, cancelled)
+    if ('winter' in job) {
+      return inTurn(async () => (cancelled() ? undefined : drawWinter(job, cancelled)))
+    }
     const { tile, base, centre, around, colours } = job
     const beside = async ([name, dem]: [string, DemData]) => {
       const [dx, dy] = neighbourOffset(name as Neighbour)

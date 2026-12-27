@@ -103,8 +103,7 @@ describe('drawing the winter map in the same worker', () => {
       job.winter,
       imageGrid(image()),
       { east: imageGrid(image()) },
-      (x) => x < 256,
-      groundCover(forestImage(), job.winter, 512),
+      { steep: (x) => x < 256, cover: groundCover(forestImage(), job.winter, 512) },
     )
     expect(Buffer.from(got).equals(Buffer.from(wanted.buffer))).toBe(true)
   })
@@ -117,6 +116,80 @@ const forestImage = () => {
   for (let i = 0; i < 514 * 514; i++) data[i * 4] = i < 514 * 257 ? 2 : 1
   return { data, width: 514, height: 514 }
 }
+
+describe('a winter tile over z13', () => {
+  it('shows the rock of the z13 slope, as the slope view paints it', async () => {
+    const { draw } = winter(async (bytes) =>
+      new Uint8Array(bytes)[0] === FOREST ? forestImage() : image(),
+    )
+    const at = { z: 15, x: 16441, y: 12085 }
+    const job = {
+      winter: at,
+      centre: new ArrayBuffer(4),
+      sides: {},
+      forest: new Uint8Array([FOREST]).buffer,
+      base: { tile: { z: 13, x: 4110, y: 3021 }, centre: new ArrayBuffer(4), around: {} },
+    }
+    const got = await draw(job, signal)
+    const slopes = closeUpSlope(at, imageGrid(image()), {}, cell)
+    const wanted = paintWinter(
+      at,
+      imageGrid(image()),
+      {},
+      {
+        slopes,
+        cover: groundCover(forestImage(), at, 512),
+      },
+    )
+    expect(Buffer.from(got).equals(Buffer.from(wanted.buffer))).toBe(true)
+  })
+})
+
+describe('many winter tiles at once', () => {
+  it('are drawn one at a time, so that few are decoded together', async () => {
+    let going = 0
+    let most = 0
+    const { draw } = winter(async (bytes) => {
+      most = Math.max(most, ++going)
+      await new Promise((resolve) => setTimeout(resolve, 1))
+      going--
+      return new Uint8Array(bytes)[0] === FOREST ? forestImage() : image()
+    })
+    const sides = () => ({ west: new ArrayBuffer(4), east: new ArrayBuffer(4) })
+    const jobs = Array.from({ length: 4 }, (_, i) =>
+      draw(
+        {
+          // Far apart, so that each has its own forest tile.
+          winter: { z: 14, x: 8000 + 4 * i, y: 6000 },
+          centre: new ArrayBuffer(4),
+          sides: sides(),
+          forest: new Uint8Array([FOREST]).buffer,
+        },
+        signal,
+      ),
+    )
+    await Promise.all(jobs)
+    // The four of one tile: its own, its two sides and its forest.
+    expect(most).toBe(4)
+  })
+
+  it('go on after one that failed', async () => {
+    let calls = 0
+    const { draw } = winter(async (bytes) => {
+      if (calls++ === 0) throw new Error('broken picture')
+      return new Uint8Array(bytes)[0] === FOREST ? forestImage() : image()
+    })
+    const job = (x: number) => ({
+      winter: { z: 14, x, y: 6000 },
+      centre: new ArrayBuffer(4),
+      sides: {},
+      forest: new Uint8Array([FOREST]).buffer,
+    })
+    const [first, second] = await Promise.allSettled([draw(job(1), signal), draw(job(2), signal)])
+    expect(first?.status).toBe('rejected')
+    expect(second?.status).toBe('fulfilled')
+  })
+})
 
 /** What marks the class tile apart from an elevation image in the fake decoder. */
 const CLASSES = 0x89

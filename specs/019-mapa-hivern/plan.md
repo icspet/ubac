@@ -4,7 +4,7 @@ Spec: [spec.md](spec.md). Cap dependència nova al navegador. El programa de dad
 
 ## Recomanació
 
-Dibuixar al navegador, tessel·la a tessel·la, a partir del relleu que el mapa ja llegeix, dins del worker que avui pinta el pendent. Els boscos i l'aigua arriben en un arxiu PMTiles petit fet abans. Primer PR: neu i roca, sense boscos.
+Dibuixar al navegador, tessel·la a tessel·la, a partir del relleu que el mapa ja llegeix, en un worker amb el mateix codi que avui pinta el pendent. Els boscos i l'aigua arriben en un arxiu PMTiles petit fet abans. Primer PR: neu i roca, sense boscos.
 
 ## Peces que ja hi ha
 
@@ -58,7 +58,7 @@ Estimació, a partir de peces semblants ja construïdes (`sun-layer` 3,46 KB, `c
 | Lectura de l'arxiu de boscos (PMTiles ja hi és) | 0,3 |
 | Total | 3,8 |
 
-Mesurat amb l'esquelet (T001, 2026-12-27): 494,3 KB abans i 495,7 amb la vista, la capa, la feina al worker i una llegenda curta, sense el pintat. La funció acabada hi cap. Amb el pintat i la feina al worker (T003): 497,5 KB. Amb la llegenda i els seus estats (T004): 497,8 KB, i queden 2,2 KB.
+Mesurat amb l'esquelet (T001, 2026-12-27): 494,3 KB abans i 495,7 amb la vista, la capa, la feina al worker i una llegenda curta, sense el pintat. La funció acabada hi cap. Amb el pintat i la feina al worker (T003): 497,5 KB. Amb la llegenda i els seus estats (T004): 497,8 KB. Amb les correccions de la revisió (mínim de roca, targeta del punt i cua del worker): 498,2 KB, i queden 1,8 KB. Amb els boscos i l'aigua (T009 i T010): 499,5 KB, i queden 0,5 KB.
 
 El marge és just i la primera tasca el mesura. Un worker nou que tornés a portar la descodificació o PMTiles se'l menjaria. Si no hi cap, es para i decideix l'Alex: retallar JS en un altre lloc o passar a imatges fetes abans.
 
@@ -67,7 +67,7 @@ El marge és just i la primera tasca el mesura. Un worker nou que tornés a port
 Funció pura a `packages/map-engine/src/winter/paint.ts`: altures amb vora, mida de píxel, posició de la tessel·la i bosc, i en surt RGBA.
 
 - **Llum**: normal del terreny contra un sol fix (135°, 38°). Neu entre un blau d'ombra i un blanc fred.
-- **Roca**: a partir d'uns 47° amb soroll a la vora, com a `winter.py`.
+- **Roca**: a partir d'uns 47° amb soroll a la vora, com a `winter.py`, i un mínim des dels 45° (vegeu «Roca: el mínim a 45°»).
 - **Bosc i aigua** (segon PR): de l'arxiu, amb la vora trencada pel mateix soroll.
 - **Colors**: entrada `hivern` a `design-tokens`.
 
@@ -84,20 +84,26 @@ La prova fa servir desenfocaments de fins a 60 píxels i soroll aleatori sobre t
 
 Tessel·les de 512 px, del 9 al 15. Cada zoom llegeix el relleu del mateix zoom: de 7 m per píxel a z13 i 1,7 m a z15 (latitud 43°). Sota el 9 no es pinta.
 
-#### Roca de lluny
+#### Roca: el mínim a 45°
 
-Mesurat el 2026-12-27 amb relleu real en blocs de 4 x 4 tessel·les z13 a l'Aneto i a Chamonix. «Perduda» és la part del terreny amb roca a z13 (amb almenys la meitat de la cobertura màxima) que no en té al zoom de sota. «Àrea» és la roca pintada dividida per la de z13.
+El terreny de 45° o més ensenya roca a tots els zooms, digui el que digui el soroll, amb una cobertura mínima de 0,46. A sobre hi sumen el pendent, el gra i les costelles del relleu, perquè no sigui un sol to, i als 5 graus d'abans el soroll la va fent entrar. El pendent és el de l'aplicació (vista «Slope» i targeta del punt), que surt del relleu z13: per damunt de z13 el relleu fi pot ser més llis que aquest, i cada tessel·la llegeix també la z13 de sobre i les veïnes que calen. Per sota de z13 diu on hi ha roca la classe de 45° dels arxius de pendent, que guarda la més alta de cada píxel.
 
-| Zoom | Només relleu: perduda (Aneto, Chamonix) | Amb la classe de 45°: perduda | Amb la classe de 45°: àrea |
-|---|---|---|---|
-| 12 | 35 %, 23 % | 0,7 %, 0,3 % | 2,5, 2,0 |
-| 11 | 58 %, 40 % | 0,1 %, 0,1 % | 3,6, 2,5 |
-| 10 | 88 %, 59 % | 0 %, 0 % | 5,3, 3,2 |
-| 9 | 98 %, 79 % | 0 %, 0 % | 7,8, 4,1 |
+Mesurat el 2026-12-28 amb relleu real a l'Aneto i a Chamonix, contra el pendent de l'aplicació (no contra la nostra roca de z13, que era la referència d'abans i no ensenyava el que faltava a z13 mateix). Part del terreny de 45° o més sense gens de roca (Aneto, Chamonix):
 
-Per sota de z13 la classe de 45° dels arxius de pendent, que guarda la més alta de cada píxel, diu on hi ha roca, i el relleu del zoom diu com es veu. On el relleu també en diu, surt com de prop. A la resta de píxels marcats cobreix de 0,46 a 0,7 segons el pendent i les costelles del relleu gruixut, i va menys il·luminada. El soroll i la rugositat no la poden fer baixar d'aquest mínim.
+| Zoom | Abans del mínim | Ara |
+|---|---|---|
+| 9 a 12 | 0 %, 0 % | 0 %, 0 % |
+| 13 | 26 %, 20 % | 0 %, 0 % |
+| 14 | 23 %, 19 % | 0 %, 0 % |
+| 15 | 27 %, 22 % | 0 %, 0 % |
 
-La roca ocupa més que de prop. Sobre el mateix terreny, a z12 la cobertura mitjana és 1,7 (Aneto) i 1,4 (Chamonix) vegades la de z13, i la imatge és 6 i 8 punts més fosca (de 255). Mentre cada píxel de la classe hagi de sortir com a roca, aquest salt no es pot treure.
+A z15, on el relleu fi diu menys de 45° i el pendent de l'aplicació en diu més, queda una franja grisa al voltant de les parets.
+
+La roca de lluny ocupa més que de prop. Cobertura mitjana sobre el mateix terreny, respecte de z13 (Aneto, Chamonix): 1,07 i 1,06 a z12, 1,37 i 1,22 a z11, 1,87 i 1,45 a z10, 2,68 i 1,73 a z9.
+
+## Memòria del worker
+
+Les feines del mapa d'hivern van d'una en una. El worker guarda com a molt 12 tessel·les de relleu descodificades d'1 MB, i la feina en curs en descodifica sis com a molt (cinc de relleu i una de bosc), o fins a onze per damunt de z13, on també llegeix el relleu z13. La vista obre un worker propi, amb el mateix codi que el del pendent.
 
 ## Boscos
 
