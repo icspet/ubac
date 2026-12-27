@@ -19,26 +19,41 @@
   background: radial-gradient(circle closest-side, var(--ubac-glass) 80%, transparent 84%);
   /* While it fades, the press goes to the map under it; the "i" takes its own. */
   pointer-events: none;
-  /* Folding, the box keeps its size until the text has gone, and only then is the disc again. */
-  transition:
-    background-color var(--ubac-time-state) var(--ubac-ease),
-    box-shadow var(--ubac-time-state) var(--ubac-ease),
-    background-image 0s var(--ubac-time-state) allow-discrete,
-    min-height 0s var(--ubac-time-state),
-    padding 0s var(--ubac-time-state);
+  /* At once, unless the text can stay for a fade out (below). */
+  transition: none;
 }
 
-/* The text fades. It stays drawn while it goes, and is gone for the keyboard and the screen
-   reader once it has. */
+/* The text fades in. */
 .maplibregl-ctrl-attrib.maplibregl-compact .maplibregl-ctrl-attrib-inner {
   opacity: 0;
-  transition:
-    opacity var(--ubac-time-state) var(--ubac-ease),
-    display var(--ubac-time-state) allow-discrete;
 }
 
 .maplibregl-ctrl-attrib.maplibregl-compact-show .maplibregl-ctrl-attrib-inner {
   opacity: 1;
+  transition: opacity var(--ubac-time-state) var(--ubac-ease);
+}
+
+/* It fades out where the browser can keep it drawn while it goes: Safari and Firefox do not
+   transition `display` on the way out, and would fade an empty box. No query asks for that, so this
+   asks for `overlay`, which came with it and only for such exits. */
+@supports (overlay: auto) {
+  /* The box keeps its size until the text has gone, and only then is the disc again. */
+  .maplibregl-ctrl-attrib.maplibregl-compact:not(.maplibregl-compact-show) {
+    transition:
+      background-color var(--ubac-time-state) var(--ubac-ease),
+      box-shadow var(--ubac-time-state) var(--ubac-ease),
+      background-image 0s var(--ubac-time-state) allow-discrete,
+      min-height 0s var(--ubac-time-state),
+      padding 0s var(--ubac-time-state);
+  }
+
+  /* Gone for the keyboard and the screen reader once it has faded. */
+  .maplibregl-ctrl-attrib.maplibregl-compact:not(.maplibregl-compact-show)
+    .maplibregl-ctrl-attrib-inner {
+    transition:
+      opacity var(--ubac-time-state) var(--ubac-ease),
+      display var(--ubac-time-state) allow-discrete;
+  }
 }
 
 /* The box is a <details>: closed, the browser stops drawing what it holds at once, unless that
@@ -56,7 +71,9 @@
 @media (prefers-reduced-motion: reduce) {
   .maplibregl-ctrl-attrib.maplibregl-compact,
   .maplibregl-ctrl-attrib.maplibregl-compact:not(.maplibregl-compact-show),
-  .maplibregl-ctrl-attrib.maplibregl-compact .maplibregl-ctrl-attrib-inner {
+  .maplibregl-ctrl-attrib.maplibregl-compact .maplibregl-ctrl-attrib-inner,
+  .maplibregl-ctrl-attrib.maplibregl-compact:not(.maplibregl-compact-show)
+    .maplibregl-ctrl-attrib-inner {
     transition: none;
   }
 }

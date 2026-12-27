@@ -159,22 +159,27 @@ test.describe('map credit', () => {
    * Where the "i" is before a press and through its change, read in one task: nothing else that
    * loads on the screen can move it in between.
    */
-  const pressAndMeasure = (page: Page) =>
-    button(page).evaluate((el: HTMLElement) => {
-      const at = () => {
-        const { x, y, width, height } = el.getBoundingClientRect()
-        return { x, y, width, height }
-      }
-      const moving = () => el.parentElement?.getAnimations({ subtree: true }) ?? []
-      const before = at()
-      el.click()
-      const after = [at()]
-      for (const a of moving()) a.currentTime = 90
-      after.push(at())
-      for (const a of moving()) a.finish()
-      after.push(at())
-      return { before, after }
-    })
+  const pressAndMeasure = async (page: Page) =>
+    button(page).evaluate(
+      (el: HTMLElement, half) => {
+        const at = () => {
+          const { x, y, width, height } = el.getBoundingClientRect()
+          return { x, y, width, height }
+        }
+        const moving = () => el.parentElement?.getAnimations({ subtree: true }) ?? []
+        const before = at()
+        el.click()
+        const after = [at()]
+        for (const a of moving()) a.currentTime = half
+        after.push(at())
+        for (const a of moving()) a.finish()
+        after.push(at())
+        return { before, after }
+      },
+      (await fadeTime(page)) / 2,
+    )
+  // Not by `finished`: Chromium can leave that promise pending for the transition that ends in
+  // `display: none`.
   const settled = (page: Page) =>
     expect
       .poll(() =>
@@ -190,6 +195,12 @@ test.describe('map credit', () => {
     await expect(text(page)).toContainText('©')
     await expect(text(page)).toBeHidden({ timeout: 60_000 })
   }
+  /** `--ubac-time-state` in milliseconds, as the page has it. */
+  const fadeTime = (page: Page) =>
+    page.evaluate(() => {
+      const value = getComputedStyle(document.documentElement).getPropertyValue('--ubac-time-state')
+      return Number.parseFloat(value) * (value.trim().endsWith('ms') ? 1 : 1000)
+    })
   const drawFile = {
     name: 'line.gpx',
     mimeType: 'application/gpx+xml',
@@ -281,39 +292,42 @@ test.describe('map credit', () => {
   }) => {
     await openFolded(page)
     await settled(page)
-    const found = await button(page).evaluate(async (el: HTMLElement) => {
-      const inner = el.parentElement?.querySelector<HTMLElement>('.maplibregl-ctrl-attrib-inner')
-      if (!inner) throw new Error('the credit has no text')
-      const opacity = () => Number(getComputedStyle(inner).opacity)
-      el.click()
-      const start = opacity()
-      const fade = inner
-        .getAnimations()
-        .find((a) => (a as CSSTransition).transitionProperty === 'opacity')
-      if (!fade) return null
-      fade.pause()
-      fade.currentTime = 90
-      // Two frames for the browser to start drawing what the closed <details> held.
-      for (let i = 0; i < 2; i++) await new Promise((drawn) => requestAnimationFrame(drawn))
-      const half = opacity()
-      el.click()
-      const back = opacity()
-      // Still drawn on its way out, and the press goes through it.
-      for (const a of inner.getAnimations()) a.pause()
-      const box = inner.getBoundingClientRect()
-      const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
-      return {
-        duration: fade.effect?.getTiming().duration,
-        start,
-        half,
-        back,
-        // Painted, not only laid out: a closed <details> can skip its content.
-        drawn: inner.checkVisibility() && box.height > 0,
-        taken: inner.parentElement?.contains(hit),
-      }
-    })
+    const found = await button(page).evaluate(
+      async (el: HTMLElement, halfTime) => {
+        const inner = el.parentElement?.querySelector<HTMLElement>('.maplibregl-ctrl-attrib-inner')
+        if (!inner) throw new Error('the credit has no text')
+        const opacity = () => Number(getComputedStyle(inner).opacity)
+        el.click()
+        const start = opacity()
+        const fade = inner
+          .getAnimations()
+          .find((a) => (a as CSSTransition).transitionProperty === 'opacity')
+        if (!fade) return null
+        fade.pause()
+        fade.currentTime = halfTime
+        // Two frames for the browser to start drawing what the closed <details> held.
+        for (let i = 0; i < 2; i++) await new Promise((drawn) => requestAnimationFrame(drawn))
+        const half = opacity()
+        el.click()
+        const back = opacity()
+        // Still drawn on its way out, and the press goes through it.
+        for (const a of inner.getAnimations()) a.pause()
+        const box = inner.getBoundingClientRect()
+        const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+        return {
+          duration: fade.effect?.getTiming().duration,
+          start,
+          half,
+          back,
+          // Painted, not only laid out: a closed <details> can skip its content.
+          drawn: inner.checkVisibility() && box.height > 0,
+          taken: inner.parentElement?.contains(hit),
+        }
+      },
+      (await fadeTime(page)) / 2,
+    )
     if (!found) throw new Error('the text does not fade')
-    expect(found.duration).toBe(180)
+    expect(found.duration).toBe(await fadeTime(page))
     expect(found.start).toBe(0)
     expect(found.half).toBeGreaterThan(0)
     expect(found.half).toBeLessThan(1)
@@ -343,6 +357,68 @@ test.describe('map credit', () => {
     )
     expect(seen.length).toBeGreaterThan(0)
     expect(new Set(seen)).toEqual(new Set(['1']))
+  })
+
+  test('a browser that cannot keep the text for a fade out folds the box at once', async ({
+    page,
+  }) => {
+    await openFolded(page)
+    // As Safari and Firefox see the styles: without what `@supports (overlay: auto)` holds.
+    const removed = await page.evaluate(() => {
+      let count = 0
+      const strip = (list: CSSStyleSheet | CSSGroupingRule) => {
+        for (let i = list.cssRules.length - 1; i >= 0; i--) {
+          const rule = list.cssRules[i]
+          if (rule instanceof CSSSupportsRule && rule.conditionText.includes('overlay')) {
+            list.deleteRule(i)
+            count++
+          } else if (rule instanceof CSSGroupingRule) strip(rule)
+        }
+      }
+      for (const sheet of document.styleSheets) strip(sheet)
+      return count
+    })
+    expect(removed).toBeGreaterThan(0)
+    await button(page).evaluate((el: HTMLElement) => el.click())
+    await settled(page)
+    const found = await button(page).evaluate((el: HTMLElement) => {
+      const box = el.parentElement as HTMLElement
+      el.click()
+      const inner = box.querySelector('.maplibregl-ctrl-attrib-inner') as HTMLElement
+      return {
+        width: box.getBoundingClientRect().width,
+        button: el.getBoundingClientRect().width,
+        display: getComputedStyle(inner).display,
+        moving: box.getAnimations().length,
+      }
+    })
+    expect(found).toEqual({ width: found.button, button: 24, display: 'none', moving: 0 })
+  })
+
+  test('over a docked card, it stays on top until the text has gone', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'phone')
+    await page.setViewportSize({ width: 390, height: 700 })
+    await openFolded(page)
+    await page.touchscreen.tap(195, 350)
+    await expect(page.locator('.readout__card[data-pinned="true"]')).toBeVisible()
+    await expect(text(page)).toBeHidden()
+    await settled(page)
+    await button(page).evaluate((el: HTMLElement) => el.click())
+    await expect(credit(page)).toHaveClass(/maplibregl-compact-show/)
+    await settled(page)
+    const layer = () =>
+      page.locator('.maplibregl-ctrl-bottom-right').evaluate((el) => getComputedStyle(el).zIndex)
+    const open = await layer()
+    expect(open).not.toBe('auto')
+    const folding = await button(page).evaluate((el: HTMLElement) => {
+      el.click()
+      return getComputedStyle(el.closest('.maplibregl-ctrl-bottom-right') as Element).zIndex
+    })
+    expect(folding).toBe(open)
+    await expect.poll(layer).toBe('auto')
   })
 
   test('with reduced motion it opens and folds at once', async ({ page }) => {

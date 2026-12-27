@@ -207,6 +207,21 @@
   z-index: auto;
 }
 
+/* Where the text fades out (MapView.css), it goes under the card once it has gone. */
+@supports (overlay: auto) {
+  .app:has(.readout__card[data-pinned="true"])
+    .maplibregl-ctrl-bottom-right:has(.maplibregl-ctrl-attrib:not(.maplibregl-compact-show)) {
+    transition: z-index 0s var(--ubac-time-state) allow-discrete;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app:has(.readout__card[data-pinned="true"])
+    .maplibregl-ctrl-bottom-right:has(.maplibregl-ctrl-attrib:not(.maplibregl-compact-show)) {
+    transition: none;
+  }
+}
+
 /* The same on any phone for the taller card of two danger levels. */
 @media (--small) {
   .app:has(.point-danger[data-rows="2"]) .readout {
