@@ -58,7 +58,7 @@ Estimació, a partir de peces semblants ja construïdes (`sun-layer` 3,46 KB, `c
 | Lectura de l'arxiu de boscos (PMTiles ja hi és) | 0,3 |
 | Total | 3,8 |
 
-Mesurat amb l'esquelet (T001, 2026-12-27): 494,3 KB abans i 495,7 amb la vista, la capa, la feina al worker i una llegenda curta, sense el pintat. La funció acabada hi cap. Amb el pintat i la feina al worker (T003): 497,5 KB. Amb la llegenda i els seus estats (T004): 497,8 KB. Amb les correccions de la revisió (mínim de roca, targeta del punt i cua del worker): 498,2 KB, i queden 1,8 KB. Amb els boscos i l'aigua (T009 i T010): 499,5 KB, i queden 0,5 KB.
+Mesurat amb l'esquelet (T001, 2026-12-27): 494,3 KB abans i 495,7 amb la vista, la capa, la feina al worker i una llegenda curta, sense el pintat. La funció acabada hi cap. Amb el pintat i la feina al worker (T003): 497,5 KB. Amb la llegenda i els seus estats (T004): 497,8 KB. Amb les correccions de la revisió (mínim de roca, targeta del punt i cua del worker): 498,2 KB, i queden 1,8 KB. Amb els boscos (T009 i T010): 499,2 KB, i queden 0,8 KB.
 
 El marge és just i la primera tasca el mesura. Un worker nou que tornés a portar la descodificació o PMTiles se'l menjaria. Si no hi cap, es para i decideix l'Alex: retallar JS en un altre lloc o passar a imatges fetes abans.
 
@@ -132,7 +132,13 @@ Arxius generats el 2026-12-27 (`forest_tiles.py`, una tessel·la z9 de terreny c
 
 En total 104 MB. A z12 els Pirineus surten amb un 50 % d'arbres i un 6 % d'aigua, els Alps amb un 45 % i un 9 %; el 4 % dels Alps sense dada és mar oberta. Les vores de dues tessel·les z12 veïnes coincideixen a totes. Z13 afegiria uns 240 MB i no dona més detall que l'origen.
 
-La pintura d'arbres i aigua (`paintWinter`, paràmetre `cover`) ja hi és i encara no la crida ningú: T009 ha de llegir l'arxiu. Un píxel marcat com a roca per les classes de pendent no rep ni arbres ni aigua. Comparada amb la prova a z13, la vora del bosc surt més esglaonada: l'origen arriba a 14 m per píxel i la prova el llegia a 10 m i el suavitzava. Un mostreig més suau (3×3) no ho ha canviat a ull.
+El programa de dades lliga l'arxiu al pintat així (T009 i T010):
+
+- **Bosc**: el worker llegeix la tessel·la del bosc (z9 a z12; per damunt, el tros de la z12) i la mostreja amb un 3×3 suavitzat, que treu els esglaons a z14 i z15. S'ha provat de torçar-hi les coordenades amb soroll i la vora sortia estripada. Un píxel marcat com a roca per les classes de pendent no rep arbres, i de z13 en amunt la roca del relleu es veu per damunt del bosc.
+- **Llacs**: només els del mapa base. Posats costat per costat a l'Aneto, l'aigua de WorldCover semblava neu pàl·lida i se'n deixava de petits; el vel del mapa base els ensenya tots amb la forma clara. El valor d'aigua de l'arxiu no es pinta.
+- **Zona**: cal l'arxiu de pendent i el de boscos de la regió. Sense un dels dos la tessel·la no es pinta.
+- **Prova**: `apps/web/e2e/fixtures/forest/` té unes quantes tessel·les reals (46 i 68 KB). Les dels Alps encara no serveixen a l'e2e, perquè no hi ha arxiu de pendent de prova dels Alps.
+- **JS**: 499,2 KB dels 500. Queden 0,8 KB.
 
 Llicència i crèdit: vegeu la spec. L'arxiu se serveix en local amb el `plugin` que ja serveix els de pendent, i a R2 quan hi hagi #66.
 
