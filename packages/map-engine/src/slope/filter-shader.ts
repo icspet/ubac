@@ -56,8 +56,8 @@ const rawElevation = (metres: number | undefined) =>
 
 /**
  * `cellSize` is metres per pixel of the elevation tile. `between` is for a tile finer than z13,
- * painted between its pixels, and `far` for one under z13, painted with its classes: the slope
- * limits are then those left to its own elevation.
+ * painted between its pixels, and `far` for one under z13, painted with its classes: the only slope
+ * limit then left to its own elevation is a minimum under 30.
  */
 export function filterUniforms(
   filter: TerrainFilter,
@@ -65,23 +65,22 @@ export function filterUniforms(
   between = false,
   far = false,
 ): FilterUniforms {
-  const { classMin, classMax, coarse } = far
-    ? farLimits(filter)
-    : { classMin: 0, classMax: 5, coarse: filter }
+  const { classMin, classMax, gentleMin } = farLimits(filter)
+  const { slopeMin, slopeMax } = far ? { slopeMin: gentleMin, slopeMax: undefined } : filter
   const run = 8 * cellSize * 256
   const gradient2 = (degrees: number) => (Math.tan((degrees * Math.PI) / 180) * run) ** 2
   const limit = (degrees: number | undefined) =>
     degrees === undefined ? NONE : between ? degrees : gradient2(degrees)
   return {
-    slopeMin: limit(coarse.slopeMin),
-    slopeMax: limit(coarse.slopeMax),
+    slopeMin: limit(slopeMin),
+    slopeMax: limit(slopeMax),
     aspectSteep: limit(ASPECT_MIN_SLOPE),
     aspectMin2: gradient2(ASPECT_MIN_SLOPE),
     run,
     sectors: filter.sectors.reduce((bits, a) => bits | (1 << ASPECTS.indexOf(a)), 0),
     elevationMin: rawElevation(filter.elevationMin),
     elevationMax: rawElevation(filter.elevationMax),
-    wholeWindow: coarse.slopeMax === undefined ? 0 : 1,
+    wholeWindow: slopeMax === undefined ? 0 : 1,
     classMin,
     classMax,
   }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { TerrainFilter } from './filter'
-import { farLimits, matchFar } from './filter-far'
+import { matchFar } from './filter-far'
 
 const of = (slopeMin?: number, slopeMax?: number): TerrainFilter => ({
   sectors: [],
@@ -33,25 +33,18 @@ describe('matchFar', () => {
     expect(match(of(undefined, 30), 20, 1)).toBe(false)
   })
 
-  it('never marks ground of 30 or more under a maximum below 30', () => {
-    for (const max of [5, 20, 25]) {
-      for (const index of [1, 2, 3, 4]) expect(match(of(undefined, max), 0, index)).toBe(false)
+  it('meets a minimum under 30 with any class, whatever the coarse relief says', () => {
+    for (const min of [5, 20, 25]) {
+      for (const index of [1, 2, 3, 4]) expect(match(of(min), 2, index)).toBe(true)
+      expect(match(of(min), min - 1, 0)).toBe(false)
+      expect(match(of(min), min + 1, 0)).toBe(true)
     }
-    expect(match(of(undefined, 5), 4, 0)).toBe(true)
-    expect(match(of(undefined, 5), 6, 0)).toBe(false)
+    expect(match(of(20, 35), 2, 2)).toBe(false)
   })
 
-  it('takes a limit under 30 from the coarse slope', () => {
-    expect(match(of(20), 19, 2)).toBe(false)
-    expect(match(of(20), 21, 0)).toBe(true)
-    expect(match(of(20, 25), 24, 0)).toBe(true)
-    expect(match(of(20, 25), 26, 0)).toBe(false)
-  })
-
-  it('guards a minimum of 50 with the 45 class and takes the limit from the coarse slope', () => {
+  it('marks the whole 45 class for a minimum of 50', () => {
+    expect(match(of(50), 20, 4)).toBe(true)
     expect(match(of(50), 55, 3)).toBe(false)
-    expect(match(of(50), 45, 4)).toBe(false)
-    expect(match(of(50), 51, 4)).toBe(true)
   })
 
   it('takes elevation and aspect from the coarse relief', () => {
@@ -65,15 +58,5 @@ describe('matchFar', () => {
 
   it('tells no data apart', () => {
     expect(matchFar(of(30), 2000, Number.NaN, 0, 1)).toBe('no-data')
-  })
-
-  it('says which limits are left to the coarse slope', () => {
-    expect(farLimits(of(30, 45))).toMatchObject({ classMin: 1, classMax: 4 })
-    expect(farLimits(of(30, 45)).coarse).toMatchObject({
-      slopeMin: undefined,
-      slopeMax: undefined,
-    })
-    expect(farLimits(of(5, 25))).toMatchObject({ classMin: 0, classMax: 1 })
-    expect(farLimits(of(5, 25)).coarse).toMatchObject({ slopeMin: 5, slopeMax: 25 })
   })
 })

@@ -381,7 +381,7 @@ async function finerLimits() {
 
 /**
  * Real z10 relief painted as a tile under z13, with invented classes: marked is what `matchFar`
- * says of each pixel and its class.
+ * says of each pixel and its class, with no edge round it.
  */
 async function far(url: string) {
   const [nw, ne, sw] = await aneto(url)
@@ -407,9 +407,9 @@ async function far(url: string) {
     { sectors: [], slopeMin: 45 },
     { sectors: [], slopeMin: 50 },
     { sectors: [], slopeMax: 30 },
-    { sectors: [], slopeMax: 25 },
-    { sectors: [], slopeMax: 5 },
+    { sectors: [], slopeMin: 5 },
     { sectors: [], slopeMin: 20, slopeMax: 35 },
+    { sectors: ['S'], slopeMin: 25 },
     { sectors: ['N', 'NE'], slopeMin: 30, elevationMin: 2200 },
   ]
   const results = []
@@ -422,7 +422,6 @@ async function far(url: string) {
       uniforms,
       window: [0, 0, size],
       scale: 1,
-      solid: true,
     })
     flat.clearRect(0, 0, size, size)
     flat.drawImage(bitmap, 0, 0)
@@ -430,10 +429,7 @@ async function far(url: string) {
     let different = 0
     let expected = 0
     for (let i = 0; i < size * size; i++) {
-      const unsure =
-        uniforms.wholeWindow === 1 && isPendingPixel(terrain, i % size, Math.floor(i / size))
       const want =
-        !unsure &&
         matchFar(
           filter,
           terrain.elevation[i] as number,
@@ -442,7 +438,9 @@ async function far(url: string) {
           steepest(i),
         ) === 'match'
       if (want) expected += 1
-      if (want !== (gpu[i * 4 + 3] as number) > 127) different += 1
+      // The fill is 38 % opaque, and there is no edge at 95 %.
+      const alpha = gpu[i * 4 + 3] as number
+      if (want !== alpha > 0 || alpha > 170) different += 1
     }
     results.push({ different, expected, matched })
   }

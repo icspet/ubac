@@ -6,16 +6,19 @@ import {
   isFlatOnly,
   type TerrainFilter,
 } from './filter'
-import { SLOPE_MIN_ZOOM } from './zooms'
+import { SLOPE_BASE_ZOOM, SLOPE_MIN_ZOOM } from './zooms'
 
 /** The id of the filter's source and layer on the map. */
 export const FILTER_LAYER = 'ubac-filter'
 
 /**
- * Below this zoom the filter is not painted (spec 003, decision 4). Under z13 it is painted from the
- * slope classes, which are shown from the same zoom.
+ * Below this zoom a filter is not painted (spec 003, decision 4). Under z13 it is painted from the
+ * slope classes, which are shown from the same zoom. They start at 30 degrees and so cannot guard a
+ * maximum under it: such a filter is painted from z13 only.
  */
-export const FILTER_MIN_ZOOM = SLOPE_MIN_ZOOM
+export function filterMinZoom({ slopeMax }: TerrainFilter): number {
+  return slopeMax !== undefined && slopeMax < 30 ? SLOPE_BASE_ZOOM : SLOPE_MIN_ZOOM
+}
 
 /** The fixed slope limits of spec 003, decision 2. */
 const SLOPE_LIMITS = [FLAT_SLOPE, 20, 25, 30, 35, 40, 45, 50] as const
@@ -137,13 +140,11 @@ export interface FilterView {
 }
 
 /** What is said of ground painted from far out: which way the estimate errs, where it has one. */
-function estimateText(slopeMax: number | undefined): string {
+function estimateText({ slopeMin, slopeMax }: Partial<TerrainFilter>): string {
   const said = 'From far out this is an estimate.'
-  if (slopeMax === undefined) return said
-  // The classes start at 30: a lower maximum is only asked of the coarse relief (`farLimits`).
-  return slopeMax < 30
-    ? `${said} Marked ground can include steeper slopes.`
-    : `${said} Ground mixed with steeper ground is not marked.`
+  // A minimum past the last class marks all of it (`farLimits`).
+  if (slopeMin !== undefined && slopeMin > 45) return `${said} Ground from 45° is marked.`
+  return slopeMax === undefined ? said : `${said} Ground mixed with steeper ground is not marked.`
 }
 
 /**
@@ -166,7 +167,7 @@ export function filterStatus(
   if (zoomedOut) return ['Zoom in to see the filter']
   if (!tiles) return []
   const { loading, noData, failed, matched, unmatched } = tiles
-  const far = estimate ? [estimateText(filter?.slopeMax)] : []
+  const far = estimate ? [estimateText(filter ?? {})] : []
   if (loading > 0) return ['Loading', ...far]
   const said: string[] = []
   if (failed > 0) said.push('Part of the filter could not load')

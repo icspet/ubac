@@ -634,6 +634,14 @@ test.describe('on the map', { tag: '@real-map' }, () => {
     await page.screenshot({ path: test.info().outputPath('far-folded.png') })
   })
 
+  test('asks to zoom in for Flat from far out, and paints nothing', async ({ page }) => {
+    await open(page, undefined, `/?view=filter&slope=-5${FAR.slice(1)}`)
+    await expect(folded(page).locator('.filter-status')).toHaveText('Zoom in to see the filter')
+    const flat = await bareShot(page)
+    await pickView(page, 'Relief')
+    await expectMap(page, flat, true)
+  })
+
   test('paints nothing from far out where the classes cannot be read', async ({ page }) => {
     await open(page, undefined, FAR)
     const bare = await bareShot(page)

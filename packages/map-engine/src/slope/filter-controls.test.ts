@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { DEFAULT_TERRAIN_FILTER, FLAT_SLOPE, isFlatOnly, type TerrainFilter } from './filter'
 import {
   elevationText,
-  FILTER_MIN_ZOOM,
   type FilterTiles,
+  filterMinZoom,
   filterStatus,
   formatAspect,
   isFlatPreset,
@@ -232,11 +232,8 @@ describe('filterStatus from far out', () => {
     expect(said(30, 45)).toEqual([
       'From far out this is an estimate. Ground mixed with steeper ground is not marked.',
     ])
-    // Under 30 the classes cannot tell the maximum apart.
-    expect(said(undefined, 25)).toEqual([
-      'From far out this is an estimate. Marked ground can include steeper slopes.',
-    ])
     expect(said(45)).toEqual(['From far out this is an estimate.'])
+    expect(said(50)).toEqual(['From far out this is an estimate. Ground from 45° is marked.'])
   })
 
   it('claims no search with no result from an estimate', () => {
@@ -247,7 +244,12 @@ describe('filterStatus from far out', () => {
     ])
   })
 
-  it('is painted from zoom 10', () => {
-    expect(FILTER_MIN_ZOOM).toBe(10)
+  it('is painted from zoom 10, and from 13 under a maximum below 30', () => {
+    for (const slopeMax of [undefined, 30, 35, 45]) {
+      expect(filterMinZoom({ sectors: [], slopeMax })).toBe(10)
+    }
+    for (const slopeMax of [5, 20, 25]) {
+      expect(filterMinZoom({ sectors: [], slopeMax })).toBe(13)
+    }
   })
 })

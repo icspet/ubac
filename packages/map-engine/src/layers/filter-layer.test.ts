@@ -39,6 +39,7 @@ function setup(
   let covering = [TILE]
   let workers = 0
   const visibility: string[] = []
+  const ranges: number[] = []
   const data: FilterData = {
     getDem: vi.fn(async () => dem()),
     peekDem: (t) => (held.has(`${t.x}/${t.y}`) ? dem() : undefined),
@@ -105,6 +106,7 @@ function setup(
     getStyle: () => ({ layers: [{ id: 'slope' }, { id: 'names' }] }),
     removeLayer: (id: string) => layers.delete(id),
     removeSource: () => {},
+    setLayerZoomRange: (_: string, min: number) => ranges.push(min),
     setLayoutProperty: (_: string, __: string, value: string) => visibility.push(value),
     isSourceLoaded: () => true,
     coveringTiles: () => covering.map((canonical) => ({ canonical })),
@@ -137,6 +139,7 @@ function setup(
     ask,
     views,
     visibility,
+    ranges,
     url: () => tiles[0],
     source: () => spec,
     read: () => read(),
@@ -492,5 +495,30 @@ describe('createFilterLayer', () => {
     expect(t.data.getDem).toHaveBeenCalledTimes(1)
     const [first, second] = painted(t.requests) as Job[]
     expect(second?.classes).toEqual({ key: first?.classes?.key })
+  })
+
+  const FLAT = { sectors: [], slopeMax: 5 }
+
+  it('reads and paints nothing under z13 for a maximum below 30, and calls that ground distant', async () => {
+    const t = setup()
+    t.cover([TILE, FAR])
+    t.layer.setFilter(FLAT)
+    expect((await t.ask(FAR)).data).toEqual(new ArrayBuffer(0))
+    expect(t.data.getClasses).not.toHaveBeenCalled()
+    expect(t.data.getDem).not.toHaveBeenCalled()
+    await t.ask()
+    await tick()
+    expect(painted(t.requests)).toHaveLength(1)
+    expect(t.views.at(-1)).toEqual({
+      tiles: { loading: 0, noData: 0, failed: 0, matched: 0, unmatched: 1 },
+      distant: true,
+    })
+  })
+
+  it('shows its layer from z13 under a maximum below 30, and from z10 otherwise', () => {
+    const t = setup()
+    t.layer.setFilter(FLAT)
+    t.layer.setFilter({ sectors: [], slopeMin: 30 })
+    expect(t.ranges).toEqual([13, 10])
   })
 })

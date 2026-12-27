@@ -3,10 +3,11 @@
  * Loaded the first time the filter view is picked.
  *
  * Under z13, from zoom 10, a tile is painted from the steepest class under each pixel and the
- * elevation of its own zoom, as an estimate (`slope/filter-far.ts`). From z13 it is painted from
- * the z13 elevation. Tiles are painted at zooms 13 to 15, as the slope colours are, and the map stretches them past
- * that. Finer than z13 they are painted between the z13 pixels, and the map keeps the coarser tile
- * until the finer one is ready.
+ * elevation of its own zoom, as an estimate (`slope/filter-far.ts`), except under a maximum below
+ * 30 degrees (`filterMinZoom`). From z13 it is painted from the z13 elevation. Tiles are painted up
+ * to zoom 15, as the slope colours are, and the map stretches them past that. Finer than z13 they
+ * are painted between the z13 pixels, and the map keeps the coarser tile until the finer one is
+ * ready.
  *
  * Only the elevation of tiles in view is read, and a tile waits for its neighbours among them. One
  * out of view that is not in memory is left out, so the edge pixel repeats (under a slope maximum
@@ -24,9 +25,9 @@ import type { DemData, OverscaleWindow } from '../slope/dem-source'
 import type { TerrainFilter } from '../slope/filter'
 import {
   FILTER_LAYER,
-  FILTER_MIN_ZOOM,
   type FilterTiles,
   type FilterView,
+  filterMinZoom,
 } from '../slope/filter-controls'
 import { FINE_SIZE, type FilterUniforms, filterUniforms, MARK } from '../slope/filter-shader'
 import {
@@ -38,7 +39,7 @@ import {
 } from '../slope/interpolate'
 import { neighboursOfTile } from '../slope/paint'
 import { metersPerPixel } from '../slope/slope'
-import { SLOPE_BASE_ZOOM, SLOPE_FINEST_ZOOM } from '../slope/zooms'
+import { SLOPE_BASE_ZOOM, SLOPE_FINEST_ZOOM, SLOPE_MIN_ZOOM } from '../slope/zooms'
 import { SLOPE_LAYER } from './slope-layer'
 
 const SIZE = 512
@@ -204,7 +205,8 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
       roundZoom: true,
       terrain: map.terrain ?? undefined,
     } as Parameters<MapLibreMap['coveringTiles']>[0])
-    const near = covering.map((tile) => tile.canonical).filter((tile) => tile.z >= FILTER_MIN_ZOOM)
+    const min = filterMinZoom(filter)
+    const near = covering.map((tile) => tile.canonical).filter((tile) => tile.z >= min)
     return { covering, near }
   }
 
@@ -318,6 +320,8 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
     const tile = { z: Number(match[1]), x: Number(match[2]), y: Number(match[3]) }
     const key = nameOf(tile)
     const { signal } = abort
+    // Too far for this filter: nothing is read or painted, and nothing is said of the tile.
+    if (tile.z < filterMinZoom(filter)) return { data: new ArrayBuffer(0) }
     busy += 1
     try {
       // A change while it was painted does not abort the request, and the replies come back in any
@@ -456,7 +460,7 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
       type: 'raster',
       tiles: [url()],
       tileSize: SIZE,
-      minzoom: FILTER_MIN_ZOOM,
+      minzoom: SLOPE_MIN_ZOOM,
       maxzoom: SLOPE_FINEST_ZOOM,
     })
     // Above the slope colours, under the lines and the names.
@@ -466,7 +470,7 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
         id: FILTER_LAYER,
         type: 'raster',
         source: FILTER_LAYER,
-        minzoom: FILTER_MIN_ZOOM,
+        minzoom: filterMinZoom(filter),
         // Linear: the edge is thinner than a screen pixel at the zooms a tile is made for.
         paint: { 'raster-resampling': 'linear', 'raster-fade-duration': 0 },
       },
@@ -488,6 +492,9 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
       if (next === filter || unavailable) return
       filter = next
       entries.clear()
+      lookAgain()
+      // The whole zoom range of MapLibre above it.
+      if (map.getLayer(FILTER_LAYER)) map.setLayerZoomRange(FILTER_LAYER, filterMinZoom(next), 24)
       reload()
       tell()
     },

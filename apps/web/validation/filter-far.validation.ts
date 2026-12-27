@@ -29,12 +29,14 @@ const BLOCKS = [
   { name: 'Vall Fosca', z: 10, x: 514, y: 378 },
 ]
 
+// No maximum under 30: such a filter is not painted from far out.
 const FILTERS: [string, TerrainFilter][] = [
   ['30–45° (default)', { sectors: [], slopeMin: 30, slopeMax: 45 }],
   ['30–35°', { sectors: [], slopeMin: 30, slopeMax: 35 }],
+  ['under 30°', { sectors: [], slopeMax: 30 }],
+  ['20° and over', { sectors: [], slopeMin: 20 }],
   ['45° and over', { sectors: [], slopeMin: 45 }],
-  ['Flat (under 5°)', { sectors: [], slopeMax: 5 }],
-  ['under 25°', { sectors: [], slopeMax: 25 }],
+  ['50° and over', { sectors: [], slopeMin: 50 }],
   ['30–45°, N NE NW', { sectors: ['N', 'NE', 'NW'], slopeMin: 30, slopeMax: 45 }],
 ]
 
@@ -141,8 +143,6 @@ interface Count {
   marked: number
   /** Marked pixels that hold ground at or past the maximum. */
   past: number
-  /** Marked pixels that hold ground of 30 degrees or more. */
-  steep: number
   /** Marked pixels with no matching ground under them. */
   empty: number
   /** Pixels with matching ground under them. */
@@ -173,7 +173,6 @@ test('the far filter against the z13 ground under it', async () => {
             const c = counts.get(key) ?? {
               marked: 0,
               past: 0,
-              steep: 0,
               empty: 0,
               holding: 0,
               unmarked: 0,
@@ -196,7 +195,6 @@ test('the far filter against the z13 ground under it', async () => {
               c.marked++
               const steepest = truth.steepest[at] as number
               if (filter.slopeMax !== undefined && steepest >= filter.slopeMax) c.past++
-              if (steepest >= 30) c.steep++
               if (!holds) c.empty++
             }
           }
@@ -207,29 +205,27 @@ test('the far filter against the z13 ground under it', async () => {
   }
 
   const lines = [
-    '| Filtre | Zoom | Marcats amb terreny al màxim o més | Marcats amb terreny de 30° o més | Compleixen i no es marquen | Marcats sense cap terreny que compleixi |',
-    '|---|---|---|---|---|---|',
+    '| Filtre | Zoom | Marcats amb terreny al màxim o més | Compleixen i no es marquen | Marcats sense cap terreny que compleixi |',
+    '|---|---|---|---|---|',
   ]
   for (const [name, filter] of FILTERS) {
     for (const z of [10, 11, 12]) {
       const c = counts.get(`${z} ${name}`) as Count
-      const max = filter.slopeMax
       lines.push(
-        `| ${name} | z${z} | ${max === undefined ? '-' : share(c.past, c.marked)} | ` +
-          `${max !== undefined && max <= 30 ? share(c.steep, c.marked) : '-'} | ` +
+        `| ${name} | z${z} | ${filter.slopeMax === undefined ? '-' : share(c.past, c.marked)} | ` +
           `${share(c.unmarked, c.holding)} | ${share(c.empty, c.marked)} |`,
       )
     }
   }
   console.log(`\n${lines.join('\n')}\n`)
 
-  // What the rule promises (#331): no marked pixel hides ground at or past a maximum of 30 or
-  // more, and a maximum under 30 never marks ground of 30 or more.
-  for (const [name, { slopeMax }] of FILTERS) {
-    if (slopeMax === undefined) continue
+  // What the rule promises (#331): no marked pixel hides ground at or past a maximum, and no
+  // ground of a minimum past the classes is left out.
+  for (const [name, { slopeMin, slopeMax }] of FILTERS) {
     for (const z of [10, 11, 12]) {
       const c = counts.get(`${z} ${name}`) as Count
-      expect(slopeMax >= 30 ? c.past : c.steep, `${name} at z${z}`).toBe(0)
+      if (slopeMax !== undefined) expect(c.past, `${name} at z${z}`).toBe(0)
+      if ((slopeMin ?? 0) >= 45) expect(c.unmarked, `${name} at z${z}`).toBe(0)
     }
   }
 }, 600_000)

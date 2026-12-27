@@ -22,8 +22,9 @@
  *   the elevation pixel that holds q, floored, so one left of the tile is in the pixel before it;
  *   finer, the four around its centre, where whole numbers are centres of pixels.
  * - `classed`: the tile is under z13 and its classes are bound, pixel for pixel as its elevation:
- *   a pixel must pass them too (`matchFar` of `filter-far.ts`). No class is known past the tile, so
- *   no edge is drawn along its border. The class index is in the red (`filter-worker-entry.ts`).
+ *   a pixel must pass them too (`matchFar` of `filter-far.ts`), and one of any class meets the
+ *   minimum slope. No edge is drawn: round the specks of far ground it would fill the picture. The
+ *   class index is in the red (`filter-worker-entry.ts`).
  * - Downhill is towards (east, north) = (-east_, south_), and sectors run clockwise from north.
  * - Image row 0 is the top of the canvas.
  */
@@ -149,6 +150,8 @@ out vec4 colour;
 const float TAN_HALF_SECTOR = ${Math.tan(Math.PI / ASPECTS.length).toFixed(10)};
 
 bool between;
+// Far out, ground of a class: steeper than any minimum left to the relief.
+bool steepEnough = false;
 
 ivec4 ground(ivec2 p) { return texelFetch(grounds, p - origin + 1, 0); }
 
@@ -171,7 +174,7 @@ float degreesOf(ivec4 g) {
 
 bool passes(float height, float steep, float east_, float south_) {
   float m2 = east_ * east_ + south_ * south_;
-  if (slopeMin >= 0.0 && steep < slopeMin) return false;
+  if (slopeMin >= 0.0 && !steepEnough && steep < slopeMin) return false;
   if (slopeMax >= 0.0 && steep >= slopeMax) return false;
   if (elevationMin >= 0.0 && height < elevationMin) return false;
   if (elevationMax >= 0.0 && height >= elevationMax) return false;
@@ -193,12 +196,12 @@ bool matches(ivec2 q) {
       (q.x > last && origin.x + side == size && !there(ivec2(1, 0)))) q.x = clamp(q.x, 0, last);
   if ((q.y < 0 && origin.y == 0 && !there(ivec2(0, -1))) ||
       (q.y > last && origin.y + side == size && !there(ivec2(0, 1)))) q.y = clamp(q.y, 0, last);
-  if (classed) q = clamp(q, ivec2(0), ivec2(last));
   if (!between) {
     ivec2 at = ivec2(floor(vec2(q) / float(scale)));
     if (classed) {
       float steepest = floor(texelFetch(classes, at, 0).r * 255.0 + 0.5);
       if (steepest < classMin || steepest >= classMax) return false;
+      steepEnough = steepest > 0.0;
     }
     ivec4 g = ground(at);
     if (wholeWindow > 0.0 && g.w != 0) return false;
@@ -223,8 +226,8 @@ void main() {
   ivec2 q = ivec2(int(gl_FragCoord.x), side * scale - 1 - int(gl_FragCoord.y));
   if (!matches(q)) discard;
   ivec2 across = ivec2(${MARK.edge.width}, 0), down = across.yx;
-  bool edge = !matches(q + across) || !matches(q - across) ||
-    !matches(q + down) || !matches(q - down);
+  bool edge = !classed && (!matches(q + across) || !matches(q - across) ||
+    !matches(q + down) || !matches(q - down));
   if (solid) colour = vec4(1.0);
   else if (edge) colour = ${premultiplied(MARK.edge)};
   else colour = ${premultiplied(MARK.fill)};

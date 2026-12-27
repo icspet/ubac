@@ -307,35 +307,39 @@ Falta mesurar SC-003 a l'iPhone 13 amb la capa real.
 
 ## El filtre de lluny, de z10 a z12, contra z13 (#331, 2026-12-27)
 
-`pnpm validate:filter-far`, uns 70 s. Dos blocs d'una tessel·la z10: Chamonix (10/531/364) i la
+`pnpm validate:filter-far`, uns 35 s. Dos blocs d'una tessel·la z10: Chamonix (10/531/364) i la
 Vall Fosca (10/514/378). Les classes surten dels arxius construïts, l'altitud de z10 a z12 de
 `planet.pmtiles` i la referència és el filtre de z13 sobre els píxels que hi ha sota de cada píxel
 llunyà (relleu z13 de la memòria cau de la construcció). Les dues zones van juntes.
 
-| Filtre | Zoom | Marcats amb terreny al màxim o més | Marcats amb terreny de 30° o més | Compleixen i no es marquen | Marcats sense cap terreny que compleixi |
-|---|---|---|---|---|---|
-| 30–45° (per defecte) | z10 | 0,00 % | - | 39,52 % | 0,00 % |
-| 30–45° (per defecte) | z11 | 0,00 % | - | 28,46 % | 0,00 % |
-| 30–45° (per defecte) | z12 | 0,00 % | - | 14,94 % | 0,00 % |
-| 30–35° | z10 | 0,00 % | - | 76,89 % | 0,00 % |
-| 30–35° | z11 | 0,00 % | - | 63,94 % | 0,00 % |
-| 30–35° | z12 | 0,00 % | - | 40,27 % | 0,00 % |
-| 45° i més | z10 | - | - | 0,00 % | 0,00 % |
-| 45° i més | z11 | - | - | 0,00 % | 0,00 % |
-| 45° i més | z12 | - | - | 0,00 % | 0,00 % |
-| Flat (menys de 5°) | z10 | 71,08 % | 0,00 % | 78,66 % | 0,62 % |
-| Flat (menys de 5°) | z11 | 53,29 % | 0,00 % | 60,06 % | 1,45 % |
-| Flat (menys de 5°) | z12 | 31,20 % | 0,00 % | 34,98 % | 4,33 % |
-| Menys de 25° | z10 | 36,84 % | 0,00 % | 59,98 % | 0,02 % |
-| Menys de 25° | z11 | 26,82 % | 0,00 % | 36,45 % | 0,09 % |
-| Menys de 25° | z12 | 14,83 % | 0,00 % | 14,71 % | 0,68 % |
-| 30–45°, N NE NW | z10 | 0,00 % | - | 57,94 % | 3,28 % |
-| 30–45°, N NE NW | z11 | 0,00 % | - | 41,22 % | 2,42 % |
-| 30–45°, N NE NW | z12 | 0,00 % | - | 21,45 % | 1,58 % |
+| Filtre | Zoom | Marcats amb terreny al màxim o més | Compleixen i no es marquen | Marcats sense cap terreny que compleixi |
+|---|---|---|---|---|
+| 30–45° (per defecte) | z10 | 0,00 % | 39,52 % | 0,00 % |
+| 30–45° (per defecte) | z11 | 0,00 % | 28,46 % | 0,00 % |
+| 30–45° (per defecte) | z12 | 0,00 % | 14,94 % | 0,00 % |
+| 30–35° | z10 | 0,00 % | 76,89 % | 0,00 % |
+| 30–35° | z11 | 0,00 % | 63,94 % | 0,00 % |
+| 30–35° | z12 | 0,00 % | 40,27 % | 0,00 % |
+| Menys de 30° | z10 | 0,00 % | 64,83 % | 0,00 % |
+| Menys de 30° | z11 | 0,00 % | 43,88 % | 0,00 % |
+| Menys de 30° | z12 | 0,00 % | 20,74 % | 0,00 % |
+| 20° i més | z10 | - | 15,22 % | 0,01 % |
+| 20° i més | z11 | - | 13,72 % | 0,04 % |
+| 20° i més | z12 | - | 7,99 % | 0,27 % |
+| 45° i més | z10 | - | 0,00 % | 0,00 % |
+| 45° i més | z11 | - | 0,00 % | 0,00 % |
+| 45° i més | z12 | - | 0,00 % | 0,00 % |
+| 50° i més | z10 | - | 0,00 % | 27,14 % |
+| 50° i més | z11 | - | 0,00 % | 29,63 % |
+| 50° i més | z12 | - | 0,00 % | 32,11 % |
+| 30–45°, N NE NW | z10 | 0,00 % | 57,94 % | 3,28 % |
+| 30–45°, N NE NW | z11 | 0,00 % | 41,22 % | 2,42 % |
+| 30–45°, N NE NW | z12 | 0,00 % | 21,45 % | 1,58 % |
 
-- Amb un màxim de 30° o més, cap píxel marcat amaga terreny al màxim o més.
-- Amb un màxim per sota de 30°, cap píxel marcat amaga terreny de 30° o més, però sí terreny entre
-  el màxim i 30°: a z10, el 71 % dels píxels marcats per «Flat» en tenen de 5° o més. És el límit de
-  la regla (les classes comencen a 30°) i el panell diu «Marked ground can include steeper slopes.».
-- El que compleix i no es marca és molt: un píxel de z10 cobreix 64 píxels de z13 i n'hi ha prou
-  d'un al màxim o més per deixar-lo fora.
+- Cap píxel marcat amaga terreny al màxim o més, i amb 45° i 50° no queda res sense marcar.
+- «50° i més» marca tota la classe de 45: prop d'un terç dels píxels marcats no tenen 50° a sota.
+- El que compleix i no es marca és molt amb un màxim: un píxel de z10 cobreix 64 píxels de z13 i
+  n'hi ha prou d'un al màxim o més per deixar-lo fora.
+- Els màxims per sota de 30° no es pinten de lluny. La primera mesura de la mateixa targeta, amb el
+  pendent gruixut, donava que a z10 el 71 % del que marcava «Flat» tenia terreny de 5° o més, i el
+  37 % del que marcava «menys de 25°» en tenia de 25° o més.
