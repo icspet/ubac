@@ -22,6 +22,7 @@ export {
 } from './draw'
 export { hasElevation, metresBetween } from './line'
 export { GpxError, type GpxErrorReason, MAX_GPX_BYTES, type Track } from './parse-gpx'
+export { columnClass, type SteepMark, steepMarks } from './steep'
 export { cameraForTrack, type Inset } from './track-camera'
 export {
   removeTrack,

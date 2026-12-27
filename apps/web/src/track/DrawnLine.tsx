@@ -53,7 +53,7 @@ function reachAt(map: MapLibreMap, { x, y }: { x: number; y: number }): number {
 /** Draws the line of the points, its straight stretches dashed. */
 function show(map: MapLibreMap, line: Line, signal: AbortSignal) {
   const { lines, dashes } = drawnLine(line)
-  return showTrack(map, lines, signal, dashes)
+  return showTrack(map, lines, signal, { dashes })
 }
 
 interface Props {
@@ -65,13 +65,15 @@ interface Props {
   /** How many points there are to lose, for who is about to take the line away. */
   onCount: (points: number) => void
   filtered?: boolean | undefined
+  plain?: boolean | undefined
 }
 
 /**
  * A line drawn by hand. Its points live in this component's state and nowhere else (FR-006). The
  * map is never moved: the line grows where the user is looking.
  */
-export function DrawnLine({ map, drawing, onDone, onRemove, onCount, filtered }: Props) {
+export function DrawnLine(props: Props) {
+  const { map, drawing, onDone, onRemove, onCount, filtered, plain } = props
   const [line, setLine] = useState(EMPTY_DRAWING)
   // Kept for the handles, which are not made again when a search answers.
   const latest = useRef(line)
@@ -389,6 +391,7 @@ export function DrawnLine({ map, drawing, onDone, onRemove, onCount, filtered }:
         onRemove={onRemove}
         onFail={onFail}
         filtered={filtered}
+        plain={plain}
         drawn={drawn}
       />
     </>

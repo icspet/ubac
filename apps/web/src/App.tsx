@@ -216,6 +216,7 @@ export function App() {
           onRemove={() => removeLine(OPEN_TRACK_ID)}
           onFail={fail}
           filtered={filtering}
+          plain={shownView === 'avalanche' || filtering}
         />
       )}
       {line?.kind === 'drawn' && (
@@ -227,6 +228,7 @@ export function App() {
           onRemove={removeDrawn}
           onCount={countDrawn}
           filtered={filtering}
+          plain={shownView === 'avalanche' || filtering}
         />
       )}
       <footer className="chrome chrome--bottom">

@@ -5,16 +5,6 @@
   align-items: center;
 }
 
-@media (--low) {
-  .chart__plot--elevation {
-    height: 32px;
-  }
-
-  .chart__plot--slope {
-    height: 44px;
-  }
-}
-
 /* Figures, charts and trim of the open line. */
 .profile__figures {
   display: grid;
@@ -74,6 +64,119 @@
 
 .profile__button {
   border: 1px solid var(--ubac-grafit-700);
+}
+
+/* The colours of the line on the map, a swatch as wide as the line before each. */
+.steep-key {
+  position: relative;
+  display: grid;
+  flex: none;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 8px;
+  margin-top: 8px;
+}
+
+.steep-key > ul,
+.steep-key > ul ~ p {
+  grid-column: 1 / -1;
+}
+
+.steep-key .info__panel {
+  right: 0;
+  width: auto;
+}
+
+/* A narrow panel: the "i" beside the classes, which take two rows, leaves the text two lines. */
+@media (--smallest) and (--tall) {
+  .steep-key > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .steep-key > ul {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .steep-key > .info__button {
+    grid-row: 2;
+    grid-column: 2;
+  }
+}
+
+/* Held sideways it is narrower: the "i" goes after the link, on the last line of the text. */
+@media (--low) {
+  .steep-key {
+    row-gap: 2px;
+    margin-top: 4px;
+  }
+
+  .steep-key > :first-child {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  .steep-key > .info__button {
+    grid-row: 1;
+    grid-column: 2;
+    align-self: end;
+  }
+}
+
+.steep-key a {
+  color: var(--ubac-neu);
+  text-underline-offset: 3px;
+}
+
+.steep-key ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font: var(--ubac-type-note);
+  font-variant-numeric: tabular-nums;
+}
+
+.steep-key li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.steep-key li::before {
+  content: "";
+  width: 10px;
+  height: 5px;
+  border-radius: var(--ubac-radius-full);
+  background: var(--swatch, var(--ubac-accent));
+}
+
+.steep-key [data-steep="30"] {
+  --swatch: var(--ubac-risc-30);
+}
+
+.steep-key [data-steep="35"] {
+  --swatch: var(--ubac-risc-35);
+}
+
+.steep-key [data-steep="40"] {
+  --swatch: var(--ubac-risc-40);
+}
+
+.steep-key [data-steep="45"] {
+  --swatch: var(--ubac-risc-45);
+}
+
+.steep-key [data-steep="none"] {
+  --swatch:
+    radial-gradient(circle at 2.5px, var(--ubac-grafit-200) 1.5px, var(--ubac-nit) 2px) 0 / 5px 100%;
+}
+
+.steep-key a:focus-visible {
+  outline: var(--ubac-focus-ring);
+  outline-offset: var(--ubac-focus-offset);
 }
 
 .terrain-figures {
@@ -184,6 +287,27 @@
 
 .chart__plot--slope {
   height: 80px;
+}
+
+/* Both charts and their axis in sight under the key of the line's colours. */
+@media (--phone-upright) {
+  .chart__plot--elevation {
+    height: 44px;
+  }
+
+  .chart__plot--slope {
+    height: 50px;
+  }
+}
+
+@media (--low) {
+  .chart__plot--elevation {
+    height: 32px;
+  }
+
+  .chart__plot--slope {
+    height: 44px;
+  }
 }
 
 .chart__line {
@@ -427,6 +551,7 @@
   width: 100%;
 }
 
+.steep-key[data-stale="true"] > ul,
 .profile__charts[data-stale="true"],
 .profile__notes[data-stale="true"] {
   opacity: 0.35;
