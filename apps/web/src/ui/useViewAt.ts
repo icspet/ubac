@@ -1,4 +1,11 @@
-import { type CameraState, FLIGHT, sameCamera, type ViewName, views } from '@ubac/map-engine'
+import {
+  type CameraState,
+  FLIGHT,
+  FLIGHT_MS,
+  sameCamera,
+  type ViewName,
+  views,
+} from '@ubac/map-engine'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { cameraOf } from '../map/cameraOf'
@@ -36,9 +43,9 @@ export function useViewAt(map: MapLibreMap | null): [ViewName | null, (view: Vie
       if (!map) return
       // Stop first, so the end of an earlier flight is not taken for the end of this one.
       map.stop()
-      follower.current?.expect(cameraOfView(view))
+      follower.current?.expect(cameraOfView(view), FLIGHT_MS)
       map.flyTo(
-        { ...views[view], duration: 2400, essential: true },
+        { ...views[view], duration: FLIGHT_MS, essential: true },
         { ubacView: view, [FLIGHT]: views[view] },
       )
     },
