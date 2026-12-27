@@ -47,6 +47,7 @@ function setup(
       return () => {}
     },
     coverage: vi.fn(async () => 'data' as const),
+    getClasses: vi.fn(async () => ({ coverage: 'data' as const, data: new ArrayBuffer(4) })),
   }
   const createWorker = (): FilterWorker => {
     workers += 1
@@ -156,8 +157,8 @@ const around = (requests: FilterRequest[]) =>
   painted(requests).map((r) => (r.type === 'paint' ? Object.keys(r.around) : []))
 
 describe('createFilterLayer', () => {
-  it('paints as finely as the slope colours, up to zoom 15', () => {
-    expect(setup().source()).toMatchObject({ minzoom: 13, maxzoom: 15 })
+  it('paints from zoom 10, and as finely as the slope colours, up to zoom 15', () => {
+    expect(setup().source()).toMatchObject({ minzoom: 10, maxzoom: 15 })
   })
 
   it('paints a finer tile from the z13 elevation over it and beside it', async () => {
@@ -274,7 +275,7 @@ describe('createFilterLayer', () => {
 
   it('says part of the view is distant', async () => {
     const t = setup()
-    t.cover([TILE, { z: 11, x: 1027, y: 755 }])
+    t.cover([TILE, { z: 9, x: 256, y: 188 }])
     await t.ask()
     await tick()
     expect(t.views.at(-1)?.distant).toBe(true)
@@ -430,5 +431,66 @@ describe('createFilterLayer', () => {
     expect(views.at(-1)?.tiles?.loading).toBe(0)
     fire('moveend')
     expect(views.at(-1)?.tiles?.loading).toBe(1)
+  })
+
+  const FAR = { z: 11, x: 1027, y: 755 }
+  type Job = Extract<FilterRequest, { type: 'paint' }>
+
+  it('paints a tile under z13 from its class tile and the elevation of its own zoom', async () => {
+    const t = setup()
+    t.cover([FAR])
+    t.layer.setFilter({ sectors: [], slopeMin: 30, slopeMax: 45 })
+    await t.ask(FAR)
+    await tick()
+    expect(t.data.getClasses).toHaveBeenCalledWith(FAR, expect.anything())
+    expect(t.data.getDem).toHaveBeenCalledWith(FAR, expect.anything())
+    expect(t.data.coverage).not.toHaveBeenCalled()
+    const [job] = painted(t.requests) as Job[]
+    expect(job).toMatchObject({ window: [0, 0, 512], scale: 2 })
+    expect(job?.classes?.data).toBeDefined()
+    // The limits are the classes': none is asked of the coarse slope.
+    expect(job?.uniforms).toMatchObject({ classMin: 1, classMax: 4, slopeMin: -1, slopeMax: -1 })
+    expect(t.views.at(-1)?.estimate).toBe(true)
+  })
+
+  it('says nothing of an estimate from z13 up, and asks for no classes', async () => {
+    const t = setup()
+    await t.ask()
+    await tick()
+    expect(t.data.getClasses).not.toHaveBeenCalled()
+    expect((painted(t.requests) as Job[])[0]?.classes).toBeUndefined()
+    expect(t.views.at(-1)).not.toHaveProperty('estimate')
+  })
+
+  it('has no data under z13 where there is no class tile, whatever the elevation', async () => {
+    const t = setup()
+    vi.mocked(t.data.getClasses).mockResolvedValue({ coverage: 'no-data' })
+    t.cover([FAR])
+    expect((await t.ask(FAR)).data).toEqual(new ArrayBuffer(0))
+    await tick()
+    expect(painted(t.requests)).toHaveLength(0)
+    expect(t.views.at(-1)?.tiles).toMatchObject({ noData: 1, matched: 0, unmatched: 0 })
+  })
+
+  it('fails a tile under z13 whose class tile cannot be read, and paints nothing', async () => {
+    const t = setup()
+    vi.mocked(t.data.getClasses).mockRejectedValue(new Error('offline'))
+    t.cover([FAR])
+    await expect(t.ask(FAR)).rejects.toThrow('offline')
+    await tick()
+    expect(painted(t.requests)).toHaveLength(0)
+    expect(t.views.at(-1)?.tiles).toMatchObject({ failed: 1 })
+  })
+
+  it('repaints a tile under z13 on a filter change with nothing read again', async () => {
+    const t = setup()
+    t.cover([FAR])
+    await t.ask(FAR)
+    t.layer.setFilter({ sectors: ['N'] })
+    await t.ask(FAR)
+    expect(t.data.getClasses).toHaveBeenCalledTimes(1)
+    expect(t.data.getDem).toHaveBeenCalledTimes(1)
+    const [first, second] = painted(t.requests) as Job[]
+    expect(second?.classes).toEqual({ key: first?.classes?.key })
   })
 })

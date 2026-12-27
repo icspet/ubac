@@ -1,8 +1,10 @@
 /**
- * The terrain filter on the map (spec 003): a raster source painted in a worker with WebGL2 from
- * the z13 elevation. Loaded the first time the filter view is picked.
+ * The terrain filter on the map (spec 003): a raster source painted in a worker with WebGL2.
+ * Loaded the first time the filter view is picked.
  *
- * Tiles are painted at zooms 13 to 15, as the slope colours are, and the map stretches them past
+ * Under z13, from zoom 10, a tile is painted from the steepest class under each pixel and the
+ * elevation of its own zoom, as an estimate (`slope/filter-far.ts`). From z13 it is painted from
+ * the z13 elevation. Tiles are painted at zooms 13 to 15, as the slope colours are, and the map stretches them past
  * that. Finer than z13 they are painted between the z13 pixels, and the map keeps the coarser tile
  * until the finer one is ready.
  *
@@ -16,6 +18,7 @@ import {
   type RasterTileSource,
   removeProtocol,
 } from 'maplibre-gl'
+import type { ClassTile } from '../slope/class-source'
 import { neighbourTile, type TileId, tileCentreLatitude } from '../slope/core'
 import type { DemData, OverscaleWindow } from '../slope/dem-source'
 import type { TerrainFilter } from '../slope/filter'
@@ -26,10 +29,16 @@ import {
   type FilterView,
 } from '../slope/filter-controls'
 import { FINE_SIZE, type FilterUniforms, filterUniforms, MARK } from '../slope/filter-shader'
-import { baseWindow, type Neighbour, neighbourOffset } from '../slope/interpolate'
+import {
+  type BaseWindow,
+  baseWindow,
+  type Neighbour,
+  neighbourOffset,
+  neighboursFor,
+} from '../slope/interpolate'
 import { neighboursOfTile } from '../slope/paint'
 import { metersPerPixel } from '../slope/slope'
-import { SLOPE_FINEST_ZOOM } from '../slope/zooms'
+import { SLOPE_BASE_ZOOM, SLOPE_FINEST_ZOOM } from '../slope/zooms'
 import { SLOPE_LAYER } from './slope-layer'
 
 const SIZE = 512
@@ -55,8 +64,10 @@ export type FilterRequest =
   | {
       type: 'paint'
       id: number
-      /** The z13 tile over the one painted. */
+      /** The z13 tile over the one painted; under z13, the painted tile itself. */
       centre: TileInput
+      /** Its class tile, under z13 only. */
+      classes?: TileInput | undefined
       /** The neighbours of `centre` that the painted tile needs and that are in memory. */
       around: Partial<Record<Neighbour, TileInput>>
       uniforms: FilterUniforms
@@ -89,6 +100,8 @@ export interface FilterData {
   peekDem: (tile: TileId) => DemData | undefined
   onDemRead: (listener: () => void) => () => void
   coverage: (tile: TileId, signal: AbortSignal) => Promise<'data' | 'no-data'>
+  /** The slope classes of a tile under z13. Rejects when they cannot be read. */
+  getClasses: (tile: TileId, signal: AbortSignal) => Promise<ClassTile>
 }
 
 export interface FilterLayerOptions {
@@ -107,13 +120,20 @@ interface Entry {
 }
 
 const input = (tile: TileId, dem: DemData): TileInput => {
-  const key = `${tile.x}/${tile.y}/${dem.source}`
+  const key = `${tile.z}/${tile.x}/${tile.y}/${dem.source}`
   return dem.source === 'planet-overscaled'
     ? { key, data: dem.parent, window: dem.window }
     : { key, data: dem.data }
 }
 
 const nameOf = ({ z, x, y }: TileId) => `${z}/${x}/${y}`
+
+/** Whether a tile is painted from its classes, as an estimate. */
+const isFar = (tile: TileId) => tile.z < SLOPE_BASE_ZOOM
+
+/** The elevation a tile is painted from: that of z13, or its own under it. */
+const windowOf = (tile: TileId): BaseWindow =>
+  isFar(tile) ? { tile, x0: 0, y0: 0, size: SIZE } : baseWindow(tile)
 
 interface Painted {
   bitmap: ImageBitmap
@@ -206,7 +226,11 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
           if (tiles.matched + tiles.failed === 0) tiles.noData = 0
         }
       }
-      view = { tiles, distant: near.length < covering.length }
+      view = {
+        tiles,
+        distant: near.length < covering.length,
+        ...(near.some(isFar) && { estimate: true }),
+      }
     }
     const next = JSON.stringify(view)
     if (next === said) return
@@ -322,9 +346,12 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
     // A repaint keeps what is said of the tile until the new answer.
     if (!entries.has(key)) record('loading')
     try {
-      const { tile: base, x0, y0, size } = baseWindow(tile)
-      // The coverage is the slope archives' (FR-013), as for the slope colours.
-      const covered = (await data.coverage(base, signal)) === 'data'
+      const far = isFar(tile)
+      const { tile: base, x0, y0, size } = windowOf(tile)
+      // The coverage is the slope archives' (FR-013), as for the slope colours. Under z13 their
+      // classes are read too: with none, the coarse slope is never painted on its own.
+      const classes = far ? await classesOf(tile, signal) : undefined
+      const covered = far ? classes !== undefined : (await data.coverage(base, signal)) === 'data'
       let centre = covered ? known(base) : undefined
       if (covered && !centre) {
         const dem = await data.getDem(base, signal)
@@ -338,7 +365,7 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
       const missing: TileId[] = []
       // A neighbour in view is being read for its own painting: waiting for it downloads nothing
       // more, and spares the edge between them from being left unmarked until a repaint.
-      const coming = new Set(inView().near.map((t) => nameOf(baseWindow(t).tile)))
+      const coming = new Set(inView().near.map((t) => nameOf(windowOf(t).tile)))
       const beside = async (name: Neighbour) => {
         const [dx, dy] = neighbourOffset(name)
         const next = neighbourTile(base, dx, dy)
@@ -354,9 +381,8 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
         missing.push(next)
         return undefined
       }
-      const found = (await Promise.all(neighboursOfTile(tile).map(beside))).filter(
-        (one) => one !== undefined,
-      )
+      const sides = far ? neighboursFor(0, 0, SIZE - 1, SIZE - 1) : neighboursOfTile(tile)
+      const found = (await Promise.all(sides.map(beside))).filter((one) => one !== undefined)
       signal.throwIfAborted()
       const cell = metersPerPixel(tileCentreLatitude(base.z, base.y), base.z)
       const painted = await new Promise<Painted | { missing: string[] }>((resolve, reject) => {
@@ -364,14 +390,16 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
         const id = ++nextId
         waiting.set(id, { resolve, reject })
         const around = Object.fromEntries(found.map(([name, , sent]) => [name, sent]))
-        const transfer = [centre, ...Object.values(around)].flatMap((input) => input.data ?? [])
+        const sent = [centre, classes, ...Object.values(around)]
+        const transfer = sent.flatMap((input) => input?.data ?? [])
         worker.postMessage(
           {
             type: 'paint',
             id,
             centre,
+            classes,
             around,
-            uniforms: filterUniforms(filter, cell, tile.z > base.z),
+            uniforms: filterUniforms(filter, cell, tile.z > base.z, far),
             window: [x0, y0, size],
             scale: (tile.z > base.z ? FINE_SIZE : MARK.size) / size,
           },
@@ -386,6 +414,7 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
       if (signal.aborted) painted.bitmap.close()
       signal.throwIfAborted()
       textures.set(nameOf(base), centre.key)
+      if (classes) textures.set(classes.key, classes.key)
       for (const [, next, sent] of found) textures.set(nameOf(next), sent.key)
       record(painted.matched ? 'matched' : 'unmatched', missing)
       // A neighbour may have arrived while this was painted.
@@ -397,6 +426,15 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
       } else record('failed')
       throw error
     }
+  }
+
+  /** The class tile of a tile under z13 as the worker takes it, or undefined with no data. */
+  const classesOf = async (tile: TileId, signal: AbortSignal): Promise<TileInput | undefined> => {
+    const key = `classes/${nameOf(tile)}`
+    if (textures.has(key)) return { key }
+    const read = await data.getClasses(tile, signal)
+    // A copy: the bytes are moved to the worker, and others may hold the same read.
+    return read.coverage === 'data' ? { key, data: read.data.slice(0) } : undefined
   }
 
   /** Paints again if a neighbour that was missing is in memory now. */

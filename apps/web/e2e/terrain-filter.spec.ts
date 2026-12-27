@@ -46,7 +46,7 @@ const openLine = async (page: Page, degrees = 0.004) => {
   await page.locator('input[type="file"]').setInputFiles(lineFile(degrees))
   await page.locator('.track-panel').waitFor({ state: 'attached', timeout: 60_000 })
 }
-// Three things said at once, the longest the folded filter has to hold.
+// Four things said at once, the longest the folded filter has to hold.
 for (const size of SIZES.filter((s) => s.width === 320 || s.width === 390)) {
   for (const line of [false, true]) {
     test(`holds every status at ${size.width}x${size.height}${line ? ' with a line' : ''}`, async ({
@@ -55,14 +55,14 @@ for (const size of SIZES.filter((s) => s.width === 320 || s.width === 390)) {
     }) => {
       test.skip(!isMobile, 'phone sizes')
       await page.setViewportSize(size)
-      await open(page, { noData: 2, unmatched: 4 }, HASH, true)
+      await open(page, { noData: 2, unmatched: 4 }, HASH, true, true)
       await setFilter(page)
       if (line) await openLine(page)
       const chip = folded(page)
       // On a short screen the framing of a line zooms out past the filter: back in, where it says.
       await expect(async () => {
         await page.evaluate(() => window.__ubacMap?.jumpTo({ zoom: 14 }))
-        await expect(chip.locator('.filter-status p')).toHaveCount(3, { timeout: 1_000 })
+        await expect(chip.locator('.filter-status p')).toHaveCount(4, { timeout: 1_000 })
       }).toPass({ timeout: 30_000 })
       const overlaps = await chip.evaluate((box) => {
         const rect = (node: Element) => node.getBoundingClientRect()
@@ -112,14 +112,20 @@ for (const size of SIZES.filter((s) => s.width === 320 || s.width === 390)) {
   }
 }
 
-async function open(page: Page, tiles?: Record<string, number>, hash = HASH, distant = false) {
+async function open(
+  page: Page,
+  tiles?: Record<string, number>,
+  hash = HASH,
+  distant = false,
+  estimate = false,
+) {
   // With counts given, the panel says these and not what the map paints.
   if (tiles) {
     await page.addInitScript(
       (said) => {
         window.__ubacFilter = said
       },
-      { tiles: { ...NO_TILES, ...tiles }, distant },
+      { tiles: { ...NO_TILES, ...tiles }, distant, estimate },
     )
   }
   await page.goto(hash)
@@ -266,8 +272,8 @@ for (const [tiles, text] of [
   })
 }
 
-test('asks to zoom in below zoom 13', async ({ page }) => {
-  await open(page, { unmatched: 1 }, `/#11/${ANETO_VIEW[1]}/${ANETO_VIEW[0]}`)
+test('asks to zoom in below zoom 10', async ({ page }) => {
+  await open(page, { unmatched: 1 }, `/#9/${ANETO_VIEW[1]}/${ANETO_VIEW[0]}`)
   await enter(page)
   await expect(panel(page).locator('.filter-status')).toHaveText('Zoom in to see the filter')
 })
@@ -610,8 +616,38 @@ test.describe('on the map', { tag: '@real-map' }, () => {
     })
   }
 
-  test('asks to zoom in and paints nothing below zoom 13', async ({ page }) => {
-    await open(page, undefined, `/#12/${LAT}/${LNG}/0/0`)
+  // Card #331: real relief and classes of the z10 tile with the Aneto.
+  const FAR = '/#10.2/42.63/0.62/0/0'
+  const ESTIMATE =
+    'From far out this is an estimate. Ground mixed with steeper ground is not marked.'
+
+  test('paints from zoom 10, and says it is an estimate', async ({ page }) => {
+    await open(page, undefined, FAR)
+    const bare = await bareShot(page)
+    await enter(page)
+    await expect(status(page)).toContainText(ESTIMATE, { timeout: 60_000 })
+    await expect(status(page)).not.toContainText('Loading', { timeout: 60_000 })
+    await page.screenshot({ path: test.info().outputPath('far-open.png') })
+    await close(page)
+    await expect(folded(page).locator('.filter-status')).toContainText(ESTIMATE)
+    await expectMap(page, bare, false)
+    await page.screenshot({ path: test.info().outputPath('far-folded.png') })
+  })
+
+  test('paints nothing from far out where the classes cannot be read', async ({ page }) => {
+    await open(page, undefined, FAR)
+    const bare = await bareShot(page)
+    await page.context().route('**/slope-data/**', (route) => route.fulfill({ status: 503 }))
+    await setFilter(page)
+    await expect(folded(page).locator('.filter-status')).toContainText(
+      'Part of the filter could not load',
+      { timeout: 60_000 },
+    )
+    await expectMap(page, bare, true)
+  })
+
+  test('asks to zoom in and paints nothing below zoom 10', async ({ page }) => {
+    await open(page, undefined, `/#9/${LAT}/${LNG}/0/0`)
     const bare = await shot(page)
     await enter(page)
     await expect(status(page)).toHaveText('Zoom in to see the filter')
@@ -621,7 +657,7 @@ test.describe('on the map', { tag: '@real-map' }, () => {
 
   test('does not say nothing matches of distant ground', async ({ page, isMobile }) => {
     test.skip(isMobile, 'a phone screen at this pitch may see near ground only')
-    await open(page, undefined, `/#13.3/${LAT}/${LNG}/0/60`)
+    await open(page, undefined, `/#10.3/${LAT}/${LNG}/0/75`)
     await enter(page)
     await expect(status(page)).toContainText('Distant ground is not filtered', { timeout: 60_000 })
     await expect(status(page)).not.toContainText('Nothing in view')
@@ -782,16 +818,16 @@ const say = (page: Page, counts: Record<string, number>, distant = false) =>
 
 // A phone held sideways, with all the panel can say at once.
 for (const size of SIZES.filter((s) => s.height <= 500 && [568, 667, 721, 844].includes(s.width))) {
-  test(`keeps three messages off the notes at ${size.width}x${size.height}`, async ({
+  test(`keeps four messages off the notes at ${size.width}x${size.height}`, async ({
     page,
     isMobile,
   }) => {
     test.skip(!isMobile, 'phone sizes')
     await page.setViewportSize(size)
-    await open(page, THREE, HASH, true)
+    await open(page, THREE, HASH, true, true)
     await enter(page)
     await showPart(page, 'Slope')
-    await expect(panel(page).locator('.filter-status p')).toHaveCount(3)
+    await expect(panel(page).locator('.filter-status p')).toHaveCount(4)
     await expect.poll(() => spilled(page)).toEqual([])
     await panel(page).getByRole('button', { name: 'Flat', exact: true }).click()
     await expect(panel(page).getByText(FLAT)).toBeVisible()

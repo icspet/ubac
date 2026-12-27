@@ -7,6 +7,7 @@ import { ASPECTS } from '../../../../packages/map-engine/src/bulletin/read'
 import { decodeImage } from '../../../../packages/map-engine/src/slope/browser-image'
 import type { DecodedImage } from '../../../../packages/map-engine/src/slope/core'
 import { matchTerrain, type TerrainFilter } from '../../../../packages/map-engine/src/slope/filter'
+import { matchFar } from '../../../../packages/map-engine/src/slope/filter-far'
 import { createFilterPainter } from '../../../../packages/map-engine/src/slope/filter-painter'
 import { filterUniforms } from '../../../../packages/map-engine/src/slope/filter-shader'
 import {
@@ -379,6 +380,76 @@ async function finerLimits() {
 }
 
 /**
+ * Real z10 relief painted as a tile under z13, with invented classes: marked is what `matchFar`
+ * says of each pixel and its class.
+ */
+async function far(url: string) {
+  const [nw, ne, sw] = await aneto(url)
+  const size = nw.width
+  const cell = metersPerPixel(42.6, 10) / 3
+  // Every class, in squares of 8 pixels.
+  const steepest = (i: number) => (((i % size) >> 3) + (Math.floor(i / size) >> 3)) % 5
+  const classes = new Uint8ClampedArray(size * size * 4)
+  for (let i = 0; i < size * size; i++) classes[i * 4] = steepest(i)
+  const around = { south: sw, east: ne }
+  const terrain = tileTerrain(nw, around, cell)
+  const canvas = new OffscreenCanvas(1, 1)
+  const painter = createFilterPainter(canvas)
+  painter.upload('centre', { data: nw.data, size })
+  painter.upload('south', { data: sw.data, size })
+  painter.upload('east', { data: ne.data, size })
+  painter.upload('classes', { data: classes, size })
+  const flat = new OffscreenCanvas(size, size).getContext('2d', { willReadFrequently: true })
+  if (!flat) throw new Error('2D canvas is not available')
+  const filters: TerrainFilter[] = [
+    { sectors: [], slopeMin: 30, slopeMax: 45 },
+    { sectors: [], slopeMin: 35 },
+    { sectors: [], slopeMin: 45 },
+    { sectors: [], slopeMin: 50 },
+    { sectors: [], slopeMax: 30 },
+    { sectors: [], slopeMax: 25 },
+    { sectors: [], slopeMax: 5 },
+    { sectors: [], slopeMin: 20, slopeMax: 35 },
+    { sectors: ['N', 'NE'], slopeMin: 30, elevationMin: 2200 },
+  ]
+  const results = []
+  for (const filter of filters) {
+    const uniforms = filterUniforms(filter, cell, false, true)
+    const { bitmap, matched } = await painter.paint({
+      centre: 'centre',
+      around: { south: 'south', east: 'east' },
+      classes: 'classes',
+      uniforms,
+      window: [0, 0, size],
+      scale: 1,
+      solid: true,
+    })
+    flat.clearRect(0, 0, size, size)
+    flat.drawImage(bitmap, 0, 0)
+    const gpu = flat.getImageData(0, 0, size, size).data
+    let different = 0
+    let expected = 0
+    for (let i = 0; i < size * size; i++) {
+      const unsure =
+        uniforms.wholeWindow === 1 && isPendingPixel(terrain, i % size, Math.floor(i / size))
+      const want =
+        !unsure &&
+        matchFar(
+          filter,
+          terrain.elevation[i] as number,
+          terrain.slope[i] as number,
+          terrain.aspect[i] as number,
+          steepest(i),
+        ) === 'match'
+      if (want) expected += 1
+      if (want !== (gpu[i * 4 + 3] as number) > 127) different += 1
+    }
+    results.push({ different, expected, matched })
+  }
+  return results
+}
+
+/**
  * Each allocation that fails, asked for twice in a row: what was refused once is not taken as
  * done the next time.
  */
@@ -464,5 +535,5 @@ function canvasIsExact() {
 }
 
 Object.assign(window, {
-  filterPixels: { relief, limits, flat, finer, finerLimits, noRoom, sum, canvasIsExact },
+  filterPixels: { relief, limits, flat, far, finer, finerLimits, noRoom, sum, canvasIsExact },
 })

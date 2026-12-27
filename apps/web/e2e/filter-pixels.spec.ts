@@ -89,6 +89,18 @@ test('paints z14 and z15 as the card reads them, across tile borders', async ({ 
   }
 })
 
+// Card #331: under z13 the classes answer for 30 degrees and more.
+test('paints a tile under z13 as `matchFar` reads it', async ({ page }) => {
+  await load(page)
+  same(
+    await page.evaluate(() =>
+      (
+        window as unknown as { filterPixels: { far: (url: string) => Promise<Results> } }
+      ).filterPixels.far('/filter-pixels.pmtiles'),
+    ),
+  )
+})
+
 // Card #174: a flat plane is marked, a 20 degree one is not, and an edge whose neighbour is not in
 // memory is left unmarked, as its slope reads too gentle.
 test('marks flat planes only, and no edge it cannot be sure of', async ({ page }) => {

@@ -21,6 +21,9 @@
  *   that is not in memory the tile's own pixel answers, so no edge is drawn there. At z13 it is
  *   the elevation pixel that holds q, floored, so one left of the tile is in the pixel before it;
  *   finer, the four around its centre, where whole numbers are centres of pixels.
+ * - `classed`: the tile is under z13 and its classes are bound, pixel for pixel as its elevation:
+ *   a pixel must pass them too (`matchFar` of `filter-far.ts`). No class is known past the tile, so
+ *   no edge is drawn along its border. The class index is in the red (`filter-worker-entry.ts`).
  * - Downhill is towards (east, north) = (-east_, south_), and sectors run clockwise from north.
  * - Image row 0 is the top of the canvas.
  */
@@ -135,6 +138,9 @@ export const FRAGMENT_SHADER = `${TILES_AROUND}
 uniform isampler2D grounds;
 uniform float slopeMin, slopeMax, aspectSteep, aspectMin2, run, elevationMin, elevationMax;
 uniform float wholeWindow;
+uniform sampler2D classes;
+uniform bool classed;
+uniform float classMin, classMax;
 uniform int sectors;
 uniform int scale;
 uniform bool solid;
@@ -187,8 +193,14 @@ bool matches(ivec2 q) {
       (q.x > last && origin.x + side == size && !there(ivec2(1, 0)))) q.x = clamp(q.x, 0, last);
   if ((q.y < 0 && origin.y == 0 && !there(ivec2(0, -1))) ||
       (q.y > last && origin.y + side == size && !there(ivec2(0, 1)))) q.y = clamp(q.y, 0, last);
+  if (classed) q = clamp(q, ivec2(0), ivec2(last));
   if (!between) {
-    ivec4 g = ground(ivec2(floor(vec2(q) / float(scale))));
+    ivec2 at = ivec2(floor(vec2(q) / float(scale)));
+    if (classed) {
+      float steepest = floor(texelFetch(classes, at, 0).r * 255.0 + 0.5);
+      if (steepest < classMin || steepest >= classMax) return false;
+    }
+    ivec4 g = ground(at);
     if (wholeWindow > 0.0 && g.w != 0) return false;
     return passes(float(g.x), m2Of(g), float(g.y), float(g.z));
   }

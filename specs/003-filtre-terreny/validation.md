@@ -304,3 +304,38 @@ Els 4 ms es compleixen en els quatre casos. Amb la CPU alentida, l'últim redibu
 
 L'òrbita compleix el 10 %. Les voltes varien fins a 26 fps entre elles, més que la diferència a 1440.
 Falta mesurar SC-003 a l'iPhone 13 amb la capa real.
+
+## El filtre de lluny, de z10 a z12, contra z13 (#331, 2026-12-27)
+
+`pnpm validate:filter-far`, uns 70 s. Dos blocs d'una tessel·la z10: Chamonix (10/531/364) i la
+Vall Fosca (10/514/378). Les classes surten dels arxius construïts, l'altitud de z10 a z12 de
+`planet.pmtiles` i la referència és el filtre de z13 sobre els píxels que hi ha sota de cada píxel
+llunyà (relleu z13 de la memòria cau de la construcció). Les dues zones van juntes.
+
+| Filtre | Zoom | Marcats amb terreny al màxim o més | Marcats amb terreny de 30° o més | Compleixen i no es marquen | Marcats sense cap terreny que compleixi |
+|---|---|---|---|---|---|
+| 30–45° (per defecte) | z10 | 0,00 % | - | 39,52 % | 0,00 % |
+| 30–45° (per defecte) | z11 | 0,00 % | - | 28,46 % | 0,00 % |
+| 30–45° (per defecte) | z12 | 0,00 % | - | 14,94 % | 0,00 % |
+| 30–35° | z10 | 0,00 % | - | 76,89 % | 0,00 % |
+| 30–35° | z11 | 0,00 % | - | 63,94 % | 0,00 % |
+| 30–35° | z12 | 0,00 % | - | 40,27 % | 0,00 % |
+| 45° i més | z10 | - | - | 0,00 % | 0,00 % |
+| 45° i més | z11 | - | - | 0,00 % | 0,00 % |
+| 45° i més | z12 | - | - | 0,00 % | 0,00 % |
+| Flat (menys de 5°) | z10 | 71,08 % | 0,00 % | 78,66 % | 0,62 % |
+| Flat (menys de 5°) | z11 | 53,29 % | 0,00 % | 60,06 % | 1,45 % |
+| Flat (menys de 5°) | z12 | 31,20 % | 0,00 % | 34,98 % | 4,33 % |
+| Menys de 25° | z10 | 36,84 % | 0,00 % | 59,98 % | 0,02 % |
+| Menys de 25° | z11 | 26,82 % | 0,00 % | 36,45 % | 0,09 % |
+| Menys de 25° | z12 | 14,83 % | 0,00 % | 14,71 % | 0,68 % |
+| 30–45°, N NE NW | z10 | 0,00 % | - | 57,94 % | 3,28 % |
+| 30–45°, N NE NW | z11 | 0,00 % | - | 41,22 % | 2,42 % |
+| 30–45°, N NE NW | z12 | 0,00 % | - | 21,45 % | 1,58 % |
+
+- Amb un màxim de 30° o més, cap píxel marcat amaga terreny al màxim o més.
+- Amb un màxim per sota de 30°, cap píxel marcat amaga terreny de 30° o més, però sí terreny entre
+  el màxim i 30°: a z10, el 71 % dels píxels marcats per «Flat» en tenen de 5° o més. És el límit de
+  la regla (les classes comencen a 30°) i el panell diu «Marked ground can include steeper slopes.».
+- El que compleix i no es marca és molt: un píxel de z10 cobreix 64 píxels de z13 i n'hi ha prou
+  d'un al màxim o més per deixar-lo fora.

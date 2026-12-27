@@ -5,10 +5,13 @@ import { createFilterPainter } from '../slope/filter-painter'
 import { MARK } from '../slope/filter-shader'
 import type { Neighbour } from '../slope/interpolate'
 import { overscaleTerrarium } from '../slope/overscale'
+import { recolourClassTile } from '../slope/palette'
 import type { FilterReply, FilterRequest, TileInput } from './filter-layer'
 
 /** The side of an elevation tile. */
 const DEM_SIZE = 512
+/** Class tiles are painted with their index in the red, which the shader reads back. */
+const CLASS_IN_RED = { 30: '#010000', 35: '#020000', 40: '#030000', 45: '#040000' }
 const port = self as unknown as {
   onmessage: (event: MessageEvent<FilterRequest>) => void
   postMessage: (reply: FilterReply, transfer?: Transferable[]) => void
@@ -21,7 +24,11 @@ canvas.addEventListener('webglcontextlost', () => port.postMessage({ type: 'lost
 /** The tiles of one z13 tile arrive together: its elevation is decoded once for all of them. */
 const decoding = sharedWhileRunning<string>()
 
-async function upload(tiles: ReturnType<typeof createFilterPainter>, tile: TileInput) {
+async function upload(
+  tiles: ReturnType<typeof createFilterPainter>,
+  tile: TileInput,
+  classes = false,
+) {
   const { key, data, window } = tile
   if (tiles.has(key) || !data) return
   await decoding(key, async () => {
@@ -30,7 +37,8 @@ async function upload(tiles: ReturnType<typeof createFilterPainter>, tile: TileI
       tiles.upload(key, { data: overscaleTerrarium(parent, window), size: DEM_SIZE })
       return
     }
-    const bitmap = await createImageBitmap(new Blob([data]), {
+    const bytes = classes ? recolourClassTile(data, CLASS_IN_RED) : data
+    const bitmap = await createImageBitmap(new Blob([bytes]), {
       colorSpaceConversion: 'none',
       premultiplyAlpha: 'none',
     })
@@ -57,8 +65,11 @@ port.onmessage = async ({ data: request }) => {
       return
     }
     const around = Object.entries(request.around) as [Neighbour, TileInput][]
-    const inputs = [request.centre, ...around.map(([, tile]) => tile)]
-    for (const tile of inputs) await upload(painter, tile)
+    const { classes } = request
+    const elevations = [request.centre, ...around.map(([, tile]) => tile)]
+    for (const tile of elevations) await upload(painter, tile)
+    if (classes) await upload(painter, classes, true)
+    const inputs = classes ? [...elevations, classes] : elevations
     // Asked once all are in: while one is decoded, other tiles bring theirs and may push these out.
     // Painted without a side, the ground along that edge would come out less steep than it is.
     const has = painter.has
@@ -70,6 +81,7 @@ port.onmessage = async ({ data: request }) => {
     const { bitmap, matched } = await painter.paint({
       centre: request.centre.key,
       around: Object.fromEntries(around.map(([name, tile]) => [name, tile.key])),
+      classes: classes?.key,
       uniforms: request.uniforms,
       window: request.window,
       scale: request.scale,

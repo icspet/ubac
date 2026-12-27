@@ -1,5 +1,4 @@
 import { ASPECTS, type Aspect } from '../bulletin/read'
-import { SLOPE_BASE_ZOOM } from './class-source'
 import {
   aspectSector,
   DEFAULT_TERRAIN_FILTER,
@@ -7,12 +6,16 @@ import {
   isFlatOnly,
   type TerrainFilter,
 } from './filter'
+import { SLOPE_MIN_ZOOM } from './zooms'
 
 /** The id of the filter's source and layer on the map. */
 export const FILTER_LAYER = 'ubac-filter'
 
-/** Below this zoom the filter is not painted (spec 003, decision 4). */
-export const FILTER_MIN_ZOOM = SLOPE_BASE_ZOOM
+/**
+ * Below this zoom the filter is not painted (spec 003, decision 4). Under z13 it is painted from the
+ * slope classes, which are shown from the same zoom.
+ */
+export const FILTER_MIN_ZOOM = SLOPE_MIN_ZOOM
 
 /** The fixed slope limits of spec 003, decision 2. */
 const SLOPE_LIMITS = [FLAT_SLOPE, 20, 25, 30, 35, 40, 45, 50] as const
@@ -125,10 +128,22 @@ export interface FilterView {
   tiles?: FilterTiles | undefined
   /** Part of the view is too far to be painted: a tilted view. */
   distant?: boolean
+  /** Part of the view is painted from under z13 (`filter-far.ts`). */
+  estimate?: boolean
   /** Nothing can be painted here: no WebGL2, or its context keeps being lost. */
   unavailable?: boolean
   /** With `unavailable`: the code did not arrive, which is the network and not the device. */
   notLoaded?: boolean
+}
+
+/** What is said of ground painted from far out: which way the estimate errs, where it has one. */
+function estimateText(slopeMax: number | undefined): string {
+  const said = 'From far out this is an estimate.'
+  if (slopeMax === undefined) return said
+  // The classes start at 30: a lower maximum is only asked of the coarse relief (`farLimits`).
+  return slopeMax < 30
+    ? `${said} Marked ground can include steeper slopes.`
+    : `${said} Ground mixed with steeper ground is not marked.`
 }
 
 /**
@@ -140,7 +155,7 @@ export function filterStatus(
   zoomedOut: boolean,
   filter?: TerrainFilter,
 ): string[] {
-  const { tiles, distant, unavailable } = view
+  const { tiles, distant, estimate, unavailable } = view
   if (unavailable) {
     return [
       view.notLoaded
@@ -151,7 +166,8 @@ export function filterStatus(
   if (zoomedOut) return ['Zoom in to see the filter']
   if (!tiles) return []
   const { loading, noData, failed, matched, unmatched } = tiles
-  if (loading > 0) return ['Loading']
+  const far = estimate ? [estimateText(filter?.slopeMax)] : []
+  if (loading > 0) return ['Loading', ...far]
   const said: string[] = []
   if (failed > 0) said.push('Part of the filter could not load')
   if (noData > 0) {
@@ -165,9 +181,10 @@ export function filterStatus(
     said.push(
       never
         ? 'Flat ground has no aspect'
-        : `Nothing ${distant ? 'nearby' : 'in view'} matches this filter`,
+        : // An estimate does not mark all that matches: only what is marked is spoken of.
+          `Nothing ${estimate ? 'is marked ' : ''}${distant ? 'nearby' : 'in view'}${estimate ? '' : ' matches this filter'}`,
     )
   }
   if (distant) said.push('Distant ground is not filtered')
-  return said
+  return [...said, ...far]
 }
