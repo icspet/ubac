@@ -1,3 +1,4 @@
+import type { LineToLink, LinkResult } from '@ubac/map-engine/link'
 import type { writeGpx } from '@ubac/map-engine/write-gpx'
 // Inline: its code comes with the panel's, so an export asks the network for nothing.
 import GpxWorker from './gpx.worker.ts?worker&inline'
@@ -18,4 +19,28 @@ export function writeInWorker(gpx: Parameters<typeof writeGpx>[0]): Promise<stri
     }
     worker.postMessage(gpx)
   })
+}
+
+/**
+ * Makes the links of a line off the main thread: a long one takes a while to simplify. `made` is
+ * given null when it cannot be done.
+ */
+export function linkInWorker(
+  line: LineToLink,
+  base: string,
+  made: (name: string, result: LinkResult | null) => void,
+) {
+  const worker = new GpxWorker()
+  worker.onmessage = ({ data }: MessageEvent<{ name: string; result: LinkResult }>) =>
+    made(data.name, data.result)
+  worker.onerror = (event) => {
+    // Not logged: the error may quote the line.
+    event.preventDefault()
+    made('', null)
+  }
+  worker.postMessage({ line, base })
+  return {
+    ask: (name: string) => worker.postMessage({ name }),
+    stop: () => worker.terminate(),
+  }
 }

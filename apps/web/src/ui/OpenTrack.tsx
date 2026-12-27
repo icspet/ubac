@@ -1,6 +1,7 @@
 import { type ChangeEvent, useCallback, useEffect, useRef, useState } from 'react'
 import type { OpenedTrack, ReadFailure } from '../track/trackCode'
 import { Icon } from './Icon'
+import { linkOpened, linkWaiting, onLink, retryLink } from './linkedLine'
 
 export type TrackCode = typeof import('../track/trackCode')
 
@@ -12,6 +13,8 @@ export const FAILURES: Record<ReadFailure, string> = {
   'no-line': 'This GPX has no line in it. Waypoints alone are not drawn.',
   'too-large': 'This file is too large. The limit is 20 MB or 200,000 points.',
   unreadable: 'This file could not be opened.',
+  'bad-link': 'The line in this link could not be read.',
+  'link-not-loaded': 'The shared line could not be loaded.',
 }
 
 const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes('Files') ?? false
@@ -28,7 +31,7 @@ interface Props {
   hasDrawnLine: () => boolean
 }
 
-/** The button, the drop target and what went wrong. The only part in the first load. */
+/** The button, the drop target, a link's line and what went wrong. All that is in the first load. */
 export function OpenTrack({ onOpen, failure, onFailure, drawn, opened, hasDrawnLine }: Props) {
   const button = useRef<HTMLButtonElement>(null)
   const keep = useRef<HTMLButtonElement>(null)
@@ -36,29 +39,36 @@ export function OpenTrack({ onOpen, failure, onFailure, drawn, opened, hasDrawnL
   const asked = drawn ? pending : null
   const input = useRef<HTMLInputElement>(null)
   const reading = useRef<AbortController | null>(null)
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState<'file' | 'link' | null>(null)
 
   const open = useCallback(
-    async (file: File) => {
+    /** A file, or the payload of a link. */
+    async (from: File | string) => {
+      const linked = typeof from === 'string'
       // A newer file takes the place of one still being read.
       reading.current?.abort()
       const abort = new AbortController()
       reading.current = abort
       onFailure(null)
       setPending(null)
-      setBusy(true)
+      setBusy(linked ? 'link' : 'file')
+      let loaded = true
       try {
         const code = await import('../track/trackCode')
         if (abort.signal.aborted) return
-        const reply = await code.readTrack(file, abort.signal)
+        const reply = linked ? code.readLinked(from) : await code.readTrack(from, abort.signal)
         if (abort.signal.aborted) return
         if (!reply.ok) onFailure(reply.reason)
         else if (hasDrawnLine()) setPending({ track: reply.track, code })
         else onOpen(reply.track, code)
       } catch {
-        if (!abort.signal.aborted) onFailure('unreadable')
+        // For a link, only its code can fail to load: the link is kept, to be tried again.
+        loaded = false
+        if (!abort.signal.aborted) onFailure(linked ? 'link-not-loaded' : 'unreadable')
       }
-      if (!abort.signal.aborted) setBusy(false)
+      if (abort.signal.aborted) return
+      if (linked && loaded) linkOpened(from)
+      setBusy(null)
     },
     [onOpen, onFailure, hasDrawnLine],
   )
@@ -79,6 +89,17 @@ export function OpenTrack({ onOpen, failure, onFailure, drawn, opened, hasDrawnL
   }
 
   useEffect(() => () => reading.current?.abort(), [])
+
+  // A link the page was opened with, or one put in its address since. It waits until it is read,
+  // so the double mount of development does not lose it.
+  useEffect(() => {
+    const read = () => {
+      const payload = linkWaiting()
+      if (payload !== null) void open(payload)
+    }
+    read()
+    return onLink(read)
+  }, [open])
 
   // Anywhere on the page: a file the browser is left to handle would replace the app with it.
   useEffect(() => {
@@ -132,7 +153,7 @@ export function OpenTrack({ onOpen, failure, onFailure, drawn, opened, hasDrawnL
       <div className="track-message">
         {busy && (
           <p className="track-message__card surface" role="status">
-            Reading the file
+            Reading the {busy}
           </p>
         )}
         {asked && (
@@ -143,7 +164,9 @@ export function OpenTrack({ onOpen, failure, onFailure, drawn, opened, hasDrawnL
             aria-describedby="replace-drawn"
             onKeyDown={(event) => event.key === 'Escape' && answer(false)}
           >
-            <p id="replace-drawn">Opening a GPX removes the drawn line.</p>
+            <p id="replace-drawn">
+              Opening {asked.track.shared ? 'the shared line' : 'a GPX'} removes the drawn line.
+            </p>
             <button type="button" className="track-message__dismiss" onClick={() => answer(true)}>
               Remove and open
             </button>
@@ -160,6 +183,11 @@ export function OpenTrack({ onOpen, failure, onFailure, drawn, opened, hasDrawnL
         {failure && (
           <div className="track-message__card surface" role="alert">
             <p>{FAILURES[failure]}</p>
+            {failure === 'link-not-loaded' && (
+              <button type="button" className="track-message__dismiss" onClick={() => retryLink()}>
+                Try again
+              </button>
+            )}
             <button
               type="button"
               className="track-message__dismiss"
