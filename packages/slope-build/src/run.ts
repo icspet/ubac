@@ -1,7 +1,8 @@
-import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { regionalArchiveUrl } from '@ubac/map-engine/dem-source'
 import type { DecodedImage } from '@ubac/map-engine/slope'
+import { oversizeWarnings } from './archive-size'
 import { writeFileAtomic } from './atomic'
 import { buildTiles } from './build'
 import { cacheDirOf, createDemReader } from './dem-reader'
@@ -48,6 +49,8 @@ export interface RunOptions {
   tileSize?: number
   log?: (line: string) => void
   now?: () => Date
+  /** Size above which an archive is warned about. Default SC-010's; tests pass a small one. */
+  maxArchiveBytes?: number
 }
 
 export interface ArchiveReport {
@@ -68,6 +71,8 @@ export interface ArchiveReport {
 export interface RunReport {
   built: ArchiveReport[]
   skipped: Array<{ name: string; reason: string }>
+  /** Archives of the run, built or skipped, that are over the size limit. */
+  warnings: string[]
 }
 
 /**
@@ -118,7 +123,7 @@ async function runLocked(options: RunOptions, archives: Archive[]): Promise<RunR
   const log = options.log ?? (() => {})
   const table: Record<string, { bbox: Bbox }> = options.regions ?? REGIONS
   const codeHash = currentCodeHash()
-  const report: RunReport = { built: [], skipped: [] }
+  const report: RunReport = { built: [], skipped: [], warnings: [] }
 
   for (const archive of archives) {
     const file = outputFile(archive)
@@ -232,5 +237,10 @@ async function runLocked(options: RunOptions, archives: Archive[]): Promise<RunR
     )
     report.built.push(built)
   }
+  const onDisk = archives.map((archive) => {
+    const file = outputFile(archive)
+    return { file, bytes: statSync(join(dir, file)).size }
+  })
+  report.warnings = oversizeWarnings(onDisk, options.maxArchiveBytes)
   return report
 }
