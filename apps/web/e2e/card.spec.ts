@@ -145,3 +145,31 @@ test('says when the warning regions could not be read, and still gives an addres
   expect(words).toContain('Ubac could not check')
   expect(words).toContain('https://www.avalanches.org/')
 })
+
+test('says that a line drawn here is a sketch, and names no file', async ({ page }) => {
+  await mockSlopedDem(page)
+  const [lng, lat] = at(250)
+  await page.goto(`/#14/${lat.toFixed(5)}/${lng.toFixed(5)}`)
+  await page.locator('[data-map-ready]').waitFor()
+  await page.getByRole('button', { name: 'Draw', exact: true }).click()
+  // Its tools say that a tap now adds a point.
+  await page.getByRole('button', { name: 'Done' }).waitFor()
+  await page.waitForFunction(() => window.__ubacMap?.areTilesLoaded())
+  const map = page.locator('.maplibregl-canvas')
+  const box = await map.boundingBox()
+  if (!box) throw new Error('no map')
+  for (const [i, share] of [0.35, 0.5].entries()) {
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height * share)
+    await expect(page.locator('.draw-point')).toHaveCount(i + 1)
+  }
+  await page.getByRole('button', { name: 'Done' }).click()
+  const button = page.getByRole('button', { name: 'Make a video, poster or card' })
+  await expect(button).toBeEnabled()
+  await button.click()
+  await page.getByRole('dialog').getByRole('radio', { name: 'Card' }).check()
+  await expect(nameField(page)).toHaveValue('')
+  const words = await make(page)
+  expect(words).toContain('Drawn in Ubac.')
+  expect(words).toContain('A sketch, not checked on the ground.')
+  expect(words).not.toContain('A recorded track')
+})
