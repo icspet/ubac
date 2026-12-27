@@ -44,6 +44,7 @@ export {
   isOlderMountainArchive,
   setGlaciers,
 } from './glacier/layer'
+export { type SteadyMap, steadyGlaciers } from './glacier/steady'
 export { isMissingLabelArchive, PEAK_LAYERS } from './labels/label-layers'
 export { addPeakIcon } from './labels/peak-icon'
 export { pisteGradeLayerIds, pisteGradesShown, setPisteGrades } from './labels/piste-grades'

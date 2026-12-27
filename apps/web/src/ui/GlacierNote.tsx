@@ -6,8 +6,8 @@ import { useInView } from './useInView'
 /** The crevasse warning while a glacier is in view (spec 002, FR-023). */
 export function GlacierNote({ map, view }: { map: MapLibreMap | null; view: MapViewId }) {
   const seen = useInView(map, glacierLayerIds)
-  if (!seen) return null
   const hatched = glacierHatched(view)
+  if (!seen) return null
   return (
     <div className="glacier-note">
       {hatched && <span className="glacier-note__swatch" aria-hidden="true" />}

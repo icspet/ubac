@@ -31,6 +31,7 @@ import { useAddress } from './ui/useAddress'
 import { useContourLayer } from './ui/useContourLayer'
 import { useFilterLayer } from './ui/useFilterLayer'
 import { useMedia } from './ui/useMedia'
+import { useSteadyGlaciers } from './ui/useSteadyGlaciers'
 import { useViewAt } from './ui/useViewAt'
 import { ViewSwitcher } from './ui/ViewSwitcher'
 import { loadContours, loadMapView, saveContours, saveMapView } from './ui/viewState'
@@ -143,6 +144,7 @@ export function App() {
 
   const Legend = legends[shownView]
   const pisteGrades = pisteGradesShown(shownView, line !== null)
+  useSteadyGlaciers(map, shownView)
   // Whether a place is in the sun, while the sun view is on: for the card of a point.
   const [light, setLight] = useState<{ at: LightAt } | null>(null)
   const onLight = useCallback((at: LightAt | null) => setLight(at && { at }), [])
