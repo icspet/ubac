@@ -129,9 +129,9 @@ export function createContourLayer(map: MapLibreMap, options: ContourLayerOption
       maxzoom: CONTOUR_MAX_ZOOM,
     })
     const ids = map.getLayersOrder()
-    // The lines go under the user's line, or else under those of the basemap. The figures go with
+    // The lines go under those of the basemap, and so under the user's line. The figures go with
     // the other symbols, under the names: one among the lines would make the terrain be drawn twice.
-    const under = ids.includes('ubac-track-casing') ? 'ubac-track-casing' : firstAboveSlope(ids)
+    const under = firstAboveSlope(ids)
     const names = firstName(map)
     const shared = { source: CONTOUR_SOURCE, 'source-layer': CONTOUR_SOURCE_LAYER } as const
     map.addLayer(
