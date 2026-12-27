@@ -62,6 +62,8 @@ describe('schemaText', () => {
     expect(area).toMatch(/geometry: polygon$/m)
     expect(area).toMatch(/natural: glacier/)
     expect(area).not.toMatch(/exclude_when/)
+    // Small ones too, at every zoom.
+    expect(area).toMatch(/^ {8}min_size: 0$/m)
   })
 
   // Without them no piste is ever coloured, and nothing else would fail (#144).

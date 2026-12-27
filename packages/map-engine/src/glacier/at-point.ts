@@ -67,6 +67,10 @@ export function glacierReader({
         throw new Error(`Cannot read the glacier tile ${ZOOM}/${x}/${y} of ${url}: ${cause}`)
       }
     }
-    return (await Promise.all(MUNTANYA_REGIONS.map(inRegion))).includes(true)
+    const reads = await Promise.allSettled(MUNTANYA_REGIONS.map(inRegion))
+    if (reads.some((r) => r.status === 'fulfilled' && r.value)) return true
+    const failed = reads.find((r) => r.status === 'rejected')
+    if (failed) throw failed.reason
+    return false
   }
 }

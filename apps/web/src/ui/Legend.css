@@ -77,7 +77,7 @@
   gap: 10px;
 }
 
-/* Alone in its box, as in the Filter view, it takes no room under it. */
+/* Last in its box it takes no room under it. */
 .glacier-note:not(:last-child) {
   margin-bottom: 8px;
 }
@@ -177,23 +177,5 @@
 @keyframes loading-in {
   from {
     opacity: 0;
-  }
-}
-
-/*
- * A small screen puts the legends away under the open filter (TerrainFilter.css). The crevasse
- * warning stays: the filter marks glacier ground and draws no hatch there.
- */
-@media (--small) {
-  .app:has(.filter--open) .legend.legend--glacier {
-    visibility: visible;
-  }
-}
-
-/* Upright the filter's sheet takes the bottom: the warning goes up, under the map's scale. */
-@media (--phone) and (--tall) {
-  .app:has(.filter--open) .legend.legend--glacier {
-    top: calc(var(--ubac-under-compass) + var(--ubac-touch));
-    bottom: auto;
   }
 }

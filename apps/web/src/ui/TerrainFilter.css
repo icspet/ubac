@@ -197,9 +197,22 @@
 
 .filter-note,
 .filter-line-warning,
-.filter-flat-warning {
+.filter-flat-warning,
+.filter-glacier {
   color: var(--ubac-grafit-200);
   font: var(--ubac-type-note);
+}
+
+/* The crevasse warning has the whole width of a folded filter laid out in columns. */
+.filter--folded .filter-glacier {
+  grid-column: 1 / -1;
+}
+
+/* The panel hangs from its top here: last, the warning moves no button. */
+@media (--roomy) {
+  .filter--open .filter-glacier {
+    order: 1;
+  }
 }
 
 /* The warning's room, taken whether or not it is said, and the warning in the same place. */
@@ -365,6 +378,13 @@
     max-height: calc(100dvh - var(--ubac-edge-top) - 3 * var(--ubac-touch) - 24px);
     padding-bottom: max(4px, env(safe-area-inset-bottom));
     border-radius: var(--ubac-radius-sheet) var(--ubac-radius-sheet) 0 0;
+  }
+}
+
+/* On a short phone the crevasse warning takes from the sheet: the rose shrinks to stay whole. */
+@media (--phone) and (--tall) and (--short) {
+  .filter--open:has(.filter-glacier) .filter-rose {
+    height: 168px;
   }
 }
 

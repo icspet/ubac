@@ -1,4 +1,4 @@
-import { glacera } from '@ubac/design-tokens'
+import { glacera, grafit } from '@ubac/design-tokens'
 import type { FillLayerSpecification } from 'maplibre-gl'
 import {
   MUNTANYA_REGIONS,
@@ -37,6 +37,9 @@ export function glacierLayer(region: MuntanyaRegion): FillLayerSpecification {
 /**
  * Whether a MapLibre `error` event says that a mountain archive was built before glacier areas:
  * it has no such layer, so no ice is drawn there, and that is not a failure.
+ *
+ * Remove it once both new archives are published: from then on it would hide one built without
+ * glaciers.
  */
 export function isArchiveWithoutGlaciers(event: object): boolean {
   const { error } = event as { error?: unknown }
@@ -58,19 +61,36 @@ const DASHES = [
   { x: 18, y: 22 },
 ] as const
 const DASH = { width: 12, height: 3 }
+/** A dark rim of one CSS pixel round each dash, so that it shows on bright relief too. */
+const EDGE = RATIO
 const TINT_ALPHA = 30
 const DASH_ALPHA = 165
+const EDGE_ALPHA = 150
 
-/** The hatch, drawn here so that its colour comes from the token. */
+const rgbOf = (hex: string) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16))
+
+/** Whether a pixel is on a dash, or within `margin` pixels of one. */
+const onDash = (x: number, y: number, margin = 0) =>
+  DASHES.some(
+    (d) =>
+      x >= d.x - margin &&
+      x < d.x + DASH.width + margin &&
+      y >= d.y - margin &&
+      y < d.y + DASH.height + margin,
+  )
+
+/** The hatch, drawn here so that its colours come from the tokens. */
 export function glacierImage() {
-  const rgb = [1, 3, 5].map((i) => Number.parseInt(glacera.slice(i, i + 2), 16))
+  const [ice, dark] = [rgbOf(glacera), rgbOf(grafit[950])]
   const data = new Uint8Array(SIDE * SIDE * 4)
   for (let y = 0; y < SIDE; y++) {
     for (let x = 0; x < SIDE; x++) {
-      const dash = DASHES.some(
-        (d) => x >= d.x && x < d.x + DASH.width && y >= d.y && y < d.y + DASH.height,
-      )
-      data.set([...rgb, dash ? DASH_ALPHA : TINT_ALPHA], (y * SIDE + x) * 4)
+      const pixel = onDash(x, y)
+        ? [...ice, DASH_ALPHA]
+        : onDash(x, y, EDGE)
+          ? [...dark, EDGE_ALPHA]
+          : [...ice, TINT_ALPHA]
+      data.set(pixel, (y * SIDE + x) * 4)
     }
   }
   return { width: SIDE, height: SIDE, data }

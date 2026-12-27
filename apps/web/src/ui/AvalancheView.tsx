@@ -175,6 +175,7 @@ export function AvalancheView({ map, drawing = false }: Props) {
       </section>
       {tapped && (
         <RegionCard
+          map={map}
           tapped={tapped}
           day={day}
           now={now}

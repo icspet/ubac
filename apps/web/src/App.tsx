@@ -17,7 +17,6 @@ import { Compass } from './ui/Compass'
 import { DRAW_ID, DrawButton } from './ui/DrawButton'
 import { ElevationLegend } from './ui/ElevationLegend'
 import { filterHook } from './ui/filterHook'
-import { GlacierLegend } from './ui/GlacierNote'
 import { MapScale } from './ui/MapScale'
 import { MapTools } from './ui/MapTools'
 import { MapViewPicker } from './ui/MapViewPicker'
@@ -48,15 +47,15 @@ type Legend = ComponentType<{
   pisteGrades: boolean
 }>
 
-/** What each map view shows in the legend's place. The filter's panel says what it marks. */
-const legends: Record<MapViewId, Legend> = {
+/** What each map view shows in the legend's place. The filter's panel says its own. */
+const legends: Record<MapViewId, Legend | null> = {
   relief: ReliefLegend,
   slope: SlopeLegend,
   elevation: ElevationLegend,
   avalanche: AvalancheView,
   aerial: AerialView,
   sun: SunView,
-  filter: GlacierLegend,
+  filter: null,
 }
 
 export function App() {
@@ -203,7 +202,15 @@ export function App() {
       <MapScale map={map} />
       {/* After the compass and the buttons by it, which its card may cover on a small screen; before
           the panels and legends, which cover it. */}
-      {readout && <PointReadout map={map} pinned={pinned} onPin={onPin} lightAt={light?.at} />}
+      {readout && (
+        <PointReadout
+          map={map}
+          view={shownView}
+          pinned={pinned}
+          onPin={onPin}
+          lightAt={light?.at}
+        />
+      )}
       {filtering && (
         <TerrainFilterPanel
           state={filter}
@@ -215,7 +222,7 @@ export function App() {
           line={line !== null}
         />
       )}
-      <Legend map={map} drawing={drawing} onLight={onLight} pisteGrades={pisteGrades} />
+      {Legend && <Legend map={map} drawing={drawing} onLight={onLight} pisteGrades={pisteGrades} />}
       {line?.kind === 'file' && (
         <line.code.TrackPanel
           key={line.key}

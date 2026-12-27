@@ -1,4 +1,4 @@
-import { glacera, risc } from '@ubac/design-tokens'
+import { glacera, grafit, risc } from '@ubac/design-tokens'
 import { describe, expect, it } from 'vitest'
 import { MOUNTAIN_MIN_ZOOM } from '../labels/zoom-bands'
 import { baseStyle } from '../style'
@@ -38,14 +38,14 @@ describe('glacier layers', () => {
     }
   })
 
-  it('draw with the glacier token only, and no warm colour', () => {
+  it('draw with the glacier token and a dark rim, and no warm colour', () => {
     const { data } = glacierImage()
     const used = new Set<string>()
     for (let i = 0; i < data.length; i += 4) {
       const hex = [...data.slice(i, i + 3)].map((v) => v.toString(16).padStart(2, '0')).join('')
       if (data[i + 3]) used.add(`#${hex}`.toUpperCase())
     }
-    expect([...used]).toEqual([glacera])
+    expect([...used].sort()).toEqual([grafit[950], glacera].sort())
     expect(Object.values(risc)).not.toContain(glacera)
   })
 

@@ -10,11 +10,13 @@ import {
   secondRegions,
   serviceOf,
 } from '@ubac/map-engine'
+import type { Map as MapLibreMap } from 'maplibre-gl'
 import { useEffect, useRef } from 'react'
 import { AspectRose } from './AspectRose'
 import { DangerMark } from './AvalancheScale'
 import { BULLETINS_URL, NOTES } from './avalancheCopy'
 import { DangerRows, ProblemList, RoseKey, useRegionNames } from './BulletinParts'
+import { GlacierNote } from './GlacierNote'
 import { Icon } from './Icon'
 import { regionHeight } from './publishHeight'
 import { SheetHandle } from './SheetHandle'
@@ -43,6 +45,7 @@ function serviceName(region: string) {
 }
 
 interface Props {
+  map: MapLibreMap | null
   tapped: Tapped
   day: string
   now: Date
@@ -52,7 +55,7 @@ interface Props {
   onClose: () => void
 }
 
-export function RegionCard({ tapped, day, now, asked, summary, onClose }: Props) {
+export function RegionCard({ map, tapped, day, now, asked, summary, onClose }: Props) {
   const { region } = tapped
   // Those the painted level is compared with, and any other under the tap.
   const others = [...new Set([...secondRegions(region), ...tapped.others])]
@@ -158,6 +161,10 @@ export function RegionCard({ tapped, day, now, asked, summary, onClose }: Props)
             The day summary and this bulletin differ. Check the official bulletin.
           </p>
         )}
+        {/* Where this card stands in the legend's place, it says the legend's crevasse warning. */}
+        <div className="region-card__glacier" data-sheet-keeps>
+          <GlacierNote map={map} view="avalanche" />
+        </div>
         {others.map((other) => (
           <SecondService key={other} region={other} summary={summary} />
         ))}

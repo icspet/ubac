@@ -157,8 +157,10 @@ of the top row, the text of an "i" and the calendar. The open map credit has the
 - Trim: one line with a handle at each end, and what is left between them in the accent colour.
   `apps/web/src/track/TrimControls.tsx`.
 - Glacier surfaces (spec 002, FR-023): a pale ice hatch of short level dashes, token `glacera`, from
-  z11, with no outline, under every colour a view paints. Drawn in Relief, Slope and Sun. One line
-  with its swatch in the legend while a glacier is in view, and in the point card.
+  z11, with a dark rim on the dashes and no outline, under every colour a view paints. Drawn in
+  Relief, Slope and Sun. One line in the legend while a glacier is in view (with its swatch where
+  the hatch is drawn), or where the other safety notes are when the legend is put away, and in the
+  point card.
   `packages/map-engine/src/glacier/layer.ts`, `apps/web/src/ui/GlacierNote.tsx`.
 - Compass: a round 48 px glass button, top centre. The N, E, S and W letters stay still and only
   the needle turns with the bearing. A tap turns the map back to north in 250 ms and keeps the

@@ -5,6 +5,7 @@ import {
   formatReadingElevation,
   formatSlope,
   type LinkedPoint,
+  type MapViewId,
   type PointAnswer,
   paintedSlopeZoom,
   pointMoved,
@@ -20,7 +21,8 @@ import { useEffect, useRef, useState } from 'react'
 import { showOverSheet } from '../map/inset'
 import { DOCKED, DOCKED_UPRIGHT } from '../media'
 import { CopyButton } from './CopyButton'
-import { GLACIER_NOTE, OUTLINE_NOTE } from './filterNote'
+import { GLACIER_FAILED, GLACIER_NOTE, OUTLINE_NOTE } from './filterNote'
+import { GlacierNote } from './GlacierNote'
 import { Icon } from './Icon'
 import { PointDanger } from './PointDanger'
 import { PointForecast } from './PointForecast'
@@ -34,6 +36,7 @@ import { useOnGlacier } from './useOnGlacier'
 
 interface Props {
   map: MapLibreMap | null
+  view: MapViewId
   /** Pinned when the card is made: the point of a link. It takes no focus. */
   pinned: LinkedPoint | null
   /** Told the pinned point, and null once there is none or the card is gone. */
@@ -62,7 +65,7 @@ const GAP = 20
 const readPoint = browserPointReader()
 const canHover = () => window.matchMedia('(hover: hover) and (pointer: fine)').matches
 
-export function PointReadout({ map, pinned, onPin, lightAt }: Props) {
+export function PointReadout({ map, view, pinned, onPin, lightAt }: Props) {
   const [target, setTarget] = useState<Target | null>(() => pinned && { ...pinned, pinned: true })
   const [shown, setShown] = useState<Shown | null>(null)
   const anchor = useRef<HTMLDivElement>(null)
@@ -261,7 +264,13 @@ export function PointReadout({ map, pinned, onPin, lightAt }: Props) {
     }
   }, [shown])
 
-  const onGlacier = useOnGlacier(marked)
+  const glacier = useOnGlacier(marked)
+  const glacierLine =
+    glacier === 'on'
+      ? `${GLACIER_NOTE} ${OUTLINE_NOTE}`
+      : glacier === 'failed'
+        ? GLACIER_FAILED
+        : ''
 
   // One region that is always in the page, so a screen reader hears its text change.
   const reading = shown?.answer === 'failed' ? undefined : shown?.answer
@@ -273,7 +282,7 @@ export function PointReadout({ map, pinned, onPin, lightAt }: Props) {
     ? readoutAnnouncement(shown.answer) +
       facing +
       (light && ` ${light}.`) +
-      (onGlacier ? ` ${GLACIER_NOTE} ${OUTLINE_NOTE}` : '')
+      (glacierLine && ` ${glacierLine}`)
     : ''
   const live = (
     <div className="visually-hidden" role="status" data-readout-status>
@@ -345,10 +354,12 @@ export function PointReadout({ map, pinned, onPin, lightAt }: Props) {
             </div>
             {reading && steep === null && <p className="readout__empty">{TERRAIN_PARTLY_FAILED}</p>}
             {/* Out of the part that scrolls, so that it is read on a docked card too. */}
-            {at.pinned && onGlacier && (
-              <p className="readout__glacier">
-                {GLACIER_NOTE} {OUTLINE_NOTE}
-              </p>
+            {at.pinned && glacierLine && <p className="readout__glacier">{glacierLine}</p>}
+            {/* A docked card puts the legend away: what it says of a glacier in view goes here. */}
+            {at.pinned && glacier !== 'on' && (
+              <div className="readout__glacier-view">
+                <GlacierNote map={map} view={view} />
+              </div>
             )}
             {at.pinned && (
               <div className="readout__body" ref={body.ref}>

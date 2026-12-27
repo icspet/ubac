@@ -102,6 +102,9 @@ layers:
         include_when:
           natural: glacier
         min_zoom: 11
+        # Planetiler drops polygons under a pixel below z14: a small glacier would be missing from
+        # the map and from the warning there.
+        min_size: 0
 
   # A glacier's name is a point on the surface of its polygon.
   - id: glacier

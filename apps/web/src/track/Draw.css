@@ -151,8 +151,8 @@
   }
 }
 
-/* Held upright, the compass gives up its row too, and the elevation legend,
-   which says nothing about safety, waits until the line is done. */
+/* Held upright, the compass gives up its row too, and the elevation legend
+   waits until the line is done, all but its crevasse warning. */
 @media (--phone) and (--tall) {
   .track-panel--drawing {
     top: calc(var(--ubac-under-top) + var(--filter-row, 0px));
@@ -168,7 +168,8 @@
   }
 
   .app:has(.track-panel--drawing) .compass,
-  .app:has(.track-panel--drawing) .legend--elevation {
+  .app:has(.track-panel--drawing) .legend--elevation:not(:has(.glacier-note)),
+  .app:has(.track-panel--drawing) .legend--elevation > :not(.glacier-note) {
     display: none;
   }
 

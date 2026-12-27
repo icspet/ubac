@@ -6,6 +6,7 @@ import {
   type FilterLimit,
   type FilterView,
   filterStatus,
+  glacierLayerIds,
   isFlatOnly,
   isFlatPreset,
   type LinkedPoint,
@@ -22,6 +23,7 @@ import { CopyLink } from './CopyLink'
 import {
   FILTER_NOTE,
   FLAT_WARNING,
+  GLACIER_UNMARKED_NOTE,
   LAKES_NOTE,
   LINE_WARNING,
   SLOPE_NOTE,
@@ -32,6 +34,7 @@ import { Info } from './Info'
 import { publishHeight } from './publishHeight'
 import { Segmented } from './Segmented'
 import { SheetHandle } from './SheetHandle'
+import { useInView } from './useInView'
 import { useViewSource } from './useViewSource'
 import { loadFilter, saveFilter } from './viewState'
 
@@ -228,6 +231,9 @@ export function TerrainFilterPanel({ state, map, view, point, line }: Props) {
   )
   // The line's panel, which says it, is put away under this one (TerrainFilter.css).
   const lineWarning = line && <p className="filter-line-warning">{LINE_WARNING}</p>
+  const glacier = useInView(map, glacierLayerIds)
+  // The filter marks glacier ground and draws no hatch there.
+  const glacierNote = glacier && <p className="filter-glacier">{GLACIER_UNMARKED_NOTE}</p>
   const bulletins = (
     <a className="filter-link" href={BULLETINS_URL} target="_blank" rel="noopener">
       <span className="filter-link__long">Avalanche bulletins</span>
@@ -258,6 +264,7 @@ export function TerrainFilterPanel({ state, map, view, point, line }: Props) {
           </span>
         </button>
         <p className="filter-note">{FILTER_NOTE}</p>
+        {glacierNote}
         <FlatWarning on={warns} />
         {lineWarning}
         {bulletins}
@@ -373,6 +380,8 @@ export function TerrainFilterPanel({ state, map, view, point, line }: Props) {
         </fieldset>
       </div>
       <div className="filter-said">
+        {/* First: the phone's sheet grows upwards, so nothing under it moves (DESIGN.md). */}
+        {glacierNote}
         {status}
         <p className="filter-note">{SLOPE_NOTE}</p>
         <p className="filter-note">{FILTER_NOTE}</p>

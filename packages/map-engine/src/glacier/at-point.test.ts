@@ -55,6 +55,18 @@ describe('glacierReader', () => {
     expect(await reader(undefined, new Error('Bad response code: 404')).read(at)).toBe(false)
   })
 
+  it('finds the ice of one region although the other cannot be read', async () => {
+    const read = glacierReader({
+      openArchive: (url) => ({
+        getZxy: async () => {
+          if (!url.includes('pyrenees')) throw new Error('Bad response code: 500')
+          return { data: areas(around(100)).slice().buffer as ArrayBuffer }
+        },
+      }),
+    })
+    expect(await read(at)).toBe(true)
+  })
+
   it('reports any other failure, naming the tile', async () => {
     const { read } = reader(undefined, new Error('Bad response code: 500'))
     await expect(read(at)).rejects.toThrow(/glacier.*14\/.*500/i)

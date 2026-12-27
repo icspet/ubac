@@ -127,7 +127,20 @@
   height: 22px;
 }
 
+/* Said by the legend, which is in sight beside the card. */
+.region-card__glacier {
+  display: none;
+}
+
+.app:has(.track-panel) .region-card__glacier {
+  display: block;
+}
+
 @media (--small) {
+  .region-card__glacier {
+    display: block;
+  }
+
   /* One panel at a time on a small screen: the card carries the legend's two sentences. */
   .legend--avalanche[data-card="true"] {
     display: none;
@@ -147,19 +160,38 @@
   }
 
   /* On a short screen it scrolls, inside the legend's padding. */
-  .app:has(.track-panel) .legend--avalanche:not([data-card="true"]) {
+  .app:has(.track-panel) .legend--avalanche:not([data-card="true"]),
+  .legend--avalanche:has(.glacier-note):not([data-card="true"]) {
     display: flex;
     flex-direction: column;
+  }
+
+  .app:has(.track-panel) .legend--avalanche:not([data-card="true"]) {
     max-height: calc(100dvh - 325px - var(--track-panel-height, 0px));
   }
 
-  .app:has(.track-panel) .legend__scroll {
+  .app:has(.track-panel) .legend__scroll,
+  .legend--avalanche:has(.glacier-note) .legend__scroll {
     min-height: 0;
     overflow-y: auto;
   }
 
-  .app:has(.track-panel) .legend__status--room {
+  .app:has(.track-panel) .legend__status--room,
+  .legend--avalanche:has(.glacier-note) .legend__status--room {
     display: block;
+  }
+}
+
+/* With the crevasse warning the legend still ends under the compass row, and leaves the map's
+   scale and credit their row. */
+@media (--phone-upright) {
+  .app:not(:has(.track-panel)) .legend--avalanche:has(.glacier-note):not([data-card="true"]) {
+    max-height: calc(
+      100dvh -
+      var(--ubac-under-compass) -
+      var(--ubac-over-switcher) -
+      var(--ubac-touch)
+    );
   }
 }
 
@@ -248,4 +280,9 @@
     display: flex;
     width: fit-content;
   }
+}
+
+/* No glacier in view: no room taken. */
+.region-card .region-card__glacier:empty {
+  display: none;
 }
