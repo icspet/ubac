@@ -1,3 +1,7 @@
+import { terrarium } from '../../../packages/map-engine/src/slope/plane-fixture'
+import { type PmtilesTile, writePmtiles } from '../../../packages/slope-build/src/pmtiles-writer'
+import { encodePng } from '../../../packages/slope-build/src/png'
+import { serveRanges } from './mapterhorn-mock'
 import { mockSlopedDem } from './sloped-dem'
 import { expect, type Page, test } from './test'
 
@@ -99,7 +103,7 @@ async function expectTopInSight(page: Page) {
 /** `ahead`: how many metres down the line the highest point may be. */
 async function expectAtTheTop(page: Page, ahead = 0) {
   await expect(topButton(page)).toHaveAttribute('aria-pressed', 'true')
-  // The camera may be put right once, when the fine terrain has arrived.
+  // The camera is put right as finer terrain arrives.
   await expect(async () => {
     await still(page)
     const { at, altitude, overGround, overTop, pitch, bearing } = await camera(page)
@@ -141,6 +145,168 @@ test('flies to the top of the line, and the same button frames it again', async 
   expect(page.url()).toBe(link)
   await topButton(page).click()
   await expectFramed(page)
+})
+
+/** The regional archives of Mapterhorn: everything finer than the planet's z12. */
+const FINE_TERRAIN = /download\.mapterhorn\.com\/\d+-\d+-\d+\.pmtiles/
+/** The degrees of the invented north face that the line goes down, in its fine terrain. */
+const FACE = 35
+
+/** One terrain tile of 512 px whose height follows the latitude only. */
+async function tile(z: number, y: number, heightAt: (lat: number) => number) {
+  const size = 512
+  const rgba = new Uint8ClampedArray(size * size * 4)
+  for (let row = 0; row < size; row++) {
+    const north = Math.PI * (1 - (2 * (y + row / size)) / 2 ** z)
+    const [r, g, b] = terrarium(heightAt((Math.atan(Math.sinh(north)) * 180) / Math.PI))
+    for (let i = row * size; i < (row + 1) * size; i++) rgba.set([r, g, b, 255], i * 4)
+  }
+  return new Uint8Array(await encodePng(rgba, size, size))
+}
+
+/** An archive of the tiles around the top, `reach` of them each way, at the zooms given. */
+async function archive(zooms: number[], reach: number, heightAt: (lat: number) => number) {
+  const tiles: PmtilesTile[] = []
+  for (const z of zooms) {
+    const n = 2 ** z
+    const x = Math.floor(((TOP[0] + 180) / 360) * n)
+    const y = Math.floor(((1 - Math.asinh(Math.tan((TOP[1] * Math.PI) / 180)) / Math.PI) / 2) * n)
+    for (let row = Math.max(0, y - reach); row <= Math.min(n - 1, y + reach); row++) {
+      const data = await tile(z, row, heightAt)
+      for (let at = Math.max(0, x - reach); at <= Math.min(n - 1, x + reach); at++) {
+        tiles.push({ z, x: at, y: row, data })
+      }
+    }
+  }
+  return writePmtiles(tiles, { metadata: { name: 'Steps' } })
+}
+
+/**
+ * Invented terrain in two steps: a coarse one, flat and far under the top, in the planet's archive,
+ * and the fine one, a face falling north from the top, in the regional ones. The fine one is held
+ * back, or fails, until `arrive` is called.
+ */
+async function mockTerrainInSteps(page: Page, meanwhile: 'held' | 'fails') {
+  const coarse = await archive([...Array(13).keys()], 4, () => 2000)
+  const fine = await archive([13, 14, 15], 6, (lat) =>
+    Math.max(1000, 3370 + (TOP[1] - lat) * 111_320 * Math.tan((FACE * Math.PI) / 180)),
+  )
+  let there = false
+  let release = () => {}
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  // On the context: the workers ask too.
+  await page
+    .context()
+    .route('**/download.mapterhorn.com/planet.pmtiles', (route) => serveRanges(route, coarse))
+  await page.context().route(FINE_TERRAIN, async (route) => {
+    if (!there && meanwhile === 'fails') {
+      return route.fulfill({ status: 503, headers: { 'access-control-allow-origin': '*' } })
+    }
+    if (!there) await held
+    await serveRanges(route, fine)
+  })
+  return () => {
+    there = true
+    release()
+  }
+}
+
+/** Once the map has nothing left to load nor to move: the camera is the same at two idles. */
+const settled = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const map = window.__ubacMap
+        if (!map) throw new Error('no map')
+        let before = ''
+        const wait = () => {
+          map.once('idle', () => {
+            const now = JSON.stringify([map.getCenter(), map.getZoom(), map.getPitch()])
+            if (!map.isMoving() && now === before) return resolve()
+            before = now
+            wait()
+          })
+          map.triggerRepaint()
+        }
+        wait()
+      }),
+  )
+
+/** Asks for the terrain again, as tiles that arrive on a map at rest: the camera is not moved. */
+const reloadTerrain = (page: Page) =>
+  page.evaluate(() => {
+    const map = window.__ubacMap
+    const id = map?.getTerrain()?.source
+    const source = id ? map?.getSource(id) : undefined
+    if (!source || !('setTiles' in source)) throw new Error('no terrain source')
+    const { tiles, setTiles } = source as unknown as {
+      tiles: string[]
+      setTiles: (tiles: string[]) => void
+    }
+    setTiles.call(source, [...tiles])
+  })
+
+test('stays over the top when the fine terrain arrives during the flight', async ({ page }) => {
+  const arrive = await mockTerrainInSteps(page, 'held')
+  await open(page)
+  // A flight long enough for the terrain to arrive in it, however slow the machine.
+  await page.evaluate(() => {
+    const map = window.__ubacMap
+    if (!map) throw new Error('no map')
+    const fly = map.flyTo.bind(map)
+    map.flyTo = (options, data) => fly({ ...options, duration: 20_000 }, data)
+  })
+  await topButton(page).click()
+  await page.waitForFunction(() => window.__ubacMap?.isMoving())
+  arrive()
+  await settled(page)
+  await expectAtTheTop(page)
+})
+
+test('goes over the top when the fine terrain arrives after the flight', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const arrive = await mockTerrainInSteps(page, 'held')
+  await open(page)
+  await topButton(page).click()
+  await still(page)
+  arrive()
+  await settled(page)
+  await expectAtTheTop(page)
+})
+
+test('goes over the top when the fine terrain arrives on a map at rest', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const arrive = await mockTerrainInSteps(page, 'fails')
+  await open(page)
+  await topButton(page).click()
+  // The camera has been put right with the coarse terrain already.
+  await settled(page)
+  arrive()
+  await reloadTerrain(page)
+  await settled(page)
+  await expectAtTheTop(page)
+})
+
+test('leaves the map where a drag put it when the fine terrain arrives', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const arrive = await mockTerrainInSteps(page, 'fails')
+  await open(page)
+  await topButton(page).click()
+  await settled(page)
+  const height = page.viewportSize()?.height ?? 0
+  await page.mouse.move(60, height * 0.6)
+  await page.mouse.down()
+  await page.mouse.move(200, height * 0.6, { steps: 10 })
+  await page.mouse.up()
+  await expect(topButton(page)).toHaveAttribute('aria-pressed', 'false')
+  await settled(page)
+  const dragged = await page.evaluate(() => window.__ubacMap?.getCenter())
+  arrive()
+  await reloadTerrain(page)
+  await settled(page)
+  expect(await page.evaluate(() => window.__ubacMap?.getCenter())).toEqual(dragged)
 })
 
 test('stands over the top from a map zoomed far out', async ({ page }) => {
