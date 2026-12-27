@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { forget, recall, remember, sharedFor } from './recent'
+import { forget, recall, remember, sharedFor, sharedWhileRunning } from './recent'
 
 describe('remember', () => {
   it('drops the one unused for longest', () => {
@@ -51,5 +51,25 @@ describe('sharedFor', () => {
     const shared = sharedFor(1000, ask)
     await expect(shared()).rejects.toThrow('down')
     expect(await shared()).toBe('answer')
+  })
+})
+
+describe('sharedWhileRunning', () => {
+  it('runs once for all who ask while it runs', async () => {
+    const share = sharedWhileRunning<string>()
+    const run = vi.fn(async () => {})
+    await Promise.all([share('a', run), share('a', run), share('b', run)])
+    expect(run).toHaveBeenCalledTimes(2)
+  })
+
+  it('lets a failed run go, so that the next one tries again', async () => {
+    const share = sharedWhileRunning<string>()
+    const run = vi.fn(async () => {
+      throw new Error('no')
+    })
+    const both = [share('a', run), share('a', run)]
+    for (const one of both) await expect(one).rejects.toThrow('no')
+    await expect(share('a', run)).rejects.toThrow('no')
+    expect(run).toHaveBeenCalledTimes(2)
   })
 })

@@ -151,17 +151,41 @@ function setup(
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 200))
 const painted = (requests: FilterRequest[]) => requests.filter((r) => r.type === 'paint')
+/** The neighbours each painting was given. */
+const around = (requests: FilterRequest[]) =>
+  painted(requests).map((r) => (r.type === 'paint' ? Object.keys(r.around) : []))
 
 describe('createFilterLayer', () => {
-  it('paints at zoom 13 only, so that a zoom asks for no other painting', () => {
-    expect(setup().source()).toMatchObject({ minzoom: 13, maxzoom: 13 })
+  it('paints as finely as the slope colours, up to zoom 15', () => {
+    expect(setup().source()).toMatchObject({ minzoom: 13, maxzoom: 15 })
+  })
+
+  it('paints a finer tile from the z13 elevation over it and beside it', async () => {
+    const t = setup()
+    const base = { z: 13, x: TILE.x, y: TILE.y }
+    // The north-east quarter of the z13 tile.
+    const fine = { z: 14, x: base.x * 2 + 1, y: base.y * 2 }
+    for (const [dx, dy] of [
+      [0, -1],
+      [1, 0],
+      [1, -1],
+    ] as const) {
+      t.held.add(`${base.x + dx}/${base.y + dy}`)
+    }
+    t.cover([fine])
+    await t.ask(fine)
+    expect(t.data.getDem).toHaveBeenCalledWith(base, expect.anything())
+    expect(t.data.coverage).toHaveBeenCalledWith(base, expect.anything())
+    const [job] = painted(t.requests) as Extract<FilterRequest, { type: 'paint' }>[]
+    expect(Object.keys(job?.around ?? {}).sort()).toEqual(['east', 'north', 'northEast'])
+    expect(job).toMatchObject({ window: [256, 0, 256], scale: 2 })
   })
 
   it('reads only the tile itself and paints again when a neighbour arrives', async () => {
     const t = setup()
     await t.ask()
     expect(t.data.getDem).toHaveBeenCalledTimes(1)
-    expect(painted(t.requests)[0]?.sides).toEqual([undefined, undefined, undefined, undefined])
+    expect(around(t.requests)[0]).toEqual([])
     const first = t.url()
 
     t.read()
@@ -174,7 +198,7 @@ describe('createFilterLayer', () => {
     await tick()
     expect(t.url()).not.toBe(first)
     await t.ask()
-    expect(painted(t.requests)[1]?.sides.map(Boolean)).toEqual([false, false, false, true])
+    expect(around(t.requests)[1]).toEqual(['east'])
 
     // Nothing new: nothing to paint again.
     const settled = t.url()
@@ -189,7 +213,7 @@ describe('createFilterLayer', () => {
     t.cover([TILE, east])
     await t.ask()
     expect(t.data.getDem).toHaveBeenCalledWith(east, expect.anything())
-    expect(painted(t.requests)[0]?.sides.map(Boolean)).toEqual([false, false, false, true])
+    expect(around(t.requests)[0]).toEqual(['east'])
   })
 
   it('paints without a neighbour in view that cannot be read', async () => {
@@ -201,7 +225,7 @@ describe('createFilterLayer', () => {
       return dem()
     })
     await t.ask()
-    expect(painted(t.requests)[0]?.sides.map(Boolean)).toEqual([false, false, false, false])
+    expect(around(t.requests)[0]).toEqual([])
   })
 
   it('repaints on a filter change from the same elevation', async () => {

@@ -73,6 +73,22 @@ test('agrees on planes just either side of each slope and sector limit', async (
   )
 })
 
+// Card #315: finer than z13 the map paints between the pixels, and the card reads there.
+test('paints z14 and z15 as the card reads them, across tile borders', async ({ page }) => {
+  await load(page)
+  for (const painting of ['finer', 'finerLimits'] as const) {
+    same(
+      await page.evaluate(
+        (name) =>
+          (
+            window as unknown as { filterPixels: Record<string, (url: string) => Promise<Results>> }
+          ).filterPixels[name]?.('/filter-pixels.pmtiles') as Promise<Results>,
+        painting,
+      ),
+    )
+  }
+})
+
 // Card #174: a flat plane is marked, a 20 degree one is not, and an edge whose neighbour is not in
 // memory is left unmarked, as its slope reads too gentle.
 test('marks flat planes only, and no edge it cannot be sure of', async ({ page }) => {
@@ -84,6 +100,27 @@ test('marks flat planes only, and no edge it cannot be sure of', async ({ page }
   // In pairs: no side, four sides. The 2 degree planes first.
   expect(results.map((r) => r.expected)).toEqual([3844, 4096, 3844, 4096, 0, 0, 0, 0])
   for (const r of results) expect(r.matched).toBe(r.expected > 0)
+})
+
+// A texture with no room reads as flat ground, so the tile has to fail, and fail again.
+test('refuses a tile with no room for its textures, the next time too', async ({ page }) => {
+  await load(page)
+  const { elevation, texture, framebuffer } = await page.evaluate(() =>
+    (
+      window as unknown as {
+        filterPixels: {
+          noRoom: () => Promise<Record<string, { thrown: string[]; deleted: number }>>
+        }
+      }
+    ).filterPixels.noRoom(),
+  )
+  const refused = (what: string) =>
+    Array.from({ length: 2 }, () => expect.stringContaining(`No room for ${what}`))
+  expect(elevation?.thrown).toEqual(refused('the elevation texture centre'))
+  // Each texture that got no room is given back.
+  expect(elevation?.deleted).toBe(2)
+  expect(texture?.thrown).toEqual(refused('the ground of the filter'))
+  expect(framebuffer?.thrown).toEqual(refused('the ground of the filter'))
 })
 
 // An iPhone changed one value in seven of what was read from a canvas (2026-12-26): in elevation,

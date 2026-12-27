@@ -1,5 +1,6 @@
 import type { LayerSpecification, RasterSourceSpecification } from 'maplibre-gl'
 import type { TileId } from '../slope/core'
+import { FILTER_LAYER } from '../slope/filter-controls'
 import { lngLatToTilePixel } from '../slope/point'
 import {
   SLOPE_BASE_ZOOM,
@@ -35,20 +36,27 @@ export interface TileCover {
     terrain: unknown
   }) => { canonical: TileId }[]
   terrain?: unknown
+  getLayer: (layer: string) => unknown
   getLayoutProperty: (layer: string, name: 'visibility') => unknown
 }
 
 /**
- * The zoom of the slope tile over a point, for the point readout. Far away in a tilted view it is
- * coarser than near. It is z13, whose pixels the readout reads, where the tile is coarser, where it
- * `showsClasses`, and in every other view: the terrain filter marks those pixels (spec 003, FR-013).
+ * The zoom of the slope or filter tile over a point, for the point readout: the two are painted
+ * alike (spec 003, FR-013). Far away in a tilted view it is coarser than near. It is z13, whose
+ * pixels the readout reads, where the tile is coarser, where a slope tile `showsClasses`, and in
+ * the views that paint neither.
  */
 export function paintedSlopeZoom(
   map: TileCover,
   { lng, lat }: { lng: number; lat: number },
   showsClasses: (tile: TileId) => boolean,
 ): number {
-  if (map.getLayoutProperty(SLOPE_LAYER, 'visibility') !== 'visible') return SLOPE_BASE_ZOOM
+  // A layer added with no visibility is visible.
+  const shown = (layer: string) =>
+    Boolean(map.getLayer(layer)) &&
+    (map.getLayoutProperty(layer, 'visibility') ?? 'visible') === 'visible'
+  const slope = shown(SLOPE_LAYER)
+  if (!slope && !shown(FILTER_LAYER)) return SLOPE_BASE_ZOOM
   const {
     tiles: _,
     tileSize,
@@ -69,7 +77,7 @@ export function paintedSlopeZoom(
       const at = lngLatToTilePixel(lng, lat, tile.z)?.tile
       return at?.x === tile.x && at.y === tile.y
     })
-  if (!over || showsClasses(over)) return SLOPE_BASE_ZOOM
+  if (!over || (slope && showsClasses(over))) return SLOPE_BASE_ZOOM
   return Math.max(SLOPE_BASE_ZOOM, over.z)
 }
 

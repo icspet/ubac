@@ -1,7 +1,9 @@
 /** The terrain filter worker: elevation bytes in, painted tiles out. See `filter-layer.ts`. */
+import { sharedWhileRunning } from '../recent'
 import { decodeImage } from '../slope/browser-image'
 import { createFilterPainter } from '../slope/filter-painter'
 import { MARK } from '../slope/filter-shader'
+import type { Neighbour } from '../slope/interpolate'
 import { overscaleTerrarium } from '../slope/overscale'
 import type { FilterReply, FilterRequest, TileInput } from './filter-layer'
 
@@ -16,19 +18,28 @@ const canvas = new OffscreenCanvas(MARK.size, MARK.size)
 let painter: ReturnType<typeof createFilterPainter> | undefined
 canvas.addEventListener('webglcontextlost', () => port.postMessage({ type: 'lost' }))
 
+/** The tiles of one z13 tile arrive together: its elevation is decoded once for all of them. */
+const decoding = sharedWhileRunning<string>()
+
 async function upload(tiles: ReturnType<typeof createFilterPainter>, tile: TileInput) {
-  if (tiles.has(tile.key) || !tile.data) return
-  if (tile.window) {
-    const parent = await decodeImage(tile.data)
-    tiles.upload(tile.key, { data: overscaleTerrarium(parent, tile.window), size: DEM_SIZE })
-    return
-  }
-  const bitmap = await createImageBitmap(new Blob([tile.data]), {
-    colorSpaceConversion: 'none',
-    premultiplyAlpha: 'none',
+  const { key, data, window } = tile
+  if (tiles.has(key) || !data) return
+  await decoding(key, async () => {
+    if (window) {
+      const parent = await decodeImage(data)
+      tiles.upload(key, { data: overscaleTerrarium(parent, window), size: DEM_SIZE })
+      return
+    }
+    const bitmap = await createImageBitmap(new Blob([data]), {
+      colorSpaceConversion: 'none',
+      premultiplyAlpha: 'none',
+    })
+    try {
+      tiles.upload(key, bitmap)
+    } finally {
+      bitmap.close()
+    }
   })
-  tiles.upload(tile.key, bitmap)
-  bitmap.close()
 }
 
 port.onmessage = async ({ data: request }) => {
@@ -45,7 +56,8 @@ port.onmessage = async ({ data: request }) => {
       port.postMessage({ type: 'unsupported' })
       return
     }
-    const inputs = [request.centre, ...request.sides].filter((tile) => tile !== undefined)
+    const around = Object.entries(request.around) as [Neighbour, TileInput][]
+    const inputs = [request.centre, ...around.map(([, tile]) => tile)]
     for (const tile of inputs) await upload(painter, tile)
     // Asked once all are in: while one is decoded, other tiles bring theirs and may push these out.
     // Painted without a side, the ground along that edge would come out less steep than it is.
@@ -57,9 +69,10 @@ port.onmessage = async ({ data: request }) => {
     }
     const { bitmap, matched } = await painter.paint({
       centre: request.centre.key,
-      sides: request.sides.map((side) => side?.key),
+      around: Object.fromEntries(around.map(([name, tile]) => [name, tile.key])),
       uniforms: request.uniforms,
-      scale: MARK.size / DEM_SIZE,
+      window: request.window,
+      scale: request.scale,
     })
     port.postMessage({ type: 'painted', id, bitmap, matched }, [bitmap])
   } catch (error) {

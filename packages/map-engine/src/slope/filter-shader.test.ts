@@ -12,8 +12,9 @@ describe('filterUniforms', () => {
       { sectors: ['N', 'NE'], slopeMin: 30, slopeMax: 45, elevationMin: 2200 },
       7,
     )
-    expect(u.slopeMin2).toBe(limit(30, 7))
-    expect(u.slopeMax2).toBe(limit(45, 7))
+    expect(u.slopeMin).toBe(limit(30, 7))
+    expect(u.slopeMax).toBe(limit(45, 7))
+    expect(u.aspectSteep).toBe(limit(ASPECT_MIN_SLOPE, 7))
     expect(u.aspectMin2).toBe(limit(ASPECT_MIN_SLOPE, 7))
     expect(u.sectors).toBe(0b11)
     expect(u.elevationMin).toBe((2200 + 32768) * 256)
@@ -27,9 +28,16 @@ describe('filterUniforms', () => {
     expect(filterUniforms({ sectors: [], slopeMin: 30 }, 7).wholeWindow).toBe(0)
   })
 
+  it('compares degrees between the pixels, where there is no squared gradient to compare', () => {
+    const u = filterUniforms({ sectors: [], slopeMin: 30, slopeMax: 45 }, 7, true)
+    expect([u.slopeMin, u.slopeMax, u.aspectSteep]).toEqual([30, 45, ASPECT_MIN_SLOPE])
+    expect(u.aspectMin2).toBe(limit(ASPECT_MIN_SLOPE, 7))
+    expect(u.run).toBe(8 * 7 * 256)
+  })
+
   it('leaves a condition that is not set out', () => {
     const u = filterUniforms({ sectors: [] }, 7)
-    expect([u.slopeMin2, u.slopeMax2, u.sectors, u.elevationMin, u.elevationMax]).toEqual([
+    expect([u.slopeMin, u.slopeMax, u.sectors, u.elevationMin, u.elevationMax]).toEqual([
       -1, -1, 0, -1, -1,
     ])
   })

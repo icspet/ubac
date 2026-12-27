@@ -38,3 +38,19 @@ export function sharedFor<T>(keepMs: number, ask: () => Promise<T>): () => Promi
     return mine.answer
   }
 }
+
+/**
+ * One run for all who ask for a key while it is on its way. It is let go when it ends, so that
+ * what failed can be tried again.
+ */
+export function sharedWhileRunning<K>() {
+  const running = new Map<K, Promise<void>>()
+  return (key: K, run: () => Promise<void>): Promise<void> => {
+    let mine = running.get(key)
+    if (!mine) {
+      mine = run().finally(() => running.delete(key))
+      running.set(key, mine)
+    }
+    return mine
+  }
+}

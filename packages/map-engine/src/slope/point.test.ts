@@ -377,6 +377,68 @@ describe('createPointReader', () => {
   })
 })
 
+describe('createPointReader between the pixels, where a finer tile is painted', () => {
+  const cell = metersPerPixel(tileCentreLatitude(13, ANETO_TILE.y), 13)
+  const key = `13/${ANETO_TILE.x}/${ANETO_TILE.y}`
+  /** The centre of pixel (px, py) of the z15 tile in the north-west corner of the z13 one. */
+  const fine = (px: number, py: number) =>
+    pixelCentre({ z: 15, x: ANETO_TILE.x * 4, y: ANETO_TILE.y * 4 }, px, py)
+
+  it('interpolates the elevation as it does the slope', async () => {
+    const { dem, decodeImage } = fakeDem({ [key]: image((x) => 2000 + 8 * x) })
+    const p = fine(401, 200)
+    const read = createPointReader({ dem, decodeImage })
+    // Pixel 401 of 512 over 128 z13 pixels: its centre is at 99.875 of them.
+    expect(figures(await read(p.lng, p.lat, undefined, 15)).elevation).toBeCloseTo(2799, 2)
+    expect(figures(await read(p.lng, p.lat)).elevation).toBe(2800)
+  })
+
+  it('takes the aspect from the gradients between, not from the bearings, across north', async () => {
+    const rise = Math.tan((35 * Math.PI) / 180) * cell
+    // West of column 100 the ground falls to 350 degrees, east of it to 10 degrees.
+    const tilted = (bearing: number, x: number, y: number) => {
+      const a = (bearing * Math.PI) / 180
+      return -rise * (x * Math.sin(a) - y * Math.cos(a))
+    }
+    const folded = image((x, y) =>
+      x < 100 ? 3000 + tilted(350, x - 100, y - 50) : 3000 + tilted(10, x - 100, y - 50),
+    )
+    const { dem, decodeImage } = fakeDem({ [key]: folded })
+    const p = fine(401, 200)
+    const { aspect } = figures(
+      await createPointReader({ dem, decodeImage })(p.lng, p.lat, undefined, 15),
+    )
+    // The mean of 350 and 10 as numbers would be 180.
+    expect(Math.min(aspect as number, 360 - (aspect as number))).toBeLessThan(10)
+  })
+
+  it('reads a steep slope with no aspect where the sides of a ridge cancel out', async () => {
+    // Gradients of 35 degrees rising east in column 99, and 5/3 of it falling in column 100: they
+    // cancel at 99.375, the centre of the z15 pixel 399.
+    const rise = Math.tan((35 * Math.PI) / 180) * cell
+    const east = (5 / 3) * rise
+    const heights = [0, rise, 2 * rise, rise - 2 * east]
+    const ridge = image((x) => 3000 + (heights[Math.min(3, Math.max(0, x - 98))] as number))
+    const { dem, decodeImage } = fakeDem({ [key]: ridge })
+    const p = fine(399, 200)
+    const reading = figures(
+      await createPointReader({ dem, decodeImage })(p.lng, p.lat, undefined, 15),
+    )
+    const steeper = (Math.atan((5 / 3) * Math.tan((35 * Math.PI) / 180)) * 180) / Math.PI
+    expect(reading.slope).toBeCloseTo(0.625 * 35 + 0.375 * steeper, 1)
+    expect(reading.aspect).toBeNaN()
+  })
+
+  it('has no aspect where the ground between is flat', async () => {
+    const { dem, decodeImage } = fakeDem({ [key]: image(() => 2000) })
+    const p = fine(401, 200)
+    const reading = figures(
+      await createPointReader({ dem, decodeImage })(p.lng, p.lat, undefined, 15),
+    )
+    expect(reading).toMatchObject({ slope: 0, aspect: Number.NaN })
+  })
+})
+
 describe('createPointReader at tile borders', () => {
   const y = ANETO_TILE.y
   const cell = metersPerPixel(tileCentreLatitude(13, y), 13)
