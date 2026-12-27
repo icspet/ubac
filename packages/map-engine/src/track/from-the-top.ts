@@ -1,6 +1,7 @@
 /**
- * Where to stand to look down a line from its top. The camera is a little behind and above the
- * highest point, and looks at a point of the line further down.
+ * Where to stand to look down a line from its top. The camera is behind and above the highest
+ * point, far enough and high enough that the point is at the foot of the screen and the line runs
+ * up from it.
  */
 import { MAP_MAX_PITCH } from '../camera'
 import { TERRAIN_EXAGGERATION } from '../style'
@@ -9,26 +10,38 @@ import { interpolateElevations } from './summary'
 import type { TrackLines, TrackPosition } from './track-layer'
 import { groundElevation } from './uphill'
 
-/** Drawn metres of the camera over the ground of the top. */
-const HEIGHT = 60
-/** Metres the camera stands back from the top. */
-const BACK = 60
+/** Metres from the camera to the top. */
+const DISTANCE = 250
+/** The most and least degrees from straight down that the camera sees the top at. */
+const WIDEST = 55
+const NARROWEST = 15
+/** Degrees it looks down more steeply than the first metres of the line, so that they show. */
+const OVER_SLOPE = 8
+/** The metres down the line whose slope says how steeply to look. */
+const FIRST_METRES = [25, 50, 100, 150]
+/** How many degrees under the middle of the screen the top is, unless told. */
+const BELOW = 12
+/** How far down the line the camera is turned towards, and checked to be in sight. */
+const HEADING_REACH = 250
+/**
+ * A highest point this close to an end is that end: measured heights often peak a few metres in,
+ * and the start of the line must not be left off the screen.
+ */
+const AT_THE_END = 50
 /** The least the camera stands over the ground under it. */
 const OVER_GROUND = 30
-/** The least the sight line passes over a ridge. */
+/** The least a sight line passes over a ridge, up to `SIGHT` of its way. */
 const OVER_RIDGE = 10
-/** The most the camera is raised to see over a ridge. */
+/** The most the camera is raised to see over a ridge: a higher one stays in the way. */
 const MOST_RAISE = 200
-/** How much of the sight line is checked: its end is the ground looked at. */
+/** How much of each sight line is checked: its end is the ground looked at. */
 const SIGHT = 0.6
 const SIGHT_SAMPLES = 64
-/** The point looked at, as a share of the way down and in metres along it. */
-const REACH_SHARE = 0.5
-const MIN_REACH = 200
-const MAX_REACH = 1200
-/** How far, and in what steps, the ground in the middle of a lifted view is looked for. */
+/** How far the ground in the middle of the screen is looked for, and the shortest step. */
 const LOOK_FAR = 8000
 const LOOK_STEP = 10
+/** How much the camera tilts down each time its middle would meet no ground. */
+const TILT_STEP = 2
 const METRES_PER_DEGREE = 111_320
 const DEGREES = 180 / Math.PI
 
@@ -69,9 +82,13 @@ function wayDown(lines: TrackLines) {
   const on = best.line.slice(best.at)
   const back = best.line.slice(0, best.at + 1).reverse()
   const [onLength, backLength] = [lineLength([on]), lineLength([back])]
-  const length = Math.max(onLength, backLength)
-  if (!(length > 0)) return null
-  return { way: onLength >= backLength ? on : back, length, ele: best.ele }
+  if (!(Math.max(onLength, backLength) > 0)) return null
+  const forwards = onLength >= backLength
+  if (Math.min(onLength, backLength) <= AT_THE_END) {
+    const way = forwards ? best.line : [...best.line].reverse()
+    return { way, length: onLength + backLength, ele: best.ele }
+  }
+  return { way: forwards ? on : back, length: Math.max(onLength, backLength), ele: best.ele }
 }
 
 /** The point so many metres along a run of points. */
@@ -86,68 +103,102 @@ function along(way: TrackPosition[], metres: number): TrackPosition {
   return way.at(-1) as TrackPosition
 }
 
+/** Elevation of the line so many metres along the way, as drawn; the last known one past it. */
+function lineGround(way: TrackPosition[], metres: number, top: number): number {
+  const ele = groundElevation(along(way, Math.max(0, metres))[2])
+  return (ele ?? top) * TERRAIN_EXAGGERATION
+}
+
+/** Degrees from straight down at which the top is seen: steeper for a steeper way down from it. */
+function standingAngle(way: TrackPosition[], length: number, top: number): number {
+  let steepest = 0
+  for (const metres of FIRST_METRES) {
+    const d = Math.min(metres, length)
+    const fall = top * TERRAIN_EXAGGERATION - lineGround(way, d, top)
+    steepest = Math.max(steepest, fall / d)
+  }
+  const open = steepest > 0 ? Math.atan(1 / steepest) * DEGREES - OVER_SLOPE : WIDEST
+  return Math.min(WIDEST, Math.max(NARROWEST, open))
+}
+
 /**
- * Null when the line has no elevation to tell which end is up. `lift` is how many degrees the
- * camera looks above the point of the line, to leave it below the middle of the screen; it needs
- * the drawn ground.
+ * Null when the line has no elevation to tell which end is up. `below` is how many degrees under
+ * the middle of the screen the top is to be.
  */
-export function viewFromTop(lines: TrackLines, ground: DrawnGround, lift = 0): TopView | null {
+export function viewFromTop(lines: TrackLines, ground: DrawnGround, below = BELOW): TopView | null {
   const down = wayDown(interpolateElevations(lines))
   if (!down) return null
-  const top = down.way[0] as TrackPosition
-  const reach = Math.min(
-    down.length,
-    Math.max(MIN_REACH, Math.min(MAX_REACH, down.length * REACH_SHARE)),
-  )
-  const target = along(down.way, reach)
+  const { way, length, ele } = down
+  const top = way[0] as TrackPosition
+  const ahead = along(way, Math.min(length, HEADING_REACH))
 
   // Metres east and north of the top.
   const perLng = METRES_PER_DEGREE * Math.cos(top[1] / DEGREES)
-  const east = (target[0] - top[0]) * perLng
-  const north = (target[1] - top[1]) * METRES_PER_DEGREE
-  const ahead = Math.hypot(east, north)
-  // A way that ends where it starts has no heading: north, as good as any.
-  const [x, y] = ahead > 0 ? [east / ahead, north / ahead] : [0, 1]
+  const east = (ahead[0] - top[0]) * perLng
+  const north = (ahead[1] - top[1]) * METRES_PER_DEGREE
+  const span = Math.hypot(east, north)
+  // A way that comes back to where it starts has no heading: north, as good as any.
+  const [x, y] = span > 0 ? [east / span, north / span] : [0, 1]
+  const angle = standingAngle(way, length, ele) / DEGREES
+  const back = DISTANCE * Math.sin(angle)
   const from: [number, number] = [
-    top[0] - (x * BACK) / perLng,
-    top[1] - (y * BACK) / METRES_PER_DEGREE,
+    top[0] - (x * back) / perLng,
+    top[1] - (y * back) / METRES_PER_DEGREE,
   ]
-  const to: [number, number] = [target[0], target[1]]
+  const at = (far: number): [number, number] => [
+    from[0] + (x * far) / perLng,
+    from[1] + (y * far) / METRES_PER_DEGREE,
+  ]
 
-  const drawn = (ele: number) => ele * TERRAIN_EXAGGERATION
-  const topAltitude = ground(top[0], top[1]) ?? drawn(down.ele)
-  const targetAltitude = ground(to[0], to[1]) ?? drawn(groundElevation(target[2]) ?? down.ele)
-  const standing = topAltitude + HEIGHT
+  const drawn = (metres: number) => ground(top[0], top[1]) ?? metres * TERRAIN_EXAGGERATION
+  const topAltitude = drawn(ele)
+  const standing = topAltitude + DISTANCE * Math.cos(angle)
   const under = ground(from[0], from[1])
   let altitude = Math.max(standing, under === null ? standing : under + OVER_GROUND)
-  // A ridge between the camera and what it looks at: high enough for the sight line to pass over.
-  for (let i = 1; i <= SIGHT_SAMPLES; i++) {
-    const t = (i / SIGHT_SAMPLES) * SIGHT
-    const height = ground(from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t)
-    if (height === null) continue
-    const needed = OVER_RIDGE + (height - targetAltitude * t) / (1 - t)
-    altitude = Math.max(altitude, Math.min(needed, standing + MOST_RAISE))
+  // A ridge between the camera and the line: high enough for each sight line to pass over it.
+  for (const metres of [0, FIRST_METRES[2] as number, HEADING_REACH]) {
+    const point = along(way, Math.min(length, metres))
+    const end =
+      ground(point[0], point[1]) ?? (groundElevation(point[2]) ?? ele) * TERRAIN_EXAGGERATION
+    for (let i = 1; i <= SIGHT_SAMPLES; i++) {
+      const t = (i / SIGHT_SAMPLES) * SIGHT
+      const height = ground(from[0] + (point[0] - from[0]) * t, from[1] + (point[1] - from[1]) * t)
+      if (height === null) continue
+      // The sight line at `t` is `altitude * (1 - t) + end * t`.
+      const needed = (height + OVER_RIDGE - end * t) / (1 - t)
+      altitude = Math.max(altitude, Math.min(needed, standing + MOST_RAISE))
+    }
   }
 
-  const across = Math.hypot((to[0] - from[0]) * perLng, (to[1] - from[1]) * METRES_PER_DEGREE)
-  // The map tilts no further: over ground that does not fall, the camera goes higher instead.
-  altitude = Math.max(altitude, targetAltitude + across / Math.tan(MAP_MAX_PITCH / DEGREES))
-  const view: TopView = { from, fromAltitude: altitude, to, toAltitude: targetAltitude }
-  if (lift <= 0) return view
-
-  // Looking above the point: the middle of the screen is where that higher ray meets the ground.
-  // The map keeps its middle on the ground, so a point in the air would move the camera.
-  const aim = Math.min(
-    MAP_MAX_PITCH,
-    Math.atan2(across, altitude - targetAltitude) * DEGREES + lift,
-  )
-  const fall = 1 / Math.tan(aim / DEGREES)
-  for (let far = across + LOOK_STEP; far <= LOOK_FAR; far += LOOK_STEP) {
-    const lng = from[0] + (x * far) / perLng
-    const lat = from[1] + (y * far) / METRES_PER_DEGREE
-    const height = ground(lng, lat)
-    const ray = altitude - far * fall
-    if (height !== null && height >= ray) return { ...view, to: [lng, lat], toAltitude: ray }
+  // The top stays `below` the middle from wherever the camera ended up. The middle of the screen
+  // is where that ray meets the ground: the map keeps its middle there.
+  const toTop = Math.atan2(back, altitude - topAltitude) * DEGREES
+  const meets = (far: number, pitch: number) => {
+    const [lng, lat] = at(far)
+    const height = ground(lng, lat) ?? lineGround(way, far - back, ele)
+    return height >= altitude - far / Math.tan(pitch / DEGREES)
   }
-  return view
+  for (let pitch = Math.min(MAP_MAX_PITCH, toTop + below); pitch > TILT_STEP; pitch -= TILT_STEP) {
+    let before = 0
+    for (let far = LOOK_STEP; far <= LOOK_FAR; far += Math.max(LOOK_STEP, far / 100)) {
+      if (!meets(far, pitch)) {
+        before = far
+        continue
+      }
+      let after = far
+      for (let i = 0; i < 8; i++) {
+        const half = (before + after) / 2
+        if (meets(half, pitch)) after = half
+        else before = half
+      }
+      return {
+        from,
+        fromAltitude: altitude,
+        to: at(after),
+        toAltitude: altitude - after / Math.tan(pitch / DEGREES),
+      }
+    }
+  }
+  // Nothing ahead is met: looking at the top itself.
+  return { from, fromAltitude: altitude, to: [top[0], top[1]], toAltitude: topAltitude }
 }

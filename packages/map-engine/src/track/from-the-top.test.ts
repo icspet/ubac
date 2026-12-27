@@ -16,43 +16,67 @@ const line = (...elevations: (number | undefined)[]): TrackPosition[] =>
   )
 
 const none: DrawnGround = () => null
-const view = (lines: TrackLines, ground = none, lift = 0): TopView => {
-  const found = viewFromTop(lines, ground, lift)
+const view = (lines: TrackLines, ground = none, below?: number): TopView => {
+  const found = viewFromTop(lines, ground, below)
   if (!found) throw new Error('no view')
   return found
 }
 /** Metres north of the start of `line`. */
 const at = (point: [number, number]) => (point[1] - LAT) * 111_320
+const DEGREES = 180 / Math.PI
 const pitchOf = ({ from, to, fromAltitude, toAltitude }: TopView) =>
-  (Math.atan2(metresBetween(from, to), fromAltitude - toAltitude) * 180) / Math.PI
+  Math.atan2(metresBetween(from, to), fromAltitude - toAltitude) * DEGREES
+/** Degrees under the middle of the screen of a place `metres` north, at `altitude` as drawn. */
+const under = (top: TopView, metres: number, altitude: number) =>
+  pitchOf(top) - Math.atan2(metres - at(top.from), top.fromAltitude - altitude) * DEGREES
 
-/** 1 km down from 3000 m at 30°. */
-const descent = line(...Array.from({ length: 11 }, (_, i) => 3000 - i * 57.7))
+/** 1 km down from 3000 m, falling `drop` metres every 100 m. */
+const slope = (drop: number) => line(...Array.from({ length: 11 }, (_, i) => 3000 - i * drop))
+const descent = slope(57.7)
+const DRAWN_TOP = 3000 * TERRAIN_EXAGGERATION
 
 describe('viewFromTop', () => {
-  it('stands behind and above the start of a descent, looking down it', () => {
+  it.each([10, 57.7, 100, 170])('puts the top under the middle, the line over it (%s)', (drop) => {
+    const top = view([slope(drop)], none, 12)
+    expect(under(top, 0, DRAWN_TOP)).toBeCloseTo(12, 0)
+    // The first metres down are higher up the screen than the top: they are not hidden.
+    for (const metres of [25, 100, 250]) {
+      const altitude = (3000 - (metres / 100) * drop) * TERRAIN_EXAGGERATION
+      expect(under(top, metres, altitude)).toBeLessThan(under(top, 0, DRAWN_TOP))
+    }
+    expect(at(top.from)).toBeLessThan(0)
+    expect(pitchOf(top)).toBeLessThanOrEqual(MAP_MAX_PITCH)
+  })
+
+  it('tilts more over gentle ground than over steep', () => {
+    expect(pitchOf(view([slope(10)]))).toBeGreaterThan(pitchOf(view([slope(100)])) + 15)
+  })
+
+  it('looks at the ground of the line in the middle of the screen', () => {
     const top = view([descent])
-    expect(at(top.from)).toBeCloseTo(-60, 0)
-    expect(top.fromAltitude).toBeCloseTo(3000 * TERRAIN_EXAGGERATION + 60, 5)
-    expect(at(top.to)).toBeCloseTo(500, 0)
-    expect(top.toAltitude).toBeCloseTo((3000 - 5 * 57.7) * TERRAIN_EXAGGERATION, 0)
-    expect(pitchOf(top)).toBeGreaterThan(45)
-    expect(pitchOf(top)).toBeLessThan(MAP_MAX_PITCH)
+    const metres = Math.min(1000, Math.max(0, at(top.to)))
+    expect(top.toAltitude).toBeCloseTo((3000 - metres * 0.577) * TERRAIN_EXAGGERATION, -1)
   })
 
   it('stands at the other end of a line recorded going up', () => {
-    const top = view([[...descent].reverse()])
-    expect(at(top.from)).toBeCloseTo(-60, 0)
-    expect(at(top.to)).toBeCloseTo(500, 0)
+    expect(view([[...descent].reverse()])).toEqual(view([descent]))
   })
 
   it('stands at the top in the middle and looks down the longer way', () => {
-    const top = view([line(2000, 2100, 2200, 2100, 2000, 1900, 1800, 1700, 1600, 1500)])
-    expect(at(top.from)).toBeCloseTo(140, 0)
-    expect(at(top.to)).toBeCloseTo(550, 0)
+    const up = view([line(2000, 2100, 2200, 2100, 2000, 1900, 1800, 1700, 1600, 1500)])
+    expect(at(up.from)).toBeLessThan(200)
+    expect(at(up.to)).toBeGreaterThan(200)
     const reversed = view([line(1500, 1600, 1700, 1800, 1900, 2000, 2100, 2200, 2100, 2000)])
-    expect(at(reversed.from)).toBeCloseTo(760, 0)
-    expect(at(reversed.to)).toBeCloseTo(350, 0)
+    expect(at(reversed.from)).toBeGreaterThan(700)
+    expect(at(reversed.to)).toBeLessThan(700)
+  })
+
+  it('keeps the start on the screen when the highest point is a few metres in', () => {
+    // Up 2 m in the first 30, then down.
+    const start: TrackPosition = [LNG, north(-30), 2998]
+    const top = view([[start, ...descent]])
+    expect(at(top.from)).toBeLessThan(-30)
+    expect(under(top, -30, DRAWN_TOP)).toBeCloseTo(12, 0)
   })
 
   it('uses the segment with the highest point', () => {
@@ -68,71 +92,51 @@ describe('viewFromTop', () => {
   })
 
   it('gives nothing for a line of one place', () => {
-    expect(
-      viewFromTop(
-        [
-          [
-            [LNG, LAT, 2000],
-            [LNG, LAT, 2000],
-          ],
-        ],
-        none,
-      ),
-    ).toBeNull()
+    const place: TrackPosition = [LNG, LAT, 2000]
+    expect(viewFromTop([[place, place]], none)).toBeNull()
   })
 
   it('takes the heights of the drawn terrain over those of the line', () => {
-    const top = view([descent], () => 5000)
-    expect(top.fromAltitude).toBeGreaterThanOrEqual(5060)
+    expect(view([descent], () => 5000).fromAltitude).toBeGreaterThanOrEqual(5030)
   })
+
+  /** The fall of the descent as drawn, with what `extra` adds to it. */
+  const terrain =
+    (extra: (metres: number) => number): DrawnGround =>
+    (_, lat) => {
+      const metres = at([LNG, lat])
+      return (3000 - Math.max(0, metres) * 0.577) * TERRAIN_EXAGGERATION + extra(metres)
+    }
 
   it('stands over ground that rises behind the top', () => {
-    // A summit behind, 300 drawn metres over the start of the line.
-    const behind: DrawnGround = (_, lat) =>
-      (3000 - Math.max(0, at([LNG, lat])) * 0.577) * TERRAIN_EXAGGERATION +
-      (lat < LAT - 10 / 111_320 ? 300 : 0)
-    const top = view([descent], behind)
-    expect(top.fromAltitude).toBeGreaterThanOrEqual(3000 * TERRAIN_EXAGGERATION + 300 + 30)
+    const top = view(
+      [descent],
+      terrain((metres) => (metres < -10 ? 300 : 0)),
+    )
+    expect(top.fromAltitude).toBeGreaterThanOrEqual(DRAWN_TOP + 300 + 30)
   })
 
-  it('rises to see over a ridge between the camera and the line', () => {
-    const ridge: DrawnGround = (_, lat) => {
-      const metres = at([LNG, lat])
-      const fall = (3000 - Math.max(0, metres) * 0.577) * TERRAIN_EXAGGERATION
-      // As steep as a rock step, not a wall: the terrain is read every few metres.
-      return fall + Math.max(0, 100 - Math.abs(metres - 150))
-    }
+  it('passes 10 m over a ridge between the camera and the line', () => {
+    const ridge = terrain((metres) => Math.max(0, 100 - 2 * Math.abs(metres + 50)))
     const top = view([descent], ridge)
-    // The straight line from the camera to what it looks at passes over the ridge.
-    for (let t = 0; t <= 0.6; t += 0.01) {
-      const lat = top.from[1] + (top.to[1] - top.from[1]) * t
-      const sight = top.fromAltitude + (top.toAltitude - top.fromAltitude) * t
-      expect(sight).toBeGreaterThan(ridge(LNG, lat) as number)
+    expect(top.fromAltitude).toBeGreaterThan(
+      view(
+        [descent],
+        terrain(() => 0),
+      ).fromAltitude,
+    )
+    // To the top itself, at every place checked.
+    for (let i = 1; i <= 64; i++) {
+      const t = (i / 64) * 0.6
+      const sight = top.fromAltitude + (DRAWN_TOP - top.fromAltitude) * t
+      const lat = top.from[1] + (LAT - top.from[1]) * t
+      expect(sight).toBeGreaterThanOrEqual((ridge(LNG, lat) as number) + 10 - 1e-6)
     }
   })
 
-  it('goes higher instead of tilting past the limit of the map over level ground', () => {
-    const top = view([line(2000, 2000, 2000, 2000, 2000, 2000, 2000, 2000, 2000, 2000, 2000)])
-    expect(pitchOf(top)).toBeCloseTo(MAP_MAX_PITCH, 1)
-    expect(top.fromAltitude).toBeGreaterThan(2000 * TERRAIN_EXAGGERATION + 60)
-  })
-
-  it('looks above the point by the lift, from the same place, at ground further on', () => {
-    // 30 degrees down for 500 m, then level.
-    const ground: DrawnGround = (_, lat) =>
-      (3000 - Math.min(500, Math.max(0, at([LNG, lat]))) * 0.577) * TERRAIN_EXAGGERATION
-    const level = view([descent], ground)
-    const lifted = view([descent], ground, 8)
-    expect(lifted.from).toEqual(level.from)
-    expect(lifted.fromAltitude).toBe(level.fromAltitude)
-    expect(pitchOf(lifted)).toBeCloseTo(pitchOf(level) + 8, 0)
-    expect(at(lifted.to)).toBeGreaterThan(at(level.to))
-    expect(lifted.toAltitude).toBeCloseTo(ground(...lifted.to) as number, -1)
-    expect(pitchOf(view([descent], ground, 80))).toBeLessThanOrEqual(MAP_MAX_PITCH)
-  })
-
-  it('does not lift where the higher ray meets no known ground', () => {
-    expect(view([descent], none, 8)).toEqual(view([descent]))
+  it('does not tilt past the limit of the map', () => {
+    const flat = line(2000, 2000, 2000, 2000, 2000, 2000, 2000, 2000, 2000, 2000, 2000)
+    expect(pitchOf(view([flat], none, 60))).toBeLessThanOrEqual(MAP_MAX_PITCH + 1e-6)
   })
 })
 
