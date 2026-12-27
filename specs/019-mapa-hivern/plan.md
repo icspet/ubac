@@ -95,7 +95,9 @@ Mesurat el 2026-12-27 amb relleu real en blocs de 4 x 4 tessel·les z13 a l'Anet
 | 10 | 88 %, 59 % | 0 %, 0 % | 5,3, 3,2 |
 | 9 | 98 %, 79 % | 0 %, 0 % | 7,8, 4,1 |
 
-Per sota de z13 la roca surt de la classe de 45° dels arxius de pendent, que guarda la més alta de cada píxel, amb una cobertura fixa de 0,6 i sense soroll ni rugositat: amb ells, a z11 i z12 encara se'n perdia del 19 al 34 %. El preu és que la roca ocupa més que de prop, i el salt es nota entre z12 i z13.
+Per sota de z13 la classe de 45° dels arxius de pendent, que guarda la més alta de cada píxel, diu on hi ha roca, i el relleu del zoom diu com es veu. On el relleu també en diu, surt com de prop. A la resta de píxels marcats cobreix de 0,46 a 0,7 segons el pendent i les costelles del relleu gruixut, i va menys il·luminada. El soroll i la rugositat no la poden fer baixar d'aquest mínim.
+
+La roca ocupa més que de prop. Sobre el mateix terreny, a z12 la cobertura mitjana és 1,7 (Aneto) i 1,4 (Chamonix) vegades la de z13, i la imatge és 6 i 8 punts més fosca (de 255). Mentre cada píxel de la classe hagi de sortir com a roca, aquest salt no es pot treure.
 
 ## Boscos
 

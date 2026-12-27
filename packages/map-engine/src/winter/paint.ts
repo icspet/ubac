@@ -17,12 +17,25 @@ const SUN_ALTITUDE = 38
 const ROCK_FROM = 47
 const ROCK_RAMP = 9
 const ROCK_COVER = 0.9
+/** Rock is lit as this much more than the snow round it. */
+const ROCK_GLOW = 0.45
+
 /**
- * The cover of rock marked from the slope classes, far out. Lighter than rock at its fullest, as
- * each marked pixel stands for more ground than is steep. Neither grain nor roughness thins it:
- * on coarse ground they would take away rock that is there.
+ * Far out, a pixel marked from the slope classes is rock even where the coarse relief is smooth:
+ * it covers at least the first of these, and up to the second as that relief gets steeper between
+ * the two slopes. Such rock is lit less than rock that the relief shows, or it reads as haze.
  */
-const ROCK_FAR_COVER = 0.6
+const FAR_COVER = [0.46, 0.7] as const
+const FAR_SLOPE = [42, 60] as const
+const FAR_GLOW = 0.25
+/**
+ * How much the roughness of the coarse ground moves that cover, and the height over the pixels
+ * beside, as a part of their size, that is as rough as it gets. Far out the ribs are wider than
+ * `ROUGH_RADIUS`.
+ */
+const FAR_ROUGH = 0.3
+const FAR_ROUGH_HEIGHT = 0.15
+
 /** Degrees that the grain and the roughness of the ground move the edge of the rock by. */
 const ROCK_GRAIN = 3.5
 const ROCK_ROUGH = 8
@@ -192,20 +205,31 @@ export function paintWinter(
       // Fades out where the radius is under a pixel.
       const rough = roughAt > 0 ? clamp(over(at, roughAt) / ROUGH_HEIGHT, -1, 1) : 0
       const degrees = slope[i] as number
+      const marked = steep?.(x, y)
       let bare = 0
-      if (steep) {
-        bare = steep(x, y) ? ROCK_FAR_COVER : 0
-      } else if (degrees > ROCK_FROM - 2 * ROCK_GRAIN - ROCK_ROUGH) {
+      // With the classes, they say where the rock is, and the relief only how it looks.
+      if (marked !== false && degrees > ROCK_FROM - 2 * ROCK_GRAIN - ROCK_ROUGH) {
         const speckle = grain((column * size + x + 0.5) * pixel, south, pixel)
         const past = degrees + ROCK_GRAIN * speckle + ROCK_ROUGH * rough - ROCK_FROM
         bare = clamp(past / ROCK_RAMP, 0, 1) * ROCK_COVER
+      }
+      let glow = ROCK_GLOW
+      if (marked) {
+        // From rock that only the classes know of to rock that the relief shows, with no step.
+        const shown = bare / ROCK_COVER
+        const [least, most] = FAR_COVER
+        const tilt = clamp((degrees - FAR_SLOPE[0]) / (FAR_SLOPE[1] - FAR_SLOPE[0]), 0, 1)
+        const ribs = clamp(over(at, 1) / (cell * FAR_ROUGH_HEIGHT), -1, 1)
+        const cover = clamp(least + (most - least) * tilt + FAR_ROUGH * ribs, least, most)
+        bare = Math.max(bare, cover)
+        glow = FAR_GLOW + (ROCK_GLOW - FAR_GLOW) * shown
       }
 
       const towards = clamp((lit - 0.3) / 0.75, 0, 1)
       for (let c = 0; c < 3; c++) {
         const from = shade[c as 0]
         const white = from + (snow[c as 0] - from) * towards
-        const stone = rock[c as 0] * (0.45 + lit)
+        const stone = rock[c as 0] * (glow + lit)
         out[4 * i + c] = white + (stone - white) * bare
       }
       out[4 * i + 3] = 255

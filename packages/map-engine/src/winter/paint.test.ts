@@ -94,6 +94,27 @@ describe('the drawn winter map', () => {
     expect(Math.min(...pixels(unmarked).map(([r, , b]) => b - r))).toBeGreaterThan(45)
   })
 
+  it('shows rock on every marked pixel, however smooth the relief', () => {
+    const everywhere = () => true
+    for (const degrees of [0, 20, 35, 50, 62]) {
+      const marked = paint(plane(degrees, 315), tile, 0, everywhere)
+      const snow = paint(plane(degrees, 315), tile, 0, () => false)
+      const dimmer = pixels(snow).map(
+        (p, i) => light(p) - light(pixel(marked, i % SIZE, Math.floor(i / SIZE))),
+      )
+      expect(Math.min(...dimmer), `${degrees} degrees`).toBeGreaterThan(20)
+    }
+  })
+
+  it('draws marked rock as close up where the relief says rock too', () => {
+    const steep = paint(plane(62, 315), tile, 0, () => true)
+    const near = paint(plane(62, 315))
+    expect(meanLight(steep)).toBeCloseTo(meanLight(near), 0)
+    // And lighter where it does not.
+    const gentle = paint(plane(20, 315), tile, 0, () => true)
+    expect(meanLight(gentle)).toBeGreaterThan(meanLight(steep) + 10)
+  })
+
   it('leaves ground with no elevation clear, never white, and what touches it', () => {
     // Terrarium black, what an image has where there is no data.
     const holed: Surface = (x, y) => (x >= 40 && x < 50 && y >= 40 && y < 50 ? -32768 : 1500)
