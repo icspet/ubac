@@ -103,7 +103,7 @@ async function expectTopInSight(page: Page) {
 /** `ahead`: how many metres down the line the highest point may be. */
 async function expectAtTheTop(page: Page, ahead = 0) {
   await expect(topButton(page)).toHaveAttribute('aria-pressed', 'true')
-  // The camera may be put right once, when the fine terrain has arrived.
+  // The camera is put right as finer terrain arrives.
   await expect(async () => {
     await still(page)
     const { at, altitude, overGround, overTop, pitch, bearing } = await camera(page)
@@ -170,9 +170,7 @@ async function archive(zooms: number[], reach: number, heightAt: (lat: number) =
   for (const z of zooms) {
     const n = 2 ** z
     const x = Math.floor(((TOP[0] + 180) / 360) * n)
-    const y = Math.floor(
-      ((1 - Math.asinh(Math.tan((TOP[1] * Math.PI) / 180)) / Math.PI) / 2) * n,
-    )
+    const y = Math.floor(((1 - Math.asinh(Math.tan((TOP[1] * Math.PI) / 180)) / Math.PI) / 2) * n)
     for (let row = Math.max(0, y - reach); row <= Math.min(n - 1, y + reach); row++) {
       const data = await tile(z, row, heightAt)
       for (let at = Math.max(0, x - reach); at <= Math.min(n - 1, x + reach); at++) {
@@ -199,9 +197,9 @@ async function mockTerrainInSteps(page: Page, meanwhile: 'held' | 'fails') {
     release = resolve
   })
   // On the context: the workers ask too.
-  await page.context().route('**/download.mapterhorn.com/planet.pmtiles', (route) =>
-    serveRanges(route, coarse),
-  )
+  await page
+    .context()
+    .route('**/download.mapterhorn.com/planet.pmtiles', (route) => serveRanges(route, coarse))
   await page.context().route(FINE_TERRAIN, async (route) => {
     if (!there && meanwhile === 'fails') {
       return route.fulfill({ status: 503, headers: { 'access-control-allow-origin': '*' } })

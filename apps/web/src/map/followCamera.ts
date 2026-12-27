@@ -1,4 +1,4 @@
-import { type CameraState, sameCamera } from '@ubac/map-engine'
+import { type CameraState, sameCamera, samePlace } from '@ubac/map-engine'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { cameraOf } from './cameraOf'
 
@@ -16,6 +16,8 @@ export function followCamera(
   let rest: CameraState | null = null
   /** Where the flight on its way is heading. */
   let flying: CameraState | null = null
+  /** When its time is up. */
+  let due = 0
   let frame = 0
   const leave = () => {
     flying = null
@@ -33,10 +35,13 @@ export function followCamera(
       if (map.isMoving()) return
       if (flying) {
         if (!(mark in event)) return
-        // A press on the map stops a flight half way.
-        if (!sameCamera(flying, cameraOf(map))) return leave()
+        // A press on the map stops a flight half way. One that ran its time got there, even where
+        // the terrain changed its zoom and tilt to keep the camera out of it.
+        const now = cameraOf(map)
+        const ran = performance.now() >= due
+        if (!(ran ? samePlace : sameCamera)(flying, now)) return leave()
         flying = null
-        rest = cameraOf(map)
+        rest = now
         arrived?.()
       } else if (!rest || !sameCamera(rest, cameraOf(map))) leave()
     })
@@ -49,8 +54,9 @@ export function followCamera(
       rest = at
     },
     /** A flight there starts now: call before it, with any earlier move stopped. */
-    expect(destination: CameraState) {
+    expect(destination: CameraState, duration: number) {
       flying = destination
+      due = performance.now() + duration
       rest = null
     },
     stop() {
