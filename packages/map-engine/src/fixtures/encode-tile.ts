@@ -61,11 +61,21 @@ export const square = (x0: number, y0: number, x1: number, y1: number): [number,
 ]
 
 /** One layer of lines, as the basemap's `roads`: each feature has its parts and its text tags. */
-export function encodeLines(
-  name: string,
-  features: { tags: Record<string, string>; parts: [number, number][][] }[],
-  extent = 4096,
-) {
+export function encodeLines(name: string, features: Shape[], extent = 4096) {
+  return encodeLayer(name, features, 'line', extent)
+}
+
+/** One layer of polygons: each part of a feature is a ring, without its closing point. */
+export function encodePolygons(name: string, features: Shape[], extent = 4096) {
+  return encodeLayer(name, features, 'polygon', extent)
+}
+
+interface Shape {
+  tags: Record<string, string>
+  parts: [number, number][][]
+}
+
+function encodeLayer(name: string, features: Shape[], type: 'line' | 'polygon', extent: number) {
   const layer: number[] = [...bytesOf(1, text(name))]
   const keys = [...new Set(features.flatMap((f) => Object.keys(f.tags)))]
   const values = [...new Set(features.flatMap((f) => Object.values(f.tags)))]
@@ -81,13 +91,14 @@ export function encodeLines(
         cx = x
         cy = y
       })
+      if (type === 'polygon') geometry.push(...varint((1 << 3) | 7))
     }
     const tags = Object.entries(f.tags).flatMap(([k, v]) => [
       ...varint(keys.indexOf(k)),
       ...varint(values.indexOf(v)),
     ])
     layer.push(
-      ...bytesOf(2, [...bytesOf(2, tags), ...field(3, 0, varint(2)), ...bytesOf(4, geometry)]),
+      ...bytesOf(2, [...bytesOf(2, tags), ...field(3, 0, varint(type === 'line' ? 2 : 3)), ...bytesOf(4, geometry)]),
     )
   }
   for (const k of keys) layer.push(...bytesOf(3, text(k)))
