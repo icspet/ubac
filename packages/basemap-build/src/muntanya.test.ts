@@ -55,6 +55,13 @@ describe('schemaText', () => {
     expect(schema).toContain('downhill')
     expect(schema).toContain('nordic')
   })
+
+  // Without them no piste is ever coloured, and nothing else would fail (#144).
+  it('writes the grade and the grooming of a piste', () => {
+    for (const key of ['piste:difficulty', 'piste:grooming']) {
+      expect(schema).toMatch(new RegExp(`- key: ${key}\\s+tag_value: ${key}`))
+    }
+  })
 })
 
 describe('planetilerArgs', () => {

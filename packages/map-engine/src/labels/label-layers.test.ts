@@ -3,6 +3,7 @@ import type { LayerSpecification } from 'maplibre-gl'
 import { describe, expect, it } from 'vitest'
 import { fontsUsed, LABEL_FONTS, NAME_FONT_ITALIC } from './fonts'
 import { isMissingLabelArchive, labelLayers, PEAK_LAYERS, PLACE_LAYERS } from './label-layers'
+import { pisteGradeLayerIds } from './piste-grades'
 import {
   BASEMAP_ATTRIBUTION,
   BASEMAP_SOURCE,
@@ -39,6 +40,9 @@ function colours() {
   return found
 }
 
+/** The graded pistes, the one approved exception: grade colours, and a wider casing (FR-022). */
+const GRADE_LAYERS = new Set(pisteGradeLayerIds())
+
 /** The red, green and blue of a `#rrggbb` or `rgba(r, g, b, a)` colour. */
 function rgb(value: string): string {
   const hex = /^#([0-9a-f]{6})$/i.exec(value)
@@ -67,7 +71,7 @@ describe('label layers: colours (SC-012)', () => {
   const warm = new Set(Object.values(risc).map((c) => c.slice(1).toLowerCase()))
 
   it('paint every colour with a brand token and never with a risc token', () => {
-    const all = colours()
+    const all = colours().filter(([layer]) => !GRADE_LAYERS.has(layer))
     expect(all.length).toBeGreaterThan(5)
     for (const [layer, key, value] of all) {
       expect(typeof value, `${layer} ${key}`).toBe('string')
@@ -143,7 +147,7 @@ describe('label layers: structure', () => {
   it('draws lines thin and tracks dashed (FR-007)', () => {
     const tracks = byId('basemap-tracks')
     expect(get(tracks, 'paint', 'line-dasharray')).toBeDefined()
-    for (const layer of layers.filter((l) => l.type === 'line')) {
+    for (const layer of layers.filter((l) => l.type === 'line' && !GRADE_LAYERS.has(l.id))) {
       // ['interpolate', ['linear'], ['zoom'], zoom, width, zoom, width, ...]: the widths are the
       // values after each zoom stop.
       const stops = (get(layer, 'paint', 'line-width') as unknown[]).slice(3)

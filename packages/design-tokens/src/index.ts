@@ -39,6 +39,18 @@ export const risc = {
 } as const
 
 /**
+ * The grade a resort gives its ski pistes, painted only where no slope or danger colour is on the
+ * map. `vora` outlines the black one on the dark map.
+ */
+export const pista = {
+  verd: '#2FB36A',
+  blau: '#2F6FE4',
+  vermell: '#E0315E',
+  negre: '#0E0F12',
+  vora: '#E8E8E5',
+} as const
+
+/**
  * Elevation bands, lowest first, lighter as the ground rises: data blue up to 2500 m, neutral
  * above, so that line reads at a glance. Cool and neutral colours only.
  */
