@@ -365,6 +365,8 @@ test.describe('sun view', () => {
       await mockSunDem(page, { hole: true })
       await open(page)
       await expect(legend(page).getByRole('button', { name: 'Try again' })).toBeVisible()
+      // The tallest it gets: ground missing and ice in view.
+      await expect(legend(page).getByText(/^Glacier:/)).toBeVisible()
       await legend(page).evaluate((box) => Promise.all(box.getAnimations().map((a) => a.finished)))
       await page.screenshot({ path: test.info().outputPath(`sun-${width}x${height}.png`) })
       const controls = [

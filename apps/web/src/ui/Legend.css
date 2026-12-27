@@ -103,6 +103,19 @@
   margin-top: 2px;
 }
 
+/* On a phone held sideways what may not fit scrolls, inside the legend's padding. */
+@media (--low) {
+  .legend__scroll {
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  /* The box cuts what is drawn outside it. */
+  .legend__scroll .legend__retry:focus-visible {
+    outline-offset: calc(-1 * var(--ubac-focus-offset));
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .legend {
     animation: none;

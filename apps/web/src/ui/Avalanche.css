@@ -234,11 +234,6 @@
     flex-direction: column;
   }
 
-  .legend__scroll {
-    min-height: 0;
-    overflow-y: auto;
-  }
-
   .legend--avalanche .day-pick .segmented__item span {
     padding: 0 6px;
   }
