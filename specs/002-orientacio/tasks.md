@@ -84,3 +84,7 @@ Format: `[ID] [P?] [Story] Description`. `[P]` = can run in parallel with the ot
 ## Piste colour by grade (#144)
 
 - [x] T035 Colour resort pistes by their own grade in Relief, grey wherever slope or danger colours can be on the map (FR-007, FR-022): `piste:difficulty` in `ubac-muntanya.yml`, `pista` tokens, `packages/map-engine/src/labels/piste-grades.ts`. The mountain archives must be rebuilt for the colours to show.
+
+## Glacier surfaces (#146)
+
+- [x] T036 Glacier surfaces with a crevasse warning from z11 (FR-023, FR-024): `glacier_area` polygons in `ubac-muntanya.yml`, `glacera` token, `packages/map-engine/src/glacier/`, one line in each legend and in the point card. The mountain archives must be rebuilt for the ice to show.

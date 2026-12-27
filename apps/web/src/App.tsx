@@ -17,6 +17,7 @@ import { Compass } from './ui/Compass'
 import { DRAW_ID, DrawButton } from './ui/DrawButton'
 import { ElevationLegend } from './ui/ElevationLegend'
 import { filterHook } from './ui/filterHook'
+import { GlacierLegend } from './ui/GlacierNote'
 import { MapScale } from './ui/MapScale'
 import { MapTools } from './ui/MapTools'
 import { MapViewPicker } from './ui/MapViewPicker'
@@ -47,15 +48,15 @@ type Legend = ComponentType<{
   pisteGrades: boolean
 }>
 
-/** What each map view shows in the legend's place. The filter's panel says its own. */
-const legends: Record<MapViewId, Legend | null> = {
+/** What each map view shows in the legend's place. The filter's panel says what it marks. */
+const legends: Record<MapViewId, Legend> = {
   relief: ReliefLegend,
   slope: SlopeLegend,
   elevation: ElevationLegend,
   avalanche: AvalancheView,
   aerial: AerialView,
   sun: SunView,
-  filter: null,
+  filter: GlacierLegend,
 }
 
 export function App() {
@@ -214,7 +215,7 @@ export function App() {
           line={line !== null}
         />
       )}
-      {Legend && <Legend map={map} drawing={drawing} onLight={onLight} pisteGrades={pisteGrades} />}
+      <Legend map={map} drawing={drawing} onLight={onLight} pisteGrades={pisteGrades} />
       {line?.kind === 'file' && (
         <line.code.TrackPanel
           key={line.key}

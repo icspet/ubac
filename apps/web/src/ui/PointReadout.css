@@ -90,6 +90,17 @@
   font: var(--ubac-type-text);
 }
 
+/* It wraps to the width of the figures, and never widens the card. */
+.readout__glacier {
+  width: 0;
+  min-width: 100%;
+  margin: var(--readout-gap) 0 0;
+  padding-right: 8px;
+  color: var(--ubac-neu);
+  font: var(--ubac-type-note);
+  text-wrap: pretty;
+}
+
 .readout__more {
   display: flex;
   flex-direction: column;

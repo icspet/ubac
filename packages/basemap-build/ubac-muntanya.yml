@@ -8,7 +8,7 @@
 # Not here, on purpose: roads and forest tracks (the Protomaps extract has them), piste:type=skitour
 # (decision 3), and every colour or style (the client styles the layers).
 schema_name: Ubac muntanya
-schema_description: Mountain names, lifts and pistes from OpenStreetMap for the Ubac map
+schema_description: Mountain names, glaciers, lifts and pistes from OpenStreetMap for the Ubac map
 attribution: <a href="https://www.openstreetmap.org/copyright" target="_blank">&copy; OpenStreetMap contributors</a>
 version: 1.0.0
 is_overlay: true
@@ -94,7 +94,16 @@ layers:
         tolerance: 0.5
         buffer: 4
 
-  # A glacier is a named point on the surface of its polygon, not an outline.
+  # The surface of every glacier, named or not, for the crevasse warning (spec 002, FR-023). No
+  # date comes with it: OSM outlines rarely have one.
+  - id: glacier_area
+    features:
+      - geometry: polygon
+        include_when:
+          natural: glacier
+        min_zoom: 11
+
+  # A glacier's name is a point on the surface of its polygon.
   - id: glacier
     features:
       - geometry: polygon_point_on_surface

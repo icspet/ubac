@@ -18,3 +18,7 @@ export const FLAT_WARNING = 'Flat ground can lie below slopes that avalanche.'
 export const LAKES_NOTE = 'Lakes show as flat ground, frozen or not.'
 /** Said of a line drawn by hand, on screen and in the file it is exported to (constitution I). */
 export const SKETCH_NOTE = 'A sketch, not checked on the ground.'
+/** Said of any glacier (spec 002, FR-023; constitution I): there is no data on where crevasses are. */
+export const GLACIER_NOTE = 'Glacier: crevasses possible anywhere.'
+/** Said with it: ice moves, and the outline comes with no date. */
+export const OUTLINE_NOTE = 'Outline from OpenStreetMap, may be out of date.'

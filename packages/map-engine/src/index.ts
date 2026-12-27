@@ -35,6 +35,14 @@ export {
 export { setCredit, setViewCredit } from './credit'
 export * from './forecast'
 export * from './geocode'
+export { glacierReader } from './glacier/at-point'
+export {
+  addGlacierImage,
+  glacierHatched,
+  glacierLayerIds,
+  isArchiveWithoutGlaciers,
+  setGlaciers,
+} from './glacier/layer'
 export { isMissingLabelArchive, PEAK_LAYERS } from './labels/label-layers'
 export { addPeakIcon } from './labels/peak-icon'
 export { pisteGradeLayerIds, pisteGradesShown, setPisteGrades } from './labels/piste-grades'

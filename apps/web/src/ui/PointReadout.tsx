@@ -20,6 +20,7 @@ import { useEffect, useRef, useState } from 'react'
 import { showOverSheet } from '../map/inset'
 import { DOCKED, DOCKED_UPRIGHT } from '../media'
 import { CopyButton } from './CopyButton'
+import { GLACIER_NOTE, OUTLINE_NOTE } from './filterNote'
 import { Icon } from './Icon'
 import { PointDanger } from './PointDanger'
 import { PointForecast } from './PointForecast'
@@ -29,6 +30,7 @@ import { SlopeSwatch } from './SlopeSwatch'
 import type { LightAt } from './SunView'
 import { useEscape } from './useEscape'
 import { useMoreBelow } from './useMoreBelow'
+import { useOnGlacier } from './useOnGlacier'
 
 interface Props {
   map: MapLibreMap | null
@@ -259,6 +261,8 @@ export function PointReadout({ map, pinned, onPin, lightAt }: Props) {
     }
   }, [shown])
 
+  const onGlacier = useOnGlacier(marked)
+
   // One region that is always in the page, so a screen reader hears its text change.
   const reading = shown?.answer === 'failed' ? undefined : shown?.answer
   const facing =
@@ -266,7 +270,10 @@ export function PointReadout({ map, pinned, onPin, lightAt }: Props) {
   const light =
     shown && lightAt ? LIGHT[lightAt(shown.target.lng, shown.target.lat) ?? 'unknown'] : ''
   const announcement = shown?.target.pinned
-    ? readoutAnnouncement(shown.answer) + facing + (light && ` ${light}.`)
+    ? readoutAnnouncement(shown.answer) +
+      facing +
+      (light && ` ${light}.`) +
+      (onGlacier ? ` ${GLACIER_NOTE} ${OUTLINE_NOTE}` : '')
     : ''
   const live = (
     <div className="visually-hidden" role="status" data-readout-status>
@@ -337,6 +344,12 @@ export function PointReadout({ map, pinned, onPin, lightAt }: Props) {
               )}
             </div>
             {reading && steep === null && <p className="readout__empty">{TERRAIN_PARTLY_FAILED}</p>}
+            {/* Out of the part that scrolls, so that it is read on a docked card too. */}
+            {at.pinned && onGlacier && (
+              <p className="readout__glacier">
+                {GLACIER_NOTE} {OUTLINE_NOTE}
+              </p>
+            )}
             {at.pinned && (
               <div className="readout__body" ref={body.ref}>
                 <div className="readout__more">

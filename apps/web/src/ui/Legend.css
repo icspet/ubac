@@ -71,6 +71,30 @@
   text-wrap: pretty;
 }
 
+/* The crevasse warning, first in its legend, with the hatch it names where the view draws it. */
+.glacier-note {
+  display: flex;
+  gap: 10px;
+}
+
+/* Alone in its box, as in the Filter view, it takes no room under it. */
+.glacier-note:not(:last-child) {
+  margin-bottom: 8px;
+}
+
+.glacier-note__swatch {
+  flex: none;
+  width: 24px;
+  height: 12px;
+  margin-top: 3px;
+  border-radius: var(--ubac-radius-full);
+  /* The dashes of the map's hatch, on their faint tint. */
+  background:
+    linear-gradient(var(--ubac-glacera) 0 0) 3px 3px / 7px 2px no-repeat,
+    linear-gradient(var(--ubac-glacera) 0 0) 13px 7px / 7px 2px no-repeat,
+    color-mix(in srgb, var(--ubac-glacera) 24%, transparent);
+}
+
 .legend__note .legend__figure {
   font-size: 13px;
 }
@@ -153,5 +177,23 @@
 @keyframes loading-in {
   from {
     opacity: 0;
+  }
+}
+
+/*
+ * A small screen puts the legends away under the open filter (TerrainFilter.css). The crevasse
+ * warning stays: the filter marks glacier ground and draws no hatch there.
+ */
+@media (--small) {
+  .app:has(.filter--open) .legend.legend--glacier {
+    visibility: visible;
+  }
+}
+
+/* Upright the filter's sheet takes the bottom: the warning goes up, under the map's scale. */
+@media (--phone) and (--tall) {
+  .app:has(.filter--open) .legend.legend--glacier {
+    top: calc(var(--ubac-under-compass) + var(--ubac-touch));
+    bottom: auto;
   }
 }

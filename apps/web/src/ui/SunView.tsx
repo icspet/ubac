@@ -10,6 +10,7 @@ import type { createSunLayer, Light, SunState } from '@ubac/map-engine/sun-layer
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { useEffect, useRef, useState } from 'react'
 import { DayPicker } from './DayPicker'
+import { GlacierNote } from './GlacierNote'
 import { Info } from './Info'
 import { LoadingColours } from './LoadingColours'
 import { legendHeight } from './publishHeight'
@@ -122,6 +123,7 @@ export function SunView({ map, onLight }: Props) {
           </button>
         )}
       </div>
+      <GlacierNote map={map} view="sun" />
       <div className="sun-top">
         <div className="legend__head">
           <h2 className="legend__title">Sun</h2>

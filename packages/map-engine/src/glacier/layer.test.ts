@@ -3,7 +3,14 @@ import { describe, expect, it } from 'vitest'
 import { MOUNTAIN_MIN_ZOOM } from '../labels/zoom-bands'
 import { baseStyle } from '../style'
 import { mapViews } from '../views'
-import { GLACIER_IMAGE, glacierHatched, glacierImage, glacierLayerIds, setGlaciers } from './layer'
+import {
+  GLACIER_IMAGE,
+  glacierHatched,
+  glacierImage,
+  glacierLayerIds,
+  isArchiveWithoutGlaciers,
+  setGlaciers,
+} from './layer'
 
 describe('glacier layers', () => {
   const { layers } = baseStyle()
@@ -44,6 +51,15 @@ describe('glacier layers', () => {
 
   it('hatch the views where no data colour would change under it', () => {
     expect(mapViews.map((v) => v.id).filter(glacierHatched)).toEqual(['relief', 'slope', 'sun'])
+  })
+
+  it('take an archive built before glacier areas in silence, and nothing else', () => {
+    const missing = (layer: string) => ({
+      error: new Error(`Source layer "${layer}" does not exist on source "ubac-muntanya-alps"`),
+    })
+    expect(isArchiveWithoutGlaciers(missing('glacier_area'))).toBe(true)
+    expect(isArchiveWithoutGlaciers(missing('peak'))).toBe(false)
+    expect(isArchiveWithoutGlaciers({ error: new Error('Bad response code: 500') })).toBe(false)
   })
 
   it('keep the layers on, unseen, in the other views, so that what is in view is still known', () => {

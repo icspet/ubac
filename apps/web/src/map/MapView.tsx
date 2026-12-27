@@ -1,9 +1,11 @@
 import {
+  addGlacierImage,
   addPeakIcon,
   baseStyle,
   type EdgesMap,
   followSharpRelief,
   formatCamera,
+  isArchiveWithoutGlaciers,
   isMissingLabelArchive,
   type LinkedPoint,
   MAP_MAX_PITCH,
@@ -16,6 +18,7 @@ import {
   redrawTileEdges,
   registerProtocols,
   type SharpMap,
+  setGlaciers,
   setMapView,
   setPisteGrades,
   setViewCredit,
@@ -140,7 +143,9 @@ export function MapView({ view, pisteGrades, point, onMap }: Props) {
     // A missing label archive (a 404) leaves the map without names there (FR-011) and is not an
     // error. Having a listener stops MapLibre from logging, so every other error is logged here.
     instance.on('error', (event) => {
-      if (!isMissingLabelArchive(event)) console.error(event.error)
+      if (!isMissingLabelArchive(event) && !isArchiveWithoutGlaciers(event)) {
+        console.error(event.error)
+      }
     })
     // While the map rests, so that the next zoom in waits for one read less.
     instance.on('idle', () => {
@@ -155,7 +160,9 @@ export function MapView({ view, pisteGrades, point, onMap }: Props) {
     // measurements wait for this; tiles keep streaming in afterwards.
     instance.once('style.load', () => {
       styleReady.current = true
+      addGlacierImage(instance)
       setMapView(instance, viewRef.current)
+      setGlaciers(instance, viewRef.current)
       setPisteGrades(instance, gradesRef.current)
       addPeakIcon(instance, icons.signal).catch((error) => {
         if (!icons.signal.aborted) console.error('Cannot add the peak icon:', error)
@@ -185,6 +192,7 @@ export function MapView({ view, pisteGrades, point, onMap }: Props) {
     // Not isStyleLoaded(): it is false while tiles stream in, and the click would be lost.
     if (!instance || !styleReady.current) return
     setMapView(instance, view)
+    setGlaciers(instance, view)
     setPisteGrades(instance, pisteGrades)
   }, [view, pisteGrades])
 

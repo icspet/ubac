@@ -8,8 +8,7 @@ import { expect, frameDrawn, test } from './test'
 
 test.use({ map: 'light' })
 
-const NOTE =
-  'Glacier: crevasses possible anywhere. Outline from OpenStreetMap, may be out of date.'
+const NOTE = 'Glacier: crevasses possible anywhere. Outline from OpenStreetMap, may be out of date.'
 /** However it goes on: an absent line must not pass for a reworded one. */
 const ANY_NOTE = /^Glacier:/
 /** North of Aneto. [lng, lat]. */

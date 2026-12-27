@@ -98,7 +98,11 @@ function encodeLayer(name: string, features: Shape[], type: 'line' | 'polygon', 
       ...varint(values.indexOf(v)),
     ])
     layer.push(
-      ...bytesOf(2, [...bytesOf(2, tags), ...field(3, 0, varint(type === 'line' ? 2 : 3)), ...bytesOf(4, geometry)]),
+      ...bytesOf(2, [
+        ...bytesOf(2, tags),
+        ...field(3, 0, varint(type === 'line' ? 2 : 3)),
+        ...bytesOf(4, geometry),
+      ]),
     )
   }
   for (const k of keys) layer.push(...bytesOf(3, text(k)))
