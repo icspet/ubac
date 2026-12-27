@@ -1,0 +1,34 @@
+.poster-form {
+  display: grid;
+  gap: 8px;
+}
+
+.poster-form label {
+  display: grid;
+  gap: 4px;
+}
+
+.poster-form input {
+  min-width: 0;
+  min-height: var(--ubac-touch);
+  padding: 0 12px;
+  border: 1px solid var(--ubac-grafit-700);
+  border-radius: var(--ubac-radius-chip);
+  corner-shape: var(--ubac-corner);
+  background: var(--ubac-grafit-950);
+  color: var(--ubac-neu);
+  font: var(--ubac-type-text);
+}
+
+/* The shape of the poster, and never so tall that the buttons leave the screen. */
+.poster-preview {
+  align-self: center;
+  flex: none;
+  max-width: 100%;
+  /* What is left under the fields. */
+  height: clamp(160px, calc(100dvh - 430px), 480px);
+  aspect-ratio: 3 / 4;
+  border-radius: var(--ubac-radius-chip);
+  corner-shape: var(--ubac-corner);
+  background: var(--ubac-grafit-950);
+}

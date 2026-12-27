@@ -36,6 +36,19 @@ Obre un GPX, prem «Make video», veu com es fa i el desa.
 2. **Given** un tros de línia sense dades, **Then** hi surt «No data», mai 0° ni el color de menys de 30°.
 3. **Given** el final, **Then** es llegeixen el pendent màxim de la línia, el desnivell total i la distància.
 
+### User Story 3 - Fer un pòster de la línia (Priority: P2)
+
+Al mateix diàleg del vídeo tria «Poster», hi escriu un nom i una data si vol, i desa un PNG vertical per imprimir o regalar (targeta #164).
+
+**Independent Test**: el PNG fa 2400 x 3200 i porta l'avís, la llegenda i les fonts.
+
+**Acceptance Scenarios**:
+
+1. **Given** una línia oberta, **When** trio «Poster», **Then** el nom i la data són buits: res no surt del fitxer.
+2. **Given** el pòster fet, **Then** s'hi veu la línia sobre la foto en 3D, els colors de pendent amb la llegenda, la distància, el desnivell baixat, el punt més alt i el més baix, la marca i les fonts.
+3. **Given** que falta foto o relleu, **Then** es llegeix al pòster i al diàleg.
+4. **Given** un aparell que no pot dibuixar 2400 x 3200, **Then** el pòster surt a 1800 x 2400 o a 1200 x 1600.
+
 ### Edge Cases
 
 - **Línia que puja i baixa**: el vídeo la segueix tal com ve. «Drop» compta els metres baixats.
@@ -58,6 +71,14 @@ Obre un GPX, prem «Make video», veu com es fa i el desa.
 - **FR-007**: Els textos MUST tenir un contrast de 4,5:1 sobre qualsevol foto.
 - **FR-008**: Fer, cancel·lar i desar MUST poder-se fer amb teclat i amb controls de 48 px.
 
+### Pòster
+
+- **FR-009**: El pòster MUST fer-se al navegador, amb la línia retallada, sense enviar ni publicar res.
+- **FR-010**: Dins de la imatge MUST llegir-se «Slope is not avalanche danger.», la llegenda, on trobar els butlletins, els avisos de la línia, que el relleu pot amagar trossos de la línia en aquesta vista, i les fonts, amb el contrast de FR-007. FR-005 també val per al pòster.
+- **FR-011**: El nom i la data MUST ser els que escriu l'usuari, opcionals i buits d'entrada. El PNG MUST NOT dur coordenades a les dades del fitxer.
+- **FR-012**: La càmera MUST mirar la pala amunt, com l'enquadrament d'un GPX, inclinada 40° perquè una cresta amagui menys.
+- **FR-013**: La foto i el relleu MUST haver carregat abans de dibuixar. El que no arriba o no té foto es diu; mai un buit en silenci.
+
 ## Success Criteria _(mandatory)_
 
 - **SC-001**: A l'iPhone 13 i a l'OPPO, un vídeo de 20 segons es fa en 60 segons o menys.
@@ -67,7 +88,7 @@ Obre un GPX, prem «Make video», veu com es fa i el desa.
 
 ## Fora d'abast
 
-Música, text lliure, format horitzontal, triar la durada, fotos pròpies, velocitat i publicar directament a cap xarxa.
+Plantilles i colors a triar per al pòster, vendre'l (abans cal revisar les llicències), música, text lliure al vídeo, format horitzontal, triar la durada, fotos pròpies, velocitat i publicar directament a cap xarxa.
 
 ## Decisions
 

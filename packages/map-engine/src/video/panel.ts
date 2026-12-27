@@ -5,35 +5,10 @@ import { aspectSector } from '../slope/filter'
 import { formatSlope } from '../slope/point'
 import type { LineProfile } from '../track/profile'
 import { steepestColumn } from '../track/terrain'
+import { type Canvas2D, hatch, LEGEND, metres, swatch, wrap } from './canvas'
 import { dropAlong } from './figures'
 import { columnColour, slopeColour } from './line-paint'
 import { shareAt, type Timing, VIDEO } from './path'
-
-/** The part of a 2D canvas the panel uses. */
-export type Canvas2D = Pick<
-  CanvasRenderingContext2D,
-  | 'arc'
-  | 'beginPath'
-  | 'clip'
-  | 'createLinearGradient'
-  | 'fill'
-  | 'fillRect'
-  | 'fillStyle'
-  | 'fillText'
-  | 'font'
-  | 'globalAlpha'
-  | 'lineTo'
-  | 'lineWidth'
-  | 'measureText'
-  | 'moveTo'
-  | 'rect'
-  | 'restore'
-  | 'roundRect'
-  | 'save'
-  | 'stroke'
-  | 'strokeStyle'
-  | 'textAlign'
->
 
 export interface PanelText {
   /** The font family, as CSS writes it. */
@@ -44,10 +19,6 @@ export interface PanelText {
   notes: readonly string[]
   credit: string
 }
-
-/** Metres with a thin gap for the thousands, which no country reads as decimals. */
-const metres = (value: number) =>
-  `${String(Math.round(value)).replace(/\B(?=(\d{3})+$)/g, '\u202f')} m`
 
 /** A figure changes about four times a second: faster it cannot be read. */
 const HELD_SECONDS = 7 / 30
@@ -66,9 +37,6 @@ const CREDIT_LINE = 26
 /** The credit ends here. The rest goes up when it and the notes need more room. */
 const CREDIT_BOTTOM = VIDEO.height - 28
 
-/** Between two lines of the hatch. */
-const HATCH = 12
-
 /** Dark enough for white text over snow: from no shade to this one between the two heights. */
 const SHADE = 0.88
 const BOTTOM_SHADE = { from: 990, to: 1210 }
@@ -83,38 +51,6 @@ function shadeAt(y: number, top: number, up: number): number {
 }
 
 export const TEXT_COLOURS = { strong: grafit[50], soft: grafit[200] }
-
-/** The classes in the words of the slope legend, with the slope each colour starts at. */
-const LEGEND = [
-  ['Under 30°', 0],
-  ['30–35°', 30],
-  ['35–40°', 35],
-  ['40–45°', 40],
-  ['45° and over', 45],
-] as const
-
-/** The text in as many lines as it needs, up to `most`; the last one says when there was more. */
-export function wrap(
-  text: string,
-  width: number,
-  most: number,
-  measure: (text: string) => number,
-): string[] {
-  const lines: string[] = []
-  let left = text.trim().replace(/\s+/g, ' ')
-  while (left && lines.length < most) {
-    const last = lines.length === most - 1
-    if (measure(left) <= width) return [...lines, left]
-    let end = left.length
-    while (end > 1 && measure(left.slice(0, end) + (last ? '…' : '')) > width) end--
-    if (last) return [...lines, `${left.slice(0, end).trimEnd()}…`]
-    const space = left.lastIndexOf(' ', end)
-    if (space > 0) end = space
-    lines.push(left.slice(0, end))
-    left = left.slice(end).trimStart()
-  }
-  return lines
-}
 
 export interface FrameFigures {
   end: boolean
@@ -185,30 +121,6 @@ export function panelPainter(
     g.fillText(words, at.x, at.y)
     return g.measureText(words).width
   }
-  const swatch = (colour: string, left: number, top: number, size: [number, number], r: number) => {
-    g.fillStyle = colour
-    g.beginPath()
-    g.roundRect(left, top, ...size, r)
-    g.fill()
-  }
-  /** What is not known could be steeper: hatched, as in the chart of the app. */
-  const hatch = (boxes: [left: number, top: number, wide: number, high: number][]) => {
-    g.save()
-    g.beginPath()
-    for (const box of boxes) g.rect(...box)
-    g.clip()
-    g.beginPath()
-    for (const [left, top, wide, high] of boxes) {
-      for (let at = left - (left % HATCH) - high; at < left + wide; at += HATCH) {
-        g.moveTo(at, top + high)
-        g.lineTo(at + high, top)
-      }
-    }
-    g.lineWidth = 3
-    g.strokeStyle = grafit[300]
-    g.stroke()
-    g.restore()
-  }
   const wrapped = (words: string, size: number, weight: 400 | 700, most: number) => {
     setFont(size, weight)
     return wrap(words, RIGHT - LEFT, most, (part) => g.measureText(part).width)
@@ -269,10 +181,10 @@ export function panelPainter(
       },
     )
     if (now.slope === null) {
-      hatch([[LEFT, FIGURE_Y - 108 - up, 26, 112]])
+      hatch(g, [[LEFT, FIGURE_Y - 108 - up, 26, 112]])
       write('No data', { x: LEFT + 50, y: FIGURE_Y - up }, 74, { weight: 700 })
     } else {
-      swatch(slopeColour(now.slope), LEFT, FIGURE_Y - 108 - up, [26, 112], 13)
+      swatch(g, slopeColour(now.slope), LEFT, FIGURE_Y - 108 - up, [26, 112], 13)
       const degrees = `${now.incomplete ? '≥ ' : ''}${formatSlope(now.slope, 0)}°`
       const wide = write(degrees, { x: LEFT + 50, y: FIGURE_Y - up }, 150, { weight: 700 })
       if (now.faces) {
@@ -304,7 +216,10 @@ export function panelPainter(
     }
     g.globalAlpha = 1
     const chart = CHART.bottom - CHART.top
-    hatch(unknown.map((c) => [x(c.from), CHART.top - up, x(c.to) - x(c.from), chart]))
+    hatch(
+      g,
+      unknown.map((c) => [x(c.from), CHART.top - up, x(c.to) - x(c.from), chart]),
+    )
     if (now.elevation !== null) {
       g.beginPath()
       g.arc(x(at), y(now.elevation), 13, 0, 7)
@@ -317,11 +232,11 @@ export function panelPainter(
 
     let left = LEFT
     for (const [words, from] of LEGEND) {
-      swatch(slopeColour(from), left, LEGEND_Y - 23 - up, [24, 24], 6)
+      swatch(g, slopeColour(from), left, LEGEND_Y - 23 - up, [24, 24], 6)
       left += 30 + write(words, { x: left + 30, y: LEGEND_Y - up }, 26) + 20
     }
     if (unknown.length > 0) {
-      hatch([[left, LEGEND_Y - 23 - up, 24, 24]])
+      hatch(g, [[left, LEGEND_Y - 23 - up, 24, 24]])
       write('No data', { x: left + 30, y: LEGEND_Y - up }, 26)
     }
     noteLines.forEach(({ words, first }, i) => {

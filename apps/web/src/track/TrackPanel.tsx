@@ -272,8 +272,8 @@ export function TrackPanel(props: Props) {
             <button
               type="button"
               className="track-panel__export icon-button"
-              aria-label="Make a video"
-              title="Make a video"
+              aria-label="Make a video or poster"
+              title="Make a video or poster"
               disabled={!filmed}
               onClick={film}
             >

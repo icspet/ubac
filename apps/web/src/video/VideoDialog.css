@@ -27,6 +27,34 @@
   margin-right: -8px;
 }
 
+/* What is made scrolls with the dialog; the head and the choice keep their size. */
+.video-dialog > * {
+  flex: none;
+}
+
+.video-dialog__kind {
+  justify-self: center;
+  align-self: center;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.video-dialog__kind:disabled {
+  opacity: var(--ubac-disabled-opacity);
+}
+
+.video-dialog__body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.video-dialog__body[hidden] {
+  display: none;
+}
+
 .video-dialog h2 {
   margin: 0;
   font: var(--ubac-type-strong);

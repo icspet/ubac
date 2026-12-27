@@ -30,6 +30,8 @@ A l'app acabada, amb una línia de 2,8 km: 12,7 s de càrrega i 25,4 s per fer l
 4. **Gravació**: mou el mapa, espera cada imatge, la dibuixa i la codifica. Atén la cancel·lació i allibera el que obre.
 5. **Pantalla**: botó al panell de la línia, progrés, cancel·lar i desar.
 
+**Pòster** (#164): `packages/map-engine/src/poster/` dibuixa el peu del pòster sobre un `canvas`; `apps/web/src/poster/` obre el mateix mapa amagat del vídeo (`video/off-map.ts`), de 1200 x 1600 punts a 2 píxels per punt, i desa el PNG.
+
 **Ordre**: primer 1, 2 i 4 amb una mesura al mòbil. Si no arriba als 60 segons, es baixa a 720 x 1280 abans de treure res més.
 
 **Revisió**: Opus per als textos i per al pendent. Sonnet per a la resta.
