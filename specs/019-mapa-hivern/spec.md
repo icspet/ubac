@@ -55,7 +55,7 @@ Tria «Winter» i reconeix les canals, les bandes de roca i on comença el bosc.
 
 - **Per sota del zoom 9**: es veu el relleu i la llegenda diu «Zoom in to see the winter drawing».
 - **Per sobre del zoom 15**: s'amplia l'últim dibuix.
-- **Vist de lluny**: el pendent es llegeix d'un relleu més gruixut i surt menys roca. Es mesura i el número va al PR.
+- **Vist de lluny**: el relleu és més gruixut i hi desapareix roca. Per sota del zoom 13 la roca surt de la classe de 45° dels arxius de pendent, i ocupa més que de prop (de 2 a 8 vegades). Les mides són al pla.
 - **Vora de la zona**: la neu s'acaba en una línia recta i fora hi ha el relleu fosc. Les planes que cauen dins dels requadres dels Alps i dels Pirineus també surten blanques.
 - **Pendent sense LiDAR**: per damunt del zoom 12 el relleu s'interpola i la roca surt més llisa.
 - **Llacs**: surten com una superfície plana blau pàl·lid. No diu si estan glaçats.

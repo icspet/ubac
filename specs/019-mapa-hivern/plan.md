@@ -58,7 +58,7 @@ Estimació, a partir de peces semblants ja construïdes (`sun-layer` 3,46 KB, `c
 | Lectura de l'arxiu de boscos (PMTiles ja hi és) | 0,3 |
 | Total | 3,8 |
 
-Mesurat amb l'esquelet (T001, 2026-12-27): 494,3 KB abans i 495,7 amb la vista, la capa, la feina al worker i una llegenda curta, sense el pintat. La funció acabada hi cap.
+Mesurat amb l'esquelet (T001, 2026-12-27): 494,3 KB abans i 495,7 amb la vista, la capa, la feina al worker i una llegenda curta, sense el pintat. La funció acabada hi cap. Amb el pintat i la feina al worker (T003): 497,5 KB, i queden 2,5 KB per a la llegenda i els boscos.
 
 El marge és just i la primera tasca el mesura. Un worker nou que tornés a portar la descodificació o PMTiles se'l menjaria. Si no hi cap, es para i decideix l'Alex: retallar JS en un altre lloc o passar a imatges fetes abans.
 
@@ -77,14 +77,25 @@ La prova fa servir desenfocaments de fins a 60 píxels i soroll aleatori sobre t
 
 - El pendent llegeix un píxel de les quatre veïnes, com el pendent d'ara. Una veïna que falla fa fallar la tessel·la.
 - El soroll és una funció de la posició al món: un enreixat fix de coordenades Mercator (cel·les d'uns 5 i 20 m) i una funció hash amb enters. Cada octava s'apaga quan la seva cel·la fa menys de dos píxels, de manera que de lluny queda la mitjana.
-- Les clotes més fosques i la rugositat de la roca necessiten un radi en metres més gran que la vora d'un píxel. Van en un tercer PR, amb un radi fix en metres.
+- Les clotes més fosques (radis de 30, 100 i 300 m) i la rugositat de la roca (15 m) són al primer PR: cada mostra surt del píxel només en horitzontal o en vertical, i per això en té prou amb les quatre veïnes dels costats. Sense elles el dibuix quedava lluny de la prova.
 - L'arxiu de boscos porta un píxel de més a cada costat (514 px), i no cal llegir les veïnes.
 
 ### Zooms
 
 Tessel·les de 512 px, del 9 al 15. Cada zoom llegeix el relleu del mateix zoom: de 7 m per píxel a z13 i 1,7 m a z15 (latitud 43°). Sota el 9 no es pinta.
 
-De lluny el pendent baixa i desapareix roca. Es mesura quina part del terreny amb roca a z13 la perd a z12 i z11. Si és molta, la roca de sota z13 pot venir de la classe de 45° de l'arxiu de pendent, que guarda la més alta de cada píxel.
+#### Roca de lluny
+
+Mesurat el 2026-12-27 amb relleu real en blocs de 4 x 4 tessel·les z13 a l'Aneto i a Chamonix. «Perduda» és la part del terreny amb roca a z13 (amb almenys la meitat de la cobertura màxima) que no en té al zoom de sota. «Àrea» és la roca pintada dividida per la de z13.
+
+| Zoom | Només relleu: perduda (Aneto, Chamonix) | Amb la classe de 45°: perduda | Amb la classe de 45°: àrea |
+|---|---|---|---|
+| 12 | 35 %, 23 % | 0,7 %, 0,3 % | 2,5, 2,0 |
+| 11 | 58 %, 40 % | 0,1 %, 0,1 % | 3,6, 2,5 |
+| 10 | 88 %, 59 % | 0 %, 0 % | 5,3, 3,2 |
+| 9 | 98 %, 79 % | 0 %, 0 % | 7,8, 4,1 |
+
+Per sota de z13 la roca surt de la classe de 45° dels arxius de pendent, que guarda la més alta de cada píxel, amb una cobertura fixa de 0,6 i sense soroll ni rugositat: amb ells, a z11 i z12 encara se'n perdia del 19 al 34 %. El preu és que la roca ocupa més que de prop, i el salt es nota entre z12 i z13.
 
 ## Boscos
 
@@ -108,7 +119,7 @@ Llicència i crèdit: vegeu la spec. L'arxiu se serveix en local amb el `plugin`
 ## Cost per tessel·la
 
 - **Fil principal**: demanar el relleu, llegir el bosc, passar els `ArrayBuffer` al worker i rebre el PNG. Estimat per sota d'1 ms. La pujada de la textura és la de qualsevol capa ràster. Es mesura amb `performance.measure`, com `ubac:slope-hand-over`, contra els 4 ms.
-- **Worker**: 19 ms de mediana (pitjor, 34 ms) per a 512 x 512 en JavaScript, mesurat a Node a l'ordinador amb relleu inventat, sense descodificar ni codificar el PNG. Al mòbil, de tres a cinc vegades més (estimat).
+- **Worker**: 38 a 43 ms de mediana (pitjor, 80 ms) per a 512 x 512, pintat de 64 tessel·les z13 i z15 reals a Node a l'ordinador, sense descodificar. Codificar el PNG hi suma 3 ms. Al mòbil, de tres a cinc vegades més (estimat), per damunt del que es preveia.
 - **Xarxa**: les veïnes de les vores de la pantalla són lectures de més. El filtre les evita repintant; aquí es comença sense, i es compten a la primera tasca.
 
 ## Pantalla
@@ -122,7 +133,7 @@ Llicència i crèdit: vegeu la spec. L'arxiu se serveix en local amb el `plugin`
 
 1. **Neu i roca** (revisable en mitja hora): el pintat i les seves proves, la feina al worker, la capa, la vista, la llegenda amb les dues frases i els estats, i les mides de JS i de temps. La llegenda hi diu també «Forests and lakes are not drawn yet.»
 2. **Boscos i aigua**: el programa de dades, l'arxiu, la lectura i el crèdit. Treu la frase de dalt.
-3. **Detall**: clotes, rugositat de la roca i comparació amb les captures de la prova.
+3. **Detall**: afinar clotes i roca mirant el mapa en 3D, i comparació amb les captures de la prova.
 
 El primer PR porta l'ADR-0007 amb la decisió de dibuixar al navegador.
 
