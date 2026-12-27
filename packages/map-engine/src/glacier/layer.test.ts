@@ -49,6 +49,39 @@ describe('glacier layers', () => {
     expect(Object.values(risc)).not.toContain(glacera)
   })
 
+  /** The pixels of a dash in a row or a column through a place, in CSS pixels, by their opacity. */
+  const dashAt = (within: number, x: number, y: number) => {
+    const { data, width } = glacierImage(within)
+    const [column, row] = [x, y].map((v) => (v * 4) % width) as [number, number]
+    const alpha = (c: number, r: number) => data[(r * width + c) * 4 + 3] as number
+    const full = alpha(column, row)
+    const along = Array.from({ length: width }, (_, i) => alpha(i, row))
+    return { full, long: along.filter((a) => a === full).length }
+  }
+
+  it('keep each dash in its place on the ice from one zoom level to the next', () => {
+    const DASH = 165
+    for (const y of [0, 4, 8, 12]) {
+      for (const x of y % 8 ? [4, 12] : [0, 8]) {
+        expect(dashAt(1, x, y).full, `${x} ${y}`).toBe(DASH)
+        // The ground is twice as wide on the next level.
+        expect(dashAt(0, 2 * x, 2 * y).full, `${x} ${y} next`).toBe(DASH)
+      }
+    }
+  })
+
+  it('shrink the dashes as MapLibre widens them, and bring up the new ones little by little', () => {
+    expect([0, 1].map((within) => dashAt(within, 0, 0).long)).toEqual([24, 2 * 12])
+    const [start, half, end] = [0, 0.5, 1].map((within) => dashAt(within, 8, 0).full) as [
+      number,
+      number,
+      number,
+    ]
+    expect(start).toBe(30)
+    expect(half).toBeGreaterThan(start)
+    expect(half).toBeLessThan(end)
+  })
+
   it('hatch the views where no data colour would change under it', () => {
     expect(mapViews.map((v) => v.id).filter(glacierHatched)).toEqual(['relief', 'slope', 'sun'])
   })

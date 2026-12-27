@@ -187,6 +187,43 @@ test.describe('glacier surfaces (#146)', () => {
   })
 })
 
+test.describe('glacier hatch on the 3D terrain (#332)', () => {
+  // The light map has no terrain.
+  test.use({ map: 'real' })
+
+  // The dashes keep their size on screen only if the pictures on the terrain follow the zoom.
+  test('draws the ice again while the map zooms', async ({ page }) => {
+    await mockGlacier(page)
+    await open(page, 13)
+    await expect(page.getByText(HATCHED)).toBeVisible()
+    await rested(page)
+    const behind = await page.evaluate(async () => {
+      const map = window.__ubacMap as unknown as {
+        getZoom: () => number
+        jumpTo: (camera: { zoom: number }) => void
+        redraw: () => void
+        terrain: {
+          tileManager: {
+            getRenderableTiles: () => { rttObjects: { fingerprint: { _zoom: number } }[] }[]
+          }
+        }
+      }
+      const STEPS = 60
+      for (let i = 1; i <= STEPS; i++) {
+        map.jumpTo({ zoom: 13 + (0.9 * i) / STEPS })
+        map.redraw()
+      }
+      const drawn = map.terrain.tileManager
+        .getRenderableTiles()
+        .flatMap((tile) => tile.rttObjects.map((picture) => picture.fingerprint._zoom))
+      return { pictures: drawn.length, most: Math.max(...drawn.map((z) => map.getZoom() - z)) }
+    })
+    expect(behind.pictures).toBeGreaterThan(0)
+    // Without the redraw they are all from zoom 13, 0.9 behind.
+    expect(behind.most).toBeLessThan(0.45)
+  })
+})
+
 /** In sight and on top: nothing lies over its middle. */
 async function inSight(locator: Locator) {
   await expect(locator).toBeInViewport()
