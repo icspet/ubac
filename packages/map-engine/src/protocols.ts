@@ -360,9 +360,13 @@ export function browserPointReader(): ReturnType<typeof createPointReader> {
   }
 }
 
-/** What is in memory of the z13 elevation of a tile, read nothing. */
+/** What is in memory of the elevation of a tile of z13 or under, read nothing. */
 function peekDem(tile: TileId): DemData | undefined {
   const bytes = (url: string, { z, x, y }: TileId) => demReads.peek(`${url} ${z} ${x} ${y}`)
+  if (tile.z <= PLANET_MAX_ZOOM) {
+    const data = bytes(planetUrl(), tile)?.data?.buffer as ArrayBuffer | undefined
+    return data && { source: 'planet', dataZoom: tile.z, data }
+  }
   const region = regionOf(tile)
   const regional = bytes(regionalArchiveUrl(region.x, region.y, demBase), tile)
   if (regional?.data) {
@@ -376,8 +380,8 @@ function peekDem(tile: TileId): DemData | undefined {
 }
 
 /**
- * What the terrain filter layer reads (`layers/filter-layer.ts`): the z13 elevation the map and
- * the readout read, and the coverage of the slope archives.
+ * What the terrain filter layer reads (`layers/filter-layer.ts`): the elevation the map and the
+ * readout read, and the slope archives: their coverage, and their classes under z13.
  */
 export function filterData() {
   return {
@@ -387,6 +391,10 @@ export function filterData() {
     coverage: async (tile: TileId, signal: AbortSignal) => {
       if (!classSource) throw new Error('registerProtocols has not run')
       return classSource.hasClassTile({ ...tile, z: READOUT_ZOOM }, signal)
+    },
+    getClasses: async (tile: TileId, signal: AbortSignal) => {
+      if (!classSource) throw new Error('registerProtocols has not run')
+      return classSource.getClassTile(tile, signal)
     },
   }
 }

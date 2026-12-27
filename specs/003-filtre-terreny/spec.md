@@ -17,6 +17,10 @@ Ni capa ni worker nous. «Flat» és un botó a la part de pendent del panell de
 
 L'Alex va demanar que el blau fos més nítid de prop: pintat només a z13 i estirat, feia graons d'uns 7 m. Ara es pinta també a z14 i z15, amb el pendent, l'orientació i l'altitud calculats entre els centres dels píxels de z13 (spec 005). Les dades continuen sent les de z13. Canvia FR-005 i la decisió 4.
 
+## Canvi del 2026-12-27: el filtre es veu des de zoom 10 (#331)
+
+L'Alex va demanar veure el filtre de més lluny, com la vista «Sun». Ara es pinta des de zoom 10, també al fons d'una vista inclinada, excepte amb un màxim per sota de 30° («Flat» inclòs), que continua des de z13. Per sota de z13 el relleu gruixut fa el terreny més suau del que és, i per això el pendent surt dels arxius de classes, que guarden la classe més dreta de cada píxel. És una estimació i el panell ho diu. De z13 en amunt es pinta igual que abans; només mentre una tessel·la de z13 carrega o falla, el mapa hi pot ensenyar la de lluny, i llavors el panell ho diu (FR-005). La regla és a FR-013 i la mesura a `validation.md`.
+
 ## Context
 
 Avui Ubac pinta el pendent en quatre classes a partir de 30°. No diu cap a on mira una pala ni on el terreny és pla. Aquesta feature hi afegeix un filtre: l'usuari tria orientacions, un rang de pendent i un rang d'altitud, i el mapa marca el terreny que compleix les tres condicions. Les zones planes són un preset del mateix filtre.
@@ -83,7 +87,8 @@ Un snowboarder mira la sortida d'una vall, tria la vista «Filter», prem «Flat
 
 - **Terreny gairebé pla**: l'orientació no hi vol dir res i salta d'un costat a l'altre. Per sota d'un pendent mínim, un punt no té orientació i cap filtre d'orientació el marca.
 - **Nord**: el rang N va de 337,5° a 22,5° i passa pel zero.
-- **Vista allunyada**: el filtre no es pinta per sota de zoom 13. En una vista inclinada, el fons pot quedar sense filtre, i el mapa no pot fer creure que allà no hi ha terreny que el compleixi.
+- **Vista allunyada**: el filtre no es pinta per sota de zoom 10, ni per sota de 13 si el màxim de pendent és inferior a 30°. Més lluny diu «Zoom in to see the filter». En una vista inclinada, el fons pot quedar sense filtre («Distant ground is not filtered»), i el mapa no pot fer creure que allà no hi ha terreny que el compleixi.
+- **De lluny (z10 a z12)**: quan alguna part de la vista es veu pintada per sota de z13, el panell diu «From far out this is an estimate.»; amb un màxim hi afegeix «Ground mixed with steeper ground is not marked.», i amb un mínim de 50°, «Any ground from 45° counts.», i amb un mínim per sota de 30° sense màxim, «Some matching ground is missing.». Si no hi ha res marcat, diu «Nothing is marked in view», i no que res no compleix el filtre. La marca no porta vora: al voltant de les taques petites omplia la imatge. Sense l'arxiu de classes d'una tessel·la no es pinta res: és «sense dades» o «ha fallat», mai el pendent gruixut sol. Els arxius omplen amb classe 0 un fill de z13 que no existeix (mar o buit, `reduce.ts`), i de lluny no es distingiria de «menys de 30°»: als set arxius construïts no en falta cap (mirat el 2026-12-27). Si una reconstrucció n'introdueix, cal resoldre-ho abans de publicar-la.
 - **Altres vistes**: el filtre no es pinta mai sobre el pendent, l'altitud ni els colors de perill (una xifra de pendent al costat del nivell de perill es llegiria com una sola previsió, spec 007, FR-001). El que s'havia triat es guarda.
 - **Sostre del pendent**: si el rang arriba al màxim del control, inclou tot el que és més dret. Una paret de 60° no pot desaparèixer del filtre «45° o més».
 - **Llacs**: surten com a plans. A l'hivern poden estar glaçats o no, i les dades no ho saben. Amb el filtre pla, la «i» diu «Lakes show as flat ground, frozen or not.»
@@ -104,7 +109,7 @@ Un snowboarder mira la sortida d'una vall, tria la vista «Filter», prem «Flat
 - **FR-002**: El pendent del filtre MUST ser el mateix que pinta la capa de pendent i que diu la lectura del punt, també a 30, 35, 40 i 45°.
 - **FR-003**: L'orientació MUST ser la direcció cap on baixa la pala, calculada amb la mateixa finestra que el pendent.
 - **FR-004**: El terreny marcat porta un blau suau amb una vora més fosca, sense trama, sobre el relleu gris. MUST NOT ser verd ni fer servir cap color càlid, i MUST NOT dur cap símbol d'aprovació. El color surt de `packages/design-tokens`.
-- **FR-005**: El filtre MUST ser una vista del mapa (spec 006): mai alhora que el pendent. En fer zoom la marca MUST NOT desaparèixer ni canviar de color: es queda la tessel·la més gruixuda fins que la fina és a punt. De zoom 14 en amunt es torna a pintar més fina (#315).
+- **FR-005**: El filtre MUST ser una vista del mapa (spec 006): mai alhora que el pendent. En fer zoom la marca MUST NOT desaparèixer ni canviar de color: es queda la tessel·la més gruixuda fins que la fina és a punt. De zoom 14 en amunt es torna a pintar més fina (#315). Es pinta des de zoom 10, o des de 13 amb un màxim per sota de 30°, i per sota de z13 sense vora (#331). Mentre una tessel·la més fina carrega o si falla, MapLibre hi dibuixa la que hi ha a sobre o les filles: si allò que es veu s'ha pintat per sota de z13, el panell MUST dir que és una estimació, també a zoom 13 o més, i l'avís de la fallada MUST quedar.
 - **FR-006**: El filtre MUST mantenir-se en canviar de vista, en moure el mapa i en recarregar, i l'adreça de la pàgina MUST descriure sempre la vista, de manera que copiar-la és compartir-la (#218).
   - **Format**: el hash `#zoom/lat/lng/bearing/pitch` de MapLibre no es toca. La resta va a la consulta: `?view=filter&slope=30-45&aspect=N,NE&elevation=2200-`. `view` és la vista (`relief`, `slope`, `elevation`, `avalanche` o `filter`). Les altres tres només hi són a la vista «Filter». Un rang és `des-de-fins` amb qualsevol extrem obert, o `any`. Sense `aspect` són totes les orientacions, sense `elevation` qualsevol altitud i sense `slope` el valor per defecte (30–45°). Només s'accepten els valors que els botons poden posar. El codi és a `packages/map-engine/src/views/address.ts`.
   - **Obrir**: l'adreça guanya al que hi ha desat. Amb `view=filter`, el filtre surt sencer de l'adreça, i una part que falta o falla pren el valor per defecte. Una vista desconeguda obre «Relief». Sense `view`, s'obre el que hi ha desat al dispositiu. El que s'obre queda desat.
@@ -129,7 +134,13 @@ Un snowboarder mira la sortida d'una vall, tria la vista «Filter», prem «Flat
 
 #### Dades
 
-- **FR-013**: L'orientació i el pendent del filtre MUST sortir dels mateixos graus de z13 que pinten el pendent i que llegeix la fitxa, abans i després de #170, calculats fora del fil principal. Finer que z13, el pendent i l'altitud s'interpolen de manera bilineal entre els centres dels píxels de z13, i l'orientació surt del gradient interpolat, mai de la mitjana de dos angles. No en té si el pendent o aquest gradient queden per sota de 5°. La fitxa llegeix el mateix al centre del píxel pintat. La cobertura MUST continuar sortint dels arxius de pendent.
+- **FR-013**: L'orientació i el pendent del filtre MUST sortir dels mateixos graus de z13 que pinten el pendent i que llegeix la fitxa, abans i després de #170, calculats fora del fil principal. Finer que z13, el pendent i l'altitud s'interpolen de manera bilineal entre els centres dels píxels de z13, i l'orientació surt del gradient interpolat, mai de la mitjana de dos angles. No en té si el pendent o aquest gradient queden per sota de 5°. La fitxa llegeix el mateix al centre del píxel pintat. La cobertura MUST continuar sortint dels arxius de pendent. Per sota de z13 (#331) MUST pintar-se així, píxel a píxel:
+  - **Mínim** de 30, 35, 40 o 45°: el píxel compleix si la classe més dreta que hi ha a sota hi arriba. Un mínim de 50°, que les classes no tenen, marca tota la classe de 45, perquè cap terreny dret quedi sense marcar per un relleu massa llis.
+  - **Mínim** per sota de 30°: qualsevol píxel amb una classe de 30 o més el compleix. Només on la classe és 0 es mira el pendent del relleu del mateix zoom.
+  - **Màxim** de 30° o més: un píxel amb terreny a partir del màxim MUST NOT marcar-se, encara que també n'hi hagi que compleix.
+  - **Màxim** per sota de 30° («Flat», «under 20», «under 25»): MUST NOT pintar-se per sota de z13, perquè les classes comencen a 30° i no el poden guardar.
+  - L'orientació i l'altitud surten del relleu del mateix zoom.
+  - Les classes MUST NOT fer-se mitjana ni filtrar-se: es llegeixen píxel a píxel.
 
 ### Key Entities
 
@@ -162,6 +173,6 @@ Un snowboarder mira la sortida d'una vall, tria la vista «Filter», prem «Flat
 1. **Marca** (canviada el 2026-12-24, #264): blau suau i vora, sense trama, sobre el relleu gris. La resta no s'enfosqueix, perquè les pales dretes del voltant s'han de continuar veient.
 2. **Pendent**: límits fixos a 5, 20, 25, 30, 35, 40, 45 i 50°. Són límits on tothom pot entendre el que tria. Ja no depenen de la mida de cap arxiu.
 3. **Zones planes** (preset del filtre des del 2026-12-24, #174): menys de 5°, com a punt de partida sense cap mesura que l'avali. Es fixa a l'app amb dos o tres llocs on l'Alex sap que es queda parat.
-4. **Zoom i càlcul** (canviada el 2026-12-22): el filtre es veu des de zoom 13. Més lluny, el mapa diu «Zoom in to see the filter». Es calcula al navegador, i les tessel·les es pinten a z13, z14 i z15, com les del pendent: passat el zoom 15 el mapa les estira (#315). Si això és més lent que llegir-ho d'un arxiu, es guarden arxius (l'Alex: «si calcularho al navegador implicar mes lent, gyardem arxius»). SC-008 diu com es mesura. Baixar a zoom 12 es mira més endavant.
+4. **Zoom i càlcul** (canviada el 2026-12-27, #331): el filtre es veu des de zoom 10, i des de 13 si el màxim de pendent és inferior a 30°. Més lluny, el mapa diu «Zoom in to see the filter». De z10 a z12 és una estimació (FR-013). Es calcula al navegador, i les tessel·les es pinten de z10 a z15, com les del pendent: passat el zoom 15 el mapa les estira (#315). Si això és més lent que llegir-ho d'un arxiu, es guarden arxius (l'Alex: «si calcularho al navegador implicar mes lent, gyardem arxius»). SC-008 diu com es mesura.
 5. **Ordre**: primer es decideix el detall de prop (#139 i #170) i després es construeixen les dades una sola vegada. Decidit el 2026-12-22: el detall de prop no reconstrueix cap arxiu (spec 005), i per tant el filtre no l'ha d'esperar. El pla ha de resoldre com coincideixen el filtre i el pendent interpolat de prop (FR-002).
 6. **Preu**: el filtre és gratuït.

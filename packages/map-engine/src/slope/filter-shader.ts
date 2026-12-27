@@ -4,6 +4,7 @@
 import { blau } from '@ubac/design-tokens'
 import { ASPECTS } from '../bulletin/read'
 import type { TerrainFilter } from './filter'
+import { farLimits } from './filter-far'
 import { ASPECT_MIN_SLOPE } from './slope'
 
 /**
@@ -45,6 +46,9 @@ export interface FilterUniforms {
    * would pass for gentler ground.
    */
   wholeWindow: 0 | 1
+  /** The class indices of `FarLimits`, asked only of a tile painted with its classes. */
+  classMin: number
+  classMax: number
 }
 
 const rawElevation = (metres: number | undefined) =>
@@ -52,26 +56,32 @@ const rawElevation = (metres: number | undefined) =>
 
 /**
  * `cellSize` is metres per pixel of the elevation tile. `between` is for a tile finer than z13,
- * painted between its pixels.
+ * painted between its pixels, and `far` for one under z13, painted with its classes: the only slope
+ * limit then left to its own elevation is a minimum under 30.
  */
 export function filterUniforms(
   filter: TerrainFilter,
   cellSize: number,
   between = false,
+  far = false,
 ): FilterUniforms {
+  const { classMin, classMax, gentleMin } = farLimits(filter)
+  const { slopeMin, slopeMax } = far ? { slopeMin: gentleMin, slopeMax: undefined } : filter
   const run = 8 * cellSize * 256
   const gradient2 = (degrees: number) => (Math.tan((degrees * Math.PI) / 180) * run) ** 2
   const limit = (degrees: number | undefined) =>
     degrees === undefined ? NONE : between ? degrees : gradient2(degrees)
   return {
-    slopeMin: limit(filter.slopeMin),
-    slopeMax: limit(filter.slopeMax),
+    slopeMin: limit(slopeMin),
+    slopeMax: limit(slopeMax),
     aspectSteep: limit(ASPECT_MIN_SLOPE),
     aspectMin2: gradient2(ASPECT_MIN_SLOPE),
     run,
     sectors: filter.sectors.reduce((bits, a) => bits | (1 << ASPECTS.indexOf(a)), 0),
     elevationMin: rawElevation(filter.elevationMin),
     elevationMax: rawElevation(filter.elevationMax),
-    wholeWindow: filter.slopeMax === undefined ? 0 : 1,
+    wholeWindow: slopeMax === undefined ? 0 : 1,
+    classMin,
+    classMax,
   }
 }

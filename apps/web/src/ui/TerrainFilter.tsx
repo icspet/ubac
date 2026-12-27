@@ -2,9 +2,9 @@ import {
   ASPECTS,
   DEFAULT_TERRAIN_FILTER,
   elevationText,
-  FILTER_MIN_ZOOM,
   type FilterLimit,
   type FilterView,
+  filterMinZoom,
   filterStatus,
   glacierLayerIds,
   isFlatOnly,
@@ -80,17 +80,18 @@ export function useTerrainFilter(putAside: boolean) {
 type Filter = ReturnType<typeof useTerrainFilter>
 
 /** Whether the map is too far out for the filter to be painted. */
-function useZoomedOut(map: MapLibreMap | null) {
+function useZoomedOut(map: MapLibreMap | null, filter: TerrainFilter) {
+  const min = filterMinZoom(filter)
   const [out, setOut] = useState(false)
   useEffect(() => {
     if (!map) return
-    const read = () => setOut(map.getZoom() < FILTER_MIN_ZOOM)
+    const read = () => setOut(map.getZoom() < min)
     read()
     map.on('zoom', read)
     return () => {
       map.off('zoom', read)
     }
-  }, [map])
+  }, [map, min])
   return out
 }
 
@@ -205,7 +206,7 @@ const filterHeight = publishHeight('--filter-height')
 /** The open panel, or what is left of it folded: always with the note and the bulletins. */
 export function TerrainFilterPanel({ state, map, view, point, line }: Props) {
   const { filter, open, setFilter } = state
-  const zoomedOut = useZoomedOut(map)
+  const zoomedOut = useZoomedOut(map, filter)
   // Only the open panel names it: with no filter, nothing is read.
   const { source } = useViewSource(open ? map : null, { credit: false })
   const [tab, setTab] = useState<(typeof TABS)[number]>('aspect')

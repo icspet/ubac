@@ -68,19 +68,25 @@ async function serveRanges(route: Route, archive: Uint8Array) {
 
 /**
  * `down`: the regional archive answers 503 until `restore` is called. `coarse`: there is no regional
- * archive, and the planet one has the relief at z12. `brokenNorth`:
+ * archive, and the planet one has the relief at z12; `planet` serves that one beside the regional. `brokenNorth`:
  * there is a tile north of it, and it cannot be decoded.
  */
 export async function mockSlopedDem(
   page: Page,
-  options: { down?: boolean; coarse?: boolean; bands?: Bands; brokenNorth?: boolean } = {},
+  options: {
+    down?: boolean
+    coarse?: boolean
+    planet?: boolean
+    bands?: Bands
+    brokenNorth?: boolean
+  } = {},
 ) {
   const bands = options.bands ?? BANDS
   const tiles = [{ z: Z, x: X, y: Y, data: await tile(bands) }]
   if (options.brokenNorth) tiles.push({ z: Z, x: X, y: Y - 1, data: new Uint8Array([1, 2, 3]) })
   const archive = writePmtiles(tiles, { metadata: { name: 'Sloped' } })
   let down = options.down ?? false
-  if (options.coarse) {
+  if (options.coarse || options.planet) {
     const planet = writePmtiles([{ z: Z - 1, x: X >> 1, y: Y >> 1, data: await tile(bands) }], {
       metadata: { name: 'Coarse' },
     })

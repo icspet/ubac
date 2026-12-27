@@ -464,9 +464,10 @@
     min-height: 0;
   }
 
-  /* The links stay at the bottom, whatever is said over them. */
+  /* The links stay at the bottom, whatever is said over them: four things can be said. */
   .filter--open .filter-status {
     min-height: 0;
+    font-size: 13px;
   }
 
   .filter-foot {

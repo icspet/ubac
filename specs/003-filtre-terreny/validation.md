@@ -304,3 +304,81 @@ Els 4 ms es compleixen en els quatre casos. Amb la CPU alentida, l'últim redibu
 
 L'òrbita compleix el 10 %. Les voltes varien fins a 26 fps entre elles, més que la diferència a 1440.
 Falta mesurar SC-003 a l'iPhone 13 amb la capa real.
+
+## El filtre de lluny, de z10 a z12, contra z13 (#331, 2026-12-27)
+
+`pnpm validate:filter-far`, uns 40 s. Dues tessel·les z10: Chamonix (10/531/364) i la Vall Fosca
+(10/514/378). Les classes surten dels arxius construïts, l'altitud de z10 a z12 de `planet.pmtiles`
+i la referència és el filtre **segons el relleu de z13** sobre els píxels que hi ha sota de cada
+píxel llunyà. No és una comparació amb el terreny real: les classes són el màxim del mateix pendent
+de z13 que fa de referència, i el 0,00 % prova que els píxels estan alineats, no que el terreny no
+sigui més dret. L'script llegeix sempre les tessel·les veïnes; l'app no sempre les té.
+
+**stdout | validation/filter-far.validation.ts > the far filter against the z13 ground under it**
+
+
+
+**Chamonix**
+
+| Filtre | Zoom | Marcats amb terreny al màxim o més | Compleixen i no es marquen | Marcats sense cap terreny que compleixi |
+|---|---|---|---|---|
+| 30–45° (per defecte) | z10 | 0,00 % | 50,74 % | 0,00 % |
+| 30–45° (per defecte) | z11 | 0,00 % | 37,33 % | 0,00 % |
+| 30–45° (per defecte) | z12 | 0,00 % | 20,00 % | 0,00 % |
+| 30–35° | z10 | 0,00 % | 82,18 % | 0,00 % |
+| 30–35° | z11 | 0,00 % | 69,09 % | 0,00 % |
+| 30–35° | z12 | 0,00 % | 44,36 % | 0,00 % |
+| Menys de 30° | z10 | 0,00 % | 69,17 % | 0,00 % |
+| Menys de 30° | z11 | 0,00 % | 48,06 % | 0,00 % |
+| Menys de 30° | z12 | 0,00 % | 23,16 % | 0,00 % |
+| 20° i més | z10 | - | 11,42 % | 0,01 % |
+| 20° i més | z11 | - | 11,04 % | 0,05 % |
+| 20° i més | z12 | - | 6,84 % | 0,27 % |
+| 45° i més | z10 | - | 0,00 % | 0,00 % |
+| 45° i més | z11 | - | 0,00 % | 0,00 % |
+| 45° i més | z12 | - | 0,00 % | 0,00 % |
+| 50° i més | z10 | - | 0,00 % | 21,11 % |
+| 50° i més | z11 | - | 0,00 % | 24,53 % |
+| 50° i més | z12 | - | 0,00 % | 27,96 % |
+| 30–45°, N NE NW | z10 | 0,00 % | 64,27 % | 3,59 % |
+| 30–45°, N NE NW | z11 | 0,00 % | 47,61 % | 2,81 % |
+| 30–45°, N NE NW | z12 | 0,00 % | 25,87 % | 1,94 % |
+
+**Vall Fosca**
+
+| Filtre | Zoom | Marcats amb terreny al màxim o més | Compleixen i no es marquen | Marcats sense cap terreny que compleixi |
+|---|---|---|---|---|
+| 30–45° (per defecte) | z10 | 0,00 % | 26,89 % | 0,00 % |
+| 30–45° (per defecte) | z11 | 0,00 % | 18,43 % | 0,00 % |
+| 30–45° (per defecte) | z12 | 0,00 % | 9,43 % | 0,00 % |
+| 30–35° | z10 | 0,00 % | 71,57 % | 0,00 % |
+| 30–35° | z11 | 0,00 % | 59,02 % | 0,00 % |
+| 30–35° | z12 | 0,00 % | 36,66 % | 0,00 % |
+| Menys de 30° | z10 | 0,00 % | 61,03 % | 0,00 % |
+| Menys de 30° | z11 | 0,00 % | 40,42 % | 0,00 % |
+| Menys de 30° | z12 | 0,00 % | 18,81 % | 0,00 % |
+| 20° i més | z10 | - | 19,03 % | 0,00 % |
+| 20° i més | z11 | - | 16,46 % | 0,04 % |
+| 20° i més | z12 | - | 9,20 % | 0,27 % |
+| 45° i més | z10 | - | 0,00 % | 0,00 % |
+| 45° i més | z11 | - | 0,00 % | 0,00 % |
+| 45° i més | z12 | - | 0,00 % | 0,00 % |
+| 50° i més | z10 | - | 0,00 % | 40,74 % |
+| 50° i més | z11 | - | 0,00 % | 44,08 % |
+| 50° i més | z12 | - | 0,00 % | 46,84 % |
+| 30–45°, N NE NW | z10 | 0,00 % | 49,71 % | 2,99 % |
+| 30–45°, N NE NW | z11 | 0,00 % | 32,79 % | 2,01 % |
+| 30–45°, N NE NW | z12 | 0,00 % | 15,84 % | 1,19 % |
+
+- Segons el relleu de z13, cap píxel marcat amaga terreny al màxim o més, i amb 45° i 50° no
+  queda res sense marcar.
+- «50° i més» marca tota la classe de 45: entre el 21 % i el 47 % dels píxels marcats no tenen 50° a
+  sota.
+- El que compleix i no es marca és molt amb un màxim: un píxel de z10 cobreix 64 píxels de z13 i
+  n'hi ha prou d'un al màxim o més per deixar-lo fora. Amb un mínim de 20° en falta entre el 7 % i
+  el 19 %.
+- Els màxims per sota de 30° no es pinten de lluny. La primera mesura de la mateixa targeta, amb el
+  pendent gruixut i les dues zones juntes, donava que a z10 el 71 % del que marcava «Flat» tenia
+  terreny de 5° o més, i el 37 % del que marcava «menys de 25°» en tenia de 25° o més.
+- Forats: `reduceTile` omple amb classe 0 un fill que no existeix. Als set arxius construïts no
+  falta cap tessel·la z13 sota cap tessel·la z10, z11 o z12 (mirat als directoris, només lectura).
