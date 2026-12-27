@@ -1,7 +1,209 @@
-import type { TileId } from '../slope/core'
+/**
+ * The drawn winter map of one tile (spec 019): snow lit by the shape of the ground, and rock where
+ * it is very steep. A tile and its neighbours meet without a seam, because everything here comes
+ * from the ground around a pixel and from its place in the world, never from its place in the tile.
+ */
+import { hivern } from '@ubac/design-tokens'
+import { type TileId, tileCentreLatitude } from '../slope/core'
+import { groundAround, slopeBlock } from '../slope/interpolate'
 import type { ElevationGrid, SideGrids } from '../slope/point'
+import { metersPerPixel } from '../slope/slope'
 
-/** The drawn winter map of one tile (spec 019), from its own relief and that of its sides. */
-export function paintWinter(_tile: TileId, centre: ElevationGrid, _sides: SideGrids) {
-  return new Uint8ClampedArray(centre.size * centre.size * 4)
+/** The sun of the drawing, the same at every hour (spec 019): from the south-east, degrees. */
+const SUN_AZIMUTH = 135
+const SUN_ALTITUDE = 38
+
+/** Rock starts to show at this slope, in degrees, and is at its fullest this many above. */
+const ROCK_FROM = 47
+const ROCK_RAMP = 9
+const ROCK_COVER = 0.9
+/** The slope that ground counts as when it is only known to be in the steepest class. */
+const ROCK_MARKED = 52
+/** Degrees that the grain and the roughness of the ground move the edge of the rock by. */
+const ROCK_GRAIN = 3.5
+const ROCK_ROUGH = 8
+
+/** Ribs and grooves: ground this many metres over what is this far around it is as rough as it gets. */
+const ROUGH_RADIUS = 15
+const ROUGH_HEIGHT = 4
+/** Hollows get less light and crests more: the radii in metres that are looked at. */
+const HOLLOW_RADII = [30, 100, 300] as const
+
+/** Lower than any ground: what an image holds where there is no elevation. */
+const NO_ELEVATION = -12_000
+
+const EARTH = 40_075_016.686
+
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
+
+/** A fixed value from -1 to 1 for a corner of the noise lattice. */
+function corner(x: number, y: number): number {
+  let h = Math.imul(x, 0x27d4eb2d) ^ Math.imul(y, 0x165667b1)
+  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d)
+  h = Math.imul(h ^ (h >>> 12), 0x297a2d39)
+  return ((h ^ (h >>> 15)) >>> 0) / 0x7fffffff - 1
+}
+
+function valueNoise(x: number, y: number): number {
+  const [i, j] = [Math.floor(x), Math.floor(y)]
+  const ease = (t: number) => t * t * (3 - 2 * t)
+  const [u, v] = [ease(x - i), ease(y - j)]
+  const top = corner(i, j) + (corner(i + 1, j) - corner(i, j)) * u
+  const low = corner(i, j + 1) + (corner(i + 1, j + 1) - corner(i, j + 1)) * u
+  return top + (low - top) * v
+}
+
+/**
+ * The cells of the grain, in Mercator metres (about 5 and 20 m on the ground), and how much each
+ * counts. The wider one counts less, or it shows as smudges close up.
+ */
+const GRAIN = [
+  { cell: 8, share: 1 },
+  { cell: 32, share: 0.6 },
+] as const
+/** Brings the sum of the octaves to a spread of about 1. */
+const GRAIN_GAIN = 2
+
+/**
+ * The grain at a place of the world, in Mercator metres, around zero. `pixel` is the size of a
+ * pixel there: an octave fades out as its cells near two pixels, so from far away the mean is left.
+ */
+export function grain(east: number, south: number, pixel: number): number {
+  let sum = 0
+  for (const { cell, share } of GRAIN) {
+    const weight = share * clamp(cell / pixel - 2, 0, 1)
+    if (weight > 0) sum += weight * valueNoise(east / cell, south / cell)
+  }
+  return sum * GRAIN_GAIN
+}
+
+const rgbOf = (hex: string) =>
+  [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16)) as [number, number, number]
+
+/**
+ * The heights of a tile and of as far past its sides as `reach` pixels, so that they are read by
+ * index. The corners outside the tile are never read, and stay empty. `holed` when any is missing.
+ */
+function heightsAround(centre: ElevationGrid, sides: SideGrids, reach: number) {
+  const size = centre.size
+  const ground = groundAround(centre, sides)
+  const stride = size + 2 * reach
+  const heights = new Float32Array(stride * stride)
+  let holed = false
+  for (let y = -reach; y < size + reach; y++) {
+    const inRow = y >= 0 && y < size
+    for (let x = -reach; x < size + reach; x++) {
+      // Past two sides at once, only the ring that the slope reads.
+      const inRing = x >= -1 && x <= size && y >= -1 && y <= size
+      if (!inRow && !(x >= 0 && x < size) && !inRing) continue
+      const value = inRow && x >= 0 && x < size ? centre.at(x, y) : ground(x, y)
+      if (!(value > NO_ELEVATION)) holed = true
+      heights[(y + reach) * stride + x + reach] = value
+    }
+  }
+  return { heights, stride, holed }
+}
+
+/**
+ * The RGBA pixels of a tile, row by row. `sides` are the four tiles that share a side with it,
+ * less those that do not exist. `steep` marks the pixels that hold ground of the steepest class,
+ * for far out, where the relief is smoother than the ground: the rock then comes from it alone.
+ */
+export function paintWinter(
+  { z, x: column, y: row }: TileId,
+  centre: ElevationGrid,
+  sides: SideGrids,
+  steep?: (x: number, y: number) => boolean,
+): Uint8ClampedArray {
+  const size = centre.size
+  const cell = (metersPerPixel(tileCentreLatitude(z, row), z) * 512) / size
+  const pixel = EARTH / (2 ** z * size)
+  /** A radius in metres as whole pixels, or none where it is under half a pixel. */
+  const pixelsIn = (metres: number) => Math.min(size - 1, Math.round(metres / cell))
+  const roughAt = pixelsIn(ROUGH_RADIUS)
+  const hollows = HOLLOW_RADII.map((radius) => ({ radius, at: pixelsIn(radius) })).filter(
+    ({ at }) => at > 0,
+  )
+  const reach = Math.max(1, roughAt, ...hollows.map(({ at }) => at))
+  const { heights, stride, holed } = heightsAround(centre, sides, reach)
+  const height = (x: number, y: number) => heights[(y + reach) * stride + x + reach] as number
+
+  const downhill = new Float32Array(2 * size * size)
+  const slope = slopeBlock(height, [0, 0, size, size], cell, undefined, downhill)
+
+  /** How far a pixel is over the mean of the four at `at` pixels from it, in metres. */
+  const over = (i: number, at: number) => {
+    const z0 = heights[i] as number
+    const down = at * stride
+    let west = heights[i - at] as number
+    let east = heights[i + at] as number
+    let north = heights[i - down] as number
+    let south = heights[i + down] as number
+    if (holed) {
+      // A sample with no elevation counts as level ground.
+      if (!(west > NO_ELEVATION)) west = z0
+      if (!(east > NO_ELEVATION)) east = z0
+      if (!(north > NO_ELEVATION)) north = z0
+      if (!(south > NO_ELEVATION)) south = z0
+    }
+    return z0 - (west + east + north + south) / 4
+  }
+  /** Whether a pixel or one that its slope is read from has no elevation. */
+  const unknown = (x: number, y: number) => {
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) if (!(height(x + dx, y + dy) > NO_ELEVATION)) return true
+    }
+    return false
+  }
+
+  const azimuth = (SUN_AZIMUTH * Math.PI) / 180
+  const altitude = (SUN_ALTITUDE * Math.PI) / 180
+  const sunEast = Math.sin(azimuth) * Math.cos(altitude)
+  const sunNorth = Math.cos(azimuth) * Math.cos(altitude)
+  const sunUp = Math.sin(altitude)
+  const [shade, snow, rock] = [hivern.ombra, hivern.neu, hivern.roca].map(rgbOf) as [
+    [number, number, number],
+    [number, number, number],
+    [number, number, number],
+  ]
+
+  const out = new Uint8ClampedArray(size * size * 4)
+  for (let y = 0; y < size; y++) {
+    const south = (row * size + y + 0.5) * pixel
+    for (let x = 0; x < size; x++) {
+      if (holed && unknown(x, y)) continue
+      const i = y * size + x
+      const at = (y + reach) * stride + x + reach
+      const east = downhill[2 * i] as number
+      const north = downhill[2 * i + 1] as number
+      const facing =
+        (east * sunEast + north * sunNorth + sunUp) / Math.sqrt(1 + east * east + north * north)
+
+      let open = 0
+      for (const hollow of hollows) {
+        open += clamp(over(at, hollow.at) / (hollow.radius * 0.5), -1, 1)
+      }
+      const lit = (0.3 + 0.85 * clamp(facing, 0, 1)) * clamp(0.85 + 0.16 * open, 0.5, 1.1)
+
+      // Fades out where the radius is under a pixel.
+      const rough = roughAt > 0 ? clamp(over(at, roughAt) / ROUGH_HEIGHT, -1, 1) : 0
+      const degrees = steep ? (steep(x, y) ? ROCK_MARKED : 0) : (slope[i] as number)
+      let bare = 0
+      if (degrees > ROCK_FROM - 2 * ROCK_GRAIN - ROCK_ROUGH) {
+        const speckle = grain((column * size + x + 0.5) * pixel, south, pixel)
+        const past = degrees + ROCK_GRAIN * speckle + ROCK_ROUGH * rough - ROCK_FROM
+        bare = clamp(past / ROCK_RAMP, 0, 1) * ROCK_COVER
+      }
+
+      const towards = clamp((lit - 0.3) / 0.75, 0, 1)
+      for (let c = 0; c < 3; c++) {
+        const from = shade[c as 0]
+        const white = from + (snow[c as 0] - from) * towards
+        const stone = rock[c as 0] * (0.45 + lit)
+        out[4 * i + c] = white + (stone - white) * bare
+      }
+      out[4 * i + 3] = 255
+    }
+  }
+  return out
 }
