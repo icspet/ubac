@@ -521,4 +521,62 @@ describe('createFilterLayer', () => {
     t.layer.setFilter({ sectors: [], slopeMin: 30 })
     expect(t.ranges).toEqual([13, 10])
   })
+
+  // MapLibre draws a painted ancestor, or painted children, over a tile it has no picture of.
+  const OVER = { z: 12, x: TILE.x >> 1, y: TILE.y >> 1 }
+  const offline = async (tile: { z: number }) => {
+    if (tile.z === 13) throw new Error('offline')
+    return dem()
+  }
+
+  it('says estimate where a tile from z13 failed and one from far out stands in', async () => {
+    const t = setup()
+    vi.mocked(t.data.getDem).mockImplementation(offline)
+    await expect(t.ask()).rejects.toThrow('offline')
+    await tick()
+    expect(t.views.at(-1)).not.toHaveProperty('estimate')
+    await t.ask(OVER)
+    await tick()
+    expect(t.views.at(-1)?.estimate).toBe(true)
+    expect(t.views.at(-1)?.tiles).toMatchObject({ failed: 1 })
+  })
+
+  it('says estimate while a tile from z13 loads over one painted from far out', async () => {
+    const t = setup({ hold: true })
+    t.cover([OVER])
+    const far = t.ask(OVER)
+    await tick()
+    t.replies[0]?.()
+    await far
+    t.cover([TILE])
+    t.fire('moveend')
+    void t.ask()
+    await tick()
+    expect(t.views.at(-1)?.tiles?.loading).toBeGreaterThan(0)
+    expect(t.views.at(-1)?.estimate).toBe(true)
+  })
+
+  it('says estimate while a far tile loads over the finer ones painted from far out', async () => {
+    const t = setup()
+    t.cover([OVER])
+    await t.ask(OVER)
+    await tick()
+    t.cover([{ z: 11, x: OVER.x >> 1, y: OVER.y >> 1 }])
+    t.fire('moveend')
+    expect(t.views.at(-1)?.estimate).toBe(true)
+  })
+
+  it('says nothing of an estimate where no far tile was painted', async () => {
+    const t = setup()
+    vi.mocked(t.data.getClasses).mockResolvedValue({ coverage: 'no-data' })
+    t.cover([FAR])
+    await t.ask(FAR)
+    await tick()
+    expect(t.views.at(-1)).not.toHaveProperty('estimate')
+    vi.mocked(t.data.getClasses).mockRejectedValue(new Error('offline'))
+    t.layer.setFilter({ sectors: ['N'] })
+    await expect(t.ask(FAR)).rejects.toThrow()
+    await tick()
+    expect(t.views.at(-1)).not.toHaveProperty('estimate')
+  })
 })

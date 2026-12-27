@@ -18,7 +18,8 @@ import { readClassPng } from '../../../packages/slope-build/src/png'
  * #331: the far filter (z10 to z12) against the ground it stands for, the z13 pixels under each of
  * its pixels. The classes come from the built archives (UBAC_SLOPE_DIR), the z13 elevation from the
  * build's cache (read only) and z10 to z12 elevation from the planet archive, as the app reads it.
- * Run with `pnpm validate:filter-far`.
+ * The truth is the z13 relief, not the ground, and every tile is read with its neighbours, which the
+ * app does not always have. Run with `pnpm validate:filter-far`.
  */
 const dir = process.env.UBAC_SLOPE_DIR || join(homedir(), 'ubac-data', 'slope')
 const SIZE = 512
@@ -169,7 +170,7 @@ test('the far filter against the z13 ground under it', async () => {
           const { indices } = readClassPng(png)
           const { elevation, slope, aspect } = await ground(z, x, y)
           for (const [bit, [name, filter]] of FILTERS.entries()) {
-            const key = `${z} ${name}`
+            const key = `${block.name} ${z} ${name}`
             const c = counts.get(key) ?? {
               marked: 0,
               past: 0,
@@ -204,28 +205,32 @@ test('the far filter against the z13 ground under it', async () => {
     archive.close()
   }
 
-  const lines = [
-    '| Filtre | Zoom | Marcats amb terreny al màxim o més | Compleixen i no es marquen | Marcats sense cap terreny que compleixi |',
-    '|---|---|---|---|---|',
-  ]
-  for (const [name, filter] of FILTERS) {
-    for (const z of [10, 11, 12]) {
-      const c = counts.get(`${z} ${name}`) as Count
-      lines.push(
-        `| ${name} | z${z} | ${filter.slopeMax === undefined ? '-' : share(c.past, c.marked)} | ` +
-          `${share(c.unmarked, c.holding)} | ${share(c.empty, c.marked)} |`,
-      )
+  for (const block of BLOCKS) {
+    const lines = [
+      `${block.name}, against the filter on the z13 relief`,
+      '| Filtre | Zoom | Marcats amb terreny al màxim o més | Compleixen i no es marquen | Marcats sense cap terreny que compleixi |',
+      '|---|---|---|---|---|',
+    ]
+    for (const [name, filter] of FILTERS) {
+      for (const z of [10, 11, 12]) {
+        const c = counts.get(`${block.name} ${z} ${name}`) as Count
+        lines.push(
+          `| ${name} | z${z} | ${filter.slopeMax === undefined ? '-' : share(c.past, c.marked)} | ` +
+            `${share(c.unmarked, c.holding)} | ${share(c.empty, c.marked)} |`,
+        )
+      }
     }
+    console.log(`\n${lines.join('\n')}\n`)
   }
-  console.log(`\n${lines.join('\n')}\n`)
 
   // What the rule promises (#331): no marked pixel hides ground at or past a maximum, and no
   // ground of a minimum past the classes is left out.
-  for (const [name, { slopeMin, slopeMax }] of FILTERS) {
-    for (const z of [10, 11, 12]) {
-      const c = counts.get(`${z} ${name}`) as Count
-      if (slopeMax !== undefined) expect(c.past, `${name} at z${z}`).toBe(0)
-      if ((slopeMin ?? 0) >= 45) expect(c.unmarked, `${name} at z${z}`).toBe(0)
-    }
+  for (const [key, c] of counts) {
+    const name = key.slice(key.search(/ 1[012] /) + 4)
+    const filter = FILTERS.find(([n]) => n === name)?.[1]
+    if (!filter) throw new Error(`No filter ${name}`)
+    const { slopeMin, slopeMax } = filter
+    if (slopeMax !== undefined) expect(c.past, key).toBe(0)
+    if ((slopeMin ?? 0) >= 45) expect(c.unmarked, key).toBe(0)
   }
 }, 600_000)

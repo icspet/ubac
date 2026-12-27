@@ -143,8 +143,10 @@ export interface FilterView {
 function estimateText({ slopeMin, slopeMax }: Partial<TerrainFilter>): string {
   const said = 'From far out this is an estimate.'
   // A minimum past the last class marks all of it (`farLimits`).
-  if (slopeMin !== undefined && slopeMin > 45) return `${said} Ground from 45° is marked.`
-  return slopeMax === undefined ? said : `${said} Ground mixed with steeper ground is not marked.`
+  if (slopeMin !== undefined && slopeMin > 45) return `${said} Any ground from 45° counts.`
+  if (slopeMax !== undefined) return `${said} Ground mixed with steeper ground is not marked.`
+  // Under 30 the classes cannot say where the minimum is met: the smooth relief misses some.
+  return slopeMin !== undefined && slopeMin < 30 ? `${said} Some matching ground is missing.` : said
 }
 
 /**

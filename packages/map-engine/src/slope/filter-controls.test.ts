@@ -233,7 +233,14 @@ describe('filterStatus from far out', () => {
       'From far out this is an estimate. Ground mixed with steeper ground is not marked.',
     ])
     expect(said(45)).toEqual(['From far out this is an estimate.'])
-    expect(said(50)).toEqual(['From far out this is an estimate. Ground from 45° is marked.'])
+    expect(said(50)).toEqual(['From far out this is an estimate. Any ground from 45° counts.'])
+  })
+
+  it('says some matching ground is missing under a minimum below 30', () => {
+    expect(said(20)).toEqual(['From far out this is an estimate. Some matching ground is missing.'])
+    expect(said(20, 35)).toEqual([
+      'From far out this is an estimate. Ground mixed with steeper ground is not marked.',
+    ])
   })
 
   it('claims no search with no result from an estimate', () => {

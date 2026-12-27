@@ -132,6 +132,13 @@ const nameOf = ({ z, x, y }: TileId) => `${z}/${x}/${y}`
 /** Whether a tile is painted from its classes, as an estimate. */
 const isFar = (tile: TileId) => tile.z < SLOPE_BASE_ZOOM
 
+/** The tile `levels` zooms over one, or itself. */
+const above = ({ z, x, y }: TileId, levels: number): TileId => ({
+  z: z - levels,
+  x: x >> levels,
+  y: y >> levels,
+})
+
 /** The elevation a tile is painted from: that of z13, or its own under it. */
 const windowOf = (tile: TileId): BaseWindow =>
   isFar(tile) ? { tile, x0: 0, y0: 0, size: SIZE } : baseWindow(tile)
@@ -210,6 +217,29 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
     return { covering, near }
   }
 
+  /**
+   * Whether what the map draws where a tile goes is painted from far out: the tile itself, or,
+   * while it has no picture (loading or failed), what MapLibre draws there in its place. That is
+   * the nearest painted tile over it, or the finer ones painted within it.
+   */
+  const drawnFromFar = (tile: TileId) => {
+    const painted = (entry: Entry | undefined) =>
+      entry?.state === 'matched' || entry?.state === 'unmatched'
+    for (let levels = 0; tile.z - levels >= SLOPE_MIN_ZOOM; levels++) {
+      const at = above(tile, levels)
+      const entry = entries.get(nameOf(at))
+      if (painted(entry)) return isFar(at)
+      // With no data the tile is drawn, and empty.
+      if (levels === 0 && entry?.state === 'noData') return false
+    }
+    return [...entries].some(([name, entry]) => {
+      const [z, x, y] = name.split('/').map(Number) as [number, number, number]
+      const under = { z, x, y }
+      if (z <= tile.z || !isFar(under) || !painted(entry)) return false
+      return nameOf(above(under, z - tile.z)) === nameOf(tile)
+    })
+  }
+
   /** What the panel says of the view, told only when it changes. */
   const tell = (idle = false) => {
     if (destroyed) return
@@ -231,7 +261,7 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
       view = {
         tiles,
         distant: near.length < covering.length,
-        ...(near.some(isFar) && { estimate: true }),
+        ...(near.some(drawnFromFar) && { estimate: true }),
       }
     }
     const next = JSON.stringify(view)

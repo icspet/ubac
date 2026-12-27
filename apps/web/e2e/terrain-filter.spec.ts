@@ -634,6 +634,21 @@ test.describe('on the map', { tag: '@real-map' }, () => {
     await page.screenshot({ path: test.info().outputPath('far-folded.png') })
   })
 
+  // Card #331: MapLibre draws the tile above one that failed, and that one is an estimate.
+  test('says estimate where a failed z13 tile is covered from far out', async ({ page }) => {
+    await mockSlopedDem(page, { down: true, planet: true })
+    const [lng, lat] = at(256)
+    await open(page, undefined, `/?view=filter&slope=45-#13/${lat}/${lng}/0/0`)
+    const said = folded(page).locator('.filter-status')
+    await expect(said).toContainText('Part of the filter could not load', { timeout: 60_000 })
+    await expect(said).toContainText('From far out this is an estimate.')
+    // The tile above is what is drawn there.
+    await page.screenshot({ path: test.info().outputPath('failed-z13.png') })
+    const covered = await shot(page)
+    await pickView(page, 'Relief')
+    await expectMap(page, covered, false)
+  })
+
   test('asks to zoom in for Flat from far out, and paints nothing', async ({ page }) => {
     await open(page, undefined, `/?view=filter&slope=-5${FAR.slice(1)}`)
     await expect(folded(page).locator('.filter-status')).toHaveText('Zoom in to see the filter')
