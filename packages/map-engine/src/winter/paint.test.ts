@@ -1,0 +1,155 @@
+import { hivern } from '@ubac/design-tokens'
+import { describe, expect, it } from 'vitest'
+import type { TileId } from '../slope/core'
+import type { ElevationGrid, SideGrids } from '../slope/point'
+import { metersPerPixel } from '../slope/slope'
+import { grain, paintWinter } from './paint'
+
+const SIZE = 128
+/** A z14 tile in the Pyrenees, and its eastern neighbour. */
+const tile: TileId = { z: 14, x: 8222, y: 6049 }
+const east: TileId = { ...tile, x: tile.x + 1 }
+/** Ground metres per pixel of a test tile, which is smaller than a real one. */
+const CELL = (metersPerPixel(42.63, tile.z) * 512) / SIZE
+
+/** Ground given by its height in metres at (east, south) pixels from the corner of `tile`. */
+type Surface = (x: number, y: number) => number
+const gridOf = (surface: Surface, dx = 0, dy = 0): ElevationGrid => ({
+  size: SIZE,
+  at: (x, y) => surface(x + dx * SIZE, y + dy * SIZE),
+})
+const sidesOf = (surface: Surface, dx = 0): SideGrids => ({
+  west: gridOf(surface, dx - 1),
+  east: gridOf(surface, dx + 1),
+  north: gridOf(surface, dx, -1),
+  south: gridOf(surface, dx, 1),
+})
+const paint = (surface: Surface, at = tile, dx = 0, steep?: (x: number, y: number) => boolean) =>
+  paintWinter(at, gridOf(surface, dx), sidesOf(surface, dx), steep)
+
+/** A plane of `degrees` that falls towards a compass bearing. */
+const plane = (degrees: number, towards: number, base = 2500): Surface => {
+  const rise = Math.tan((degrees * Math.PI) / 180) * CELL
+  const [e, n] = [Math.sin((towards * Math.PI) / 180), Math.cos((towards * Math.PI) / 180)]
+  return (x, y) => base - rise * (e * x - n * y)
+}
+const pixel = (rgba: Uint8ClampedArray, x: number, y: number) =>
+  [...rgba.subarray((y * SIZE + x) * 4, (y * SIZE + x) * 4 + 4)] as [number, number, number, number]
+const pixels = (rgba: Uint8ClampedArray) =>
+  Array.from({ length: SIZE * SIZE }, (_, i) => pixel(rgba, i % SIZE, Math.floor(i / SIZE)))
+const light = ([r, g, b]: number[]) => ((r as number) + (g as number) + (b as number)) / 3
+const meanLight = (rgba: Uint8ClampedArray) =>
+  pixels(rgba).reduce((sum, p) => sum + light(p), 0) / (SIZE * SIZE)
+const rgbOf = (hex: string) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16))
+
+/** A ridge with a gully, steep enough on one side for rock. */
+const rough: Surface = (x, y) =>
+  2400 + 260 * Math.sin(x / 23) * Math.cos(y / 31) + 30 * Math.sin((x + 2 * y) / 7)
+
+describe('the drawn winter map', () => {
+  it('has only cool and neutral colours in its token', () => {
+    for (const colour of Object.values(hivern)) {
+      const [r, g, b] = rgbOf(colour) as [number, number, number]
+      expect(r <= g && g <= b, colour).toBe(true)
+    }
+  })
+
+  it('paints no warm and no green pixel', () => {
+    const warm = pixels(paint(rough)).filter(([r, g, b]) => r > g || g > b)
+    expect(warm).toEqual([])
+  })
+
+  it('lays snow down to a flat valley floor', () => {
+    const floor = paint(() => 120)
+    for (const [, , b, a] of pixels(floor)) {
+      expect(a).toBe(255)
+      expect(b).toBeGreaterThan(190)
+    }
+  })
+
+  it('is brighter towards the sun of the south-east than away from it', () => {
+    expect(meanLight(paint(plane(30, 135)))).toBeGreaterThan(meanLight(paint(plane(30, 315))) + 40)
+  })
+
+  it('bares rock on very steep ground only', () => {
+    const blue = (rgba: Uint8ClampedArray) => pixels(rgba).map(([r, , b]) => b - r)
+    // Snow in the shade is far bluer than rock.
+    expect(Math.min(...blue(paint(plane(35, 315))))).toBeGreaterThan(45)
+    expect(Math.max(...blue(paint(plane(62, 315))))).toBeLessThan(35)
+  })
+
+  it('breaks the edge of the rock instead of drawing a line', () => {
+    const edge = paint(plane(50, 315))
+    expect(new Set(pixels(edge).map(String)).size).toBeGreaterThan(20)
+  })
+
+  it('takes the rock from the steep pixels when it is given them', () => {
+    const gentle = plane(20, 315)
+    const marked = paint(gentle, tile, 0, (x) => x < SIZE / 2)
+    const rockless = paint(gentle)
+    expect(light(pixel(marked, 10, 60))).toBeLessThan(light(pixel(rockless, 10, 60)) - 20)
+    expect(pixel(marked, 100, 60)).toEqual(pixel(rockless, 100, 60))
+    // Steep in the coarse relief but not marked: snow.
+    const unmarked = paint(plane(62, 315), tile, 0, () => false)
+    expect(Math.min(...pixels(unmarked).map(([r, , b]) => b - r))).toBeGreaterThan(45)
+  })
+
+  it('leaves ground with no elevation clear, never white, and what touches it', () => {
+    // Terrarium black, what an image has where there is no data.
+    const holed: Surface = (x, y) => (x >= 40 && x < 50 && y >= 40 && y < 50 ? -32768 : 1500)
+    const rgba = paint(holed)
+    expect(pixel(rgba, 45, 45)).toEqual([0, 0, 0, 0])
+    expect(pixel(rgba, 39, 45)).toEqual([0, 0, 0, 0])
+    expect(pixel(rgba, 37, 45)[3]).toBe(255)
+  })
+
+  it('gives the same pixels on every visit', () => {
+    expect(paint(rough)).toEqual(paint(rough))
+  })
+
+  it('draws the edge of two neighbour tiles without a seam', () => {
+    const [left, right] = [paint(rough), paint(rough, east, 1)]
+    const step = (a: number[], b: number[]) => Math.abs(light(a) - light(b))
+    let inside = 0
+    let across = 0
+    for (let y = 0; y < SIZE; y++) {
+      for (let x = 0; x + 1 < SIZE; x++) {
+        inside += step(pixel(left, x, y), pixel(left, x + 1, y))
+      }
+      across += step(pixel(left, SIZE - 1, y), pixel(right, 0, y))
+    }
+    expect(across / SIZE).toBeLessThan((1.3 * inside) / (SIZE * (SIZE - 1)))
+  })
+
+  it('reads past its sides: without them the edge is another', () => {
+    const alone = paintWinter(tile, gridOf(rough), {})
+    const joined = paint(rough)
+    expect(pixel(alone, 60, 60)).toEqual(pixel(joined, 60, 60))
+    const column = (rgba: Uint8ClampedArray) =>
+      Array.from({ length: SIZE }, (_, y) => pixel(rgba, SIZE - 1, y))
+    expect(column(alone)).not.toEqual(column(joined))
+  })
+})
+
+describe('the grain', () => {
+  const places = Array.from({ length: 4000 }, (_, i) => [71234 + i * 13.7, 5250000 - i * 9.1])
+
+  it('is fixed to the world, so two zooms that resolve it agree', () => {
+    for (const [e, n] of places.slice(0, 50) as [number, number][]) {
+      expect(grain(e, n, 0.6)).toBe(grain(e, n, 1.2))
+    }
+  })
+
+  it('swings both ways around nothing', () => {
+    const values = places.map(([e, n]) => grain(e as number, n as number, 1))
+    const mean = values.reduce((a, b) => a + b, 0) / values.length
+    const spread = Math.sqrt(values.reduce((a, v) => a + (v - mean) ** 2, 0) / values.length)
+    expect(Math.abs(mean)).toBeLessThan(0.1)
+    expect(spread).toBeGreaterThan(0.7)
+    expect(spread).toBeLessThan(1.3)
+  })
+
+  it('fades to its mean where its cells are too small to be seen', () => {
+    expect(grain(71234, 5250000, 100)).toBe(0)
+  })
+})
