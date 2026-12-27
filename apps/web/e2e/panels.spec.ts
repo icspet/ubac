@@ -566,12 +566,14 @@ const onCorners = (page: Page) =>
       const mine = element.getBoundingClientRect()
       const its = panel.getBoundingClientRect()
       const clear =
-        panel !== element &&
-        ((mine.top >= its.top + radius && mine.bottom <= its.bottom - radius) ||
-          mine.right <= its.right - radius ||
-          // The bar itself starts and ends further in than its element.
-          Number.parseFloat(getComputedStyle(element, '::-webkit-scrollbar-track').marginTop) >=
-            radius)
+        // No bar at all, where the whole panel scrolls.
+        getComputedStyle(element).scrollbarWidth === 'none' ||
+        (panel !== element &&
+          ((mine.top >= its.top + radius && mine.bottom <= its.bottom - radius) ||
+            mine.right <= its.right - radius ||
+            // The bar itself starts and ends further in than its element.
+            Number.parseFloat(getComputedStyle(element, '::-webkit-scrollbar-track').marginTop) >=
+              radius))
       found.push({ name: element.className, clear })
     }
     return found
@@ -613,7 +615,8 @@ test.describe('no scrollbar on a rounded corner', () => {
       const back = page.locator('.search__back')
       if (await back.isVisible()) await back.click()
       await openLine(page)
-      await expectClearCorners(page, 'track-panel__body')
+      // On the lowest screens the whole panel scrolls.
+      await expectClearCorners(page, size.height > 340 ? 'track-panel__body' : 'track-panel')
       if (!isMobile) await expectBarByEdge(page, 'track-panel__body')
     })
 

@@ -46,10 +46,12 @@
 }
 
 .track-panel__remove,
+.track-panel__top,
 .track-panel__export {
   color: var(--ubac-grafit-300);
 }
 
+.track-panel__top:disabled,
 .track-panel__export:disabled {
   opacity: var(--ubac-disabled-opacity);
   cursor: default;
@@ -119,6 +121,7 @@
 .draw-tools__button:focus-visible,
 .track-panel__remove:focus-visible,
 .track-panel__export:focus-visible,
+.track-panel__top:focus-visible,
 .track-message__dismiss:focus-visible {
   outline: var(--ubac-focus-ring);
   outline-offset: var(--ubac-focus-offset);
@@ -126,6 +129,7 @@
 
 .track-panel__remove:hover,
 .track-panel__export:hover:enabled,
+.track-panel__top:hover:enabled,
 .track-message__dismiss:hover {
   background: var(--ubac-grafit-700);
   color: var(--ubac-neu);
@@ -148,7 +152,12 @@
     left: var(--ubac-edge-left);
     width: auto;
     /* Over the legend, leaving a strip of map for the mark on the line. */
-    max-height: max(200px, calc(100dvh - 500px - var(--filter-row, 0px)));
+    max-height: max(200px + var(--steep-key, 0px), calc(100dvh - 500px - var(--filter-row, 0px)));
+  }
+
+  /* What the key of the line's colours takes, so that the rest still has a row to scroll in. */
+  .app:has(.steep-key) {
+    --steep-key: 36px;
   }
 
   .track-panel__name {
@@ -175,7 +184,30 @@
     right: var(--ubac-edge-right);
     left: auto;
     width: var(--ubac-low-panel-width);
-    max-height: calc(100dvh - var(--ubac-edge-bottom) - 136px - var(--filter-row, 0px));
+    max-height: calc(
+      100dvh -
+      var(--ubac-edge-bottom) -
+      136px +
+      var(--steep-key, 0px) -
+      var(--filter-row, 0px)
+    );
+  }
+
+  /* The key of the line's colours needs the room of the zone switcher. */
+  .app:has(.steep-key) {
+    --steep-key: 64px;
+  }
+
+  .app:has(.steep-key) .chrome--bottom {
+    display: none;
+  }
+
+  .track-panel {
+    padding-bottom: 4px;
+  }
+
+  .track-panel__note {
+    margin-top: 4px;
   }
 
   /* Under the panel too, clear of the credit button at the edge. */
@@ -185,6 +217,66 @@
     left: auto;
     translate: none;
     width: 260px;
+  }
+}
+
+/* All of the panel scrolls, and starts with the key and the warnings: there is no room to keep them
+   and the rest in sight. */
+@media (--lowest) {
+  /* Four buttons and the name do not fit one row of the narrow panel. */
+  .track-panel__head {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .track-panel__name {
+    flex-basis: 100%;
+  }
+
+  .track-panel:has(.steep-key) {
+    overflow-y: auto;
+    /* Its bar would run into the rounded corners. */
+    scrollbar-width: none;
+  }
+
+  .track-panel .steep-key ~ .track-panel__note {
+    order: 1;
+  }
+
+  .track-panel:has(.steep-key) .draw-tools {
+    order: 2;
+  }
+
+  .track-panel:has(.steep-key) .track-panel__body {
+    flex: none;
+    order: 3;
+    overflow: visible;
+  }
+
+  .track-panel .steep-key .info__panel {
+    /* Over the key and beside its button: what goes past the panel is cut. */
+    top: 0;
+    right: 44px;
+    bottom: auto;
+    z-index: 2;
+  }
+}
+
+/* The name keeps some room beside four buttons, on two lines. */
+@media (--smallest) and (--tall) {
+  .track-panel__head {
+    gap: 0;
+  }
+
+  .track-panel__name {
+    -webkit-line-clamp: 2;
+  }
+}
+
+/* The key takes one more row there. */
+@media (--smallest) and (--tall) {
+  .app:has(.steep-key) {
+    --steep-key: 56px;
   }
 }
 

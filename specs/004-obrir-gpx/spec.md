@@ -80,8 +80,8 @@ L'esquiador no vol que es vegi on aparca. Retalla els primers 300 m de la línia
 
 - **FR-001**: L'usuari MUST poder obrir un fitxer GPX 1.0 o 1.1 amb un botó, i a l'escriptori també arrossegant-lo.
 - **FR-002**: El fitxer MUST llegir-se al navegador. Cap dada del fitxer MUST enviar-se enlloc. Les tessel·les del mapa que es demanen en enquadrar la línia revelen la zona que es mira, igual que en moure el mapa a mà. Per fer el gràfic del pendent es demanen a Mapterhorn totes les tessel·les z13 per on passa la línia, també quan el fitxer porta altituds: això revela el corredor de la línia, amb una precisió d'uns 3,5 km.
-- **FR-003**: La línia MUST seguir el relleu i distingir-se sobre neu, sobre roca i sobre les quatre classes de pendent. El color surt dels tokens i no és càlid ni verd.
-- **FR-004**: La línia MUST NOT acolorir-se per velocitat, pendent ni risc, i la interfície MUST NOT comparar línies ni donar punts, rècords o rànquings.
+- **FR-003**: La línia MUST seguir el relleu i distingir-se sobre neu, sobre roca i sobre les quatre classes de pendent. El color surt dels tokens i no és càlid ni verd, tret dels trams drets (FR-015).
+- **FR-004**: La línia MUST NOT acolorir-se per velocitat ni risc, i la interfície MUST NOT comparar línies ni donar punts, rècords o rànquings. El pendent del terreny s'hi marca segons la FR-015 (canviat per l'Alex el 2026-12-26).
 - **FR-005**: La interfície MUST mostrar distància, pujada, baixada i altituds màxima i mínima, i dir si l'altitud és del fitxer o del relleu.
 - **FR-006**: El perfil MUST poder-se recórrer amb el dit, el ratolí i el teclat.
 - **FR-007**: L'usuari MUST poder retallar l'inici i el final. Tot el que en surti més endavant (vídeo, enllaç, pòster, exportació) fa servir només la línia retallada.
@@ -99,6 +99,21 @@ L'esquiador no vol que es vegi on aparca. Retalla els primers 300 m de la línia
   - Si falten dades d'una part, els metres i el pendent MUST dur «≥» o dir que en falten, i mai llegir-se com a terreny planer.
   - Tocar el pendent més dret en marca el lloc al gràfic i al mapa.
   - El resum MUST NOT puntuar la línia, qualificar-la ni comparar-la amb una altra (FR-004).
+- **FR-015**: Sobre el mapa, la línia MUST marcar els trams que passen per terreny de 30°, 35°, 40° i 45° o més amb els colors de pendent, amb les mateixes dades que el gràfic: cada tram porta la classe del pendent més dret que s'hi ha llegit.
+  - Un tram sense dades, o llegit a mitges i per sota de 30°, MUST sortir puntejat, i mai com el terreny de menys de 30°.
+  - Mentre es recalcula, cap marca de la línia o del retall anterior MUST quedar al mapa.
+  - El panell MUST dir què vol dir cada color, també amb els gràfics plegats, fora de la part que es desplaça i a totes les mides de pantalla. Al costat MUST dir «Slope is not avalanche danger.», portar l'enllaç als butlletins i, si part del relleu és més groller, dir-ho.
+  - Si el relleu no es pot llegir, tota la línia MUST sortir sense dades.
+  - Un tram dret curt MUST NOT desaparèixer en allunyar el mapa.
+  - A la vista d'allaus la línia MUST NOT portar els colors de pendent, que s'hi llegirien com a nivells de perill. Al filtre tampoc, perquè el seu panell pot tapar el que els explica.
+  - Els trams rectes sense camí (spec 015) MUST continuar a ratlles, també quan són drets.
+
+- **FR-016** (#165): El panell d'una línia, oberta o dibuixada i acabada, MUST tenir un botó «View from the top» que porti la càmera enrere i per sobre del punt més alt de la línia retallada, mirant-la avall: aquest punt i els primers metres de la baixada MUST quedar a la part lliure de la pantalla, a prop de baix, i la línia puja per la pantalla des d'allà. Mentre s'hi és, el botó queda premut i torna a enquadrar la línia; qualsevol altre moviment del mapa o un canvi de la línia deixa la vista.
+  - Quin extrem és amunt MUST sortir de les altituds del fitxer, o del perfil mesurat quan no en porta. Sense cap de les dues, o si al perfil li falten altituds d'una part, el botó MUST estar desactivat.
+  - Una línia amb el punt més alt al mig mira avall pel camí més llarg. Amb diversos trams, val el del punt més alt.
+  - La càmera MUST NOT quedar sota el terreny, tampoc si es parteix d'un mapa allunyat. Puja fins a 200 m més (mides del dibuix) per passar 10 m per sobre d'una cresta; una de més alta es queda davant.
+  - El moviment és un vol, o un salt amb `prefers-reduced-motion`, no s'escriu a l'enllaç i posa el mapa en 3D; en tornar, un mapa que era pla torna a ser-ho.
+  - La clau dels colors i els avisos del panell no canvien, i la vista MUST NOT suggerir que la línia és segura, fàcil o recomanada (FR-008).
 
 ### Key Entities
 

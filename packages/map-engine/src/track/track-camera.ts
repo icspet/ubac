@@ -66,7 +66,7 @@ function fitElevation(samples: Sample[]): { at: (v: number) => number; perWorld:
 }
 
 /**
- * Where to put the camera to see a whole line: tilted 55°, clear of the controls, no closer than
+ * Where to put the camera to see a whole line: tilted 55° unless `view.pitch` says otherwise, clear of the controls, no closer than
  * z15, and looking up the slope when `uphill` gives its bearing, so a face is seen head on and not
  * from behind its summit. It projects points of the line as the tilted camera will, each at its
  * height when the file has one: the insets leave the room for what that does not tell.
@@ -75,7 +75,7 @@ export function cameraForTrack(
   lines: TrackLines,
   size: { width: number; height: number },
   inset: Inset,
-  view: { bearing: number; uphill?: number | null },
+  view: { bearing: number; uphill?: number | null; pitch?: number },
   reducedMotion: boolean,
 ): CameraTarget & { bearing: number } {
   const bearing = view.uphill ?? view.bearing
@@ -95,7 +95,8 @@ export function cameraForTrack(
   const latitude = Math.atan(Math.sinh(Math.PI * (1 - 2 * y)))
   const perMetre = (TILE_SIZE * TERRAIN_EXAGGERATION) / (EARTH_CIRCUMFERENCE * Math.cos(latitude))
 
-  const tilt = (PITCH * Math.PI) / 180
+  const pitch = view.pitch ?? PITCH
+  const tilt = (pitch * Math.PI) / 180
   // How much of a step up the map goes up the screen, over ground that rises with it.
   const rise = Math.min(1.5, Math.max(0, (elevation.perWorld * perMetre) / TILE_SIZE))
   const up = Math.cos(tilt) + rise * Math.sin(tilt)
@@ -155,7 +156,7 @@ export function cameraForTrack(
   return {
     center: [cx * 360 - 180, (Math.atan(Math.sinh(Math.PI * (1 - 2 * cy))) * 180) / Math.PI],
     zoom: low,
-    pitch: PITCH,
+    pitch,
     bearing,
     duration: reducedMotion ? 0 : FLIGHT_MS,
   }

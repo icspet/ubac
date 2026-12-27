@@ -1,25 +1,28 @@
-import { FLIGHT, SLOPE_LAYER } from '@ubac/map-engine'
-import { SAMPLE_STEP, type Trim } from '@ubac/map-engine/profile'
+import { SLOPE_LAYER } from '@ubac/map-engine'
+import { type ProfileColumn, SAMPLE_STEP, type Trim } from '@ubac/map-engine/profile'
 import {
-  cameraForTrack,
   curveLines,
   GPX_MAX_DEVIATION,
   gpxFileName,
   hasElevation,
+  linesOfColumns,
   removeTrack,
   showTrack,
+  steepMarks,
   TRACK_SOURCE,
   trimLines,
 } from '@ubac/map-engine/track'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { lazy, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from 'react'
-import { measureInset } from '../map/inset'
-import { motionQuery, ROOMY } from '../media'
+import { ROOMY } from '../media'
 import {
   COARSE_NOTE,
   FILTER_NOTE,
   LINE_WARNING,
   longLineNote,
+  PATHS_NOTE,
+  SHARED_NOTE,
+  SIMPLIFIED_NOTE,
   SKETCH_NOTE,
   SLOPE_NOTE,
   STEEP_FACES_NOTE,
@@ -29,12 +32,15 @@ import { Info } from '../ui/Info'
 import { publishHeight } from '../ui/publishHeight'
 import type { VideoLine } from '../video/record'
 import { ExportButton } from './ExportButton'
-import { holdHash } from './holdHash'
+import { frameLine } from './frameLine'
 import { LineFigures } from './LineFigures'
 import { LineProfileView } from './LineProfileView'
+import { ShareLink } from './ShareLink'
+import { SteepKey } from './SteepKey'
 import { TrimControls } from './TrimControls'
 import type { OpenedTrack } from './trackCode'
 import { useLineProfile } from './useLineProfile'
+import { useTopView } from './useTopView'
 import { writeInWorker } from './writeInWorker'
 
 const VideoDialog = lazy(() => import('../video/VideoDialog'))
@@ -42,6 +48,9 @@ const VideoDialog = lazy(() => import('../video/VideoDialog'))
 interface Props {
   /** A terrain filter is set: on a phone its note is said here, where its panel has no room. */
   filtered?: boolean | undefined
+  /** No slope colours on the line: among danger levels they would read as one of them, and the panel
+      of the filter can take the place of the one that explains them. */
+  plain?: boolean | undefined
   map: MapLibreMap | null
   track: OpenedTrack
   onRemove: () => void
@@ -61,11 +70,18 @@ interface Props {
 }
 
 const UNTRIMMED: Trim = { start: 0, end: 0 }
+const NO_COLUMNS: readonly ProfileColumn[] = []
 const TERRAIN_PARTLY = 'Some terrain data could not be loaded: the GPX has no elevation there.'
 const TERRAIN_UNREAD = 'The terrain data could not be read: the GPX has no elevation.'
 
-export function TrackPanel({ map, track, onRemove, onFail, drawn, filtered }: Props) {
+export function TrackPanel(props: Props) {
+  const { map, track, onRemove, onFail, drawn, filtered, plain } = props
   const isDrawn = drawn !== undefined
+  const { shared } = track
+  // Drawn by hand, here or where the link was made.
+  const sketched = isDrawn || shared?.drawn === true
+  const pathsNote = drawn ? drawn.warning : shared?.paths ? PATHS_NOTE : undefined
+  const simplifiedNote = shared?.simplified ? SIMPLIFIED_NOTE : undefined
   // A file's line never changes while its panel is up; a drawn one does, and is never framed.
   const file = useRef(track)
   const panel = useRef<HTMLElement>(null)
@@ -80,12 +96,26 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn, filtered }: Pr
   // A file's line is drawn as a soft curve, never far from it; its figures are the file's. A drawn
   // line comes as its curve, and is measured along it.
   const shape = useMemo(
-    () => (isDrawn ? lines : curveLines(lines, GPX_MAX_DEVIATION)),
-    [lines, isDrawn],
+    () => (sketched ? lines : curveLines(lines, GPX_MAX_DEVIATION)),
+    [lines, sketched],
   )
   const latest = useRef(shape)
   latest.current = shape
-  const stale = profile.stale || drawn?.moving === true
+  const moving = drawn?.moving === true
+  const stale = profile.stale || moving
+  // Of the line as it is now, or none: marks of the line before would leave out a steep stretch.
+  const columns = profile.profile?.columns ?? NO_COLUMNS
+  // The key is there before the terrain is read: the line is framed clear of the panel as it is then.
+  const reading = profile.profile === null && !profile.broken
+  const keyed = !plain && (profile.profile === null || columns.length > 0)
+  // A line that could not be read has no columns, and is marked as no data from end to end.
+  const marked = keyed && !stale && !reading
+  const marks = useMemo(
+    () => (marked ? steepMarks(shape, lines, columns) : undefined),
+    [marked, columns, shape, lines],
+  )
+  // A file's line has been drawn, and what changes from here on is drawn over it.
+  const [drawnOnce, setDrawnOnce] = useState(false)
   const reframe = useRef<() => void>(() => {})
   const charts = useRef<HTMLDivElement>(null)
 
@@ -97,34 +127,17 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn, filtered }: Pr
     if (!map) return
     const abort = new AbortController()
     const frame = () => {
+      const { lines, uphill } = file.current
       const element = panel.current
-      if (!element) return
-      const container = map.getContainer()
-      const size = { width: container.clientWidth, height: container.clientHeight }
-      const reduced = motionQuery().matches
-      const { duration, ...target } = cameraForTrack(
-        file.current.lines,
-        size,
-        measureInset(element.getBoundingClientRect(), size.width, size.height),
-        { bearing: map.getBearing(), uphill: file.current.uphill },
-        reduced,
-      )
-      // The link must not take the place of the line; it follows the view again once the user
-      // moves the map.
-      const release = holdHash(map)
-      try {
-        if (duration === 0) map.jumpTo(target)
-        // Named as a flight, so that the colours and the shading wait for its end.
-        else map.flyTo({ ...target, duration, essential: true }, { [FLIGHT]: target })
-      } finally {
-        release()
-      }
+      if (element) frameLine(map, element, lines, { bearing: map.getBearing(), uphill })
     }
     if (!isDrawn) reframe.current = frame
     const draw = () => {
       showTrack(map, latest.current, abort.signal)
         .then(() => {
-          if (!abort.signal.aborted) frame()
+          if (abort.signal.aborted) return
+          setDrawnOnce(true)
+          frame()
         })
         // Drawing or framing. Not logged: the error may quote the file's places.
         .catch(() => {
@@ -145,13 +158,14 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn, filtered }: Pr
     }
   }, [map, isDrawn])
 
-  // The trim and each point drawn redraw the line where the camera is. Until a file's line is
-  // first drawn, `draw` has it.
+  // The trim, each point drawn and the marks redraw the line where the camera is. Until a file's
+  // line is first drawn, `draw` has it.
+  // While a point is dragged the line on the map is ahead of this one.
   useEffect(() => {
-    if (!map || (!isDrawn && !map.getSource(TRACK_SOURCE))) return
+    if (!map || moving || (!isDrawn && !(drawnOnce && map.getSource(TRACK_SOURCE)))) return
     const abort = new AbortController()
     const show = () => {
-      showTrack(map, shape, abort.signal, track.dashes).catch(() => {
+      showTrack(map, shape, abort.signal, { dashes: track.dashes, marks }).catch(() => {
         if (!abort.signal.aborted) failed.current()
       })
     }
@@ -161,7 +175,7 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn, filtered }: Pr
       abort.abort()
       map.off('style.load', show)
     }
-  }, [map, shape, isDrawn, track.dashes])
+  }, [map, shape, isDrawn, track.dashes, marks, drawnOnce, moving])
 
   const toggle = () => setOpen((was) => !was)
   // The panel changed height: the line is framed in what is left.
@@ -174,7 +188,7 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn, filtered }: Pr
     reframe.current()
   }, [open])
   // The charts just opened come into view, once: they are empty until the terrain is read.
-  const charted = profile.broken || (profile.profile?.columns.length ?? 0) > 0
+  const charted = profile.broken || columns.length > 0
   useEffect(() => {
     if (!open || !charted || !unseen.current) return
     unseen.current = false
@@ -182,13 +196,31 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn, filtered }: Pr
   }, [open, charted])
 
   const measured = !drawn || drawn.points > 1
-  const title = drawn ? 'Drawn line' : (track.name ?? 'Unnamed line')
+  // Dashed stretches would not be cut with the line.
+  const trimmable = !drawn && !track.dashes
+  // A sender's name never stands alone, where it would read as Ubac's own words.
+  const sharedTitle = shared && ['Shared line', track.name].filter(Boolean).join(': ')
+  const title = drawn ? 'Drawn line' : (sharedTitle ?? track.name ?? 'Unnamed line')
   // A line with its own elevations is written as it stands. One without waits for the terrain,
   // and if that cannot be read at all it is written without elevation, and said so.
   const own = useMemo(() => hasElevation(track.lines), [track])
   const exportable = own || profile.broken || (profile.profile !== null && !stale)
+  // Which end is up: the file's elevations, or those measured along a line without them. With
+  // part of those missing, the highest known point may not be the top.
+  const whole = !stale && profile.profile?.missingElevation === false && columns.length > 0
+  const relief = useMemo(
+    () => (own ? lines : whole ? linesOfColumns(columns) : null),
+    [own, lines, whole, columns],
+  )
+  const top = useTopView(map, panel, relief, lines, {
+    lines: () => (isDrawn ? latest.current : file.current.lines),
+    uphill: isDrawn ? null : (file.current.uphill ?? null),
+  })
   // The file says of the paths what the panel does: it goes where the panel is not.
-  const description = drawn && [SKETCH_NOTE, drawn.warning].filter(Boolean).join(' ')
+  const description =
+    [shared && SHARED_NOTE, simplifiedNote, sketched && SKETCH_NOTE, pathsNote]
+      .filter((note) => typeof note === 'string')
+      .join(' ') || undefined
   const makeGpx = async () => {
     const gpx = { name: title, description }
     if (!own && !profile.broken) return profile.exportGpx({ gpx, trim })
@@ -200,7 +232,7 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn, filtered }: Pr
   useEffect(() => setExportNote(''), [lines])
   // The line as it is when the button is pressed.
   const [video, setVideo] = useState<VideoLine | null>(null)
-  const filmed = !stale && (profile.profile?.columns.length ?? 0) > 0 ? profile.profile : null
+  const filmed = !stale && columns.length > 0 ? profile.profile : null
   const film = () => {
     if (!filmed) return
     const notes = [
@@ -210,16 +242,51 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn, filtered }: Pr
       STEEP_FACES_NOTE,
       profile.coarse && COARSE_NOTE,
       filmed.step > SAMPLE_STEP && longLineNote(filmed.step),
-      drawn && SKETCH_NOTE,
-      drawn?.warning,
+      shared && SHARED_NOTE,
+      simplifiedNote,
+      sketched && SKETCH_NOTE,
+      pathsNote,
     ].filter((note) => typeof note === 'string')
-    const name = drawn ? null : track.name
+    const name = drawn ? null : (sharedTitle ?? track.name)
     setVideo({ name, drawn: shape, measured: lines, profile: filmed, notes })
   }
+  const [sharing, setSharing] = useState(false)
+  const shareButton = useRef<HTMLButtonElement>(null)
+  const unshared = useRef(false)
+  // Back to the button that opened it, once it is on the page again.
+  useEffect(() => {
+    if (sharing || !unshared.current) return
+    unshared.current = false
+    shareButton.current?.focus()
+  }, [sharing])
+  const toLink = useMemo(
+    () => ({
+      lines,
+      straight: track.dashes?.straight,
+      drawn: sketched,
+      paths: pathsNote !== undefined,
+      simplified: shared?.simplified,
+    }),
+    [lines, track.dashes, sketched, pathsNote, shared],
+  )
+  const info = (
+    <Info label="Chart details">
+      <p className="profile__text">
+        Terrain slope estimated from Mapterhorn elevation data.{' '}
+        {profile.profile &&
+          (profile.profile.elevationSource === 'file'
+            ? 'Line gradient from the file’s elevations.'
+            : 'Line gradient from the same data.')}
+      </p>
+      <p className="profile__text">{STEEP_FACES_NOTE}</p>
+    </Info>
+  )
   return (
     <section
       ref={panel}
-      className={`track-panel surface${drawn?.tools ? ' track-panel--drawing' : ''}`}
+      className={`track-panel surface${drawn?.tools ? ' track-panel--drawing' : ''}${
+        shared ? ' track-panel--shared' : ''
+      }`}
       aria-label={drawn ? 'Drawn line' : 'Open track'}
     >
       <div className="track-panel__body panel-scroll">
@@ -228,6 +295,19 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn, filtered }: Pr
           <h2 className="track-panel__name" dir="auto">
             {title}
           </h2>
+          {measured && !drawn?.tools && (
+            <button
+              type="button"
+              className="track-panel__top icon-button"
+              aria-label="View from the top"
+              title="View from the top"
+              aria-pressed={top.on}
+              disabled={!top.available}
+              onClick={top.press}
+            >
+              <Icon name="eye" filled={top.on} />
+            </button>
+          )}
           {/* A drawn line is exported once it is finished, not while its tools are up. */}
           {measured && !drawn?.tools && (
             <button
@@ -273,51 +353,75 @@ export function TrackPanel({ map, track, onRemove, onFail, drawn, filtered }: Pr
         )}
         {measured && (
           <>
-            <LineFigures profile={profile.profile} stale={stale} />
-            <div className="profile__head">
-              <button
-                type="button"
-                className="profile__toggle"
-                aria-expanded={open}
-                onClick={toggle}
-              >
-                {drawn ? 'Charts' : 'Charts and trim'}
-                <Icon name="chevron" />
-              </button>
-              {open && profile.profile && profile.profile.columns.length > 0 && (
-                <Info label="Chart details">
-                  <p className="profile__text">
-                    Terrain slope estimated from Mapterhorn elevation data.{' '}
-                    {profile.profile.elevationSource === 'file'
-                      ? 'Line gradient from the file’s elevations.'
-                      : 'Line gradient from the same data.'}
-                  </p>
-                  <p className="profile__text">{STEEP_FACES_NOTE}</p>
-                </Info>
-              )}
-            </div>
+            <LineFigures profile={profile.profile} stale={stale} broken={profile.broken} />
+            {sharing && !drawn?.tools ? (
+              <ShareLink
+                line={toLink}
+                onClose={() => {
+                  unshared.current = true
+                  setSharing(false)
+                }}
+              />
+            ) : (
+              <div className="profile__head">
+                <button
+                  type="button"
+                  className="profile__toggle"
+                  aria-expanded={open}
+                  onClick={toggle}
+                >
+                  {trimmable ? 'Charts and trim' : 'Charts'}
+                  <Icon name="chevron" />
+                </button>
+                {/* Once the line is finished, and its paths are found. */}
+                {!drawn?.tools && (
+                  <button
+                    ref={shareButton}
+                    type="button"
+                    className="profile__button share__open"
+                    disabled={moving}
+                    onClick={() => setSharing(true)}
+                  >
+                    <Icon name="link" />
+                    Copy link
+                  </button>
+                )}
+                {open && !keyed && columns.length > 0 && info}
+              </div>
+            )}
           </>
         )}
         {measured && open && (
           <div ref={charts} className="profile">
-            <LineProfileView map={map} {...profile} stale={stale} onRetry={profile.retry}>
-              {!drawn && profile.profile && (
+            <LineProfileView
+              map={map}
+              {...profile}
+              stale={stale}
+              keyed={keyed}
+              onRetry={profile.retry}
+            >
+              {trimmable && profile.profile && (
                 <TrimControls length={profile.profile.fullLength} trim={trim} onChange={setTrim} />
               )}
             </LineProfileView>
           </div>
         )}
       </div>
+      {measured && keyed && <SteepKey stale={!marked} coarse={profile.coarse} info={info} />}
       {drawn?.tools}
       {/* Always shown while a line is open, outside what scrolls (constitution I). */}
       <p className="track-panel__note">
         <span>
           {drawn
             ? SKETCH_NOTE
-            : 'A recorded track says where someone went, not that it can be skied today.'}
+            : shared
+              ? SHARED_NOTE
+              : 'A recorded track says where someone went, not that it can be skied today.'}
         </span>{' '}
         <span>{LINE_WARNING}</span>
-        {drawn?.warning && <span> {drawn.warning}</span>}
+        {simplifiedNote && <span> {simplifiedNote}</span>}
+        {shared?.drawn && <span> {SKETCH_NOTE}</span>}
+        {pathsNote && <span> {pathsNote}</span>}
         {filtered && <span className="track-panel__filter"> {FILTER_NOTE}</span>}
       </p>
       {video && (

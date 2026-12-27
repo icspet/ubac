@@ -63,7 +63,8 @@ export function App() {
   const [map, setMap] = useState<MapLibreMap | null>(null)
   const [view, pickView] = useViewAt(map)
 
-  // The line lives here and nowhere else: not in storage, not in the link. One at a time.
+  // The line lives here and nowhere else: not in storage, not in the address. A link carries one
+  // only when the user copies it (spec 018). One at a time.
   const [line, setLine] = useState<Line | null>(null)
   const [drawMode, setDrawMode] = useState(false)
   const drawing = drawMode && line?.kind === 'drawn'
@@ -231,6 +232,7 @@ export function App() {
           onRemove={() => removeLine(OPEN_TRACK_ID)}
           onFail={fail}
           filtered={filtering}
+          plain={shownView === 'avalanche' || filtering}
         />
       )}
       {line?.kind === 'drawn' && (
@@ -242,6 +244,7 @@ export function App() {
           onRemove={removeDrawn}
           onCount={countDrawn}
           filtered={filtering}
+          plain={shownView === 'avalanche' || filtering}
         />
       )}
       <footer className="chrome chrome--bottom">

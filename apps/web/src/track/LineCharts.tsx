@@ -135,6 +135,8 @@ interface Props {
   map: MapLibreMap | null
   /** The profile is of the line before: its place on the map may be off the line shown. */
   stale: boolean
+  /** The key over the charts says what the colours are, on the map and here. */
+  keyed: boolean
   /** Set to what reads a column, for a button outside the chart. */
   go: RefObject<((column: number) => void) | null>
 }
@@ -143,7 +145,7 @@ interface Props {
  * Elevation and slope along a line, followed by pointer, finger or arrow keys with a mark
  * on the map. Moving writes to the page directly: no React render (constitution V).
  */
-export const LineCharts = memo(function LineCharts({ profile, map, stale, go }: Props) {
+export const LineCharts = memo(function LineCharts({ profile, map, stale, keyed, go }: Props) {
   const root = useRef<HTMLDivElement>(null)
   const cursor = useRef<HTMLDivElement>(null)
   const readout = useRef<HTMLParagraphElement>(null)
@@ -279,7 +281,8 @@ export const LineCharts = memo(function LineCharts({ profile, map, stale, go }: 
         </svg>
       </div>
       <p className="profile__caption">
-        Slope along the line. Height: line gradient. Colour: estimated terrain slope.
+        Slope along the line. Height: line gradient.
+        {!keyed && ' Colour: estimated terrain slope.'}
       </p>
       <div className="chart__plot chart__plot--slope">
         <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="none" aria-hidden="true">
