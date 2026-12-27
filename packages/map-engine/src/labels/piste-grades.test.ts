@@ -15,9 +15,9 @@ const find = (id: string) => {
 }
 
 /** An expression of the style, evaluated as MapLibre would for a line with these properties. */
-function evaluate(expression: unknown, type: 'boolean' | 'string', properties: object): unknown {
+function evaluate(expression: unknown, properties: object): unknown {
   const parsed = createExpression(expression, {
-    type,
+    type: 'string',
     'property-type': 'data-driven',
     expression: { parameters: ['zoom', 'feature'] },
   } as never)
@@ -25,12 +25,10 @@ function evaluate(expression: unknown, type: 'boolean' | 'string', properties: o
   return parsed.value.evaluate({ zoom: 14 }, { properties, type: 2 } as never)
 }
 
-/** The colour a piste with these tags gets on the layer: null when it is not drawn. */
+/** The colour a piste with these tags gets on the layer. */
 function colourOf(layer: LayerSpecification, tags: Record<string, string>): unknown {
   if (layer.type !== 'line') throw new Error(`${layer.id} is not a line layer`)
-  const properties = { 'piste:type': 'downhill', ...tags }
-  if (!evaluate(layer.filter, 'boolean', properties)) return null
-  return evaluate(layer.paint?.['line-color'], 'string', properties)
+  return evaluate(layer.paint?.['line-color'], tags)
 }
 
 describe.each(MUNTANYA_REGIONS)('piste grade colours of %s (#144)', (region) => {
@@ -53,21 +51,14 @@ describe.each(MUNTANYA_REGIONS)('piste grade colours of %s (#144)', (region) => 
     expect(colourOf(casing, { 'piste:difficulty': 'easy' })).toBe(grafit[950])
   })
 
-  it('leaves grey what has no grade of the four, or is not a resort piste', () => {
-    const none: Record<string, string>[] = [
-      {},
-      { 'piste:difficulty': 'expert' },
-      { 'piste:difficulty': 'freeride' },
-      { 'piste:difficulty': 'extreme' },
-      { 'piste:difficulty': 'blue' },
-      { 'piste:difficulty': 'easy', 'piste:grooming': 'backcountry' },
-      { 'piste:difficulty': 'easy', 'piste:type': 'nordic' },
-      { 'piste:difficulty': 'easy', 'piste:type': 'skitour' },
-    ]
-    for (const tags of none) {
-      expect(colourOf(colour, tags), JSON.stringify(tags)).toBeNull()
-      expect(colourOf(casing, tags), JSON.stringify(tags)).toBeNull()
-    }
+  it('reads the layer of graded resort pistes alone, which leaves the rest grey', () => {
+    for (const layer of [colour, casing]) expect(layer['source-layer']).toBe('piste_grade')
+    expect(find(mountainLayerId('piste', region))['source-layer']).toBe('piste')
+  })
+
+  it('starts farther out than the grey pistes, for the far part of a tilted map', () => {
+    for (const layer of [colour, casing]) expect(layer.minzoom).toBe(10)
+    expect(find(mountainLayerId('piste', region)).minzoom).toBe(13)
   })
 
   it('starts hidden, so that grey is what a map shows until it is told otherwise', () => {

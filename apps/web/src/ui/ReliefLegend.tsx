@@ -6,7 +6,7 @@ import { useInView } from './useInView'
 
 export const RELIEF_NOTE = 'Shading shows relief, not snow or aspect.'
 const PISTE_NOTE =
-  "Piste colours: the resort's own grade. Grey: another grade, or none in the map data."
+  "Piste colours: the resort's own grade. Grey, from closer: another grade, or none in the map data."
 
 /** Shown while no data layer is on: the grey shading is a hillshade, not snow or aspect. */
 export function ReliefLegend({

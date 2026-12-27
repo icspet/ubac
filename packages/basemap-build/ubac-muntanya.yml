@@ -200,8 +200,35 @@ layers:
         tolerance: 0.5
         buffer: 4
 
-  # Downhill and nordic pistes. `piste:difficulty` is the resort's grade, painted in Relief only
-  # (spec 002, FR-022). `piste:grooming` tells a `backcountry` route, which keeps no grade colour.
+  # The resort pistes with a grade of the European scale, painted in Relief only (spec 002, FR-022).
+  # They are a layer of their own because they start farther out than the grey lines, which other
+  # views draw over the slope colours. A `backcountry` route is not prepared by a resort: no grade.
+  - id: piste_grade
+    features:
+      - geometry: line
+        include_when:
+          __all__:
+            - piste:type: downhill
+            - piste:difficulty:
+                - novice
+                - easy
+                - intermediate
+                - advanced
+        exclude_when:
+          piste:grooming: backcountry
+        min_zoom: 10
+        # Without it Planetiler drops the short ones far out, and leaves gaps between the rest.
+        min_size: 0
+        attributes:
+          - key: piste:difficulty
+            tag_value: piste:difficulty
+    tile_post_process:
+      merge_line_strings:
+        min_length: 0
+        tolerance: 0.5
+        buffer: 4
+
+  # Downhill and nordic pistes, all grey.
   - id: piste
     features:
       - geometry: line
@@ -212,10 +239,6 @@ layers:
         min_zoom: 13
         attributes:
           - key: piste:type
-          - key: piste:difficulty
-            tag_value: piste:difficulty
-          - key: piste:grooming
-            tag_value: piste:grooming
           - key: name
             min_zoom: 14
             coalesce:

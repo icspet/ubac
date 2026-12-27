@@ -9,7 +9,7 @@ import {
   glacierHatched,
   glacierImage,
   glacierLayerIds,
-  isArchiveWithoutGlaciers,
+  isOlderMountainArchive,
   setGlaciers,
 } from './layer'
 
@@ -107,9 +107,10 @@ describe('glacier layers', () => {
     const missing = (layer: string) => ({
       error: new Error(`Source layer "${layer}" does not exist on source "ubac-muntanya-alps"`),
     })
-    expect(isArchiveWithoutGlaciers(missing('glacier_area'))).toBe(true)
-    expect(isArchiveWithoutGlaciers(missing('peak'))).toBe(false)
-    expect(isArchiveWithoutGlaciers({ error: new Error('Bad response code: 500') })).toBe(false)
+    expect(isOlderMountainArchive(missing('glacier_area'))).toBe(true)
+    expect(isOlderMountainArchive(missing('piste_grade'))).toBe(true)
+    expect(isOlderMountainArchive(missing('peak'))).toBe(false)
+    expect(isOlderMountainArchive({ error: new Error('Bad response code: 500') })).toBe(false)
   })
 
   it('keep the layers on, unseen, in the other views, so that what is in view is still known', () => {

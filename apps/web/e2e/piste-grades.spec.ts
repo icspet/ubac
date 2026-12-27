@@ -8,12 +8,14 @@ import { expect, frameDrawn, test } from './test'
 
 test.use({ map: 'light' })
 
-const NOTE = "Piste colours: the resort's own grade. Grey: another grade, or none in the map data."
+const NOTE =
+  "Piste colours: the resort's own grade. Grey, from closer: another grade, or none in the map data."
 /** However it goes on: an absent line must not pass for a reworded one. */
 const ANY_NOTE = /^Piste colours/
 // A chairlift of the Cerler ski area (e2e/fixtures/basemap). [lng, lat].
 const RESORT: [number, number] = [0.5451, 42.5742]
 const ZOOM = 14.3
+const FAR_ZOOM = 11
 
 /**
  * One invented piste per grade, west to east through the middle of the resort tile. The committed
@@ -21,32 +23,36 @@ const ZOOM = 14.3
  */
 const GRADES = ['novice', 'easy', 'intermediate', 'advanced', 'freeride', undefined] as const
 
+const COLOURED = ['advanced', 'easy', 'intermediate', 'novice']
+
 async function mockGradedPistes(page: Page) {
-  const tile = tileOf(RESORT[1], RESORT[0], 14)
-  const data = encodeLines(
-    'piste',
-    GRADES.map((grade, i) => ({
-      tags: {
-        'piste:type': 'downhill',
-        name: grade ?? 'ungraded',
-        ...(grade && { 'piste:difficulty': grade }),
-      },
-      parts: [
-        [
-          [0, 1400 + i * 260],
-          [4096, 1400 + i * 260],
-        ],
-      ],
-    })),
-  )
-  const archive = writePmtiles([{ ...tile, data }], { tileType: 'mvt' })
+  const lines = GRADES.map((grade, i) => ({
+    tags: {
+      'piste:type': 'downhill',
+      name: grade ?? 'ungraded',
+      ...(grade && { 'piste:difficulty': grade }),
+    },
+    parts: [
+      [
+        [0, 1400 + i * 260],
+        [4096, 1400 + i * 260],
+      ] as [number, number][],
+    ],
+  }))
+  // As the archives have them: all the pistes, and again those with a grade of the scale.
+  const graded = lines.filter((line) => COLOURED.includes(line.tags.name))
+  const layers = [encodeLines('piste', lines), encodeLines('piste_grade', graded)]
+  const at = (z: number, data: Uint8Array) => ({ ...tileOf(RESORT[1], RESORT[0], z), data })
+  // From afar only the graded ones, as the archives start them.
+  const tiles = [at(FAR_ZOOM, encodeLines('piste_grade', graded)), at(14, Buffer.concat(layers))]
+  const archive = writePmtiles(tiles, { tileType: 'mvt' })
   await page.route('**/basemap-data/ubac-muntanya-pyrenees.pmtiles', (route) =>
     serveRanges(route, archive),
   )
 }
 
-async function open(page: Page) {
-  await page.goto(`/#${ZOOM}/${RESORT[1]}/${RESORT[0]}`)
+async function open(page: Page, zoom = ZOOM) {
+  await page.goto(`/#${zoom}/${RESORT[1]}/${RESORT[0]}`)
   await page.locator('[data-map-ready]').waitFor()
 }
 
@@ -74,14 +80,20 @@ async function rested(page: Page) {
   await frameDrawn(page)
 }
 
-const COLOURED = ['advanced', 'easy', 'intermediate', 'novice']
-
 test.describe('piste colours by grade (#144)', () => {
   test('colours the graded pistes in Relief and leaves the rest grey', async ({ page }) => {
     await mockGradedPistes(page)
     await open(page)
     await expect.poll(() => drawn(page, 'grade')).toEqual(COLOURED)
     await expect.poll(() => drawn(page, 'piste')).toContain('freeride')
+    await expect(page.getByText(NOTE)).toBeVisible()
+  })
+
+  test('colours them from afar, where the grey ones have not started', async ({ page }) => {
+    await mockGradedPistes(page)
+    await open(page, FAR_ZOOM)
+    await expect.poll(() => drawn(page, 'grade')).toEqual(COLOURED)
+    expect(await drawn(page, 'piste')).toEqual([])
     await expect(page.getByText(NOTE)).toBeVisible()
   })
 
