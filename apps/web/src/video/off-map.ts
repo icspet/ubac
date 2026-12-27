@@ -129,7 +129,7 @@ export function drawLine(
       geometry: { type: 'LineString', coordinates: path.coordinates },
     },
   })
-  const before = trackBeforeId(map.getLayersOrder())
+  const before = trackBeforeId(map)
   const add = (id: string, wide: number, gradient: ReturnType<typeof lineGradient>) =>
     map.addLayer(
       {
