@@ -1,9 +1,10 @@
 import { glacera, grafit, risc } from '@ubac/design-tokens'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { MOUNTAIN_MIN_ZOOM } from '../labels/zoom-bands'
 import { baseStyle } from '../style'
 import { mapViews } from '../views'
 import {
+  addGlacierImage,
   GLACIER_IMAGE,
   glacierHatched,
   glacierImage,
@@ -80,6 +81,22 @@ describe('glacier layers', () => {
     expect(start).toBe(30)
     expect(half).toBeGreaterThan(start)
     expect(half).toBeLessThan(end)
+  })
+
+  it('draw the image again when the zoom has moved on, and not otherwise', () => {
+    let zoom = 13
+    const layer = { getCrossfadeParameters: () => ({ fromScale: 2, toScale: 1, t: 0 }) }
+    const addImage = vi.fn()
+    addGlacierImage({ addImage, getLayer: () => layer, getZoom: () => zoom } as never)
+    const image = addImage.mock.calls[0]?.[1] as { data: Uint8Array; render: () => boolean }
+    expect(image.data).toEqual(glacierImage(0).data)
+    expect(image.render()).toBe(false)
+    zoom = 14.5
+    expect(image.render()).toBe(true)
+    expect(image.data).toEqual(glacierImage(0.5).data)
+    expect(image.render()).toBe(false)
+    // No fade between two sizes of the pattern.
+    expect(layer.getCrossfadeParameters()).toEqual({ fromScale: 1, toScale: 1, t: 1 })
   })
 
   it('hatch the views where no data colour would change under it', () => {

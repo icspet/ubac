@@ -1,3 +1,5 @@
+import { MOUNTAIN_MIN_ZOOM } from '../labels/zoom-bands'
+
 /** Zoom levels a picture may be behind the map: a dash is then 6 % larger or smaller. */
 const BEHIND = 1 / 12
 
@@ -24,6 +26,8 @@ export function steadyGlaciers(map: SteadyMap): () => void {
   const onZoom = () => {
     if (!map.terrain) return
     const zoom = map.getZoom()
+    // Farther out there is no hatch, and it would go tile by tile.
+    if (zoom < MOUNTAIN_MIN_ZOOM.glacier) return
     let worst: GroundTile | undefined
     let most = BEHIND
     for (const tile of map.terrain.tileManager.getRenderableTiles()) {

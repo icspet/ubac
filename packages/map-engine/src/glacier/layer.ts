@@ -131,15 +131,21 @@ export function addGlacierImage(map: Pick<MapLibreMap, 'addImage' | 'getLayer' |
     const zoom = map.getZoom()
     return Math.floor((zoom - Math.floor(zoom)) * STEPS)
   }
+  /** Each one is drawn once: a slow phone would take a good part of a frame. */
+  const images: ReturnType<typeof glacierImage>[] = []
+  const imageAt = (at: number) => {
+    images[at] ??= glacierImage(at / STEPS)
+    return images[at]
+  }
   let drawn = step()
   const image: StyleImageInterface = {
-    ...glacierImage(drawn / STEPS),
+    ...imageAt(drawn),
     // MapLibre asks before it paints with the image.
     render() {
       const now = step()
       if (now === drawn) return false
       drawn = now
-      image.data = glacierImage(now / STEPS).data
+      image.data = imageAt(now).data
       return true
     },
   }

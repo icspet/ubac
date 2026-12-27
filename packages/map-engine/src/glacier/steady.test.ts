@@ -46,6 +46,13 @@ describe('steadyGlaciers', () => {
     expect(dropped()).toEqual([0, 0])
   })
 
+  it('leaves the pictures farther out than the hatch, so that it goes at once', () => {
+    const { map, zoomTo, dropped } = fakeMap([11.2])
+    steadyGlaciers(map)
+    zoomTo(10.9)
+    expect(dropped()).toEqual([0])
+  })
+
   it('does nothing without the 3D terrain, and stops', () => {
     const { map, zoomTo } = fakeMap([13], false)
     const stop = steadyGlaciers(map)

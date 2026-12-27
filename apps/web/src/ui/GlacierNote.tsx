@@ -1,12 +1,5 @@
-import {
-  glacierHatched,
-  glacierLayerIds,
-  type MapViewId,
-  type SteadyMap,
-  steadyGlaciers,
-} from '@ubac/map-engine'
+import { glacierHatched, glacierLayerIds, type MapViewId } from '@ubac/map-engine'
 import type { Map as MapLibreMap } from 'maplibre-gl'
-import { useEffect } from 'react'
 import { GLACIER_HATCHED_NOTE, GLACIER_UNMARKED_NOTE } from './filterNote'
 import { useInView } from './useInView'
 
@@ -14,11 +7,6 @@ import { useInView } from './useInView'
 export function GlacierNote({ map, view }: { map: MapLibreMap | null; view: MapViewId }) {
   const seen = useInView(map, glacierLayerIds)
   const hatched = glacierHatched(view)
-  // Only with ice on the map: it draws ground again at each step of a zoom.
-  useEffect(() => {
-    if (map && seen && hatched) return steadyGlaciers(map as unknown as SteadyMap)
-    return undefined
-  }, [map, seen, hatched])
   if (!seen) return null
   return (
     <div className="glacier-note">

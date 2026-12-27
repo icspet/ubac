@@ -200,6 +200,7 @@ test.describe('glacier hatch on the 3D terrain (#332)', () => {
     const behind = await page.evaluate(async () => {
       const map = window.__ubacMap as unknown as {
         getZoom: () => number
+        getLayer: (id: string) => object
         jumpTo: (camera: { zoom: number }) => void
         redraw: () => void
         terrain: {
@@ -216,8 +217,15 @@ test.describe('glacier hatch on the 3D terrain (#332)', () => {
       const drawn = map.terrain.tileManager
         .getRenderableTiles()
         .flatMap((tile) => tile.rttObjects.map((picture) => picture.fingerprint._zoom))
-      return { pictures: drawn.length, most: Math.max(...drawn.map((z) => map.getZoom() - z)) }
+      const layer = map.getLayer('mountain-glacier-area-pyrenees')
+      return {
+        // What the hatch replaces to have no fade: MapLibre must still have it.
+        fades: 'getCrossfadeParameters' in Object.getPrototypeOf(layer),
+        pictures: drawn.length,
+        most: Math.max(...drawn.map((z) => map.getZoom() - z)),
+      }
     })
+    expect(behind.fades).toBe(true)
     expect(behind.pictures).toBeGreaterThan(0)
     // Without the redraw they are all from zoom 13, 0.9 behind.
     expect(behind.most).toBeLessThan(0.45)
