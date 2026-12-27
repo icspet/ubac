@@ -1,11 +1,11 @@
-import { FLIGHT, SLOPE_LAYER } from '@ubac/map-engine'
+import { SLOPE_LAYER } from '@ubac/map-engine'
 import { type ProfileColumn, SAMPLE_STEP, type Trim } from '@ubac/map-engine/profile'
 import {
-  cameraForTrack,
   curveLines,
   GPX_MAX_DEVIATION,
   gpxFileName,
   hasElevation,
+  linesOfColumns,
   removeTrack,
   showTrack,
   steepMarks,
@@ -14,8 +14,7 @@ import {
 } from '@ubac/map-engine/track'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { lazy, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from 'react'
-import { measureInset } from '../map/inset'
-import { motionQuery, ROOMY } from '../media'
+import { ROOMY } from '../media'
 import {
   COARSE_NOTE,
   FILTER_NOTE,
@@ -33,7 +32,7 @@ import { Info } from '../ui/Info'
 import { publishHeight } from '../ui/publishHeight'
 import type { VideoLine } from '../video/record'
 import { ExportButton } from './ExportButton'
-import { holdHash } from './holdHash'
+import { frameLine } from './frameLine'
 import { LineFigures } from './LineFigures'
 import { LineProfileView } from './LineProfileView'
 import { ShareLink } from './ShareLink'
@@ -41,6 +40,7 @@ import { SteepKey } from './SteepKey'
 import { TrimControls } from './TrimControls'
 import type { OpenedTrack } from './trackCode'
 import { useLineProfile } from './useLineProfile'
+import { useTopView } from './useTopView'
 import { writeInWorker } from './writeInWorker'
 
 const VideoDialog = lazy(() => import('../video/VideoDialog'))
@@ -127,28 +127,9 @@ export function TrackPanel(props: Props) {
     if (!map) return
     const abort = new AbortController()
     const frame = () => {
+      const { lines, uphill } = file.current
       const element = panel.current
-      if (!element) return
-      const container = map.getContainer()
-      const size = { width: container.clientWidth, height: container.clientHeight }
-      const reduced = motionQuery().matches
-      const { duration, ...target } = cameraForTrack(
-        file.current.lines,
-        size,
-        measureInset(element.getBoundingClientRect(), size.width, size.height),
-        { bearing: map.getBearing(), uphill: file.current.uphill },
-        reduced,
-      )
-      // The link must not take the place of the line; it follows the view again once the user
-      // moves the map.
-      const release = holdHash(map)
-      try {
-        if (duration === 0) map.jumpTo(target)
-        // Named as a flight, so that the colours and the shading wait for its end.
-        else map.flyTo({ ...target, duration, essential: true }, { [FLIGHT]: target })
-      } finally {
-        release()
-      }
+      if (element) frameLine(map, element, lines, { bearing: map.getBearing(), uphill })
     }
     if (!isDrawn) reframe.current = frame
     const draw = () => {
@@ -224,6 +205,17 @@ export function TrackPanel(props: Props) {
   // and if that cannot be read at all it is written without elevation, and said so.
   const own = useMemo(() => hasElevation(track.lines), [track])
   const exportable = own || profile.broken || (profile.profile !== null && !stale)
+  // Which end is up: the file's elevations, or those measured along a line without them. With
+  // part of those missing, the highest known point may not be the top.
+  const whole = !stale && profile.profile?.missingElevation === false && columns.length > 0
+  const relief = useMemo(
+    () => (own ? lines : whole ? linesOfColumns(columns) : null),
+    [own, lines, whole, columns],
+  )
+  const top = useTopView(map, panel, relief, lines, {
+    lines: () => (isDrawn ? latest.current : file.current.lines),
+    uphill: isDrawn ? null : (file.current.uphill ?? null),
+  })
   // The file says of the paths what the panel does: it goes where the panel is not.
   const description =
     [shared && SHARED_NOTE, simplifiedNote, sketched && SKETCH_NOTE, pathsNote]
@@ -303,6 +295,19 @@ export function TrackPanel(props: Props) {
           <h2 className="track-panel__name" dir="auto">
             {title}
           </h2>
+          {measured && !drawn?.tools && (
+            <button
+              type="button"
+              className="track-panel__top icon-button"
+              aria-label="View from the top"
+              title="View from the top"
+              aria-pressed={top.on}
+              disabled={!top.available}
+              onClick={top.press}
+            >
+              <Icon name="eye" filled={top.on} />
+            </button>
+          )}
           {/* A drawn line is exported once it is finished, not while its tools are up. */}
           {measured && !drawn?.tools && (
             <button

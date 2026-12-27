@@ -20,6 +20,7 @@ export {
   straightReasons,
   undo,
 } from './draw'
+export { type DrawnGround, linesOfColumns, type TopView, viewFromTop } from './from-the-top'
 export { hasElevation, metresBetween } from './line'
 export {
   cleanName,

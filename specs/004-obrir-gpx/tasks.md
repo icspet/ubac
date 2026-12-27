@@ -22,6 +22,10 @@
 
 - [x] T011 Export the open line, drawn or from a file, as GPX 1.1 in the browser, with the trim applied and nothing personal of the file (FR-013; `packages/map-engine/src/track/write-gpx.ts`, `apps/web/src/track/ExportButton.tsx`, `apps/web/e2e/export.spec.ts`)
 
+## Card #165: Vista des del cim
+
+- [x] T012 Stand at the highest end of the line and look down it, from a button of its panel (FR-016; `packages/map-engine/src/track/from-the-top.ts`, `apps/web/src/track/useTopView.ts`, `apps/web/e2e/top-view.spec.ts`)
+
 ## Dependencies
 
 - T001 and T002 have no dependencies. T003 needs both. T004 needs T003. T005 needs T004.
