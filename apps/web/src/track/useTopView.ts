@@ -112,8 +112,6 @@ export function useTopView(
     const box = panel.current?.getBoundingClientRect()
     const up = (settled: boolean) =>
       box && latest.current ? topCamera(map, box, latest.current, settled) : null
-    /** Where the camera was last sent. */
-    let sent: CameraState | null = null
     /** Whether terrain has arrived since that was worked out. */
     let fresh = true
     let corrections = 0
@@ -126,11 +124,10 @@ export function useTopView(
       if (!fresh) return
       fresh = false
       const next = up(true)
-      if (!next || (sent && sameCamera(next.destination, sent))) return
+      if (!next || sameCamera(next.destination, cameraOf(map))) return
       corrections += 1
-      sent = next.destination
       const duration = motionQuery().matches ? 0 : TURN_MS
-      follower.expect(sent, duration)
+      follower.expect(next.destination, duration)
       unlinked(map, () => map.easeTo({ ...next.camera, duration, essential: true }, next.data))
     }
     // Never once the map has been moved by someone else.
@@ -159,8 +156,7 @@ export function useTopView(
     const first = up(false)
     if (first) {
       const duration = motionQuery().matches ? 0 : FLIGHT_MS
-      sent = first.destination
-      follower.expect(sent, duration)
+      follower.expect(first.destination, duration)
       unlinked(map, () => {
         if (duration === 0) map.jumpTo(first.camera, first.data)
         else map.flyTo({ ...first.camera, duration, essential: true }, first.data)

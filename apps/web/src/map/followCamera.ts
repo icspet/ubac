@@ -30,6 +30,7 @@ export function followCamera(
   }
   const onEnd = (event: object) => {
     cancelAnimationFrame(frame)
+    const ran = performance.now() >= due
     // A frame later: `flyTo` ends the move it replaces before it starts its own.
     frame = requestAnimationFrame(() => {
       if (map.isMoving()) return
@@ -38,7 +39,6 @@ export function followCamera(
         // A press on the map stops a flight half way. One that ran its time got there, even where
         // the terrain changed its zoom and tilt to keep the camera out of it.
         const now = cameraOf(map)
-        const ran = performance.now() >= due
         if (!(ran ? samePlace : sameCamera)(flying, now)) return leave()
         flying = null
         rest = now
