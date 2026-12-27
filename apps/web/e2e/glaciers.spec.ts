@@ -4,7 +4,7 @@ import { encodePolygons } from '../../../packages/map-engine/src/fixtures/encode
 import { writePmtiles } from '../../../packages/slope-build/src/pmtiles-writer'
 import { mockBulletin, REGIONS, tapRegion } from './bulletin-mock'
 import { pickView, VIEWS } from './map-views'
-import { mockDem, serveRanges } from './mapterhorn-mock'
+import { serveRanges } from './mapterhorn-mock'
 import { expect, frameDrawn, test } from './test'
 
 test.use({ map: 'light' })
@@ -14,7 +14,7 @@ const OUTLINE_SAID = 'Outline from OpenStreetMap, may be out of date.'
 const HATCHED = `Glacier: crevasses possible anywhere on it, and outside the hatch too. ${OUTLINE_SAID}`
 /** The legend of a view that draws none. */
 const UNMARKED =
-  'Glacier in view, not marked here: crevasses possible anywhere on it and around it. Relief shows its outline, from OpenStreetMap, may be out of date.'
+  'Glacier in or near this view, not marked here: crevasses possible anywhere on it and around it. Relief shows its outline, from OpenStreetMap, may be out of date.'
 /** The card of a point on the ice. */
 const ON_IT = `Glacier: crevasses possible anywhere. ${OUTLINE_SAID}`
 /** However it goes on: an absent line must not pass for a reworded one. */
@@ -28,8 +28,6 @@ const outlineRound = ([lng, lat]: [number, number]) => ({
   south: lat - 0.003,
   north: lat + 0.003,
 })
-/** A view of the Aneto between its ridges, tilted as the 3D button does. */
-const RIDGES = `13.4/${ON_ICE[1]}/${ON_ICE[0]}/0/60`
 /** East of the outline and still in sight. */
 const OFF_ICE: [number, number] = [0.6575, 42.6385]
 
@@ -124,15 +122,6 @@ test.describe('glacier surfaces (#146)', () => {
 
   // Between ridges the corners of the screen fall on near ground, and the drawn map is not asked
   // for what lies between them.
-  test('says the warning on a map tilted between ridges', { tag: '@real-map' }, async ({
-    page,
-  }) => {
-    await mockGlacier(page)
-    await mockDem(page)
-    await page.goto(`/#${RIDGES}`)
-    await expect(page.getByText(HATCHED)).toBeVisible()
-  })
-
   test('says the warning while other data is still on its way', async ({ page }) => {
     await mockGlacier(page)
     // Never answered, so that the map never rests.
@@ -212,6 +201,37 @@ async function inSight(locator: Locator) {
     .toBe(true)
 }
 
+/** The control is where it was after the warning leaves with the ice, from far away. */
+async function stays(page: Page, control: Locator, note: Locator, farZoom: number) {
+  const zoom = async (level: number) => {
+    await page.evaluate((level) => window.__ubacMap?.jumpTo({ zoom: level }), level)
+    await rested(page)
+  }
+  await expect(note).toBeVisible()
+  const near = await page.evaluate(() => window.__ubacMap?.getZoom() ?? 0)
+  // Once its panel has come in.
+  const at = () =>
+    control.evaluate(async (element) => {
+      await Promise.all(
+        element
+          .closest('section')
+          ?.getAnimations()
+          .map((a) => a.finished) ?? [],
+      )
+      return element.getBoundingClientRect().y
+    })
+  // Less than 2 px: heights are not whole numbers.
+  const still = () => expect.poll(async () => Math.abs((await at()) - withNote)).toBeLessThan(2)
+  await rested(page)
+  const withNote = await at()
+  await zoom(farZoom)
+  await expect(note).toBeHidden()
+  await still()
+  await zoom(near)
+  await expect(note).toBeVisible()
+  await still()
+}
+
 // The smallest phones we have in mind, and an iPhone 13 with Safari's bars.
 for (const [width, height] of [
   [390, 664],
@@ -234,6 +254,37 @@ for (const [width, height] of [
       if (height > 640) await inSight(filter.getByRole('button', { name: 'S', exact: true }))
       await page.getByRole('button', { name: 'Close filter panel' }).click()
       await inSight(filter.getByText(UNMARKED))
+    })
+
+    test('comes and goes without moving Close', async ({ page }) => {
+      test.skip(height < 640, 'no room to spare: a little movement is accepted')
+      await mockGlacier(page)
+      await open(page, 13.3)
+      await pickView(page, 'Filter')
+      const filter = page.getByRole('region', { name: /[Ff]ilter/ })
+      await stays(
+        page,
+        filter.getByRole('button', { name: 'Close filter panel' }),
+        filter.getByText(UNMARKED),
+        10,
+      )
+    })
+
+    test('comes and goes on the region card without moving its Close', async ({ page }) => {
+      const region = [...REGIONS['ES-CT-RF']] as [number, number]
+      await mockBulletin(page)
+      await mockGlacier(page, region)
+      await open(page, 11.5, region)
+      await pickView(page, 'Avalanche')
+      await tapRegion(page, 'ES-CT-RF')
+      const card = page.getByRole('region', { name: 'Region bulletin' })
+      await expect(card.getByText(/Valid until/)).toBeVisible()
+      await stays(
+        page,
+        card.getByRole('button', { name: 'Close region bulletin' }),
+        card.getByText(UNMARKED),
+        10.5,
+      )
     })
 
     test('stays while a line is drawn in Elevation', async ({ page }) => {

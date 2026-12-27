@@ -282,6 +282,29 @@
   }
 }
 
+/* On a phone held upright the warning is on top of the card, which hangs from the bottom and
+   grows by it: nothing under it moves. */
+@media (--phone-upright) {
+  .region-card .region-card__head {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  .region-card__head > div:not(.region-card__glacier) {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .region-card__head .region-card__glacier {
+    flex: 0 0 100%;
+    padding: 14px 12px 0 0;
+  }
+
+  .app:not(:has(.track-panel)) .region-card {
+    max-height: calc(max(240px, 52dvh) + var(--glacier-height, 0px));
+  }
+}
+
 /* No glacier in view: no room taken. */
 .region-card .region-card__glacier:empty {
   display: none;

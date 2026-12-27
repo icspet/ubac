@@ -28,7 +28,7 @@ export const OUTLINE_NOTE = 'Outline from OpenStreetMap, may be out of date.'
 export const GLACIER_HATCHED_NOTE = `Glacier: crevasses possible anywhere on it, and outside the hatch too. ${OUTLINE_NOTE}`
 /** While a glacier is in view and the view draws no hatch. */
 export const GLACIER_UNMARKED_NOTE =
-  'Glacier in view, not marked here: crevasses possible anywhere on it and around it. Relief shows its outline, from OpenStreetMap, may be out of date.'
+  'Glacier in or near this view, not marked here: crevasses possible anywhere on it and around it. Relief shows its outline, from OpenStreetMap, may be out of date.'
 /** The card of a point, when whether it is on a glacier could not be read. */
 export const GLACIER_FAILED = 'Glacier data did not load.'
 /** Said of a line opened from a link (spec 018; constitution I). */

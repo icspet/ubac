@@ -18,6 +18,7 @@ import {
 } from '@ubac/map-engine'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { PHONE_UPRIGHT } from '../media'
 import { BULLETINS_URL } from './avalancheCopy'
 import { CopyLink } from './CopyLink'
 import {
@@ -31,10 +32,11 @@ import {
 } from './filterNote'
 import { Icon } from './Icon'
 import { Info } from './Info'
-import { publishHeight } from './publishHeight'
+import { glacierHeight, publishHeight } from './publishHeight'
 import { Segmented } from './Segmented'
 import { SheetHandle } from './SheetHandle'
 import { useInView } from './useInView'
+import { useMedia } from './useMedia'
 import { useViewSource } from './useViewSource'
 import { loadFilter, saveFilter } from './viewState'
 
@@ -233,7 +235,13 @@ export function TerrainFilterPanel({ state, map, view, point, line }: Props) {
   const lineWarning = line && <p className="filter-line-warning">{LINE_WARNING}</p>
   const glacier = useInView(map, glacierLayerIds)
   // The filter marks glacier ground and draws no hatch there.
-  const glacierNote = glacier && <p className="filter-glacier">{GLACIER_UNMARKED_NOTE}</p>
+  const glacierNote = glacier && (
+    <p ref={glacierHeight} className="filter-glacier">
+      {GLACIER_UNMARKED_NOTE}
+    </p>
+  )
+  // The phone's sheet grows upwards: above its head, the warning moves only the grabber.
+  const upright = useMedia(PHONE_UPRIGHT)
   const bulletins = (
     <a className="filter-link" href={BULLETINS_URL} target="_blank" rel="noopener">
       <span className="filter-link__long">Avalanche bulletins</span>
@@ -264,11 +272,11 @@ export function TerrainFilterPanel({ state, map, view, point, line }: Props) {
           </span>
         </button>
         <p className="filter-note">{FILTER_NOTE}</p>
-        {glacierNote}
         <FlatWarning on={warns} />
         {lineWarning}
         {bulletins}
         {status}
+        {glacierNote}
       </section>
     )
   }
@@ -301,6 +309,7 @@ export function TerrainFilterPanel({ state, map, view, point, line }: Props) {
     >
       <div className="filter-head">
         <SheetHandle name="filter" onClose={state.fold} />
+        {upright && glacierNote}
         <h2>Filter terrain</h2>
         <Info label="Filter details">
           {source?.status === 'known' && (
@@ -380,8 +389,7 @@ export function TerrainFilterPanel({ state, map, view, point, line }: Props) {
         </fieldset>
       </div>
       <div className="filter-said">
-        {/* First: the phone's sheet grows upwards, so nothing under it moves (DESIGN.md). */}
-        {glacierNote}
+        {!upright && glacierNote}
         {status}
         <p className="filter-note">{SLOPE_NOTE}</p>
         <p className="filter-note">{FILTER_NOTE}</p>
