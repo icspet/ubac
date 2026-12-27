@@ -21,7 +21,9 @@ const ON_IT = `Glacier: crevasses possible anywhere. ${OUTLINE_SAID}`
 const ANY_NOTE = /^Glacier[: ]/
 /** North of Aneto. [lng, lat]. */
 const ON_ICE: [number, number] = [0.6495, 42.6385]
-/** The invented outline, round a place: the committed fixture has no glacier areas. */
+/** A chairlift of the Cerler ski area, with its own tile in the committed archive. [lng, lat]. */
+const CERLER: [number, number] = [0.5451, 42.5742]
+/** An invented outline round a place, so that its edges are known. */
 const outlineRound = ([lng, lat]: [number, number]) => ({
   west: lng - 0.005,
   east: lng + 0.005,
@@ -164,13 +166,16 @@ test.describe('glacier surfaces (#146)', () => {
     await expect(card(page).getByText('Glacier data did not load.')).toBeVisible()
   })
 
-  test('has no layer, no line and no error over an archive without glacier areas', async ({
-    page,
-  }) => {
+  test('says there is ice at Aneto from the real archive', async ({ page }) => {
+    await open(page, 12, ON_ICE)
+    await expect(page.getByText(HATCHED)).toBeVisible()
+  })
+
+  test('has no line and no error in a resort without ice', async ({ page }) => {
     const errors: string[] = []
     page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
     page.on('pageerror', (e) => errors.push(e.message))
-    await open(page, 13.3, ON_ICE, pinned(ON_ICE))
+    await open(page, 14.3, CERLER, pinned(CERLER))
     await expect(card(page).getByText('Copy')).toBeVisible()
     await rested(page)
     await expect(page.getByText(ANY_NOTE)).toBeHidden()
