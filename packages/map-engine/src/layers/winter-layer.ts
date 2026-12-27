@@ -6,16 +6,12 @@
 import { addProtocol, type Map as MapLibreMap, removeProtocol } from 'maplibre-gl'
 import { glacierLayerIds } from '../glacier/layer'
 import { reliefImage, slopeClassSource } from '../protocols'
-import { type RevealMap, retryFailedTiles, watchFailedTiles } from '../reveal/reveal'
+import { type RevealMap, retryFailedTiles } from '../reveal/reveal'
 import type { PaintPort, PaintReply, PaintRequest, WinterJob } from '../slope/paint-worker'
 import { createWinterLoader } from '../winter/load'
+import { WINTER_MAX_ZOOM, WINTER_MIN_ZOOM, WINTER_SOURCE } from '../winter/source'
 import { workerJobs } from '../worker-jobs'
 import { BASEMAP_WATER } from './water'
-
-export const WINTER_SOURCE = 'ubac-winter'
-/** Zooms the winter map is painted at. Under the first it is not, over the last it is enlarged. */
-export const WINTER_MIN_ZOOM = 9
-export const WINTER_MAX_ZOOM = 15
 
 export function createWinterLayer(map: MapLibreMap) {
   const classes = slopeClassSource()
@@ -42,8 +38,6 @@ export function createWinterLayer(map: MapLibreMap) {
   addProtocol(WINTER_SOURCE, async (params, abort) => ({
     data: await load(params.url, abort.signal),
   }))
-  const revealMap = map as unknown as RevealMap
-  const failedTiles = watchFailedTiles(revealMap)
   /** The layer that was over the water, to put it back under it. */
   let overWater: string | undefined
   const add = () => {
@@ -66,9 +60,8 @@ export function createWinterLayer(map: MapLibreMap) {
   else map.once('style.load', add)
 
   return {
-    /** A tile in view failed and is still blank. */
-    failed: () => failedTiles(WINTER_SOURCE).length > 0,
-    retry: () => retryFailedTiles(revealMap, WINTER_SOURCE),
+    /** Asks again for the tiles that failed. */
+    retry: () => retryFailedTiles(map as unknown as RevealMap, WINTER_SOURCE),
     destroy() {
       map.off('style.load', add)
       // A map that has been removed has no style left to take them from.

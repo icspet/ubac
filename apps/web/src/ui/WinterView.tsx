@@ -1,30 +1,54 @@
+import { type Colours, WINTER_MIN_ZOOM, WINTER_SOURCE } from '@ubac/map-engine'
 import type { createWinterLayer } from '@ubac/map-engine/winter-layer'
 import type { Map as MapLibreMap } from 'maplibre-gl'
-import { useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { BULLETINS_URL } from './avalancheCopy'
 import { GlacierNote } from './GlacierNote'
+import { LoadingColours } from './LoadingColours'
 import { legendHeight } from './publishHeight'
+import { useReveal } from './useReveal'
+import { useSlopeCoverage } from './useSlopeCoverage'
+import { winterStatus } from './winterStatus'
 
 export const WINTER_NOTE = "Simulated snow, not today's. It says nothing of depth or stability."
 export const WINTER_ROCK_NOTE =
   'White does not mean skiable. Rock is an estimate from steepness, not a danger limit.'
+const MISSING_NOTE = 'Forests and lakes are not drawn yet.'
 
-/** The legend of the winter view. The layer is on the map while this is mounted. */
-export function WinterView({ map }: { map: MapLibreMap | null }) {
+const COLOURS: Colours = { source: WINTER_SOURCE, layers: [[WINTER_SOURCE, 'raster-opacity']] }
+
+/** The layer is there while this is mounted, and its code is loaded with it. */
+function useWinterLayer(map: MapLibreMap | null) {
+  const layer = useRef<ReturnType<typeof createWinterLayer>>(undefined)
+  const [broken, setBroken] = useState(false)
+
   useEffect(() => {
     if (!map) return
-    let layer: ReturnType<typeof createWinterLayer> | undefined
     let dropped = false
     import('@ubac/map-engine/winter-layer')
       .then((module) => {
-        if (!dropped) layer = module.createWinterLayer(map)
+        if (!dropped) layer.current = module.createWinterLayer(map)
       })
-      .catch((error) => console.error('Cannot load the winter view:', error))
+      .catch((error) => {
+        console.error('Cannot load the winter view:', error)
+        if (!dropped) setBroken(true)
+      })
     return () => {
       dropped = true
-      layer?.destroy()
+      layer.current?.destroy()
+      layer.current = undefined
     }
   }, [map])
+
+  return { broken, retry: () => layer.current?.retry() }
+}
+
+/** The legend of the winter view. */
+export function WinterView({ map }: { map: MapLibreMap | null }) {
+  const { broken, retry } = useWinterLayer(map)
+  const drawn = useReveal(map, COLOURS)
+  const coverage = useSlopeCoverage(map, WINTER_MIN_ZOOM)
+  const status = winterStatus(broken, coverage, drawn)
 
   return (
     <section
@@ -32,14 +56,36 @@ export function WinterView({ map }: { map: MapLibreMap | null }) {
       className="legend legend--winter surface"
       aria-label="Winter legend"
     >
-      <GlacierNote map={map} view="winter" />
-      <h2 className="legend__title">Winter</h2>
-      <p className="legend__note">{WINTER_NOTE}</p>
-      <p className="legend__note">{WINTER_ROCK_NOTE}</p>
-      <p className="legend__note">Forests and lakes are not drawn yet.</p>
-      <a className="legend__link" href={BULLETINS_URL} target="_blank" rel="noopener">
-        Avalanche bulletins
-      </a>
+      {/* What scrolls on a very low screen. */}
+      <div className="legend__scroll">
+        {/* First in the box, which hangs from its bottom: it comes and goes without moving what is
+            under it. */}
+        <div className="legend__trouble">
+          <p className="legend__status" role="status">
+            {status.said}
+          </p>
+          {status.retry && (
+            <button type="button" className="retry-button legend__retry" onClick={retry}>
+              Try again
+            </button>
+          )}
+        </div>
+        <GlacierNote map={map} view="winter" />
+        <div className="legend__head">
+          <h2 className="legend__title">Winter</h2>
+          <LoadingColours
+            state={broken || coverage === 'zoomed-out' ? 'shown' : drawn}
+            loading="Drawing"
+            incomplete="Incomplete"
+          />
+        </div>
+        <p className="legend__note">{WINTER_NOTE}</p>
+        <p className="legend__note">{WINTER_ROCK_NOTE}</p>
+        <p className="legend__note">{MISSING_NOTE}</p>
+        <a className="legend__link" href={BULLETINS_URL} target="_blank" rel="noopener">
+          Avalanche bulletins
+        </a>
+      </div>
     </section>
   )
 }

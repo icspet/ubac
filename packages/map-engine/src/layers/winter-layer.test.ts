@@ -1,12 +1,13 @@
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { describe, expect, it, vi } from 'vitest'
 import { glacierLayerIds } from '../glacier/layer'
+import { WINTER_SOURCE } from '../winter/source'
 
 const protocol = vi.hoisted(() => ({ addProtocol: vi.fn(), removeProtocol: vi.fn() }))
 vi.mock('maplibre-gl', () => protocol)
 vi.mock('../protocols', () => ({ reliefImage: vi.fn(), slopeClassSource: () => ({}) }))
 
-const { createWinterLayer, WINTER_SOURCE } = await import('./winter-layer')
+const { createWinterLayer } = await import('./winter-layer')
 
 /** A map with only the order of its layers. */
 function fakeMap(layers: string[]) {

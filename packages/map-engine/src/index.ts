@@ -147,3 +147,4 @@ export {
   viewAddress,
 } from './views/address'
 export { NOTCH_PIXELS, notchesOf, type WheelTurn, wheelStep } from './wheel'
+export { WINTER_MIN_ZOOM, WINTER_SOURCE } from './winter/source'

@@ -1,4 +1,9 @@
 @media (--small) {
+  .legend--winter {
+    right: var(--ubac-edge-right);
+    width: auto;
+  }
+
   .legend--slope {
     right: var(--ubac-edge-right);
     width: auto;
@@ -33,6 +38,17 @@
 }
 
 @media (--low) {
+  /* Its notes do not fit under the top row: they scroll. */
+  .legend--winter {
+    display: flex;
+    flex-direction: column;
+    right: auto;
+    bottom: var(--ubac-edge-bottom-tight);
+    width: var(--ubac-half-width);
+    max-height: var(--ubac-low-legend-height);
+    padding-block: 6px;
+  }
+
   /* As wide as half the screen, with the button beside what it is about, to fit under the top row. */
   .legend--aerial {
     right: auto;

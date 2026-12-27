@@ -7,7 +7,7 @@ Card #172. Three PRs, in order. Each one stops and asks Alex if the JS total pas
 - [x] T001 [US1] Skeleton of the view, layer and worker job, built and measured: JS total against 500 KB (FR-009), with the plan's estimate beside it
 - [x] T002 [US1] Winter paint as a pure function, tests first: light, rock, noise from world position, same edge in two neighbour tiles, cool colours from a `hivern` token (`packages/map-engine/src/winter/`)
 - [x] T003 [US1] Job in the paint worker, fed by `reliefImage` for the tile and its four side neighbours, and under zoom 13 by the slope classes of the tile; raster source and layer from zoom 9 to 15, under the glacier hatch and over the basemap water
-- [ ] T004 [US2] "Winter" view, legend with the two sentences of FR-002, bulletin link, glacier note, and the states: far, outside the region, loading, failed with retry
+- [x] T004 [US2] "Winter" view, legend with the two sentences of FR-002, bulletin link, glacier note, and the states: far, outside the region, loading, failed with retry
 - [ ] T005 [US2] Browser tests with recorded relief, forbidden words, 390 px, baselines from CI
 - [ ] T006 Main thread time per tile in `perf.spec.ts`; share of rock ground at z13 lost at z12 and z11; extra relief reads per screen
 - [ ] T007 ADR-0007: drawn in the browser, not precomputed pictures
