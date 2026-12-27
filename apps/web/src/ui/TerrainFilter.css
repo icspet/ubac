@@ -197,9 +197,22 @@
 
 .filter-note,
 .filter-line-warning,
-.filter-flat-warning {
+.filter-flat-warning,
+.filter-glacier {
   color: var(--ubac-grafit-200);
   font: var(--ubac-type-note);
+}
+
+/* The crevasse warning has the whole width of a folded filter laid out in columns. */
+.filter--folded .filter-glacier {
+  grid-column: 1 / -1;
+}
+
+/* The panel hangs from its top here: last, the warning moves no button. */
+@media (--roomy) {
+  .filter--open .filter-glacier {
+    order: 1;
+  }
 }
 
 /* The warning's room, taken whether or not it is said, and the warning in the same place. */
@@ -530,8 +543,15 @@
 
 /* A short phone held upright: the sheet rises to the compass row, so the whole rose fits. */
 @media (--phone) and (--tall) and (--short) {
+  /* The sheet rises by the crevasse warning, up to the top row. */
   .filter.filter--open {
-    max-height: calc(100dvh - var(--ubac-under-compass));
+    max-height: min(
+      100dvh -
+      var(--ubac-under-compass) +
+      var(--glacier-height, 0px),
+      100dvh -
+      var(--ubac-under-top)
+    );
   }
 
   .app:has(.filter--open) .compass {
@@ -544,10 +564,47 @@
   }
 }
 
+@media (--phone-upright) {
+  /* The crevasse warning takes a row of its own on top of the sheet, under the grabber. */
+  .filter--open .filter-head {
+    flex-wrap: wrap;
+  }
+
+  .filter--open .filter-glacier {
+    flex: 0 0 100%;
+    padding: 14px 12px 4px 0;
+  }
+}
+
+@media (--phone) and (--tall) and (--short) {
+  /* Risen over the map's credit, which would show through the safety text. */
+  .filter--open:has(.filter-glacier) {
+    background: var(--ubac-surface);
+  }
+}
+
+/* One height for the rose and the body, with the crevasse warning or without it, so that it fits
+   on a short phone and moves no control. */
+@media (--phone) and (--tall) and (--short) {
+  .filter-rose {
+    height: 168px;
+  }
+
+  .filter-body {
+    height: 172px;
+  }
+}
+
 @media (--smallest) and (--tall) and (--very-short) {
   /* No room to keep three lines: the sheet keeps one height instead, and the body gives them up. */
   .filter.filter--open {
-    height: calc(100dvh - var(--ubac-under-compass));
+    height: min(
+      100dvh -
+      var(--ubac-under-compass) +
+      var(--glacier-height, 0px),
+      100dvh -
+      var(--ubac-under-top)
+    );
   }
 
   .filter-said {

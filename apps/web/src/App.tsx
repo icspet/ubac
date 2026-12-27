@@ -203,7 +203,15 @@ export function App() {
       <MapScale map={map} />
       {/* After the compass and the buttons by it, which its card may cover on a small screen; before
           the panels and legends, which cover it. */}
-      {readout && <PointReadout map={map} pinned={pinned} onPin={onPin} lightAt={light?.at} />}
+      {readout && (
+        <PointReadout
+          map={map}
+          view={shownView}
+          pinned={pinned}
+          onPin={onPin}
+          lightAt={light?.at}
+        />
+      )}
       {filtering && (
         <TerrainFilterPanel
           state={filter}

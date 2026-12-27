@@ -51,6 +51,12 @@ export const pista = {
 } as const
 
 /**
+ * Glacier surface, painted as a light hatch. Cool, pale and unlike water, the filter's blue and
+ * the stripes of no data.
+ */
+export const glacera = '#BDEAF2'
+
+/**
  * Elevation bands, lowest first, lighter as the ground rises: data blue up to 2500 m, neutral
  * above, so that line reads at a glance. Cool and neutral colours only.
  */

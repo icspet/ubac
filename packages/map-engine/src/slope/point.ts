@@ -24,7 +24,7 @@ import { metersPerPixel } from './slope'
 import { decodeTerrarium } from './terrarium'
 import { READOUT_ZOOM, SLOPE_BASE_ZOOM } from './zooms'
 
-const TILE_SIZE = 512
+export const TILE_SIZE = 512
 /** Decoded images kept: a tap on a corner needs the tile and two side neighbours. */
 const CACHE_SIZE = 6
 

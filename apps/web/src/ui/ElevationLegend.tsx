@@ -1,5 +1,6 @@
 import { type Colours, ELEVATION_BANDS, ELEVATION_LAYER, HILLSHADE_SOURCE } from '@ubac/map-engine'
 import type { Map as MapLibreMap } from 'maplibre-gl'
+import { GlacierNote } from './GlacierNote'
 import { Info } from './Info'
 import { LoadingColours } from './LoadingColours'
 import { legendHeight } from './publishHeight'
@@ -23,6 +24,7 @@ export function ElevationLegend({ map }: { map: MapLibreMap | null }) {
       className="legend legend--elevation surface"
       aria-label="Elevation legend"
     >
+      <GlacierNote map={map} view="elevation" />
       <div className="legend__head">
         <h2 className="legend__title">Elevation</h2>
         <Info label="Elevation details">

@@ -10,16 +10,20 @@ import {
   secondRegions,
   serviceOf,
 } from '@ubac/map-engine'
+import type { Map as MapLibreMap } from 'maplibre-gl'
 import { useEffect, useRef } from 'react'
+import { PHONE_UPRIGHT } from '../media'
 import { AspectRose } from './AspectRose'
 import { DangerMark } from './AvalancheScale'
 import { BULLETINS_URL, NOTES } from './avalancheCopy'
 import { DangerRows, ProblemList, RoseKey, useRegionNames } from './BulletinParts'
+import { GlacierNote } from './GlacierNote'
 import { Icon } from './Icon'
-import { regionHeight } from './publishHeight'
+import { glacierHeight, regionHeight } from './publishHeight'
 import { SheetHandle } from './SheetHandle'
 import { type Detail, type Summary, useDetail } from './useBulletin'
 import type { Tapped } from './useBulletinMap'
+import { useMedia } from './useMedia'
 
 const NO_VALIDITY = 'Validity not shown here.'
 
@@ -43,6 +47,7 @@ function serviceName(region: string) {
 }
 
 interface Props {
+  map: MapLibreMap | null
   tapped: Tapped
   day: string
   now: Date
@@ -52,7 +57,7 @@ interface Props {
   onClose: () => void
 }
 
-export function RegionCard({ tapped, day, now, asked, summary, onClose }: Props) {
+export function RegionCard({ map, tapped, day, now, asked, summary, onClose }: Props) {
   const { region } = tapped
   // Those the painted level is compared with, and any other under the tap.
   const others = [...new Set([...secondRegions(region), ...tapped.others])]
@@ -81,6 +86,15 @@ export function RegionCard({ tapped, day, now, asked, summary, onClose }: Props)
   const differ = bulletinMax > 0 && bulletinMax !== (rating?.level ?? 0)
   const problemRoses = bulletin?.problems?.some((problem) => problem.aspects) ?? false
 
+  // On a phone held upright it is on top of the card, which hangs from the bottom.
+  const upright = useMedia(PHONE_UPRIGHT)
+  // Where this card stands in the legend's place, it says the legend's crevasse warning.
+  const glacierNote = (
+    <div ref={glacierHeight} className="region-card__glacier">
+      <GlacierNote map={map} view="avalanche" />
+    </div>
+  )
+
   return (
     <section
       ref={regionHeight}
@@ -91,6 +105,7 @@ export function RegionCard({ tapped, day, now, asked, summary, onClose }: Props)
       <header className="region-card__head">
         {/* The level, how long it is valid and every alert stay. */}
         <SheetHandle name="region" onClose={onClose} />
+        {upright && glacierNote}
         <div>
           <h2 className="region-card__name">{name}</h2>
           <p className="region-card__source">
@@ -158,6 +173,7 @@ export function RegionCard({ tapped, day, now, asked, summary, onClose }: Props)
             The day summary and this bulletin differ. Check the official bulletin.
           </p>
         )}
+        {!upright && glacierNote}
         {others.map((other) => (
           <SecondService key={other} region={other} summary={summary} />
         ))}

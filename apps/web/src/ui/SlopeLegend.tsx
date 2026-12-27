@@ -2,6 +2,7 @@ import { type Colours, SLOPE_LAYER, SLOPE_SOURCE } from '@ubac/map-engine'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { BULLETINS_URL } from './avalancheCopy'
 import { SLOPE_NOTE, STEEP_FACES_NOTE } from './filterNote'
+import { GlacierNote } from './GlacierNote'
 import { Info } from './Info'
 import { LoadingColours } from './LoadingColours'
 import { legendHeight } from './publishHeight'
@@ -41,6 +42,7 @@ export function SlopeLegend({ map }: Props) {
     >
       {/* First in the box, which hangs from its bottom: what is said comes and goes without moving
           the "i" (DESIGN.md). */}
+      <GlacierNote map={map} view="slope" />
       {/* Says the blank ground is unknown, so it is never read as under 30° (constitution I). */}
       {/* Always mounted, so screen readers announce the text when it is set or cleared. */}
       <p className="legend__status" role="status">

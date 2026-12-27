@@ -4,8 +4,9 @@ import type {
   LayerSpecification,
   StyleSpecification,
 } from 'maplibre-gl'
+import { glacierLayer } from './glacier/layer'
 import { labelLayers } from './labels/label-layers'
-import { labelSources } from './labels/sources'
+import { labelSources, MUNTANYA_REGIONS } from './labels/sources'
 import { elevationLayer } from './layers/elevation-layer'
 import { SLOPE_SOURCE, slopeLayer, slopeSource } from './layers/slope-layer'
 import { HILLSHADE_LAYER, SHARP_LAYER } from './relief/sharp-relief'
@@ -102,6 +103,8 @@ export function baseStyle(options: StyleOptions = {}): StyleSpecification {
       // Under the hillshade, so the relief reads on the elevation colours. It shares the source.
       elevationLayer(HILLSHADE_SOURCE),
       ...shadings(options.sharpRelief ?? false),
+      // Under the slope and everything a view paints, so that the hatch changes none of it.
+      ...MUNTANYA_REGIONS.map(glacierLayer),
       slopeLayer(),
       // Lines, names and peaks sit above the slope, so the slope reads below them.
       ...labelLayers(),

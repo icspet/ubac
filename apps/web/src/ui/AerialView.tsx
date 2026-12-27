@@ -10,6 +10,7 @@ import {
 } from '@ubac/map-engine'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { useEffect, useRef, useState } from 'react'
+import { GlacierNote } from './GlacierNote'
 import { LoadingColours } from './LoadingColours'
 import { privateFetch } from './privateFetch'
 import { legendHeight } from './publishHeight'
@@ -149,6 +150,7 @@ export function AerialView({ map }: { map: MapLibreMap | null }) {
           </button>
         )}
       </div>
+      <GlacierNote map={map} view="aerial" />
       <div className="legend__head">
         <h2 className="legend__title">Aerial</h2>
         <LoadingColours state={loading ? 'loading' : 'shown'} loading="Loading photo" />

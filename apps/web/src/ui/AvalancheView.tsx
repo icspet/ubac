@@ -13,6 +13,7 @@ import type { Map as MapLibreMap } from 'maplibre-gl'
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import { AvalancheScale } from './AvalancheScale'
 import { BULLETINS_URL, NOTES } from './avalancheCopy'
+import { GlacierNote } from './GlacierNote'
 import { LoadingColours } from './LoadingColours'
 import { legendHeight } from './publishHeight'
 import { RegionCard } from './RegionCard'
@@ -135,6 +136,7 @@ export function AvalancheView({ map, drawing = false }: Props) {
               {todayNotice}
             </p>
           </div>
+          <GlacierNote map={map} view="avalanche" />
           <div className="legend__head">
             <h2 className="legend__title">
               Avalanche danger
@@ -173,6 +175,7 @@ export function AvalancheView({ map, drawing = false }: Props) {
       </section>
       {tapped && (
         <RegionCard
+          map={map}
           tapped={tapped}
           day={day}
           now={now}

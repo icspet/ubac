@@ -82,6 +82,8 @@ export const MUNTANYA_MIN_ZOOMS: Readonly<Record<string, readonly number[]>> = {
   range: [MOUNTAIN_MIN_ZOOM.range],
   valley: [MOUNTAIN_MIN_ZOOM.valley],
   glacier: [MOUNTAIN_MIN_ZOOM.glacier],
+  // The outline starts where the name does, so that no name stands without its ice.
+  glacier_area: [MOUNTAIN_MIN_ZOOM.glacier],
   place: [...new Set(Object.values(PLACE_MIN_ZOOM))].sort((a, b) => a - b),
   hut: [MOUNTAIN_MIN_ZOOM['alpine-hut'], MOUNTAIN_MIN_ZOOM['wilderness-hut']],
   ski_area: [MOUNTAIN_MIN_ZOOM['ski-area']],

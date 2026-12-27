@@ -22,6 +22,7 @@ illustrations, "epic" outdoor-brand shouting.
 | Lines and controls only | `--ubac-accent` (blau 400 dark, 600 light) | #7C93FF / #4B5BD7 |
 | Slope and avalanche data only | `risc` 30 / 35 / 40 / 45 | #F2D33B / #F29A2E / #E5482F / #9B3FB5 |
 | Ski piste grade, in Relief only and while no slope or danger colour is on the map | `pista` green / blue / red / black, black outlined light | #2FB36A / #2F6FE4 / #E0315E / #0E0F12 on #E8E8E5 |
+| Glacier surface, a light hatch | `glacera` | #BDEAF2 |
 | Avalanche view only | `perill` 1 to 5, the official EAWS danger scale, always with number and word | #CCFF66 / #FFFF00 / #FF9900 / #FF0000 / #FF0000 chequered with black |
 
 - The brand uses no warm colours. Yellow, orange, red and purple mean data, never decoration or
@@ -155,6 +156,12 @@ of the top row, the text of an "i" and the calendar. The open map credit has the
   they close. The grabber is a button too, for the keyboard. `apps/web/src/ui/SheetHandle.tsx`.
 - Trim: one line with a handle at each end, and what is left between them in the accent colour.
   `apps/web/src/track/TrimControls.tsx`.
+- Glacier surfaces (spec 002, FR-023): a pale ice hatch of short level dashes, token `glacera`, from
+  z11, with a dark rim on the dashes and no outline, under every colour a view paints. Drawn in
+  Relief, Slope and Sun. One line in the legend while a glacier is in view (with its swatch where
+  the hatch is drawn), or where the other safety notes are when the legend is put away, and in the
+  point card.
+  `packages/map-engine/src/glacier/layer.ts`, `apps/web/src/ui/GlacierNote.tsx`.
 - Compass: a round 48 px glass button, top centre. The N, E, S and W letters stay still and only
   the needle turns with the bearing. A tap turns the map back to north in 250 ms and keeps the
   pitch; with reduced motion it jumps. `apps/web/src/ui/Compass.tsx`.

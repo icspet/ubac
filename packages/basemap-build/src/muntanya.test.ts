@@ -56,6 +56,16 @@ describe('schemaText', () => {
     expect(schema).toContain('nordic')
   })
 
+  // Every glacier, named or not: the crevasse warning goes on all of them (#146).
+  it('writes the surface of every glacier', () => {
+    const area = schema.split(/^ {2}- id: /m).find((part) => part.startsWith('glacier_area\n'))
+    expect(area).toMatch(/geometry: polygon$/m)
+    expect(area).toMatch(/natural: glacier/)
+    expect(area).not.toMatch(/exclude_when/)
+    // Small ones too, at every zoom.
+    expect(area).toMatch(/^ {8}min_size: 0$/m)
+  })
+
   // Without them no piste is ever coloured, and nothing else would fail (#144).
   it('writes the grade and the grooming of a piste', () => {
     for (const key of ['piste:difficulty', 'piste:grooming']) {

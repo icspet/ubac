@@ -90,6 +90,36 @@
   font: var(--ubac-type-text);
 }
 
+/* It wraps to the width of the figures, and never widens the card. */
+.readout__glacier {
+  width: 0;
+  min-width: 100%;
+  margin: var(--readout-gap) 0 0;
+  padding-right: 8px;
+  color: var(--ubac-neu);
+  font: var(--ubac-type-note);
+  text-wrap: pretty;
+}
+
+.readout__glacier-view {
+  display: none;
+  width: 0;
+  min-width: 100%;
+  margin-top: var(--readout-gap);
+  padding-right: 8px;
+}
+
+@media (--docked) {
+  .readout__glacier-view {
+    display: block;
+  }
+}
+
+/* No glacier in view: no room taken. */
+.readout__glacier-view:empty {
+  display: none;
+}
+
 .readout__more {
   display: flex;
   flex-direction: column;
@@ -222,9 +252,9 @@
   }
 }
 
-/* The same on any phone for the taller card of two danger levels. */
+/* The same on any phone for the taller card of two danger levels, or of a glacier. */
 @media (--small) {
-  .app:has(.point-danger[data-rows="2"]) .readout {
+  .app:has(.point-danger[data-rows="2"], .readout__glacier) .readout {
     z-index: 4;
   }
 }

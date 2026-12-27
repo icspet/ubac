@@ -46,6 +46,8 @@
   --ubac-pista-vermell: #e0315e;
   --ubac-pista-negre: var(--ubac-grafit-950);
   --ubac-pista-vora: var(--ubac-grafit-100);
+  /* Glacier surface: a pale ice hatch */
+  --ubac-glacera: #bdeaf2;
   /* Elevation bands, lowest first: cool colours only */
   --ubac-alt-0: var(--ubac-blau-950);
   --ubac-alt-1: var(--ubac-blau-900);

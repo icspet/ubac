@@ -17,6 +17,20 @@ export const FLAT_WARNING = 'Flat ground can lie below slopes that avalanche.'
 export const LAKES_NOTE = 'Lakes show as flat ground, frozen or not.'
 /** Said of a line drawn by hand, on screen and in the file it is exported to (constitution I). */
 export const SKETCH_NOTE = 'A sketch, not checked on the ground.'
+/*
+ * Glaciers (spec 002, FR-023; constitution I). There is no data on where crevasses are, nor a date
+ * of the outline, so nothing here says where there are none.
+ */
+/** The card of a point on a glacier, with `OUTLINE_NOTE`. */
+export const GLACIER_NOTE = 'Glacier: crevasses possible anywhere.'
+export const OUTLINE_NOTE = 'Outline from OpenStreetMap, may be out of date.'
+/** While a glacier is in view and the view draws the hatch. */
+export const GLACIER_HATCHED_NOTE = `Glacier: crevasses possible anywhere on it, and outside the hatch too. ${OUTLINE_NOTE}`
+/** While a glacier is in view and the view draws no hatch. */
+export const GLACIER_UNMARKED_NOTE =
+  'Glacier in or near this view, not marked here: crevasses possible anywhere on it and around it. Relief shows its outline, from OpenStreetMap, may be out of date.'
+/** The card of a point, when whether it is on a glacier could not be read. */
+export const GLACIER_FAILED = 'Glacier data did not load.'
 /** Said of a line opened from a link (spec 018; constitution I). */
 export const SHARED_NOTE = 'A shared line is not advice, and not checked for today.'
 /** Said of a line that lost points to fit a link, before it is copied and once opened. */
