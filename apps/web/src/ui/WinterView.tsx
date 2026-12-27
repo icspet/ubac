@@ -11,7 +11,7 @@ import { useSlopeCoverage } from './useSlopeCoverage'
 import { WinterNotes } from './WinterNotes'
 import { winterStatus } from './winterStatus'
 
-const SOURCE_NOTE = 'Forest and water: ESA WorldCover 2021. Ground at sea level is not drawn.'
+const SOURCE_NOTE = 'Forest: ESA WorldCover 2021. Ground at sea level is not drawn.'
 
 const COLOURS: Colours = { source: WINTER_SOURCE, layers: [[WINTER_SOURCE, 'raster-opacity']] }
 

@@ -1,10 +1,10 @@
 /**
- * What grows or lies on each pixel of a winter tile, from its forest tile (spec 019). The archives
- * (`scripts/forest_tiles.py`) hold zooms up to 12, as 514 px: the 512 of the tile and one more on
+ * How much forest each pixel of a winter tile has, from its forest tile (spec 019). The water of
+ * the archives is not read: the basemap draws the lakes, sharper and more of them.
+ * The archives (`scripts/forest_tiles.py`) hold zooms up to 12, as 514 px: the 512 of the tile and one more on
  * each side, so that no neighbour is read. Over zoom 12 a tile takes its part of the z12 one.
  */
 import type { DecodedImage, TileId } from '../slope/core'
-import type { GroundCover } from './paint'
 
 /** The finest zoom the forest archives hold. */
 export const FOREST_MAX_ZOOM = 12
@@ -14,7 +14,6 @@ const SIDE = SIZE + 2
 /** The values of its red channel. */
 const NONE = 0
 const TREES = 2
-const WATER = 3
 
 /** The tile of the forest archives that covers `tile`: itself, or its z12 parent. */
 export function forestTile(tile: TileId): TileId {
@@ -27,14 +26,14 @@ export function forestTile(tile: TileId): TileId {
 const weights = (t: number) => [0.5 * (0.5 - t) ** 2, 0.75 - t * t, 0.5 * (0.5 + t) ** 2] as const
 
 /**
- * The cover of the pixels of `tile`, painted `size` to a side, from `image`, the picture of its
+ * The share of trees, 0 to 1, of the pixels of `tile`, painted `size` to a side, from `image`, the picture of its
  * forest tile. Answers nothing where the archive has no data.
  */
-export function groundCover(
+export function treeCover(
   image: DecodedImage,
   tile: TileId,
   size: number,
-): (x: number, y: number) => GroundCover | undefined {
+): (x: number, y: number) => number | undefined {
   if (image.width !== SIDE || image.height !== SIDE) {
     throw new Error(
       `The forest tile of ${tile.z}/${tile.x}/${tile.y} is ${image.width}x${image.height}, not ${SIDE}`,
@@ -59,15 +58,12 @@ export function groundCover(
     const across = weights(u - i)
     const down = weights(v - j)
     let trees = 0
-    let water = 0
     for (let dy = -1; dy <= 1; dy++) {
       for (let dx = -1; dx <= 1; dx++) {
-        const value = data[((j + dy) * SIDE + i + dx) * 4]
-        const weight = (across[(dx + 1) as 0] as number) * (down[(dy + 1) as 0] as number)
-        if (value === TREES) trees += weight
-        else if (value === WATER) water += weight
+        if (data[((j + dy) * SIDE + i + dx) * 4] !== TREES) continue
+        trees += (across[(dx + 1) as 0] as number) * (down[(dy + 1) as 0] as number)
       }
     }
-    return { trees, water }
+    return trees
   }
 }

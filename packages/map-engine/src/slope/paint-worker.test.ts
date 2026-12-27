@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { groundCover } from '../winter/cover'
+import { treeCover } from '../winter/cover'
 import { paintWinter } from '../winter/paint'
 import { workerJobs } from '../worker-jobs'
 import { type DecodedImage, tileCentreLatitude } from './core'
@@ -103,7 +103,7 @@ describe('drawing the winter map in the same worker', () => {
       job.winter,
       imageGrid(image()),
       { east: imageGrid(image()) },
-      { steep: (x) => x < 256, cover: groundCover(forestImage(), job.winter, 512) },
+      { steep: (x) => x < 256, trees: treeCover(forestImage(), job.winter, 512) },
     )
     expect(Buffer.from(got).equals(Buffer.from(wanted.buffer))).toBe(true)
   })
@@ -138,7 +138,7 @@ describe('a winter tile over z13', () => {
       {},
       {
         slopes,
-        cover: groundCover(forestImage(), at, 512),
+        trees: treeCover(forestImage(), at, 512),
       },
     )
     expect(Buffer.from(got).equals(Buffer.from(wanted.buffer))).toBe(true)

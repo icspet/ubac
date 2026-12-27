@@ -1,6 +1,6 @@
 /**
  * The drawn winter map of one tile (spec 019): snow lit by the shape of the ground, rock where it
- * is very steep, and the forest and water it is told of. A tile and its neighbours meet without a seam, because everything here comes
+ * is very steep, and the forest it is told of. A tile and its neighbours meet without a seam, because everything here comes
  * from the ground around a pixel and from its place in the world, never from its place in the tile.
  */
 import { hivern } from '@ubac/design-tokens'
@@ -63,10 +63,6 @@ const HOLLOW_RADII = [30, 100, 300] as const
 const TREE_EDGE = 4
 const TREE_GRAIN = 0.35
 const TREE_COVER = 0.85
-const WATER_COVER = 0.7
-
-/** How much of the ground of a pixel is forest and how much is water, each from 0 to 1. */
-export type GroundCover = { trees: number; water: number }
 
 /** Lower than any ground: what an image holds where there is no elevation. */
 const NO_ELEVATION = -12_000
@@ -154,8 +150,8 @@ export interface KnownGround {
    * z13 relief. The finer relief of the tile can be smoother than that.
    */
   slopes?: Float32Array | undefined
-  /** What grows or lies on a pixel, or nothing where there is no data. */
-  cover?: ((x: number, y: number) => GroundCover | undefined) | undefined
+  /** The share of trees of a pixel, 0 to 1, or nothing where there is no data. */
+  trees?: ((x: number, y: number) => number | undefined) | undefined
 }
 
 /**
@@ -171,7 +167,7 @@ export function paintWinter(
   { z, x: column, y: row }: TileId,
   centre: ElevationGrid,
   sides: SideGrids,
-  { steep, slopes, cover }: KnownGround = {},
+  { steep, slopes, trees: forestAt }: KnownGround = {},
 ): Uint8ClampedArray {
   const size = centre.size
   const cell = (metersPerPixel(tileCentreLatitude(z, row), z) * 512) / size
@@ -226,7 +222,6 @@ export function paintWinter(
   const snow = rgbOf(hivern.neu)
   const rock = rgbOf(hivern.roca)
   const wood = rgbOf(hivern.bosc)
-  const lake = rgbOf(hivern.aigua)
 
   const out = new Uint8ClampedArray(size * size * 4)
   for (let y = 0; y < size; y++) {
@@ -236,8 +231,8 @@ export function paintWinter(
       const i = y * size + x
       const at = (y + reach) * stride + x + reach
       if ((heights[at] as number) <= SEA_LEVEL) continue
-      const ground = cover?.(x, y)
-      if (cover && !ground) continue
+      const share = forestAt?.(x, y)
+      if (forestAt && share === undefined) continue
       const east = downhill[2 * i] as number
       const north = downhill[2 * i + 1] as number
       const facing =
@@ -285,19 +280,10 @@ export function paintWinter(
       bare = Math.max(bare, least)
 
       let trees = 0
-      let water = 0
-      if (ground && !marked) {
-        if (ground.trees > 0) {
-          const edge = (ground.trees - 0.5) * TREE_EDGE + 0.5 + TREE_GRAIN * speckle(x, south)
-          trees = clamp(edge, 0, 1) * TREE_COVER
-        }
-        water = ground.water * WATER_COVER
+      if (share && !marked) {
+        const edge = (share - 0.5) * TREE_EDGE + 0.5 + TREE_GRAIN * speckle(x, south)
         // The rock that the relief shows is over the forest.
-        const open = 1 - bare / ROCK_COVER
-        trees *= open
-        water *= open
-        // Pale water over very steep ground would pass for snow.
-        if (least > 0) water = 0
+        trees = clamp(edge, 0, 1) * TREE_COVER * (1 - bare / ROCK_COVER)
       }
 
       const towards = clamp((lit - 0.3) / 0.75, 0, 1)
@@ -305,9 +291,8 @@ export function paintWinter(
         const from = shade[c as 0]
         const white = from + (snow[c as 0] - from) * towards
         const stone = rock[c as 0] * (glow + lit)
-        let colour = white + (stone - white) * bare
-        colour += (wood[c as 0] * (0.55 + 0.9 * lit) - colour) * trees
-        out[4 * i + c] = colour + (lake[c as 0] - colour) * water
+        const colour = white + (stone - white) * bare
+        out[4 * i + c] = colour + (wood[c as 0] * (0.55 + 0.9 * lit) - colour) * trees
       }
       out[4 * i + 3] = 255
     }

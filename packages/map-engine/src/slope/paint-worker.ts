@@ -3,7 +3,7 @@
  * `servePaint` runs in the worker, `paintClient` on the page.
  */
 import { forget, recall, remember } from '../recent'
-import { forestTile, groundCover } from '../winter/cover'
+import { forestTile, treeCover } from '../winter/cover'
 import { paintWinter } from '../winter/paint'
 import { type Cancel, type JobPort, type JobReply, serveJobs, workerJobs } from '../worker-jobs'
 import { type DecodedImage, neighbourTile, type TileId, tileCentreLatitude } from './core'
@@ -115,8 +115,8 @@ export function servePaint(port: PaintPort<PaintReply, PaintRequest>, deps: Pain
       ...Object.entries(sides).map(beside),
     ])
     if (cancelled()) return
-    const cover = groundCover(wood, winter, ground.size)
-    const known = { steep, slopes, cover }
+    const trees = treeCover(wood, winter, ground.size)
+    const known = { steep, slopes, trees }
     const rgba = paintWinter(winter, ground, Object.fromEntries(others), known)
     return deps.encodePng(rgba, ground.size, ground.size)
   }

@@ -82,7 +82,6 @@ export const hivern = {
   neu: '#F7FAFD',
   roca: '#4C5058',
   bosc: '#26343A',
-  aigua: '#C4D4E2',
 } as const
 
 /**

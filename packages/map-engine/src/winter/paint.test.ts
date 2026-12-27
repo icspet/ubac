@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { type TileId, tileCentreLatitude } from '../slope/core'
 import type { ElevationGrid, SideGrids } from '../slope/point'
 import { metersPerPixel } from '../slope/slope'
-import { type GroundCover, grain, paintWinter } from './paint'
+import { grain, paintWinter } from './paint'
 
 const SIZE = 128
 /** A tile in the Pyrenees with pixels small enough for the grain, and its eastern neighbour. */
@@ -169,28 +169,21 @@ describe('the drawn winter map', () => {
   })
 })
 
-describe('forest and water', () => {
+describe('forest', () => {
   const surface = plane(20, 135)
-  const covered = (cover: GroundCover | undefined, steep?: (x: number, y: number) => boolean) =>
-    paintWinter(tile, gridOf(surface), sidesOf(surface), { steep, cover: () => cover })
+  const covered = (trees: number | undefined, steep?: (x: number, y: number) => boolean) =>
+    paintWinter(tile, gridOf(surface), sidesOf(surface), { steep, trees: () => trees })
 
   it('leaves open ground as it was', () => {
-    expect(covered({ trees: 0, water: 0 })).toEqual(paint(surface))
+    expect(covered(0)).toEqual(paint(surface))
   })
 
   it('draws trees darker than snow and cool, with a broken edge', () => {
-    const forest = covered({ trees: 1, water: 0 })
+    const forest = covered(1)
     expect(meanLight(forest)).toBeLessThan(meanLight(paint(surface)) - 80)
     expect(pixels(forest).filter(([r, g, b]) => r > g || g > b)).toEqual([])
-    const edge = covered({ trees: 0.5, water: 0 })
+    const edge = covered(0.5)
     expect(new Set(pixels(edge).map(String)).size).toBeGreaterThan(20)
-  })
-
-  it('draws water as a pale blue, not as snow', () => {
-    const [r, , b] = pixel(covered({ trees: 0, water: 1 }), 60, 60)
-    const [white, , blue] = pixel(paint(surface), 60, 60)
-    expect(b - r).toBeGreaterThan(15)
-    expect(r + b).toBeLessThan(white + blue)
   })
 
   it('paints nothing where there is no forest data', () => {
@@ -200,29 +193,23 @@ describe('forest and water', () => {
   it('lets the rock of the relief show through the forest', () => {
     const cliff = plane(65, 315)
     const forest = paintWinter(tile, gridOf(cliff), sidesOf(cliff), {
-      cover: () => ({ trees: 1, water: 0 }),
+      trees: () => 1,
     })
     expect(Math.abs(meanLight(forest) - meanLight(paint(cliff)))).toBeLessThan(12)
   })
 
-  it('keeps the rock of a marked pixel clear of trees and water', () => {
+  it('keeps the rock of a marked pixel clear of trees', () => {
     const marked = () => true
-    expect(covered({ trees: 1, water: 0 }, marked)).toEqual(paint(surface, tile, 0, marked))
-    expect(covered({ trees: 0, water: 1 }, marked)).toEqual(paint(surface, tile, 0, marked))
+    expect(covered(1, marked)).toEqual(paint(surface, tile, 0, marked))
   })
 
-  it.each([45, 46, 50])(
-    'never leaves steep ground as snow, with trees or water (%i)',
-    (degrees) => {
-      const face = plane(degrees + 0.01, 315)
-      const under = (trees: number, water: number) =>
-        paintWinter(tile, gridOf(face), sidesOf(face), { cover: () => ({ trees, water }) })
-      for (const rgba of [under(1, 0), under(0.5, 0)]) {
-        expect(meanLight(rgba)).toBeLessThan(meanLight(paint(face)) + 1)
-      }
-      expect(under(0, 1)).toEqual(under(0, 0))
-    },
-  )
+  it.each([45, 46, 50])('never leaves steep ground as snow, with trees (%i)', (degrees) => {
+    const face = plane(degrees + 0.01, 315)
+    for (const share of [1, 0.5]) {
+      const rgba = paintWinter(tile, gridOf(face), sidesOf(face), { trees: () => share })
+      expect(meanLight(rgba)).toBeLessThan(meanLight(paint(face)) + 1)
+    }
+  })
 })
 
 describe('very steep ground', () => {

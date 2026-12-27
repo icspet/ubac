@@ -1,7 +1,7 @@
 /**
  * The drawn winter map on the map (spec 019): a raster source painted from the relief in the paint
  * worker, over the relief and its shading and under the glacier hatch, the lines and the names. The
- * drawing has its own water, so the basemap's goes under it, where it still shows the sea.
+ * basemap's water stays over it, so that lakes and the coast do not read as snow.
  * Loaded when the view is picked and removed when it is left.
  */
 import { addProtocol, type Map as MapLibreMap, removeProtocol } from 'maplibre-gl'
@@ -19,7 +19,6 @@ import {
   WINTER_SOURCE,
 } from '../winter/source'
 import { workerJobs } from '../worker-jobs'
-import { BASEMAP_WATER } from './water'
 
 let forestRead: ForestSource | undefined
 /** One for the page, so that the archives' indexes are read once. */
@@ -81,8 +80,6 @@ export function createWinterLayer(map: MapLibreMap) {
   addProtocol(WINTER_SOURCE, async (params, abort) => ({
     data: await load(params.url, abort.signal),
   }))
-  /** The layer that was over the water, to put it back under it. */
-  let overWater: string | undefined
   const add = () => {
     map.addSource(WINTER_SOURCE, {
       type: 'raster',
@@ -96,9 +93,6 @@ export function createWinterLayer(map: MapLibreMap) {
       { id: WINTER_SOURCE, type: 'raster', source: WINTER_SOURCE, minzoom: WINTER_MIN_ZOOM },
       glacierLayerIds()[0],
     )
-    const order = map.getLayersOrder()
-    overWater = order[order.indexOf(BASEMAP_WATER.at(-1) as string) + 1]
-    for (const layer of BASEMAP_WATER) map.moveLayer(layer, WINTER_SOURCE)
   }
   if (map.getLayer(glacierLayerIds()[0] as string)) add()
   else map.once('style.load', add)
@@ -110,7 +104,6 @@ export function createWinterLayer(map: MapLibreMap) {
       map.off('style.load', add)
       // A map that has been removed has no style left to take them from.
       if (map.style && map.getSource(WINTER_SOURCE)) {
-        for (const layer of BASEMAP_WATER) map.moveLayer(layer, overWater)
         map.removeLayer(WINTER_SOURCE)
         map.removeSource(WINTER_SOURCE)
       }
