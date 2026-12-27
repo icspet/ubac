@@ -155,11 +155,41 @@ test.describe('map credit', () => {
   }
 
   const credit = (page: Page) => page.locator('.maplibregl-ctrl-attrib')
-  const toggle = (page: Page) => button(page).evaluate((el: HTMLElement) => el.click())
+  /**
+   * Where the "i" is before a press and through its change, read in one task: nothing else that
+   * loads on the screen can move it in between.
+   */
+  const pressAndMeasure = (page: Page) =>
+    button(page).evaluate((el: HTMLElement) => {
+      const at = () => {
+        const { x, y, width, height } = el.getBoundingClientRect()
+        return { x, y, width, height }
+      }
+      const moving = () => el.parentElement?.getAnimations({ subtree: true }) ?? []
+      const before = at()
+      el.click()
+      const after = [at()]
+      for (const a of moving()) a.currentTime = 90
+      after.push(at())
+      for (const a of moving()) a.finish()
+      after.push(at())
+      return { before, after }
+    })
   const settled = (page: Page) =>
-    credit(page).evaluate((el) =>
-      Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)),
-    )
+    expect
+      .poll(() =>
+        credit(page).evaluate(
+          (el) =>
+            el.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').length,
+        ),
+      )
+      .toBe(0)
+  // Folded by itself, with its text in: before the text arrives it counts as hidden too.
+  const openFolded = async (page: Page) => {
+    await open(page)
+    await expect(text(page)).toContainText('©')
+    await expect(text(page)).toBeHidden({ timeout: 60_000 })
+  }
   const drawFile = {
     name: 'line.gpx',
     mimeType: 'application/gpx+xml',
@@ -193,7 +223,7 @@ test.describe('map credit', () => {
     { name: 'on a computer', phone: false, set: slope },
     { name: 'on a narrow window', phone: false, size: [900, 700], set: slope },
     { name: 'on a low window', phone: false, size: [1280, 460], set: slope },
-    { name: 'on a computer with a line', phone: false, set: openLine },
+    { name: 'on a computer with a line', phone: false, size: [800, 700], set: openLine },
     { name: 'over the legend', phone: true, set: slope },
     { name: 'held sideways', phone: true, size: [844, 390], set: slope },
     { name: 'with the filter open', phone: true, set: (page) => pickView(page, 'Filter') },
@@ -222,24 +252,26 @@ test.describe('map credit', () => {
         const [width, height] = layout.size
         await page.setViewportSize({ width, height })
       }
-      await open(page)
-      await expect(text(page)).toBeHidden({ timeout: 60_000 })
+      await openFolded(page)
       await layout.set(page)
       await expect(text(page)).toBeHidden()
-      const folded = await button(page).boundingBox()
-      await toggle(page)
-      await settled(page)
+      // Several lines in every place, whatever the sources in view say.
+      await text(page).evaluate((el) =>
+        el.append(' | © A second source with a long name, under the same licence'.repeat(2)),
+      )
+      const opened = await pressAndMeasure(page)
       await expect(text(page)).toBeVisible()
       // More than one line of text.
       expect((await text(page).boundingBox())?.height).toBeGreaterThan(25)
-      expect(await button(page).boundingBox()).toEqual(folded)
       await page.screenshot({ path: test.info().outputPath('open.png') })
-      await toggle(page)
-      // Half way through the fade too.
-      expect(await button(page).boundingBox()).toEqual(folded)
-      await settled(page)
+      const folded = await pressAndMeasure(page)
       await expect(text(page)).toBeHidden()
-      expect(await button(page).boundingBox()).toEqual(folded)
+      // The scale, put away while the text is open, is back.
+      await expect(page.locator('.map-scale')).toHaveCSS('opacity', '1')
+      for (const press of [opened, folded]) {
+        // At once, half way through the fade and at its end.
+        expect(press.after).toEqual([press.before, press.before, press.before])
+      }
       await page.screenshot({ path: test.info().outputPath('folded.png') })
     })
   }
@@ -247,9 +279,9 @@ test.describe('map credit', () => {
   test('the text fades, turns back half way, and takes no press while it goes', async ({
     page,
   }) => {
-    await open(page)
-    await expect(text(page)).toBeHidden({ timeout: 60_000 })
-    const found = await button(page).evaluate((el: HTMLElement) => {
+    await openFolded(page)
+    await settled(page)
+    const found = await button(page).evaluate(async (el: HTMLElement) => {
       const inner = el.parentElement?.querySelector<HTMLElement>('.maplibregl-ctrl-attrib-inner')
       if (!inner) throw new Error('the credit has no text')
       const opacity = () => Number(getComputedStyle(inner).opacity)
@@ -261,6 +293,8 @@ test.describe('map credit', () => {
       if (!fade) return null
       fade.pause()
       fade.currentTime = 90
+      // Two frames for the browser to start drawing what the closed <details> held.
+      for (let i = 0; i < 2; i++) await new Promise((drawn) => requestAnimationFrame(drawn))
       const half = opacity()
       el.click()
       const back = opacity()
@@ -273,7 +307,8 @@ test.describe('map credit', () => {
         start,
         half,
         back,
-        drawn: box.height > 0,
+        // Painted, not only laid out: a closed <details> can skip its content.
+        drawn: inner.checkVisibility() && box.height > 0,
         taken: inner.parentElement?.contains(hit),
       }
     })
@@ -287,10 +322,32 @@ test.describe('map credit', () => {
     expect(found.taken).toBe(false)
   })
 
+  test('a source that changes while it is open does not fade it in again', async ({ page }) => {
+    await openFolded(page)
+    await button(page).evaluate((el: HTMLElement) => el.click())
+    await settled(page)
+    // The control is made anew for a new source: note how its text is drawn as it arrives.
+    await page.evaluate(() => {
+      const seen: string[] = []
+      Object.assign(window, { __creditOpacity: seen })
+      const corner = document.querySelector('.maplibregl-ctrl-bottom-right') as HTMLElement
+      new MutationObserver(() => {
+        const inner = corner.querySelector('.maplibregl-ctrl-attrib-inner')
+        if (inner) seen.push(getComputedStyle(inner).opacity)
+      }).observe(corner, { childList: true })
+    })
+    await pickView(page, 'Slope')
+    await expect(text(page)).toContainText('CC BY 4.0', { timeout: 30_000 })
+    const seen = await page.evaluate(
+      () => (window as unknown as { __creditOpacity: string[] }).__creditOpacity,
+    )
+    expect(seen.length).toBeGreaterThan(0)
+    expect(new Set(seen)).toEqual(new Set(['1']))
+  })
+
   test('with reduced motion it opens and folds at once', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
-    await open(page)
-    await expect(text(page)).toBeHidden({ timeout: 60_000 })
+    await openFolded(page)
     const found = await button(page).evaluate((el: HTMLElement) => {
       const box = el.parentElement as HTMLElement
       const inner = box.querySelector('.maplibregl-ctrl-attrib-inner') as HTMLElement
@@ -313,8 +370,7 @@ test.describe('map credit', () => {
     isMobile,
   }) => {
     test.skip(isMobile, 'keyboard')
-    await open(page)
-    await expect(text(page)).toBeHidden({ timeout: 60_000 })
+    await openFolded(page)
     await expect(credit(page).getByRole('link')).toHaveCount(0)
     await button(page).focus()
     await page.keyboard.press('Tab')
