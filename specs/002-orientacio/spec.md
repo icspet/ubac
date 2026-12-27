@@ -101,7 +101,7 @@ Definicions. **Zoom**: la zoom del mapa de MapLibre amb tessel·les de 512 px, c
   | z5 a z6 | Les ciutats grans (les que Protomaps ja mostra a z5). Cap cim. |
   | z7 a z8 | El de sobre, més la resta de ciutats i les viles (z8). Cap cim. |
   | z9 | El de sobre, més serralades. Cap cim. |
-  | z10 | El de sobre, més els cims més alts o prominents de la vista i els pobles més grans (`population_rank` 4 de Protomaps); en una vista inclinada, tots els pobles. |
+  | z10 | El de sobre, més les pistes amb grau (només les línies, a Relief: FR-022), els cims més alts o prominents de la vista i els pobles més grans (`population_rank` 4 de Protomaps); en una vista inclinada, tots els pobles. |
   | z11 a z12 | El de sobre, més la resta de pobles i la majoria de cims amb nom i cota, glaceres, valls, refugis i estacions d'esquí. |
   | z13 i més | El de sobre, més cims menors, colls i ports, alps i paratges, llogarets, remuntadors, pistes d'esquí i pistes forestals. |
 
@@ -115,7 +115,7 @@ Definicions. **Zoom**: la zoom del mapa de MapLibre amb tessel·les de 512 px, c
 - **FR-010**: L'atribució del mapa MUST citar "© OpenStreetMap contributors" amb l'enllaç a https://www.openstreetmap.org/copyright, i el mapa base de Protomaps si se'n fa servir (ODbL, obra produïda).
 - **FR-011**: Si l'arxiu de noms d'una regió no hi és o falla, el mapa MUST seguir funcionant sense etiquetes allà i sense errors de consola.
 - **FR-021**: Les etiquetes MUST estar sempre actives, sense interruptor, en aquesta feature (decisió 7).
-- **FR-022**: Les pistes d'esquí MUST dibuixar-se primes i neutres, amb el nom a z14 o més, i els itineraris d'esquí de muntanya d'OSM (`piste:type=skitour`) MUST NOT dibuixar-se (decisions 2 i 3). Excepció (#144): a la vista Relief, i només mentre no hi ha al mapa cap color de pendent ni de perill, una pista `piste:type=downhill` MUST dibuixar-se contínua amb el color de `piste:difficulty`: `novice` verd, `easy` blau, `intermediate` vermell i `advanced` negre amb vora clara (tokens `pista`). `expert`, `freeride`, `extreme`, les pistes sense grau, les `piste:grooming=backcountry` i les de fons es queden neutres. Com que una línia oberta pot marcar trams drets amb els colors de pendent, amb qualsevol línia oberta les pistes són neutres. La llegenda del relleu diu que el color és el grau de l'estació.
+- **FR-022**: Les pistes d'esquí MUST dibuixar-se primes i neutres, amb el nom a z14 o més, i els itineraris d'esquí de muntanya d'OSM (`piste:type=skitour`) MUST NOT dibuixar-se (decisions 2 i 3). Excepció (#144): a la vista Relief, i només mentre no hi ha al mapa cap color de pendent ni de perill, una pista `piste:type=downhill` MUST dibuixar-se contínua amb el color de `piste:difficulty`: `novice` verd, `easy` blau, `intermediate` vermell i `advanced` negre amb vora clara (tokens `pista`), des de z10, perquè en una vista inclinada també es vegin les estacions del fons (capa `piste_grade` de `ubac-muntanya`; decisió de l'Alex del 2026-12-27). Les neutres comencen a z13 a totes les vistes. `expert`, `freeride`, `extreme`, les pistes sense grau, les `piste:grooming=backcountry` i les de fons es queden neutres. Com que una línia oberta pot marcar trams drets amb els colors de pendent, amb qualsevol línia oberta les pistes són neutres. La llegenda del relleu diu que el color és el grau de l'estació.
 
 #### Glaceres (#146)
 

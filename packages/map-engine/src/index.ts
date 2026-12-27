@@ -41,7 +41,7 @@ export {
   addGlacierImage,
   glacierHatched,
   glacierLayerIds,
-  isArchiveWithoutGlaciers,
+  isOlderMountainArchive,
   setGlaciers,
 } from './glacier/layer'
 export { isMissingLabelArchive, PEAK_LAYERS } from './labels/label-layers'

@@ -21,25 +21,27 @@ const ZOOM = 14.3
  */
 const GRADES = ['novice', 'easy', 'intermediate', 'advanced', 'freeride', undefined] as const
 
+const COLOURED = ['advanced', 'easy', 'intermediate', 'novice']
+
 async function mockGradedPistes(page: Page) {
   const tile = tileOf(RESORT[1], RESORT[0], 14)
-  const data = encodeLines(
-    'piste',
-    GRADES.map((grade, i) => ({
-      tags: {
-        'piste:type': 'downhill',
-        name: grade ?? 'ungraded',
-        ...(grade && { 'piste:difficulty': grade }),
-      },
-      parts: [
-        [
-          [0, 1400 + i * 260],
-          [4096, 1400 + i * 260],
-        ],
-      ],
-    })),
-  )
-  const archive = writePmtiles([{ ...tile, data }], { tileType: 'mvt' })
+  const lines = GRADES.map((grade, i) => ({
+    tags: {
+      'piste:type': 'downhill',
+      name: grade ?? 'ungraded',
+      ...(grade && { 'piste:difficulty': grade }),
+    },
+    parts: [
+      [
+        [0, 1400 + i * 260],
+        [4096, 1400 + i * 260],
+      ] as [number, number][],
+    ],
+  }))
+  // As the archives have them: all the pistes, and again those with a grade of the scale.
+  const graded = lines.filter((line) => COLOURED.includes(line.tags.name))
+  const layers = [encodeLines('piste', lines), encodeLines('piste_grade', graded)]
+  const archive = writePmtiles([{ ...tile, data: Buffer.concat(layers) }], { tileType: 'mvt' })
   await page.route('**/basemap-data/ubac-muntanya-pyrenees.pmtiles', (route) =>
     serveRanges(route, archive),
   )
@@ -73,8 +75,6 @@ async function rested(page: Page) {
   )
   await frameDrawn(page)
 }
-
-const COLOURED = ['advanced', 'easy', 'intermediate', 'novice']
 
 test.describe('piste colours by grade (#144)', () => {
   test('colours the graded pistes in Relief and leaves the rest grey', async ({ page }) => {

@@ -70,6 +70,8 @@ export const MOUNTAIN_MIN_ZOOM = {
   lift: 13,
   'lift-name': 13,
   piste: 13,
+  /** Coloured, in Relief: from where a resort can be told from the next one. */
+  'piste-grade': 10,
   'piste-name': 14,
 } as const
 
@@ -88,6 +90,7 @@ export const MUNTANYA_MIN_ZOOMS: Readonly<Record<string, readonly number[]>> = {
   hut: [MOUNTAIN_MIN_ZOOM['alpine-hut'], MOUNTAIN_MIN_ZOOM['wilderness-hut']],
   ski_area: [MOUNTAIN_MIN_ZOOM['ski-area']],
   lift: [MOUNTAIN_MIN_ZOOM.lift],
+  piste_grade: [MOUNTAIN_MIN_ZOOM['piste-grade']],
   piste: [MOUNTAIN_MIN_ZOOM.piste, MOUNTAIN_MIN_ZOOM['piste-name']],
 }
 

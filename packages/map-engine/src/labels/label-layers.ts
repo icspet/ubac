@@ -207,7 +207,10 @@ const ELEVATION_RANK: ExpressionSpecification = [
 const SECONDARY_COLOR = grafit[200]
 
 interface PointClass {
-  cls: Exclude<MountainClass, 'valley' | 'lift' | 'lift-name' | 'piste' | 'piste-name'>
+  cls: Exclude<
+    MountainClass,
+    'valley' | 'lift' | 'lift-name' | 'piste' | 'piste-grade' | 'piste-name'
+  >
   sourceLayer: string
   filter: ExpressionSpecification
   font: string

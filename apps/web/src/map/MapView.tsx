@@ -5,8 +5,8 @@ import {
   type EdgesMap,
   followSharpRelief,
   formatCamera,
-  isArchiveWithoutGlaciers,
   isMissingLabelArchive,
+  isOlderMountainArchive,
   type LinkedPoint,
   MAP_MAX_PITCH,
   MAP_MIN_ZOOM,
@@ -143,7 +143,7 @@ export function MapView({ view, pisteGrades, point, onMap }: Props) {
     // A missing label archive (a 404) leaves the map without names there (FR-011) and is not an
     // error. Having a listener stops MapLibre from logging, so every other error is logged here.
     instance.on('error', (event) => {
-      if (!isMissingLabelArchive(event) && !isArchiveWithoutGlaciers(event)) {
+      if (!isMissingLabelArchive(event) && !isOlderMountainArchive(event)) {
         console.error(event.error)
       }
     })
