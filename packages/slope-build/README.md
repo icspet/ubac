@@ -12,8 +12,8 @@ pnpm slope:build --region alps --archive 6-33-22   # one z6 archive of the regio
 pnpm slope:build --region pyrenees --force         # rebuild even if nothing changed
 ```
 
-The build ends with a warning for each archive of the run, built or skipped, that is over 200 MB
-(SC-010, `ARCHIVE_MAX_BYTES` in `src/archive-size.ts`). It does not fail.
+The build ends with a warning for each archive of the run, built or skipped, that is over the limit of
+SC-010 (`ARCHIVE_MAX_BYTES` in `src/archive-size.ts`). It does not fail.
 
 `--concurrency N` (1 to 16, default 6) sets the parallel range requests. Keep it low: the
 Mapterhorn endpoint is free (constitution VI).
