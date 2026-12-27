@@ -32,6 +32,9 @@ describe('track layers', () => {
     expect(trackLayers().map((l) => [l.id, l.type])).toEqual([
       ['ubac-track-casing', 'line'],
       ['ubac-track-line', 'line'],
+      ['ubac-track-unknown', 'line'],
+      ['ubac-track-unknown-dots', 'line'],
+      ['ubac-track-steep', 'line'],
       ['ubac-track-straight', 'line'],
       ['ubac-track-ends', 'symbol'],
     ])
@@ -46,9 +49,12 @@ describe('track layers', () => {
     expect(width(casing)).toBeGreaterThan(width(line))
   })
 
-  it('uses only neutral and blue tokens: nothing warm and nothing green', () => {
+  it('keeps the slope colours for the steep stretches: the rest is neutral and blue', () => {
     const allowed = new Set<string>([...Object.values(grafit), ...Object.values(blau)])
-    const text = JSON.stringify(trackLayers()) + trackEndIconSvg('start') + trackEndIconSvg('end')
+    const steep = trackLayers().find(({ id }) => id === 'ubac-track-steep')
+    for (const colour of Object.values(risc)) expect(JSON.stringify(steep)).toContain(colour)
+    const rest = trackLayers().filter(({ id }) => id !== 'ubac-track-steep')
+    const text = JSON.stringify(rest) + trackEndIconSvg('start') + trackEndIconSvg('end')
     const used = text.match(/#[0-9a-f]{6}/gi) ?? []
     expect(used.length).toBeGreaterThan(0)
     for (const colour of used) expect(allowed).toContain(colour)

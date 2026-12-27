@@ -2,7 +2,8 @@
  * Paints the terrain filter of one tile with WebGL2, from Terrarium elevation textures. It runs in
  * the filter worker; tests run it on the page.
  */
-import { type FilterUniforms, FRAGMENT_SHADER, GROUND_SHADER, VERTEX_SHADER } from './filter-shader'
+import { FRAGMENT_SHADER, GROUND_SHADER, VERTEX_SHADER } from './filter-glsl'
+import type { FilterUniforms } from './filter-shader'
 import { type Neighbour, neighbourOffset } from './interpolate'
 
 /** Elevation textures kept, about 1 MB each. A view uses a handful and their neighbours. */
