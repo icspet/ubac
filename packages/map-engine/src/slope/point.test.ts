@@ -412,6 +412,23 @@ describe('createPointReader between the pixels, where a finer tile is painted', 
     expect(Math.min(aspect as number, 360 - (aspect as number))).toBeLessThan(10)
   })
 
+  it('reads a steep slope with no aspect where the sides of a ridge cancel out', async () => {
+    // Gradients of 35 degrees rising east in column 99, and 5/3 of it falling in column 100: they
+    // cancel at 99.375, the centre of the z15 pixel 399.
+    const rise = Math.tan((35 * Math.PI) / 180) * cell
+    const east = (5 / 3) * rise
+    const heights = [0, rise, 2 * rise, rise - 2 * east]
+    const ridge = image((x) => 3000 + (heights[Math.min(3, Math.max(0, x - 98))] as number))
+    const { dem, decodeImage } = fakeDem({ [key]: ridge })
+    const p = fine(399, 200)
+    const reading = figures(
+      await createPointReader({ dem, decodeImage })(p.lng, p.lat, undefined, 15),
+    )
+    const steeper = (Math.atan((5 / 3) * Math.tan((35 * Math.PI) / 180)) * 180) / Math.PI
+    expect(reading.slope).toBeCloseTo(0.625 * 35 + 0.375 * steeper, 1)
+    expect(reading.aspect).toBeNaN()
+  })
+
   it('has no aspect where the ground between is flat', async () => {
     const { dem, decodeImage } = fakeDem({ [key]: image(() => 2000) })
     const p = fine(401, 200)

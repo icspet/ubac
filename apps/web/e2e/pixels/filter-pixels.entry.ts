@@ -364,6 +364,17 @@ async function finerLimits() {
       )
     }
   }
+  // A ridge whose sides cancel out at a painted pixel: steep, and of no aspect there.
+  const rise = Math.tan((35 * Math.PI) / 180) * cell
+  const heights = [0, rise, 2 * rise, rise - (10 / 3) * rise]
+  const ridge = terrarium(64, (x) => 2000 + (heights[Math.min(3, Math.max(0, x - 22))] as number))
+  const filters: TerrainFilter[] = [
+    { sectors: [], slopeMin: 35, slopeMax: 45 },
+    { sectors: [...ASPECTS] },
+    ...ASPECTS.map((a) => ({ sectors: [a] })),
+  ]
+  const fine = { x0: 16, y0: 16, side: 16, scale: 4 }
+  results.push(...(await compareBetween(ridge, {}, cell, filters, fine)))
   return results
 }
 

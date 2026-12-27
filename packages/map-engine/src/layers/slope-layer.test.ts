@@ -77,7 +77,7 @@ describe('the pixels of z13 on the card', () => {
   it('are not those of the filter view, which paints between them too', () => {
     const filter = (visibility?: string): TileCover => ({
       ...map('none'),
-      getLayer: (id) => (id === FILTER_LAYER ? {} : {}),
+      getLayer: () => ({}),
       getLayoutProperty: (id) => (id === FILTER_LAYER ? visibility : 'none'),
     })
     // Where the elevation of the slope tile failed says nothing of the filter's.

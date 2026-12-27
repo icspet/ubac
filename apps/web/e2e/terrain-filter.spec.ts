@@ -575,6 +575,32 @@ test.describe('on the map', { tag: '@real-map' }, () => {
     await expect(status(page)).toHaveText('The filter cannot be shown on this device')
   })
 
+  // A phone short of GPU memory: a texture that is not there reads as zeros, which is flat ground.
+  const real = (method: string, patched: string) =>
+    `{ const real = WebGL2RenderingContext.prototype.${method}; ` +
+    `WebGL2RenderingContext.prototype.${method} = ${patched}; }`
+  const noRoom = (format: number) =>
+    real(
+      'texImage2D',
+      // Level -1 is refused: nothing is allocated, and the error is there to be read.
+      `function (target, level, format, ...rest) { real.call(this, target, format === ${format} ? -1 : level, format, ...rest) }`,
+    )
+  for (const [what, broken] of [
+    ['the elevation texture', noRoom(0x8058)],
+    ['the texture of the first pass', noRoom(0x8d82)],
+    ['its framebuffer', real('framebufferTexture2D', 'function () {}')],
+  ] as const) {
+    test(`says part could not load where there is no room for ${what}`, async ({ page }) => {
+      await page.route('**/assets/filter-worker-entry*.js', async (route) => {
+        const response = await route.fetch()
+        await route.fulfill({ response, body: `${broken}\n${await response.text()}` })
+      })
+      await open(page, undefined, STEEP)
+      await enter(page)
+      await expect(status(page)).toHaveText('Part of the filter could not load')
+    })
+  }
+
   test('asks to zoom in and paints nothing below zoom 13', async ({ page }) => {
     await open(page, undefined, `/#12/${LAT}/${LNG}/0/0`)
     const bare = await shot(page)
