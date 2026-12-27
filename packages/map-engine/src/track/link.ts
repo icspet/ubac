@@ -8,6 +8,7 @@
 import { MAX_LATITUDE } from '../slope/core'
 import { LINE_HASH } from '../views/address'
 import type { Dashing } from './draw'
+import { metresBetween } from './line'
 import type { TrackLines, TrackPosition } from './track-layer'
 
 export const LINK_MAX_LENGTH = 2000
@@ -16,13 +17,19 @@ export const LINK_MAX_DEVIATION = 10
 export const LINK_MAX_POINTS = 1500
 export const LINK_MAX_PARTS = 100
 export const LINK_MAX_NAME = 60
+/** Far more than a day on skis. It bounds the terrain that opening a link asks for. */
+export const LINK_MAX_METRES = 300_000
 
 const VERSION = 1
 const SCALE = 1e5
 /** What rounding to `SCALE` can move a point, in metres. */
 const ROUNDING = 0.8
+/** A stretch whose points are all this close to its chord is not split: repeated points cost nothing. */
+const MIN_SPLIT = 0.1
 const DRAWN = 1
 const PATHS = 2
+/** Points were left out to fit, here or in a link the line came from. */
+const SIMPLIFIED = 4
 const DASHED = 1
 /** The part goes on from the last point of the one before, which it does not repeat. */
 const CONTINUES = 2
@@ -37,6 +44,8 @@ export interface LinkedLine {
   drawn: boolean
   /** Part of it follows paths. */
   paths: boolean
+  /** Points were left out to fit it: a short steep part may be gone. */
+  simplified: boolean
 }
 
 export interface LineToLink {
@@ -45,7 +54,12 @@ export interface LineToLink {
   straight?: TrackLines | undefined
   drawn: boolean
   paths: boolean
+  /** It already came simplified in a link. */
+  simplified?: boolean | undefined
 }
+
+/** The link of a line, or none: it is longer than `LINK_MAX_METRES`, or it does not fit. */
+export type LinkResult = { url: string; simplified: boolean } | { url: null; tooLong: boolean }
 
 /** A name as text and nothing else: no control or direction characters, and not too long. */
 export function cleanName(text: string): string | null {
@@ -69,6 +83,23 @@ function offLine(p: TrackPosition, a: TrackPosition, b: TrackPosition): number {
 }
 
 /**
+ * Whether the line is one a link takes. A step across the antimeridian is not: the app walks a
+ * stretch in degrees, so it would read the terrain all round the world.
+ */
+function withinReach(lines: TrackLines, most: number): boolean {
+  let metres = 0
+  for (const line of lines) {
+    for (let i = 1; i < line.length; i++) {
+      const [a, b] = [line[i - 1] as TrackPosition, line[i] as TrackPosition]
+      if (Math.abs(wrapped(b[0]) - wrapped(a[0])) > 180) return false
+      metres += metresBetween(a, b)
+      if (metres > most) return false
+    }
+  }
+  return true
+}
+
+/**
  * Douglas-Peucker worked out once: for each point, the tolerance from which it is dropped. A point
  * is never kept longer than the one that split its stretch, so any tolerance gives a line.
  */
@@ -88,7 +119,7 @@ function significance(points: TrackPosition[]): Float64Array {
       )
       if (d > distance) [far, distance] = [i, d]
     }
-    if (far < 0) continue
+    if (distance <= MIN_SPLIT) continue
     out[far] = Math.min(distance, most)
     stack.push([from, far, out[far] as number], [far, to, out[far] as number])
   }
@@ -158,7 +189,7 @@ function pack(
   flags: number,
   name: Uint8Array,
 ): string | null {
-  const out = [VERSION, flags]
+  const out = [VERSION, tolerance > 0 ? flags | SIMPLIFIED : flags]
   write(out, name.length)
   out.push(...name)
   write(out, parts.length)
@@ -183,34 +214,40 @@ function pack(
 
 /**
  * Takes a line and gives what makes its link for a name, or no name: the address `base` and the
- * line, as close to it as fits. Null when it does not fit within `LINK_MAX_DEVIATION`: a line is
- * never moved further than that to make a link of it.
+ * line, as close to it as fits. A line is never moved further than `LINK_MAX_DEVIATION` to make a
+ * link of it.
  */
-export function prepareLink(line: LineToLink, base: string): (name?: string) => string | null {
+export function prepareLink(line: LineToLink, base: string): (name?: string) => LinkResult {
+  if (!withinReach(line.lines, LINK_MAX_METRES)) return () => ({ url: null, tooLong: true })
   const parts = partsOf(line).map((part) => ({ ...part, significance: significance(part.points) }))
-  const flags = (line.drawn ? DRAWN : 0) | (line.paths ? PATHS : 0)
+  const flags =
+    (line.drawn ? DRAWN : 0) | (line.paths ? PATHS : 0) | (line.simplified ? SIMPLIFIED : 0)
   const room = LINK_MAX_LENGTH - base.length - LINE_HASH.length
+  const none: LinkResult = { url: null, tooLong: false }
   return (name = '') => {
-    if (parts.length === 0 || parts.length > LINK_MAX_PARTS) return null
+    if (parts.length === 0 || parts.length > LINK_MAX_PARTS) return none
     const bytes = new TextEncoder().encode(cleanName(name) ?? '')
     const fits = (tolerance: number) => {
       const payload = pack(parts, tolerance, flags, bytes)
-      return payload !== null && payload.length <= room ? payload : null
+      return payload !== null && payload.length <= room ? { payload, tolerance } : null
     }
     let best = fits(0)
     if (best === null) {
       let [low, high] = [0, LINK_MAX_DEVIATION - ROUNDING]
       best = fits(high)
-      if (best === null) return null
+      if (best === null) return none
       // The least simplified line that fits, to some millimetres.
       for (let step = 0; step < 12; step++) {
         const middle = (low + high) / 2
-        const payload = fits(middle)
-        if (payload === null) low = middle
-        else [best, high] = [payload, middle]
+        const found = fits(middle)
+        if (found === null) low = middle
+        else [best, high] = [found, middle]
       }
     }
-    return `${base}${LINE_HASH}${best}`
+    return {
+      url: `${base}${LINE_HASH}${best.payload}`,
+      simplified: best.tolerance > 0 || line.simplified === true,
+    }
   }
 }
 
@@ -281,13 +318,17 @@ function unpack(bytes: Uint8Array): LinkedLine | null {
     const into = kind & DASHED ? straight : solid
     into.push(run)
   }
-  if (!from.done()) return null
+  // Rounding can add a little to a line that was right at the limit.
+  if (!from.done() || !withinReach(lines, LINK_MAX_METRES + 2 * ROUNDING * LINK_MAX_POINTS)) {
+    return null
+  }
   return {
     name,
     lines,
     dashes: straight.length > 0 ? { solid, straight } : undefined,
     drawn: (flags & DRAWN) !== 0,
     paths: (flags & PATHS) !== 0,
+    simplified: (flags & SIMPLIFIED) !== 0,
   }
 }
 

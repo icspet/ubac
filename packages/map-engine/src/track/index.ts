@@ -23,10 +23,11 @@ export {
 export { hasElevation, metresBetween } from './line'
 export {
   cleanName,
+  LINK_MAX_METRES,
   LINK_MAX_NAME,
   type LineToLink,
   type LinkedLine,
-  prepareLink,
+  type LinkResult,
   readLink,
 } from './link'
 export { GpxError, type GpxErrorReason, MAX_GPX_BYTES, type Track } from './parse-gpx'

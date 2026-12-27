@@ -14,6 +14,8 @@ La simplificació és Douglas-Peucker: es calcula una vegada a quina tolerància
 2. **Arribada**, `apps/web/src/ui/linkedLine.ts`: treu el fragment abans que el mapa el llegeixi, també quan només canvia el fragment. `OpenTrack` l'obre com un fitxer.
 3. **Panell**, `apps/web/src/track/ShareLink.tsx`: el botó, l'avís, el nom i «Copy link».
 
-El codi de l'enllaç es carrega amb el de la línia, no en arrencar.
+El codi de l'enllaç es carrega amb el de la línia, no en arrencar. L'enllaç es calcula en el worker que ja escriu els GPX, quan la línia fa 150 ms que no canvia.
+
+Pressupost de JS: de 480 a 500 KB, aprovat per l'Alex.
 
 **Revisió**: Opus per als textos i la privadesa.

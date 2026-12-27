@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url'
+import { prepareLink } from '../../../packages/map-engine/src/track/link'
 import { mockDem, mockMapterhorn } from './mapterhorn-mock'
 import { at, mockSlopedDem } from './sloped-dem'
 import { expect, type Page, test } from './test'
@@ -10,6 +12,23 @@ const NOTE = 'A shared line is not advice, and not checked for today.'
 const LINE_WARNING = 'Terrain above and beside the line can avalanche too.'
 const SEEN = 'Anyone with the link can see this line.'
 const BAD = 'The line in this link could not be read.'
+const SIMPLIFIED = 'Simplified for the link: short steep parts can be missing.'
+const screenshotCss = fileURLToPath(new URL('./screenshot.css', import.meta.url))
+
+/** The link of an invented drawn line with a stretch that follows no path. */
+function drawnLink() {
+  const line = [20, 120, 200, 280].map((row, i) => at(row, 256 + (i % 2) * 40))
+  const made = prepareLink(
+    {
+      lines: [line],
+      straight: [line.slice(1, 3)],
+      drawn: true,
+      paths: true,
+    },
+    '/',
+  )()
+  return made.url ?? ''
+}
 
 function gpx() {
   const points = [20, 120, 200, 280, 360, 440]
@@ -140,7 +159,9 @@ test('carries the name only when typed, and closes with Escape', async ({ page, 
   await setUp(friend)
   await friend.goto(link)
   await ready(friend)
-  await expect(panel(friend).getByRole('heading', { name: 'Sunday tour' })).toBeVisible()
+  await expect(
+    panel(friend).getByRole('heading', { name: 'Shared line: Sunday tour' }),
+  ).toBeVisible()
 })
 
 test('opens a link put in the address of the page already open', async ({ page }) => {
@@ -151,14 +172,14 @@ test('opens a link put in the address of the page already open', async ({ page }
   await page.evaluate((url) => {
     window.location.hash = new URL(url).hash
   }, link)
-  await expect(panel(page).getByRole('heading', { name: 'Again' })).toBeVisible()
+  await expect(panel(page).getByRole('heading', { name: 'Shared line: Again' })).toBeVisible()
   expect(page.url()).not.toContain('line=')
 })
 
 test('says so when a line does not fit a link', { tag: '@light-map' }, async ({ page }) => {
   // Invented zigzags, far more of them than a link holds.
   const points = Array.from({ length: 1700 }, (_, i) => {
-    const [lng, lat] = at(20 + (i % 400), i % 2 ? 236 : 276)
+    const [lng, lat] = at(20 + (i % 400), i % 2 ? 251 : 261)
     return `<trkpt lat="${lat.toFixed(7)}" lon="${lng.toFixed(7)}"/>`
   }).join('')
   await page.goto('/')
@@ -170,6 +191,111 @@ test('says so when a line does not fit a link', { tag: '@light-map' }, async ({ 
   await share(page).click()
   await expect(panel(page)).toContainText('This line is too long for a link.')
   await expect(share(page)).toHaveCount(0)
+})
+
+test('says that a simplified line is so, before it is copied and once opened', async ({
+  page,
+  context,
+}) => {
+  // Invented switchbacks: more points than a link holds, each within metres of a straighter line.
+  const points = Array.from({ length: 900 }, (_, i) => {
+    const [lng, lat] = at(20 + i * 0.5, 256 + Math.abs((i % 40) - 20) * 3 + (i % 2))
+    return `<trkpt lat="${lat.toFixed(7)}" lon="${lng.toFixed(7)}"/>`
+  }).join('')
+  await page.goto('/')
+  await ready(page)
+  await page.locator('input[type=file]').setInputFiles({
+    ...gpx(),
+    buffer: Buffer.from(`<gpx version="1.1"><trk><trkseg>${points}</trkseg></trk></gpx>`),
+  })
+  await share(page).click()
+  await expect(panel(page).getByText(SIMPLIFIED)).toBeVisible()
+  await share(page).click()
+  const link = await page.evaluate(() => navigator.clipboard.readText())
+  const friend = await context.newPage()
+  await setUp(friend)
+  await friend.goto(link)
+  await ready(friend)
+  await expect(panel(friend).locator('.track-panel__note')).toContainText(SIMPLIFIED)
+  const download = friend.waitForEvent('download')
+  await panel(friend).getByRole('button', { name: 'Export GPX' }).click()
+  const file = await (await download).createReadStream()
+  const text = Buffer.concat(await file.toArray()).toString()
+  expect(text).toContain(`${NOTE} ${SIMPLIFIED}`)
+})
+
+test('brings the sketch and paths notes and the dashes of a drawn line', async ({ page }) => {
+  await page.goto(drawnLink())
+  await ready(page)
+  await expect(panel(page)).toContainText('A sketch, not checked on the ground.')
+  await expect(panel(page)).toContainText('Paths from OpenStreetMap.')
+  await expect(panel(page)).not.toContainText(SIMPLIFIED)
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const source = window.__ubacMap?.getSource('ubac-track') as unknown as
+          | { getData: () => Promise<{ features?: { properties: { straight?: boolean } }[] }> }
+          | undefined
+        return (await source?.getData())?.features?.map((f) => f.properties.straight === true)
+      }),
+    )
+    .toEqual([false, true])
+})
+
+test('asks before a link takes a drawn line away', { tag: '@light-map' }, async ({ page }) => {
+  await page.goto('/')
+  await ready(page)
+  await page.getByRole('button', { name: 'Draw', exact: true }).click()
+  const drawn = page.getByRole('region', { name: 'Drawn line' })
+  await drawn.getByRole('button', { name: 'Add centre' }).click()
+  await page.locator('canvas.maplibregl-canvas').press('ArrowRight')
+  await drawn.getByRole('button', { name: 'Add centre' }).click()
+  const open = () =>
+    page.evaluate((url) => {
+      window.location.hash = new URL(url, window.location.href).hash
+    }, drawnLink())
+  const ask = page.getByRole('alertdialog')
+  await open()
+  await expect(ask).toContainText('Opening the shared line removes the drawn line.')
+  await ask.getByRole('button', { name: 'Keep line' }).click()
+  await expect(drawn).toBeVisible()
+  await open()
+  await ask.getByRole('button', { name: 'Remove and open' }).click()
+  await expect(panel(page).getByRole('heading', { name: 'Shared line' })).toBeVisible()
+  await expect(drawn).toHaveCount(0)
+})
+
+test('keeps the link when its code cannot be loaded, to try again', { tag: '@light-map' }, async ({
+  page,
+}) => {
+  const code = '**/assets/trackCode-*.js'
+  await page.route(code, (route) => route.abort())
+  await page.goto(drawnLink())
+  await ready(page)
+  await expect(page.getByRole('alert')).toContainText('The shared line could not be loaded.')
+  await page.unroute(code)
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await ready(page)
+  await expect(panel(page).getByRole('heading', { name: 'Shared line' })).toBeVisible()
+})
+
+test('share box matches the visual baseline', async ({ page }) => {
+  await openFile(page)
+  await share(page).click()
+  await expect(share(page)).toBeEnabled()
+  // The shot is of the panel: a runner without a GPU still drawing terrain cannot take it in time.
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const map = window.__ubacMap
+        if (!map) throw new Error('map is not exposed')
+        map.setTerrain(null)
+        for (const { id } of map.getStyle().layers) map.setLayoutProperty(id, 'visibility', 'none')
+        map.once('idle', () => resolve())
+        map.triggerRepaint()
+      }),
+  )
+  await expect(panel(page)).toHaveScreenshot('share-box.png', { stylePath: screenshotCss })
 })
 
 test('a broken link opens the map with one message', { tag: '@light-map' }, async ({ page }) => {

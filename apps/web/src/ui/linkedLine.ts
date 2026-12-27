@@ -6,7 +6,7 @@ import { LINE_HASH } from '@ubac/map-engine'
 
 /** The parts of `window` a link is read from. */
 export interface LinkWindow {
-  location: { hash: string; pathname: string; search: string }
+  location: { hash: string; pathname: string; search: string; reload: () => void }
   history: {
     state: unknown
     replaceState: (state: unknown, unused: string, url: string) => void
@@ -39,6 +39,17 @@ export const linkWaiting = () => waiting
 
 export function linkOpened(payload: string) {
   if (waiting === payload) waiting = null
+}
+
+/**
+ * Puts the waiting link back in the address and loads the page again: a browser may not ask twice
+ * for code that failed to load.
+ */
+export function retryLink(win: LinkWindow = window) {
+  if (waiting === null) return
+  const { pathname, search } = win.location
+  win.history.replaceState(win.history.state, '', `${pathname}${search}${LINE_HASH}${waiting}`)
+  win.location.reload()
 }
 
 export function onLink(listener: () => void): () => void {

@@ -28,10 +28,9 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { PATHS_NOTE } from '../ui/filterNote'
 import { Icon } from '../ui/Icon'
+import { REST_MS } from './rest'
 import { TrackPanel } from './TrackPanel'
 
-/** A dragged point held still for this long gets its figures and charts. */
-const REST_MS = 150
 const HANDLE = 'draw-point'
 const NO_PATH = 'No path to follow in the map data. Straight line.'
 const SEARCHING = 'Looking for a path.'

@@ -1,7 +1,7 @@
 import { type ChangeEvent, useCallback, useEffect, useRef, useState } from 'react'
 import type { OpenedTrack, ReadFailure } from '../track/trackCode'
 import { Icon } from './Icon'
-import { linkOpened, linkWaiting, onLink } from './linkedLine'
+import { linkOpened, linkWaiting, onLink, retryLink } from './linkedLine'
 
 export type TrackCode = typeof import('../track/trackCode')
 
@@ -14,6 +14,7 @@ export const FAILURES: Record<ReadFailure, string> = {
   'too-large': 'This file is too large. The limit is 20 MB or 200,000 points.',
   unreadable: 'This file could not be opened.',
   'bad-link': 'The line in this link could not be read.',
+  'link-not-loaded': 'The shared line could not be loaded.',
 }
 
 const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes('Files') ?? false
@@ -38,7 +39,7 @@ export function OpenTrack({ onOpen, failure, onFailure, drawn, opened, hasDrawnL
   const asked = drawn ? pending : null
   const input = useRef<HTMLInputElement>(null)
   const reading = useRef<AbortController | null>(null)
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState<'file' | 'link' | null>(null)
 
   const open = useCallback(
     /** A file, or the payload of a link. */
@@ -50,7 +51,8 @@ export function OpenTrack({ onOpen, failure, onFailure, drawn, opened, hasDrawnL
       reading.current = abort
       onFailure(null)
       setPending(null)
-      setBusy(true)
+      setBusy(linked ? 'link' : 'file')
+      let loaded = true
       try {
         const code = await import('../track/trackCode')
         if (abort.signal.aborted) return
@@ -60,11 +62,13 @@ export function OpenTrack({ onOpen, failure, onFailure, drawn, opened, hasDrawnL
         else if (hasDrawnLine()) setPending({ track: reply.track, code })
         else onOpen(reply.track, code)
       } catch {
-        if (!abort.signal.aborted) onFailure(linked ? 'bad-link' : 'unreadable')
+        // For a link, only its code can fail to load: the link is kept, to be tried again.
+        loaded = false
+        if (!abort.signal.aborted) onFailure(linked ? 'link-not-loaded' : 'unreadable')
       }
       if (abort.signal.aborted) return
-      if (linked) linkOpened(from)
-      setBusy(false)
+      if (linked && loaded) linkOpened(from)
+      setBusy(null)
     },
     [onOpen, onFailure, hasDrawnLine],
   )
@@ -149,7 +153,7 @@ export function OpenTrack({ onOpen, failure, onFailure, drawn, opened, hasDrawnL
       <div className="track-message">
         {busy && (
           <p className="track-message__card surface" role="status">
-            Reading the file
+            Reading the {busy}
           </p>
         )}
         {asked && (
@@ -179,6 +183,11 @@ export function OpenTrack({ onOpen, failure, onFailure, drawn, opened, hasDrawnL
         {failure && (
           <div className="track-message__card surface" role="alert">
             <p>{FAILURES[failure]}</p>
+            {failure === 'link-not-loaded' && (
+              <button type="button" className="track-message__dismiss" onClick={() => retryLink()}>
+                Try again
+              </button>
+            )}
             <button
               type="button"
               className="track-message__dismiss"

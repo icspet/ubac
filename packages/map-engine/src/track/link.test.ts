@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { lineLength, metresBetween } from './line'
+import { metresBetween } from './line'
 import {
   cleanName,
   LINK_MAX_DEVIATION,
   LINK_MAX_LENGTH,
+  LINK_MAX_METRES,
   LINK_MAX_NAME,
   LINK_MAX_PARTS,
   LINK_MAX_POINTS,
@@ -40,8 +41,9 @@ function zigzags(legs: number, width = 120, spacing = 10, noise = 2): TrackPosit
   return out
 }
 
-const link = (lines: TrackLines, name?: string, more = {}) =>
+const made = (lines: TrackLines, name?: string, more = {}) =>
   prepareLink({ lines, drawn: false, paths: false, ...more }, BASE)(name)
+const link = (lines: TrackLines, name?: string, more = {}) => made(lines, name, more).url
 const payload = (url: string) => url.slice(url.indexOf('#line=') + 6)
 const read = (url: string | null) => {
   const line = url === null ? null : readLink(payload(url))
@@ -100,11 +102,15 @@ describe('a link with a line', () => {
       [
         [0.66, 42.64],
         [0.66, 42.65],
+      ],
+      // Under zero both ways.
+      [
+        [0.001, 0.002],
         [-0.001, -0.002],
       ],
     ]
     const got = read(link(lines))
-    expect(got.lines).toHaveLength(2)
+    expect(got.lines).toHaveLength(3)
     for (const [i, segment] of got.lines.entries()) {
       expect(segment).toHaveLength(lines[i]?.length ?? 0)
       for (const [k, p] of segment.entries()) {
@@ -139,7 +145,7 @@ describe('a link with a line', () => {
     expect(read(link(line, '  ')).name).toBeNull()
     expect(read(link(line, 'Tuca <b>nord</b>')).name).toBe('Tuca <b>nord</b>')
     expect(read(link(line, 'x'.repeat(500))).name).toHaveLength(LINK_MAX_NAME)
-    expect(cleanName('a‮b⁦c​d\u0007e\nf g\ud800h')).toBe('abcde f gh')
+    expect(cleanName('a\u202eb\u2066c\u200bd\u0007e\nf g\ud800h')).toBe('abcde f gh')
   })
 
   it.each([
@@ -153,11 +159,6 @@ describe('a link with a line', () => {
     const got = read(url).lines[0] as TrackPosition[]
     const worst = deviation(line, got)
     expect(worst).toBeLessThanOrEqual(LINK_MAX_DEVIATION)
-    console.log(
-      `${_}: ${Math.round(lineLength([line]))} m, ${line.length} -> ${got.length} points, ` +
-        `${url.length} characters, ${worst.toFixed(1)} m away, ` +
-        `${Math.round(lineLength([got]))} m long`,
-    )
   })
 
   it('leaves a short line point for point', () => {
@@ -176,17 +177,36 @@ describe('a link with a line', () => {
     expect(link([[at(0, 0)]])).toBeNull()
   })
 
-  it('does not fail on the far side of the world', () => {
-    const got = read(
-      link([
-        [
-          [179.999, 10],
-          [-179.999, 10.001],
-          [179.998, 10.002],
-        ],
-      ]),
-    )
-    expect(got.lines[0]?.map((p) => Math.abs(p[0]))).toEqual([179.999, 179.999, 179.998])
+  it('makes no link across the far side of the world, and does not fail there', () => {
+    const line: TrackPosition[] = [
+      [179.999, 10],
+      [-179.999, 10.001],
+    ]
+    expect(made([line])).toEqual({ url: null, tooLong: true })
+  })
+
+  it('says when points were left out to fit, and keeps saying it', () => {
+    const short = [zigzags(4)]
+    expect(made(short)).toMatchObject({ simplified: false })
+    expect(read(link(short)).simplified).toBe(false)
+    const long = [zigzags(210)]
+    expect(made(long)).toMatchObject({ simplified: true })
+    expect(read(link(long)).simplified).toBe(true)
+    // Shared again by who received it, with nothing more left out.
+    expect(read(link(short, undefined, { simplified: true })).simplified).toBe(true)
+  })
+
+  it('makes no link for a line longer than the limit, and says so', () => {
+    expect(made([[at(0, 0), at(0, LINK_MAX_METRES - 1000)]]).url).not.toBeNull()
+    expect(made([[at(0, 0), at(0, LINK_MAX_METRES + 1000)]])).toEqual({ url: null, tooLong: true })
+  })
+
+  it('does not slow down on a long stop in one place', () => {
+    const stop = Array<TrackPosition>(100_000).fill(at(50, 50))
+    const start = performance.now()
+    expect(link([[at(0, 0), ...stop, at(100, 100)]])).not.toBeNull()
+    // Quadratic, this took minutes.
+    expect(performance.now() - start).toBeLessThan(2000)
   })
 })
 
@@ -262,8 +282,22 @@ describe('reading a link that cannot be trusted', () => {
     }
   })
 
+  it('refuses a line that would ask for the terrain of half a continent', () => {
+    // Back and forth over 20 degrees, well within the limits of points and length of the text.
+    const jumps = Array.from({ length: 130 }, (_, i): [number, number] => [
+      4_263_000,
+      i % 2 ? 2_000_000 : 0,
+    ])
+    expect(readLink(packed(bytesOf(jumps)))).toBeNull()
+    const across = bytesOf([
+      [1_000_000, 17_999_900],
+      [1_000_000, -17_999_900],
+    ])
+    expect(readLink(packed(across))).toBeNull()
+  })
+
   it('cleans the name of a link it did not make', () => {
-    const name = [...new TextEncoder().encode('a‮b')]
+    const name = [...new TextEncoder().encode('a\u202eb')]
     const got = readLink(packed([1, 0, name.length, ...name, ...bytesOf(GOOD).slice(3)]))
     expect(got?.name).toBe('ab')
   })

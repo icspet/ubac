@@ -23,6 +23,7 @@ import {
   longLineNote,
   PATHS_NOTE,
   SHARED_NOTE,
+  SIMPLIFIED_NOTE,
   SKETCH_NOTE,
   SLOPE_NOTE,
   STEEP_FACES_NOTE,
@@ -80,6 +81,7 @@ export function TrackPanel(props: Props) {
   // Drawn by hand, here or where the link was made.
   const sketched = isDrawn || shared?.drawn === true
   const pathsNote = drawn ? drawn.warning : shared?.paths ? PATHS_NOTE : undefined
+  const simplifiedNote = shared?.simplified ? SIMPLIFIED_NOTE : undefined
   // A file's line never changes while its panel is up; a drawn one does, and is never framed.
   const file = useRef(track)
   const panel = useRef<HTMLElement>(null)
@@ -215,15 +217,18 @@ export function TrackPanel(props: Props) {
   const measured = !drawn || drawn.points > 1
   // Dashed stretches would not be cut with the line.
   const trimmable = !drawn && !track.dashes
-  const title = drawn ? 'Drawn line' : (track.name ?? (shared ? 'Shared line' : 'Unnamed line'))
+  // A sender's name never stands alone, where it would read as Ubac's own words.
+  const sharedTitle = shared && ['Shared line', track.name].filter(Boolean).join(': ')
+  const title = drawn ? 'Drawn line' : (sharedTitle ?? track.name ?? 'Unnamed line')
   // A line with its own elevations is written as it stands. One without waits for the terrain,
   // and if that cannot be read at all it is written without elevation, and said so.
   const own = useMemo(() => hasElevation(track.lines), [track])
   const exportable = own || profile.broken || (profile.profile !== null && !stale)
   // The file says of the paths what the panel does: it goes where the panel is not.
   const description =
-    [sketched && SKETCH_NOTE, pathsNote].filter((note) => typeof note === 'string').join(' ') ||
-    undefined
+    [shared && SHARED_NOTE, simplifiedNote, sketched && SKETCH_NOTE, pathsNote]
+      .filter((note) => typeof note === 'string')
+      .join(' ') || undefined
   const makeGpx = async () => {
     const gpx = { name: title, description }
     if (!own && !profile.broken) return profile.exportGpx({ gpx, trim })
@@ -246,10 +251,11 @@ export function TrackPanel(props: Props) {
       profile.coarse && COARSE_NOTE,
       filmed.step > SAMPLE_STEP && longLineNote(filmed.step),
       shared && SHARED_NOTE,
+      simplifiedNote,
       sketched && SKETCH_NOTE,
       pathsNote,
     ].filter((note) => typeof note === 'string')
-    const name = drawn ? null : track.name
+    const name = drawn ? null : (sharedTitle ?? track.name)
     setVideo({ name, drawn: shape, measured: lines, profile: filmed, notes })
   }
   const [sharing, setSharing] = useState(false)
@@ -267,8 +273,9 @@ export function TrackPanel(props: Props) {
       straight: track.dashes?.straight,
       drawn: sketched,
       paths: pathsNote !== undefined,
+      simplified: shared?.simplified,
     }),
-    [lines, track.dashes, sketched, pathsNote],
+    [lines, track.dashes, sketched, pathsNote, shared],
   )
   const info = (
     <Info label="Chart details">
@@ -407,6 +414,7 @@ export function TrackPanel(props: Props) {
               : 'A recorded track says where someone went, not that it can be skied today.'}
         </span>{' '}
         <span>{LINE_WARNING}</span>
+        {simplifiedNote && <span> {simplifiedNote}</span>}
         {shared?.drawn && <span> {SKETCH_NOTE}</span>}
         {pathsNote && <span> {pathsNote}</span>}
         {filtered && <span className="track-panel__filter"> {FILTER_NOTE}</span>}

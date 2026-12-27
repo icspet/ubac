@@ -1,10 +1,17 @@
 import { expect, it, vi } from 'vitest'
-import { type LinkWindow, linkOpened, linkWaiting, onLink, watchLinks } from './linkedLine'
+import {
+  type LinkWindow,
+  linkOpened,
+  linkWaiting,
+  onLink,
+  retryLink,
+  watchLinks,
+} from './linkedLine'
 
 it('takes the line off the address and keeps it until it is opened', () => {
   let changed = () => {}
   const win: LinkWindow = {
-    location: { hash: '#line=abc', pathname: '/', search: '?view=slope' },
+    location: { hash: '#line=abc', pathname: '/', search: '?view=slope', reload: vi.fn() },
     history: { state: null, replaceState: vi.fn() },
     addEventListener: (_, listener) => {
       changed = listener
@@ -29,5 +36,9 @@ it('takes the line off the address and keeps it until it is opened', () => {
   changed()
   expect(heard).toHaveBeenCalledTimes(1)
   expect(linkWaiting()).toBe('def')
+  // What failed to load is put back and asked for again.
+  retryLink(win)
+  expect(win.history.replaceState).toHaveBeenLastCalledWith(null, '', '/?view=slope#line=def')
+  expect(win.location.reload).toHaveBeenCalled()
   stop()
 })

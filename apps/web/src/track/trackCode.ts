@@ -17,10 +17,10 @@ export interface OpenedTrack {
   /** Compass bearing towards rising ground, from the elevations in the file. */
   uphill: number | null
   /** Set for a line that came in a link: how it was made where it came from. */
-  shared?: { drawn: boolean; paths: boolean } | undefined
+  shared?: { drawn: boolean; paths: boolean; simplified: boolean } | undefined
 }
 
-export type ReadFailure = GpxErrorReason | 'unreadable' | 'bad-link'
+export type ReadFailure = GpxErrorReason | 'unreadable' | 'bad-link' | 'link-not-loaded'
 
 export type ReadReply = { ok: true; track: OpenedTrack } | { ok: false; reason: ReadFailure }
 
@@ -28,8 +28,8 @@ export type ReadReply = { ok: true; track: OpenedTrack } | { ok: false; reason: 
 export function readLinked(payload: string): ReadReply {
   const line = readLink(payload)
   if (!line) return { ok: false, reason: 'bad-link' }
-  const { name, lines, dashes, drawn, paths } = line
-  return { ok: true, track: { name, lines, dashes, uphill: null, shared: { drawn, paths } } }
+  const { name, lines, dashes, ...shared } = line
+  return { ok: true, track: { name, lines, dashes, uphill: null, shared } }
 }
 
 /** Reads a file in a worker of its own. Aborting stops the worker, and nothing settles. */

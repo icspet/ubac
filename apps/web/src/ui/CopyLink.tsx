@@ -5,7 +5,12 @@ import { CopyButton } from './CopyButton'
 const COPIED = 'Link copied'
 
 /** The button that copies a link, wherever one is copied. */
-export function LinkCopyButton(props: { className: string; about: unknown; text: () => string }) {
+export function LinkCopyButton(props: {
+  className: string
+  about: unknown
+  text: () => string
+  disabled?: boolean | undefined
+}) {
   return (
     <CopyButton
       {...props}
