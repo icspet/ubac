@@ -4,7 +4,7 @@ declare global {
   interface Window {
     /** Set by a test before the app loads: the panel says these, not what the map paints:
      * with no counts, that there are none. */
-    __ubacFilter?: { tiles?: FilterTiles; distant?: boolean }
+    __ubacFilter?: { tiles?: FilterTiles; distant?: boolean; estimate?: boolean }
   }
 }
 

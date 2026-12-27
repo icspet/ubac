@@ -96,10 +96,10 @@ export { type ViewCoverage, viewSamplePoints } from './slope/coverage'
 export { DEFAULT_TERRAIN_FILTER, isFlatOnly, type TerrainFilter } from './slope/filter'
 export {
   elevationText,
-  FILTER_MIN_ZOOM,
   type FilterLimit,
   type FilterTiles,
   type FilterView,
+  filterMinZoom,
   filterStatus,
   formatAspect,
   isFlatPreset,

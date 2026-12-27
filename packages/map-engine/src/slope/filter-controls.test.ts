@@ -3,6 +3,7 @@ import { DEFAULT_TERRAIN_FILTER, FLAT_SLOPE, isFlatOnly, type TerrainFilter } fr
 import {
   elevationText,
   type FilterTiles,
+  filterMinZoom,
   filterStatus,
   formatAspect,
   isFlatPreset,
@@ -219,5 +220,43 @@ describe('flat ground', () => {
     expect(isFlatOnly({ sectors: [], slopeMax: 20 })).toBe(false)
     expect(isFlatOnly({ sectors: [] })).toBe(false)
     expect(isFlatOnly({ sectors: [], slopeMin: 5 })).toBe(false)
+  })
+})
+
+describe('filterStatus from far out', () => {
+  const tiles = { loading: 0, noData: 0, failed: 0, matched: 1, unmatched: 0 }
+  const said = (slopeMin?: number, slopeMax?: number) =>
+    filterStatus({ tiles, estimate: true }, false, { sectors: [], slopeMin, slopeMax })
+
+  it('says it is an estimate, and which way it errs', () => {
+    expect(said(30, 45)).toEqual([
+      'From far out this is an estimate. Ground mixed with steeper ground is not marked.',
+    ])
+    expect(said(45)).toEqual(['From far out this is an estimate.'])
+    expect(said(50)).toEqual(['From far out this is an estimate. Any ground from 45° counts.'])
+  })
+
+  it('says some matching ground is missing under a minimum below 30', () => {
+    expect(said(20)).toEqual(['From far out this is an estimate. Some matching ground is missing.'])
+    expect(said(20, 35)).toEqual([
+      'From far out this is an estimate. Ground mixed with steeper ground is not marked.',
+    ])
+  })
+
+  it('claims no search with no result from an estimate', () => {
+    const view = { tiles: { ...tiles, matched: 0, unmatched: 4 }, estimate: true }
+    expect(filterStatus(view, false, { sectors: [], slopeMin: 45 })).toEqual([
+      'Nothing is marked in view',
+      'From far out this is an estimate.',
+    ])
+  })
+
+  it('is painted from zoom 10, and from 13 under a maximum below 30', () => {
+    for (const slopeMax of [undefined, 30, 35, 45]) {
+      expect(filterMinZoom({ sectors: [], slopeMax })).toBe(10)
+    }
+    for (const slopeMax of [5, 20, 25]) {
+      expect(filterMinZoom({ sectors: [], slopeMax })).toBe(13)
+    }
   })
 })

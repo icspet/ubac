@@ -220,7 +220,13 @@ export function App() {
           map={map}
           point={linkedPoint}
           view={
-            filterHook ? { tiles: filterHook.tiles, distant: filterHook.distant === true } : painted
+            filterHook
+              ? {
+                  tiles: filterHook.tiles,
+                  distant: filterHook.distant === true,
+                  estimate: filterHook.estimate === true,
+                }
+              : painted
           }
           line={line !== null}
         />

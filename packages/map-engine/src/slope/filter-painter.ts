@@ -13,6 +13,8 @@ export interface PaintJob {
   /** Texture keys, given to `upload` before. A missing neighbour repeats the edge pixel. */
   centre: string
   around: Partial<Record<Neighbour, string>>
+  /** The class indices of a tile under z13, in the red, uploaded as the elevation is. */
+  classes?: string | undefined
   uniforms: FilterUniforms
   /** The square of the centre tile that is painted: left, top and side, in its pixels. */
   window: readonly [number, number, number]
@@ -59,6 +61,7 @@ export function createFilterPainter(canvas: OffscreenCanvas) {
   // What the first pass finds, on a unit of its own.
   gl.useProgram(marking.program)
   gl.uniform1i(marking.at('grounds'), 9)
+  gl.uniform1i(marking.at('classes'), 10)
 
   /**
    * A texture that could not be allocated reads as zeros with no exception, and zeros are flat
@@ -154,6 +157,13 @@ export function createFilterPainter(canvas: OffscreenCanvas) {
         gl.activeTexture(gl.TEXTURE0 + i)
         gl.bindTexture(gl.TEXTURE_2D, texture)
       }
+      const classes = job.classes === undefined ? undefined : touch(job.classes)
+      // Never painted from the coarse slope alone.
+      if (job.classes !== undefined && classes?.size !== centre.size) {
+        throw new Error(`No class texture for ${job.classes}`)
+      }
+      gl.activeTexture(gl.TEXTURE10)
+      gl.bindTexture(gl.TEXTURE_2D, classes?.texture ?? null)
       const [x, y, side] = job.window
       /** Uses a program with what both passes are told. */
       const use = ({ program, at }: typeof finding) => {
@@ -176,6 +186,7 @@ export function createFilterPainter(canvas: OffscreenCanvas) {
         if (name === 'sectors') gl.uniform1i(marking.at(name), value)
         else gl.uniform1f(marking.at(name), value)
       }
+      gl.uniform1i(marking.at('classed'), classes ? 1 : 0)
       gl.uniform1i(marking.at('scale'), job.scale)
       gl.uniform1i(marking.at('solid'), job.solid ? 1 : 0)
       gl.viewport(0, 0, canvas.width, canvas.height)

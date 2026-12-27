@@ -37,16 +37,16 @@ i les zones planes (#174).
    plegat. Amb una línia
    acabada o un GPX, el panell de la línia s'amaga i el filtre plegat diu l'avís de la línia al costat
    de la seva nota. Amb #170, els graus del filtre han de ser els interpolats de la spec 005.
-5. **Altitud.** Surt del mateix relleu z13.
+5. **Altitud.** Surt del mateix relleu z13; per sota de z13 (#331), del relleu del zoom de la tessel·la.
 6. **Dibuix.** Una capa pròpia sota les línies i els noms, amb un vel blau semitransparent i una vora.
    Només es mostra a la vista «Filter» (#264), sobre el relleu gris. Es va descartar una vora per nivell
    de zoom amb les opacitats animades: sobre el relleu 3D cada canvi d'opacitat torna a dibuixar el
    terreny a cada fotograma, i calien cinc fonts.
 7. **Estat i enllaç.** Un objecte pur amb una sola funció per escriure'l i llegir-lo, a `localStorage` i a l'enllaç. El format es posa d'acord amb #155. Un valor dolent vol dir cap filtre.
 8. **Quatre estats.** Carregant, sense dades, error i cap coincidència surten del recompte que el worker torna per a cada tessel·la de la vista.
-9. **Vista inclinada.** Per defecte el fons queda sense filtre. Forçar-lo a z13 passa de 6 a 30
-   tessel·les i, amb la GPU, de 0,24 a 3,24 s a la vista mesurada: per ara no es força, i la interfície
-   no pot fer creure que al fons no hi ha terreny que compleixi.
+9. **Vista inclinada.** El fons es pinta des de z10 com a estimació (#331); més enllà, i més enllà de
+   z13 amb un màxim per sota de 30°, queda sense filtre i la interfície ho diu. Forçar-lo a z13 passava
+   de 6 a 30 tessel·les i, amb la GPU, de 0,24 a 3,24 s a la vista mesurada: no es força.
 
 ## Reserva: arxius
 
@@ -57,5 +57,5 @@ graus interpolats de #170.
 
 ## Risc i com es desfà
 
-- **Pantalla petita**: a zoom 13 un mòbil veu pocs quilòmetres. Si a l'Alex li queda curt, es mesura zoom 12.
+- **Pantalla petita**: a zoom 13 un mòbil veu pocs quilòmetres. Des de #331 es veu des de zoom 10.
 - **Desfer-ho**: el filtre és una capa i un panell a part. Es desfà revertint la PR.
