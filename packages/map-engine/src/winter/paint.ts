@@ -1,6 +1,6 @@
 /**
- * The drawn winter map of one tile (spec 019): snow lit by the shape of the ground, and rock where
- * it is very steep. A tile and its neighbours meet without a seam, because everything here comes
+ * The drawn winter map of one tile (spec 019): snow lit by the shape of the ground, rock where it
+ * is very steep, and the forest and water it is told of. A tile and its neighbours meet without a seam, because everything here comes
  * from the ground around a pixel and from its place in the world, never from its place in the tile.
  */
 import { hivern } from '@ubac/design-tokens'
@@ -45,6 +45,15 @@ const ROUGH_RADIUS = 15
 const ROUGH_HEIGHT = 4
 /** Hollows get less light and crests more: the radii in metres that are looked at. */
 const HOLLOW_RADII = [30, 100, 300] as const
+
+/** How sharp the edge of the forest is, how much the grain breaks it, and how much it covers. */
+const TREE_EDGE = 4
+const TREE_GRAIN = 0.35
+const TREE_COVER = 0.85
+const WATER_COVER = 0.7
+
+/** How much of the ground of a pixel is forest and how much is water, each from 0 to 1. */
+export type GroundCover = { trees: number; water: number }
 
 /** Lower than any ground: what an image holds where there is no elevation. */
 const NO_ELEVATION = -12_000
@@ -126,13 +135,19 @@ function heightsAround(centre: ElevationGrid, sides: SideGrids, reach: number) {
 /**
  * The RGBA pixels of a tile, row by row. `sides` are the four tiles that share a side with it,
  * less those that do not exist. `steep` marks the pixels that hold ground of the steepest class,
- * for far out, where the relief is smoother than the ground: the rock then comes from it alone.
+ * for far out, where the relief is smoother than the ground: the rock then comes from it alone, and
+ * no forest or water is drawn over it.
+ *
+ * `cover` says what grows or lies on a pixel. Where it answers nothing there is no data, and the
+ * pixel is left clear: snow is not drawn where there may be forest or water. Without it, neither is
+ * drawn.
  */
 export function paintWinter(
   { z, x: column, y: row }: TileId,
   centre: ElevationGrid,
   sides: SideGrids,
   steep?: (x: number, y: number) => boolean,
+  cover?: (x: number, y: number) => GroundCover | undefined,
 ): Uint8ClampedArray {
   const size = centre.size
   const cell = (metersPerPixel(tileCentreLatitude(z, row), z) * 512) / size
@@ -175,16 +190,19 @@ export function paintWinter(
     return false
   }
 
+  const speckle = (x: number, south: number) =>
+    grain((column * size + x + 0.5) * pixel, south, pixel)
+
   const azimuth = (SUN_AZIMUTH * Math.PI) / 180
   const altitude = (SUN_ALTITUDE * Math.PI) / 180
   const sunEast = Math.sin(azimuth) * Math.cos(altitude)
   const sunNorth = Math.cos(azimuth) * Math.cos(altitude)
   const sunUp = Math.sin(altitude)
-  const [shade, snow, rock] = [hivern.ombra, hivern.neu, hivern.roca].map(rgbOf) as [
-    [number, number, number],
-    [number, number, number],
-    [number, number, number],
-  ]
+  const shade = rgbOf(hivern.ombra)
+  const snow = rgbOf(hivern.neu)
+  const rock = rgbOf(hivern.roca)
+  const wood = rgbOf(hivern.bosc)
+  const lake = rgbOf(hivern.aigua)
 
   const out = new Uint8ClampedArray(size * size * 4)
   for (let y = 0; y < size; y++) {
@@ -194,6 +212,8 @@ export function paintWinter(
       const i = y * size + x
       const at = (y + reach) * stride + x + reach
       if ((heights[at] as number) <= SEA_LEVEL) continue
+      const ground = cover?.(x, y)
+      if (cover && !ground) continue
       const east = downhill[2 * i] as number
       const north = downhill[2 * i + 1] as number
       const facing =
@@ -212,8 +232,7 @@ export function paintWinter(
       let bare = 0
       // With the classes, they say where the rock is, and the relief only how it looks.
       if (marked !== false && degrees > ROCK_FROM - 2 * ROCK_GRAIN - ROCK_ROUGH) {
-        const speckle = grain((column * size + x + 0.5) * pixel, south, pixel)
-        const past = degrees + ROCK_GRAIN * speckle + ROCK_ROUGH * rough - ROCK_FROM
+        const past = degrees + ROCK_GRAIN * speckle(x, south) + ROCK_ROUGH * rough - ROCK_FROM
         bare = clamp(past / ROCK_RAMP, 0, 1) * ROCK_COVER
       }
       let glow = ROCK_GLOW
@@ -228,12 +247,24 @@ export function paintWinter(
         glow = FAR_GLOW + (ROCK_GLOW - FAR_GLOW) * shown
       }
 
+      let trees = 0
+      let water = 0
+      if (ground && !marked) {
+        if (ground.trees > 0) {
+          const edge = (ground.trees - 0.5) * TREE_EDGE + 0.5 + TREE_GRAIN * speckle(x, south)
+          trees = clamp(edge, 0, 1) * TREE_COVER
+        }
+        water = ground.water * WATER_COVER
+      }
+
       const towards = clamp((lit - 0.3) / 0.75, 0, 1)
       for (let c = 0; c < 3; c++) {
         const from = shade[c as 0]
         const white = from + (snow[c as 0] - from) * towards
         const stone = rock[c as 0] * (glow + lit)
-        out[4 * i + c] = white + (stone - white) * bare
+        let colour = white + (stone - white) * bare
+        colour += (wood[c as 0] * (0.55 + 0.9 * lit) - colour) * trees
+        out[4 * i + c] = colour + (lake[c as 0] - colour) * water
       }
       out[4 * i + 3] = 255
     }

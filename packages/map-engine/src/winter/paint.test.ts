@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { TileId } from '../slope/core'
 import type { ElevationGrid, SideGrids } from '../slope/point'
 import { metersPerPixel } from '../slope/slope'
-import { grain, paintWinter } from './paint'
+import { type GroundCover, grain, paintWinter } from './paint'
 
 const SIZE = 128
 /** A tile in the Pyrenees with pixels small enough for the grain, and its eastern neighbour. */
@@ -157,6 +157,41 @@ describe('the drawn winter map', () => {
     const column = (rgba: Uint8ClampedArray) =>
       Array.from({ length: SIZE }, (_, y) => pixel(rgba, SIZE - 1, y))
     expect(column(alone)).not.toEqual(column(joined))
+  })
+})
+
+describe('forest and water', () => {
+  const surface = plane(20, 135)
+  const covered = (cover: GroundCover | undefined, steep?: (x: number, y: number) => boolean) =>
+    paintWinter(tile, gridOf(surface), sidesOf(surface), steep, () => cover)
+
+  it('leaves open ground as it was', () => {
+    expect(covered({ trees: 0, water: 0 })).toEqual(paint(surface))
+  })
+
+  it('draws trees darker than snow and cool, with a broken edge', () => {
+    const forest = covered({ trees: 1, water: 0 })
+    expect(meanLight(forest)).toBeLessThan(meanLight(paint(surface)) - 80)
+    expect(pixels(forest).filter(([r, g, b]) => r > g || g > b)).toEqual([])
+    const edge = covered({ trees: 0.5, water: 0 })
+    expect(new Set(pixels(edge).map(String)).size).toBeGreaterThan(20)
+  })
+
+  it('draws water as a pale blue, not as snow', () => {
+    const [r, , b] = pixel(covered({ trees: 0, water: 1 }), 60, 60)
+    const [white, , blue] = pixel(paint(surface), 60, 60)
+    expect(b - r).toBeGreaterThan(15)
+    expect(r + b).toBeLessThan(white + blue)
+  })
+
+  it('paints nothing where there is no forest data', () => {
+    expect(pixels(covered(undefined)).every(([, , , a]) => a === 0)).toBe(true)
+  })
+
+  it('keeps the rock of a marked pixel clear of trees and water', () => {
+    const marked = () => true
+    expect(covered({ trees: 1, water: 0 }, marked)).toEqual(paint(surface, tile, 0, marked))
+    expect(covered({ trees: 0, water: 1 }, marked)).toEqual(paint(surface, tile, 0, marked))
   })
 })
 
