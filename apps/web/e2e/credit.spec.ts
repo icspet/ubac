@@ -153,4 +153,171 @@ test.describe('map credit', () => {
       })
     }
   }
+
+  const credit = (page: Page) => page.locator('.maplibregl-ctrl-attrib')
+  const toggle = (page: Page) => button(page).evaluate((el: HTMLElement) => el.click())
+  const settled = (page: Page) =>
+    credit(page).evaluate((el) =>
+      Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)),
+    )
+  const drawFile = {
+    name: 'line.gpx',
+    mimeType: 'application/gpx+xml',
+    buffer: Buffer.from(
+      '<gpx version="1.1" creator="test"><trk><trkseg>' +
+        '<trkpt lat="42.6314" lon="0.6564"/><trkpt lat="42.6354" lon="0.6604"/>' +
+        '</trkseg></trk></gpx>',
+    ),
+  }
+  const openLine = async (page: Page) => {
+    await page.locator('input[type=file]').setInputFiles(drawFile)
+    await expect(page.locator('.track-panel')).toBeVisible()
+  }
+  const foldFilter = async (page: Page) => {
+    await pickView(page, 'Filter')
+    await page.getByRole('button', { name: 'Close filter' }).click()
+    await expect(page.locator('.filter--folded')).toBeVisible()
+  }
+  const slope = async (page: Page) => {
+    await pickView(page, 'Slope')
+    await expect(text(page)).toContainText('CC BY 4.0', { timeout: 30_000 })
+  }
+
+  // Every place the styles give the credit, with the screen that gets it.
+  const LAYOUTS: {
+    name: string
+    phone: boolean
+    size?: [number, number]
+    set: (page: Page) => Promise<void>
+  }[] = [
+    { name: 'on a computer', phone: false, set: slope },
+    { name: 'on a narrow window', phone: false, size: [900, 700], set: slope },
+    { name: 'on a low window', phone: false, size: [1280, 460], set: slope },
+    { name: 'on a computer with a line', phone: false, set: openLine },
+    { name: 'over the legend', phone: true, set: slope },
+    { name: 'held sideways', phone: true, size: [844, 390], set: slope },
+    { name: 'with the filter open', phone: true, set: (page) => pickView(page, 'Filter') },
+    { name: 'with the filter folded', phone: true, set: foldFilter },
+    { name: 'sideways under the folded filter', phone: true, size: [844, 390], set: foldFilter },
+    { name: 'with a line', phone: true, set: openLine },
+    { name: 'sideways with a line', phone: true, size: [844, 390], set: openLine },
+    {
+      name: 'over a docked card',
+      phone: true,
+      size: [390, 700],
+      set: async (page) => {
+        await page.touchscreen.tap(195, 350)
+        await expect(page.locator('.readout__card[data-pinned="true"]')).toBeVisible()
+      },
+    },
+  ]
+
+  for (const layout of LAYOUTS) {
+    test(`the "i" does not move when the text opens and folds, ${layout.name}`, async ({
+      page,
+      isMobile,
+    }) => {
+      test.skip(isMobile !== layout.phone, layout.phone ? 'phone' : 'computer')
+      if (layout.size) {
+        const [width, height] = layout.size
+        await page.setViewportSize({ width, height })
+      }
+      await open(page)
+      await expect(text(page)).toBeHidden({ timeout: 60_000 })
+      await layout.set(page)
+      await expect(text(page)).toBeHidden()
+      const folded = await button(page).boundingBox()
+      await toggle(page)
+      await settled(page)
+      await expect(text(page)).toBeVisible()
+      // More than one line of text.
+      expect((await text(page).boundingBox())?.height).toBeGreaterThan(25)
+      expect(await button(page).boundingBox()).toEqual(folded)
+      await page.screenshot({ path: test.info().outputPath('open.png') })
+      await toggle(page)
+      // Half way through the fade too.
+      expect(await button(page).boundingBox()).toEqual(folded)
+      await settled(page)
+      await expect(text(page)).toBeHidden()
+      expect(await button(page).boundingBox()).toEqual(folded)
+      await page.screenshot({ path: test.info().outputPath('folded.png') })
+    })
+  }
+
+  test('the text fades, turns back half way, and takes no press while it goes', async ({
+    page,
+  }) => {
+    await open(page)
+    await expect(text(page)).toBeHidden({ timeout: 60_000 })
+    const found = await button(page).evaluate((el: HTMLElement) => {
+      const inner = el.parentElement?.querySelector<HTMLElement>('.maplibregl-ctrl-attrib-inner')
+      if (!inner) throw new Error('the credit has no text')
+      const opacity = () => Number(getComputedStyle(inner).opacity)
+      el.click()
+      const start = opacity()
+      const fade = inner
+        .getAnimations()
+        .find((a) => (a as CSSTransition).transitionProperty === 'opacity')
+      if (!fade) return null
+      fade.pause()
+      fade.currentTime = 90
+      const half = opacity()
+      el.click()
+      const back = opacity()
+      // Still drawn on its way out, and the press goes through it.
+      for (const a of inner.getAnimations()) a.pause()
+      const box = inner.getBoundingClientRect()
+      const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+      return {
+        duration: fade.effect?.getTiming().duration,
+        start,
+        half,
+        back,
+        drawn: box.height > 0,
+        taken: inner.parentElement?.contains(hit),
+      }
+    })
+    if (!found) throw new Error('the text does not fade')
+    expect(found.duration).toBe(180)
+    expect(found.start).toBe(0)
+    expect(found.half).toBeGreaterThan(0)
+    expect(found.half).toBeLessThan(1)
+    expect(found.back).toBeCloseTo(found.half, 2)
+    expect(found.drawn).toBe(true)
+    expect(found.taken).toBe(false)
+  })
+
+  test('with reduced motion it opens and folds at once', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await open(page)
+    await expect(text(page)).toBeHidden({ timeout: 60_000 })
+    const found = await button(page).evaluate((el: HTMLElement) => {
+      const box = el.parentElement as HTMLElement
+      const inner = box.querySelector('.maplibregl-ctrl-attrib-inner') as HTMLElement
+      const now = () => ({
+        opacity: getComputedStyle(inner).opacity,
+        display: getComputedStyle(inner).display,
+        moving: box.getAnimations({ subtree: true }).length,
+      })
+      el.click()
+      const opened = now()
+      el.click()
+      return { opened, folded: now() }
+    })
+    expect(found.opened).toEqual({ opacity: '1', display: 'block', moving: 0 })
+    expect(found.folded).toEqual({ opacity: '0', display: 'none', moving: 0 })
+  })
+
+  test('folded, its links are out of the tab order and of the screen reader', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'keyboard')
+    await open(page)
+    await expect(text(page)).toBeHidden({ timeout: 60_000 })
+    await expect(credit(page).getByRole('link')).toHaveCount(0)
+    await button(page).focus()
+    await page.keyboard.press('Tab')
+    expect(await credit(page).evaluate((el) => el.contains(document.activeElement))).toBe(false)
+  })
 })
