@@ -33,6 +33,7 @@ const profile = (slopes: (number | null)[], more: Partial<ProfileColumn> = {}): 
     step: 5,
     terrain: { over30: 0, over35: 0, known: 0, faces: null },
     columns,
+    points: { start: null, end: null, highest: null, lowest: null },
     missingTerrain: slopes.includes(null),
     missingElevation: false,
   }

@@ -16,6 +16,7 @@ import {
 } from '../video/off-map'
 import type { VideoLine } from '../video/record'
 import { keepPeakNames } from './names'
+import type { Picture } from './PictureMaker'
 
 /** What is not there by then is said to be missing. A poster waits longer than a video frame. */
 const LIMIT_MS = (import.meta.env.VITE_TEST_HOOKS && window.__ubacVideo?.limitMs) || 30_000
@@ -25,14 +26,6 @@ const LINE = { casing: 14, whole: 8 }
 const AIR = { side: 0.08, top: 0.14 }
 /** Less tilted than the map frames a line: a crest near the top hides less of what is under it. */
 const PITCH = 40
-
-export interface Poster {
-  blob: Blob
-  /** What of the scene is not in the picture; empty for none. */
-  missing: string
-  /** All the words written on it. */
-  words: string
-}
 
 interface Options {
   /** An element of the page, out of sight, for the map to live in. */
@@ -47,7 +40,7 @@ async function draw(
   title: { name: string; date: string },
   width: number,
   { stage, signal: asked }: Options,
-): Promise<Poster> {
+): Promise<Picture> {
   const size = { width, height: (width * POSTER.height) / POSTER.width }
   const scale = (width * VIDEO_PIXEL_RATIO) / POSTER.width
   const canvas = document.createElement('canvas')
@@ -163,7 +156,7 @@ export async function makePoster(
   line: VideoLine,
   title: { name: string; date: string },
   options: Options,
-): Promise<Poster> {
+): Promise<Picture> {
   const path = videoPath(line.drawn, line.measured)
   if (!path) throw new Error('The line is too short for a poster')
   let failure: unknown

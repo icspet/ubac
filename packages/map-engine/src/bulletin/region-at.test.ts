@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { PMTiles } from 'pmtiles'
 import { describe, expect, it } from 'vitest'
-import { type RegionArchive, regionsAt, regionsInTile } from './region-at'
+import { type RegionArchive, regionsAlong, regionsAt, regionsInTile } from './region-at'
 
 const bytes = readFileSync(
   new URL('../../../../apps/web/e2e/fixtures/bulletin/eaws-regions.pmtiles', import.meta.url),
@@ -31,6 +31,32 @@ describe('the region of a point, from the recorded shapes', () => {
   it('has none outside every region, or with no tile', async () => {
     expect(await at(2.35, 42.0)).toEqual([])
     expect(await at(-150, 3)).toEqual([])
+  })
+})
+
+describe('the regions of the points of a line', () => {
+  it('are those of each point, with each tile read once', async () => {
+    let tiles = 0
+    const counted: RegionArchive = {
+      getHeader: () => archive.getHeader(),
+      getZxy: (...args) => {
+        tiles++
+        return archive.getZxy(...args)
+      },
+    }
+    const points: [number, number][] = [
+      [1.681, 42.565],
+      [1.681, 42.439],
+      [1.6811, 42.4391],
+      [2.35, 42.0],
+    ]
+    expect(await regionsAlong(counted, points, '2026-12-22')).toEqual([
+      ['AD-01'],
+      ['ES-CT-PP'],
+      ['ES-CT-PP'],
+      [],
+    ])
+    expect(tiles).toBeLessThan(points.length)
   })
 })
 

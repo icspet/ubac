@@ -155,6 +155,11 @@ test.describe('open a GPX', () => {
     ).toBeGreaterThan(160)
     const order = await page.evaluate(() => window.__ubacMap?.getLayersOrder() ?? [])
     expect(order.indexOf('ubac-track-line')).toBeGreaterThan(order.indexOf('slope'))
+    // A lake or a road over the line would dim the colour of a steep stretch.
+    for (const ground of ['basemap-water', 'basemap-roads-minor']) {
+      expect(order).toContain(ground)
+      expect(order.indexOf('ubac-track-line')).toBeGreaterThan(order.indexOf(ground))
+    }
     expect(order.indexOf('ubac-track-line')).toBeLessThan(order.indexOf('peak-label-pyrenees'))
     expect(order.at(-1)).toBe('ubac-track-ends')
     expect(realErrors(problems)).toEqual([])

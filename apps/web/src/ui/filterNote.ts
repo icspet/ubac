@@ -38,3 +38,8 @@ export const SIMPLIFIED_NOTE = 'Simplified for the link: short steep parts can b
 /** Said while following is on and wherever a stretch was made with it (spec 015, FR-007). */
 export const PATHS_NOTE =
   'Paths from OpenStreetMap. A path can need scrambling or climbing. In winter it can be buried or cross avalanche terrain.'
+/** Said of a line from a file (spec 004, FR-008; constitution I). */
+export const RECORDED_NOTE =
+  'A recorded track says where someone went, not that it can be skied today.'
+/** Said on the video and the poster, which cannot link to a bulletin. */
+export const BULLETINS_NOTE = 'Avalanche bulletins: avalanches.org'

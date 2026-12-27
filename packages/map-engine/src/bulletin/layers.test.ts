@@ -108,8 +108,17 @@ describe('bulletin layers', () => {
   })
 
   it('stays under an open line', () => {
-    const order = ['slope', ...ids(layers()), 'water-name']
-    expect(trackBeforeId(order)).toBe('water-name')
+    const all = [
+      { id: 'slope', type: 'raster' },
+      ...layers(),
+      { id: 'water', type: 'fill' },
+      { id: 'water-name', type: 'symbol' },
+    ]
+    const map = {
+      getLayersOrder: () => all.map((l) => l.id),
+      getLayer: (id: string) => all.find((l) => l.id === id),
+    }
+    expect(trackBeforeId(map)).toBe('water-name')
   })
 
   it('adds the chequered mark to level 5 only', () => {

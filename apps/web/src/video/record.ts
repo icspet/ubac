@@ -1,6 +1,6 @@
 import type { AerialServiceId } from '@ubac/map-engine'
 import type { LineProfile } from '@ubac/map-engine/profile'
-import type { TrackLines } from '@ubac/map-engine/track'
+import type { Dashing, TrackLines } from '@ubac/map-engine/track'
 import {
   cameraAt,
   type EncodedFrame,
@@ -36,6 +36,12 @@ export interface VideoLine {
   measured: TrackLines
   profile: LineProfile
   notes: readonly string[]
+  /** Who made it, as far as it is known. */
+  origin: 'file' | 'drawn' | 'shared'
+  /** Some terrain data could not be loaded. */
+  failed: boolean
+  /** The dashed parts of a drawn line. */
+  dashes?: Dashing | undefined
 }
 
 const { width, height } = VIDEO

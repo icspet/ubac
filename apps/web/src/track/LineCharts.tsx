@@ -1,5 +1,6 @@
 import { formatReadingElevation, formatSlope } from '@ubac/map-engine'
 import type { LineProfile, ProfileColumn } from '@ubac/map-engine/profile'
+import { formatDistance, formatKm } from '@ubac/map-engine/profile'
 import { slopeClass } from '@ubac/map-engine/slope-class'
 import { type Map as MapLibreMap, Marker } from 'maplibre-gl'
 import {
@@ -11,7 +12,6 @@ import {
   useMemo,
   useRef,
 } from 'react'
-import { formatDistance, formatKm } from './format'
 
 /** Chart units; the drawing is stretched to the panel's width. */
 const WIDTH = 1000

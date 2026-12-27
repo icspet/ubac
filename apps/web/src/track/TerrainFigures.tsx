@@ -1,6 +1,9 @@
-import { formatSlope } from '@ubac/map-engine'
-import { type LineProfile, steepestColumn } from '@ubac/map-engine/profile'
-import { formatDistance, formatKm } from './format'
+import {
+  formatDistance,
+  type LineProfile,
+  steepestColumn,
+  steepestText,
+} from '@ubac/map-engine/profile'
 
 const NONE = '–'
 
@@ -48,10 +51,7 @@ export function TerrainFigures({ profile, stale, onShow }: Props) {
       </dl>
       {stale || steepest ? (
         <button type="button" className="profile__button" disabled={stale} onClick={show}>
-          Steepest:{' '}
-          {stale || !steepest
-            ? NONE
-            : `${steepest.incomplete ? '≥ ' : ''}${formatSlope(steepest.slope)}° at ${formatKm(steepest.distance)}`}
+          Steepest: {stale || !steepest ? NONE : steepestText(steepest)}
         </button>
       ) : (
         <p className="terrain-figures__none profile__text">

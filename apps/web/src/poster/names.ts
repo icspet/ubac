@@ -15,7 +15,13 @@ const PADDING = 8
 /** Summits lower than the top of the line by more than this are not named. */
 const BELOW_TOP = 150
 
-export function keepPeakNames(map: MapLibreMap, line: TrackLines, highest: number | null) {
+export function keepPeakNames(
+  map: MapLibreMap,
+  line: TrackLines,
+  highest: number | null,
+  /** Screen points; the map's own without it. */
+  size?: number,
+) {
   const peaks: string[] = Object.values(PEAK_LAYERS)
   for (const id of map.getLayersOrder()) {
     if (map.getLayer(id)?.type !== 'symbol') continue
@@ -27,6 +33,7 @@ export function keepPeakNames(map: MapLibreMap, line: TrackLines, highest: numbe
       const height: ExpressionSpecification = ['to-number', ['get', 'ele'], 0]
       map.setFilter(id, ['all', ['has', 'name'], ['>=', height, highest - BELOW_TOP]])
     }
+    if (size) map.setLayoutProperty(id, 'text-size', size)
     map.setLayoutProperty(id, 'text-padding', PADDING)
     // The summit a line starts from has its triangle under the line: it is named all the same.
     map.setLayoutProperty(id, 'icon-optional', true)

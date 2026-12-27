@@ -75,9 +75,13 @@ export async function openMap(
   camera: CameraOptions,
   pixelRatio: number,
   signal: AbortSignal,
+  /** `relief`: our shading on a flat map, with no photo, to be read from straight above. */
+  view: 'aerial' | 'relief' = 'aerial',
 ) {
   const style = baseStyle({ labels: { baseUrl: import.meta.env.VITE_BASEMAP_BASE_URL } })
-  if (import.meta.env.VITE_TEST_HOOKS && window.__ubacLightMap) delete style.terrain
+  if (view === 'relief' || (import.meta.env.VITE_TEST_HOOKS && window.__ubacLightMap)) {
+    delete style.terrain
+  }
   const map = new MapLibreMap({
     container,
     style,
@@ -95,11 +99,11 @@ export async function openMap(
       map.once('style.load', () => resolve())
       signal.addEventListener('abort', () => reject(signal.reason), { once: true })
     })
-    setMapView(map, 'aerial')
+    setMapView(map, view)
     addPeakIcon(map, signal).catch(() => {})
-    const photo = createAerialLayer(map, fetchPhoto)
+    const photo = view === 'aerial' ? createAerialLayer(map, fetchPhoto) : null
     const close = () => {
-      photo.destroy()
+      photo?.destroy()
       map.remove()
     }
     return { map, close }
@@ -125,7 +129,7 @@ export function drawLine(
       geometry: { type: 'LineString', coordinates: path.coordinates },
     },
   })
-  const before = trackBeforeId(map.getLayersOrder())
+  const before = trackBeforeId(map)
   const add = (id: string, wide: number, gradient: ReturnType<typeof lineGradient>) =>
     map.addLayer(
       {
@@ -154,16 +158,15 @@ export function lacking(
   map: MapLibreMap,
   services: Iterable<AerialServiceId>,
   waited: boolean,
+  /** The source the relief comes from: the terrain, or the shading on a flat map. */
+  ground: string = TERRAIN_SOURCE,
 ): Part[] {
   const failedTiles = watchFailedTiles(map as unknown as RevealMap)
   const blank = (source: string) =>
     failedTiles(source).length > 0 ||
     (waited && map.getSource(source) !== undefined && !map.isSourceLoaded(source))
   const photo = [...services].some((id) => blank(aerialSource(id)))
-  return [
-    ...(blank(TERRAIN_SOURCE) ? (['relief'] as const) : []),
-    ...(photo ? (['photo'] as const) : []),
-  ]
+  return [...(blank(ground) ? (['relief'] as const) : []), ...(photo ? (['photo'] as const) : [])]
 }
 
 export const missingNote = (missing: ReadonlySet<Part>) =>
@@ -181,20 +184,25 @@ export function footprintOf(map: MapLibreMap): [number, number][] {
  * Waits for what the map looks at, asking once more for what failed. Says which services' photo is
  * in view and what did not load.
  */
-export async function readView(map: MapLibreMap, signal: AbortSignal, limit: number) {
+export async function readView(
+  map: MapLibreMap,
+  signal: AbortSignal,
+  limit: number,
+  ground: string = TERRAIN_SOURCE,
+) {
   const failedTiles = watchFailedTiles(map as unknown as RevealMap)
   const whole = await next(map, 'idle', signal, limit)
   // Too far out the map draws no photo: none is credited.
   const far = map.getZoom() < AERIAL_MIN_ZOOM
   const here = far ? [] : servicesIn(footprintOf(map)).map((service) => service.id)
-  const again = [TERRAIN_SOURCE, ...here.map(aerialSource)].filter(
+  const again = [ground, ...here.map(aerialSource)].filter(
     (source) => failedTiles(source).length > 0,
   )
   if (again.length > 0) {
     for (const source of again) retryFailedTiles(map as unknown as RevealMap, source)
     await next(map, 'idle', signal, limit)
   }
-  return { here, missing: lacking(map, here, !whole) }
+  return { here, missing: lacking(map, here, !whole, ground) }
 }
 
 const textOf = (html: string) =>
