@@ -378,6 +378,73 @@ async function finerLimits() {
   return results
 }
 
+/**
+ * Each allocation that fails, asked for twice in a row: what was refused once is not taken as
+ * done the next time.
+ */
+async function noRoom() {
+  const size = 64
+  const tile = { data: plane(size, 7, 35, 10).data, size }
+  const proto = WebGL2RenderingContext.prototype
+  const real = {
+    texImage2D: proto.texImage2D as (...args: unknown[]) => void,
+    framebufferTexture2D: proto.framebufferTexture2D,
+    deleteTexture: proto.deleteTexture,
+  }
+  let deleted = 0
+  proto.deleteTexture = function (texture) {
+    deleted += 1
+    real.deleteTexture.call(this, texture)
+  }
+  /** Asks for a level no texture has, so that this format gets no room. */
+  const refuse = (format: number) => {
+    proto.texImage2D = function (this: WebGL2RenderingContext, ...args: unknown[]) {
+      if (args[2] === format) args[1] = -1
+      real.texImage2D.apply(this, args)
+    }
+  }
+  const twice = async (run: () => unknown) => {
+    const before = deleted
+    const thrown: string[] = []
+    for (let i = 0; i < 2; i++) {
+      try {
+        await run()
+      } catch (error) {
+        thrown.push(String(error))
+      }
+    }
+    Object.assign(proto, { ...real, deleteTexture: proto.deleteTexture })
+    return { thrown, deleted: deleted - before }
+  }
+  const painting = () => {
+    const painter = createFilterPainter(new OffscreenCanvas(1, 1))
+    painter.upload('centre', tile)
+    return () =>
+      painter.paint({
+        centre: 'centre',
+        around: {},
+        uniforms: filterUniforms({ sectors: [], slopeMin: 30 }, 7),
+        window: [0, 0, size],
+        scale: 1,
+        solid: true,
+      })
+  }
+  try {
+    const painter = createFilterPainter(new OffscreenCanvas(1, 1))
+    refuse(WebGL2RenderingContext.RGBA8)
+    const elevation = await twice(() => painter.upload('centre', tile))
+    const ground = painting()
+    refuse(WebGL2RenderingContext.RGBA32I)
+    const texture = await twice(ground)
+    const found = painting()
+    proto.framebufferTexture2D = () => {}
+    const framebuffer = await twice(found)
+    return { elevation, texture, framebuffer }
+  } finally {
+    Object.assign(proto, real)
+  }
+}
+
 /** Every value of a real tile as the browser reads it, for a sum that any change would move. */
 async function sum(url: string) {
   const read = await new PMTiles(url).getZxy(10, 514, 377)
@@ -397,5 +464,5 @@ function canvasIsExact() {
 }
 
 Object.assign(window, {
-  filterPixels: { relief, limits, flat, finer, finerLimits, sum, canvasIsExact },
+  filterPixels: { relief, limits, flat, finer, finerLimits, noRoom, sum, canvasIsExact },
 })

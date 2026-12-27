@@ -102,6 +102,27 @@ test('marks flat planes only, and no edge it cannot be sure of', async ({ page }
   for (const r of results) expect(r.matched).toBe(r.expected > 0)
 })
 
+// A texture with no room reads as flat ground, so the tile has to fail, and fail again.
+test('refuses a tile with no room for its textures, the next time too', async ({ page }) => {
+  await load(page)
+  const { elevation, texture, framebuffer } = await page.evaluate(() =>
+    (
+      window as unknown as {
+        filterPixels: {
+          noRoom: () => Promise<Record<string, { thrown: string[]; deleted: number }>>
+        }
+      }
+    ).filterPixels.noRoom(),
+  )
+  const refused = (what: string) =>
+    Array.from({ length: 2 }, () => expect.stringContaining(`No room for ${what}`))
+  expect(elevation?.thrown).toEqual(refused('the elevation texture centre'))
+  // Each texture that got no room is given back.
+  expect(elevation?.deleted).toBe(2)
+  expect(texture?.thrown).toEqual(refused('the ground of the filter'))
+  expect(framebuffer?.thrown).toEqual(refused('the ground of the filter'))
+})
+
 // An iPhone changed one value in seven of what was read from a canvas (2026-12-26): in elevation,
 // up to hundreds of metres.
 test('reads elevation to the last bit where a canvas has noise, or not at all', async ({
