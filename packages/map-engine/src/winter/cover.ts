@@ -4,7 +4,7 @@
  * each side, so that no neighbour is read. Over zoom 12 a tile takes its part of the z12 one.
  */
 import type { DecodedImage, TileId } from '../slope/core'
-import { type GroundCover, grain, mercatorPixel } from './paint'
+import type { GroundCover } from './paint'
 
 /** The finest zoom the forest archives hold. */
 export const FOREST_MAX_ZOOM = 12
@@ -15,14 +15,6 @@ const SIDE = SIZE + 2
 const NONE = 0
 const TREES = 2
 const WATER = 3
-
-/**
- * Up close, where one source pixel is many painted ones, how far the place that is read moves, in
- * source pixels, so that the edge of the forest is not a stair. `WARP_APART` metres keep the two
- * directions apart.
- */
-const WARP = 0.35
-const WARP_APART = 5000
 
 /** The tile of the forest archives that covers `tile`: itself, or its z12 parent. */
 export function forestTile(tile: TileId): TileId {
@@ -55,16 +47,12 @@ export function groundCover(
   const step = SIZE / scale / size
   const left = (tile.x - parent.x * scale) * (SIZE / scale)
   const top = (tile.y - parent.y * scale) * (SIZE / scale)
-  const pixel = mercatorPixel(tile.z, size)
-  /** Kept where the three pixels around it are in the picture. */
-  const inside = (at: number) => Math.min(SIZE + 0.49, Math.max(0.5, at))
 
   return (x, y) => {
-    const east = (tile.x * size + x + 0.5) * pixel
-    const south = (tile.y * size + y + 0.5) * pixel
-    const move = step < 1 ? WARP : 0
-    const u = inside(left + (x + 0.5) * step + 0.5 + move * grain(east, south, pixel))
-    const v = inside(top + (y + 0.5) * step + 0.5 + move * grain(east + WARP_APART, south, pixel))
+    // Three source pixels are read round the place, smoothed: up close, where one is many painted
+    // ones, the edge of the forest curves instead of stepping.
+    const u = left + (x + 0.5) * step + 0.5
+    const v = top + (y + 0.5) * step + 0.5
     const i = Math.round(u)
     const j = Math.round(v)
     if (data[(j * SIDE + i) * 4] === NONE) return undefined

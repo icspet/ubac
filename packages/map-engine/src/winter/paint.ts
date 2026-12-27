@@ -75,9 +75,6 @@ const SEA_LEVEL = 0.5
 
 const EARTH = 40_075_016.686
 
-/** The size of a pixel of a tile painted `size` to a side, in Mercator metres. */
-export const mercatorPixel = (z: number, size: number) => EARTH / (2 ** z * size)
-
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 
 /** A fixed value from -1 to 1 for a corner of the noise lattice. */
@@ -178,7 +175,7 @@ export function paintWinter(
 ): Uint8ClampedArray {
   const size = centre.size
   const cell = (metersPerPixel(tileCentreLatitude(z, row), z) * 512) / size
-  const pixel = mercatorPixel(z, size)
+  const pixel = EARTH / (2 ** z * size)
   /** A radius in metres as whole pixels, or none where it is under half a pixel. */
   const pixelsIn = (metres: number) => Math.min(size - 1, Math.round(metres / cell))
   const roughAt = pixelsIn(ROUGH_RADIUS)
