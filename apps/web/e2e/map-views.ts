@@ -6,6 +6,7 @@ export const VIEWS = [
   'Slope',
   'Elevation',
   'Avalanche',
+  'Winter',
   'Aerial',
   'Sun',
   'Filter',

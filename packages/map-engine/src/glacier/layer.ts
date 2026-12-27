@@ -168,7 +168,7 @@ export function addGlacierImage(map: Pick<MapLibreMap, 'addImage' | 'getLayer' |
  * the photo lies over it.
  */
 export const glacierHatched = (view: MapViewId): boolean =>
-  view === 'relief' || view === 'slope' || view === 'sun'
+  view === 'relief' || view === 'slope' || view === 'sun' || view === 'winter'
 
 /** Hidden by its opacity, not its visibility: the map can still say that a glacier is in view. */
 export function setGlaciers(

@@ -17,6 +17,7 @@ import {
 import { type RevealMap, retryFailedTiles, watchFailedTiles } from '../reveal/reveal'
 import type { TileId } from '../slope/core'
 import { SLOPE_LAYER } from './slope-layer'
+import { BASEMAP_WATER } from './water'
 
 export const aerialSource = (id: AerialServiceId) => `ubac-aerial-${id}`
 
@@ -35,12 +36,6 @@ const TILE_SIZE = AERIAL_IMAGE_SIZE / 2
  * 3). Slower, so that the ridges behind the one in the middle are photo and not satellite.
  */
 const DISTANCE_DETAIL = { maxZoomLevelsOnScreen: 7, tileCountMaxMinRatio: 3 }
-
-/**
- * The basemap's water is a dark wash that would hide the lake it marks. It goes under the photo,
- * so that it is hidden where there is photo and nowhere else.
- */
-const UNDER_PHOTO = ['basemap-water', 'basemap-rivers']
 
 function addSource(map: MapLibreMap, id: AerialServiceId, maxzoom: number) {
   const source = aerialSource(id)
@@ -126,9 +121,9 @@ export function createAerialLayer(map: MapLibreMap, fetchPhoto: FetchPhoto) {
   const add = () => {
     for (const { id, maxzoom } of AERIAL_SERVICES) addSource(map, id, maxzoom)
     const order = map.getLayersOrder()
-    overWater = order[order.indexOf(UNDER_PHOTO.at(-1) as string) + 1]
+    overWater = order[order.indexOf(BASEMAP_WATER.at(-1) as string) + 1]
     const photo = aerialSource((AERIAL_SERVICES[0] as (typeof AERIAL_SERVICES)[number]).id)
-    for (const layer of UNDER_PHOTO) map.moveLayer(layer, photo)
+    for (const layer of BASEMAP_WATER) map.moveLayer(layer, photo)
   }
   if (map.getLayer(SLOPE_LAYER)) add()
   else map.once('style.load', add)
@@ -143,7 +138,7 @@ export function createAerialLayer(map: MapLibreMap, fetchPhoto: FetchPhoto) {
       map.off('style.load', add)
       // A map that has been removed has no style left to take them from.
       if (map.style && map.getSource(aerialSource('pnoa'))) {
-        for (const layer of UNDER_PHOTO) map.moveLayer(layer, overWater)
+        for (const layer of BASEMAP_WATER) map.moveLayer(layer, overWater)
         for (const { id } of AERIAL_SERVICES) {
           map.removeLayer(aerialSource(id))
           map.removeSource(aerialSource(id))

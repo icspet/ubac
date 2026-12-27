@@ -12,6 +12,8 @@ export const mapViews = [
   // No style layers: the avalanche view adds its own when it is picked, so that nothing of the
   // bulletins is asked for in any other view (spec 007, FR-007).
   { id: 'avalanche', label: 'Avalanche', layers: [] },
+  // Drawn from the relief when it is picked (spec 019).
+  { id: 'winter', label: 'Winter', layers: [] },
   // Its layers are added when it is picked too: the photo services are asked in no other view.
   { id: 'aerial', label: 'Aerial', layers: [] },
   // Added when it is picked, as the elevation it computes with is read for it.

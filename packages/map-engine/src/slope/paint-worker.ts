@@ -3,6 +3,7 @@
  * `servePaint` runs in the worker, `paintClient` on the page.
  */
 import { forget, recall, remember } from '../recent'
+import { paintWinter } from '../winter/paint'
 import { type Cancel, type JobPort, type JobReply, serveJobs, workerJobs } from '../worker-jobs'
 import { type DecodedImage, neighbourTile, type TileId, tileCentreLatitude } from './core'
 import type { DemData } from './dem-source'
@@ -26,8 +27,19 @@ export interface PaintJob {
   colours?: Risc | undefined
 }
 
+/** A side of a tile, towards the neighbour that shares it. */
+export type Side = 'north' | 'south' | 'west' | 'east'
+
+/** A tile of the drawn winter map (`winter/paint.ts`), which the same worker paints. */
+export interface WinterJob {
+  /** The tile to paint, and the elevation image of it and of the side neighbours that exist. */
+  winter: TileId
+  centre: ArrayBuffer
+  sides: Partial<Record<Side, ArrayBuffer>>
+}
+
 export type PaintPort<Out, In> = JobPort<Out, In>
-export type PaintRequest = (PaintJob & { id: number }) | Cancel
+export type PaintRequest = ((PaintJob | WinterJob) & { id: number }) | Cancel
 export type PaintReply = JobReply
 
 export interface PaintDeps {
@@ -51,7 +63,27 @@ export function servePaint(port: PaintPort<PaintReply, PaintRequest>, deps: Pain
     return overscaledGrid(await decoded(nameOf(dem.window.parent), dem.parent), dem.window)
   }
 
-  serveJobs<PaintJob>(port, async ({ tile, base, centre, around, colours }, cancelled) => {
+  const drawWinter = async ({ winter, centre, sides }: WinterJob, cancelled: () => boolean) => {
+    const { z, x, y } = winter
+    // Apart from the tiles of the slope, which are kept by the same names.
+    const read = async (name: string, bytes: ArrayBuffer) =>
+      imageGrid(await decoded(`winter ${name}`, bytes))
+    const beside = async ([side, bytes]: [string, ArrayBuffer]) => {
+      const [dx, dy] = neighbourOffset(side as Side)
+      return [side, await read(`${z}/${x + dx}/${y + dy}`, bytes)] as const
+    }
+    const [ground, ...others] = await Promise.all([
+      read(`${z}/${x}/${y}`, centre),
+      ...Object.entries(sides).map(beside),
+    ])
+    if (cancelled()) return
+    const rgba = paintWinter(winter, ground, Object.fromEntries(others))
+    return deps.encodePng(rgba, ground.size, ground.size)
+  }
+
+  serveJobs<PaintJob | WinterJob>(port, async (job, cancelled) => {
+    if ('winter' in job) return drawWinter(job, cancelled)
+    const { tile, base, centre, around, colours } = job
     const beside = async ([name, dem]: [string, DemData]) => {
       const [dx, dy] = neighbourOffset(name as Neighbour)
       const next = neighbourTile(base, dx, dy)

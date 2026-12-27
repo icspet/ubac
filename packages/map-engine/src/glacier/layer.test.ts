@@ -100,7 +100,12 @@ describe('glacier layers', () => {
   })
 
   it('hatch the views where no data colour would change under it', () => {
-    expect(mapViews.map((v) => v.id).filter(glacierHatched)).toEqual(['relief', 'slope', 'sun'])
+    expect(mapViews.map((v) => v.id).filter(glacierHatched)).toEqual([
+      'relief',
+      'slope',
+      'winter',
+      'sun',
+    ])
   })
 
   it('take an archive built before glacier areas in silence, and nothing else', () => {

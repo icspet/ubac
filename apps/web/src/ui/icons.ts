@@ -48,6 +48,11 @@ export const icons = {
       stroke: 'M3.5 17V5h17v13',
     },
   },
+  // A snow crystal; filled, its heart is.
+  winter: nodes(
+    'M12 3.5v17M4.6 7.75l14.8 8.5M4.6 16.25l14.8-8.5M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5',
+    circle(12, 12, 3),
+  ),
   // Filled, the disc is.
   sun: nodes(
     'M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4',
