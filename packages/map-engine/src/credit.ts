@@ -46,6 +46,9 @@ export function setCredit(map: MapLibreMap, name: string, credit?: string): void
   // With the compact class already set, MapLibre does not open the control by itself.
   element.classList.add('maplibregl-compact')
   setOpen(element, open)
+  // A control made anew with its text open is the same credit to the reader: no fade again.
+  const text = element.querySelector('.maplibregl-ctrl-attrib-inner')
+  for (const fade of text?.getAnimations() ?? []) fade.finish()
   openOnHover(map, element)
   if (!previous) foldWhenSeen(map)
 }
