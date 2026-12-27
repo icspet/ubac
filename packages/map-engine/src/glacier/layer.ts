@@ -1,5 +1,6 @@
 import { glacera, grafit } from '@ubac/design-tokens'
 import type { FillLayerSpecification, Map as MapLibreMap, StyleImageInterface } from 'maplibre-gl'
+import { GRADE_SOURCE_LAYER } from '../labels/piste-grades'
 import {
   MUNTANYA_REGIONS,
   MUNTANYA_SOURCES,
@@ -35,17 +36,19 @@ export function glacierLayer(region: MuntanyaRegion): FillLayerSpecification {
 }
 
 /**
- * Whether a MapLibre `error` event says that a mountain archive was built before glacier areas:
- * it has no such layer, so no ice is drawn there, and that is not a failure.
+ * Whether a MapLibre `error` event says that a mountain archive was built before glacier areas or
+ * graded pistes: it has no such layer, so none is drawn there, and that is not a failure.
  *
  * Remove it once both new archives are published: from then on it would hide one built without
- * glaciers.
+ * them.
  */
-export function isArchiveWithoutGlaciers(event: object): boolean {
+export function isOlderMountainArchive(event: object): boolean {
   const { error } = event as { error?: unknown }
   return (
     error instanceof Error &&
-    error.message.startsWith(`Source layer "${GLACIER_SOURCE_LAYER}" does not exist on source`)
+    [GLACIER_SOURCE_LAYER, GRADE_SOURCE_LAYER].some((layer) =>
+      error.message.startsWith(`Source layer "${layer}" does not exist on source`),
+    )
   )
 }
 

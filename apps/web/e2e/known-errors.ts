@@ -7,8 +7,14 @@ import type { ConsoleMessage } from '@playwright/test'
  */
 const RUNNER_DECODE_ERROR = 'The source image could not be decoded.'
 
+/**
+ * The committed mountain archive was built before glacier areas and graded pistes. The app takes
+ * such an archive without a word (`isOlderMountainArchive`). To go with that when it is rebuilt.
+ */
+const OLDER_ARCHIVE = /^Source layer "(glacier_area|piste_grade)" does not exist on source/
+
 export function realErrors(messages: string[] | undefined): string[] {
-  return (messages ?? []).filter((m) => !m.includes(RUNNER_DECODE_ERROR))
+  return (messages ?? []).filter((m) => !m.includes(RUNNER_DECODE_ERROR) && !OLDER_ARCHIVE.test(m))
 }
 
 /**

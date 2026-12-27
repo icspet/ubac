@@ -8,7 +8,7 @@ import { MOUNTAIN_MIN_ZOOM } from './zoom-bands'
  * The colour of each `piste:difficulty` of the European resort scale. `expert`, `freeride` and
  * `extreme` are not on it, and their usual orange and yellow are slope colours: they stay grey.
  */
-const GRADE_COLOURS = {
+export const GRADE_COLOURS = {
   novice: pista.verd,
   easy: pista.blau,
   intermediate: pista.vermell,
@@ -16,15 +16,11 @@ const GRADE_COLOURS = {
 } as const
 
 /**
- * A resort piste with a grade of the scale. A `backcountry` one is not prepared by a resort, so a
- * grade on it is not the resort's (constitution I).
+ * The layer of `ubac-muntanya` with the resort pistes of those grades. A `backcountry` one is left
+ * out there: no resort prepares it, so a grade on it is not the resort's (constitution I). Older
+ * archives have no such layer.
  */
-const GRADED: ExpressionSpecification = [
-  'all',
-  ['==', ['get', 'piste:type'], 'downhill'],
-  ['!=', ['get', 'piste:grooming'], 'backcountry'],
-  ['in', ['get', 'piste:difficulty'], ['literal', Object.keys(GRADE_COLOURS)]],
-]
+export const GRADE_SOURCE_LAYER = 'piste_grade'
 
 const COLOUR = [
   'match',
@@ -44,15 +40,15 @@ const CASING: ExpressionSpecification = [
 
 /**
  * The graded pistes, solid over their grey dots. Hidden until `setPisteGrades` shows them, so a map
- * that says nothing keeps them grey. An archive built without the grade draws none.
+ * that says nothing keeps them grey. They start farther out than the grey ones, so that the far
+ * part of a tilted map has them too.
  */
 export function pisteGradeLayers(region: MuntanyaRegion): LineLayerSpecification[] {
   const base: Omit<LineLayerSpecification, 'id'> = {
     type: 'line',
     source: MUNTANYA_SOURCES[region],
-    'source-layer': 'piste',
-    minzoom: MOUNTAIN_MIN_ZOOM.piste,
-    filter: GRADED,
+    'source-layer': GRADE_SOURCE_LAYER,
+    minzoom: MOUNTAIN_MIN_ZOOM['piste-grade'],
     layout: { 'line-cap': 'round', 'line-join': 'round', visibility: 'none' },
   }
   return [
@@ -61,7 +57,7 @@ export function pisteGradeLayers(region: MuntanyaRegion): LineLayerSpecification
       id: mountainLayerId('grade-casing', region),
       paint: {
         'line-color': CASING,
-        'line-width': ['interpolate', ['linear'], ['zoom'], 13, 3.5, 16, 6],
+        'line-width': ['interpolate', ['linear'], ['zoom'], 10, 2.4, 13, 4.2, 16, 6.4],
       },
     },
     {
@@ -69,7 +65,7 @@ export function pisteGradeLayers(region: MuntanyaRegion): LineLayerSpecification
       id: mountainLayerId('grade', region),
       paint: {
         'line-color': COLOUR,
-        'line-width': ['interpolate', ['linear'], ['zoom'], 13, 1.8, 16, 3],
+        'line-width': ['interpolate', ['linear'], ['zoom'], 10, 1.4, 13, 2.2, 16, 3.2],
       },
     },
   ]

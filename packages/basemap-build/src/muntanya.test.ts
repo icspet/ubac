@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { GRADE_COLOURS } from '../../map-engine/src/labels/piste-grades'
 import { REGIONS as SLOPE_REGIONS } from '../../slope-build/src/regions'
 import { PBF_ROUTES, PLANETILER_VERSION, planetilerArgs, schemaText, sourcesYaml } from './muntanya'
 import { REGIONS } from './regions'
@@ -67,10 +68,14 @@ describe('schemaText', () => {
   })
 
   // Without them no piste is ever coloured, and nothing else would fail (#144).
-  it('writes the grade and the grooming of a piste', () => {
-    for (const key of ['piste:difficulty', 'piste:grooming']) {
-      expect(schema).toMatch(new RegExp(`- key: ${key}\\s+tag_value: ${key}`))
-    }
+  it('writes the grade of the resort pistes, and of no backcountry route', () => {
+    const grade = schema.split(/^ {2}- id: /m).find((part) => part.startsWith('piste_grade\n'))
+    expect(grade).toMatch(/- key: piste:difficulty\s+tag_value: piste:difficulty/)
+    expect(grade).toMatch(/__all__:\s+- piste:type: downhill\s+- piste:difficulty:/)
+    const listed = grade?.match(/- piste:difficulty:\n((?: +- \w+\n)+)/)?.[1]?.match(/\w+/g)
+    expect(listed).toEqual(Object.keys(GRADE_COLOURS))
+    expect(grade).toMatch(/exclude_when:\s+piste:grooming: backcountry/)
+    expect(grade).toMatch(/^ {8}min_size: 0$/m)
   })
 })
 
