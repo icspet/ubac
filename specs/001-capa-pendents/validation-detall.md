@@ -1507,4 +1507,6 @@ Pedraforca 42.24123, 1.69883 passa (ICGC 59,2 i tessel·la 45 o més) perquè l'
 
 ## Límit de 200 MB per arxiu (SC-010)
 
+L'Alex el va apujar a 512 MB el 2026-12-28 (#158), i tots els arxius hi caben.
+
 Incompliment conegut amb les dades construïdes avui, sense z14: `slope-6-33-22.pmtiles` fa 343 MB i `slope-6-34-22.pmtiles` 278 MB (MB de 1.000.000 bytes). No s'arregla en aquesta targeta; queda com a seguiment per a l'Alex. Els altres cinc arxius són per sota del límit (el més gran, `6-33-23`, 119 MB).

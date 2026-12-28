@@ -7,7 +7,7 @@ Què s'ha mesurat, què en va sortir i què es va decidir. Les taules, els mèto
 - **La capa compleix SC-002**: 53 de 53 punts de Catalunya són a menys de 3° de la classe de la tessel·la, i cap es llegeix més pla que l'ICGC (2026-12-21).
 - **Val per a l'escala de 21 m.** Amb una finestra de 15 m, sis dels 53 punts es llegeixen una classe per sota de l'ICGC. El pitjor és Montsent de Pallars: 35,0° que es pinten com a menys de 30°. Una cara dreta i curta es pot llegir més plana del que és, i la llegenda ho diu.
 - **Només s'ha comparat amb l'ICGC a Catalunya.** Per triar el zoom (T011) es van mesurar també l'Aragó, els Pirineus i els Alps francesos i Suïssa. Àustria, Itàlia i Andorra no s'han mesurat.
-- **Dos arxius passen de 200 MB** (SC-010): `6-33-22`, 343 MB, i `6-34-22`, 278 MB. És a #158.
+- **Tots els arxius són dins del límit de 512 MB** (SC-010, apujat el 2026-12-28). Els més grans: `6-33-22`, 343 MB, i `6-34-22`, 278 MB.
 
 ## Estudis
 

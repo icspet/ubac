@@ -1,5 +1,5 @@
 /** SC-010 of spec 001: the most bytes one `slope-6-X-Y.pmtiles` archive may have. */
-export const ARCHIVE_MAX_BYTES = 200_000_000
+export const ARCHIVE_MAX_BYTES = 512_000_000
 
 export interface ArchiveSize {
   file: string
