@@ -3,7 +3,7 @@ import { mockBulletin, tapRegion } from './bulletin-mock'
 import { pickView, viewPicker } from './map-views'
 import { ANETO_VIEW, mockDem, mockMapterhorn } from './mapterhorn-mock'
 import { at, mockSlopedDem } from './sloped-dem'
-import { expect, type Locator, type Page, test } from './test'
+import { expect, type Locator, type Page, sizeTag, test } from './test'
 
 test.use({ map: 'light' })
 
@@ -600,8 +600,9 @@ test.describe('no scrollbar on a rounded corner', () => {
   for (const size of [...WIDTHS, { width: 844, height: 390 }, { width: 568, height: 320 }]) {
     const at = `${size.width}x${size.height}`
 
-    test(`search results, the credit and an open line at ${at}`, async ({ page, isMobile }) => {
-      test.skip(isMobile !== size.width < 900, 'one project per size')
+    test(`search results, the credit and an open line at ${at}`, {
+      tag: sizeTag(size.width < 900),
+    }, async ({ page, isMobile }) => {
       await page.setViewportSize(size)
       await mockSlopedDem(page)
       await mockSearch(page)
@@ -620,8 +621,10 @@ test.describe('no scrollbar on a rounded corner', () => {
       if (!isMobile) await expectBarByEdge(page, 'track-panel__body')
     })
 
-    test(`the filter panel at ${at}`, async ({ page, isMobile }) => {
-      test.skip(isMobile !== size.width < 900, 'one project per size')
+    test(`the filter panel at ${at}`, { tag: sizeTag(size.width < 900) }, async ({
+      page,
+      isMobile,
+    }) => {
       await page.setViewportSize(size)
       await open(page, '/')
       await pickView(page, 'Filter')
@@ -629,8 +632,9 @@ test.describe('no scrollbar on a rounded corner', () => {
       if (!isMobile) await expectBarByEdge(page, 'filter-body')
     })
 
-    test(`the avalanche legend and the region card at ${at}`, async ({ page, isMobile }) => {
-      test.skip(isMobile !== size.width < 900, 'one project per size')
+    test(`the avalanche legend and the region card at ${at}`, {
+      tag: sizeTag(size.width < 900),
+    }, async ({ page, isMobile }) => {
       await page.setViewportSize(size)
       await mockBulletin(page, { now: '2026-12-22T18:30:00+01:00' })
       await open(page, '/#8/42.65/0.8')

@@ -31,6 +31,25 @@ async function start(page: Page, hash = ANETO) {
 /** 0 while the colours are held; undefined once they show. */
 const opacity = (page: Page) =>
   page.evaluate(() => window.__ubacMap?.getPaintProperty('slope', 'raster-opacity'))
+/**
+ * Counts how many times the colours are held from now on. On a slow runner they can be held and
+ * shown again before the test reads the opacity.
+ */
+async function countHolds(page: Page) {
+  await page.evaluate(() => {
+    const map = window.__ubacMap
+    if (!map) throw new Error('map is not exposed')
+    document.body.dataset.holds = '0'
+    const set = map.setPaintProperty.bind(map)
+    map.setPaintProperty = (...args) => {
+      if (args[0] === 'slope' && args[1] === 'raster-opacity' && args[2] === 0) {
+        document.body.dataset.holds = String(Number(document.body.dataset.holds) + 1)
+      }
+      return set(...args)
+    }
+  })
+  return () => expect(page.locator('body')).not.toHaveAttribute('data-holds', '0')
+}
 const loading = (page: Page) => page.locator('.legend__loading')
 
 /** Warm pixels of the map as it is drawn: the slope classes, over a grey terrain. */
@@ -139,8 +158,9 @@ test.describe('colours come all at once', () => {
   test('show what there is after a limit, and the legend goes on saying it', async ({ page }) => {
     await holdSlope(page)
     await start(page)
+    const held = await countHolds(page)
     await pickView(page, 'Slope')
-    expect(await opacity(page)).toBe(0)
+    await held()
     await expect.poll(() => opacity(page), { timeout: 20_000 }).toBeUndefined()
     await expect(loading(page)).toHaveText('Loading colours')
   })
@@ -156,9 +176,9 @@ test.describe('colours come all at once', () => {
     await start(page, '')
     await pickView(page, 'Slope')
     await expect.poll(() => opacity(page), { timeout: 60_000 }).toBeUndefined()
+    const held = await countHolds(page)
     await page.locator('.segmented label', { hasText: 'Pyrenees' }).click()
-    expect(await opacity(page)).toBe(0)
-    await expect(loading(page)).toHaveText('Loading colours')
+    await held()
     await expect.poll(() => opacity(page), { timeout: 60_000 }).toBeUndefined()
 
     const canvas = page.locator('.maplibregl-canvas')

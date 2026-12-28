@@ -1,7 +1,7 @@
 import { mockBulletin, tapRegion } from './bulletin-mock'
 import { pickView } from './map-views'
 import { mockDem, mockMapterhorn } from './mapterhorn-mock'
-import { expect, type Page, test } from './test'
+import { expect, frameDrawn, type Page, sizeTag, test } from './test'
 
 test.use({ map: 'light' })
 
@@ -93,11 +93,9 @@ for (const [width, height] of [
   [375, 667],
   [320, 568],
 ] as const) {
-  test(`stands at the bottom right with the "i", over nothing, at ${width}x${height}`, async ({
-    page,
-    isMobile,
-  }) => {
-    test.skip(isMobile !== width < 900, 'one project per size')
+  test(`stands at the bottom right with the "i", over nothing, at ${width}x${height}`, {
+    tag: sizeTag(width < 900),
+  }, async ({ page }) => {
     await page.setViewportSize({ width, height })
     await mockBulletin(page)
     const box = async (selector: string) => {
@@ -134,11 +132,20 @@ for (const [width, height] of [
     await tapRegion(page, 'ES-CT-RF')
     await expect(async () => clear([...always, '.region-card'])).toPass()
     // The open credit grows up from its "i", which does not move.
-    const before = await box('.maplibregl-ctrl-attrib-button')
-    await page.locator('.maplibregl-ctrl-attrib-button').click()
-    await expect(page.locator('.maplibregl-ctrl-attrib-inner')).toBeVisible()
-    const after = await box('.maplibregl-ctrl-attrib-button')
-    expect(Math.abs(after.y - before.y)).toBeLessThan(1)
-    expect(Math.abs(after.x - before.x)).toBeLessThan(1)
+    // Measured again while the card of the region, which it stands on, is still filling in.
+    const button = page.locator('.maplibregl-ctrl-attrib-button')
+    const credit = page.locator('.maplibregl-ctrl-attrib-inner')
+    await expect(async () => {
+      if (await credit.isVisible()) await button.click()
+      await expect(credit).toBeHidden()
+      await frameDrawn(page)
+      const before = await box('.maplibregl-ctrl-attrib-button')
+      await button.click()
+      await expect(credit).toBeVisible()
+      await frameDrawn(page)
+      const after = await box('.maplibregl-ctrl-attrib-button')
+      expect(Math.abs(after.y - before.y)).toBeLessThan(1)
+      expect(Math.abs(after.x - before.x)).toBeLessThan(1)
+    }).toPass()
   })
 }

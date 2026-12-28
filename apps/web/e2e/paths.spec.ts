@@ -6,7 +6,7 @@ import { writePmtiles } from '../../../packages/slope-build/src/pmtiles-writer'
 import { FORBIDDEN } from './forbidden'
 import { mockDem, mockMapterhorn, serveRanges } from './mapterhorn-mock'
 import { at, mockSlopedDem } from './sloped-dem'
-import { expect, type Page, test } from './test'
+import { expect, type Page, sizeTag, test } from './test'
 
 test.use({ map: 'light' })
 
@@ -317,8 +317,9 @@ test.describe('follow paths', () => {
     [390, 844],
     [844, 390],
   ] as const) {
-    test(`its control and notices fit at ${width}x${height}`, async ({ page, isMobile }) => {
-      test.skip(isMobile !== width < 721, 'one project for each layout')
+    test(`its control and notices fit at ${width}x${height}`, {
+      tag: sizeTag(width < 721),
+    }, async ({ page }) => {
       await page.setViewportSize({ width, height })
       await serveTiles(page, roadTiles(PATHS))
       await start(page)

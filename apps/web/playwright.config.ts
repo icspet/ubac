@@ -50,9 +50,10 @@ export default defineConfig({
   projects: [
     {
       name: 'desktop',
+      grepInvert: /@phone-size/,
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
     },
-    { name: 'mobile', use: { ...devices['Pixel 7'] } },
+    { name: 'mobile', grepInvert: /@computer-size/, use: { ...devices['Pixel 7'] } },
   ],
   webServer: {
     command: `pnpm build && pnpm exec vite preview --port ${port} --strictPort`,

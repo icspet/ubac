@@ -33,6 +33,12 @@ export const test = base.extend<{ map: MapKind }>({
   },
 })
 
+/**
+ * The tag of a test that sets its own screen size: only the project of that size runs it
+ * (`playwright.config.ts`). `test.skip` in its body would open the page first.
+ */
+export const sizeTag = (phone: boolean) => (phone ? '@phone-size' : '@computer-size')
+
 /** Once what opens has finished growing in: until then it measures less than it is. */
 export const grown = (locator: Locator) =>
   locator.evaluate((element) => Promise.all(element.getAnimations().map((a) => a.finished)))

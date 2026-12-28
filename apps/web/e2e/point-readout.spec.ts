@@ -5,7 +5,7 @@ import { mockBulletin } from './bulletin-mock'
 import { isMissingLabelArchive, realErrors } from './known-errors'
 import { pickView } from './map-views'
 import { mockSlopedDem, at as slopedAt } from './sloped-dem'
-import { expect, type Locator, type Page, test } from './test'
+import { expect, type Locator, type Page, sizeTag, test } from './test'
 
 test.use({ map: 'real' })
 
@@ -571,11 +571,9 @@ test.describe('a marked point', { tag: '@light-map' }, () => {
     { width: 320, height: 568 },
     { width: 844, height: 390 },
   ]) {
-    test(`a link with no place opens with the point and its card in sight at ${size.width}x${size.height}`, async ({
-      page,
-      isMobile,
-    }) => {
-      test.skip(isMobile !== size.width < 900, 'one project per size')
+    test(`a link with no place opens with the point and its card in sight at ${size.width}x${size.height}`, {
+      tag: sizeTag(size.width < 900),
+    }, async ({ page }) => {
       await page.setViewportSize(size)
       await open(page, `/?view=slope&${POINT}`)
       await expect(coords(page)).toHaveText(AT)
