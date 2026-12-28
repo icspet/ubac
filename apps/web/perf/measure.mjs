@@ -3,7 +3,7 @@
 //   pnpm perf --phone      serves on the local network and prints the address to open on a phone
 // Options: --skip-build, --seconds=6, --rounds=2, --window=desktop or phone-size,
 // --only="all,no labels" for the close orbit with those variants alone (no flights), and --zoom=15
-// for the zoom of that close orbit (13.2 by default).
+// for the zoom of that close orbit (13.2 by default). --view=winter measures what a view draws.
 import { networkInterfaces } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { chromium } from '@playwright/test'
@@ -13,7 +13,7 @@ const args = process.argv.slice(2)
 const option = (name, fallback) =>
   args.find((a) => a.startsWith(`--${name}=`))?.split('=')[1] ?? fallback
 const phone = args.includes('--phone')
-const query = `seconds=${option('seconds', '6')}&rounds=${option('rounds', '2')}&only=${encodeURIComponent(option('only', ''))}&zoom=${option('zoom', '13.2')}`
+const query = `seconds=${option('seconds', '6')}&rounds=${option('rounds', '2')}&only=${encodeURIComponent(option('only', ''))}&zoom=${option('zoom', '13.2')}${option('view', '') && `&view=${option('view', '')}`}`
 const root = fileURLToPath(new URL('..', import.meta.url))
 
 process.env.UBAC_PERF = '1'
@@ -55,7 +55,15 @@ if (phone) {
     }
     console.info(`\n${name} on ${result.gpu}`)
     console.info('load', result.load, 'total', result.total)
-    if (Object.keys(result.motion).length > 0) console.table(result.motion)
+    if (Object.keys(result.motion).length > 0) {
+      console.table(
+        Object.fromEntries(
+          Object.entries(result.motion).map(([name, { jumps, ...frames }]) => [name, frames]),
+        ),
+      )
+      for (const [name, { jumps }] of Object.entries(result.motion))
+        for (const jump of jumps ?? []) console.info(`${name}:`, JSON.stringify(jump))
+    }
     console.table(
       Object.fromEntries(
         Object.entries(result.orbit).map(([variant, runs]) => [

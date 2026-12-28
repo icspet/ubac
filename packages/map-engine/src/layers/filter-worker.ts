@@ -50,20 +50,30 @@ export function serveFilter(port: FilterPort): void {
     })
   }
 
+  /** The painter, made once, or undefined where the device has none: then it is said. */
+  const ready = () => {
+    try {
+      painter ??= createFilterPainter(canvas)
+    } catch (error) {
+      console.warn(error)
+      port.postMessage({ type: 'unsupported' })
+    }
+    return painter
+  }
+
   port.onmessage = async ({ data: request }) => {
+    if (request.type === 'prepare') {
+      ready()
+      return
+    }
     if (request.type === 'lose') {
       canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext()
       return
     }
     const { id } = request
     try {
-      try {
-        painter ??= createFilterPainter(canvas)
-      } catch (error) {
-        console.warn(error)
-        port.postMessage({ type: 'unsupported' })
-        return
-      }
+      const painter = ready()
+      if (!painter) return
       const around = Object.entries(request.around) as [Neighbour, TileInput][]
       const { classes } = request
       const elevations = [request.centre, ...around.map(([, tile]) => tile)]

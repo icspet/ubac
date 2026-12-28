@@ -77,6 +77,11 @@ export type FilterRequest =
       window: [number, number, number]
       scale: number
     }
+  /**
+   * Makes the shaders ready. A graphics card can take tenths of a second to compile them, and the
+   * map stands still meanwhile: better when the view is opened than with the first tile of a flight.
+   */
+  | { type: 'prepare' }
   /** For tests: the context is lost, as a busy phone can lose it. */
   | { type: 'lose' }
 
@@ -344,6 +349,7 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
       console.error('The filter worker failed:', event)
       restart()
     }
+    worker.postMessage({ type: 'prepare' }, [])
   }
 
   const paint = async (params: { url: string }, abort: AbortController) => {
@@ -492,6 +498,8 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
   }
 
   const add = () => {
+    // The worker can say so before the style is there: then nothing is read for it either.
+    if (unavailable) return
     map.addSource(FILTER_LAYER, {
       type: 'raster',
       tiles: [url()],
