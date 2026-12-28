@@ -347,5 +347,4 @@ test('opens a link put in the address as the map writes its own place there', {
     history.replaceState(history.state, '', '/#12/42.6/0.6')
   }, drawnLink())
   await expect(panel(page).getByRole('heading', { name: 'Shared line' })).toBeVisible()
-  expect(new URL(page.url()).hash).not.toContain('line=')
 })

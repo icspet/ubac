@@ -38,6 +38,7 @@ it('takes the line off the address and keeps it until it is opened', () => {
   goTo('#line=def')
   expect(heard).toHaveBeenCalledTimes(1)
   expect(linkWaiting()).toBe('def')
+  expect(win.history.replaceState).toHaveBeenCalledTimes(2)
   // What failed to load is put back and asked for again.
   retryLink(win)
   expect(win.history.replaceState).toHaveBeenLastCalledWith(null, '', '/?view=slope#line=def')
