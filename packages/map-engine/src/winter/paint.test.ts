@@ -276,6 +276,27 @@ describe('very steep ground', () => {
   })
 })
 
+describe('ribs on a steep face', () => {
+  const at = { z: 15, x: tile.x * 4, y: tile.y * 4 }
+  const step = (metersPerPixel(tileCentreLatitude(at.z, at.y), at.z) * 512) / SIZE
+  /** A face of 55 degrees to the east, with ribs that run down it. */
+  const PERIOD = 32
+  const face: Surface = (x, y) =>
+    2500 -
+    Math.tan((55 * Math.PI) / 180) * step * x +
+    4 * step * Math.cos((2 * Math.PI * y) / PERIOD)
+  const rows = (offset: number) => {
+    const painted = pixels(paintWinter(at, gridOf(face), sidesOf(face)))
+    const chosen = painted.filter((_, i) => Math.floor(i / SIZE) % PERIOD === offset)
+    return chosen.reduce((sum, p) => sum + light(p), 0) / chosen.length
+  }
+
+  it('are darker than the grooves between them, whose slope is the same', () => {
+    // The grain and the cover alone make them a fifth darker.
+    expect(rows(0) / rows(PERIOD / 2)).toBeLessThan(0.7)
+  })
+})
+
 describe('steep ground in forest', () => {
   /**
    * The light of rock alone on such a plane at its brightest (`ROCK_GLOW` over the light it

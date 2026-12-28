@@ -51,6 +51,11 @@ const STEEP_COVER = FAR_COVER[0]
 /** How much the slope (up to `FAR_SLOPE[1]`), the grain and the ribs add to it. */
 const STEEP_TILT = 0.25
 const STEEP_ROUGH = 0.2
+/**
+ * How much darker rock is on the ribs, so that a face shows its shape and is not one flat grey. The
+ * grain counts little here, or it reads as spots close up. Never lighter: that would read as snow.
+ */
+const ROCK_CARVE = 0.35
 
 /** Degrees that the grain and the roughness of the ground move the edge of the rock by. */
 const ROCK_GRAIN = 3.5
@@ -250,6 +255,8 @@ export function paintWinter(
       // The least that very steep ground shows, and how far a pixel is that steep, 0 to 1.
       let least = 0
       let there = 0
+      // How far the rock of a pixel is a rib, 0 to 1.
+      let carved = 0
       const steepest = slopes ? Math.max(degrees, slopes[i] as number) : degrees
       if (steepest > ROCK_FROM - 2 * ROCK_GRAIN - ROCK_ROUGH) {
         const noise = speckle(x, south)
@@ -262,6 +269,7 @@ export function paintWinter(
         there = steepest >= STEEP_FROM ? 1 : clamp(into / STEEP_FADE, 0, 1)
         const tilt = clamp((steepest - STEEP_FROM) / (FAR_SLOPE[1] - STEEP_FROM), 0, 1)
         const texture = clamp(noise * 0.5 + rough, -1, 1)
+        carved = clamp(rough + noise * 0.1, 0, 1)
         const more = STEEP_TILT * tilt + STEEP_ROUGH * Math.max(0, texture)
         least = there * (STEEP_COVER + more)
       }
@@ -274,6 +282,7 @@ export function paintWinter(
         const ribs = clamp(over(at, 1) / (cell * FAR_ROUGH_HEIGHT), -1, 1)
         const cover = clamp(lowest + (most - lowest) * tilt + FAR_ROUGH * ribs, lowest, most)
         bare = Math.max(bare, cover)
+        carved = Math.max(carved, ribs)
         glow = FAR_GLOW + (ROCK_GLOW - FAR_GLOW) * shown
       }
       bare = Math.max(bare, least)
@@ -292,7 +301,7 @@ export function paintWinter(
       for (let c = 0; c < 3; c++) {
         const from = shade[c as 0]
         const white = from + (snow[c as 0] - from) * towards
-        const stone = rock[c as 0] * (glow + lit)
+        const stone = rock[c as 0] * (glow + lit) * (1 - ROCK_CARVE * carved)
         const colour = white + (stone - white) * bare
         out[4 * i + c] = colour + (wood[c as 0] * (0.55 + 0.9 * lit) - colour) * trees
       }
