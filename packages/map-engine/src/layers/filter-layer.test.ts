@@ -566,6 +566,20 @@ describe('createFilterLayer', () => {
     expect(t.views.at(-1)?.estimate).toBe(true)
   })
 
+  it('keeps saying estimate from far out while a changed filter is painted', async () => {
+    const t = setup()
+    t.cover([FAR])
+    await t.ask(FAR)
+    await tick()
+    const before = t.views.length
+    t.layer.setFilter({ sectors: ['N'] })
+    void t.ask(FAR)
+    await tick()
+    const since = t.views.slice(before)
+    expect(since.length).toBeGreaterThan(0)
+    expect(since.map(({ estimate }) => estimate)).toEqual(since.map(() => true))
+  })
+
   it('says nothing of an estimate where no far tile was painted', async () => {
     const t = setup()
     vi.mocked(t.data.getClasses).mockResolvedValue({ coverage: 'no-data' })

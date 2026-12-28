@@ -228,6 +228,10 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
       // With no data the tile is drawn, and empty.
       if (levels === 0 && entry?.state === 'noData') return false
     }
+    // Not read yet: whatever comes will be an estimate. Said already, so that the line does not go and
+    // come back with every change of the filter.
+    const { state } = entries.get(nameOf(tile)) ?? { state: 'loading' }
+    if (isFar(tile) && state === 'loading') return true
     return [...entries].some(([name, entry]) => {
       const [z, x, y] = name.split('/').map(Number) as [number, number, number]
       const under = { z, x, y }
