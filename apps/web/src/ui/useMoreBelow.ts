@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 
 /**
  * Whether a scrolling element has something under what it shows. Give `ref` to the element: what
- * grows is its children, those that come later too. `scrolls` is true while it holds more than it shows, wherever it is.
+ * grows is its children, those that come later too. `scrolls` is true while it holds more than it
+ * shows, wherever it is.
  */
 export function useMoreBelow() {
   const [element, ref] = useState<HTMLElement | null>(null)

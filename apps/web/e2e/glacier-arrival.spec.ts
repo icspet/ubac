@@ -1,3 +1,4 @@
+import { prepareLink } from '../../../packages/map-engine/src/track/link'
 import { DAY, mockBulletin } from './bulletin-mock'
 import { pickView } from './map-views'
 import { ON_ICE } from './mapterhorn-mock'
@@ -64,6 +65,7 @@ function unmoved(before: Awaited<ReturnType<typeof boxes>>, after: typeof before
     for (const side of ['x', 'y', 'width', 'height'] as const)
       expect(
         Math.abs((box?.[side] ?? Number.NaN) - (before[i]?.[side] ?? Number.NaN)),
+        `${side} of control ${i}`,
       ).toBeLessThan(1.01)
 }
 
@@ -235,7 +237,24 @@ const PHONES: Size[] = [
 ]
 const LINE_VIEWS = ['Slope', 'Relief', 'Elevation', 'Sun', 'Avalanche', 'Aerial'] as const
 
-type Line = 'opened' | 'opened with its charts' | 'being drawn' | 'drawn'
+type Line =
+  'opened' | 'opened with its charts' | 'being drawn' | 'drawn' | 'shared' | 'with its link box'
+
+/** The link of the same invented line, as someone else would send it. */
+const sharedLink = () =>
+  prepareLink(
+    {
+      lines: [
+        [
+          [0.645, 42.6385],
+          [0.655, 42.645],
+        ],
+      ],
+      drawn: false,
+      paths: false,
+    },
+    '/',
+  )().url ?? ''
 
 async function openLine(page: Page, line: Line) {
   if (line === 'being drawn' || line === 'drawn') {
@@ -246,6 +265,11 @@ async function openLine(page: Page, line: Line) {
     await centre.press('Enter')
     await expect(page.locator('.draw-point')).toHaveCount(2)
     if (line === 'drawn') await page.getByRole('button', { name: 'Done' }).click()
+  } else if (line === 'shared') {
+    await page.evaluate((link) => {
+      window.location.hash = new URL(link, window.location.href).hash
+    }, sharedLink())
+    await expect(page.getByRole('heading', { name: 'Shared line' })).toBeVisible()
   } else {
     await page.locator('input[type=file]').setInputFiles({
       name: 'line.gpx',
@@ -254,6 +278,7 @@ async function openLine(page: Page, line: Line) {
     })
     if (line === 'opened with its charts')
       await page.getByRole('button', { name: 'Charts and trim' }).click()
+    if (line === 'with its link box') await page.getByRole('button', { name: 'Copy link' }).click()
   }
   await expect(page.locator('.track-panel')).toBeVisible()
 }
@@ -295,6 +320,45 @@ for (const { width, height } of PHONES) {
     })
   }
 }
+
+// A shared line and the box of a link make the panel taller: it reaches the legend of taller
+// narrow phones too, and Relief's from the shortest one.
+const TALLER: [Line, Size, readonly (typeof LINE_VIEWS)[number][]][] = [
+  ['shared', { width: 360, height: 740 }, LINE_VIEWS],
+  ['with its link box', { width: 360, height: 740 }, LINE_VIEWS],
+  ['shared', { width: 360, height: 601 }, ['Relief']],
+]
+for (const [line, { width, height }, views] of TALLER) {
+  test(`the warning is read once with a line ${line} at ${width}x${height}`, {
+    tag: '@light-map',
+  }, async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'a phone held upright')
+    await page.setViewportSize({ width, height })
+    await mockBulletin(page, { files: { ...TOMORROW } })
+    await page.goto(ON_ICE_VIEW)
+    await page.locator('[data-map-ready]').waitFor()
+    await openLine(page, line)
+    for (const view of views) await readsOnce(page, view)
+  })
+}
+
+// Where the warning is cut, only these words say that it goes on.
+test('the panel says that the warning goes on, until its end is reached', {
+  tag: '@light-map',
+}, async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'a phone held upright')
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.goto(ON_ICE_VIEW)
+  await page.locator('[data-map-ready]').waitFor()
+  await openLine(page, 'opened')
+  await pickView(page, 'Slope')
+  await moveToIce(page)
+  await expect(page.locator('.glacier-note p:visible')).toHaveCount(1)
+  const said = page.locator('.track-panel').getByText('More below')
+  await expect(said).toBeInViewport({ ratio: 1 })
+  await page.locator('.track-panel__body').evaluate((el) => el.scrollTo(0, el.scrollHeight))
+  await expect(said).toHaveCount(0)
+})
 
 for (const line of ['opened with its charts', 'being drawn'] as const) {
   for (const { width, height } of PHONES.slice(0, 2)) {
@@ -349,7 +413,15 @@ for (const { width, height } of PHONES.slice(0, 3)) {
     ]
     await expect(legend(page).locator('.legend__loading')).toHaveText('', { timeout: 60_000 })
     await expect(page.locator('.glacier-note')).toHaveCount(0)
-    const before = await boxes(page, controls)
+    // Read until every control has a box: that of the credit's button now and then comes back empty
+    // while the map is still on its way, with the button in place.
+    let before: Awaited<ReturnType<typeof boxes>> = []
+    await expect
+      .poll(async () => {
+        before = await boxes(page, controls)
+        return before.every(Boolean)
+      })
+      .toBe(true)
     release()
     await expect(page.locator('.glacier-note p:visible')).toHaveCount(1, { timeout: 60_000 })
     unmoved(before, await boxes(page, controls))

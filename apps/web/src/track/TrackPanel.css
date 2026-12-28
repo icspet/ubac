@@ -97,7 +97,7 @@
 }
 
 /* Which legends are under the panel. Not Avalanche's, which stands under it, nor Elevation's while
-   drawing, which starts below it. */
+   drawing: it starts below the panel, but for a few pixels of height on the narrowest phones. */
 @media (--line-over-legend) {
   .app:has(.track-panel):has(.legend--slope, .legend--sun, .legend--aerial),
   .app:has(.track-panel:not(.track-panel--drawing)):has(.legend--elevation) {
@@ -109,6 +109,21 @@
 /* Relief's is short, and only the shortest phones have it under the panel. */
 @media (--line-over-legend) and (--shortest) {
   .app:has(.track-panel):has(.legend--relief) {
+    --line-says-glacier: block;
+    --legend-says-glacier: none;
+  }
+}
+
+/* A shared line and the box of a link make the panel taller on a narrow phone (Share.css): it
+   reaches the legend of taller ones too, and Relief's from the shortest. */
+@media (--docked-upright) and (--smallest) {
+  .app:has(.track-panel--shared .steep-key, .share):has(
+    .legend--slope,
+    .legend--sun,
+    .legend--aerial,
+    .legend--elevation,
+    .legend--relief
+  ) {
     --line-says-glacier: block;
     --legend-says-glacier: none;
   }
