@@ -1247,7 +1247,7 @@ test('says the line warning in the open panel, which covers the line', async ({ 
 })
 
 test('says the filter could not be loaded when its worker does not arrive', async ({ page }) => {
-  await page.route(/filter-worker/, (route) => route.abort())
+  await page.route(/map-worker-entry/, (route) => route.abort())
   await open(page)
   await enter(page)
   await expect(panel(page)).toContainText('The filter could not be loaded')
