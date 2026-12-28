@@ -1,3 +1,4 @@
+import { mockBulletin } from './bulletin-mock'
 import { classTileOffset } from './class-offset'
 import { drawnLink } from './drawn-link'
 import { FORBIDDEN } from './forbidden'
@@ -5,8 +6,10 @@ import { mockGlacier, ON_ICE } from './glacier-mock'
 import { realErrors } from './known-errors'
 import { pickView, stretchRevealLimit, viewPicker } from './map-views'
 import { mockMapterhorn } from './mapterhorn-mock'
+import { BANDS, FILE, link, RATINGS, ratings, SOUTH, SPLIT } from './point-bulletin'
+import { mockSlopedDem } from './sloped-dem'
 import { expect, frameDrawn, type Locator, type Page, test } from './test'
-import { CENTRE, mockWinterDem, ridges } from './winter-mock'
+import { CENTRE, mockWinterDem, type Row, ridges } from './winter-mock'
 
 // The drawn winter map (spec 019), over an invented relief.
 test.use({ map: 'real' })
@@ -49,27 +52,75 @@ async function rested(page: Page) {
   await frameDrawn(page)
 }
 
-/** The mean brightness, 0 to 255, of a square in the middle of the window, clear of the chrome. */
-async function brightness(page: Page): Promise<number> {
+/** A square of the window, clear of the chrome: in the middle, or with its middle at `y`. */
+async function square(page: Page, y?: number): Promise<string> {
   const size = page.viewportSize() as { width: number; height: number }
   const side = 200
   const png = await page.screenshot({
     scale: 'css',
-    clip: { x: (size.width - side) / 2, y: (size.height - side) / 2, width: side, height: side },
+    clip: {
+      x: (size.width - side) / 2,
+      y: (y ?? size.height / 2) - side / 2,
+      width: side,
+      height: side,
+    },
   })
-  return page.evaluate(async (base64) => {
-    const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))
-    const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
-    const canvas = new OffscreenCanvas(image.width, image.height)
-    const context = canvas.getContext('2d') as OffscreenCanvasRenderingContext2D
-    context.drawImage(image, 0, 0)
-    const { data } = context.getImageData(0, 0, image.width, image.height)
-    let sum = 0
-    for (let i = 0; i < data.length; i += 4) {
-      sum += ((data[i] ?? 0) + (data[i + 1] ?? 0) + (data[i + 2] ?? 0)) / 3
+  return png.toString('base64')
+}
+
+/** The mean brightness, 0 to 255, of a square of the window. */
+async function brightness(page: Page, y?: number): Promise<number> {
+  return page.evaluate(
+    async (base64) => {
+      const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))
+      const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
+      const canvas = new OffscreenCanvas(image.width, image.height)
+      const context = canvas.getContext('2d') as OffscreenCanvasRenderingContext2D
+      context.drawImage(image, 0, 0)
+      const { data } = context.getImageData(0, 0, image.width, image.height)
+      let sum = 0
+      for (let i = 0; i < data.length; i += 4) {
+        sum += ((data[i] ?? 0) + (data[i + 1] ?? 0) + (data[i + 2] ?? 0)) / 3
+      }
+      return sum / (data.length / 4)
+    },
+    await square(page, y),
+  )
+}
+
+/** Hides what the basemap draws over the winter paint: names, lakes, contours. */
+const paintAlone = (page: Page) =>
+  page.evaluate(() => {
+    const map = window.__ubacMap
+    for (const { id } of map?.getStyle().layers ?? []) {
+      if (/^(basemap|peak|mountain|contour)/.test(id))
+        map?.setLayoutProperty(id, 'visibility', 'none')
     }
-    return sum / (data.length / 4)
-  }, png.toString('base64'))
+  })
+
+/**
+ * The share of the pixels of the square that show rock: greyer than any snow of their brightness.
+ * Snow goes from the shade colour (mean 150, blue over red 68) to white (mean 250, 6).
+ */
+async function rock(page: Page): Promise<number> {
+  return page.evaluate(
+    async (base64) => {
+      const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))
+      const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
+      const canvas = new OffscreenCanvas(image.width, image.height)
+      const context = canvas.getContext('2d') as OffscreenCanvasRenderingContext2D
+      context.drawImage(image, 0, 0)
+      const { data } = context.getImageData(0, 0, image.width, image.height)
+      let count = 0
+      for (let i = 0; i < data.length; i += 4) {
+        const [red = 0, green = 0, blue = 0] = [data[i], data[i + 1], data[i + 2]]
+        const mean = (red + green + blue) / 3
+        if (mean < 148 || blue - red < 68 - 0.62 * (mean - 150) - 12) count++
+      }
+      return count / (data.length / 4)
+    },
+    await square(page),
+  )
 }
 
 /** Snow is far brighter than the map with none: under this there is no white in the square. */
@@ -164,7 +215,9 @@ test.describe('what the legend says where there is no snow', () => {
   })
 
   test('far, with no white on the map', async ({ page }) => {
-    await open(page, at(8))
+    // Flat ground at that zoom is all snow, if it is painted.
+    await mockWinterDem(page, { zooms: [7, 8, 12], relief: () => 2000 })
+    await open(page, at(8.4))
     await expect(legend(page).getByRole('status')).toHaveText(FAR)
     await page.evaluate(
       () => new Promise<void>((resolve) => window.__ubacMap?.once('idle', () => resolve())),
@@ -247,9 +300,16 @@ test.describe('a tile that cannot be read', () => {
     await expect.poll(() => brightness(page)).toBeGreaterThan(NO_SNOW)
   })
 
+  // Where a z14 tile fails, MapLibre asks for the z13 one over it and shows that drawing of the same
+  // ground, enlarged. Here that one fails too, by its southern neighbour, so that what is measured
+  // is what the loader leaves where it cannot draw.
+  const PARENT: Row = { z: 13, row: 1 }
+
   test('relief at z14: no snow there, and retry draws it', async ({ page }) => {
-    const dem = await mockWinterDem(page, { zooms: [12, 13, 14], broken: [{ z: 14, row: 0 }] })
+    const dem = await mockWinterDem(page, { zooms: [13, 14], broken: [{ z: 14, row: 0 }, PARENT] })
     await open(page, at(14))
+    await expect(legend(page).getByRole('status')).toHaveText(FAILED)
+    expect(await brightness(page)).toBeLessThan(NO_SNOW)
     await failsAndRecovers(page, dem.restore)
     await expect.poll(() => brightness(page)).toBeGreaterThan(NO_SNOW)
   })
@@ -258,9 +318,14 @@ test.describe('a tile that cannot be read', () => {
     page,
   }) => {
     // Two rows north of the middle: over the top of the screen, read only as a neighbour.
-    const dem = await mockWinterDem(page, { zooms: [12, 13, 14], broken: [{ z: 14, row: -2 }] })
+    const dem = await mockWinterDem(page, { zooms: [13, 14], broken: [{ z: 14, row: -2 }, PARENT] })
     await open(page, at(14))
+    await expect(legend(page).getByRole('status')).toHaveText(FAILED)
+    // The row of tiles under the one that failed, above the middle of the screen.
+    const BESIDE = 230
+    expect(await brightness(page, BESIDE)).toBeLessThan(NO_SNOW)
     await failsAndRecovers(page, dem.restore)
+    await expect.poll(() => brightness(page, BESIDE)).toBeGreaterThan(NO_SNOW)
   })
 })
 
@@ -279,19 +344,34 @@ test('a face of 45 to 55 degrees shows rock and not snow at z12, z13 and z15', a
       // A new page each time: the app keeps the relief that it has read.
       await page.goto('about:blank')
       await open(page, at(zoom))
+      await paintAlone(page)
       await rested(page)
-      shown[`${degrees} z${zoom}`] = await brightness(page)
+      shown[`${degrees} z${zoom}`] = await rock(page)
       await page.screenshot({ path: info.outputPath(`face-${degrees}-z${zoom}.png`) })
     }
   }
-  console.info('brightness', JSON.stringify(shown))
+  console.info('share of rock', JSON.stringify(shown))
+  for (const zoom of [13, 15]) expect(shown[`30 z${zoom}`], `30 z${zoom}`).toBeLessThan(0.02)
   for (const zoom of [12, 13, 15]) {
-    const snow = shown[`30 z${zoom}`] as number
-    expect(snow, `30 z${zoom}`).toBeGreaterThan(150)
     for (const degrees of [45.5, 55]) {
-      expect(shown[`${degrees} z${zoom}`], `${degrees} z${zoom}`).toBeLessThan(snow - 30)
+      expect(shown[`${degrees} z${zoom}`], `${degrees} z${zoom}`).toBeGreaterThan(0.9)
     }
   }
+})
+
+// The relief is gentle: the only rock there is comes from the 45 class of the slope archive.
+test('at z12, ground the slope classes mark as 45 degrees shows rock', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'the paint is the same on a phone')
+  await mockWinterDem(page, { zooms: [12], relief: ridges(30) })
+  await open(page, at(12))
+  await paintAlone(page)
+  await rested(page)
+  // The class tile of the Aneto holds it on about one pixel in eight.
+  expect(await rock(page)).toBeGreaterThan(0.03)
+  expect(await brightness(page)).toBeGreaterThan(NO_SNOW)
 })
 
 test.describe('the edges of the drawing', () => {
@@ -342,9 +422,18 @@ test('quick changes of view end in the last one, with no winter paint left', asy
   await expect(viewPicker(page)).toHaveAccessibleName('Map view: Slope')
   await expect.poll(painted).toEqual([false, false])
   await expect(legend(page)).toHaveCount(0)
+  // All the workers are one file: each says its job by its name.
+  const winterWorkers = async () => {
+    const names = await Promise.all(
+      page.workers().map((worker) => worker.evaluate(() => self.name).catch(() => '')),
+    )
+    return names.filter((name) => name === 'winter').length
+  }
+  await expect.poll(winterWorkers).toBe(0)
   await pickView(page, 'Winter')
   await rested(page)
   expect(await painted()).toEqual([true, true])
+  expect(await winterWorkers()).toBe(1)
   await expect(legend(page)).toHaveCount(1)
   expect(realErrors(errors)).toEqual([])
 })
@@ -364,6 +453,33 @@ test('the point card gives the same figures in Relief and in Winter', async ({
     figures.push(await read.innerText())
   }
   expect(figures[1]).toBe(figures[0])
+})
+
+test('keeps two danger levels in sight on a phone on its side', { tag: '@light-map' }, async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'a phone size')
+  await page.setViewportSize({ width: 844, height: 390 })
+  await mockBulletin(page, { files: { [FILE]: SPLIT, [RATINGS]: ratings(4) } })
+  await mockSlopedDem(page, { bands: BANDS })
+  await page.goto(`/?view=winter&${link(SOUTH).slice(2)}`)
+  await page.locator('[data-map-ready]').waitFor()
+  const levels = card(page).locator('.point-danger__level')
+  await expect(levels).toHaveText(['2 Moderate', '4 High'])
+  // The credit folds a few seconds after the map loads.
+  await expect(page.locator('.maplibregl-ctrl-attrib')).not.toHaveClass(/compact-show/)
+  for (const level of await levels.all()) await inSight(level)
+  await bothSentences(page)
+})
+
+test('says that short steep faces can read flatter', { tag: '@light-map' }, async ({ page }) => {
+  await mockWinterDem(page, { zooms: [12, 13] })
+  await open(page, at(13))
+  await legend(page).getByRole('button', { name: 'Winter details' }).click()
+  await inSight(legend(page).getByText('Short steep faces can read flatter than they are.'))
+  // The two sentences are read with no tap, as before.
+  await bothSentences(page)
 })
 
 test('has no word that says a place is safe', { tag: '@light-map' }, async ({ page }) => {

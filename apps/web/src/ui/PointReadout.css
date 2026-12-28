@@ -397,6 +397,11 @@
     --readout-dock-top: var(--ubac-under-top);
   }
 
+  /* Taller by the two sentences, as upright. */
+  .readout__card[data-pinned="true"]:has(.readout__winter) {
+    --readout-dock: 256px;
+  }
+
   .readout__card[data-pinned="true"] .readout__more {
     flex-wrap: wrap;
   }
