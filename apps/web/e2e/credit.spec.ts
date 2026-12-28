@@ -1,7 +1,7 @@
 import { mockBulletin } from './bulletin-mock'
 import { pickView } from './map-views'
 import { mockDem, mockMapterhorn } from './mapterhorn-mock'
-import { expect, type Page, test } from './test'
+import { expect, type Page, sizeTag, test } from './test'
 
 test.use({ map: 'light' })
 
@@ -254,11 +254,9 @@ test.describe('map credit', () => {
   ]
 
   for (const layout of LAYOUTS) {
-    test(`the "i" does not move when the text opens and folds, ${layout.name}`, async ({
-      page,
-      isMobile,
-    }) => {
-      test.skip(isMobile !== layout.phone, layout.phone ? 'phone' : 'computer')
+    test(`the "i" does not move when the text opens and folds, ${layout.name}`, {
+      tag: sizeTag(layout.phone),
+    }, async ({ page }) => {
       if (layout.size) {
         const [width, height] = layout.size
         await page.setViewportSize({ width, height })
