@@ -1,6 +1,6 @@
 import { pickView, VIEWS, viewList, viewPicker } from './map-views'
 import { mockMapterhorn } from './mapterhorn-mock'
-import { expect, type Locator, type Page, test } from './test'
+import { expect, type Locator, type Page, sizeTag, test } from './test'
 
 test.use({ map: 'light' })
 
@@ -117,11 +117,9 @@ const BARS = [
 const EDGE = 16
 
 for (const size of BARS) {
-  test(`the top row fits at ${size.width}x${size.height} @light-map`, async ({
-    page,
-    isMobile,
-  }) => {
-    test.skip(isMobile !== size.width < 900, 'one project per size')
+  test(`the top row fits at ${size.width}x${size.height} @light-map`, {
+    tag: sizeTag(size.width < 900),
+  }, async ({ page }) => {
     await page.setViewportSize(size)
     await open(page)
     const search = page.getByRole('button', { name: 'Search' }).or(page.getByRole('combobox'))
@@ -148,9 +146,10 @@ for (const size of BARS) {
         const [, , w = 0, h = 0] = await box(control)
         expect(Math.min(w, h)).toBeGreaterThanOrEqual(48)
         // Nothing of the button is cut off.
-        expect(await control.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(
-          0,
-        )
+        // Polled: the font of a name just chosen can arrive after the button is measured.
+        await expect
+          .poll(() => control.evaluate((el) => el.scrollWidth - el.clientWidth))
+          .toBeLessThanOrEqual(0)
       }
       await expect(viewPicker(page).getByText(name, { exact: true })).toBeVisible()
     }

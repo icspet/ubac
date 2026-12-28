@@ -5,7 +5,7 @@ import { mockBulletin } from './bulletin-mock'
 import { forecastResponse, type Hours, mockForecast } from './forecast-mock'
 import { pickView } from './map-views'
 import { mockDem, mockMapterhorn } from './mapterhorn-mock'
-import { expect, grown, type Locator, type Page, test } from './test'
+import { expect, grown, type Locator, type Page, sizeTag, test } from './test'
 
 test.use({ map: 'light' })
 
@@ -362,11 +362,9 @@ for (const size of [
   { width: 320, height: 568 },
   { width: 844, height: 390 },
 ]) {
-  test(`moves nothing when it arrives at ${size.width}x${size.height}`, async ({
-    page,
-    isMobile,
-  }) => {
-    test.skip(isMobile !== size.width < 900, 'one project per size')
+  test(`moves nothing when it arrives at ${size.width}x${size.height}`, {
+    tag: sizeTag(size.width < 900),
+  }, async ({ page }) => {
     await page.setViewportSize(size)
     const { held, release } = await holdForecast(page)
     await open(page, '/?point=42.63140,0.65630')

@@ -5,7 +5,7 @@ import { FORBIDDEN } from './forbidden'
 import { pickView } from './map-views'
 import { mockMapterhorn } from './mapterhorn-mock'
 import { FAR_AWAY, IN_SHADE, IN_SUN, mockSunDem, SUN_VIEW, sunPlace } from './sun-dem'
-import { expect, type Page, test } from './test'
+import { expect, type Page, sizeTag, test } from './test'
 import { withoutIce } from './without-ice'
 
 test.use({ map: 'light' })
@@ -211,11 +211,9 @@ test.describe('sun view', () => {
     [844, 390],
     [568, 320],
   ] as const) {
-    test(`its calendar is whole on the screen at ${width}x${height}`, async ({
-      page,
-      isMobile,
-    }) => {
-      test.skip(isMobile !== width < 900, 'one project per size')
+    test(`its calendar is whole on the screen at ${width}x${height}`, {
+      tag: sizeTag(width < 900),
+    }, async ({ page }) => {
       await page.setViewportSize({ width, height })
       await mockSunDem(page)
       await open(page)

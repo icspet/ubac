@@ -17,7 +17,7 @@ import {
   SPLIT,
 } from './point-bulletin'
 import { mockSlopedDem } from './sloped-dem'
-import { expect, type Locator, type Page, test } from './test'
+import { expect, type Locator, type Page, sizeTag, test } from './test'
 import { withoutIce } from './without-ice'
 
 test.use({ map: 'light' })
@@ -493,8 +493,9 @@ for (const { size, levels, answer, day } of [
   ].map((size) => ({ size, levels: ['2 Moderate', '4 High'], answer: SPLIT, day: 4 })),
 ]) {
   const name = `${size.width}x${size.height} with ${levels.length} level(s)`
-  test(`fits and moves nothing when it arrives at ${name}`, async ({ page, isMobile }) => {
-    test.skip(isMobile !== size.width < 900, 'one project per size')
+  test(`fits and moves nothing when it arrives at ${name}`, {
+    tag: sizeTag(size.width < 900),
+  }, async ({ page }) => {
     await page.setViewportSize(size)
     const held: Route[] = []
     await mockBulletin(page, { files: { [FILE]: answer, [RATINGS]: ratings(day) } })
