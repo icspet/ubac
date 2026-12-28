@@ -51,7 +51,7 @@ i les zones planes (#174).
 ## Reserva: arxius
 
 Descartats per la mesura als mòbils. Si més endavant la GPU falla en aparells que calgui cobrir, el pendent i l'orientació de cada píxel de z13 es guarden en arxius
-(uns 3,5 GB a l'estimació de #156, partits per no passar de 200 MB) i un worker els pintaria. L'altitud
+(uns 3,5 GB a l'estimació de #156, partits per no passar del límit d'aleshores, 200 MB; des del 2026-12-28 són 512) i un worker els pintaria. L'altitud
 continua sortint del relleu. L'arxiu desa trams i no graus, i caldria resoldre com coincideix amb els
 graus interpolats de #170.
 

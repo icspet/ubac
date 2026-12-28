@@ -10,3 +10,4 @@ One file per decision: `NNNN-short-title.md`, using the template in
 - [0005: Neu de Copernicus en arxius PMTiles diaris (aparcat)](0005-neu-copernicus-en-pmtiles-diaris.md)
 - [0006: Previsió de neu al punt amb Open-Meteo](0006-previsio-al-punt-amb-open-meteo.md)
 - [0007: El mapa d'hivern es dibuixa al navegador](0007-mapa-hivern-al-navegador.md)
+- [0008: Les estacions de neu les llegeix el navegador](0008-estacions-de-neu-llegides-pel-navegador.md)
