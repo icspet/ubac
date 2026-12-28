@@ -1,0 +1,62 @@
+/* Stations view: the key of the legend and the figures of a station's card. */
+.stations-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+  font: var(--ubac-type-note);
+}
+
+.stations-key li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+/* As on the map: a dot, or a ring for an old reading. */
+.stations-key__dot {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--ubac-neu);
+  border-radius: var(--ubac-radius-full);
+  background: var(--ubac-neu);
+}
+
+.stations-key__dot--old {
+  background: transparent;
+}
+
+.station-card__figures {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin: 8px 0 0;
+}
+
+.station-card__depth {
+  font: 500 24px / 1.2 var(--ubac-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.station-card .view-notes {
+  display: block;
+  margin-top: 8px;
+}
+
+/* One panel at a time on a small screen: the card says the legend's two sentences. */
+@media (--small) {
+  .legend--stations[data-card="true"] {
+    display: none;
+  }
+}
+
+/* Beside the card of a station, which the panel of a line has pushed to the legend's side. */
+@media (--wide) and (--under-1060) and (--tall) {
+  .app:has(.track-panel) .legend--stations[data-card="true"] {
+    display: none;
+  }
+}

@@ -22,7 +22,12 @@ describe('loading a source', () => {
   })
 
   it.each([
-    ['the file of the year before is missing on 1 January', '2027-01-01T12:00:00Z', 'nivo_2026', 404],
+    [
+      'the file of the year before is missing on 1 January',
+      '2027-01-01T12:00:00Z',
+      'nivo_2026',
+      404,
+    ],
     ['the year file is missing on 3 January', '2027-01-03T12:00:00Z', 'nivo_2027', 404],
     ['the new year file fails otherwise', '2027-01-01T12:00:00Z', 'nivo_2027', 503],
   ])('fails when %s', async (_, now, file, code) => {

@@ -14,6 +14,9 @@ export const mapViews = [
   { id: 'avalanche', label: 'Avalanche', layers: [] },
   // Drawn from the relief when it is picked (spec 019).
   { id: 'winter', label: 'Winter', layers: [] },
+  // What the snow stations measured, asked only while it is picked (spec 020). Apart from Winter,
+  // which is drawn and says nothing of today.
+  { id: 'stations', label: 'Stations', layers: [] },
   // Its layers are added when it is picked too: the photo services are asked in no other view.
   { id: 'aerial', label: 'Aerial', layers: [] },
   // Added when it is picked, as the elevation it computes with is read for it.
@@ -27,6 +30,15 @@ export const mapViews = [
 }[]
 
 export type MapViewId = (typeof mapViews)[number]['id']
+
+/**
+ * Whether a point of the map can be read. Not where a slope figure beside what the view shows would
+ * read as a rating (spec 007, FR-001; spec 020, FR-007).
+ */
+export const readsPoints = (id: MapViewId): boolean => id !== 'avalanche' && id !== 'stations'
+
+/** Whether the view paints nothing on the ground, which then looks as in Relief. */
+export const leavesGroundBare = (id: MapViewId): boolean => id === 'relief' || id === 'stations'
 
 export function setMapView(
   map: {

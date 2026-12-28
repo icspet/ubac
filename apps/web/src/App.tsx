@@ -1,8 +1,10 @@
 import {
   type LinkedPoint,
+  leavesGroundBare,
   type MapViewId,
   pisteGradesShown,
   readLinkedPoint,
+  readsPoints,
 } from '@ubac/map-engine'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { type ComponentType, useCallback, useEffect, useRef, useState } from 'react'
@@ -17,6 +19,7 @@ import { Compass } from './ui/Compass'
 import { DRAW_ID, DrawButton } from './ui/DrawButton'
 import { ElevationLegend } from './ui/ElevationLegend'
 import { filterHook } from './ui/filterHook'
+import { LazyPart } from './ui/lazyPart'
 import { MapScale } from './ui/MapScale'
 import { MapTools } from './ui/MapTools'
 import { MapViewPicker } from './ui/MapViewPicker'
@@ -49,6 +52,13 @@ type Legend = ComponentType<{
   pisteGrades: boolean
 }>
 
+// Loaded when the view is first picked.
+const loadStationsView = () => import('./ui/StationsView')
+
+function StationsLegend({ map, drawing }: { map: MapLibreMap | null; drawing?: boolean }) {
+  return <LazyPart load={loadStationsView} props={{ map, drawing }} />
+}
+
 /** What each map view shows in the legend's place. The filter's panel says its own. */
 const legends: Record<MapViewId, Legend | null> = {
   relief: ReliefLegend,
@@ -56,6 +66,7 @@ const legends: Record<MapViewId, Legend | null> = {
   elevation: ElevationLegend,
   avalanche: AvalancheView,
   winter: WinterView,
+  stations: StationsLegend,
   aerial: AerialView,
   sun: SunView,
   filter: null,
@@ -117,12 +128,11 @@ export function App() {
     setMapView(next)
     if (next === 'filter') filter.show()
   }
-  // A slope figure next to a danger level would read as one forecast (spec 007, FR-001).
   // While a line is drawn a tap adds a point, not a reading.
-  const readout = shownView !== 'avalanche' && !drawing
+  const readout = readsPoints(shownView) && !drawing
   // The marked point: the one the link came with, then the one pinned on the map (spec 010).
   const [pinned, setPinned] = useState<LinkedPoint | null>(() =>
-    mapView === 'avalanche' ? null : readLinkedPoint(window.location.search),
+    readsPoints(mapView) ? readLinkedPoint(window.location.search) : null,
   )
   const point = readout ? pinned : null
   // A card docked at the bottom takes the place of the open filter.
@@ -140,8 +150,8 @@ export function App() {
   // The picked view, not the one put aside.
   useAddress(map, mapView, filter.filter, linkedPoint)
   const filtering = shownView === 'filter'
-  // Every view but these two paints the ground with colours.
-  const contoursFailed = useContourLayer(map, contours, shownView !== 'relief' && !filtering)
+  // Over colours on the ground the contour lines are drawn another way.
+  const contoursFailed = useContourLayer(map, contours, !leavesGroundBare(shownView) && !filtering)
   const painted = useFilterLayer(map, filtering ? filter.filter : null)
 
   const Legend = legends[shownView]

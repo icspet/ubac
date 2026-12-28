@@ -13,7 +13,7 @@ import {
   trimLines,
 } from '@ubac/map-engine/track'
 import type { Map as MapLibreMap } from 'maplibre-gl'
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { type ComponentType, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { ROOMY } from '../media'
 import {
   BULLETINS_NOTE,
@@ -35,6 +35,7 @@ import { Info } from '../ui/Info'
 import { LazyPart } from '../ui/lazyPart'
 import { MoreBelow } from '../ui/MoreBelow'
 import { publishHeight } from '../ui/publishHeight'
+import { StationNotes } from '../ui/StationNotes'
 import { useMoreBelow } from '../ui/useMoreBelow'
 import { WinterNotes } from '../ui/WinterNotes'
 import type { VideoLine } from '../video/record'
@@ -78,6 +79,12 @@ interface Props {
   }
 }
 
+/** The views whose sentences the panel says where it covers their legend. */
+const VIEW_NOTES: Partial<Record<MapViewId, ComponentType>> = {
+  winter: WinterNotes,
+  stations: StationNotes,
+}
+
 const UNTRIMMED: Trim = { start: 0, end: 0 }
 const NO_COLUMNS: readonly ProfileColumn[] = []
 const TERRAIN_PARTLY = 'Some terrain data could not be loaded: the GPX has no elevation there.'
@@ -86,6 +93,7 @@ const TERRAIN_UNREAD = 'The terrain data could not be read: the GPX has no eleva
 export function TrackPanel(props: Props) {
   const { map, view, track, onRemove, onFail, drawn, filtered, plain } = props
   const body = useMoreBelow()
+  const Notes = VIEW_NOTES[view]
   const isDrawn = drawn !== undefined
   const { shared } = track
   // Drawn by hand, here or where the link was made.
@@ -434,9 +442,9 @@ export function TrackPanel(props: Props) {
       </div>
       {body.more && <MoreBelow />}
       {/* Out of what scrolls, as the note below. In sight where the legend that says it is covered. */}
-      {view === 'winter' && (
-        <div className="track-panel__winter">
-          <WinterNotes />
+      {Notes && (
+        <div className="track-panel__view-notes">
+          <Notes />
         </div>
       )}
       {measured && keyed && <SteepKey stale={!marked} coarse={profile.coarse} info={info} />}

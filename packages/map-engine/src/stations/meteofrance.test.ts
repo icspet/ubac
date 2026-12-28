@@ -35,7 +35,8 @@ describe('the Météo-France file', () => {
   })
 
   it('finds the columns by name', () => {
-    const swapped = 'ht_neige;name;geo_id_wmo;lat;lon;Altitude;validity_time\n0.0;X;1;42;1;;2026-12-28T06:00:00Z\n'
+    const swapped =
+      'ht_neige;name;geo_id_wmo;lat;lon;Altitude;validity_time\n0.0;X;1;42;1;;2026-12-28T06:00:00Z\n'
     expect(readNivo([swapped], NOW)).toEqual([
       expect.objectContaining({ name: 'X', depthCm: 0, altitude: null }),
     ])
@@ -55,7 +56,9 @@ describe('the Météo-France file', () => {
     const now = Date.parse('2027-01-01T12:00:00Z')
     const found = readNivo([january, CSV], now)
     expect(found).toHaveLength(3)
-    expect(Math.max(...found.map((s) => s.time))).toBeGreaterThan(Date.parse('2027-01-01T00:00:00Z'))
+    expect(Math.max(...found.map((s) => s.time))).toBeGreaterThan(
+      Date.parse('2027-01-01T00:00:00Z'),
+    )
   })
 })
 

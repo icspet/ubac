@@ -1,5 +1,5 @@
 .track-panel {
-  --winter-panel-height: min(
+  --notes-panel-height: min(
     288px +
     var(--steep-key, 0px),
     100dvh -
@@ -77,10 +77,10 @@
  * The warnings of a view with a line open are said once (#341): by the legend, or here where this
  * panel reaches over the legend. That of a glacier comes and goes: under the name and its buttons,
  * which it does not move, and it scrolls with the figures, so the panel keeps its size and
- * everything under this box its place. Those of the drawn snow are always there, and never scroll.
+ * everything under this box its place. Those of the drawn snow and of the stations are always there, and never scroll.
  */
 .track-panel__warnings,
-.track-panel__winter,
+.track-panel__view-notes,
 .track-panel__body + .more-below {
   display: var(--line-says-warnings, none);
 }
@@ -95,7 +95,7 @@
   margin-bottom: 8px;
 }
 
-.track-panel__winter {
+.track-panel__view-notes {
   flex: none;
   margin-top: 8px;
 }
@@ -110,7 +110,13 @@
 /* Which legends are under the panel. Not Avalanche's, which stands under it, nor Elevation's while
    drawing: it starts below the panel, but for a few pixels of height on the narrowest phones. */
 @media (--line-over-legend) {
-  .app:has(.track-panel):has(.legend--slope, .legend--sun, .legend--aerial, .legend--winter),
+  .app:has(.track-panel):has(
+    .legend--slope,
+    .legend--sun,
+    .legend--aerial,
+    .legend--winter,
+    .legend--stations
+  ),
   .app:has(.track-panel:not(.track-panel--drawing)):has(.legend--elevation) {
     --line-says-warnings: block;
     --legend-says-warnings: none;
@@ -134,6 +140,7 @@
     .legend--aerial,
     .legend--elevation,
     .legend--winter,
+    .legend--stations,
     .legend--relief
   ) {
     --line-says-warnings: block;
@@ -141,22 +148,22 @@
   }
 }
 
-/* Taller by the sentences of the drawn snow where it says them, down to the map's credit. */
+/* Taller by the sentences of the view where it says them, down to the map's credit. */
 @media (--line-over-legend) {
-  .track-panel:has(.track-panel__winter) {
-    max-height: var(--winter-panel-height);
+  .track-panel:has(.track-panel__view-notes) {
+    max-height: var(--notes-panel-height);
   }
 }
 
 @media (--docked-upright) and (--smallest) {
-  .app:has(.track-panel--shared .steep-key, .share) .track-panel:has(.track-panel__winter) {
-    max-height: var(--winter-panel-height);
+  .app:has(.track-panel--shared .steep-key, .share) .track-panel:has(.track-panel__view-notes) {
+    max-height: var(--notes-panel-height);
   }
 }
 
 /* On the smallest phones it needs the room of the zone switcher, as on one held sideways. */
 @media (--line-over-legend) and (--smallest) and (--very-short) {
-  .app:has(.track-panel__winter) .chrome--bottom {
+  .app:has(.track-panel__view-notes) .chrome--bottom {
     display: none;
   }
 }
@@ -164,15 +171,15 @@
 /* Lower still, it needs the row of the compass and the map's buttons too, as while drawing: or the
    name, "Remove line" and the crevasse warning have no row to scroll in. */
 @media (--line-over-legend) and (--barely-tall) {
-  .app:has(.track-panel__winter) {
+  .app:has(.track-panel__view-notes) {
     --line-top: var(--ubac-under-top);
   }
 
-  .app:has(.track-panel__winter) .track-panel {
+  .app:has(.track-panel__view-notes) .track-panel {
     top: var(--line-top);
   }
 
-  .app:has(.track-panel__winter) :is(.compass, .map-tools) {
+  .app:has(.track-panel__view-notes) :is(.compass, .map-tools) {
     display: none;
   }
 }

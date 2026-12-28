@@ -63,10 +63,18 @@
   border: 0;
 }
 
-/* A phone held sideways has no height for six views in one column. */
+/* A phone held sideways has no height for the views in one column, nor in two. */
 @media (--low) {
   .view-picker__views {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(3, auto);
+  }
+}
+
+/* The shortest phones: every view and the switch stay on the screen, with no gap between them. */
+@media (--very-short) {
+  .view-picker__list,
+  .view-picker__views {
+    gap: 0;
   }
 }
 

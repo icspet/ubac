@@ -60,6 +60,7 @@ Tria «Stations» i veu un punt per estació amb els centímetres al costat. En 
 - **Valors impossibles**: negatius, de més de 1.000 cm o que no són un número es descarten, com una casella buida.
 - **Una estació sense lloc o sense altitud**: sense lloc no surt; sense altitud, la targeta diu «Elevation unknown».
 - **Noms**: es treu el sufix «_NIVO», els guions baixos i l'altitud entre parèntesis. La resta queda com l'escriu la font.
+- **Glaceres i corbes de nivell**: com a «Relief», perquè la vista no pinta el terreny. La glacera es ratlla i la llegenda en porta l'avís (spec 002, FR-023).
 - **Mentre es dibuixa una línia**: un toc hi afegeix un punt i no obre cap estació.
 - **Sense connexió o resposta que no s'entén**: és una font que falla.
 

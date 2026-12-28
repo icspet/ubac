@@ -41,13 +41,16 @@ const ALL = ['Lower Wood', 'TEST COL', 'Upper Lake', 'Zero Plat']
 async function placeOf(page: Page, name: string) {
   const station = [...FRENCH, ...CATALAN].find((s) => s.name.startsWith(name))
   if (!station) throw new Error(`No station ${name}`)
-  return page.evaluate(([lng, lat]) => {
-    const map = window.__ubacMap
-    if (!map) throw new Error('No map')
-    const point = map.project([lng, lat])
-    const box = map.getCanvas().getBoundingClientRect()
-    return { x: box.x + point.x, y: box.y + point.y }
-  }, [station.lng, station.lat] as const)
+  return page.evaluate(
+    ([lng, lat]) => {
+      const map = window.__ubacMap
+      if (!map) throw new Error('No map')
+      const point = map.project([lng, lat])
+      const box = map.getCanvas().getBoundingClientRect()
+      return { x: box.x + point.x, y: box.y + point.y }
+    },
+    [station.lng, station.lat] as const,
+  )
 }
 
 async function tap(page: Page, name: string, off = 0) {
@@ -194,6 +197,19 @@ for (const [name, mock, shown, missing] of [
     await expect.poll(() => drawn(page), missing).toEqual(ALL)
   })
 }
+
+test('writes no number over the dot of another station, and keeps both dots', async ({ page }) => {
+  const [first] = FRENCH
+  if (!first) throw new Error('No station')
+  // About 30 px apart at this zoom: the number of the western one would cross the eastern dot.
+  await mockStations(page, {
+    french: [first, { ...first, name: 'East', lng: first.lng + 0.04, altitude: 1000 }],
+    catalan: [],
+  })
+  await open(page)
+  await expect.poll(() => drawn(page)).toEqual(['East', 'TEST COL'])
+  await expect.poll(() => drawn(page, 'ubac-stations-depths')).toEqual(['East'])
+})
 
 test('keeps loading, failed and no station apart', async ({ page }) => {
   let release = () => {}

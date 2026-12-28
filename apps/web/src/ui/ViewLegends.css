@@ -20,6 +20,7 @@
 
   /* Two columns, each read from high to low. */
   .legend--winter,
+  .legend--stations,
   .legend--elevation {
     right: var(--ubac-edge-right);
     width: auto;
@@ -39,7 +40,8 @@
 }
 
 @media (--low) {
-  /* Its notes do not fit under the top row: they scroll. */
+  /* Their notes do not fit under the top row: they scroll. */
+  .legend--stations,
   .legend--winter {
     right: auto;
     width: var(--ubac-half-width);
@@ -55,6 +57,7 @@
 
   /* The status beside its button, not over it: what is under them is read without scrolling. */
   .legend--aerial .legend__trouble,
+  .legend--stations .legend__trouble,
   .legend--winter .legend__trouble {
     display: flex;
     align-items: center;

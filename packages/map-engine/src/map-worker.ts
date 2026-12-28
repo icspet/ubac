@@ -1,6 +1,6 @@
 /** What a worker of the map does. Each name is served in `map-worker-entry.ts`. */
 export type MapWorkerName =
-  'contours' | 'filter' | 'paths' | 'photo' | 'relief' | 'slope' | 'sun' | 'winter'
+  'contours' | 'filter' | 'paths' | 'photo' | 'relief' | 'slope' | 'stations' | 'sun' | 'winter'
 
 /**
  * A worker for one of the map's jobs. All are the same file, so that the code they share (images,
