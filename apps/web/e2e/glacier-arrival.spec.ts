@@ -1,7 +1,7 @@
 import { DAY, mockBulletin } from './bulletin-mock'
 import { pickView } from './map-views'
 import { ON_ICE } from './mapterhorn-mock'
-import { expect, frameDrawn, type Locator, type Page, test } from './test'
+import { expect, frameDrawn, type Locator, type Page, sizeTag, test } from './test'
 import { holdIce, withoutIce } from './without-ice'
 
 test.use({ map: 'real' })
@@ -106,11 +106,9 @@ const CASES: [View, Size[]][] = [
 for (const [view, sizes] of CASES) {
   for (const { width, height, line } of sizes) {
     const size = `${width}x${height}${line ? ' with a line' : ''}`
-    test(`the warning arrives without moving a control of ${view} at ${size}`, async ({
-      page,
-      isMobile,
-    }) => {
-      test.skip(isMobile !== width < 1000, 'one project per size')
+    test(`the warning arrives without moving a control of ${view} at ${size}`, {
+      tag: sizeTag(width < 1000),
+    }, async ({ page }) => {
       // A small phone held sideways has no room for the Avalanche figures and the warning at once:
       // the whole legend scrolls there, as before. Where its controls go is a choice still to make.
       test.fixme(view === 'Avalanche' && width === 568, 'the legend is full without the warning')
