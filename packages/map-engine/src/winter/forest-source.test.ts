@@ -55,6 +55,18 @@ describe('the forest archives', () => {
     expect(await source({}).forest.read(aneto, signal)).toBeNull()
   })
 
+  it('draws the region that has the tile when the other one cannot be read', async () => {
+    const { forest } = source({
+      [PYRENEES]: ['12/2055/1510'],
+      [ALPS]: new Error('Bad response code: 503'),
+    })
+    expect(await forest.read(aneto, signal)).toEqual(new Uint8Array([PYRENEES.length]).buffer)
+    expect(await forest.has(aneto, signal)).toBe(true)
+    // Not in the Pyrenees: the unread one may hold it.
+    await expect(forest.read(blanc, signal)).rejects.toThrow('503')
+    await expect(forest.has(blanc, signal)).rejects.toThrow('503')
+  })
+
   it('fails, and does not say there is nothing, when an archive cannot be read', async () => {
     const { forest } = source({ [PYRENEES]: new Error('Bad response code: 503') })
     await expect(forest.read(aneto, signal)).rejects.toThrow('503')

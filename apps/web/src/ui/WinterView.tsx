@@ -3,6 +3,7 @@ import type { createWinterLayer } from '@ubac/map-engine/winter-layer'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { useEffect, useRef, useState } from 'react'
 import { BULLETINS_URL } from './avalancheCopy'
+import { CcByLink } from './CcByLink'
 import { STEEP_FACES_NOTE } from './filterNote'
 import { GlacierNote } from './GlacierNote'
 import { Info } from './Info'
@@ -13,8 +14,6 @@ import { useReveal } from './useReveal'
 import { useSlopeCoverage } from './useSlopeCoverage'
 import { WinterNotes } from './WinterNotes'
 import { winterStatus } from './winterStatus'
-
-const SOURCE_NOTE = 'Forest: ESA WorldCover 2021. Ground at sea level is not drawn.'
 
 const COLOURS: Colours = { source: WINTER_SOURCE, layers: [[WINTER_SOURCE, 'raster-opacity']] }
 
@@ -84,7 +83,9 @@ export function WinterView({ map }: { map: MapLibreMap | null }) {
         {/* First, so that a low screen shows them without scrolling. */}
         <WinterNotes />
         <GlacierNote map={map} view="winter" />
-        <p className="legend__note">{SOURCE_NOTE}</p>
+        <p className="legend__note">
+          Forest: ESA WorldCover 2021, <CcByLink />. Ground at sea level is not drawn.
+        </p>
         <a className="legend__link" href={BULLETINS_URL} target="_blank" rel="noopener">
           Avalanche bulletins
         </a>

@@ -73,8 +73,8 @@ export const altitud = [
 ] as const
 
 /**
- * The drawn winter map (spec 019): snow from its shade to its brightest, bare rock, forest and
- * water. Cool and neutral colours only, so that nothing drawn reads as slope or avalanche data
+ * The drawn winter map (spec 019): snow from its shade to its brightest, bare rock and
+ * forest. Cool and neutral colours only, so that nothing drawn reads as slope or avalanche data
  * (constitution II).
  */
 export const hivern = {

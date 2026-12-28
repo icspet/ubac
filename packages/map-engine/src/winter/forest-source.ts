@@ -16,6 +16,20 @@ export interface ForestOptions {
   openArchive?: (url: string) => ClassArchive
 }
 
+/**
+ * What the region that has the tile answers, or nothing where none has it. A region that cannot
+ * be read fails the tile only when no other has it: it may be the one that holds it.
+ */
+async function ofAnyRegion<T>(
+  reads: Promise<T>[],
+  has: (answer: T) => boolean,
+): Promise<T | undefined> {
+  const settled = await Promise.allSettled(reads)
+  for (const read of settled) if (read.status === 'fulfilled' && has(read.value)) return read.value
+  for (const read of settled) if (read.status === 'rejected') throw read.reason
+  return undefined
+}
+
 export function createForestSource({ baseUrl, openArchive }: ForestOptions = {}) {
   // A region's archive is read as a slope archive is: a 404 is no data and is not asked again, and
   // any other failure rejects and opens the archive afresh next time.
@@ -28,9 +42,11 @@ export function createForestSource({ baseUrl, openArchive }: ForestOptions = {})
 
   const tiles = shareTiles(async (key, signal) => {
     const [z, x, y] = key.split('/').map(Number) as [number, number, number]
-    const reads = await Promise.all(regions.map((r) => r.getClassTile({ z, x, y }, signal)))
-    const found = reads.find((read) => read.coverage === 'data')
-    return { data: found ? new Uint8Array(found.data) : null }
+    const found = await ofAnyRegion(
+      regions.map((r) => r.getClassTile({ z, x, y }, signal)),
+      (read) => read.coverage === 'data',
+    )
+    return { data: found?.coverage === 'data' ? new Uint8Array(found.data) : null }
   }, KEPT_BYTES)
 
   return {
@@ -43,8 +59,11 @@ export function createForestSource({ baseUrl, openArchive }: ForestOptions = {})
     /** Whether an archive has it, without reading it. */
     async has(tile: TileId, signal?: AbortSignal): Promise<boolean> {
       const covering = forestTile(tile)
-      const found = await Promise.all(regions.map((r) => r.hasClassTile(covering, signal)))
-      return found.includes('data')
+      const found = await ofAnyRegion(
+        regions.map((r) => r.hasClassTile(covering, signal)),
+        (coverage) => coverage === 'data',
+      )
+      return found === 'data'
     },
   }
 }

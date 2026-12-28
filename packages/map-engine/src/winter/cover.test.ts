@@ -79,6 +79,64 @@ describe('the forest of a winter tile', () => {
     }
   })
 
+  it('takes the columns by x and the rows by y', () => {
+    // Trees only in the sixteenth of the z12 tile that is 3 across and 1 down.
+    const part = image((i, j) => (i >= 384 && j >= 128 && j < 256 ? TREES : OPEN))
+    const { x, y } = forestTile(near)
+    for (let across = 0; across < 4; across++) {
+      for (let down = 0; down < 4; down++) {
+        const cover = treeCover(part, { z: 14, x: x * 4 + across, y: y * 4 + down }, 512)
+        expect(cover(256, 256), `${across}/${down}`).toBe(across === 3 && down === 1 ? 1 : 0)
+      }
+    }
+  })
+
+  it('reads the source pixel that lies under a painted one', () => {
+    const cover = treeCover(
+      image((i, j) => (i === 200 && j === 300 ? TREES : OPEN)),
+      far,
+      512,
+    )
+    // The weights of three source pixels, seen from the middle of the middle one.
+    expect(cover(200, 300)).toBeCloseTo(0.75 * 0.75, 5)
+    for (const [x, y] of [
+      [199, 300],
+      [201, 300],
+      [200, 299],
+      [200, 301],
+    ] as const) {
+      expect(cover(x, y), `${x},${y}`).toBeCloseTo(0.125 * 0.75, 5)
+    }
+  })
+
+  it('meets its neighbour with no seam, through the pixel each holds of the other', () => {
+    // A forest given by the source pixel of the world, cut into two tiles side by side.
+    const world = (i: number, j: number) => (Math.abs(i * 7 + j * 3) % 11 < 5 ? TREES : OPEN)
+    const cut = (x: number) =>
+      treeCover(
+        image((i, j) => world(x * 512 + i, j)),
+        { ...far, x },
+        512,
+      )
+    const smoothed = (i: number, j: number) => {
+      const weights = [0.125, 0.75, 0.125]
+      let trees = 0
+      for (let dy = 0; dy < 3; dy++) {
+        for (let dx = 0; dx < 3; dx++) {
+          if (world(i + dx - 1, j + dy - 1) === TREES)
+            trees += (weights[dx] as number) * (weights[dy] as number)
+        }
+      }
+      return trees
+    }
+    const [left, right] = [cut(far.x), cut(far.x + 1)]
+    const edge = (far.x + 1) * 512
+    for (let y = 0; y < 512; y += 7) {
+      expect(left(511, y)).toBeCloseTo(smoothed(edge - 1, y), 5)
+      expect(right(0, y)).toBeCloseTo(smoothed(edge, y), 5)
+    }
+  })
+
   it('refuses a picture that is not a forest tile', () => {
     expect(() =>
       treeCover({ data: new Uint8ClampedArray(4), width: 1, height: 1 }, far, 512),

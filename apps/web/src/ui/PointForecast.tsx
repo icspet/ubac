@@ -14,6 +14,7 @@ import {
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { useEffect } from 'react'
 import { BULLETINS_URL } from './avalancheCopy'
+import { CcByLink } from './CcByLink'
 import { FocusKept } from './FocusKept'
 import { Info } from './Info'
 import { placeDetail } from './placeDetail'
@@ -162,11 +163,7 @@ function Detail({ forecast: { summary, runs, askedAt } }: { forecast: Ready }) {
         <a href="https://open-meteo.com/" target="_blank" rel="noopener">
           Open-Meteo.com
         </a>
-        , from DWD ICON-EU and ECMWF IFS,{' '}
-        <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">
-          CC BY 4.0
-        </a>
-        .
+        , from DWD ICON-EU and ECMWF IFS, <CcByLink />.
       </p>
     </>
   )

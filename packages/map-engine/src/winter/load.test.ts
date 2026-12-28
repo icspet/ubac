@@ -50,6 +50,43 @@ describe('a tile of the winter map', () => {
     expect(reads.relief).toHaveBeenCalled()
   })
 
+  /** Reads of the relief that end only when they are aborted. */
+  const never = () => {
+    const signals: AbortSignal[] = []
+    const relief = vi.fn((_: unknown, abort: AbortSignal) => {
+      signals.push(abort)
+      return new Promise<null>((_, reject) =>
+        abort.addEventListener('abort', () => reject(abort.reason)),
+      )
+    })
+    return { relief, signals }
+  }
+
+  it.each([
+    ['there is none', null],
+    ['it cannot be read', new Error('503')],
+  ])('stops the relief reads of the tile when of the forest %s', async (_, answer) => {
+    const { relief, signals } = never()
+    let settle = () => {}
+    const forest = {
+      read: vi.fn(
+        () =>
+          new Promise<null>((resolve, reject) => {
+            settle = () => (answer ? reject(answer) : resolve(null))
+          }),
+      ),
+    }
+    const { reads, load } = loader({ forest, relief })
+    const tileRead = load('ubac-winter://14/8222/6049', signal)
+    await new Promise((resolve) => setTimeout(resolve))
+    expect(signals.length).toBeGreaterThan(0)
+    settle()
+    if (answer) await expect(tileRead).rejects.toThrow('503')
+    else expect((await tileRead).byteLength).toBe(0)
+    expect(signals.every((s) => s.aborted)).toBe(true)
+    expect(reads.draw).not.toHaveBeenCalled()
+  })
+
   it.each([12, 14])('is clear where there is no forest data (z%i)', async (z) => {
     const { reads, load } = loader({ forest: { read: vi.fn(async () => null) } })
     expect((await load(`ubac-winter://${z}/1/1`, signal)).byteLength).toBe(0)

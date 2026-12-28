@@ -102,7 +102,7 @@ export function createWinterLoader({ classes, forest, relief, draw }: WinterRead
     // MapLibre draws an empty answer as a clear tile: the relief shows, and nothing is white.
     const nothing = new ArrayBuffer(0)
     /** The relief of the tile and what the slope of it needs, or nothing outside the region. */
-    const ground = async () => {
+    const ground = async (signal: AbortSignal) => {
       const covered = await region(tile, signal)
       if (!covered) return undefined
       const sides: WinterJob['sides'] = {}
@@ -119,8 +119,28 @@ export function createWinterLoader({ classes, forest, relief, draw }: WinterRead
       return { covered, finer, centre, base, sides }
     }
     // The forest goes alongside, not before: a tile keeps its turn for no longer than it must.
-    const [wood, read] = await Promise.all([forest.read(tile, signal), ground()])
-    if (!wood || !read) return nothing
+    // With no forest, or one that cannot be read, the tile is not drawn and its relief reads stop,
+    // so that they are over when its turn is.
+    const enough = new AbortController()
+    const [forested, grounded] = await Promise.allSettled([
+      forest.read(tile, signal).then(
+        (wood) => {
+          if (!wood) enough.abort()
+          return wood
+        },
+        (error: unknown) => {
+          enough.abort()
+          throw error
+        },
+      ),
+      ground(AbortSignal.any([signal, enough.signal])),
+    ])
+    if (forested.status === 'rejected') throw forested.reason
+    const wood = forested.value
+    if (!wood) return nothing
+    if (grounded.status === 'rejected') throw grounded.reason
+    const read = grounded.value
+    if (!read) return nothing
     const { covered, finer, centre, base, sides } = read
     // Without the z13 relief the slope is not known, and no snow is drawn over it.
     if (!centre || (finer && !base)) return nothing

@@ -58,7 +58,7 @@ Estimació, a partir de peces semblants ja construïdes (`sun-layer` 3,46 KB, `c
 | Lectura de l'arxiu de boscos (PMTiles ja hi és) | 0,3 |
 | Total | 3,8 |
 
-Mesurat amb l'esquelet (T001, 2026-12-27): 494,3 KB abans i 495,7 amb la vista, la capa, la feina al worker i una llegenda curta, sense el pintat. La funció acabada hi cap. Amb el pintat i la feina al worker (T003): 497,5 KB. Amb la llegenda i els seus estats (T004): 497,8 KB. Amb les correccions de la revisió (mínim de roca, targeta del punt i cua del worker): 498,2 KB, i queden 1,8 KB. Amb els boscos (T009 i T010): 499,2 KB. Amb la mesura del fil principal (T006): 499,3 KB, i queden 0,7 KB. Després d'ajuntar els workers en un fitxer (#339) i amb la cua a la pàgina: 489,3 KB sense boscos i 490,3 KB amb boscos (2026-12-28).
+Mesurat amb l'esquelet (T001, 2026-12-27): 494,3 KB abans i 495,7 amb la vista, la capa, la feina al worker i una llegenda curta, sense el pintat. La funció acabada hi cap. Amb el pintat i la feina al worker (T003): 497,5 KB. Amb la llegenda i els seus estats (T004): 497,8 KB. Amb les correccions de la revisió (mínim de roca, targeta del punt i cua del worker): 498,2 KB, i queden 1,8 KB. Amb els boscos (T009 i T010): 499,2 KB. Amb la mesura del fil principal (T006): 499,3 KB, i queden 0,7 KB. Després d'ajuntar els workers en un fitxer (#339) i amb la cua a la pàgina: 489,3 KB sense boscos i 490,3 KB amb boscos. Amb les correccions de la revisió dels boscos: 490,9 KB (2026-12-28).
 
 El marge és just i la primera tasca el mesura. Un worker nou que tornés a portar la descodificació o PMTiles se'l menjaria. Si no hi cap, es para i decideix l'Alex: retallar JS en un altre lloc o passar a imatges fetes abans.
 
@@ -68,7 +68,7 @@ Funció pura a `packages/map-engine/src/winter/paint.ts`: altures amb vora, mida
 
 - **Llum**: normal del terreny contra un sol fix (135°, 38°). Neu entre un blau d'ombra i un blanc fred.
 - **Roca**: a partir d'uns 47° amb soroll a la vora, com a `winter.py`, i un mínim des dels 45° (vegeu «Roca: el mínim a 45°»).
-- **Bosc i aigua** (segon PR): de l'arxiu, amb la vora trencada pel mateix soroll.
+- **Bosc** (segon PR): de l'arxiu, amb la vora trencada pel mateix soroll. L'aigua és la del mapa base.
 - **Colors**: entrada `hivern` a `design-tokens`.
 
 ### Costures i soroll
@@ -169,11 +169,11 @@ En total 104 MB. A z12 els Pirineus surten amb un 50 % d'arbres i un 6 % d'aigua
 
 El programa de dades lliga l'arxiu al pintat així (T009 i T010):
 
-- **Bosc**: el worker llegeix la tessel·la del bosc (z9 a z12; per damunt, el tros de la z12) i la mostreja amb un 3×3 suavitzat, que treu els esglaons a z14 i z15. S'ha provat de torçar-hi les coordenades amb soroll i la vora sortia estripada. Un píxel marcat com a roca per les classes de pendent no rep arbres, i de z13 en amunt la roca del relleu es veu per damunt del bosc.
+- **Bosc**: el worker llegeix la tessel·la del bosc (z9 a z12; per damunt, el tros de la z12) i la mostreja amb un 3×3 suavitzat, que treu els esglaons a z14 i z15. S'ha provat de torçar-hi les coordenades amb soroll i la vora sortia estripada. Un píxel marcat com a roca per les classes de pendent no rep arbres, i de z13 en amunt la roca del relleu es veu per damunt del bosc. En un píxel marcat o de 45° o més amb arbres, la roca ocupa també el lloc de la neu que quedava: si no, una paret dins del bosc surt més clara que el bosc i sembla una clariana. A l'Aneto i a Chamonix (z11, z13 i z15, pla i 3D, 2026-12-28), la part de neu d'aquests píxels passa d'un 22 a un 43 % a menys de l'1 %, cap no hi perd roca i els que no tenen arbres no canvien.
 - **Llacs**: només els del mapa base. Posats costat per costat a l'Aneto, l'aigua de WorldCover semblava neu pàl·lida i se'n deixava de petits; el vel del mapa base els ensenya tots amb la forma clara. El valor d'aigua de l'arxiu no es pinta.
-- **Zona**: cal l'arxiu de pendent i el de boscos de la regió. Sense un dels dos la tessel·la no es pinta.
+- **Zona**: cal l'arxiu de pendent i el de boscos de la regió. Sense un dels dos la tessel·la no es pinta, i la llegenda diu «Not drawn here: no slope or forest data.». Si l'arxiu d'una regió falla, les altres es continuen pintant: només falla la tessel·la que cap altra no té.
 - **Prova**: `apps/web/e2e/fixtures/forest/` té unes quantes tessel·les reals (46 i 68 KB). Les dels Alps encara no serveixen a l'e2e, perquè no hi ha arxiu de pendent de prova dels Alps.
-- **JS**: 490,8 KB dels 500 (els boscos hi posen 1,0 KB).
+- **JS**: els boscos hi posen 1,0 KB.
 
 Llicència i crèdit: vegeu la spec. L'arxiu se serveix en local amb el `plugin` que ja serveix els de pendent, i a R2 quan hi hagi #66.
 

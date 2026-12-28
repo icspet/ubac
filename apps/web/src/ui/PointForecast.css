@@ -130,13 +130,3 @@
   color: var(--ubac-grafit-300);
   font: var(--ubac-type-note);
 }
-
-.forecast__small a {
-  color: var(--ubac-neu);
-  text-underline-offset: 3px;
-}
-
-.forecast__small a:focus-visible {
-  outline: var(--ubac-focus-ring);
-  outline-offset: var(--ubac-focus-offset);
-}

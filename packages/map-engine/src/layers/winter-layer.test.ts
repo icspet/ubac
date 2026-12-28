@@ -81,7 +81,7 @@ describe('the winter layer', () => {
     createWinterLayer(map)
     expect(sources.get(WINTER_SOURCE)).toMatchObject({
       attribution:
-        'Adapted from © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium',
+        'Adapted from © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>',
     })
   })
 

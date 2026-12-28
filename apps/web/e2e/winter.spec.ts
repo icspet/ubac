@@ -19,7 +19,7 @@ const NOTES = [
   'White does not mean skiable. Rock is an estimate from steepness, not a danger limit.',
 ]
 const FAR = 'Zoom in to see the winter drawing'
-const OUTSIDE = 'Not drawn outside the Pyrenees and the Alps.'
+const OUTSIDE = 'Not drawn here: no slope or forest data.'
 const FAILED = 'Part of the winter map did not load.'
 const SOURCE = 'ubac-winter'
 const [LNG, LAT] = CENTRE
@@ -185,6 +185,9 @@ const CASES = {
     await mockWinterDem(page, { zooms: [12, 13] })
     await open(page, at(13))
     const link = drawnLink()
+    // Only the hash differs from the page just open: from a blank one the link is read at the
+    // start, and not by a listener that may not be there yet.
+    await page.goto('about:blank')
     await page.goto(`/?view=winter${link.slice(link.indexOf('#'))}`)
     await page.locator('[data-map-ready]').waitFor()
     await expect(page.getByRole('region', { name: 'Open track' })).toBeVisible()
@@ -274,7 +277,13 @@ test.describe('what the legend says where there is no snow', () => {
   test('credits the forest, in the legend and on the map', async ({ page }) => {
     await open(page, at(12))
     await rested(page)
-    await expect(legend(page)).toContainText('Forest: ESA WorldCover 2021.')
+    await expect(legend(page)).toContainText('Forest: ESA WorldCover 2021, CC BY 4.0.')
+    const licence = 'https://creativecommons.org/licenses/by/4.0/'
+    for (const at of [legend(page), page.locator('.maplibregl-ctrl-attrib')]) {
+      await expect(
+        at.getByRole('link', { name: 'CC BY 4.0', includeHidden: true }),
+      ).toHaveAttribute('href', licence)
+    }
     await expect(page.locator('.maplibregl-ctrl-attrib')).toContainText(
       '© ESA WorldCover project 2021',
     )
