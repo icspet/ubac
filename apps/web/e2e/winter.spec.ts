@@ -498,5 +498,7 @@ test('visual baseline of the winter map', async ({ page }) => {
   await mockWinterDem(page, { zooms: [11, 12, 13], relief: ridges(40) })
   await open(page, `${at(13)}/0/45`)
   await rested(page)
+  // The credit folds a few seconds after the map loads: look at the lasting state.
+  await expect(page.locator('.maplibregl-ctrl-attrib-inner')).toBeHidden({ timeout: 30_000 })
   await expect(page).toHaveScreenshot('winter.png')
 })
