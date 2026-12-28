@@ -11,9 +11,11 @@ import {
 } from '@ubac/map-engine'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
+import { DOCKED_UPRIGHT, PHONE_LOW } from '../media'
 import { AvalancheScale } from './AvalancheScale'
 import { BULLETINS_URL, NOTES } from './avalancheCopy'
 import { GlacierNote } from './GlacierNote'
+import { LegendBox } from './LegendBox'
 import { LoadingColours } from './LoadingColours'
 import { legendHeight } from './publishHeight'
 import { RegionCard } from './RegionCard'
@@ -21,6 +23,7 @@ import { Segmented } from './Segmented'
 import { type Summary, useSummaries } from './useBulletin'
 import { type Tapped, useBulletinMap } from './useBulletinMap'
 import { useEscape } from './useEscape'
+import { useMedia } from './useMedia'
 import { useReveal } from './useReveal'
 
 /** Every bulletin layer with something to see: they come in together. */
@@ -104,6 +107,10 @@ export function AvalancheView({ map, drawing = false }: Props) {
   // The same ratings read again name the same colours.
   const painted = `${day} ${summary.status} ${[...levels].join()}`
   const colours = useReveal(map, COLOURS, { waiting, painted, stale: hadColours })
+  // On a phone under 800 px tall the figures and the warning do not both fit: the figures scroll
+  // with it, under it. Held sideways, the link too, or the danger sentences would leave the screen.
+  const full = useMedia(`${PHONE_LOW}, ${DOCKED_UPRIGHT}`)
+  const tiny = useMedia(PHONE_LOW)
 
   useEffect(() => {
     if (drawing) setTapped(null)
@@ -116,6 +123,49 @@ export function AvalancheView({ map, drawing = false }: Props) {
 
   useEscape(tapped !== null, close, 'window')
 
+  // One block, so that the notes can run as one paragraph.
+  const figures = (
+    <div>
+      <div className="legend__head">
+        <h2 className="legend__title">
+          Avalanche danger
+          <span className="legend__day">
+            {formatDay(day)}
+            {/* Shapes that failed are not coming: the line above says so. */}
+            <LoadingColours
+              state={shapesFailed ? 'shown' : waiting ? 'loading' : colours}
+              loading="Loading"
+              incomplete="Incomplete"
+            />
+          </span>
+        </h2>
+        {hasTomorrow && (
+          <Segmented
+            className="day-pick"
+            legend="Day"
+            name="bulletin-day"
+            options={DAYS}
+            value={isTomorrow ? 'tomorrow' : 'today'}
+            onChange={(id) => pick(id === 'tomorrow' ? tomorrow : today)}
+          />
+        )}
+      </div>
+      <AvalancheScale />
+      {NOTES.map((note) => (
+        // The space keeps the two apart where they run as one paragraph.
+        <Fragment key={note}>
+          <p className="legend__note">{note}</p>{' '}
+        </Fragment>
+      ))}
+    </div>
+  )
+
+  const link = (
+    <a className="legend__link" href={BULLETINS_URL} target="_blank" rel="noopener">
+      Official bulletins
+    </a>
+  )
+
   return (
     <>
       <section
@@ -124,9 +174,9 @@ export function AvalancheView({ map, drawing = false }: Props) {
         aria-label="Avalanche legend"
         data-card={tapped !== null}
       >
-        {/* What scrolls on a small screen, clear of the corners of the legend. */}
-        <div className="legend__scroll">
-          {/* First in the box, which hangs from its bottom: it comes and goes without moving a button. */}
+        {/* First, and what scrolls: the legend hangs from its bottom, so nothing under this box
+            moves when it has more or less to say. */}
+        <LegendBox>
           <div className="legend__notice">
             {/* Always mounted, so screen readers announce the text when it is set or cleared. */}
             <p className="legend__status" role="status">
@@ -137,41 +187,11 @@ export function AvalancheView({ map, drawing = false }: Props) {
             </p>
           </div>
           <GlacierNote map={map} view="avalanche" />
-          <div className="legend__head">
-            <h2 className="legend__title">
-              Avalanche danger
-              <span className="legend__day">
-                {formatDay(day)}
-                {/* Shapes that failed are not coming: the line above says so. */}
-                <LoadingColours
-                  state={shapesFailed ? 'shown' : waiting ? 'loading' : colours}
-                  loading="Loading"
-                  incomplete="Incomplete"
-                />
-              </span>
-            </h2>
-            {hasTomorrow && (
-              <Segmented
-                className="day-pick"
-                legend="Day"
-                name="bulletin-day"
-                options={DAYS}
-                value={isTomorrow ? 'tomorrow' : 'today'}
-                onChange={(id) => pick(id === 'tomorrow' ? tomorrow : today)}
-              />
-            )}
-          </div>
-          <AvalancheScale />
-          {NOTES.map((note) => (
-            // The space keeps the two apart where they run as one paragraph.
-            <Fragment key={note}>
-              <p className="legend__note">{note}</p>{' '}
-            </Fragment>
-          ))}
-          <a className="legend__link" href={BULLETINS_URL} target="_blank" rel="noopener">
-            Official bulletins
-          </a>
-        </div>
+          {full && figures}
+          {tiny && link}
+        </LegendBox>
+        {!full && figures}
+        {!tiny && link}
       </section>
       {tapped && (
         <RegionCard

@@ -386,10 +386,6 @@
     left: 0;
     padding-top: 24px;
     background: linear-gradient(transparent, var(--ubac-grafit-900) 70%);
-    color: var(--ubac-neu);
-    font: var(--ubac-type-label);
-    text-align: center;
-    pointer-events: none;
   }
 }
 

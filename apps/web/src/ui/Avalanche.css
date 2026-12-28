@@ -159,25 +159,14 @@
     max-height: max(200px, calc(100dvh - 645px));
   }
 
-  /* On a short screen it scrolls, inside the legend's padding. */
-  .app:has(.track-panel) .legend--avalanche:not([data-card="true"]),
-  .legend--avalanche:has(.glacier-note):not([data-card="true"]) {
-    display: flex;
-    flex-direction: column;
-  }
-
+  /* On a short screen its box scrolls, over the figures and the link. */
   .app:has(.track-panel) .legend--avalanche:not([data-card="true"]) {
     max-height: calc(100dvh - 325px - var(--track-panel-height, 0px));
+    /* For the line of the crevasse warning, with it or without. */
+    padding-top: 8px;
   }
 
-  .app:has(.track-panel) .legend__scroll,
-  .legend--avalanche:has(.glacier-note) .legend__scroll {
-    min-height: 0;
-    overflow-y: auto;
-  }
-
-  .app:has(.track-panel) .legend__status--room,
-  .legend--avalanche:has(.glacier-note) .legend__status--room {
+  .app:has(.track-panel) .legend__status--room {
     display: block;
   }
 }
@@ -200,11 +189,8 @@
 @media (--low) {
   .legend--avalanche {
     right: auto;
-    bottom: var(--ubac-edge-bottom-tight);
     /* 4 px over the other legends, which the wider right padding below takes back. */
     width: calc(50vw - 44px);
-    /* Under the top row; with a message to show on a very low screen, it scrolls. */
-    max-height: var(--ubac-low-legend-height);
     /* The right side is as wide as the corner, so the scrollbar stays off it. */
     padding: 4px 16px 0 10px;
     /* The notes run inline, so their line height is the box's. */
@@ -214,11 +200,6 @@
 
   .legend__status--room {
     display: block;
-  }
-
-  .legend--avalanche:not([data-card="true"]) {
-    display: flex;
-    flex-direction: column;
   }
 
   .legend--avalanche .day-pick .segmented__item span {

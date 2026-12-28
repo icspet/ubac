@@ -105,42 +105,71 @@
 
 /*
  * The crevasse warning makes a legend taller than some phones have room for. The legend keeps to
- * its room, and the warning, or the box it is in, scrolls: never the title, the figures or a link.
+ * its room, and the box with the warning scrolls: never the title, the figures or a link.
  * `:where` leaves the specificity of `.legend`, so a view can still ask for another room.
  */
-.legend:where(:has(.glacier-note)) {
+.legend:where(:has(.glacier-note), .legend--avalanche) {
   display: flex;
   flex-direction: column;
 }
 
-.legend:where(:has(.glacier-note)) > * {
+.legend:where(:has(.glacier-note), .legend--avalanche) > * {
   flex: none;
 }
 
-.legend:where(:has(.glacier-note)) > :where(.glacier-note, .legend__scroll) {
+.legend > .legend__box {
+  display: flex;
   flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.legend__box:has(.glacier-note):not(:last-child) {
+  margin-bottom: 8px;
+}
+
+.legend__content {
+  display: flow-root;
+}
+
+.legend__box .more-below {
+  flex: none;
+}
+
+/* The words are for the crevasse warning: with none, the box scrolls as it always did. */
+.legend__box:not(:has(.glacier-note)) .more-below {
+  display: none;
 }
 
 /* Only where a legend can be short of room: the box cuts what is drawn outside it. */
 @media (--small) {
-  .legend > :where(.glacier-note, .legend__scroll) {
+  .legend__scroll {
     min-height: 0;
     overflow-y: auto;
   }
 
-  /* Never scrolled away whole: two lines of the warning stay, whatever else the legend holds. */
-  .legend > .glacier-note {
+  /* A scroll ends on a whole pixel: the last line keeps clear of the edge that cuts. */
+  .legend__content {
+    padding-bottom: 1px;
+  }
+
+  /* Never scrolled away whole: a line of the warning stays, and the words that say it goes on. */
+  .legend > .legend__box:has(.glacier-note) {
     min-height: 2lh;
     font: var(--ubac-type-note);
   }
 
-  .legend__scroll .legend__retry:focus-visible {
+  .legend__scroll:focus-visible,
+  .legend__box .legend__scroll :focus-visible,
+  .legend__box .legend__scroll input:focus-visible + span {
+    outline: var(--ubac-focus-ring);
     outline-offset: calc(-1 * var(--ubac-focus-offset));
   }
 }
 
 /* Upright: under the compass row and the panel of a line, over the switcher, with a row left for
-   the map's scale and credit. Never less than what a legend needs beside its warning. */
+   the map's scale and credit. Never less than what a legend needs beside its warning: on a short
+   phone that is more than the room, and the panel of a line covers the top of the legend. */
 @media (--phone-upright) {
   .legend:where(:has(.glacier-note)) {
     --legend-least: 240px;
@@ -158,14 +187,14 @@
 
 /* A very short one: the warning gives way sooner, and leaves the middle of the map in sight. */
 @media (--phone-upright) and (--very-short) {
-  .legend:where(:has(> .glacier-note)) {
+  .legend:where(:has(.glacier-note):not(.legend--sun, .legend--avalanche)) {
     max-height: var(--legend-least);
   }
 }
 
-/* Held sideways: under the top row. */
+/* Held sideways: under the top row. Always, so that the warning's arrival moves no control. */
 @media (--low) {
-  .legend:has(.glacier-note) {
+  .legend {
     bottom: var(--ubac-edge-bottom-tight);
     max-height: var(--ubac-low-legend-height);
   }
@@ -173,7 +202,7 @@
 
 /* There the 2D/3D and location buttons stand left of the compass, on the second row. */
 @media (--low) and (--wide) {
-  .legend:has(.glacier-note) {
+  .legend {
     max-width: calc(50vw - 2 * var(--ubac-touch) - 4px);
   }
 }

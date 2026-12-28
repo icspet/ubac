@@ -24,6 +24,7 @@ import { CopyButton } from './CopyButton'
 import { GLACIER_FAILED, GLACIER_NOTE, OUTLINE_NOTE } from './filterNote'
 import { GlacierNote } from './GlacierNote'
 import { Icon } from './Icon'
+import { MoreBelow } from './MoreBelow'
 import { PointDanger } from './PointDanger'
 import { PointForecast } from './PointForecast'
 import { EDGE } from './placeDetail'
@@ -401,11 +402,7 @@ export function PointReadout({ map, view, pinned, onPin, lightAt }: Props) {
                 </div>
               </div>
             )}
-            {at.pinned && body.more && (
-              <span className="readout__hint" aria-hidden="true">
-                More below
-              </span>
-            )}
+            {at.pinned && body.more && <MoreBelow className="readout__hint" />}
           </section>
         </div>
       </div>

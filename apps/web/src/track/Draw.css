@@ -179,7 +179,7 @@
 
   .app:has(.track-panel--drawing) .compass,
   .app:has(.track-panel--drawing) .legend--elevation:not(:has(.glacier-note)),
-  .app:has(.track-panel--drawing) .legend--elevation > :not(.glacier-note) {
+  .app:has(.track-panel--drawing) .legend--elevation > :not(:has(.glacier-note)) {
     display: none;
   }
 

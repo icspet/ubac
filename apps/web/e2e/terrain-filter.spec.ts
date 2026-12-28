@@ -626,6 +626,8 @@ test.describe('on the map', { tag: '@real-map' }, () => {
     'From far out this is an estimate. Ground mixed with steeper ground is not marked.'
 
   test('paints from zoom 10, and says it is an estimate', async ({ page }) => {
+    // Against Relief, which colours the pistes: without it, only the filter's paint differs.
+    await withoutIce(page)
     await open(page, undefined, FAR)
     const bare = await bareShot(page)
     await enter(page)
@@ -640,6 +642,7 @@ test.describe('on the map', { tag: '@real-map' }, () => {
 
   // Card #331: MapLibre draws the tile above one that failed, and that one is an estimate.
   test('says estimate where a failed z13 tile is covered from far out', async ({ page }) => {
+    await withoutIce(page)
     await mockSlopedDem(page, { down: true, planet: true })
     const [lng, lat] = at(256)
     await open(page, undefined, `/?view=filter&slope=45-#13/${lat}/${lng}/0/0`)
@@ -1066,7 +1069,7 @@ for (const size of SHARED) {
   }) => {
     test.skip(isMobile !== size.width < 1000, 'one project per size')
     await page.setViewportSize(size)
-    const { chip } = await shareWithLine(page, size)
+    const { chip, line } = await shareWithLine(page, size)
     // The line frames the map by the size of the screen: the ice is brought into view.
     await page.evaluate((at) => window.__ubacMap?.jumpTo({ center: at, zoom: 12 }), ON_ICE)
     const warning = chip.locator('.filter-glacier')
@@ -1082,6 +1085,23 @@ for (const size of SHARED) {
         }),
       )
       .toBe(true)
+    // Cut, it shows half a line, so that it does not read as ended; whole, it shows all.
+    const shown = await warning.evaluate((el) => ({
+      cut: el.scrollHeight - el.clientHeight > 1,
+      lines: el.clientHeight / Number.parseFloat(getComputedStyle(el).lineHeight),
+    }))
+    if (shown.cut) expect(shown.lines % 1).toBeCloseTo(0.5, 1)
+    // The warning takes height: what was clear without it still is, and the rest is a scroll away.
+    await clear(page, ['.filter', '.track-panel', '.compass'], size)
+    await expect(edit(page)).toBeInViewport({ ratio: 1 })
+    await expect(chip.getByRole('link')).toBeInViewport({ ratio: 1 })
+    await line.getByText(NOTE).scrollIntoViewIfNeeded()
+    await expect(line.getByText(NOTE)).toBeInViewport({ ratio: 1 })
+    await warning.evaluate((el) => el.scrollTo(0, el.scrollHeight))
+    expect(
+      await warning.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight),
+    ).toBeLessThanOrEqual(1)
+    await warning.evaluate((el) => el.scrollTo(0, 0))
     await page.screenshot({
       path: test.info().outputPath(`line-ice-${size.width}x${size.height}.png`),
     })
