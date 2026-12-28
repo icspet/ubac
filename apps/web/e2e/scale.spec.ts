@@ -1,7 +1,7 @@
 import { mockBulletin, tapRegion } from './bulletin-mock'
 import { pickView } from './map-views'
 import { mockDem, mockMapterhorn } from './mapterhorn-mock'
-import { expect, frameDrawn, type Page, test } from './test'
+import { expect, frameDrawn, type Page, sizeTag, test } from './test'
 
 test.use({ map: 'light' })
 
@@ -93,11 +93,9 @@ for (const [width, height] of [
   [375, 667],
   [320, 568],
 ] as const) {
-  test(`stands at the bottom right with the "i", over nothing, at ${width}x${height}`, async ({
-    page,
-    isMobile,
-  }) => {
-    test.skip(isMobile !== width < 900, 'one project per size')
+  test(`stands at the bottom right with the "i", over nothing, at ${width}x${height}`, {
+    tag: sizeTag(width < 900),
+  }, async ({ page }) => {
     await page.setViewportSize({ width, height })
     await mockBulletin(page)
     const box = async (selector: string) => {

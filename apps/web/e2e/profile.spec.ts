@@ -4,7 +4,7 @@ import { mockBulletin } from './bulletin-mock'
 import { pickView } from './map-views'
 import { mockDem, mockMapterhorn } from './mapterhorn-mock'
 import { at, mockSlopedDem, VALLEY } from './sloped-dem'
-import { expect, type Page, test } from './test'
+import { expect, type Page, sizeTag, test } from './test'
 import { withoutIce } from './without-ice'
 
 test.use({ map: 'real' })
@@ -657,11 +657,9 @@ test.describe('line profile', () => {
     { width: 667, height: 375 },
     { width: 568, height: 320 },
   ]) {
-    test(`covers no control at ${width}x${height}, open or folded`, { tag: '@light-map' }, async ({
-      page,
-      isMobile,
-    }) => {
-      test.skip(isMobile !== width < 1440, 'one project for each layout')
+    test(`covers no control at ${width}x${height}, open or folded`, {
+      tag: ['@light-map', sizeTag(width < 1440)],
+    }, async ({ page }) => {
       await page.setViewportSize({ width, height })
       await mockSlopedDem(page)
       await open(page)

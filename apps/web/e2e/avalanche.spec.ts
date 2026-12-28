@@ -15,7 +15,7 @@ import {
 } from './bulletin-mock'
 import { FORBIDDEN } from './forbidden'
 import { pickView, stretchRevealLimit, viewList, viewPicker } from './map-views'
-import { expect, frameDrawn, type Page, test } from './test'
+import { expect, frameDrawn, type Page, sizeTag, test } from './test'
 import { withoutIce } from './without-ice'
 
 test.use({ map: 'real' })
@@ -750,9 +750,8 @@ test.describe('avalanche view', () => {
     { width: 390, height: 664, line: true, late: true },
   ] as { width: number; height: number; line: boolean; late?: boolean }[]) {
     test(`no control covers another at ${width}x${height}${late ? ' in the afternoon' : ''}`, {
-      tag: '@light-map',
-    }, async ({ page, isMobile }) => {
-      test.skip(isMobile !== width < 1000, 'one project per size')
+      tag: ['@light-map', sizeTag(width < 1000)],
+    }, async ({ page }) => {
       await page.setViewportSize({ width, height })
       await mockBulletin(page, late ? { now: '2026-12-22T18:30:00+01:00' } : {})
       await openAvalanche(page)
@@ -863,9 +862,8 @@ test.describe('avalanche view', () => {
   for (const { width, height, line } of SIZES) {
     const size = `${width}x${height}${line ? ' with a line' : ''}`
     test(`no button moves when the day changes in the afternoon at ${size}`, {
-      tag: '@light-map',
-    }, async ({ page, isMobile }) => {
-      test.skip(isMobile !== width < 1000, 'one project per size')
+      tag: ['@light-map', sizeTag(width < 1000)],
+    }, async ({ page }) => {
       await page.setViewportSize({ width, height })
       await mockBulletin(page, { files: { ...TOMORROW }, now: '2026-12-22T18:30:00+01:00' })
       await openAvalanche(page)
@@ -882,11 +880,9 @@ test.describe('avalanche view', () => {
       expect(await clickable(page)).toEqual(before)
     })
 
-    test(`no button moves while the colours load at ${size}`, { tag: '@light-map' }, async ({
-      page,
-      isMobile,
-    }) => {
-      test.skip(isMobile !== width < 1000, 'one project per size')
+    test(`no button moves while the colours load at ${size}`, {
+      tag: ['@light-map', sizeTag(width < 1000)],
+    }, async ({ page }) => {
       await page.setViewportSize({ width, height })
       await mockBulletin(page, { files: { ...TOMORROW } })
       await stretchRevealLimit(page)
