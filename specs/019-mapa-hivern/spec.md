@@ -55,7 +55,7 @@ Tria «Winter» i reconeix les canals, les bandes de roca i on comença el bosc.
 
 - **Per sota del zoom 9**: es veu el relleu i la llegenda diu «Zoom in to see the winter drawing».
 - **Per sobre del zoom 15**: s'amplia l'últim dibuix.
-- **Terreny de 45° o més**: ensenya roca a tots els zooms, amb una cobertura mínima visible. El pendent és el de la vista «Slope» i la targeta del punt. Dins del bosc tampoc no hi queda neu: la roca n'ocupa el lloc, o semblaria una clariana.
+- **Terreny de 45° o més**: ensenya roca a tots els zooms, amb una cobertura mínima visible. El pendent és el de la vista «Slope» i la targeta del punt. Dins del bosc tampoc no hi queda neu: la roca n'ocupa el lloc, o semblaria una clariana. Les costelles d'una paret es dibuixen més fosques, mai més clares; dins del bosc no, o semblarien arbres.
 - **Vist de lluny**: el relleu és més gruixut i hi desapareix roca. Per sota del zoom 13 la roca surt de la classe de 45° dels arxius de pendent, i ocupa més que de prop (fins a 2,7 vegades a z9). Les mides són al pla.
 - **Vora de la zona**: la neu s'acaba en una línia recta i fora hi ha el relleu fosc. Les planes que cauen dins dels requadres dels Alps i dels Pirineus també surten blanques.
 - **Pendent sense LiDAR**: per damunt del zoom 12 el relleu s'interpola i la roca surt més llisa.

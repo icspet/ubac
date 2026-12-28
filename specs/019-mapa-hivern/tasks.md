@@ -20,6 +20,6 @@ Card #172. Three PRs, in order. Each one stops and asks Alex if the JS total pas
 
 ## PR 3: detail
 
-- [ ] T011 [US1] Tune hollows and rock on the 3D map (both already painted with a radius in metres), time measured again
+- [x] T011 [US1] Tune hollows and rock on the 3D map (both already painted with a radius in metres), time measured again
 - [ ] T012 Captures at Aneto and Chamonix beside the trial's (SC-001, SC-002), looked at before the merge
 - [ ] T013 Time to a snowy screen on the iPhone 13 and the OPPO (SC-003); needs Alex's phones
