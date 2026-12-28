@@ -3,6 +3,8 @@
 export const PHONE = '(max-width: 720px)'
 export const PHONE_UPRIGHT = '(max-width: 720px) and (min-height: 501px)'
 export const PHONE_LOW = '(max-width: 720px) and (max-height: 500px)'
+/** A small phone held sideways. */
+export const PHONE_LOWEST = '(max-width: 720px) and (max-height: 340px)'
 /** Where the charts of a line have room to be open from the start. */
 export const ROOMY = '(min-width: 721px) and (min-height: 501px)'
 /** Where the top row has no room for the full logo. */

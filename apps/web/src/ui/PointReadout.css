@@ -113,6 +113,18 @@
   .readout__glacier-view {
     display: block;
   }
+
+  /* In the head, out of the part that scrolls: under the figures and the close button. */
+  .readout__row:has(.glacier-note) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    /* The figures keep their width when the note arrives. */
+    justify-items: start;
+  }
+
+  .readout__row .readout__glacier-view {
+    grid-column: 1 / -1;
+  }
 }
 
 /* No glacier in view: no room taken. */
@@ -374,10 +386,6 @@
     left: 0;
     padding-top: 24px;
     background: linear-gradient(transparent, var(--ubac-grafit-900) 70%);
-    color: var(--ubac-neu);
-    font: var(--ubac-type-label);
-    text-align: center;
-    pointer-events: none;
   }
 }
 
@@ -394,6 +402,29 @@
 
   .readout__coords {
     margin-left: auto;
+  }
+}
+
+/* Sideways and wide enough, between the figures and the close button, so that it takes no height
+   from the danger levels. */
+@media (--low) and (--wide) {
+  .readout__row:has(.glacier-note) {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: 16px;
+  }
+
+  .readout__row .readout__glacier-view {
+    grid-area: 1 / 2;
+    min-width: 0;
+    width: auto;
+    margin-top: 0;
+  }
+}
+
+/* Upright and that short, there is no room side by side: the card keeps its upright height. */
+@media (--low) and (--slim) {
+  .readout__card[data-pinned="true"] {
+    --readout-dock: 320px;
   }
 }
 

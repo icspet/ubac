@@ -5,6 +5,7 @@ import { pickView } from './map-views'
 import { mockDem, mockMapterhorn } from './mapterhorn-mock'
 import { at, mockSlopedDem, VALLEY } from './sloped-dem'
 import { expect, type Page, test } from './test'
+import { withoutIce } from './without-ice'
 
 test.use({ map: 'real' })
 
@@ -370,6 +371,8 @@ test.describe('line profile', () => {
       }
       Object.assign(window, { __REACT_DEVTOOLS_GLOBAL_HOOK__: hook })
     })
+    // What arrives on its own, as the crevasse warning does, renders once whenever it arrives.
+    await withoutIce(page)
     await mockSlopedDem(page)
     await open(page)
     const commits = () =>

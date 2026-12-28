@@ -1,9 +1,10 @@
 import AxeBuilder from '@axe-core/playwright'
 import { FORBIDDEN } from './forbidden'
 import { pickView, VIEWS, viewList } from './map-views'
-import { ANETO_VIEW, mockDem, mockMapterhorn } from './mapterhorn-mock'
+import { ANETO_VIEW, mockDem, mockMapterhorn, ON_ICE } from './mapterhorn-mock'
 import { at, mockSlopedDem, VALLEY } from './sloped-dem'
 import { expect, type Locator, type Page, test } from './test'
+import { withoutIce } from './without-ice'
 
 test.use({ map: 'light' })
 
@@ -625,6 +626,8 @@ test.describe('on the map', { tag: '@real-map' }, () => {
     'From far out this is an estimate. Ground mixed with steeper ground is not marked.'
 
   test('paints from zoom 10, and says it is an estimate', async ({ page }) => {
+    // Against Relief, which colours the pistes: without it, only the filter's paint differs.
+    await withoutIce(page)
     await open(page, undefined, FAR)
     const bare = await bareShot(page)
     await enter(page)
@@ -639,6 +642,7 @@ test.describe('on the map', { tag: '@real-map' }, () => {
 
   // Card #331: MapLibre draws the tile above one that failed, and that one is an estimate.
   test('says estimate where a failed z13 tile is covered from far out', async ({ page }) => {
+    await withoutIce(page)
     await mockSlopedDem(page, { down: true, planet: true })
     const [lng, lat] = at(256)
     await open(page, undefined, `/?view=filter&slope=45-#13/${lat}/${lng}/0/0`)
@@ -652,7 +656,9 @@ test.describe('on the map', { tag: '@real-map' }, () => {
     await expectMap(page, covered, false)
   })
 
+  // These two compare with Relief, which colours the pistes where Filter does not.
   test('asks to zoom in for Flat from far out, and paints nothing', async ({ page }) => {
+    await withoutIce(page)
     await open(page, undefined, `/?view=filter&slope=-5${FAR.slice(1)}`)
     await expect(folded(page).locator('.filter-status')).toHaveText('Zoom in to see the filter')
     const flat = await bareShot(page)
@@ -661,6 +667,7 @@ test.describe('on the map', { tag: '@real-map' }, () => {
   })
 
   test('paints nothing from far out where the classes cannot be read', async ({ page }) => {
+    await withoutIce(page)
     await open(page, undefined, FAR)
     const bare = await bareShot(page)
     await page.context().route('**/slope-data/**', (route) => route.fulfill({ status: 503 }))
@@ -1044,23 +1051,78 @@ for (const size of SHARED) {
   }) => {
     test.skip(isMobile !== size.width < 1000, 'one project per size')
     await page.setViewportSize(size)
-    await open(page, { unmatched: 4 })
-    await enter(page)
-    await close(page)
-    await page.locator('input[type="file"]').setInputFiles(lineFile(0.004))
-    const line = page.getByRole('region', { name: 'Open track' })
-    await expect(line).toBeVisible({ timeout: 60_000 })
-    await clear(page, ['.filter', '.track-panel', '.compass'], size)
-    const chip = folded(page)
-    await expect(edit(page)).toBeInViewport({ ratio: 1 })
-    await expect(chip.getByRole('link')).toBeInViewport({ ratio: 1 })
-    await expect(chip.locator('.filter-note')).toBeHidden()
-    await expect(line.getByText(NOTE)).toBeInViewport({ ratio: 1 })
+    // How small the folded filter is with nothing to warn of.
+    await withoutIce(page)
+    const { chip } = await shareWithLine(page, size)
     expect((await chip.boundingBox())?.height).toBeLessThanOrEqual(52)
     await page.screenshot({
       path: test.info().outputPath(`line-${size.width}x${size.height}.png`),
     })
   })
+}
+
+// The crevasse warning makes the folded filter taller, and it stays readable.
+for (const size of SHARED) {
+  test(`shares the screen with a line near ice at ${size.width}x${size.height}`, async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile !== size.width < 1000, 'one project per size')
+    await page.setViewportSize(size)
+    const { chip, line } = await shareWithLine(page, size)
+    // The line frames the map by the size of the screen: the ice is brought into view.
+    await page.evaluate((at) => window.__ubacMap?.jumpTo({ center: at, zoom: 12 }), ON_ICE)
+    const warning = chip.locator('.filter-glacier')
+    await expect(warning).toHaveText(/^Glacier/)
+    // Its first line, without scrolling it.
+    await expect
+      .poll(() =>
+        warning.evaluate((el) => {
+          const box = el.getBoundingClientRect()
+          const line = Number.parseFloat(getComputedStyle(el).lineHeight)
+          const top = document.elementFromPoint(box.x + 4, box.y + line / 2)
+          return el.scrollTop === 0 && el.clientHeight >= line && el.contains(top)
+        }),
+      )
+      .toBe(true)
+    // Cut, it shows half a line, so that it does not read as ended; whole, it shows all.
+    const shown = await warning.evaluate((el) => ({
+      cut: el.scrollHeight - el.clientHeight > 1,
+      lines: el.clientHeight / Number.parseFloat(getComputedStyle(el).lineHeight),
+    }))
+    if (shown.cut) expect(shown.lines % 1).toBeCloseTo(0.5, 1)
+    // The warning takes height: what was clear without it still is, and the rest is a scroll away.
+    await clear(page, ['.filter', '.track-panel', '.compass'], size)
+    await expect(edit(page)).toBeInViewport({ ratio: 1 })
+    await expect(chip.getByRole('link')).toBeInViewport({ ratio: 1 })
+    await line.getByText(NOTE).scrollIntoViewIfNeeded()
+    await expect(line.getByText(NOTE)).toBeInViewport({ ratio: 1 })
+    await warning.evaluate((el) => el.scrollTo(0, el.scrollHeight))
+    expect(
+      await warning.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight),
+    ).toBeLessThanOrEqual(1)
+    await warning.evaluate((el) => el.scrollTo(0, 0))
+    await page.screenshot({
+      path: test.info().outputPath(`line-ice-${size.width}x${size.height}.png`),
+    })
+  })
+}
+
+/** A folded filter and a line: neither covers the other, and what each must show is in view. */
+async function shareWithLine(page: Page, size: { width: number; height: number }) {
+  await open(page, { unmatched: 4 })
+  await enter(page)
+  await close(page)
+  await page.locator('input[type="file"]').setInputFiles(lineFile(0.004))
+  const line = page.getByRole('region', { name: 'Open track' })
+  await expect(line).toBeVisible({ timeout: 60_000 })
+  await clear(page, ['.filter', '.track-panel', '.compass'], size)
+  const chip = folded(page)
+  await expect(edit(page)).toBeInViewport({ ratio: 1 })
+  await expect(chip.getByRole('link')).toBeInViewport({ ratio: 1 })
+  await expect(chip.locator('.filter-note')).toBeHidden()
+  await expect(line.getByText(NOTE)).toBeInViewport({ ratio: 1 })
+  return { chip, line }
 }
 
 // Drawing takes the compass row, and the folded filter stays usable.

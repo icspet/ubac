@@ -16,6 +16,7 @@ import {
 import { FORBIDDEN } from './forbidden'
 import { pickView, stretchRevealLimit, viewList, viewPicker } from './map-views'
 import { expect, frameDrawn, type Page, test } from './test'
+import { withoutIce } from './without-ice'
 
 test.use({ map: 'real' })
 
@@ -889,6 +890,7 @@ test.describe('avalanche view', () => {
       await page.setViewportSize({ width, height })
       await mockBulletin(page, { files: { ...TOMORROW } })
       await stretchRevealLimit(page)
+      await withoutIce(page)
       let release = () => {}
       const gate = new Promise<void>((resolve) => {
         release = resolve
