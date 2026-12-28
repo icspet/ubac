@@ -134,6 +134,8 @@ Temps des del clic a «Winter» fins que el mapa queda quiet amb totes les tesse
 
 Sis és el més petit dels tres que queda a menys d'un 20 % del temps d'abans. D'una en una trigava de 8,8 a 10,8 s a l'Aneto, amb els boscos.
 
+La taula és sense boscos. Amb boscos, el que pesa és pintar al worker d'una en una: a l'Aneto, les 28 tessel·les hi sumen de 4,0 a 5,0 s (3,3 a 4,2 s sense boscos), d'un total de 5,0 a 6,0 s (4,5 a 5,1 s sense). Són tres passades alternes amb les tessel·les desades al disc, 100 ms d'espera cada una i una altra prova Playwright corrent alhora. Llegir més tessel·les alhora no ho canvia, i llegir el bosc abans o alhora que el relleu no s'ha pogut distingir del soroll. Cal tornar-ho a mesurar amb l'ordinador lliure i al mòbil (T013).
+
 MapLibre llegeix 16 imatges alhora, i el relleu 3D és una d'elles. Cada tessel·la d'hivern demanada n'ocuparia una fins que es pinta, així que la capa suma una plaça per cada una que té pendent. Mentre el mapa es mou MapLibre baixa el límit a 8, i aquest no es pot canviar: llavors el relleu 3D pot haver d'esperar que s'acabin tessel·les d'hivern. No s'ha mesurat al mòbil (T013).
 
 Amb una xarxa lenta no s'ha mesurat. La vista obre un worker propi (`winter`), amb el mateix codi que el del pendent.
