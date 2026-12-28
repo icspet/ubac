@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { ELEVATION_LAYER } from '../layers/elevation-layer'
 import { SLOPE_LAYER } from '../layers/slope-layer'
 import { baseStyle } from '../style'
-import { mapViews, setMapView } from './index'
+import { leavesGroundBare, mapViews, readsPoints, setMapView } from './index'
 
 function fakeMap() {
   const visibility = new Map<string, string>()
@@ -21,6 +21,7 @@ describe('map views', () => {
       ['elevation', 'Elevation'],
       ['avalanche', 'Avalanche'],
       ['winter', 'Winter'],
+      ['stations', 'Stations'],
       ['aerial', 'Aerial'],
       ['sun', 'Sun'],
       ['filter', 'Filter'],
@@ -48,5 +49,19 @@ describe('map views', () => {
     for (const id of mapViews.flatMap((v) => v.layers)) {
       expect(layers.find((l) => l.id === id)?.layout?.visibility, id).toBe('none')
     }
+  })
+
+  it('reads no point where a figure beside the data would read as a rating', () => {
+    expect(mapViews.filter((v) => !readsPoints(v.id)).map((v) => v.id)).toEqual([
+      'avalanche',
+      'stations',
+    ])
+  })
+
+  it('paints nothing on the ground in Relief and Stations', () => {
+    expect(mapViews.filter((v) => leavesGroundBare(v.id)).map((v) => v.id)).toEqual([
+      'relief',
+      'stations',
+    ])
   })
 })
