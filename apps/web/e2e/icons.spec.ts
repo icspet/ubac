@@ -148,9 +148,10 @@ for (const size of BARS) {
         const [, , w = 0, h = 0] = await box(control)
         expect(Math.min(w, h)).toBeGreaterThanOrEqual(48)
         // Nothing of the button is cut off.
-        expect(await control.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(
-          0,
-        )
+        // Polled: the font of a name just chosen can arrive after the button is measured.
+        await expect
+          .poll(() => control.evaluate((el) => el.scrollWidth - el.clientWidth))
+          .toBeLessThanOrEqual(0)
       }
       await expect(viewPicker(page).getByText(name, { exact: true })).toBeVisible()
     }
