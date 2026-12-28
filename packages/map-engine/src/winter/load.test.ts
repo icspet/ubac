@@ -62,6 +62,15 @@ describe('a tile of the winter map', () => {
     return { relief, signals }
   }
 
+  it('stops the other relief reads of the tile when one fails', async () => {
+    const { relief, signals } = never()
+    relief.mockRejectedValueOnce(new Error('503'))
+    const { load } = loader({ relief })
+    await expect(load('ubac-winter://15/32888/24196', signal)).rejects.toThrow('503')
+    expect(signals.length).toBeGreaterThan(4)
+    expect(signals.every((s) => s.aborted)).toBe(true)
+  })
+
   it.each([
     ['there is none', null],
     ['it cannot be read', new Error('503')],

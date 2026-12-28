@@ -133,7 +133,11 @@ export function createWinterLoader({ classes, forest, relief, draw }: WinterRead
           throw error
         },
       ),
-      ground(AbortSignal.any([signal, enough.signal])),
+      ground(AbortSignal.any([signal, enough.signal])).catch((error: unknown) => {
+        // One read that fails stops the others.
+        enough.abort()
+        throw error
+      }),
     ])
     if (forested.status === 'rejected') throw forested.reason
     const wood = forested.value

@@ -17,7 +17,7 @@ describe('what the winter legend says', () => {
     expect(outside.retry).toBe(false)
     expect(failed.retry).toBe(true)
     // True outside the region and where its forest archive is missing.
-    expect(outside.said).toBe('Not drawn here: no slope or forest data.')
+    expect(outside.said).toBe('Not drawn where slope or forest data is missing.')
     expect(new Set([far.said, outside.said, failed.said]).size).toBe(3)
   })
 

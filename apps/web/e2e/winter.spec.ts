@@ -19,7 +19,7 @@ const NOTES = [
   'White does not mean skiable. Rock is an estimate from steepness, not a danger limit.',
 ]
 const FAR = 'Zoom in to see the winter drawing'
-const OUTSIDE = 'Not drawn here: no slope or forest data.'
+const OUTSIDE = 'Not drawn where slope or forest data is missing.'
 const FAILED = 'Part of the winter map did not load.'
 const SOURCE = 'ubac-winter'
 const [LNG, LAT] = CENTRE
