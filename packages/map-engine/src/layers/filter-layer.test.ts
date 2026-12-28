@@ -566,6 +566,35 @@ describe('createFilterLayer', () => {
     expect(t.views.at(-1)?.estimate).toBe(true)
   })
 
+  it('keeps saying estimate from far out while a changed filter is painted', async () => {
+    const t = setup()
+    t.cover([FAR])
+    await t.ask(FAR)
+    await tick()
+    const before = t.views.length
+    t.layer.setFilter({ sectors: ['N'] })
+    void t.ask(FAR)
+    await tick()
+    const since = t.views.slice(before)
+    expect(since.length).toBeGreaterThan(0)
+    expect(since.map(({ estimate }) => estimate)).toEqual(since.map(() => true))
+  })
+
+  it('claims no estimate before a far tile is painted, nor for one with no data', async () => {
+    const t = setup()
+    vi.mocked(t.data.getClasses).mockResolvedValue({ coverage: 'no-data' })
+    t.cover([FAR])
+    t.fire('moveend')
+    t.fire('idle')
+    await t.ask(FAR)
+    await tick()
+    t.layer.setFilter({ sectors: ['N'] })
+    await t.ask(FAR)
+    await tick()
+    expect(t.views.length).toBeGreaterThan(1)
+    expect(t.views.filter(({ estimate }) => estimate)).toEqual([])
+  })
+
   it('says nothing of an estimate where no far tile was painted', async () => {
     const t = setup()
     vi.mocked(t.data.getClasses).mockResolvedValue({ coverage: 'no-data' })
