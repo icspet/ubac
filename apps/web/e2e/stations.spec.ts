@@ -94,7 +94,9 @@ test('sends no cookie and no page address to the sources', async ({ page }) => {
 
 test('gives the depth of each station, and its card by a tap', async ({ page }) => {
   await open(page)
+  // Each source arrives on its own: one station of each.
   await expect.poll(() => drawn(page, 'ubac-stations-depths')).toContain('Upper Lake')
+  await expect.poll(() => drawn(page, 'ubac-stations-depths')).toContain('Zero Plat')
   const labels = await page.evaluate(() =>
     window.__ubacMap
       ?.queryRenderedFeatures({ layers: ['ubac-stations-depths'] })
@@ -232,6 +234,19 @@ test('keeps loading, failed and no station apart', async ({ page }) => {
   release()
   await expect(status(page)).toHaveText('Météo-France and Meteocat did not load.')
   await expect(legend(page).getByText('Loading')).toHaveCount(0)
+})
+
+test('keeps the readings it has when a later request fails', async ({ page }) => {
+  const now = Date.parse('2027-02-10T12:00:00Z')
+  await page.clock.setFixedTime(now)
+  await mockStations(page, { now })
+  await open(page)
+  await expect.poll(() => drawn(page)).toEqual(ALL)
+  await mockStations(page, { now, meteofrance: () => 503, meteocat: () => 503 })
+  await page.clock.setFixedTime(now + 31 * 60_000)
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await expect(status(page)).toHaveText('Météo-France and Meteocat did not load.')
+  expect(await drawn(page)).toEqual(ALL)
 })
 
 test('says that no station is in view', async ({ page }) => {

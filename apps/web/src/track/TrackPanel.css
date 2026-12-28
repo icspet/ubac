@@ -77,7 +77,8 @@
  * The warnings of a view with a line open are said once (#341): by the legend, or here where this
  * panel reaches over the legend. That of a glacier comes and goes: under the name and its buttons,
  * which it does not move, and it scrolls with the figures, so the panel keeps its size and
- * everything under this box its place. Those of the drawn snow and of the stations are always there, and never scroll.
+ * everything under this box its place. Those of the drawn snow and of the stations are always
+ * there, and never scroll.
  */
 .track-panel__warnings,
 .track-panel__view-notes,

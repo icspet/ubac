@@ -44,7 +44,7 @@ export const numberIn = (text: unknown): number =>
 /** Without the suffix of the French network, underscores and the altitude in brackets. */
 export const cleanName = (name: string): string =>
   name
-    .replace(/_NIVO$/, '')
+    .replace(/[\s_-]+NIVO\d*$/, '')
     .replace(/_/g, ' ')
     .replace(/\s*\([\d.\s]+m\)/, '')
     .trim()

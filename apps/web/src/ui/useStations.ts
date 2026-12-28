@@ -24,7 +24,13 @@ const sources = STATION_SOURCES.map((source) => ({
   ask: sharedFor(KEEP_MS, () => source.load({ get, readNivo: readNivoInWorker }, Date.now())),
 }))
 
-type Answer = { stations: Station[] } | { failedAt: number }
+/** `stations` are the last ones read: a source that fails later keeps them until they are too old. */
+interface Answer {
+  stations: readonly Station[]
+  state: 'loading' | 'ready' | 'failed'
+}
+
+const NO_STATIONS: readonly Station[] = []
 
 /**
  * The stations of every source, less the readings that have got too old. It looks again every
@@ -40,15 +46,12 @@ export function useStations() {
     let left = false
     /** When each source last failed, so that it is not asked every minute. */
     const failed = new Map<StationSourceId, number>()
-    const put = (id: StationSourceId, answer: Answer) =>
+    const put = (id: StationSourceId, state: Answer['state'], read?: readonly Station[]) =>
       setAnswers((held) => {
         const before = held[id]
-        const same =
-          before &&
-          'stations' in before &&
-          'stations' in answer &&
-          before.stations === answer.stations
-        return same ? held : { ...held, [id]: answer }
+        const stations = read ?? before?.stations ?? NO_STATIONS
+        if (before?.state === state && before.stations === stations) return held
+        return { ...held, [id]: { state, stations } }
       })
     const look = () => {
       setNow(Date.now())
@@ -56,13 +59,13 @@ export function useStations() {
         if (Date.now() - (failed.get(id) ?? -KEEP_MS) < KEEP_MS) continue
         ask().then(
           (stations) => {
-            if (!left) put(id, { stations })
+            if (!left) put(id, 'ready', stations)
           },
           (error) => {
             if (left) return
             console.warn(`Snow stations of ${id}:`, error)
             failed.set(id, Date.now())
-            put(id, { failedAt: Date.now() })
+            put(id, 'failed')
           },
         )
       }
@@ -78,7 +81,12 @@ export function useStations() {
   const retry = useCallback(() => {
     // The ones that failed are loading again.
     setAnswers((held) =>
-      Object.fromEntries(Object.entries(held).filter(([, answer]) => 'stations' in answer)),
+      Object.fromEntries(
+        Object.entries(held).map(([id, answer]) => [
+          id,
+          answer.state === 'failed' ? { ...answer, state: 'loading' as const } : answer,
+        ]),
+      ),
     )
     setAttempt((n) => n + 1)
   }, [])
@@ -86,19 +94,17 @@ export function useStations() {
   const stations = useMemo(
     () =>
       currentStations(
-        Object.values(answers).flatMap((answer) => ('stations' in answer ? answer.stations : [])),
+        Object.values(answers).flatMap((answer) => answer.stations),
         now,
       ),
     [answers, now],
   )
-  const failed = sources.filter(({ id }) => {
-    const answer = answers[id]
-    return answer && 'failedAt' in answer
-  })
+  const stateOf = (id: StationSourceId) => answers[id]?.state ?? 'loading'
+  const failed = sources.filter(({ id }) => stateOf(id) === 'failed')
   return {
     stations,
     now,
-    loading: sources.some(({ id }) => !answers[id]),
+    loading: sources.some(({ id }) => stateOf(id) === 'loading'),
     failed: failed.map((source) => source.name),
     allFailed: failed.length === sources.length,
     retry,

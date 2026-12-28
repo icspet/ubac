@@ -77,6 +77,9 @@ describe('station names', () => {
   it.each([
     ['SUPER DEVOLUY_NIVO', 'SUPER DEVOLUY'],
     ['REALLON _NIVO', 'REALLON'],
+    ['SUPER DEVOLUY_NIVO2', 'SUPER DEVOLUY'],
+    ['CHATEL NIVO', 'CHATEL'],
+    ['VAUJANY-NIVO', 'VAUJANY'],
     ['CAUTERETS_LYS', 'CAUTERETS LYS'],
     ['Bonaigua (2.262 m)', 'Bonaigua'],
     ["Cadí Nord (2.145 m) - Prat d'Aguiló", "Cadí Nord - Prat d'Aguiló"],

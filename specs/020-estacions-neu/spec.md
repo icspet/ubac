@@ -48,7 +48,7 @@ Tria «Stations» i veu un punt per estació amb els centímetres al costat. En 
 2. **Given** una mesura de més de 24 hores, **Then** el punt és un anell buit, i la llegenda diu què vol dir.
 3. **Given** una mesura que passa de 48 hores amb la vista oberta, **Then** desapareix en un minut o menys, i la seva targeta també.
 4. **Given** una estació que mesura zero, **Then** diu «0 cm». **Given** una casella buida, **Then** compta l'última mesura que sí que hi és, si no té més de 48 hores.
-5. **Given** una font que falla, **Then** es veuen les estacions de l'altra, i la llegenda diu quina falta i deixa tornar-ho a provar.
+5. **Given** una font que falla, **Then** es veuen les estacions de l'altra, i la llegenda diu quina falta i deixa tornar-ho a provar. Si falla en tornar-la a demanar, es queden les mesures que ja hi havia, fins a les 48 hores.
 6. **Given** cap estació a la pantalla, **Then** la llegenda ho diu.
 
 ### Edge Cases
@@ -59,7 +59,7 @@ Tria «Stations» i veu un punt per estació amb els centímetres al costat. En 
 - **Unitats**: Météo-France en metres, Meteocat en centímetres. Tot es mostra en cm sencers.
 - **Valors impossibles**: negatius, de més de 1.000 cm o que no són un número es descarten, com una casella buida.
 - **Una estació sense lloc o sense altitud**: sense lloc no surt; sense altitud, la targeta diu «Elevation unknown».
-- **Noms**: es treu el sufix «_NIVO», els guions baixos i l'altitud entre parèntesis. La resta queda com l'escriu la font.
+- **Noms**: es treu el sufix «NIVO», els guions baixos i l'altitud entre parèntesis. La resta queda com l'escriu la font.
 - **Glaceres i corbes de nivell**: com a «Relief», perquè la vista no pinta el terreny. La glacera es ratlla i la llegenda en porta l'avís (spec 002, FR-023).
 - **Mentre es dibuixa una línia**: un toc hi afegeix un punt i no obre cap estació.
 - **Sense connexió o resposta que no s'entén**: és una font que falla.
