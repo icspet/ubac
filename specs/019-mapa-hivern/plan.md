@@ -101,6 +101,22 @@ A z15, on el relleu fi diu menys de 45° i el pendent de l'aplicació en diu mé
 
 La roca de lluny ocupa més que de prop. Cobertura mitjana sobre el mateix terreny, respecte de z13 (Aneto, Chamonix): 1,07 i 1,06 a z12, 1,37 i 1,22 a z11, 1,87 i 1,45 a z10, 2,68 i 1,73 a z9.
 
+Del terreny de 45° o més, a z12 i a z11 no se'n perd res: 0 % sense roca a l'Aneto i a Chamonix (taula de dalt). No s'ha mesurat la roca que el soroll fa sortir a z13 per sota dels 45°.
+
+## Fil principal i lectures
+
+Mesurat el 2026-12-28 amb `perf.spec.ts` (`winter screen`) a l'ordinador, a Aneto, contra Mapterhorn real i els arxius de prova. Passar una tessel·la al worker (`ubac:winter-hand-over`): 0,1 ms de mediana, 0,4 ms de pitjor a l'escriptori i 0,9 ms amb la CPU frenada 4x. No compta la lectura del relleu ni la pujada de la textura.
+
+Peticions a Mapterhorn per pantalla en repòs, en «Relief» i en «Winter»:
+
+| Zoom | Escriptori | Mòbil (emulat) |
+|---|---|---|
+| 12 | 31 i 28 | 19 i 19 |
+| 13 | 28 i 29 | 17 i 19 |
+| 15 | 59 i 83 | 36 i 40 |
+
+Són una sola passada i inclouen l'índex dels arxius. A z12 i z13 el que es dibuixa és poc (els arxius de prova cobreixen 2 o 3 tessel·les), de manera que les lectures de més amb els arxius sencers encara no estan mesurades a aquests zooms. A z15 són 24 de més a l'escriptori: les veïnes i el relleu z13.
+
 ## Memòria del worker
 
 Les feines del mapa d'hivern van d'una en una. El worker guarda com a molt 12 tessel·les de relleu descodificades d'1 MB, i la feina en curs en descodifica cinc, o fins a deu per damunt de z13, on també llegeix el relleu z13. La vista obre un worker propi, amb el mateix codi que el del pendent.
@@ -146,6 +162,8 @@ Els arxius de pendent arriben al mar (el requadre dels Alps té les costes de la
 3. **Detall**: afinar clotes i roca mirant el mapa en 3D, i comparació amb les captures de la prova.
 
 El primer PR porta l'ADR-0007 amb la decisió de dibuixar al navegador.
+
+**Proves al navegador**: `winter.spec.ts` fa servir un relleu inventat (carenes amb un pendent conegut) en lloc de relleu gravat, per saber quin pendent té cada cara.
 
 **Proves**: unitàries per al pintat (dues tessel·les veïnes donen la mateixa vora, el mateix soroll a dos zooms, sense dada no surt blanc, cap color càlid). Al navegador, amb relleu gravat: vista, estats, frases, 390 px i captures base fetes a CI.
 

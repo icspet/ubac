@@ -6,7 +6,7 @@
  */
 import { addProtocol, type Map as MapLibreMap, removeProtocol } from 'maplibre-gl'
 import { glacierLayerIds } from '../glacier/layer'
-import { reliefImage, slopeClassSource } from '../protocols'
+import { reliefImage, slopeClassSource, timed } from '../protocols'
 import { type RevealMap, retryFailedTiles } from '../reveal/reveal'
 import type { PaintPort, PaintReply, PaintRequest, WinterJob } from '../slope/paint-worker'
 import { createWinterLoader } from '../winter/load'
@@ -26,15 +26,16 @@ export function createWinterLayer(map: MapLibreMap) {
   const load = createWinterLoader({
     classes,
     relief: reliefImage,
-    draw: (job, signal) => {
-      const read = [job.centre, job.classes, ...Object.values(job.sides)]
-      if (job.base) read.push(job.base.centre, ...Object.values(job.base.around))
-      return draw(
-        job,
-        signal,
-        read.filter((bytes) => bytes !== undefined),
-      )
-    },
+    draw: (job, signal) =>
+      timed('ubac:winter-hand-over', () => {
+        const read = [job.centre, job.classes, ...Object.values(job.sides)]
+        if (job.base) read.push(job.base.centre, ...Object.values(job.base.around))
+        return draw(
+          job,
+          signal,
+          read.filter((bytes) => bytes !== undefined),
+        )
+      }),
   })
   addProtocol(WINTER_SOURCE, async (params, abort) => ({
     data: await load(params.url, abort.signal),
