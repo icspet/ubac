@@ -131,7 +131,7 @@ export interface FilterView {
   tiles?: FilterTiles | undefined
   /** Part of the view is too far to be painted: a tilted view. */
   distant?: boolean
-  /** Part of the view is, or is about to be, painted from under z13 (`filter-far.ts`). */
+  /** Part of the view is painted from under z13 (`filter-far.ts`). */
   estimate?: boolean
   /** Nothing can be painted here: no WebGL2, or its context keeps being lost. */
   unavailable?: boolean
