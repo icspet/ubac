@@ -1,7 +1,8 @@
 import type { Locator, Page } from '@playwright/test'
 import { mockBulletin, REGIONS, tapRegion } from './bulletin-mock'
-import { mockGlacier, ON_ICE } from './glacier-mock'
+import { mockGlacier } from './glacier-mock'
 import { pickView, VIEWS } from './map-views'
+import { ON_ICE } from './mapterhorn-mock'
 import { expect, frameDrawn, test } from './test'
 
 test.use({ map: 'light' })
@@ -16,6 +17,8 @@ const UNMARKED =
 const ON_IT = `Glacier: crevasses possible anywhere. ${OUTLINE_SAID}`
 /** However it goes on: an absent line must not pass for a reworded one. */
 const ANY_NOTE = /^Glacier[: ]/
+/** A chairlift of the Cerler ski area, with its own tile in the committed archive. [lng, lat]. */
+const CERLER: [number, number] = [0.5451, 42.5742]
 /** East of the outline and still in sight. */
 const OFF_ICE: [number, number] = [0.6575, 42.6385]
 
@@ -53,7 +56,7 @@ test.describe('glacier surfaces (#146)', () => {
     await expect(page.getByText(HATCHED)).toBeVisible()
     for (const view of VIEWS) {
       await pickView(page, view)
-      const hatched = ['Relief', 'Slope', 'Sun'].includes(view)
+      const hatched = ['Relief', 'Slope', 'Sun', 'Winter'].includes(view)
       await expect(page.getByText(hatched ? HATCHED : UNMARKED), view).toBeVisible()
       await expect(page.getByText(ANY_NOTE), view).toHaveCount(1)
       await expect.poll(() => opacity(page), view).toBe(hatched ? 1 : 0)
@@ -111,13 +114,16 @@ test.describe('glacier surfaces (#146)', () => {
     await expect(card(page).getByText('Glacier data did not load.')).toBeVisible()
   })
 
-  test('has no layer, no line and no error over an archive without glacier areas', async ({
-    page,
-  }) => {
+  test('says there is ice at Aneto from the real archive', async ({ page }) => {
+    await open(page, 12, ON_ICE)
+    await expect(page.getByText(HATCHED)).toBeVisible()
+  })
+
+  test('has no line and no error in a resort without ice', async ({ page }) => {
     const errors: string[] = []
     page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
     page.on('pageerror', (e) => errors.push(e.message))
-    await open(page, 13.3, ON_ICE, pinned(ON_ICE))
+    await open(page, 14.3, CERLER, pinned(CERLER))
     await expect(card(page).getByText('Copy')).toBeVisible()
     await rested(page)
     await expect(page.getByText(ANY_NOTE)).toBeHidden()

@@ -6,6 +6,7 @@ import { pickView } from './map-views'
 import { mockMapterhorn } from './mapterhorn-mock'
 import { FAR_AWAY, IN_SHADE, IN_SUN, mockSunDem, SUN_VIEW, sunPlace } from './sun-dem'
 import { expect, type Page, test } from './test'
+import { withoutIce } from './without-ice'
 
 test.use({ map: 'light' })
 
@@ -277,6 +278,8 @@ test.describe('sun view', () => {
   // An iPhone drew thin lines of sun and shade over the whole map (2026-12-26).
   test('is as exact in a browser that adds noise to what a canvas holds', async ({ page }) => {
     await noisyCanvas(page)
+    // The dashes of the ice hatch are blue too.
+    await withoutIce(page)
     await mockSunDem(page)
     await open(page)
     await hour(page).fill(MIDDAY)
@@ -363,6 +366,8 @@ test.describe('sun view', () => {
       await mockSunDem(page, { hole: true })
       await open(page)
       await expect(legend(page).getByRole('button', { name: 'Try again' })).toBeVisible()
+      // The tallest it gets: ground missing and ice in view.
+      await expect(legend(page).getByText(/^Glacier:/)).toBeVisible()
       await legend(page).evaluate((box) => Promise.all(box.getAnimations().map((a) => a.finished)))
       await page.screenshot({ path: test.info().outputPath(`sun-${width}x${height}.png`) })
       const controls = [

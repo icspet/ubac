@@ -749,6 +749,17 @@
   }
 }
 
+/* On a short screen the line's panel needs what a whole crevasse warning would take: as in a legend,
+   the warning gives way and scrolls. Two lines say that there may be crevasses, and the half line
+   under them that there is more. Clear of the panel's rounded corner. */
+@media (--low), (--phone) and (--very-short) {
+  .app:has(.track-panel) .filter--folded .filter-glacier {
+    max-height: 2.5lh;
+    margin: 0 8px 6px 0;
+    overflow-y: auto;
+  }
+}
+
 /* The row has space for one word of the link: the eye reads that, a screen reader both. */
 @media (--small) {
   .app:has(.track-panel) .filter--folded .filter-link__long {

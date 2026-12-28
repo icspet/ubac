@@ -4,6 +4,7 @@ import { BULLETINS_URL } from './avalancheCopy'
 import { SLOPE_NOTE, STEEP_FACES_NOTE } from './filterNote'
 import { GlacierNote } from './GlacierNote'
 import { Info } from './Info'
+import { LegendBox } from './LegendBox'
 import { LoadingColours } from './LoadingColours'
 import { legendHeight } from './publishHeight'
 import { SlopeSwatch } from './SlopeSwatch'
@@ -42,7 +43,9 @@ export function SlopeLegend({ map }: Props) {
     >
       {/* First in the box, which hangs from its bottom: what is said comes and goes without moving
           the "i" (DESIGN.md). */}
-      <GlacierNote map={map} view="slope" />
+      <LegendBox>
+        <GlacierNote map={map} view="slope" />
+      </LegendBox>
       {/* Says the blank ground is unknown, so it is never read as under 30° (constitution I). */}
       {/* Always mounted, so screen readers announce the text when it is set or cleared. */}
       <p className="legend__status" role="status">

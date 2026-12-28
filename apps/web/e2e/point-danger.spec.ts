@@ -18,6 +18,7 @@ import {
 } from './point-bulletin'
 import { mockSlopedDem } from './sloped-dem'
 import { expect, type Locator, type Page, test } from './test'
+import { withoutIce } from './without-ice'
 
 test.use({ map: 'light' })
 
@@ -286,6 +287,8 @@ test('answers for the second point when it is tapped before the first answers', 
   page,
 }) => {
   const held: Route[] = []
+  // With the crevasse warning and the piste note, the legend reaches the place tapped.
+  await withoutIce(page)
   await mockBulletin(page, { files: FILES })
   await page.route(`https://static.avalanche.report/**/${FILE}`, (route) => {
     held.push(route)

@@ -21,7 +21,7 @@ takes Aneto and Pica d'Estats from the Pyrenees build and Dufourspitze from the 
 | File | Bytes | Tiles | Source |
 | --- | --- | --- | --- |
 | `basemap.pmtiles` | 499231 | 70 | Protomaps daily build 20261218 (2026-12-18), extract of basemap.pmtiles, sha256 e9ccc0d45f978e77c204779f980f1702976975fe15eec137ec40f3213ce6803d |
-| `ubac-muntanya-pyrenees.pmtiles` | 460137 | 368 | Planetiler 0.11.0, OSM data of 2026-12-18T21:21:19Z |
+| `ubac-muntanya-pyrenees.pmtiles` | 499007 | 247 | Planetiler 0.11.0, OSM data of 2026-12-18T21:21:19Z |
 
 ## How to make them again
 

@@ -2,13 +2,11 @@ import type { Page } from '@playwright/test'
 import { tileOf } from '../../../packages/basemap-build/src/fixture'
 import { encodePolygons } from '../../../packages/map-engine/src/fixtures/encode-tile'
 import { writePmtiles } from '../../../packages/slope-build/src/pmtiles-writer'
-import { serveRanges } from './mapterhorn-mock'
+import { ON_ICE, serveRanges } from './mapterhorn-mock'
 
-/** An invented glacier outline north of the Aneto, over the committed mountain fixture. */
+/** An invented glacier outline in place of the committed mountain archive. */
 
-/** North of Aneto. [lng, lat]. */
-export const ON_ICE: [number, number] = [0.6495, 42.6385]
-/** The invented outline, round a place: the committed fixture has no glacier areas. */
+/** An invented outline round a place, so that its edges are known. */
 const outlineRound = ([lng, lat]: [number, number]) => ({
   west: lng - 0.005,
   east: lng + 0.005,

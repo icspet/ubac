@@ -51,7 +51,6 @@
 @media (--low) {
   .legend--sun {
     right: auto;
-    bottom: var(--ubac-edge-bottom-tight);
     width: var(--ubac-half-width);
     padding: 4px 10px 8px;
   }
@@ -100,12 +99,5 @@
   /* The words over it say what the grey is. */
   .legend--sun:has(.legend__retry) .sun-key {
     display: none;
-  }
-}
-
-/* Left of the buttons under the compass, which is in the middle of the screen. */
-@media (--low) and (--wide) {
-  .legend--sun {
-    width: calc(50vw - 100px);
   }
 }
