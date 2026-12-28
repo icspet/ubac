@@ -1,6 +1,7 @@
 import { pisteGradeLayerIds } from '@ubac/map-engine'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { GlacierNote } from './GlacierNote'
+import { LegendBox } from './LegendBox'
 import { legendHeight } from './publishHeight'
 import { useInView } from './useInView'
 
@@ -26,7 +27,9 @@ export function ReliefLegend({
     >
       <p className="legend__note">{RELIEF_NOTE}</p>
       {pisteGrades && coloured && <p className="legend__note">{PISTE_NOTE}</p>}
-      <GlacierNote map={map} view="relief" />
+      <LegendBox>
+        <GlacierNote map={map} view="relief" />
+      </LegendBox>
     </section>
   )
 }

@@ -6,6 +6,7 @@ import { BULLETINS_URL } from './avalancheCopy'
 import { STEEP_FACES_NOTE } from './filterNote'
 import { GlacierNote } from './GlacierNote'
 import { Info } from './Info'
+import { LegendBox } from './LegendBox'
 import { LoadingColours } from './LoadingColours'
 import { legendHeight } from './publishHeight'
 import { useReveal } from './useReveal'
@@ -56,8 +57,7 @@ export function WinterView({ map }: { map: MapLibreMap | null }) {
       className="legend legend--winter surface"
       aria-label="Winter legend"
     >
-      {/* What scrolls on a very low screen. */}
-      <div className="legend__scroll">
+      <LegendBox>
         {/* First in the box, which hangs from its bottom: it comes and goes without moving what is
             under it. */}
         <div className="legend__trouble">
@@ -84,7 +84,7 @@ export function WinterView({ map }: { map: MapLibreMap | null }) {
         <a className="legend__link" href={BULLETINS_URL} target="_blank" rel="noopener">
           Avalanche bulletins
         </a>
-      </div>
+      </LegendBox>
     </section>
   )
 }

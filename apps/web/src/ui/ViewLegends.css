@@ -41,19 +41,14 @@
 @media (--low) {
   /* Its notes do not fit under the top row: they scroll. */
   .legend--winter {
-    display: flex;
-    flex-direction: column;
     right: auto;
-    bottom: var(--ubac-edge-bottom-tight);
     width: var(--ubac-half-width);
-    max-height: var(--ubac-low-legend-height);
     padding-block: 6px;
   }
 
   /* As wide as half the screen, with the button beside what it is about, to fit under the top row. */
   .legend--aerial {
     right: auto;
-    bottom: var(--ubac-edge-bottom-tight);
     width: var(--ubac-half-width);
     padding-block: 6px;
   }
@@ -73,37 +68,40 @@
   .legend--slope,
   .legend--elevation {
     right: auto;
-    bottom: var(--ubac-edge-bottom);
     width: var(--ubac-half-width);
+    padding: 4px 10px;
   }
 
   /* Five rows under the top row: every label on one line, in a box no wider than the two columns. */
   .legend--elevation {
-    bottom: var(--ubac-edge-bottom-tight);
     width: min-content;
-    padding: 6px 10px;
   }
 
-  .legend--elevation .legend__head {
+  :is(.legend--slope, .legend--elevation) .legend__head {
     margin-bottom: 2px;
   }
 
-  .legend--elevation .legend__list {
+  /* Both in two columns, each class on one line: the crevasse warning has its lines under the top
+     row, and arrives without moving anything. */
+  :is(.legend--slope, .legend--elevation) .legend__list {
     grid-template-columns: auto auto;
     gap: 0 8px;
     margin-bottom: 2px;
   }
 
-  .legend--elevation .legend__row {
+  :is(.legend--slope, .legend--elevation) .legend__row {
     gap: 6px;
   }
 
-  .legend--elevation .legend__swatch {
+  :is(.legend--slope, .legend--elevation) .legend__swatch {
     width: 14px;
+  }
+
+  .legend--elevation .legend__swatch {
     height: 10px;
   }
 
-  .legend--elevation .legend__figure {
+  :is(.legend--slope, .legend--elevation) .legend__figure {
     font-size: 13px;
     white-space: nowrap;
   }
@@ -111,5 +109,21 @@
   /* At 568 px the zone switcher and the two columns only fit side by side with tighter items. */
   .legend--elevation ~ .chrome--bottom .segmented__item span {
     padding: 0 10px;
+  }
+}
+
+/* Under the panel of a line there is little height: kept tight always, so that the crevasse
+   warning has a line without moving a control. */
+@media (--phone-upright) {
+  .app:has(.track-panel) .legend--slope {
+    padding-block: 4px;
+  }
+
+  .app:has(.track-panel) .legend--slope :is(.legend__head, .legend__list) {
+    margin-bottom: 2px;
+  }
+
+  .app:has(.track-panel) .legend--slope .legend__status:not(:empty) {
+    margin-bottom: 4px;
   }
 }

@@ -18,15 +18,15 @@ const ZOOM = 14.3
 const FAR_ZOOM = 11
 
 /**
- * One invented piste per grade, west to east through the middle of the resort tile. The committed
- * fixture was built before the archives had grades, so these lines are made here.
+ * One invented piste per grade, west to east through the middle of the resort tile, so that every
+ * grade is in view and the names say which is which.
  */
 const GRADES = ['novice', 'easy', 'intermediate', 'advanced', 'freeride', undefined] as const
 
 const COLOURED = ['advanced', 'easy', 'intermediate', 'novice']
 
-async function mockGradedPistes(page: Page) {
-  const lines = GRADES.map((grade, i) => ({
+async function mockPistes(page: Page, grades: readonly (typeof GRADES)[number][] = GRADES) {
+  const lines = grades.map((grade, i) => ({
     tags: {
       'piste:type': 'downhill',
       name: grade ?? 'ungraded',
@@ -82,7 +82,7 @@ async function rested(page: Page) {
 
 test.describe('piste colours by grade (#144)', () => {
   test('colours the graded pistes in Relief and leaves the rest grey', async ({ page }) => {
-    await mockGradedPistes(page)
+    await mockPistes(page)
     await open(page)
     await expect.poll(() => drawn(page, 'grade')).toEqual(COLOURED)
     await expect.poll(() => drawn(page, 'piste')).toContain('freeride')
@@ -90,7 +90,7 @@ test.describe('piste colours by grade (#144)', () => {
   })
 
   test('colours them from afar, where the grey ones have not started', async ({ page }) => {
-    await mockGradedPistes(page)
+    await mockPistes(page)
     await open(page, FAR_ZOOM)
     await expect.poll(() => drawn(page, 'grade')).toEqual(COLOURED)
     expect(await drawn(page, 'piste')).toEqual([])
@@ -100,7 +100,7 @@ test.describe('piste colours by grade (#144)', () => {
   test('shows them grey in the views that paint the ground, and colours them back', async ({
     page,
   }) => {
-    await mockGradedPistes(page)
+    await mockPistes(page)
     await open(page)
     await expect.poll(() => drawn(page, 'grade')).toEqual(COLOURED)
     for (const view of ['Slope', 'Elevation', 'Avalanche', 'Filter'] as const) {
@@ -114,7 +114,7 @@ test.describe('piste colours by grade (#144)', () => {
   })
 
   test('shows them grey while a line is open, so that red means one thing', async ({ page }) => {
-    await mockGradedPistes(page)
+    await mockPistes(page)
     await open(page)
     await expect.poll(() => drawn(page, 'grade')).toEqual(COLOURED)
     await page.getByRole('button', { name: 'Draw' }).click()
@@ -122,9 +122,16 @@ test.describe('piste colours by grade (#144)', () => {
     await expect(page.getByText(ANY_NOTE)).toBeHidden()
   })
 
-  test('stays grey over an archive built without grades', async ({ page }) => {
+  test('colours the pistes of the real archive', async ({ page }) => {
     await open(page)
-    await expect.poll(async () => (await drawn(page, 'piste'))?.length).toBeGreaterThan(0)
+    await expect.poll(async () => (await drawn(page, 'grade'))?.length).toBeGreaterThan(0)
+    await expect(page.getByText(NOTE)).toBeVisible()
+  })
+
+  test('says nothing of colours where no piste in view has one', async ({ page }) => {
+    await mockPistes(page, ['freeride', undefined])
+    await open(page)
+    await expect.poll(() => drawn(page, 'piste')).toEqual(['freeride', 'ungraded'])
     await rested(page)
     expect(await drawn(page, 'grade')).toEqual([])
     await expect(page.getByText('Shading shows relief')).toBeVisible()
@@ -132,7 +139,7 @@ test.describe('piste colours by grade (#144)', () => {
   })
 
   test('draws the grades as in the visual baseline', async ({ page }) => {
-    await mockGradedPistes(page)
+    await mockPistes(page)
     await open(page)
     await expect.poll(() => drawn(page, 'grade')).toEqual(COLOURED)
     await expect(page.getByText(NOTE)).toBeVisible()

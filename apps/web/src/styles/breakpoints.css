@@ -33,12 +33,16 @@
   (min-width: 721px) and (max-width: 839px);
 @custom-media --narrowest (max-width: 350px);
 
+/* Too narrow for what a low screen puts side by side. */
+@custom-media --slim (max-width: 479px);
+
 /* The filter: where it goes under the compass, and the smallest phones. */
 @custom-media --under-799 (max-width: 799px);
 @custom-media --smallest (max-width: 379px);
 @custom-media --low-or-smallest (max-height: 500px), (max-width: 379px);
 @custom-media --short (max-height: 700px);
 @custom-media --very-short (max-height: 640px);
+@custom-media --shortest (max-height: 600px);
 
 /* The top row has no room for the 2D/3D and location buttons beside the compass. */
 @custom-media --narrow-wide (min-width: 721px) and (max-width: 1023px) and (min-height: 501px);
@@ -48,6 +52,7 @@
 
 /* The smallest phones held sideways: the warnings of a line fill its panel. */
 @custom-media --lowest (max-height: 340px);
+@custom-media --phone-lowest (--phone) and (--lowest);
 
 /* The avalanche legend is wide: below these it would reach the zone switcher, or have no room
    beside the panel of a line. */
