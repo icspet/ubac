@@ -77,6 +77,15 @@
   gap: 10px;
 }
 
+/* Put away where the panel of a line says it (TrackPanel.css), with a box that held nothing else. */
+.legend .glacier-note {
+  display: var(--legend-says-glacier, flex);
+}
+
+.legend > .legend__box:has(.glacier-note:only-child) {
+  display: var(--legend-says-glacier, flex);
+}
+
 /* Last in its box it takes no room under it. */
 .glacier-note:not(:last-child) {
   margin-bottom: 8px;

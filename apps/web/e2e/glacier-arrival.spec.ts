@@ -314,11 +314,16 @@ for (const line of ['opened with its charts', 'being drawn'] as const) {
 }
 
 async function readsOnce(page: Page, view: (typeof LINE_VIEWS)[number]) {
-  // Drawing on a phone has no compass row, and the view list is still in the top row.
+  // The ice is brought back into view: the line was framed, and may have left it out.
   await pickView(page, view)
-  // The credit opens by itself with a new source, over what is under it.
-  const credit = page.locator('.maplibregl-compact-show .maplibregl-ctrl-attrib-button')
-  if (await credit.isVisible()) await credit.click()
+  await moveToIce(page)
+  // The credit opens by itself with a new source, over what is under it. Closed from the page, with
+  // nothing to wait for: it closes by itself too.
+  await page.evaluate(() =>
+    document
+      .querySelector<HTMLElement>('.maplibregl-compact-show .maplibregl-ctrl-attrib-button')
+      ?.click(),
+  )
   const note = page.locator('.glacier-note p:visible')
   await expect(note, view).toHaveCount(1)
   await expect(note, view).toHaveText(/^Glacier.*may be out of date\.$/)

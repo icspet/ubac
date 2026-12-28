@@ -241,6 +241,7 @@ export function App() {
           onFail={fail}
           filtered={filtering}
           plain={shownView === 'avalanche' || filtering}
+          view={shownView}
         />
       )}
       {line?.kind === 'drawn' && (
@@ -253,6 +254,7 @@ export function App() {
           onCount={countDrawn}
           filtered={filtering}
           plain={shownView === 'avalanche' || filtering}
+          view={shownView}
         />
       )}
       <footer className="chrome chrome--bottom">

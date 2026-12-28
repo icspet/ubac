@@ -1,4 +1,4 @@
-import { SLOPE_LAYER } from '@ubac/map-engine'
+import { type MapViewId, SLOPE_LAYER } from '@ubac/map-engine'
 import { type ProfileColumn, SAMPLE_STEP, type Trim } from '@ubac/map-engine/profile'
 import {
   curveLines,
@@ -29,10 +29,13 @@ import {
   SLOPE_NOTE,
   STEEP_FACES_NOTE,
 } from '../ui/filterNote'
+import { GlacierNote } from '../ui/GlacierNote'
 import { Icon } from '../ui/Icon'
 import { Info } from '../ui/Info'
 import { LazyPart } from '../ui/lazyPart'
+import { MoreBelow } from '../ui/MoreBelow'
 import { publishHeight } from '../ui/publishHeight'
+import { useMoreBelow } from '../ui/useMoreBelow'
 import type { VideoLine } from '../video/record'
 import { ExportButton } from './ExportButton'
 import { frameLine } from './frameLine'
@@ -55,6 +58,8 @@ interface Props {
       of the filter can take the place of the one that explains them. */
   plain?: boolean | undefined
   map: MapLibreMap | null
+  /** The view on the map, for what is said of a glacier in it. */
+  view: MapViewId
   track: OpenedTrack
   onRemove: () => void
   onFail: () => void
@@ -78,7 +83,8 @@ const TERRAIN_PARTLY = 'Some terrain data could not be loaded: the GPX has no el
 const TERRAIN_UNREAD = 'The terrain data could not be read: the GPX has no elevation.'
 
 export function TrackPanel(props: Props) {
-  const { map, track, onRemove, onFail, drawn, filtered, plain } = props
+  const { map, view, track, onRemove, onFail, drawn, filtered, plain } = props
+  const body = useMoreBelow()
   const isDrawn = drawn !== undefined
   const { shared } = track
   // Drawn by hand, here or where the link was made.
@@ -303,7 +309,7 @@ export function TrackPanel(props: Props) {
       }`}
       aria-label={drawn ? 'Drawn line' : 'Open track'}
     >
-      <div className="track-panel__body panel-scroll">
+      <div className="track-panel__body panel-scroll" ref={body.ref}>
         <div className="track-panel__head">
           {/* Text from the file: React writes it as text, never as HTML. */}
           <h2 className="track-panel__name" dir="auto">
@@ -352,6 +358,10 @@ export function TrackPanel(props: Props) {
           >
             <Icon name="close" />
           </button>
+        </div>
+        {/* In sight only where this panel covers the legend that says it (TrackPanel.css). */}
+        <div className="track-panel__glacier">
+          <GlacierNote map={map} view={view} />
         </div>
         <p className="profile__status" role="status">
           {drawn?.points === 0 && 'Tap the map to add points.'}
@@ -421,6 +431,7 @@ export function TrackPanel(props: Props) {
           </div>
         )}
       </div>
+      {body.more && <MoreBelow />}
       {measured && keyed && <SteepKey stale={!marked} coarse={profile.coarse} info={info} />}
       {drawn?.tools}
       {/* Always shown while a line is open, outside what scrolls (constitution I). */}

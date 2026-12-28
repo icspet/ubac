@@ -19,6 +19,10 @@
 /* Room on a pinned point's card for the problems and the link of its bulletin, and for the point. */
 @custom-media --card-room (min-width: 380px) and (min-height: 800px);
 
+/* Upright phones where the panel of a line reaches over the legend and its crevasse warning
+   (#341). Taller ones leave it in sight. */
+@custom-media --line-over-legend (max-width: 720px) and (min-height: 501px) and (max-height: 700px);
+
 /* A short screen, phones held sideways included: a pinned point's card is docked at the bottom. */
 @custom-media --docked (max-width: 720px) and (max-height: 799px), (max-height: 500px);
 @custom-media --docked-upright (max-width: 720px) and (min-height: 501px) and (max-height: 799px);
