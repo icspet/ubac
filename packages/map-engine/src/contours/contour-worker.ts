@@ -6,9 +6,8 @@ import { serveJobs } from '../worker-jobs'
 import { contourTile, DEM_SIZE, ownDemTile } from './tile'
 
 // Nothing decoded is kept: a tile that had only coarse data can be read again with fine data.
-serveJobs<TraceJob>(
-  self as unknown as Parameters<typeof serveJobs<TraceJob>>[0],
-  async ({ tile, dems, coarse }, cancelled) => {
+export const serveContours = (port: Parameters<typeof serveJobs<TraceJob>>[0]) =>
+  serveJobs<TraceJob>(port, async ({ tile, dems, coarse }, cancelled) => {
     const images = new Map(
       await Promise.all(
         dems.map(async ({ x, y, data }) => [`${x}/${y}`, (await decodeImage(data)).data] as const),
@@ -31,5 +30,4 @@ serveJobs<TraceJob>(
       },
       coarse,
     ).buffer as ArrayBuffer
-  },
-)
+  })

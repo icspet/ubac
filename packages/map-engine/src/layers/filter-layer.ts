@@ -19,6 +19,7 @@ import {
   type RasterTileSource,
   removeProtocol,
 } from 'maplibre-gl'
+import { mapWorker } from '../map-worker'
 import type { ClassTile } from '../slope/class-source'
 import { neighbourTile, type TileId, tileCentreLatitude } from '../slope/core'
 import type { DemData, OverscaleWindow } from '../slope/dem-source'
@@ -151,12 +152,7 @@ interface Painted {
 export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions) {
   const { data, onView } = options
   const protocols = options.protocols ?? { add: addProtocol, remove: removeProtocol }
-  const createWorker =
-    options.createWorker ??
-    (() =>
-      new Worker(new URL('./filter-worker-entry.ts', import.meta.url), {
-        type: 'module',
-      }) as unknown as FilterWorker)
+  const createWorker = options.createWorker ?? (() => mapWorker<FilterWorker>('filter'))
 
   let filter = options.filter
   let revision = 0
