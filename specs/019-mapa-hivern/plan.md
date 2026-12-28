@@ -58,7 +58,7 @@ Estimació, a partir de peces semblants ja construïdes (`sun-layer` 3,46 KB, `c
 | Lectura de l'arxiu de boscos (PMTiles ja hi és) | 0,3 |
 | Total | 3,8 |
 
-Mesurat amb l'esquelet (T001, 2026-12-27): 494,3 KB abans i 495,7 amb la vista, la capa, la feina al worker i una llegenda curta, sense el pintat. La funció acabada hi cap. Amb el pintat i la feina al worker (T003): 497,5 KB. Amb la llegenda i els seus estats (T004): 497,8 KB. Amb les correccions de la revisió (mínim de roca, targeta del punt i cua del worker): 498,2 KB, i queden 1,8 KB. Amb els boscos (T009 i T010): 499,2 KB, i queden 0,8 KB.
+Mesurat amb l'esquelet (T001, 2026-12-27): 494,3 KB abans i 495,7 amb la vista, la capa, la feina al worker i una llegenda curta, sense el pintat. La funció acabada hi cap. Amb el pintat i la feina al worker (T003): 497,5 KB. Amb la llegenda i els seus estats (T004): 497,8 KB. Amb les correccions de la revisió (mínim de roca, targeta del punt i cua del worker): 498,2 KB, i queden 1,8 KB. Amb els boscos (T009 i T010): 499,2 KB. Amb la mesura del fil principal (T006): 499,3 KB, i queden 0,7 KB.
 
 El marge és just i la primera tasca el mesura. Un worker nou que tornés a portar la descodificació o PMTiles se'l menjaria. Si no hi cap, es para i decideix l'Alex: retallar JS en un altre lloc o passar a imatges fetes abans.
 
@@ -101,6 +101,22 @@ A z15, on el relleu fi diu menys de 45° i el pendent de l'aplicació en diu mé
 
 La roca de lluny ocupa més que de prop. Cobertura mitjana sobre el mateix terreny, respecte de z13 (Aneto, Chamonix): 1,07 i 1,06 a z12, 1,37 i 1,22 a z11, 1,87 i 1,45 a z10, 2,68 i 1,73 a z9.
 
+Del terreny de 45° o més, a z12 i a z11 no se'n perd res: 0 % sense roca a l'Aneto i a Chamonix (taula de dalt). No s'ha mesurat la roca que el soroll fa sortir a z13 per sota dels 45°.
+
+## Fil principal i lectures
+
+Mesurat el 2026-12-28 amb `perf.spec.ts` (`winter screen`) a l'ordinador, a Aneto, contra Mapterhorn real i els arxius de prova. Passar una tessel·la al worker (`ubac:winter-hand-over`): 0,1 ms de mediana, 0,4 ms de pitjor a l'escriptori i 0,9 ms amb la CPU frenada 4x. No compta la lectura del relleu ni la pujada de la textura.
+
+Peticions a Mapterhorn per pantalla en repòs, en «Relief» i en «Winter»:
+
+| Zoom | Escriptori | Mòbil (emulat) |
+|---|---|---|
+| 12 | 31 i 28 | 19 i 19 |
+| 13 | 28 i 29 | 17 i 19 |
+| 15 | 59 i 83 | 36 i 40 |
+
+Són una sola passada i inclouen l'índex dels arxius. A z12 i z13 el que es dibuixa és poc (els arxius de prova cobreixen 2 o 3 tessel·les), de manera que les lectures de més amb els arxius sencers encara no estan mesurades a aquests zooms. A z15 són 24 de més a l'escriptori: les veïnes i el relleu z13.
+
 ## Memòria del worker
 
 Les feines del mapa d'hivern van d'una en una. El worker guarda com a molt 12 tessel·les de relleu descodificades d'1 MB, i la feina en curs en descodifica sis com a molt (cinc de relleu i una de bosc), o fins a onze per damunt de z13, on també llegeix el relleu z13. La vista obre un worker propi, amb el mateix codi que el del pendent.
@@ -138,7 +154,7 @@ El programa de dades lliga l'arxiu al pintat així (T009 i T010):
 - **Llacs**: només els del mapa base. Posats costat per costat a l'Aneto, l'aigua de WorldCover semblava neu pàl·lida i se'n deixava de petits; el vel del mapa base els ensenya tots amb la forma clara. El valor d'aigua de l'arxiu no es pinta.
 - **Zona**: cal l'arxiu de pendent i el de boscos de la regió. Sense un dels dos la tessel·la no es pinta.
 - **Prova**: `apps/web/e2e/fixtures/forest/` té unes quantes tessel·les reals (46 i 68 KB). Les dels Alps encara no serveixen a l'e2e, perquè no hi ha arxiu de pendent de prova dels Alps.
-- **JS**: 499,2 KB dels 500. Queden 0,8 KB.
+- **JS**: 499,3 KB dels 500. Queden 0,7 KB.
 
 Llicència i crèdit: vegeu la spec. L'arxiu se serveix en local amb el `plugin` que ja serveix els de pendent, i a R2 quan hi hagi #66.
 
@@ -164,6 +180,8 @@ Els arxius de pendent arriben al mar (el requadre dels Alps té les costes de la
 3. **Detall**: afinar clotes i roca mirant el mapa en 3D, i comparació amb les captures de la prova.
 
 El primer PR porta l'ADR-0007 amb la decisió de dibuixar al navegador.
+
+**Proves al navegador**: `winter.spec.ts` fa servir un relleu inventat (carenes amb un pendent conegut) en lloc de relleu gravat, per saber quin pendent té cada cara.
 
 **Proves**: unitàries per al pintat (dues tessel·les veïnes donen la mateixa vora, el mateix soroll a dos zooms, sense dada no surt blanc, cap color càlid). Al navegador, amb relleu gravat: vista, estats, frases, 390 px i captures base fetes a CI.
 
