@@ -7,8 +7,12 @@ export function LegendBox({ children }: { children: ReactNode }) {
   const { ref, more, scrolls } = useMoreBelow()
   return (
     <div className="legend__box">
-      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a keyboard scrolls it, in Safari too. */}
-      <div className="legend__scroll" ref={ref} tabIndex={scrolls ? 0 : undefined}>
+      {/* A keyboard scrolls it, in Safari too: then it has a name. */}
+      <div
+        className="legend__scroll"
+        ref={ref}
+        {...(scrolls && { tabIndex: 0, role: 'group', 'aria-label': 'Legend text' })}
+      >
         <div className="legend__content">{children}</div>
       </div>
       {more && <MoreBelow />}

@@ -11,7 +11,7 @@ import {
 } from '@ubac/map-engine'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
-import { DOCKED_UPRIGHT, PHONE_LOW } from '../media'
+import { DOCKED_UPRIGHT, PHONE_LOWEST } from '../media'
 import { AvalancheScale } from './AvalancheScale'
 import { BULLETINS_URL, NOTES } from './avalancheCopy'
 import { GlacierNote } from './GlacierNote'
@@ -107,10 +107,10 @@ export function AvalancheView({ map, drawing = false }: Props) {
   // The same ratings read again name the same colours.
   const painted = `${day} ${summary.status} ${[...levels].join()}`
   const colours = useReveal(map, COLOURS, { waiting, painted, stale: hadColours })
-  // On a phone under 800 px tall the figures and the warning do not both fit: the figures scroll
-  // with it, under it. Held sideways, the link too, or the danger sentences would leave the screen.
-  const full = useMedia(`${PHONE_LOW}, ${DOCKED_UPRIGHT}`)
-  const tiny = useMedia(PHONE_LOW)
+  // Where the figures and the warning do not both fit, the figures scroll with it, under it. On a
+  // small phone held sideways the link too, or the danger sentences would leave the screen.
+  const tiny = useMedia(PHONE_LOWEST)
+  const full = useMedia(DOCKED_UPRIGHT) || tiny
 
   useEffect(() => {
     if (drawing) setTapped(null)

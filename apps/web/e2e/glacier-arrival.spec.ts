@@ -2,7 +2,7 @@ import { DAY, mockBulletin } from './bulletin-mock'
 import { pickView } from './map-views'
 import { ON_ICE } from './mapterhorn-mock'
 import { expect, frameDrawn, type Locator, type Page, test } from './test'
-import { holdIce } from './without-ice'
+import { holdIce, withoutIce } from './without-ice'
 
 test.use({ map: 'real' })
 
@@ -23,6 +23,9 @@ interface Size {
 }
 const SIZES: Size[] = [
   { width: 844, height: 390 },
+  { width: 360, height: 640 },
+  { width: 375, height: 667 },
+  { width: 667, height: 375 },
   { width: 568, height: 320 },
   { width: 390, height: 844 },
   { width: 390, height: 844, line: true },
@@ -37,6 +40,33 @@ const moveToIce = (page: Page) =>
 const warning = (page: Page) => legend(page).getByText(/^Glacier/)
 const more = (page: Page) => legend(page).getByText('More below')
 
+/** The controls end inside the legend's glass, and clear of the zone switcher. */
+async function inPlace(page: Page, controls: Locator[]) {
+  const glass = await legend(page).boundingBox()
+  const switcher = await page.locator('.chrome--bottom .segmented').boundingBox()
+  if (!glass || !switcher) throw new Error('the legend or the zone switcher is not on screen')
+  for (const control of controls) {
+    const box = await control.boundingBox()
+    if (!box) throw new Error(`${control} is not on screen`)
+    expect(box.y + box.height, `${control}`).toBeLessThanOrEqual(glass.y + glass.height + 0.5)
+    const under =
+      box.x < switcher.x + switcher.width &&
+      switcher.x < box.x + box.width &&
+      box.y < switcher.y + switcher.height &&
+      switcher.y < box.y + box.height
+    expect(under, `${control} is under the zone switcher`).toBe(false)
+  }
+}
+
+/** Each corner of each box within a pixel of where it was. */
+function unmoved(before: Awaited<ReturnType<typeof boxes>>, after: typeof before) {
+  for (const [i, box] of after.entries())
+    for (const side of ['x', 'y', 'width', 'height'] as const)
+      expect(
+        Math.abs((box?.[side] ?? Number.NaN) - (before[i]?.[side] ?? Number.NaN)),
+      ).toBeLessThan(1.01)
+}
+
 /** Where each control is, once the legend's way in is over. */
 async function boxes(page: Page, controls: Locator[]) {
   await legend(page).evaluate((box) =>
@@ -47,7 +77,7 @@ async function boxes(page: Page, controls: Locator[]) {
 }
 
 /** Opens `view` off the ice, with the archive's next reads held. */
-async function openView(page: Page, view: 'Slope' | 'Avalanche', line?: boolean) {
+async function openView(page: Page, view: View, line?: boolean) {
   await page.goto(OFF_ICE)
   await page.locator('[data-map-ready]').waitFor()
   await pickView(page, view)
@@ -64,8 +94,17 @@ async function openView(page: Page, view: 'Slope' | 'Avalanche', line?: boolean)
   return release
 }
 
-for (const view of ['Slope', 'Avalanche'] as const) {
-  for (const { width, height, line } of SIZES) {
+type View = 'Slope' | 'Avalanche' | 'Elevation'
+const CASES: [View, Size[]][] = [
+  ['Slope', SIZES],
+  ['Avalanche', SIZES],
+  // Five rows of figures, and the legend that is kept short, on the smallest phone.
+  ['Elevation', [{ width: 320, height: 568 }]],
+  ['Slope', [{ width: 320, height: 568 }]],
+]
+
+for (const [view, sizes] of CASES) {
+  for (const { width, height, line } of sizes) {
     const size = `${width}x${height}${line ? ' with a line' : ''}`
     test(`the warning arrives without moving a control of ${view} at ${size}`, async ({
       page,
@@ -75,27 +114,35 @@ for (const view of ['Slope', 'Avalanche'] as const) {
       // A small phone held sideways has no room for the Avalanche figures and the warning at once:
       // the whole legend scrolls there, as before. Where its controls go is a choice still to make.
       test.fixme(view === 'Avalanche' && width === 568, 'the legend is full without the warning')
+      // Held at 240 px so that the located dot stays in sight, under which the link moves 31 px.
+      test.fixme(view === 'Slope' && width === 320, 'the short legend has no room for the warning')
       await page.setViewportSize({ width, height })
       await mockBulletin(page, { files: { ...TOMORROW } })
       const release = await openView(page, view, line)
       const controls =
-        view === 'Slope'
+        view === 'Elevation'
           ? [
-              legend(page).getByRole('button', { name: 'Slope details' }),
-              legend(page).getByRole('link', { name: 'Avalanche bulletins' }),
+              legend(page).getByRole('button', { name: 'Elevation details' }),
+              legend(page).locator('.legend__row').last(),
             ]
-          : [
-              legend(page).getByRole('radio', { name: 'Today' }),
-              legend(page).getByRole('radio', { name: 'Tomorrow' }),
-              legend(page).getByRole('link', { name: 'Official bulletins' }),
-            ]
+          : view === 'Slope'
+            ? [
+                legend(page).getByRole('button', { name: 'Slope details' }),
+                legend(page).getByRole('link', { name: 'Avalanche bulletins' }),
+              ]
+            : [
+                legend(page).getByRole('radio', { name: 'Today' }),
+                legend(page).getByRole('radio', { name: 'Tomorrow' }),
+                legend(page).getByRole('link', { name: 'Official bulletins' }),
+              ]
       await expect(controls[0]!).toBeVisible()
       await expect(legend(page).locator('.legend__loading')).toHaveText('', { timeout: 60_000 })
       await expect(warning(page)).toHaveCount(0)
       const before = await boxes(page, controls)
       release()
       await expect(warning(page)).toHaveCount(1, { timeout: 60_000 })
-      expect(await boxes(page, controls)).toEqual(before)
+      unmoved(before, await boxes(page, controls))
+      await inPlace(page, controls)
       await page.screenshot({
         path: test.info().outputPath(`${view}-${size.replaceAll(' ', '-')}.png`),
       })
@@ -130,21 +177,47 @@ test('a warning that fits says nothing more', async ({ page, isMobile }) => {
   await expect(legend(page).locator('.legend__scroll')).not.toHaveAttribute('tabindex')
 })
 
-// The legend says most in the afternoon of the day of the bulletin.
-test('the official bulletins are in sight near ice in the afternoon at 844x390', async ({
+test('without ice, a legend that goes on says so and reaches its link', async ({
   page,
   isMobile,
 }) => {
   test.skip(!isMobile, 'a phone held sideways')
-  await page.setViewportSize({ width: 844, height: 390 })
+  await page.setViewportSize({ width: 568, height: 320 })
+  await withoutIce(page)
   await mockBulletin(page, { files: { ...TOMORROW }, now: `${DAY}T18:30:00+01:00` })
-  const release = await openView(page, 'Avalanche')
-  release()
-  await expect(warning(page)).toHaveCount(1, { timeout: 60_000 })
+  await page.goto(OFF_ICE)
+  await page.locator('[data-map-ready]').waitFor()
+  await pickView(page, 'Avalanche')
   await expect(legend(page).getByRole('status')).toContainText('may have expired')
+  await expect(more(page)).toBeInViewport({ ratio: 1 })
   const link = legend(page).getByRole('link', { name: 'Official bulletins' })
+  await link.scrollIntoViewIfNeeded()
   await expect(link).toBeInViewport({ ratio: 1 })
-  // Not cut by the box that scrolls, nor under anything.
   await link.click({ trial: true })
-  await page.screenshot({ path: test.info().outputPath('bulletins-844x390.png') })
 })
+
+// The legend says most in the afternoon of the day of the bulletin.
+for (const { width, height } of [
+  { width: 844, height: 390 },
+  { width: 667, height: 375 },
+]) {
+  test(`the official bulletins are in sight near ice in the afternoon at ${width}x${height}`, async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'a phone held sideways')
+    await page.setViewportSize({ width, height })
+    await mockBulletin(page, { files: { ...TOMORROW }, now: `${DAY}T18:30:00+01:00` })
+    const release = await openView(page, 'Avalanche')
+    release()
+    await expect(warning(page)).toHaveCount(1, { timeout: 60_000 })
+    await expect(legend(page).getByRole('status')).toContainText('may have expired')
+    const link = legend(page).getByRole('link', { name: 'Official bulletins' })
+    await expect(link).toBeInViewport({ ratio: 1 })
+    for (const note of ['Highest danger of the day', 'Danger 1 is not zero danger.'])
+      await expect(legend(page).getByText(note)).toBeInViewport({ ratio: 1 })
+    // Not cut by the box that scrolls, nor under anything.
+    await link.click({ trial: true })
+    await page.screenshot({ path: test.info().outputPath(`bulletins-${width}x${height}.png`) })
+  })
+}

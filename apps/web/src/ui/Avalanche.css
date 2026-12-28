@@ -192,7 +192,7 @@
     /* 4 px over the other legends, which the wider right padding below takes back. */
     width: calc(50vw - 44px);
     /* The right side is as wide as the corner, so the scrollbar stays off it. */
-    padding: 4px 16px 0 10px;
+    padding: 0 16px 0 10px;
     /* The notes run inline, so their line height is the box's. */
     font-size: 13px;
     line-height: 1.4;
@@ -200,6 +200,15 @@
 
   .legend__status--room {
     display: block;
+  }
+
+  /* With the words that say the box goes on, the two sentences are on screen without scrolling. */
+  .legend--avalanche .legend__status {
+    font-size: 13px;
+  }
+
+  .legend--avalanche .legend__status:not(:empty) {
+    margin-bottom: 2px;
   }
 
   .legend--avalanche .day-pick .segmented__item span {

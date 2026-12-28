@@ -124,7 +124,8 @@
   min-height: 0;
 }
 
-.legend__box:has(.glacier-note):not(:last-child) {
+/* Only where the warning ends its box: under anything else the margin would move what is above. */
+.legend__box:has(.glacier-note:last-child):not(:last-child) {
   margin-bottom: 8px;
 }
 
@@ -134,11 +135,7 @@
 
 .legend__box .more-below {
   flex: none;
-}
-
-/* The words are for the crevasse warning: with none, the box scrolls as it always did. */
-.legend__box:not(:has(.glacier-note)) .more-below {
-  display: none;
+  line-height: 1;
 }
 
 /* Only where a legend can be short of room: the box cuts what is drawn outside it. */
@@ -153,10 +150,15 @@
     padding-bottom: 1px;
   }
 
-  /* Never scrolled away whole: a line of the warning stays, and the words that say it goes on. */
+  /* The same type with the warning or without it, so that its arrival changes no height. */
+  .legend > .legend__box {
+    font: var(--ubac-type-note);
+  }
+
+  /* Its box never scrolls away whole: a line of it and the words that say it goes on. The line is
+     the warning's where the warning is first; under another message it may be that one's. */
   .legend > .legend__box:has(.glacier-note) {
     min-height: 2lh;
-    font: var(--ubac-type-note);
   }
 
   .legend__scroll:focus-visible,
@@ -169,7 +171,7 @@
 
 /* Upright: under the compass row and the panel of a line, over the switcher, with a row left for
    the map's scale and credit. Never less than what a legend needs beside its warning: on a short
-   phone that is more than the room, and the panel of a line covers the top of the legend. */
+   phone that is more than the room, and the panel of a line covers the top of the legend (#341). */
 @media (--phone-upright) {
   .legend:where(:has(.glacier-note)) {
     --legend-least: 240px;
@@ -180,15 +182,24 @@
       var(--ubac-over-switcher) -
       var(--ubac-touch) -
       var(--track-panel-height, 0px) -
-      8px
+      4px
     );
   }
 }
 
-/* A very short one: the warning gives way sooner, and leaves the middle of the map in sight. */
-@media (--phone-upright) and (--very-short) {
-  .legend:where(:has(.glacier-note):not(.legend--sun, .legend--avalanche)) {
+/* The shortest one: the warning gives way sooner, and leaves the middle of the map in sight.
+   Not the five bands of Elevation, which with it need all the room there is, and tighter. */
+@media (--phone-upright) and (--shortest) {
+  .legend:where(:has(.glacier-note):not(.legend--sun, .legend--avalanche, .legend--elevation)) {
     max-height: var(--legend-least);
+  }
+
+  .legend--elevation {
+    padding-block: 8px;
+  }
+
+  .legend--elevation :is(.legend__head, .legend__list) {
+    margin-bottom: 2px;
   }
 }
 
