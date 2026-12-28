@@ -3,7 +3,7 @@ import { FORBIDDEN } from './forbidden'
 import { pickView, VIEWS, viewList } from './map-views'
 import { ANETO_VIEW, mockDem, mockMapterhorn, ON_ICE } from './mapterhorn-mock'
 import { at, mockSlopedDem, VALLEY } from './sloped-dem'
-import { expect, type Locator, type Page, test } from './test'
+import { expect, type Locator, type Page, sizeTag, test } from './test'
 import { withoutIce } from './without-ice'
 
 test.use({ map: 'light' })
@@ -764,11 +764,9 @@ test('Flat is pressed by a link, and the warning stays with aspects and steps', 
 
 // The button stays under the finger, and the warning is whole, at every size.
 for (const size of SIZES) {
-  test(`keeps Flat still and the warning in view at ${size.width}x${size.height}`, async ({
-    page,
-    isMobile,
-  }) => {
-    test.skip(isMobile !== size.width < 1000, 'one project per size')
+  test(`keeps Flat still and the warning in view at ${size.width}x${size.height}`, {
+    tag: sizeTag(size.width < 1000),
+  }, async ({ page }) => {
     await page.setViewportSize(size)
     await open(page, { unmatched: 4 })
     await enter(page)
@@ -877,11 +875,9 @@ for (const size of SIZES.filter((s) => [1440, 1024, 390, 320, 667, 568].includes
     ['three', THREE, true],
     ['two', { noData: 1, unmatched: 3 }, false],
   ] as const) {
-    test(`moves no button from ${name} messages to one at ${size.width}x${size.height}`, async ({
-      page,
-      isMobile,
-    }) => {
-      test.skip(isMobile !== size.width < 1000, 'one project per size')
+    test(`moves no button from ${name} messages to one at ${size.width}x${size.height}`, {
+      tag: sizeTag(size.width < 1000),
+    }, async ({ page }) => {
       await page.setViewportSize(size)
       await open(page, counts, HASH, distant)
       await enter(page)
@@ -946,11 +942,9 @@ test('the open filter panel on flat ground matches the visual baseline', async (
 // The narrowest and the lowest of the phones that share the screen with a line.
 for (const size of SHARED.filter((s) => [320, 390, 721, 844].includes(s.width))) {
   for (const drawn of [false, true]) {
-    test(`warns on flat ground with a ${drawn ? 'drawn' : 'opened'} line at ${size.width}x${size.height}`, async ({
-      page,
-      isMobile,
-    }) => {
-      test.skip(isMobile !== size.width < 1000, 'one project per size')
+    test(`warns on flat ground with a ${drawn ? 'drawn' : 'opened'} line at ${size.width}x${size.height}`, {
+      tag: sizeTag(size.width < 1000),
+    }, async ({ page }) => {
       await page.setViewportSize(size)
       await open(page, { unmatched: 4 }, `/?view=filter&slope=-5${HASH.slice(1)}`)
       if (drawn) await page.getByRole('button', { name: 'Draw', exact: true }).click()
@@ -1012,8 +1006,9 @@ async function clear(page: Page, selectors: string[], size: { width: number; hei
 }
 
 for (const size of SIZES) {
-  test(`covers nothing at ${size.width}x${size.height}`, async ({ page, isMobile }) => {
-    test.skip(isMobile !== size.width < 1000, 'one project per size')
+  test(`covers nothing at ${size.width}x${size.height}`, {
+    tag: sizeTag(size.width < 1000),
+  }, async ({ page }) => {
     await page.setViewportSize(size)
     await open(page, { unmatched: 4 })
     const chrome = [
@@ -1045,11 +1040,9 @@ for (const size of SIZES) {
 }
 
 for (const size of SHARED) {
-  test(`shares the screen with a line at ${size.width}x${size.height}`, async ({
-    page,
-    isMobile,
-  }) => {
-    test.skip(isMobile !== size.width < 1000, 'one project per size')
+  test(`shares the screen with a line at ${size.width}x${size.height}`, {
+    tag: sizeTag(size.width < 1000),
+  }, async ({ page }) => {
     await page.setViewportSize(size)
     // How small the folded filter is with nothing to warn of.
     await withoutIce(page)
@@ -1063,11 +1056,9 @@ for (const size of SHARED) {
 
 // The crevasse warning makes the folded filter taller, and it stays readable.
 for (const size of SHARED) {
-  test(`shares the screen with a line near ice at ${size.width}x${size.height}`, async ({
-    page,
-    isMobile,
-  }) => {
-    test.skip(isMobile !== size.width < 1000, 'one project per size')
+  test(`shares the screen with a line near ice at ${size.width}x${size.height}`, {
+    tag: sizeTag(size.width < 1000),
+  }, async ({ page }) => {
     await page.setViewportSize(size)
     const { chip, line } = await shareWithLine(page, size)
     // The line frames the map by the size of the screen: the ice is brought into view.
@@ -1127,11 +1118,9 @@ async function shareWithLine(page: Page, size: { width: number; height: number }
 
 // Drawing takes the compass row, and the folded filter stays usable.
 for (const size of SHARED) {
-  test(`shares the screen with a drawn line at ${size.width}x${size.height}`, async ({
-    page,
-    isMobile,
-  }) => {
-    test.skip(isMobile !== size.width < 1000, 'one project per size')
+  test(`shares the screen with a drawn line at ${size.width}x${size.height}`, {
+    tag: sizeTag(size.width < 1000),
+  }, async ({ page }) => {
     await page.setViewportSize(size)
     await open(page, { unmatched: 4 })
     await enter(page)
@@ -1149,11 +1138,9 @@ for (const size of SHARED) {
 
 // The list of views drops over the folded filter, and on a phone over the open sheet.
 for (const size of SIZES.filter((s) => [1440, 390, 320].includes(s.width))) {
-  test(`keeps the list of views on top of the filter at ${size.width}x${size.height}`, async ({
-    page,
-    isMobile,
-  }) => {
-    test.skip(isMobile !== size.width < 1000, 'one project per size')
+  test(`keeps the list of views on top of the filter at ${size.width}x${size.height}`, {
+    tag: sizeTag(size.width < 1000),
+  }, async ({ page }) => {
     await page.setViewportSize(size)
     await open(page, { unmatched: 4 })
     const onTop = async () => {
@@ -1183,11 +1170,9 @@ for (const size of SIZES.filter((s) => [1440, 390, 320].includes(s.width))) {
 
 // On a phone the credit opens where the folded filter is.
 for (const size of SIZES.filter((s) => s.width <= 720 || s.height <= 500)) {
-  test(`keeps the open credit off the folded filter at ${size.width}x${size.height}`, async ({
-    page,
-    isMobile,
-  }) => {
-    test.skip(isMobile !== size.width < 1000, 'one project per size')
+  test(`keeps the open credit off the folded filter at ${size.width}x${size.height}`, {
+    tag: sizeTag(size.width < 1000),
+  }, async ({ page }) => {
     await page.setViewportSize(size)
     await open(page, { unmatched: 4 })
     await enter(page)

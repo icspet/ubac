@@ -5,7 +5,7 @@ import { card, HASH, legend, mockBulletin, tapRegion } from './bulletin-mock'
 import { pickView } from './map-views'
 import { mockDem, mockMapterhorn } from './mapterhorn-mock'
 import { at, mockSlopedDem, VALLEY } from './sloped-dem'
-import { expect, type Locator, type Page, test } from './test'
+import { expect, type Locator, type Page, sizeTag, test } from './test'
 
 test.use({ map: 'light' })
 
@@ -901,8 +901,9 @@ test.describe('draw a line', () => {
     { width: 390, height: 844 },
     { width: 390, height: 664 },
   ]) {
-    test(`covers no control at ${width}x${height} while drawing`, async ({ page, isMobile }) => {
-      test.skip(isMobile !== width < 721, 'one project for each layout')
+    test(`covers no control at ${width}x${height} while drawing`, {
+      tag: sizeTag(width < 721),
+    }, async ({ page }) => {
       await page.setViewportSize({ width, height })
       await mockBulletin(page)
       const aerial = await mockAerial(page)

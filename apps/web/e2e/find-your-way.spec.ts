@@ -2,7 +2,7 @@ import { mockBulletin } from './bulletin-mock'
 import { isMissingArchive, realErrors } from './known-errors'
 import { pickView } from './map-views'
 import { ANETO_VIEW, mockDem, mockMapterhorn } from './mapterhorn-mock'
-import { expect, type Locator, type Page, test } from './test'
+import { expect, type Locator, type Page, sizeTag, test } from './test'
 
 test.use({ map: 'light' })
 
@@ -512,8 +512,9 @@ async function clear(page: Page, others: string[]) {
 }
 
 for (const size of SIZES) {
-  test(`fits the screen at ${size.width}x${size.height}`, async ({ page, isMobile }) => {
-    test.skip(isMobile !== size.width < 900, 'one project per size')
+  test(`fits the screen at ${size.width}x${size.height}`, {
+    tag: sizeTag(size.width < 900),
+  }, async ({ page }) => {
     await page.setViewportSize(size)
     await mockBulletin(page)
     await allow(page)
@@ -580,11 +581,9 @@ for (const size of SIZES) {
     await clear(page, chrome)
   })
 
-  test(`its message covers no button at ${size.width}x${size.height}`, async ({
-    page,
-    isMobile,
-  }) => {
-    test.skip(isMobile !== size.width < 900, 'one project per size')
+  test(`its message covers no button at ${size.width}x${size.height}`, {
+    tag: sizeTag(size.width < 900),
+  }, async ({ page }) => {
     await page.setViewportSize(size)
     await answer(page, 1)
     await open(page)
