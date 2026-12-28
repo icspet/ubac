@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto'
 import type { Page, Route } from '@playwright/test'
 import { PMTiles } from 'pmtiles'
 import { terrarium } from '../../../packages/map-engine/src/slope/plane-fixture'
+import { EARTH_CIRCUMFERENCE_M } from '../../../packages/map-engine/src/slope/slope'
 import { writePmtiles } from '../../../packages/slope-build/src/pmtiles-writer'
 import { encodePng } from '../../../packages/slope-build/src/png'
 import { serveRanges } from './mapterhorn-mock'
@@ -21,7 +22,6 @@ const PERIOD = 1500
 const BASE_HEIGHT = 2200
 /** Over this zoom the app reads the regional archive. */
 const PLANET_MAX_ZOOM = 12
-const EARTH = 40_075_016.686
 const CORS = { 'access-control-allow-origin': '*', 'access-control-expose-headers': '*' }
 
 const columnOf = (lng: number, z: number) => Math.floor(((lng + 180) / 360) * 2 ** z)
@@ -40,7 +40,7 @@ export const ridges =
   }
 
 async function row(z: number, y: number, relief: Relief, lat: number): Promise<Uint8Array> {
-  const metres = (EARTH * Math.cos((lat * Math.PI) / 180)) / (2 ** z * SIZE)
+  const metres = (EARTH_CIRCUMFERENCE_M * Math.cos((lat * Math.PI) / 180)) / (2 ** z * SIZE)
   const rgba = new Uint8ClampedArray(SIZE * SIZE * 4)
   for (let j = 0; j < SIZE; j++) {
     const [r, g, b] = terrarium(relief((y * SIZE + j + 0.5) * metres))

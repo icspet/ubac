@@ -3,7 +3,9 @@ import type { createWinterLayer } from '@ubac/map-engine/winter-layer'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { useEffect, useRef, useState } from 'react'
 import { BULLETINS_URL } from './avalancheCopy'
+import { STEEP_FACES_NOTE } from './filterNote'
 import { GlacierNote } from './GlacierNote'
+import { Info } from './Info'
 import { LoadingColours } from './LoadingColours'
 import { legendHeight } from './publishHeight'
 import { useReveal } from './useReveal'
@@ -74,6 +76,9 @@ export function WinterView({ map }: { map: MapLibreMap | null }) {
         </div>
         <div className="legend__head">
           <h2 className="legend__title">Winter</h2>
+          <Info label="Winter details">
+            <p className="legend__note">{STEEP_FACES_NOTE}</p>
+          </Info>
           <LoadingColours state={status.state} loading="Drawing" incomplete="Incomplete" />
         </div>
         {/* First, so that a low screen shows them without scrolling. */}

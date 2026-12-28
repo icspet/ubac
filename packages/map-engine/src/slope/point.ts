@@ -1,4 +1,5 @@
 import { forget, recall, remember } from '../recent'
+import { CLASS_FLOORS } from './classify'
 import {
   type DecodedImage,
   MAX_LATITUDE,
@@ -150,8 +151,6 @@ export function readPixel(
   return { elevation: centre.at(px, py), slope, aspect: aspect[0] ?? Number.NaN }
 }
 
-const CLASS_THRESHOLDS = [30, 35, 40, 45]
-
 /**
  * Degrees as the card shows them: rounded to one decimal, but never across a class threshold.
  * A value under 30 that would round to 30.0 shows 29.9, because 30.0 would name a class the
@@ -161,7 +160,7 @@ const CLASS_THRESHOLDS = [30, 35, 40, 45]
 export function formatSlope(degrees: number, decimals: 0 | 1 = 1): string {
   const scale = 10 ** decimals
   let steps = Math.round(degrees * scale)
-  for (const threshold of CLASS_THRESHOLDS) {
+  for (const threshold of CLASS_FLOORS) {
     if (degrees < threshold && steps >= threshold * scale) steps = threshold * scale - 1
   }
   return (steps / scale).toFixed(decimals)

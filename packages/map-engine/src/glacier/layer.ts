@@ -1,5 +1,6 @@
 import { glacera, grafit } from '@ubac/design-tokens'
 import type { FillLayerSpecification, Map as MapLibreMap, StyleImageInterface } from 'maplibre-gl'
+import { rgbOf } from '../hex'
 import { GRADE_SOURCE_LAYER } from '../labels/piste-grades'
 import {
   MUNTANYA_REGIONS,
@@ -81,8 +82,6 @@ const EDGE_ALPHA = 150
 const STEPS = 32
 
 type Rgba = readonly [number, number, number, number]
-const rgbOf = (hex: string) =>
-  [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16)) as [number, number, number]
 const TINT: Rgba = [...rgbOf(glacera), TINT_ALPHA]
 const ICE: Rgba = [...rgbOf(glacera), DASH_ALPHA]
 const RIM: Rgba = [...rgbOf(grafit[950]), EDGE_ALPHA]

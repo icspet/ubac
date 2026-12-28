@@ -4,8 +4,15 @@
  * basemap's water stays over it, so that lakes and the coast do not read as snow.
  * Loaded when the view is picked and removed when it is left.
  */
-import { addProtocol, type Map as MapLibreMap, removeProtocol } from 'maplibre-gl'
+import {
+  addProtocol,
+  getMaxParallelImageRequests,
+  type Map as MapLibreMap,
+  removeProtocol,
+  setMaxParallelImageRequests,
+} from 'maplibre-gl'
 import { glacierLayerIds } from '../glacier/layer'
+import { mapWorker } from '../map-worker'
 import { reliefImage, slopeClassSource, timed } from '../protocols'
 import { type RevealMap, retryFailedTiles } from '../reveal/reveal'
 import { createCoverageChecker, type ViewCoverage } from '../slope/coverage'
@@ -53,14 +60,24 @@ export function winterCoverage(
   return checkCoverage(points, signal)
 }
 
+/**
+ * MapLibre reads 16 pictures at a time, the 3D relief among them, and a winter tile that waits for
+ * its turn would hold one of those places. Each one that is asked for adds its own.
+ */
+async function beside<T>(work: () => Promise<T>): Promise<T> {
+  setMaxParallelImageRequests(getMaxParallelImageRequests() + 1)
+  try {
+    return await work()
+  } finally {
+    setMaxParallelImageRequests(getMaxParallelImageRequests() - 1)
+  }
+}
+
 export function createWinterLayer(map: MapLibreMap) {
   const classes = slopeClassSource()
   if (!classes) throw new Error('registerProtocols has not run')
   const draw = workerJobs<WinterJob>(
-    () =>
-      new Worker(new URL('../slope/paint-worker-entry.ts', import.meta.url), {
-        type: 'module',
-      }) as unknown as PaintPort<PaintRequest, PaintReply>,
+    () => mapWorker<PaintPort<PaintRequest, PaintReply>>('winter'),
     { cannot: 'Cannot draw the winter map', failed: 'The winter worker failed' },
   )
   const load = createWinterLoader({
@@ -79,7 +96,7 @@ export function createWinterLayer(map: MapLibreMap) {
       }),
   })
   addProtocol(WINTER_SOURCE, async (params, abort) => ({
-    data: await load(params.url, abort.signal),
+    data: await beside(() => load(params.url, abort.signal)),
   }))
   const add = () => {
     map.addSource(WINTER_SOURCE, {

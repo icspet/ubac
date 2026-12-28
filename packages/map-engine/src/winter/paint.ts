@@ -4,10 +4,12 @@
  * from the ground around a pixel and from its place in the world, never from its place in the tile.
  */
 import { hivern } from '@ubac/design-tokens'
+import { rgbOf } from '../hex'
+import { CLASS_FLOORS } from '../slope/classify'
 import { type TileId, tileCentreLatitude } from '../slope/core'
 import { groundAround, slopeBlock } from '../slope/interpolate'
 import type { ElevationGrid, SideGrids } from '../slope/point'
-import { metersPerPixel } from '../slope/slope'
+import { EARTH_CIRCUMFERENCE_M, metersPerPixel } from '../slope/slope'
 
 /** The sun of the drawing, the same at every hour (spec 019): from the south-east, degrees. */
 const SUN_AZIMUTH = 135
@@ -42,7 +44,7 @@ const FAR_ROUGH_HEIGHT = 0.15
  * ground gets steeper and where the grain and the ribs say so, so that it is not one flat tone.
  * Over the degrees before it the noise brings it in, so that its edge is no line.
  */
-const STEEP_FROM = 45
+const STEEP_FROM = CLASS_FLOORS[3]
 const STEEP_FADE = 5
 const STEEP_COVER = FAR_COVER[0]
 /** How much the slope (up to `FAR_SLOPE[1]`), the grain and the ribs add to it. */
@@ -68,8 +70,6 @@ const TREE_COVER = 0.85
 const NO_ELEVATION = -12_000
 /** Ground this low, in metres, is taken for the sea, which the elevation gives as 0: left clear. */
 const SEA_LEVEL = 0.5
-
-const EARTH = 40_075_016.686
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 
@@ -113,9 +113,6 @@ export function grain(east: number, south: number, pixel: number): number {
   }
   return sum * GRAIN_GAIN
 }
-
-const rgbOf = (hex: string) =>
-  [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16)) as [number, number, number]
 
 /**
  * The heights of a tile and of as far past its sides as `reach` pixels, so that they are read by
@@ -171,7 +168,7 @@ export function paintWinter(
 ): Uint8ClampedArray {
   const size = centre.size
   const cell = (metersPerPixel(tileCentreLatitude(z, row), z) * 512) / size
-  const pixel = EARTH / (2 ** z * size)
+  const pixel = EARTH_CIRCUMFERENCE_M / (2 ** z * size)
   /** A radius in metres as whole pixels, or none where it is under half a pixel. */
   const pixelsIn = (metres: number) => Math.min(size - 1, Math.round(metres / cell))
   const roughAt = pixelsIn(ROUGH_RADIUS)

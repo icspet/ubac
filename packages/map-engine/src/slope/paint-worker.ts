@@ -6,6 +6,7 @@ import { forget, recall, remember } from '../recent'
 import { forestTile, treeCover } from '../winter/cover'
 import { paintWinter } from '../winter/paint'
 import { type Cancel, type JobPort, type JobReply, serveJobs, workerJobs } from '../worker-jobs'
+import { CLASS_FLOORS } from './classify'
 import { type DecodedImage, neighbourTile, type TileId, tileCentreLatitude } from './core'
 import type { DemData } from './dem-source'
 import { type Neighbour, neighbourOffset } from './interpolate'
@@ -47,8 +48,8 @@ export interface WinterJob {
     | undefined
 }
 
-/** The index of the steepest class, 45° and over, in the red of a tile painted `CLASS_IN_RED`. */
-const STEEPEST = 4
+/** The index of the steepest class in the red of a tile painted `CLASS_IN_RED`: from 1. */
+const STEEPEST = CLASS_FLOORS.length
 
 export type PaintPort<Out, In> = JobPort<Out, In>
 export type PaintRequest = ((PaintJob | WinterJob) & { id: number }) | Cancel
@@ -121,21 +122,9 @@ export function servePaint(port: PaintPort<PaintReply, PaintRequest>, deps: Pain
     return deps.encodePng(rgba, ground.size, ground.size)
   }
 
-  /**
-   * Winter tiles go one at a time: each reads up to five elevation pictures of 1 MB once decoded,
-   * and a screen asks for some twenty tiles together.
-   */
-  let turn: Promise<unknown> = Promise.resolve()
-  const inTurn = <T>(work: () => Promise<T>) => {
-    const done = turn.then(work)
-    // Its own caller gets the failure; the next job does not.
-    turn = done.catch(() => {})
-    return done
-  }
-
   serveJobs<PaintJob | WinterJob>(port, async (job, cancelled) => {
     if ('winter' in job) {
-      return inTurn(async () => (cancelled() ? undefined : drawWinter(job, cancelled)))
+      return drawWinter(job, cancelled)
     }
     const { tile, base, centre, around, colours } = job
     const beside = async ([name, dem]: [string, DemData]) => {

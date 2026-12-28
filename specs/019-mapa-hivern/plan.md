@@ -58,7 +58,7 @@ Estimació, a partir de peces semblants ja construïdes (`sun-layer` 3,46 KB, `c
 | Lectura de l'arxiu de boscos (PMTiles ja hi és) | 0,3 |
 | Total | 3,8 |
 
-Mesurat amb l'esquelet (T001, 2026-12-27): 494,3 KB abans i 495,7 amb la vista, la capa, la feina al worker i una llegenda curta, sense el pintat. La funció acabada hi cap. Amb el pintat i la feina al worker (T003): 497,5 KB. Amb la llegenda i els seus estats (T004): 497,8 KB. Amb les correccions de la revisió (mínim de roca, targeta del punt i cua del worker): 498,2 KB, i queden 1,8 KB. Amb els boscos (T009 i T010): 499,2 KB. Amb la mesura del fil principal (T006): 499,3 KB, i queden 0,7 KB.
+Mesurat amb l'esquelet (T001, 2026-12-27): 494,3 KB abans i 495,7 amb la vista, la capa, la feina al worker i una llegenda curta, sense el pintat. La funció acabada hi cap. Amb el pintat i la feina al worker (T003): 497,5 KB. Amb la llegenda i els seus estats (T004): 497,8 KB. Amb les correccions de la revisió (mínim de roca, targeta del punt i cua del worker): 498,2 KB, i queden 1,8 KB. Amb els boscos (T009 i T010): 499,2 KB. Amb la mesura del fil principal (T006): 499,3 KB, i queden 0,7 KB. Després d'ajuntar els workers en un fitxer (#339) i amb la cua a la pàgina: 489,3 KB sense boscos i 490,3 KB amb boscos (2026-12-28).
 
 El marge és just i la primera tasca el mesura. Un worker nou que tornés a portar la descodificació o PMTiles se'l menjaria. Si no hi cap, es para i decideix l'Alex: retallar JS en un altre lloc o passar a imatges fetes abans.
 
@@ -119,7 +119,13 @@ Són una sola passada i inclouen l'índex dels arxius. A z12 i z13 el que es dib
 
 ## Memòria del worker
 
-Les feines del mapa d'hivern van d'una en una. El worker guarda com a molt 12 tessel·les de relleu descodificades d'1 MB, i la feina en curs en descodifica sis com a molt (cinc de relleu i una de bosc), o fins a onze per damunt de z13, on també llegeix el relleu z13. La vista obre un worker propi, amb el mateix codi que el del pendent.
+Les tessel·les d'hivern van d'una en una, i el torn s'espera a la pàgina, abans de llegir res. Una que espera no té cap imatge agafada. La feina en curs en descodifica sis (cinc de relleu i una de bosc), o fins a onze per damunt de z13, on també llegeix el relleu z13, i el worker en guarda com a molt 12 d'1 MB.
+
+Abans cada feina arribava al worker amb tots els bytes. Comptat amb 16 tessel·les demanades alhora: 80 imatges de relleu llegides a z12 i z13 i 116 a z15, ara 5, 5 i 7. A uns 156 KB cada una, les que esperaven en tenien uns 12 MB a z13 i 17 MB a z15, i on no hi ha relleu fi (1 MB cada una), 75 i 109 MB (calculat amb aquestes mides, no mesurat al navegador).
+
+MapLibre llegeix 16 imatges alhora, i el relleu 3D és una d'elles. Cada tessel·la d'hivern demanada n'ocuparia una fins que es pinta, així que la capa suma una plaça per cada una que té pendent. Mentre el mapa es mou MapLibre baixa el límit a 8, i aquest no es pot canviar: llavors el relleu 3D pot haver d'esperar que s'acabin tessel·les d'hivern. No s'ha mesurat al mòbil (T013).
+
+Llegir d'una en una fa trigar més a omplir la pantalla amb una xarxa lenta, i tampoc s'ha mesurat. La vista obre un worker propi (`winter`), amb el mateix codi que el del pendent.
 
 ## Boscos
 
@@ -161,7 +167,7 @@ Llicència i crèdit: vegeu la spec. L'arxiu se serveix en local amb el `plugin`
 ## Cost per tessel·la
 
 - **Fil principal**: demanar el relleu, llegir el bosc, passar els `ArrayBuffer` al worker i rebre el PNG. Estimat per sota d'1 ms. La pujada de la textura és la de qualsevol capa ràster. Es mesura amb `performance.measure`, com `ubac:slope-hand-over`, contra els 4 ms.
-- **Worker**: 38 a 43 ms de mediana (pitjor, 80 ms) per a 512 x 512, pintat de 64 tessel·les z13 i z15 reals a Node a l'ordinador, sense descodificar. Codificar el PNG hi suma 3 ms. Al mòbil, de tres a cinc vegades més (estimat), per damunt del que es preveia.
+- **Worker**: 38 a 43 ms de mediana (pitjor, 80 ms) per a 512 x 512, pintat de 64 tessel·les z13 i z15 reals a Node a l'ordinador, sense descodificar. Codificar el PNG hi suma 3 ms. Aquestes xifres són d'abans del pendent de z13: per damunt de z13 calcular-lo hi suma de 10 a 16 ms (mediana a Node, 2026-12-28). Al mòbil, de tres a cinc vegades més (estimat), per damunt del que es preveia.
 - **Xarxa**: les veïnes de les vores de la pantalla són lectures de més. El filtre les evita repintant; aquí es comença sense, i es compten a la primera tasca.
 
 ## Pantalla
@@ -181,9 +187,7 @@ Els arxius de pendent arriben al mar (el requadre dels Alps té les costes de la
 
 El primer PR porta l'ADR-0007 amb la decisió de dibuixar al navegador.
 
-**Proves al navegador**: `winter.spec.ts` fa servir un relleu inventat (carenes amb un pendent conegut) en lloc de relleu gravat, per saber quin pendent té cada cara.
-
-**Proves**: unitàries per al pintat (dues tessel·les veïnes donen la mateixa vora, el mateix soroll a dos zooms, sense dada no surt blanc, cap color càlid). Al navegador, amb relleu gravat: vista, estats, frases, 390 px i captures base fetes a CI.
+**Proves**: unitàries per al pintat (dues tessel·les veïnes donen la mateixa vora, el mateix soroll a dos zooms, sense dada no surt blanc, cap color càlid). Al navegador (`winter.spec.ts`), amb un relleu inventat de carenes amb un pendent conegut: vista, estats, frases, 390 px i una prova de captura. Les captures base encara no són fetes: les genera CI.
 
 **Riscos**: el JS, el temps al mòbil i la roca que desapareix de lluny.
 
@@ -191,4 +195,4 @@ El primer PR porta l'ADR-0007 amb la decisió de dibuixar al navegador.
 
 ## No comprovat
 
-Cap navegador ni cap mòbil. El pintat en un worker, el PNG i la textura no s'han cronometrat. No s'ha compilat res: les mides de JS són estimacions. No s'ha mirat com es llegeixen els noms ni la trama sobre el blanc, ni si el hash del codi de `slope-build` o el `plugin` de dades necessiten canvis.
+Cap mòbil de veritat: ni temps, ni memòria, ni fluïdesa (T013). No s'han fet les captures base a CI. El navegador s'ha provat amb un relleu inventat i els arxius de prova, de manera que no s'ha mirat l'horitzó amb els arxius sencers, ni com es llegeixen els noms sobre relleu real nevat.

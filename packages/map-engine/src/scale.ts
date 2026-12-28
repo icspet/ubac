@@ -1,11 +1,11 @@
 import { TILE_SIZE } from './camera'
+import { EARTH_CIRCUMFERENCE_M } from './slope/slope'
 
-const EQUATOR_M = 40_075_016.686
 const STEPS = [5, 3, 2, 1]
 
 /** Metres on the ground under one pixel in the middle of the map. */
 export function metresPerPixel(zoom: number, lat: number): number {
-  return (EQUATOR_M * Math.cos((lat * Math.PI) / 180)) / (TILE_SIZE * 2 ** zoom)
+  return (EARTH_CIRCUMFERENCE_M * Math.cos((lat * Math.PI) / 180)) / (TILE_SIZE * 2 ** zoom)
 }
 
 export interface MapScale {
