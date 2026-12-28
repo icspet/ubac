@@ -1,13 +1,11 @@
-import { fileURLToPath } from 'node:url'
 import { FORBIDDEN } from './forbidden'
 import { pickView, viewPicker } from './map-views'
 import { CATALAN, FRENCH, mockStations } from './stations-mock'
 import { expect, type Page, test } from './test'
+import { mockWinterDem } from './winter-mock'
 
 // The snow measured at the stations (spec 020), with invented answers.
 test.use({ map: 'light' })
-
-const screenshotCss = fileURLToPath(new URL('./screenshot.css', import.meta.url))
 
 const NOTES = [
   'Snow depth measured at each station. It says nothing of the slopes around it, nor of stability.',
@@ -294,11 +292,15 @@ test('stations visual baseline', async ({ page }) => {
   const now = Date.parse('2027-02-10T12:00:00Z')
   await page.clock.setFixedTime(now)
   await mockStations(page, { now })
-  await open(page)
+  // High, level ground of our own: the dots stand on it, tilted, and nothing comes from the network.
+  await mockWinterDem(page, { zooms: [7, 8, 9, 10], relief: () => 1800 })
+  await open(page, `${HASH}/0/45`)
   await expect.poll(() => drawn(page)).toEqual(ALL)
   await tap(page, 'Upper Lake')
   await expect(card(page)).toBeVisible()
   await page.mouse.move(0, 0)
   await page.waitForFunction(() => window.__ubacMap?.loaded())
-  await expect(page).toHaveScreenshot('stations.png', { stylePath: screenshotCss })
+  // The tap folds the credit: look at the lasting state.
+  await expect(page.locator('.maplibregl-ctrl-attrib-inner')).toBeHidden()
+  await expect(page).toHaveScreenshot('stations.png')
 })
