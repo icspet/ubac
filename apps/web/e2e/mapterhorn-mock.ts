@@ -37,6 +37,8 @@ export function tileCentre({ z, x, y }: { z: number; x: number; y: number }): [n
   return [lng, lat]
 }
 export const ANETO_VIEW = tileCentre(ANETO_COVERAGE)
+/** On a glacier of the committed mountain archive, north of Aneto. [lng, lat]. */
+export const ON_ICE: [number, number] = [0.6495, 42.6385]
 
 const CORS = { 'access-control-allow-origin': '*', 'access-control-expose-headers': '*' }
 

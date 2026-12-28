@@ -182,19 +182,6 @@
   }
 }
 
-/* With the crevasse warning the legend still ends under the compass row, and leaves the map's
-   scale and credit their row. */
-@media (--phone-upright) {
-  .app:not(:has(.track-panel)) .legend--avalanche:has(.glacier-note):not([data-card="true"]) {
-    max-height: calc(
-      100dvh -
-      var(--ubac-under-compass) -
-      var(--ubac-over-switcher) -
-      var(--ubac-touch)
-    );
-  }
-}
-
 /* This legend is wide: under this width it would reach the zone switcher. */
 @media (--wide) and (--under-940) and (--tall) {
   .legend--avalanche {

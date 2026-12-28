@@ -33,6 +33,9 @@
   (min-width: 721px) and (max-width: 839px);
 @custom-media --narrowest (max-width: 350px);
 
+/* Too narrow for what a low screen puts side by side. */
+@custom-media --slim (max-width: 479px);
+
 /* The filter: where it goes under the compass, and the smallest phones. */
 @custom-media --under-799 (max-width: 799px);
 @custom-media --smallest (max-width: 379px);

@@ -103,16 +103,78 @@
   margin-top: 2px;
 }
 
-/* On a phone held sideways what may not fit scrolls, inside the legend's padding. */
-@media (--low) {
-  .legend__scroll {
+/*
+ * The crevasse warning makes a legend taller than some phones have room for. The legend keeps to
+ * its room, and the warning, or the box it is in, scrolls: never the title, the figures or a link.
+ * `:where` leaves the specificity of `.legend`, so a view can still ask for another room.
+ */
+.legend:where(:has(.glacier-note)) {
+  display: flex;
+  flex-direction: column;
+}
+
+.legend:where(:has(.glacier-note)) > * {
+  flex: none;
+}
+
+.legend:where(:has(.glacier-note)) > :where(.glacier-note, .legend__scroll) {
+  flex: 0 1 auto;
+}
+
+/* Only where a legend can be short of room: the box cuts what is drawn outside it. */
+@media (--small) {
+  .legend > :where(.glacier-note, .legend__scroll) {
     min-height: 0;
     overflow-y: auto;
   }
 
-  /* The box cuts what is drawn outside it. */
+  /* Never scrolled away whole: two lines of the warning stay, whatever else the legend holds. */
+  .legend > .glacier-note {
+    min-height: 2lh;
+    font: var(--ubac-type-note);
+  }
+
   .legend__scroll .legend__retry:focus-visible {
     outline-offset: calc(-1 * var(--ubac-focus-offset));
+  }
+}
+
+/* Upright: under the compass row and the panel of a line, over the switcher, with a row left for
+   the map's scale and credit. Never less than what a legend needs beside its warning. */
+@media (--phone-upright) {
+  .legend:where(:has(.glacier-note)) {
+    --legend-least: 240px;
+    max-height: max(
+      var(--legend-least),
+      100dvh -
+      var(--ubac-under-compass) -
+      var(--ubac-over-switcher) -
+      var(--ubac-touch) -
+      var(--track-panel-height, 0px) -
+      8px
+    );
+  }
+}
+
+/* A very short one: the warning gives way sooner, and leaves the middle of the map in sight. */
+@media (--phone-upright) and (--very-short) {
+  .legend:where(:has(> .glacier-note)) {
+    max-height: var(--legend-least);
+  }
+}
+
+/* Held sideways: under the top row. */
+@media (--low) {
+  .legend:has(.glacier-note) {
+    bottom: var(--ubac-edge-bottom-tight);
+    max-height: var(--ubac-low-legend-height);
+  }
+}
+
+/* There the 2D/3D and location buttons stand left of the compass, on the second row. */
+@media (--low) and (--wide) {
+  .legend:has(.glacier-note) {
+    max-width: calc(50vw - 2 * var(--ubac-touch) - 4px);
   }
 }
 
@@ -144,6 +206,7 @@
 
 .legend__link {
   display: inline-flex;
+  align-self: flex-start;
   align-items: center;
   min-height: 32px;
   color: var(--ubac-neu);

@@ -89,6 +89,31 @@
     white-space: nowrap;
   }
 
+  /* A small phone held sideways, near ice: each class on one line, so that the crevasse warning
+     has its lines under the top row. */
+  .legend--slope:has(.glacier-note) {
+    padding: 6px 10px;
+  }
+
+  .legend--slope:has(.glacier-note) .legend__list {
+    grid-template-columns: auto auto;
+    gap: 0 8px;
+    margin-bottom: 2px;
+  }
+
+  .legend--slope:has(.glacier-note) .legend__row {
+    gap: 6px;
+  }
+
+  .legend--slope:has(.glacier-note) .legend__swatch {
+    width: 14px;
+  }
+
+  .legend--slope:has(.glacier-note) .legend__figure {
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
   /* At 568 px the zone switcher and the two columns only fit side by side with tighter items. */
   .legend--elevation ~ .chrome--bottom .segmented__item span {
     padding: 0 10px;

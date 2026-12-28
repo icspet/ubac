@@ -4,7 +4,7 @@ import { encodePolygons } from '../../../packages/map-engine/src/fixtures/encode
 import { writePmtiles } from '../../../packages/slope-build/src/pmtiles-writer'
 import { mockBulletin, REGIONS, tapRegion } from './bulletin-mock'
 import { pickView, VIEWS } from './map-views'
-import { serveRanges } from './mapterhorn-mock'
+import { ON_ICE, serveRanges } from './mapterhorn-mock'
 import { expect, frameDrawn, test } from './test'
 
 test.use({ map: 'light' })
@@ -19,8 +19,6 @@ const UNMARKED =
 const ON_IT = `Glacier: crevasses possible anywhere. ${OUTLINE_SAID}`
 /** However it goes on: an absent line must not pass for a reworded one. */
 const ANY_NOTE = /^Glacier[: ]/
-/** North of Aneto. [lng, lat]. */
-const ON_ICE: [number, number] = [0.6495, 42.6385]
 /** A chairlift of the Cerler ski area, with its own tile in the committed archive. [lng, lat]. */
 const CERLER: [number, number] = [0.5451, 42.5742]
 /** An invented outline round a place, so that its edges are known. */
