@@ -18,6 +18,7 @@ import { CONTOUR_SOURCE_LAYER } from '../contours/mvt'
 import { CONTOUR_MAX_ZOOM, demTilesFor, ownDemTile } from '../contours/tile'
 import { ELEVATION_FONT } from '../labels/fonts'
 import { PEAK_ELEVATION_SIZE } from '../labels/peak-label'
+import { mapWorker } from '../map-worker'
 import { type RevealMap, watchFailedTiles } from '../reveal/reveal'
 import type { TileId } from '../slope/core'
 import { workerJobs } from '../worker-jobs'
@@ -74,13 +75,10 @@ export interface ContourLayerOptions {
 export function createContourLayer(map: MapLibreMap, options: ContourLayerOptions) {
   const { readDem } = options
   let { painted } = options
-  const trace = workerJobs<TraceJob>(
-    () =>
-      new Worker(new URL('../contours/contour-worker-entry.ts', import.meta.url), {
-        type: 'module',
-      }) as unknown as ReturnType<Parameters<typeof workerJobs<TraceJob>>[0]>,
-    { cannot: 'Cannot trace contours', failed: 'The contour worker failed' },
-  )
+  const trace = workerJobs<TraceJob>(() => mapWorker('contours'), {
+    cannot: 'Cannot trace contours',
+    failed: 'The contour worker failed',
+  })
   const load = async (params: { url: string }, abort: AbortController) => {
     const match = /:\/\/(\d+)\/(\d+)\/(\d+)$/.exec(params.url)
     if (!match) throw new Error(`Not a contour tile: ${params.url}`)

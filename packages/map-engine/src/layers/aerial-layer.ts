@@ -14,6 +14,7 @@ import {
   type AerialServiceId,
   aerialService,
 } from '../aerial/services'
+import { mapWorker } from '../map-worker'
 import { type RevealMap, retryFailedTiles, watchFailedTiles } from '../reveal/reveal'
 import type { TileId } from '../slope/core'
 import { SLOPE_LAYER } from './slope-layer'
@@ -86,12 +87,7 @@ let photo: { users: number; stop: () => void } | undefined
 /** Exported for its test. Has the photo read with `fetchPhoto` until the last map that asked gives it back. */
 export function sharePhoto(fetchPhoto: FetchPhoto): () => void {
   if (!photo) {
-    const worker = clipClient(
-      () =>
-        new Worker(new URL('../aerial/clip-worker-entry.ts', import.meta.url), {
-          type: 'module',
-        }) as unknown as ReturnType<Parameters<typeof clipClient>[0]>,
-    )
+    const worker = clipClient(() => mapWorker('photo'))
     const load = createAerialLoader({ fetchPhoto, draw: worker.draw })
     addProtocol(AERIAL_PROTOCOL, async (params, abort) => ({
       data: await load(params.url, abort.signal),
