@@ -336,3 +336,16 @@ test('fits a short phone', async ({ page, isMobile }) => {
   }
   await share(page).click({ trial: true })
 })
+
+test('opens a link put in the address as the map writes its own place there', {
+  tag: '@light-map',
+}, async ({ page }) => {
+  await page.goto('/')
+  await ready(page)
+  await page.evaluate((url) => {
+    window.location.hash = new URL(url, window.location.href).hash
+    history.replaceState(history.state, '', '/#12/42.6/0.6')
+  }, drawnLink())
+  await expect(panel(page).getByRole('heading', { name: 'Shared line' })).toBeVisible()
+  expect(new URL(page.url()).hash).not.toContain('line=')
+})
