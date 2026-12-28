@@ -2,6 +2,7 @@ import { type AddProtocolAction, addProtocol } from 'maplibre-gl'
 import { FetchSource, PMTiles, Protocol } from 'pmtiles'
 import { readHeadOnce } from './archive-head'
 import { createMapterhornViewSource, type ViewSource } from './coverage'
+import { mapWorker } from './map-worker'
 import { createReliefReadAhead } from './relief/read-ahead'
 import { reliefLoader } from './relief/relief-loader'
 import {
@@ -125,12 +126,7 @@ export function registerProtocols(options: ProtocolOptions = {}): void {
   const relief = shareTiles(
     reliefLoader({
       dem: demSource(),
-      resample: resampleClient(
-        () =>
-          new Worker(new URL('./relief/worker-entry.ts', import.meta.url), {
-            type: 'module',
-          }) as unknown as ResamplePort<ResampleRequest, ResampleReply>,
-      ),
+      resample: resampleClient(() => mapWorker('relief')),
       log: (message) => console.error(message),
     }),
     RESAMPLED_KEPT_BYTES,
@@ -143,12 +139,7 @@ export function registerProtocols(options: ProtocolOptions = {}): void {
   )
   // Precomputed class tiles, read from the slope archives.
   const source = createClassSource({ baseUrl: options.slopeBaseUrl })
-  const paint = paintClient(
-    () =>
-      new Worker(new URL('./slope/paint-worker-entry.ts', import.meta.url), {
-        type: 'module',
-      }) as unknown as PaintPort<PaintRequest, PaintReply>,
-  )
+  const paint = paintClient(() => mapWorker('slope'))
   const slope = shareTiles(
     slopeLoader({
       classes: source,

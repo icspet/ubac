@@ -24,7 +24,7 @@
  * - `classed`: the tile is under z13 and its classes are bound, pixel for pixel as its elevation:
  *   a pixel must pass them too (`matchFar` of `filter-far.ts`), and one of any class meets the
  *   minimum slope. No edge is drawn: round the specks of far ground it would fill the picture. The
- *   class index is in the red (`filter-worker-entry.ts`).
+ *   class index is in the red (`filter-worker.ts`).
  * - Downhill is towards (east, north) = (-east_, south_), and sectors run clockwise from north.
  * - Image row 0 is the top of the canvas.
  */

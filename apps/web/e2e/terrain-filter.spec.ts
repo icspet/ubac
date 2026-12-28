@@ -580,9 +580,9 @@ test.describe('on the map', { tag: '@real-map' }, () => {
   })
 
   test('says it cannot be shown with no WebGL2 in the worker', async ({ page }) => {
-    await page.route('**/assets/filter-worker-entry*.js', async (route) => {
+    await page.route('**/assets/map-worker-entry*.js', async (route) => {
       const response = await route.fetch()
-      const body = `OffscreenCanvas.prototype.getContext = () => null;\n${await response.text()}`
+      const body = `if (self.name === 'filter') OffscreenCanvas.prototype.getContext = () => null;\n${await response.text()}`
       await route.fulfill({ response, body })
     })
     await open(page, undefined, STEEP)
@@ -606,9 +606,12 @@ test.describe('on the map', { tag: '@real-map' }, () => {
     ['its framebuffer', real('framebufferTexture2D', 'function () {}')],
   ] as const) {
     test(`says part could not load where there is no room for ${what}`, async ({ page }) => {
-      await page.route('**/assets/filter-worker-entry*.js', async (route) => {
+      await page.route('**/assets/map-worker-entry*.js', async (route) => {
         const response = await route.fetch()
-        await route.fulfill({ response, body: `${broken}\n${await response.text()}` })
+        await route.fulfill({
+          response,
+          body: `if (self.name === 'filter') ${broken}\n${await response.text()}`,
+        })
       })
       await open(page, undefined, STEEP)
       await enter(page)
