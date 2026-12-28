@@ -20,15 +20,23 @@ export interface WinterReads {
 }
 
 /**
- * One piece of work at a time, in the order asked for. One that is aborted while it waits leaves
- * at once.
+ * How many winter tiles are read at once on the page (#172). One holds up to eleven elevation
+ * pictures, of up to 1 MB each, and a screen asks for some twenty together.
  */
-function oneAtATime() {
+export const WINTER_TILES_AT_ONCE = 6
+
+/**
+ * At most `limit` pieces of work at a time, started in the order asked for. One that is aborted
+ * while it waits leaves at once.
+ */
+function inTurns(limit: number) {
   const waiting: (() => void)[] = []
-  let busy = false
+  let going = 0
   return async <T>(signal: AbortSignal, work: () => Promise<T>): Promise<T> => {
     signal.throwIfAborted()
-    if (busy) {
+    if (going < limit) going++
+    else {
+      // The place of one that ends is handed over, so the count does not change.
       await new Promise<void>((resolve, reject) => {
         const leave = () => {
           waiting.splice(waiting.indexOf(go), 1)
@@ -42,13 +50,12 @@ function oneAtATime() {
         signal.addEventListener('abort', leave, { once: true })
       })
     }
-    busy = true
     try {
       return await work()
     } finally {
       const next = waiting.shift()
       if (next) next()
-      else busy = false
+      else going--
     }
   }
 }
@@ -94,19 +101,27 @@ export function createWinterLoader({ classes, forest, relief, draw }: WinterRead
     const tile: TileId = { z: Number(match[1]), x: Number(match[2]), y: Number(match[3]) }
     // MapLibre draws an empty answer as a clear tile: the relief shows, and nothing is white.
     const nothing = new ArrayBuffer(0)
-    const [wood, covered] = await Promise.all([forest.read(tile, signal), region(tile, signal)])
-    if (!wood || !covered) return nothing
-    const sides: WinterJob['sides'] = {}
-    const finer = tile.z > SLOPE_BASE_ZOOM
-    const [centre, base] = await Promise.all([
-      relief(tile, signal),
-      finer ? baseOf(tile, signal) : undefined,
-      ...SIDES.map(async (side) => {
-        const next = neighbourTile(tile, ...neighbourOffset(side))
-        const image = next && (await relief(next, signal))
-        if (image) sides[side] = image.data
-      }),
-    ])
+    /** The relief of the tile and what the slope of it needs, or nothing outside the region. */
+    const ground = async () => {
+      const covered = await region(tile, signal)
+      if (!covered) return undefined
+      const sides: WinterJob['sides'] = {}
+      const finer = tile.z > SLOPE_BASE_ZOOM
+      const [centre, base] = await Promise.all([
+        relief(tile, signal),
+        finer ? baseOf(tile, signal) : undefined,
+        ...SIDES.map(async (side) => {
+          const next = neighbourTile(tile, ...neighbourOffset(side))
+          const image = next && (await relief(next, signal))
+          if (image) sides[side] = image.data
+        }),
+      ])
+      return { covered, finer, centre, base, sides }
+    }
+    // The forest goes alongside, not before: a tile keeps its turn for no longer than it must.
+    const [wood, read] = await Promise.all([forest.read(tile, signal), ground()])
+    if (!wood || !read) return nothing
+    const { covered, finer, centre, base, sides } = read
     // Without the z13 relief the slope is not known, and no snow is drawn over it.
     if (!centre || (finer && !base)) return nothing
     return draw(
@@ -122,10 +137,7 @@ export function createWinterLoader({ classes, forest, relief, draw }: WinterRead
     )
   }
 
-  /**
-   * Tiles go one at a time: each holds up to eleven elevation pictures, of up to 1 MB each, and a
-   * screen asks for some twenty tiles together. Those that wait have read nothing.
-   */
-  const inTurn = oneAtATime()
+  /** Each keeps its place until its picture is back. Those that wait have read nothing. */
+  const inTurn = inTurns(WINTER_TILES_AT_ONCE)
   return (url: string, signal: AbortSignal) => inTurn(signal, () => load(url, signal))
 }
