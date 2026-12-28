@@ -41,7 +41,6 @@ export {
   addGlacierImage,
   glacierHatched,
   glacierLayerIds,
-  isOlderMountainArchive,
   setGlaciers,
 } from './glacier/layer'
 export { type SteadyMap, steadyGlaciers } from './glacier/steady'

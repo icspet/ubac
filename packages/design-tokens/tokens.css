@@ -90,6 +90,8 @@
   --ubac-low-panel-width: min(320px, calc(50vw - 44px));
   /* Half the screen, less the margins and the compass in the middle. */
   --ubac-half-width: calc(50vw - 48px);
+  /* The tallest legend that stays under the top row of a phone held sideways. */
+  --ubac-low-legend-height: calc(100dvh - var(--ubac-edge-top) - var(--ubac-touch) - 20px);
   /* Left beside a panel for the button of the map's credit. */
   --ubac-credit-room: 40px;
   --ubac-ease: cubic-bezier(0.2, 0.8, 0.2, 1);

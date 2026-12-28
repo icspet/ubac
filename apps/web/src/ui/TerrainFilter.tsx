@@ -37,6 +37,7 @@ import { Segmented } from './Segmented'
 import { SheetHandle } from './SheetHandle'
 import { useInView } from './useInView'
 import { useMedia } from './useMedia'
+import { useMoreBelow } from './useMoreBelow'
 import { useViewSource } from './useViewSource'
 import { loadFilter, saveFilter } from './viewState'
 
@@ -235,9 +236,26 @@ export function TerrainFilterPanel({ state, map, view, point, line }: Props) {
   // The line's panel, which says it, is put away under this one (TerrainFilter.css).
   const lineWarning = line && <p className="filter-line-warning">{LINE_WARNING}</p>
   const glacier = useInView(map, glacierLayerIds)
+  // A short screen bounds the warning, which then scrolls.
+  const warning = useMoreBelow()
+  const warningRef = useCallback(
+    (element: HTMLElement | null) => {
+      warning.ref(element)
+      const stop = glacierHeight(element)
+      return () => {
+        stop?.()
+        warning.ref(null)
+      }
+    },
+    [warning.ref],
+  )
   // The filter marks glacier ground and draws no hatch there.
   const glacierNote = glacier && (
-    <p ref={glacierHeight} className="filter-glacier">
+    <p
+      ref={warningRef}
+      className="filter-glacier"
+      {...(warning.scrolls && { tabIndex: 0, role: 'group', 'aria-label': 'Crevasse warning' })}
+    >
       {GLACIER_UNMARKED_NOTE}
     </p>
   )
