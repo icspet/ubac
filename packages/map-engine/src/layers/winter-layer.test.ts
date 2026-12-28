@@ -3,7 +3,21 @@ import { describe, expect, it, vi } from 'vitest'
 import { glacierLayerIds } from '../glacier/layer'
 import { WINTER_SOURCE } from '../winter/source'
 
-const protocol = vi.hoisted(() => ({ addProtocol: vi.fn(), removeProtocol: vi.fn() }))
+const protocol = vi.hoisted(() => {
+  let limit = 16
+  return {
+    addProtocol: vi.fn(),
+    removeProtocol: vi.fn(),
+    getMaxParallelImageRequests: () => limit,
+    setMaxParallelImageRequests: (next: number) => {
+      limit = next
+    },
+  }
+})
+const loads = vi.hoisted(() => [] as ((picture: ArrayBuffer) => void)[])
+vi.mock('../winter/load', () => ({
+  createWinterLoader: () => () => new Promise<ArrayBuffer>((resolve) => loads.push(resolve)),
+}))
 vi.mock('maplibre-gl', () => protocol)
 vi.mock('../protocols', () => ({ reliefImage: vi.fn(), slopeClassSource: () => ({}) }))
 
@@ -57,5 +71,20 @@ describe('the winter layer', () => {
     expect(order).toEqual(style)
     expect(sources.size).toBe(0)
     expect(protocol.removeProtocol).toHaveBeenCalledWith(WINTER_SOURCE)
+  })
+
+  it('does not count its waiting tiles against what MapLibre reads at a time', async () => {
+    const layer = createWinterLayer(fakeMap(style).map)
+    const answer = protocol.addProtocol.mock.lastCall?.[1]
+    const limit = protocol.getMaxParallelImageRequests
+    // Each tile that waits for its turn would hold one of the places of the 3D relief.
+    const tiles = [1, 2].map((x) =>
+      answer({ url: `${WINTER_SOURCE}://14/${x}/1` }, new AbortController()),
+    )
+    expect(limit()).toBe(18)
+    for (const done of loads.splice(0)) done(new ArrayBuffer(1))
+    await Promise.all(tiles)
+    expect(limit()).toBe(16)
+    layer.destroy()
   })
 })

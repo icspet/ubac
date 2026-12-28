@@ -10,6 +10,7 @@ import type { FilterReply, FilterRequest, TileInput } from './filter-layer'
 
 /** The side of an elevation tile. */
 const DEM_SIZE = 512
+
 interface FilterPort {
   onmessage: ((event: MessageEvent<FilterRequest>) => void) | null
   postMessage: (reply: FilterReply, transfer?: Transferable[]) => void

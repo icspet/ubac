@@ -16,6 +16,40 @@ export interface WinterReads {
   draw: (job: WinterJob, signal: AbortSignal) => Promise<ArrayBuffer>
 }
 
+/**
+ * One piece of work at a time, in the order asked for. One that is aborted while it waits leaves
+ * at once.
+ */
+function oneAtATime() {
+  const waiting: (() => void)[] = []
+  let busy = false
+  return async <T>(signal: AbortSignal, work: () => Promise<T>): Promise<T> => {
+    signal.throwIfAborted()
+    if (busy) {
+      await new Promise<void>((resolve, reject) => {
+        const leave = () => {
+          waiting.splice(waiting.indexOf(go), 1)
+          reject(signal.reason)
+        }
+        const go = () => {
+          signal.removeEventListener('abort', leave)
+          resolve()
+        }
+        waiting.push(go)
+        signal.addEventListener('abort', leave, { once: true })
+      })
+    }
+    busy = true
+    try {
+      return await work()
+    } finally {
+      const next = waiting.shift()
+      if (next) next()
+      else busy = false
+    }
+  }
+}
+
 export function createWinterLoader({ classes, relief, draw }: WinterReads) {
   /** What the archives say of a tile: nothing outside the region. */
   const region = async (
@@ -51,7 +85,7 @@ export function createWinterLoader({ classes, relief, draw }: WinterReads) {
     return centre ? { tile: over, centre: centre.data, around } : undefined
   }
 
-  return async (url: string, signal: AbortSignal): Promise<ArrayBuffer> => {
+  const load = async (url: string, signal: AbortSignal): Promise<ArrayBuffer> => {
     const match = /:\/\/(\d+)\/(\d+)\/(\d+)$/.exec(url)
     if (!match) throw new Error(`Not a winter tile: ${url}`)
     const tile: TileId = { z: Number(match[1]), x: Number(match[2]), y: Number(match[3]) }
@@ -77,4 +111,11 @@ export function createWinterLoader({ classes, relief, draw }: WinterReads) {
       signal,
     )
   }
+
+  /**
+   * Tiles go one at a time: each holds up to eleven elevation pictures, of up to 1 MB each, and a
+   * screen asks for some twenty tiles together. Those that wait have read nothing.
+   */
+  const inTurn = oneAtATime()
+  return (url: string, signal: AbortSignal) => inTurn(signal, () => load(url, signal))
 }

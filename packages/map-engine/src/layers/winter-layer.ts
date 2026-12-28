@@ -4,7 +4,13 @@
  * basemap's water stays over it, so that lakes and the coast do not read as snow.
  * Loaded when the view is picked and removed when it is left.
  */
-import { addProtocol, type Map as MapLibreMap, removeProtocol } from 'maplibre-gl'
+import {
+  addProtocol,
+  getMaxParallelImageRequests,
+  type Map as MapLibreMap,
+  removeProtocol,
+  setMaxParallelImageRequests,
+} from 'maplibre-gl'
 import { glacierLayerIds } from '../glacier/layer'
 import { mapWorker } from '../map-worker'
 import { reliefImage, slopeClassSource, timed } from '../protocols'
@@ -13,6 +19,19 @@ import type { PaintPort, PaintReply, PaintRequest, WinterJob } from '../slope/pa
 import { createWinterLoader } from '../winter/load'
 import { WINTER_MAX_ZOOM, WINTER_MIN_ZOOM, WINTER_SOURCE } from '../winter/source'
 import { workerJobs } from '../worker-jobs'
+
+/**
+ * MapLibre reads 16 pictures at a time, the 3D relief among them, and a winter tile that waits for
+ * its turn would hold one of those places. Each one that is asked for adds its own.
+ */
+async function beside<T>(work: () => Promise<T>): Promise<T> {
+  setMaxParallelImageRequests(getMaxParallelImageRequests() + 1)
+  try {
+    return await work()
+  } finally {
+    setMaxParallelImageRequests(getMaxParallelImageRequests() - 1)
+  }
+}
 
 export function createWinterLayer(map: MapLibreMap) {
   const classes = slopeClassSource()
@@ -36,7 +55,7 @@ export function createWinterLayer(map: MapLibreMap) {
       }),
   })
   addProtocol(WINTER_SOURCE, async (params, abort) => ({
-    data: await load(params.url, abort.signal),
+    data: await beside(() => load(params.url, abort.signal)),
   }))
   const add = () => {
     map.addSource(WINTER_SOURCE, {

@@ -118,3 +118,64 @@ describe('a tile of the winter map', () => {
     expect(reads.draw).not.toHaveBeenCalled()
   })
 })
+
+/** A drawing that ends when the test says, one at a time. */
+function held() {
+  const ends: (() => void)[] = []
+  const draw = vi.fn(() => new Promise<ArrayBuffer>((resolve) => ends.push(() => resolve(painted))))
+  return { draw, end: () => ends.shift()?.() }
+}
+const settled = () => new Promise((resolve) => setTimeout(resolve))
+const url = (x: number) => `ubac-winter://13/${x}/6049`
+
+describe('many winter tiles at once', () => {
+  it('are drawn one at a time, and nothing is read for those that wait', async () => {
+    const { draw, end } = held()
+    const { reads, load } = loader({ draw })
+    const all = Array.from({ length: 16 }, (_, i) => load(url(8000 + 3 * i), signal))
+    await settled()
+    // The tile itself and its four sides, of the one in turn.
+    expect(reads.relief).toHaveBeenCalledTimes(5)
+    for (let i = 0; i < 16; i++) {
+      await settled()
+      end()
+    }
+    expect(await Promise.all(all)).toHaveLength(16)
+    expect(reads.relief).toHaveBeenCalledTimes(80)
+  })
+
+  it('let one that is aborted leave at once, with nothing read for it', async () => {
+    const { draw, end } = held()
+    const { reads, load } = loader({ draw })
+    const gone = new AbortController()
+    const first = load(url(8000), signal)
+    const second = load(url(8003), gone.signal)
+    const third = load(url(8006), signal)
+    gone.abort()
+    await expect(second).rejects.toThrow('abort')
+    await settled()
+    end()
+    await first
+    await settled()
+    end()
+    await third
+    expect(reads.relief).toHaveBeenCalledTimes(10)
+    expect(vi.mocked(reads.relief).mock.calls.map(([t]) => t.x)).not.toContain(8003)
+  })
+
+  it('go on after one that failed', async () => {
+    let calls = 0
+    const { load } = loader({
+      draw: vi.fn(async () => {
+        if (calls++ === 0) throw new Error('broken picture')
+        return painted
+      }),
+    })
+    const [first, second] = await Promise.allSettled([
+      load(url(8000), signal),
+      load(url(8003), signal),
+    ])
+    expect(first?.status).toBe('rejected')
+    expect(second?.status).toBe('fulfilled')
+  })
+})

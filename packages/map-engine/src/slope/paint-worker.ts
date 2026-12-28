@@ -114,21 +114,9 @@ export function servePaint(port: PaintPort<PaintReply, PaintRequest>, deps: Pain
     return deps.encodePng(rgba, ground.size, ground.size)
   }
 
-  /**
-   * Winter tiles go one at a time: each reads up to five elevation pictures of 1 MB once decoded,
-   * and a screen asks for some twenty tiles together.
-   */
-  let turn: Promise<unknown> = Promise.resolve()
-  const inTurn = <T>(work: () => Promise<T>) => {
-    const done = turn.then(work)
-    // Its own caller gets the failure; the next job does not.
-    turn = done.catch(() => {})
-    return done
-  }
-
   serveJobs<PaintJob | WinterJob>(port, async (job, cancelled) => {
     if ('winter' in job) {
-      return inTurn(async () => (cancelled() ? undefined : drawWinter(job, cancelled)))
+      return drawWinter(job, cancelled)
     }
     const { tile, base, centre, around, colours } = job
     const beside = async ([name, dem]: [string, DemData]) => {
