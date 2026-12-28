@@ -190,19 +190,42 @@ describe('many winter tiles at once', () => {
     await Promise.all(rest)
   })
 
-  it('go on after one that failed', async () => {
-    let calls = 0
-    const { load } = loader({
-      draw: vi.fn(async () => {
-        if (calls++ === 0) throw new Error('broken picture')
-        return painted
-      }),
-    })
-    const [first, second] = await Promise.allSettled([
-      load(url(8000), signal),
-      load(url(8003), signal),
-    ])
-    expect(first?.status).toBe('rejected')
-    expect(second?.status).toBe('fulfilled')
+  it('lose none that waits when one is aborted after its turn came', async () => {
+    const { draw, end } = held()
+    const { load } = loader({ draw })
+    const gone = new AbortController()
+    const first = Array.from({ length: N }, (_, i) => load(url(8000 + 3 * i), signal))
+    const left = load(url(9000), gone.signal)
+    const waiting = [load(url(9003), signal), load(url(9006), signal)]
+    await settled()
+    end()
+    await settled()
+    gone.abort()
+    await expect(left).rejects.toThrow('abort')
+    for (let i = 0; i < N + 2; i++) {
+      end()
+      await settled()
+    }
+    expect(draw).toHaveBeenCalledTimes(N + 3)
+    await Promise.all([...first, ...waiting])
+  })
+
+  it('leave every place free once all have ended, also those that failed', async () => {
+    const { draw, end } = held()
+    for (let i = 0; i < N; i++) draw.mockRejectedValueOnce(new Error('broken picture'))
+    const { reads, load } = loader({ draw })
+    const batch = (from: number, size: number) =>
+      Promise.allSettled(Array.from({ length: size }, (_, i) => load(url(from + 3 * i), signal)))
+    const ended = await batch(8000, N)
+    expect(ended.every((result) => result.status === 'rejected')).toBe(true)
+    vi.mocked(reads.relief).mockClear()
+    const again = batch(9000, N + 1)
+    await settled()
+    expect(reads.relief).toHaveBeenCalledTimes(PICTURES * N)
+    for (let i = 0; i < N + 1; i++) {
+      end()
+      await settled()
+    }
+    expect((await again).every((result) => result.status === 'fulfilled')).toBe(true)
   })
 })
