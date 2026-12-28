@@ -58,6 +58,8 @@ function setup(
       terminate: () => {},
       postMessage: (request) => {
         requests.push(request)
+        // A worker says nothing of it when all is well.
+        if (request.type === 'prepare') return
         // The script of the worker never arrived: it fails without having said a word.
         if (options.broken) {
           queueMicrotask(() => worker.onerror?.(new Event('error')))
@@ -289,6 +291,15 @@ describe('createFilterLayer', () => {
     await expect(t.ask()).rejects.toThrow()
     expect(t.views.at(-1)).toEqual({ unavailable: true })
     expect(t.visibility).toEqual(['none'])
+  })
+
+  it('has the shaders made ready before any tile, and again with a new context', async () => {
+    const t = setup()
+    expect(t.requests).toEqual([{ type: 'prepare' }])
+    t.layer.lose()
+    await tick()
+    expect(t.workers()).toBe(2)
+    expect(t.requests.map(({ type }) => type)).toEqual(['prepare', 'lose', 'prepare'])
   })
 
   it('forgets losses that are far apart', async () => {

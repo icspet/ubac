@@ -100,6 +100,27 @@ async function zoomInOut(map) {
   )
 }
 
+/** The frames over 50 ms between two moments, longest first, with the scripts that ran in them. */
+const longFrames = []
+if (PerformanceObserver.supportedEntryTypes.includes('long-animation-frame'))
+  new PerformanceObserver((list) => longFrames.push(...list.getEntries())).observe({
+    type: 'long-animation-frame',
+  })
+const jumps = (from, to) =>
+  longFrames
+    .filter((f) => f.startTime + f.duration > from && f.startTime < to)
+    .sort((a, b) => b.duration - a.duration)
+    .slice(0, 5)
+    .map((f) => ({
+      at: Math.round(f.startTime - from),
+      ms: Math.round(f.duration),
+      drawing: Math.round(f.startTime + f.duration - f.renderStart),
+      scripts: f.scripts.map(
+        (s) =>
+          `${Math.round(s.duration)} ms ${s.invoker} ${s.sourceURL.split('/').pop()}:${s.sourceCharPosition}`,
+      ),
+    }))
+
 /** A flight over ground that is not loaded: tiles are fetched and decoded on the way. */
 async function flight(map, center) {
   map.jumpTo({ center: PYRENEES, zoom: 8, pitch: 0, bearing: 0 })
@@ -108,7 +129,10 @@ async function flight(map, center) {
   map.flyTo({ center, zoom: 13, pitch: 60, bearing: 20, duration: 4000, essential: true })
   const frames = await record(4000, () => {})
   await settled(map)
-  return { ...frames, settledAfter: Math.round(performance.now() - start) }
+  const end = performance.now()
+  // The browser hands over a long frame a little later.
+  await sleep(200)
+  return { ...frames, settledAfter: Math.round(end - start), jumps: jumps(start, start + 4000) }
 }
 
 const LABELS = /^(basemap|peak|mountain)-/
@@ -116,6 +140,22 @@ const show = (map, test, on) => {
   for (const { id } of map.getStyle().layers) {
     if (test.test(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none')
   }
+}
+/** A variant without the layers that `test` names. After it, only those that were seen come back. */
+function without(map, test) {
+  let seen = []
+  return [
+    () => {
+      seen = map
+        .getStyle()
+        .layers.filter((l) => test.test(l.id) && l.layout?.visibility !== 'none')
+        .map(({ id }) => id)
+      for (const id of seen) map.setLayoutProperty(id, 'visibility', 'none')
+    },
+    () => {
+      for (const id of seen) map.setLayoutProperty(id, 'visibility', 'visible')
+    },
+  ]
 }
 const setBlur = (on) => {
   document.getElementById('perf-no-blur')?.remove()
@@ -132,9 +172,12 @@ function variants(map) {
   const ratio = map.getPixelRatio()
   return {
     all: [() => {}, () => {}],
-    'no slope': [() => show(map, /^slope$/, false), () => show(map, /^slope$/, true)],
-    'no labels': [() => show(map, LABELS, false), () => show(map, LABELS, true)],
-    'no hillshade': [() => show(map, /^hillshade$/, false), () => show(map, /^hillshade$/, true)],
+    'no slope': without(map, /^slope$/),
+    'no labels': without(map, LABELS),
+    'no glaciers': without(map, /glacier/),
+    'no pistes': without(map, /piste/),
+    'no contours': without(map, /contour/),
+    'no hillshade': without(map, /^hillshade/),
     'no 3D': [() => map.setTerrain(null), () => map.setTerrain(terrain)],
     'no panel blur': [() => setBlur(false), () => setBlur(true)],
     'pixel ratio 1': [() => map.setPixelRatio(1), () => map.setPixelRatio(ratio)],
@@ -175,11 +218,17 @@ async function run() {
       firstView: firstSettled ? Math.round(performance.now()) : null,
       ...network(),
     },
+    view: params.get('view') ?? 'relief with slope',
+    layers: map
+      .getStyle()
+      .layers.filter((l) => l.layout?.visibility !== 'none')
+      .map(({ id }) => id),
     orbit: {},
     motion: {},
   }
   say(`Load: ${JSON.stringify(result.load)}`)
-  show(map, /^slope$/, true)
+  // The slope over the relief, unless a view was asked for: then what that view draws.
+  if (!params.get('view')) show(map, /^slope$/, true)
 
   if (only.length === 0) {
     // Flights first: they need ground that is not loaded yet.
