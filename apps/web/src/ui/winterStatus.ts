@@ -16,7 +16,7 @@ export function winterStatus(broken: boolean, coverage: LegendCoverage, drawn: C
       : failed
         ? 'Part of the winter map did not load.'
         : coverage === 'outside'
-          ? 'Not drawn outside the Pyrenees and the Alps.'
+          ? 'Not drawn where slope or forest data is missing.'
           : ''
   const unread = coverage === 'unknown' && drawn === 'shown'
   const state: ColourState =

@@ -18,11 +18,13 @@ const SETTLE_MS = 200
  * with the top row kept under the horizon when the sky shows. Checked after each move
  * and again when the map goes idle: the terrain loads after the move ends, and a mountain under
  * the centre pushes the corners onto lower ground farther away, with no new `moveend`.
- * `minZoom`: the first zoom of the view that asks, for one that is not the slope's.
+ * `minZoom` and `covers`: the first zoom of the view that asks and the archives it needs, for one
+ * that is not the slope's. `covers` must be the same function on every render.
  */
 export function useSlopeCoverage(
   map: MapLibreMap | null,
   minZoom = SLOPE_MIN_ZOOM,
+  covers = slopeViewCoverage,
 ): LegendCoverage {
   const [coverage, setCoverage] = useState<LegendCoverage>('pending')
 
@@ -50,11 +52,11 @@ export function useSlopeCoverage(
       })
       const current = new AbortController()
       abort = current
-      slopeViewCoverage(points, current.signal).then(
+      covers(points, current.signal).then(
         (result) => {
           if (!current.signal.aborted) setCoverage(result)
         },
-        // Aborted by a newer move, which runs its own check.
+        // Aborted by a newer move, which runs its own check, or a view whose code did not load.
         () => {},
       )
     }
@@ -73,7 +75,7 @@ export function useSlopeCoverage(
       map.off('moveend', schedule)
       map.off('idle', schedule)
     }
-  }, [map, minZoom])
+  }, [map, minZoom, covers])
 
   return coverage
 }

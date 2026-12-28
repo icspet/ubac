@@ -3,6 +3,7 @@ import type { createWinterLayer } from '@ubac/map-engine/winter-layer'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { useEffect, useRef, useState } from 'react'
 import { BULLETINS_URL } from './avalancheCopy'
+import { CcByLink } from './CcByLink'
 import { STEEP_FACES_NOTE } from './filterNote'
 import { GlacierNote } from './GlacierNote'
 import { Info } from './Info'
@@ -14,9 +15,11 @@ import { useSlopeCoverage } from './useSlopeCoverage'
 import { WinterNotes } from './WinterNotes'
 import { winterStatus } from './winterStatus'
 
-const MISSING_NOTE = 'Forests and lakes are not drawn yet. Ground at sea level is not drawn.'
-
 const COLOURS: Colours = { source: WINTER_SOURCE, layers: [[WINTER_SOURCE, 'raster-opacity']] }
+
+/** Where the view is drawn. Its code comes with the layer's. */
+const covers = async (points: readonly (readonly [number, number])[], signal?: AbortSignal) =>
+  (await import('@ubac/map-engine/winter-layer')).winterCoverage(points, signal)
 
 /** The layer is there while this is mounted, and its code is loaded with it. */
 function useWinterLayer(map: MapLibreMap | null) {
@@ -48,7 +51,7 @@ function useWinterLayer(map: MapLibreMap | null) {
 export function WinterView({ map }: { map: MapLibreMap | null }) {
   const { broken, retry } = useWinterLayer(map)
   const drawn = useReveal(map, COLOURS)
-  const coverage = useSlopeCoverage(map, WINTER_MIN_ZOOM)
+  const coverage = useSlopeCoverage(map, WINTER_MIN_ZOOM, covers)
   const status = winterStatus(broken, coverage, drawn)
 
   return (
@@ -80,7 +83,9 @@ export function WinterView({ map }: { map: MapLibreMap | null }) {
         {/* First, so that a low screen shows them without scrolling. */}
         <WinterNotes />
         <GlacierNote map={map} view="winter" />
-        <p className="legend__note">{MISSING_NOTE}</p>
+        <p className="legend__note">
+          Forest: ESA WorldCover 2021, <CcByLink />. Ground at sea level is not drawn.
+        </p>
         <a className="legend__link" href={BULLETINS_URL} target="_blank" rel="noopener">
           Avalanche bulletins
         </a>

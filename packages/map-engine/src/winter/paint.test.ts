@@ -169,6 +169,53 @@ describe('the drawn winter map', () => {
   })
 })
 
+describe('forest', () => {
+  const surface = plane(20, 135)
+  const covered = (trees: number | undefined, steep?: (x: number, y: number) => boolean) =>
+    paintWinter(tile, gridOf(surface), sidesOf(surface), { steep, trees: () => trees })
+
+  it('leaves open ground as it was', () => {
+    expect(covered(0)).toEqual(paint(surface))
+  })
+
+  it('draws trees darker than snow and cool, with a broken edge', () => {
+    const forest = covered(1)
+    expect(meanLight(forest)).toBeLessThan(meanLight(paint(surface)) - 80)
+    expect(pixels(forest).filter(([r, g, b]) => r > g || g > b)).toEqual([])
+    const edge = covered(0.5)
+    expect(new Set(pixels(edge).map(String)).size).toBeGreaterThan(20)
+  })
+
+  it('paints nothing where there is no forest data', () => {
+    expect(pixels(covered(undefined)).every(([, , , a]) => a === 0)).toBe(true)
+  })
+
+  it('lets the rock of the relief show through the forest', () => {
+    const cliff = plane(65, 315)
+    const forest = paintWinter(tile, gridOf(cliff), sidesOf(cliff), {
+      trees: () => 1,
+    })
+    expect(Math.abs(meanLight(forest) - meanLight(paint(cliff)))).toBeLessThan(12)
+  })
+
+  it('turns what would be snow on a marked pixel into rock, not trees', () => {
+    const marked = () => true
+    const most = meanLight(paint(plane(62, 135), tile, 0, marked)) + 25
+    for (const p of pixels(covered(1, marked))) {
+      expect(light(p)).toBeLessThan(most)
+    }
+    expect(covered(0, marked)).toEqual(paint(surface, tile, 0, marked))
+  })
+
+  it.each([45, 46, 50])('never leaves steep ground as snow, with trees (%i)', (degrees) => {
+    const face = plane(degrees + 0.01, 315)
+    for (const share of [1, 0.5]) {
+      const rgba = paintWinter(tile, gridOf(face), sidesOf(face), { trees: () => share })
+      expect(meanLight(rgba)).toBeLessThan(meanLight(paint(face)) + 1)
+    }
+  })
+})
+
 describe('very steep ground', () => {
   /** A plane of `degrees` falling towards a bearing, on the pixels of a tile of zoom `z`. */
   const face = (zoom: number, degrees: number, towards: number) => {
@@ -226,6 +273,52 @@ describe('very steep ground', () => {
     expect(rocky).toBeGreaterThan(SIZE * SIZE * 0.1)
     expect(rocky).toBeLessThan(SIZE * SIZE * 0.95)
     expect(clearOfSnow(face(14, 35, 315)(), 35, 315)).toBeLessThan(1)
+  })
+})
+
+describe('steep ground in forest', () => {
+  /**
+   * The light of rock alone on such a plane at its brightest (`ROCK_GLOW` over the light it
+   * gets). Trees are darker than that, so anything lighter has snow in it.
+   */
+  const rockOn = (degrees: number, towards: number) => {
+    const rad = (d: number) => (d * Math.PI) / 180
+    const facing =
+      Math.sin(rad(degrees)) * Math.cos(rad(38)) * Math.cos(rad(towards - 135)) +
+      Math.cos(rad(degrees)) * Math.sin(rad(38))
+    const lit = (0.3 + 0.85 * Math.max(0, facing)) * 0.85
+    return light(rgbOf(hivern.roca)) * (0.45 + lit)
+  }
+  /** A forested plane on the pixels of a tile of `zoom`, marked as the classes do under z13. */
+  const wooded = (zoom: number, degrees: number, towards: number) => {
+    const z = zoom + 2
+    const at = {
+      z,
+      x: Math.floor(tile.x * 2 ** (z - tile.z)),
+      y: Math.floor(tile.y * 2 ** (z - tile.z)),
+    }
+    const step = (metersPerPixel(tileCentreLatitude(z, at.y), z) * 512) / SIZE
+    const rise = Math.tan((degrees * Math.PI) / 180) * step
+    const [e, n] = [Math.sin((towards * Math.PI) / 180), Math.cos((towards * Math.PI) / 180)]
+    const surface: Surface = (x, y) => 2500 - rise * (e * x - n * y)
+    return paintWinter(at, gridOf(surface), sidesOf(surface), {
+      steep: zoom < 13 ? () => true : undefined,
+      trees: () => 1,
+    })
+  }
+  const cases = [11, 13, 15].flatMap((z) =>
+    [45, 50].flatMap((degrees) =>
+      [
+        ['in the sun', 135],
+        ['in the shade', 315],
+      ].map(([how, towards]) => [z, degrees, how, towards] as [number, number, string, number]),
+    ),
+  )
+
+  it.each(cases)('has no snow left, z%i, %i degrees %s', (z, degrees, _, towards) => {
+    const corners = [0, SIZE - 1, SIZE * (SIZE - 1), SIZE * SIZE - 1]
+    const inner = pixels(wooded(z, degrees + 0.01, towards)).filter((_, i) => !corners.includes(i))
+    expect(Math.max(...inner.map(light))).toBeLessThan(rockOn(degrees, towards) + 2)
   })
 })
 

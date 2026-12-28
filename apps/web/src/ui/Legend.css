@@ -95,6 +95,19 @@
     color-mix(in srgb, var(--ubac-glacera) 24%, transparent);
 }
 
+/* A link inside a line of small text: in the legends, and under the forecast of the point card. */
+.legend__note a,
+.forecast__small a {
+  color: var(--ubac-neu);
+  text-underline-offset: 3px;
+}
+
+.legend__note a:focus-visible,
+.forecast__small a:focus-visible {
+  outline: var(--ubac-focus-ring);
+  outline-offset: var(--ubac-focus-offset);
+}
+
 .legend__note .legend__figure {
   font-size: 13px;
 }

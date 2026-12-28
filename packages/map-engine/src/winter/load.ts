@@ -5,12 +5,15 @@ import { baseWindow, neighbourOffset } from '../slope/interpolate'
 import { neighboursOfTile } from '../slope/paint'
 import type { Side, WinterJob } from '../slope/paint-worker'
 import { SLOPE_BASE_ZOOM } from '../slope/zooms'
+import type { ForestSource } from './forest-source'
 
 const SIDES: readonly Side[] = ['north', 'south', 'west', 'east']
 
 export interface WinterReads {
-  /** The slope archives: the region that is drawn is theirs, and far out the rock too. */
+  /** The slope archives: what is drawn lies in their region, and far out the rock is theirs. */
   classes: Pick<ClassSource, 'hasClassTile' | 'getClassTile'>
+  /** The forest archives: nothing is drawn where they have no tile. */
+  forest: Pick<ForestSource, 'read'>
   /** The elevation image of a tile, or null where there is none. */
   relief: (tile: TileId, signal: AbortSignal) => Promise<{ data: ArrayBuffer } | null>
   draw: (job: WinterJob, signal: AbortSignal) => Promise<ArrayBuffer>
@@ -57,7 +60,7 @@ function inTurns(limit: number) {
   }
 }
 
-export function createWinterLoader({ classes, relief, draw }: WinterReads) {
+export function createWinterLoader({ classes, forest, relief, draw }: WinterReads) {
   /** What the archives say of a tile: nothing outside the region. */
   const region = async (
     tile: TileId,
@@ -98,23 +101,62 @@ export function createWinterLoader({ classes, relief, draw }: WinterReads) {
     const tile: TileId = { z: Number(match[1]), x: Number(match[2]), y: Number(match[3]) }
     // MapLibre draws an empty answer as a clear tile: the relief shows, and nothing is white.
     const nothing = new ArrayBuffer(0)
-    const covered = await region(tile, signal)
-    if (!covered) return nothing
-    const sides: WinterJob['sides'] = {}
-    const finer = tile.z > SLOPE_BASE_ZOOM
-    const [centre, base] = await Promise.all([
-      relief(tile, signal),
-      finer ? baseOf(tile, signal) : undefined,
-      ...SIDES.map(async (side) => {
-        const next = neighbourTile(tile, ...neighbourOffset(side))
-        const image = next && (await relief(next, signal))
-        if (image) sides[side] = image.data
+    /** The relief of the tile and what the slope of it needs, or nothing outside the region. */
+    const ground = async (signal: AbortSignal) => {
+      const covered = await region(tile, signal)
+      if (!covered) return undefined
+      const sides: WinterJob['sides'] = {}
+      const finer = tile.z > SLOPE_BASE_ZOOM
+      const [centre, base] = await Promise.all([
+        relief(tile, signal),
+        finer ? baseOf(tile, signal) : undefined,
+        ...SIDES.map(async (side) => {
+          const next = neighbourTile(tile, ...neighbourOffset(side))
+          const image = next && (await relief(next, signal))
+          if (image) sides[side] = image.data
+        }),
+      ])
+      return { covered, finer, centre, base, sides }
+    }
+    // The forest goes alongside, not before: a tile keeps its turn for no longer than it must.
+    // With no forest, or one that cannot be read, the tile is not drawn and its relief reads stop,
+    // so that they are over when its turn is.
+    const enough = new AbortController()
+    const [forested, grounded] = await Promise.allSettled([
+      forest.read(tile, signal).then(
+        (wood) => {
+          if (!wood) enough.abort()
+          return wood
+        },
+        (error: unknown) => {
+          enough.abort()
+          throw error
+        },
+      ),
+      ground(AbortSignal.any([signal, enough.signal])).catch((error: unknown) => {
+        // One read that fails stops the others.
+        enough.abort()
+        throw error
       }),
     ])
+    if (forested.status === 'rejected') throw forested.reason
+    const wood = forested.value
+    if (!wood) return nothing
+    if (grounded.status === 'rejected') throw grounded.reason
+    const read = grounded.value
+    if (!read) return nothing
+    const { covered, finer, centre, base, sides } = read
     // Without the z13 relief the slope is not known, and no snow is drawn over it.
     if (!centre || (finer && !base)) return nothing
     return draw(
-      { winter: tile, centre: centre.data, sides, base: base || undefined, ...covered },
+      {
+        winter: tile,
+        centre: centre.data,
+        sides,
+        base: base || undefined,
+        forest: wood,
+        ...covered,
+      },
       signal,
     )
   }

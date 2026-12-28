@@ -90,6 +90,8 @@ export function pmtilesArchive(pmtiles: PMTiles): ClassArchive {
 export interface ClassSourceOptions {
   /** Folder URL of the `slope-6-X-Y.pmtiles` archives. Empty or unset: `/slope-data/`. */
   baseUrl?: string | undefined
+  /** The archive that holds a tile, for one that is not of the slope. */
+  archiveUrl?: (tile: TileId) => string
   /** Opens an archive. Called once per URL while the archive stays usable. */
   openArchive?: (url: string) => ClassArchive
 }
@@ -136,6 +138,7 @@ export function classArchiveUrl(baseUrl: string, { z, x, y }: TileId): string {
  */
 export function createClassSource(options: ClassSourceOptions = {}) {
   const baseUrl = options.baseUrl || DEFAULT_SLOPE_BASE_URL
+  const urlOf = options.archiveUrl ?? ((tile: TileId) => classArchiveUrl(baseUrl, tile))
   const open = options.openArchive ?? ((url: string) => pmtilesArchive(new PMTiles(url)))
   const archives = new Map<string, ClassArchive>()
   const absent = new Set<string>()
@@ -166,7 +169,7 @@ export function createClassSource(options: ClassSourceOptions = {}) {
     operation: (archive: ClassArchive) => Promise<T>,
   ): Promise<T> {
     signal?.throwIfAborted()
-    const url = classArchiveUrl(baseUrl, tile)
+    const url = urlOf(tile)
     if (absent.has(url)) return missing
     const instance = archive(url)
     try {

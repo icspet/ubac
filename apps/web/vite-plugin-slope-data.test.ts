@@ -1,6 +1,12 @@
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { archivePath, basemapData, parseRange, slopeData } from './vite-plugin-slope-data'
+import {
+  archivePath,
+  basemapData,
+  forestData,
+  parseRange,
+  slopeData,
+} from './vite-plugin-slope-data'
 
 describe('archivePath with another prefix', () => {
   const dir = resolve('basemap-dir')
@@ -33,9 +39,10 @@ describe('archivePath with another prefix', () => {
   })
 })
 
-describe('the two registered plugins', () => {
-  it('have different names, so Vite accepts both', () => {
-    expect(slopeData().name).not.toBe(basemapData().name)
+describe('the registered plugins', () => {
+  it('have different names, so Vite accepts them', () => {
+    const names = [slopeData().name, basemapData().name, forestData().name]
+    expect(new Set(names).size).toBe(3)
   })
 })
 

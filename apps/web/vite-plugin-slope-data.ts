@@ -121,7 +121,7 @@ export interface ArchiveDataOptions {
 
 /**
  * Serves the `*.pmtiles` files of a folder at `prefix` with range requests, in `vite` and
- * `vite preview`. Used twice: the slope archives and the label archives.
+ * `vite preview`. Used for the slope, the label and the forest archives.
  */
 export function archiveData(options: ArchiveDataOptions): Plugin {
   const { prefix } = options
@@ -166,6 +166,20 @@ export function basemapData(options: { dir?: string } = {}): Plugin {
     prefix: '/basemap-data/',
     envVar: 'UBAC_BASEMAP_DIR',
     defaultDir: join(homedir(), 'ubac-data', 'basemap'),
+    ...options,
+  })
+}
+
+/**
+ * The forest and water archives of the winter map (`forest-<region>.pmtiles`) at `/forest-data/`,
+ * from `UBAC_FOREST_DIR` (default `~/ubac-data/forest`, where `scripts/forest_tiles.py` writes).
+ */
+export function forestData(options: { dir?: string } = {}): Plugin {
+  return archiveData({
+    name: 'ubac-forest-data',
+    prefix: '/forest-data/',
+    envVar: 'UBAC_FOREST_DIR',
+    defaultDir: join(homedir(), 'ubac-data', 'forest'),
     ...options,
   })
 }

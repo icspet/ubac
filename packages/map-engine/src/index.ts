@@ -51,6 +51,7 @@ export { BASEMAP_ATTRIBUTION } from './labels/sources'
 export { aerialSource, createAerialLayer } from './layers/aerial-layer'
 export { ELEVATION_BANDS, ELEVATION_LAYER } from './layers/elevation-layer'
 export { paintedSlopeZoom, SLOPE_LAYER, SLOPE_SOURCE } from './layers/slope-layer'
+export { CC_BY_4_URL } from './licence'
 export { locationCamera, locationReach, type Position, showLocation } from './location/location'
 export {
   browserPointReader,
