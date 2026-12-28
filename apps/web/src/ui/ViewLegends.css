@@ -62,7 +62,9 @@
     padding-block: 6px;
   }
 
-  .legend--aerial .legend__trouble {
+  /* The status beside its button, not over it: what is under them is read without scrolling. */
+  .legend--aerial .legend__trouble,
+  .legend--winter .legend__trouble {
     display: flex;
     align-items: center;
     gap: 8px;
