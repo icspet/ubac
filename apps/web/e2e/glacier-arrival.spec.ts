@@ -221,3 +221,134 @@ for (const { width, height } of [
     await page.screenshot({ path: test.info().outputPath(`bulletins-${width}x${height}.png`) })
   })
 }
+
+// With a line open its panel covers the legend of a short upright phone: the panel says the warning
+// there (#341). Said once on every phone, and read to its end.
+
+const ON_ICE_VIEW = `/#12/${ON_ICE[1]}/${ON_ICE[0]}/0/0`
+const ON_ICE_LINE =
+  '<gpx version="1.1" creator="test"><trk><trkseg><trkpt lat="42.6385" lon="0.645"/>' +
+  '<trkpt lat="42.645" lon="0.655"/></trkseg></trk></gpx>'
+const PHONES: Size[] = [
+  { width: 320, height: 568 },
+  { width: 360, height: 640 },
+  { width: 375, height: 667 },
+  { width: 390, height: 844 },
+]
+const LINE_VIEWS = ['Slope', 'Relief', 'Elevation', 'Sun', 'Avalanche', 'Aerial'] as const
+
+type Line = 'opened' | 'opened with its charts' | 'being drawn' | 'drawn'
+
+async function openLine(page: Page, line: Line) {
+  if (line === 'being drawn' || line === 'drawn') {
+    await page.getByRole('button', { name: 'Draw', exact: true }).click()
+    const centre = page.locator('.draw-tools__centre')
+    await centre.press('Enter')
+    await page.evaluate(() => window.__ubacMap?.panBy([40, 30], { duration: 0 }))
+    await centre.press('Enter')
+    await expect(page.locator('.draw-point')).toHaveCount(2)
+    if (line === 'drawn') await page.getByRole('button', { name: 'Done' }).click()
+  } else {
+    await page.locator('input[type=file]').setInputFiles({
+      name: 'line.gpx',
+      mimeType: 'application/gpx+xml',
+      buffer: Buffer.from(ON_ICE_LINE),
+    })
+    if (line === 'opened with its charts')
+      await page.getByRole('button', { name: 'Charts and trim' }).click()
+  }
+  await expect(page.locator('.track-panel')).toBeVisible()
+}
+
+/** Its first line and its last can each be brought where nothing is over them. */
+const readToItsEnd = (note: Locator) =>
+  note.evaluate((text) => {
+    let box = text.parentElement
+    while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement
+    const half = Number.parseFloat(getComputedStyle(text).lineHeight) / 2
+    return (['top', 'bottom'] as const).map((end) => {
+      if (box) {
+        const by = text.getBoundingClientRect()[end] - box.getBoundingClientRect()[end]
+        box.scrollTop += by
+      }
+      const { left, width, ...edge } = text.getBoundingClientRect().toJSON()
+      const y = end === 'top' ? edge.top + half : edge.bottom - half
+      return [0.1, 0.5].every((part) =>
+        text.contains(document.elementFromPoint(left + width * part, y)),
+      )
+    })
+  })
+
+for (const { width, height } of PHONES) {
+  for (const line of ['opened', 'drawn'] as const) {
+    test(`the warning is read once with a line ${line} at ${width}x${height}`, {
+      tag: '@light-map',
+    }, async ({ page, isMobile }) => {
+      test.skip(!isMobile, 'a phone held upright')
+      await page.setViewportSize({ width, height })
+      await mockBulletin(page, { files: { ...TOMORROW } })
+      await page.goto(ON_ICE_VIEW)
+      await page.locator('[data-map-ready]').waitFor()
+      await openLine(page, line)
+      for (const view of LINE_VIEWS) {
+        await readsOnce(page, view)
+        await page.screenshot({ path: test.info().outputPath(`${view}.png`) })
+      }
+    })
+  }
+}
+
+for (const line of ['opened with its charts', 'being drawn'] as const) {
+  for (const { width, height } of PHONES.slice(0, 2)) {
+    test(`the warning is read once with a line ${line} at ${width}x${height}`, {
+      tag: '@light-map',
+    }, async ({ page, isMobile }) => {
+      test.skip(!isMobile, 'a phone held upright')
+      await page.setViewportSize({ width, height })
+      await page.goto(ON_ICE_VIEW)
+      await page.locator('[data-map-ready]').waitFor()
+      await openLine(page, line)
+      for (const view of ['Slope', 'Elevation'] as const) await readsOnce(page, view)
+    })
+  }
+}
+
+async function readsOnce(page: Page, view: (typeof LINE_VIEWS)[number]) {
+  // Drawing on a phone has no compass row, and the view list is still in the top row.
+  await pickView(page, view)
+  // The credit opens by itself with a new source, over what is under it.
+  const credit = page.locator('.maplibregl-compact-show .maplibregl-ctrl-attrib-button')
+  if (await credit.isVisible()) await credit.click()
+  const note = page.locator('.glacier-note p:visible')
+  await expect(note, view).toHaveCount(1)
+  await expect(note, view).toHaveText(/^Glacier.*may be out of date\.$/)
+  await expect.poll(() => readToItsEnd(note), view).toEqual([true, true])
+  await expect(page.locator('.track-panel__note'), view).toBeInViewport({ ratio: 1 })
+  if (view === 'Slope')
+    await expect(
+      page.locator('.track-panel').getByText('Slope is not avalanche danger.'),
+    ).toBeInViewport({ ratio: 1 })
+}
+
+for (const { width, height } of PHONES.slice(0, 3)) {
+  test(`the warning arrives over a line without moving a control at ${width}x${height}`, {
+    tag: '@light-map',
+  }, async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'a phone held upright')
+    await page.setViewportSize({ width, height })
+    const release = await openView(page, 'Slope', true)
+    const controls = [
+      page.getByRole('button', { name: 'Remove line' }),
+      page.getByRole('link', { name: 'Avalanche bulletins' }).first(),
+      page.locator('.track-panel__note'),
+      page.getByRole('button', { name: 'Slope details' }),
+      page.locator('.maplibregl-ctrl-attrib-button'),
+    ]
+    await expect(legend(page).locator('.legend__loading')).toHaveText('', { timeout: 60_000 })
+    await expect(page.locator('.glacier-note')).toHaveCount(0)
+    const before = await boxes(page, controls)
+    release()
+    await expect(page.locator('.glacier-note p:visible')).toHaveCount(1, { timeout: 60_000 })
+    unmoved(before, await boxes(page, controls))
+  })
+}
