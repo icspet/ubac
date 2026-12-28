@@ -291,6 +291,8 @@ export function paintWinter(
       if (share) {
         const edge = (share - 0.5) * TREE_EDGE + 0.5 + TREE_GRAIN * speckle(x, south)
         const wooded = clamp(edge, 0, 1)
+        // A dark rib in the shade would read as trees there.
+        carved *= 1 - wooded
         // The rock that the relief shows is over the forest, and no tree is on a marked pixel.
         if (!marked) trees = wooded * TREE_COVER * (1 - bare / ROCK_COVER)
         // What the trees leave of snow on steep ground would read as a clearing: rock takes it.

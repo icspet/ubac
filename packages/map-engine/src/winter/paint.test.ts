@@ -285,8 +285,8 @@ describe('ribs on a steep face', () => {
     2500 -
     Math.tan((55 * Math.PI) / 180) * step * x +
     4 * step * Math.cos((2 * Math.PI * y) / PERIOD)
-  const rows = (offset: number) => {
-    const painted = pixels(paintWinter(at, gridOf(face), sidesOf(face)))
+  const rows = (offset: number, known = {}) => {
+    const painted = pixels(paintWinter(at, gridOf(face), sidesOf(face), known))
     const chosen = painted.filter((_, i) => Math.floor(i / SIZE) % PERIOD === offset)
     return chosen.reduce((sum, p) => sum + light(p), 0) / chosen.length
   }
@@ -294,6 +294,11 @@ describe('ribs on a steep face', () => {
   it('are darker than the grooves between them, whose slope is the same', () => {
     // The grain and the cover alone make them a fifth darker.
     expect(rows(0) / rows(PERIOD / 2)).toBeLessThan(0.7)
+  })
+
+  it('stay lighter than the trees around them in a forest', () => {
+    const forest = { trees: () => 1 }
+    expect(rows(0, forest) / rows(PERIOD / 2, forest)).toBeGreaterThan(1)
   })
 })
 
