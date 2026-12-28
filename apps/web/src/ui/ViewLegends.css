@@ -1,9 +1,4 @@
 @media (--small) {
-  .legend--winter {
-    right: var(--ubac-edge-right);
-    width: auto;
-  }
-
   .legend--slope {
     right: var(--ubac-edge-right);
     width: auto;
@@ -24,6 +19,7 @@
   }
 
   /* Two columns, each read from high to low. */
+  .legend--winter,
   .legend--elevation {
     right: var(--ubac-edge-right);
     width: auto;

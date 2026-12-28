@@ -5,6 +5,7 @@
 import { forget, recall, remember } from '../recent'
 import { paintWinter } from '../winter/paint'
 import { type Cancel, type JobPort, type JobReply, serveJobs, workerJobs } from '../worker-jobs'
+import { CLASS_FLOORS } from './classify'
 import { type DecodedImage, neighbourTile, type TileId, tileCentreLatitude } from './core'
 import type { DemData } from './dem-source'
 import { type Neighbour, neighbourOffset } from './interpolate'
@@ -44,8 +45,8 @@ export interface WinterJob {
     | undefined
 }
 
-/** The index of the steepest class, 45° and over, in the red of a tile painted `CLASS_IN_RED`. */
-const STEEPEST = 4
+/** The index of the steepest class in the red of a tile painted `CLASS_IN_RED`: from 1. */
+const STEEPEST = CLASS_FLOORS.length
 
 export type PaintPort<Out, In> = JobPort<Out, In>
 export type PaintRequest = ((PaintJob | WinterJob) & { id: number }) | Cancel
