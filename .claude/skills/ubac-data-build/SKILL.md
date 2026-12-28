@@ -21,7 +21,7 @@ the same sources and code, a second run skips everything.
 
 - Leave `--concurrency` at 6. Mapterhorn is a free service.
 - `build.lock` left by a crash is deleted by hand, once you have checked that no build is running.
-- An archive over 200 MB breaks the limit Alex set (two Alps archives do today; see #158).
+- An archive over 512 MB breaks the limit Alex set (SC-010 of spec 001). The largest today is 343 MB.
 
 ## Names
 
