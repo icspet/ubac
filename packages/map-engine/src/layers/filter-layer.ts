@@ -498,6 +498,8 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
   }
 
   const add = () => {
+    // The worker can say so before the style is there: then nothing is read for it either.
+    if (unavailable) return
     map.addSource(FILTER_LAYER, {
       type: 'raster',
       tiles: [url()],

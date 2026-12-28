@@ -114,7 +114,8 @@ const jumps = (from, to) =>
     .map((f) => ({
       at: Math.round(f.startTime - from),
       ms: Math.round(f.duration),
-      drawing: Math.round(f.startTime + f.duration - f.renderStart),
+      // 0 for a frame that drew nothing.
+      drawing: f.renderStart ? Math.round(f.startTime + f.duration - f.renderStart) : 0,
       scripts: f.scripts.map(
         (s) =>
           `${Math.round(s.duration)} ms ${s.invoker} ${s.sourceURL.split('/').pop()}:${s.sourceCharPosition}`,

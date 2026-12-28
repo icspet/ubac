@@ -20,6 +20,8 @@ function setup(
     reply?: Exclude<FilterReply['type'], 'missing'>
     /** The worker has dropped the textures it is asked to paint with. */
     dropped?: () => boolean
+    /** The style is not there yet, and the worker has no WebGL2. */
+    unstyled?: boolean
     hold?: boolean
     broken?: boolean
   } = {},
@@ -59,7 +61,11 @@ function setup(
       postMessage: (request) => {
         requests.push(request)
         // A worker says nothing of it when all is well.
-        if (request.type === 'prepare') return
+        if (request.type === 'prepare') {
+          if (options.unstyled)
+            queueMicrotask(() => worker.onmessage?.({ data: { type: 'unsupported' } }))
+          return
+        }
         // The script of the worker never arrived: it fails without having said a word.
         if (options.broken) {
           queueMicrotask(() => worker.onerror?.(new Event('error')))
@@ -103,7 +109,8 @@ function setup(
       tiles = added.tiles
     },
     addLayer: (layer: { id: string }) => layers.add(layer.id),
-    getLayer: (id: string) => (id === 'slope' || layers.has(id) ? {} : undefined),
+    getLayer: (id: string) =>
+      (id === 'slope' && !options.unstyled) || layers.has(id) ? {} : undefined,
     getSource: () => source,
     getStyle: () => ({ layers: [{ id: 'slope' }, { id: 'names' }] }),
     removeLayer: (id: string) => layers.delete(id),
@@ -113,7 +120,7 @@ function setup(
     isSourceLoaded: () => true,
     coveringTiles: () => covering.map((canonical) => ({ canonical })),
     on: (name: string, handler: () => void) => events.set(name, handler),
-    once: () => {},
+    once: (name: string, handler: () => void) => events.set(name, handler),
     off: () => {},
     style: {},
   }
@@ -151,7 +158,8 @@ function setup(
     workers: () => workers,
     replies: held_replies,
     closed,
-    fire: (name: 'idle' | 'moveend') => events.get(name)?.(),
+    added: () => layers.size,
+    fire: (name: 'idle' | 'moveend' | 'style.load') => events.get(name)?.(),
   }
 }
 
@@ -300,6 +308,14 @@ describe('createFilterLayer', () => {
     await tick()
     expect(t.workers()).toBe(2)
     expect(t.requests.map(({ type }) => type)).toEqual(['prepare', 'lose', 'prepare'])
+  })
+
+  it('adds no layer when it hears of no WebGL2 before the style is there', async () => {
+    const t = setup({ unstyled: true })
+    await tick()
+    t.fire('style.load')
+    expect(t.added()).toBe(0)
+    expect(t.views.at(-1)).toEqual({ unavailable: true })
   })
 
   it('forgets losses that are far apart', async () => {
