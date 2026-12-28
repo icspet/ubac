@@ -40,7 +40,9 @@ export default defineConfig({
   },
   use: {
     baseURL: `http://localhost:${port}`,
-    trace: 'retain-on-failure',
+    // On CI only for the retry of a failed test: recording every test, to drop it when it passes,
+    // costs time on a runner without a GPU.
+    trace: ci ? 'on-first-retry' : 'retain-on-failure',
     launchOptions: {
       args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
       // Optional local override, e.g. when Playwright's browser download is blocked.
