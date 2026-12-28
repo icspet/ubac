@@ -11,6 +11,7 @@ function loader(over: Partial<WinterReads> = {}) {
       hasClassTile: vi.fn(async () => 'data' as const),
       getClassTile: vi.fn(async () => ({ coverage: 'data' as const, data: bytes(4) })),
     },
+    forest: { read: vi.fn(async () => bytes(6)) },
     relief: vi.fn(async () => ({ data: bytes(1) })),
     draw: vi.fn(async () => painted),
     ...over,
@@ -32,6 +33,73 @@ describe('a tile of the winter map', () => {
     // From z13 up no classes are read: the relief says where the rock is.
     expect(job?.classes).toBeUndefined()
     expect(reads.classes.getClassTile).not.toHaveBeenCalled()
+  })
+
+  it('hands over the forest of the tile', async () => {
+    const { reads, load } = loader()
+    await load('ubac-winter://14/8222/6049', signal)
+    const [job] = vi.mocked(reads.draw).mock.calls[0] ?? []
+    expect(job?.forest).toEqual(bytes(6))
+  })
+
+  it.each([12, 14])('reads the relief while the forest is still on its way (z%i)', async (z) => {
+    const forest = { read: vi.fn(() => new Promise<ArrayBuffer | null>(() => {})) }
+    const { reads, load } = loader({ forest })
+    void load(`ubac-winter://${z}/8222/6049`, signal)
+    await new Promise((resolve) => setTimeout(resolve))
+    expect(reads.relief).toHaveBeenCalled()
+  })
+
+  /** Reads of the relief that end only when they are aborted. */
+  const never = () => {
+    const signals: AbortSignal[] = []
+    const relief = vi.fn((_: unknown, abort: AbortSignal) => {
+      signals.push(abort)
+      return new Promise<null>((_, reject) =>
+        abort.addEventListener('abort', () => reject(abort.reason)),
+      )
+    })
+    return { relief, signals }
+  }
+
+  it('stops the other relief reads of the tile when one fails', async () => {
+    const { relief, signals } = never()
+    relief.mockRejectedValueOnce(new Error('503'))
+    const { load } = loader({ relief })
+    await expect(load('ubac-winter://15/32888/24196', signal)).rejects.toThrow('503')
+    expect(signals.length).toBeGreaterThan(4)
+    expect(signals.every((s) => s.aborted)).toBe(true)
+  })
+
+  it.each([
+    ['there is none', null],
+    ['it cannot be read', new Error('503')],
+  ])('stops the relief reads of the tile when of the forest %s', async (_, answer) => {
+    const { relief, signals } = never()
+    let settle = () => {}
+    const forest = {
+      read: vi.fn(
+        () =>
+          new Promise<null>((resolve, reject) => {
+            settle = () => (answer ? reject(answer) : resolve(null))
+          }),
+      ),
+    }
+    const { reads, load } = loader({ forest, relief })
+    const tileRead = load('ubac-winter://14/8222/6049', signal)
+    await new Promise((resolve) => setTimeout(resolve))
+    expect(signals.length).toBeGreaterThan(0)
+    settle()
+    if (answer) await expect(tileRead).rejects.toThrow('503')
+    else expect((await tileRead).byteLength).toBe(0)
+    expect(signals.every((s) => s.aborted)).toBe(true)
+    expect(reads.draw).not.toHaveBeenCalled()
+  })
+
+  it.each([12, 14])('is clear where there is no forest data (z%i)', async (z) => {
+    const { reads, load } = loader({ forest: { read: vi.fn(async () => null) } })
+    expect((await load(`ubac-winter://${z}/1/1`, signal)).byteLength).toBe(0)
+    expect(reads.draw).not.toHaveBeenCalled()
   })
 
   it('reads the z13 relief of the slope of the app over z13', async () => {
@@ -102,6 +170,7 @@ describe('a tile of the winter map', () => {
   })
 
   it.each([
+    ['the forest', { forest: { read: vi.fn(async () => Promise.reject(new Error('503'))) } }],
     ['the relief of a side', { relief: vi.fn(async () => Promise.reject(new Error('503'))) }],
     [
       'the slope classes',

@@ -58,7 +58,7 @@ Estimació, a partir de peces semblants ja construïdes (`sun-layer` 3,46 KB, `c
 | Lectura de l'arxiu de boscos (PMTiles ja hi és) | 0,3 |
 | Total | 3,8 |
 
-Mesurat amb l'esquelet (T001, 2026-12-27): 494,3 KB abans i 495,7 amb la vista, la capa, la feina al worker i una llegenda curta, sense el pintat. La funció acabada hi cap. Amb el pintat i la feina al worker (T003): 497,5 KB. Amb la llegenda i els seus estats (T004): 497,8 KB. Amb les correccions de la revisió (mínim de roca, targeta del punt i cua del worker): 498,2 KB, i queden 1,8 KB.
+Mesurat amb l'esquelet (T001, 2026-12-27): 494,3 KB abans i 495,7 amb la vista, la capa, la feina al worker i una llegenda curta, sense el pintat. La funció acabada hi cap. Amb el pintat i la feina al worker (T003): 497,5 KB. Amb la llegenda i els seus estats (T004): 497,8 KB. Amb les correccions de la revisió (mínim de roca, targeta del punt i cua del worker): 498,2 KB, i queden 1,8 KB. Amb els boscos (T009 i T010): 499,2 KB. Amb la mesura del fil principal (T006): 499,3 KB, i queden 0,7 KB. Després d'ajuntar els workers en un fitxer (#339) i amb la cua a la pàgina: 489,3 KB sense boscos i 490,3 KB amb boscos. Amb les correccions de la revisió dels boscos: 490,9 KB (2026-12-28).
 
 El marge és just i la primera tasca el mesura. Un worker nou que tornés a portar la descodificació o PMTiles se'l menjaria. Si no hi cap, es para i decideix l'Alex: retallar JS en un altre lloc o passar a imatges fetes abans.
 
@@ -68,7 +68,7 @@ Funció pura a `packages/map-engine/src/winter/paint.ts`: altures amb vora, mida
 
 - **Llum**: normal del terreny contra un sol fix (135°, 38°). Neu entre un blau d'ombra i un blanc fred.
 - **Roca**: a partir d'uns 47° amb soroll a la vora, com a `winter.py`, i un mínim des dels 45° (vegeu «Roca: el mínim a 45°»).
-- **Bosc i aigua** (segon PR): de l'arxiu, amb la vora trencada pel mateix soroll.
+- **Bosc** (segon PR): de l'arxiu, amb la vora trencada pel mateix soroll. L'aigua és la del mapa base.
 - **Colors**: entrada `hivern` a `design-tokens`.
 
 ### Costures i soroll
@@ -119,7 +119,7 @@ Són una sola passada i inclouen l'índex dels arxius. A z12 i z13 el que es dib
 
 ## Memòria del worker
 
-Les tessel·les d'hivern es llegeixen de sis en sis (`WINTER_TILES_AT_ONCE`) i el worker les pinta d'una en una. El torn s'espera a la pàgina, abans de llegir res, i cada una guarda la plaça fins que té la imatge. La que es pinta en descodifica cinc, o fins a deu per damunt de z13, on també llegeix el relleu z13, i el worker en guarda com a molt 12 d'1 MB.
+Les tessel·les d'hivern es llegeixen de sis en sis (`WINTER_TILES_AT_ONCE`) i el worker les pinta d'una en una. El torn s'espera a la pàgina, abans de llegir res, i cada una guarda la plaça fins que té la imatge. La que es pinta en descodifica sis (cinc de relleu i una de bosc), o fins a onze per damunt de z13, on també llegeix el relleu z13, i el worker en guarda com a molt 12 d'1 MB.
 
 Bytes que esperen, amb 16 tessel·les demanades alhora. Abans de la cua a la pàgina (abf89b6) es llegien de cop 80 imatges de relleu a z12 i z13 i 116 a z15; ara 30, 30 i 45. Les que fan cua a la pàgina no en tenen cap. Les cinc que esperen dins del worker en tenen 25 a z13 (uns 3,9 MB a 156 KB cada una, 25 MB on no hi ha relleu fi) i uns 37 a z15 (5,8 i 37 MB). Abans eren 75 a z13 (11,7 i 75 MB) i 109 a z15 (17 i 109 MB). Els MB són calculats amb aquestes mides, no mesurats al navegador.
 
@@ -133,6 +133,8 @@ Temps des del clic a «Winter» fins que el mapa queda quiet amb totes les tesse
 | 6 | 3,5 s | 1,9 s |
 
 Sis és el més petit dels tres que queda a menys d'un 20 % del temps d'abans. D'una en una trigava de 8,8 a 10,8 s a l'Aneto, amb els boscos.
+
+La taula és sense boscos. Amb boscos, el que pesa és pintar al worker d'una en una: a l'Aneto, les 28 tessel·les hi sumen de 4,0 a 5,0 s (3,3 a 4,2 s sense boscos), d'un total de 5,0 a 6,0 s (4,5 a 5,1 s sense). Són tres passades alternes amb les tessel·les desades al disc, 100 ms d'espera cada una i una altra prova Playwright corrent alhora. Llegir més tessel·les alhora no ho canvia, i llegir el bosc abans o alhora que el relleu no s'ha pogut distingir del soroll. Cal tornar-ho a mesurar amb l'ordinador lliure i al mòbil (T013).
 
 MapLibre llegeix 16 imatges alhora, i el relleu 3D és una d'elles. Cada tessel·la d'hivern demanada n'ocuparia una fins que es pinta, així que la capa suma una plaça per cada una que té pendent. Mentre el mapa es mou MapLibre baixa el límit a 8, i aquest no es pot canviar: llavors el relleu 3D pot haver d'esperar que s'acabin tessel·les d'hivern. No s'ha mesurat al mòbil (T013).
 
@@ -153,7 +155,25 @@ Mesurat el 2026-12-27 sobre una tessel·la z9 a cada lloc (64 tessel·les):
 | 13, Aneto (1 de cada 4) | 5.047 B | 3.356 B | 48 % |
 | 13, Chamonix (1 de cada 4) | 5.714 B | 3.911 B | 43 % |
 
-Estimat per a les dues serralades, amb WebP a 7 KB i 21.760 tessel·les (z9 a z12): uns 150 MB, dels quals uns 25 MB als Pirineus. Les dues mostres són de muntanya amb molt de bosc, i als nivells de lluny no s'ha mesurat res. Z13 afegiria uns 240 MB i no dona més detall que l'origen.
+Arxius generats el 2026-12-27 (`forest_tiles.py`, una tessel·la z9 de terreny cada cop, 3 a 10 s cadascuna, uns 20 minuts en total). WebP sense pèrdua:
+
+| Zoom | Pirineus | Alps |
+|---|---:|---:|
+| 9 | 24 tessel·les, 0,4 MB | 160 tessel·les, 2,7 MB |
+| 10 | 80, 1,2 MB | 570, 8,0 MB |
+| 11 | 256, 3,0 MB | 2.088, 22,8 MB |
+| 12 | 930, 7,3 MB (7.886 B per tessel·la) | 8.050, 59,0 MB (7.324 B per tessel·la) |
+| Arxiu | 12,0 MB | 92,4 MB |
+
+En total 104 MB. A z12 els Pirineus surten amb un 50 % d'arbres i un 6 % d'aigua, els Alps amb un 45 % i un 9 %; el 4 % dels Alps sense dada és mar oberta. Les vores de dues tessel·les z12 veïnes coincideixen a totes. Z13 afegiria uns 240 MB i no dona més detall que l'origen.
+
+El programa de dades lliga l'arxiu al pintat així (T009 i T010):
+
+- **Bosc**: el worker llegeix la tessel·la del bosc (z9 a z12; per damunt, el tros de la z12) i la mostreja amb un 3×3 suavitzat, que treu els esglaons a z14 i z15. S'ha provat de torçar-hi les coordenades amb soroll i la vora sortia estripada. Un píxel marcat com a roca per les classes de pendent no rep arbres, i de z13 en amunt la roca del relleu es veu per damunt del bosc. En un píxel marcat o de 45° o més amb arbres, la roca ocupa també el lloc de la neu que quedava: si no, una paret dins del bosc surt més clara que el bosc i sembla una clariana. A l'Aneto i a Chamonix (z11, z13 i z15, pla i 3D, 2026-12-28), la part de neu d'aquests píxels passa d'un 22 a un 43 % a menys de l'1 %, cap no hi perd roca i els que no tenen arbres no canvien.
+- **Llacs**: només els del mapa base. Posats costat per costat a l'Aneto, l'aigua de WorldCover semblava neu pàl·lida i se'n deixava de petits; el vel del mapa base els ensenya tots amb la forma clara. El valor d'aigua de l'arxiu no es pinta.
+- **Zona**: cal l'arxiu de pendent i el de boscos de la regió. Sense un dels dos la tessel·la no es pinta, i la llegenda diu «Not drawn where slope or forest data is missing.». Si l'arxiu d'una regió falla, les altres es continuen pintant: només falla la tessel·la que cap altra no té.
+- **Prova**: `apps/web/e2e/fixtures/forest/` té unes quantes tessel·les reals (46 i 68 KB). Les dels Alps encara no serveixen a l'e2e, perquè no hi ha arxiu de pendent de prova dels Alps.
+- **JS**: els boscos hi posen 1,0 KB.
 
 Llicència i crèdit: vegeu la spec. L'arxiu se serveix en local amb el `plugin` que ja serveix els de pendent, i a R2 quan hi hagi #66.
 

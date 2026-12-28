@@ -15,10 +15,50 @@ import { glacierLayerIds } from '../glacier/layer'
 import { mapWorker } from '../map-worker'
 import { reliefImage, slopeClassSource, timed } from '../protocols'
 import { type RevealMap, retryFailedTiles } from '../reveal/reveal'
+import { createCoverageChecker, type ViewCoverage } from '../slope/coverage'
 import type { PaintPort, PaintReply, PaintRequest, WinterJob } from '../slope/paint-worker'
+import { createForestSource, type ForestSource } from '../winter/forest-source'
 import { createWinterLoader } from '../winter/load'
-import { WINTER_MAX_ZOOM, WINTER_MIN_ZOOM, WINTER_SOURCE } from '../winter/source'
+import {
+  FOREST_ATTRIBUTION,
+  WINTER_MAX_ZOOM,
+  WINTER_MIN_ZOOM,
+  WINTER_SOURCE,
+} from '../winter/source'
 import { workerJobs } from '../worker-jobs'
+
+let forestRead: ForestSource | undefined
+/** One for the page, so that the archives' indexes are read once. */
+const forestSource = () => {
+  forestRead ??= createForestSource()
+  return forestRead
+}
+
+let checkCoverage: ReturnType<typeof createCoverageChecker> | undefined
+
+/**
+ * Whether the winter map is drawn at every `[lng, lat]` point given: it needs both the slope
+ * classes and the forest there.
+ */
+export function winterCoverage(
+  points: readonly (readonly [number, number])[],
+  signal?: AbortSignal,
+): Promise<ViewCoverage> {
+  const classes = slopeClassSource()
+  if (!classes) return Promise.reject(new Error('registerProtocols has not run'))
+  checkCoverage ??= createCoverageChecker({
+    hasClassTile: async (tile, signal) => {
+      const [slope, wood] = await Promise.all([
+        classes.hasClassTile(tile, signal),
+        forestSource().has(tile, signal),
+      ])
+      return wood ? slope : 'no-data'
+    },
+    // What the slope layer reads says nothing of the forest.
+    onCoverage: () => () => {},
+  })
+  return checkCoverage(points, signal)
+}
 
 /**
  * MapLibre reads 16 pictures at a time, the 3D relief among them, and a winter tile that waits for
@@ -42,10 +82,11 @@ export function createWinterLayer(map: MapLibreMap) {
   )
   const load = createWinterLoader({
     classes,
+    forest: forestSource(),
     relief: reliefImage,
     draw: (job, signal) =>
       timed('ubac:winter-hand-over', () => {
-        const read = [job.centre, job.classes, ...Object.values(job.sides)]
+        const read = [job.centre, job.classes, job.forest, ...Object.values(job.sides)]
         if (job.base) read.push(job.base.centre, ...Object.values(job.base.around))
         return draw(
           job,
@@ -64,6 +105,7 @@ export function createWinterLayer(map: MapLibreMap) {
       tileSize: 512,
       minzoom: WINTER_MIN_ZOOM,
       maxzoom: WINTER_MAX_ZOOM,
+      attribution: FOREST_ATTRIBUTION,
     })
     map.addLayer(
       { id: WINTER_SOURCE, type: 'raster', source: WINTER_SOURCE, minzoom: WINTER_MIN_ZOOM },

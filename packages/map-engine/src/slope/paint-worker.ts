@@ -3,6 +3,7 @@
  * `servePaint` runs in the worker, `paintClient` on the page.
  */
 import { forget, recall, remember } from '../recent'
+import { forestTile, treeCover } from '../winter/cover'
 import { paintWinter } from '../winter/paint'
 import { type Cancel, type JobPort, type JobReply, serveJobs, workerJobs } from '../worker-jobs'
 import { CLASS_FLOORS } from './classify'
@@ -39,6 +40,8 @@ export interface WinterJob {
   sides: Partial<Record<Side, ArrayBuffer>>
   /** Under z13, the slope classes of the tile as the archives hold them: its rock comes from them. */
   classes?: ArrayBuffer | undefined
+  /** The forest tile that covers it (`winter/cover.ts`). */
+  forest: ArrayBuffer
   /** Over z13, the elevation of the z13 tile over it: the slope of the app is that relief's. */
   base?:
     | { tile: TileId; centre: ArrayBuffer; around: Partial<Record<Neighbour, ArrayBuffer>> }
@@ -95,23 +98,27 @@ export function servePaint(port: PaintPort<PaintReply, PaintRequest>, deps: Pain
     return closeUpSlope(tile, ground, Object.fromEntries(others), cell)
   }
   const drawWinter = async (job: WinterJob, cancelled: () => boolean) => {
-    const { winter, centre, sides, classes } = job
+    const { winter, centre, sides, classes, forest } = job
     const { z, x, y } = winter
     // Apart from the tiles of the slope, which are kept by the same names.
     const read = async (name: string, bytes: ArrayBuffer) =>
       imageGrid(await decoded(`winter ${name}`, bytes))
+    const over = forestTile(winter)
     const beside = async ([side, bytes]: [string, ArrayBuffer]) => {
       const [dx, dy] = neighbourOffset(side as Side)
       return [side, await read(`${z}/${x + dx}/${y + dy}`, bytes)] as const
     }
-    const [ground, steep, slopes, ...others] = await Promise.all([
+    const [ground, steep, wood, slopes, ...others] = await Promise.all([
       read(`${z}/${x}/${y}`, centre),
       classes && steepestOf(classes),
+      decoded(`forest ${over.z}/${over.x}/${over.y}`, forest),
       job.base && slopesOf(winter, job.base, read),
       ...Object.entries(sides).map(beside),
     ])
     if (cancelled()) return
-    const rgba = paintWinter(winter, ground, Object.fromEntries(others), { steep, slopes })
+    const trees = treeCover(wood, winter, ground.size)
+    const known = { steep, slopes, trees }
+    const rgba = paintWinter(winter, ground, Object.fromEntries(others), known)
     return deps.encodePng(rgba, ground.size, ground.size)
   }
 

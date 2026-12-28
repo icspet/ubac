@@ -1,7 +1,8 @@
 /**
- * The drawn winter map of one tile (spec 019): snow lit by the shape of the ground, and rock where
- * it is very steep. A tile and its neighbours meet without a seam, because everything here comes
- * from the ground around a pixel and from its place in the world, never from its place in the tile.
+ * The drawn winter map of one tile (spec 019): snow lit by the shape of the ground, rock where it
+ * is very steep, and the forest it is told of. A tile and its neighbours meet without a seam,
+ * because everything here comes from the ground around a pixel and from its place in the world,
+ * never from its place in the tile.
  */
 import { hivern } from '@ubac/design-tokens'
 import { rgbOf } from '../hex'
@@ -60,6 +61,11 @@ const ROUGH_RADIUS = 15
 const ROUGH_HEIGHT = 4
 /** Hollows get less light and crests more: the radii in metres that are looked at. */
 const HOLLOW_RADII = [30, 100, 300] as const
+
+/** How sharp the edge of the forest is, how much the grain breaks it, and how much it covers. */
+const TREE_EDGE = 4
+const TREE_GRAIN = 0.35
+const TREE_COVER = 0.85
 
 /** Lower than any ground: what an image holds where there is no elevation. */
 const NO_ELEVATION = -12_000
@@ -134,7 +140,7 @@ function heightsAround(centre: ElevationGrid, sides: SideGrids, reach: number) {
 }
 
 /** What is known of the ground of a tile besides its own relief. */
-export interface KnownSlopes {
+export interface KnownGround {
   /** Pixels that hold ground of the steepest class, for far out: the rock then comes from it. */
   steep?: ((x: number, y: number) => boolean) | undefined
   /**
@@ -142,18 +148,24 @@ export interface KnownSlopes {
    * z13 relief. The finer relief of the tile can be smoother than that.
    */
   slopes?: Float32Array | undefined
+  /** The share of trees of a pixel, 0 to 1, or nothing where there is no data. */
+  trees?: ((x: number, y: number) => number | undefined) | undefined
 }
 
 /**
  * The RGBA pixels of a tile, row by row. `sides` are the four tiles that share a side with it,
  * less those that do not exist. Far out the relief is smoother than the ground, so `steep` says
- * where the rock is.
+ * where the rock is, and no forest is drawn over such a pixel.
+ *
+ * `trees` says how much forest a pixel has. Where it answers nothing there is no data, and the
+ * pixel is left clear: snow is not drawn where there may be forest. Without it, none is drawn. On
+ * steep or marked ground with trees, rock takes the place of the snow, or it reads as a clearing.
  */
 export function paintWinter(
   { z, x: column, y: row }: TileId,
   centre: ElevationGrid,
   sides: SideGrids,
-  { steep, slopes }: KnownSlopes = {},
+  { steep, slopes, trees: forestAt }: KnownGround = {},
 ): Uint8ClampedArray {
   const size = centre.size
   const cell = (metersPerPixel(tileCentreLatitude(z, row), z) * 512) / size
@@ -196,16 +208,18 @@ export function paintWinter(
     return false
   }
 
+  const speckle = (x: number, south: number) =>
+    grain((column * size + x + 0.5) * pixel, south, pixel)
+
   const azimuth = (SUN_AZIMUTH * Math.PI) / 180
   const altitude = (SUN_ALTITUDE * Math.PI) / 180
   const sunEast = Math.sin(azimuth) * Math.cos(altitude)
   const sunNorth = Math.cos(azimuth) * Math.cos(altitude)
   const sunUp = Math.sin(altitude)
-  const [shade, snow, rock] = [hivern.ombra, hivern.neu, hivern.roca].map(rgbOf) as [
-    [number, number, number],
-    [number, number, number],
-    [number, number, number],
-  ]
+  const shade = rgbOf(hivern.ombra)
+  const snow = rgbOf(hivern.neu)
+  const rock = rgbOf(hivern.roca)
+  const wood = rgbOf(hivern.bosc)
 
   const out = new Uint8ClampedArray(size * size * 4)
   for (let y = 0; y < size; y++) {
@@ -215,6 +229,8 @@ export function paintWinter(
       const i = y * size + x
       const at = (y + reach) * stride + x + reach
       if ((heights[at] as number) <= SEA_LEVEL) continue
+      const share = forestAt?.(x, y)
+      if (forestAt && share === undefined) continue
       const east = downhill[2 * i] as number
       const north = downhill[2 * i + 1] as number
       const facing =
@@ -231,20 +247,21 @@ export function paintWinter(
       const degrees = slope[i] as number
       const marked = steep?.(x, y)
       let bare = 0
-      // The least that very steep ground shows.
+      // The least that very steep ground shows, and how far a pixel is that steep, 0 to 1.
       let least = 0
+      let there = 0
       const steepest = slopes ? Math.max(degrees, slopes[i] as number) : degrees
       if (steepest > ROCK_FROM - 2 * ROCK_GRAIN - ROCK_ROUGH) {
-        const speckle = grain((column * size + x + 0.5) * pixel, south, pixel)
+        const noise = speckle(x, south)
         // With the classes, they say where the rock is, and the relief only how it looks.
         if (marked !== false) {
-          const past = degrees + ROCK_GRAIN * speckle + ROCK_ROUGH * rough - ROCK_FROM
+          const past = degrees + ROCK_GRAIN * noise + ROCK_ROUGH * rough - ROCK_FROM
           bare = clamp(past / ROCK_RAMP, 0, 1) * ROCK_COVER
         }
-        const into = steepest + ROCK_GRAIN * clamp(speckle, -1, 1) - (STEEP_FROM - STEEP_FADE)
-        const there = steepest >= STEEP_FROM ? 1 : clamp(into / STEEP_FADE, 0, 1)
+        const into = steepest + ROCK_GRAIN * clamp(noise, -1, 1) - (STEEP_FROM - STEEP_FADE)
+        there = steepest >= STEEP_FROM ? 1 : clamp(into / STEEP_FADE, 0, 1)
         const tilt = clamp((steepest - STEEP_FROM) / (FAR_SLOPE[1] - STEEP_FROM), 0, 1)
-        const texture = clamp(speckle * 0.5 + rough, -1, 1)
+        const texture = clamp(noise * 0.5 + rough, -1, 1)
         const more = STEEP_TILT * tilt + STEEP_ROUGH * Math.max(0, texture)
         least = there * (STEEP_COVER + more)
       }
@@ -261,12 +278,23 @@ export function paintWinter(
       }
       bare = Math.max(bare, least)
 
+      let trees = 0
+      if (share) {
+        const edge = (share - 0.5) * TREE_EDGE + 0.5 + TREE_GRAIN * speckle(x, south)
+        const wooded = clamp(edge, 0, 1)
+        // The rock that the relief shows is over the forest, and no tree is on a marked pixel.
+        if (!marked) trees = wooded * TREE_COVER * (1 - bare / ROCK_COVER)
+        // What the trees leave of snow on steep ground would read as a clearing: rock takes it.
+        bare += (1 - bare) * (marked ? 1 : there) * wooded
+      }
+
       const towards = clamp((lit - 0.3) / 0.75, 0, 1)
       for (let c = 0; c < 3; c++) {
         const from = shade[c as 0]
         const white = from + (snow[c as 0] - from) * towards
         const stone = rock[c as 0] * (glow + lit)
-        out[4 * i + c] = white + (stone - white) * bare
+        const colour = white + (stone - white) * bare
+        out[4 * i + c] = colour + (wood[c as 0] * (0.55 + 0.9 * lit) - colour) * trees
       }
       out[4 * i + 3] = 255
     }
