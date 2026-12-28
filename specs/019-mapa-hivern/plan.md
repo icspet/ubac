@@ -119,13 +119,24 @@ Són una sola passada i inclouen l'índex dels arxius. A z12 i z13 el que es dib
 
 ## Memòria del worker
 
-Les tessel·les d'hivern van d'una en una, i el torn s'espera a la pàgina, abans de llegir res. Una que espera no té cap imatge agafada. La feina en curs en descodifica cinc, o fins a deu per damunt de z13, on també llegeix el relleu z13, i el worker en guarda com a molt 12 d'1 MB.
+Les tessel·les d'hivern es llegeixen de sis en sis (`WINTER_TILES_AT_ONCE`) i el worker les pinta d'una en una. El torn s'espera a la pàgina, abans de llegir res, i cada una guarda la plaça fins que té la imatge. La que es pinta en descodifica cinc, o fins a deu per damunt de z13, on també llegeix el relleu z13, i el worker en guarda com a molt 12 d'1 MB.
 
-Abans cada feina arribava al worker amb tots els bytes. Comptat amb 16 tessel·les demanades alhora: 80 imatges de relleu llegides a z12 i z13 i 116 a z15, ara 5, 5 i 7. A uns 156 KB cada una, les que esperaven en tenien uns 12 MB a z13 i 17 MB a z15, i on no hi ha relleu fi (1 MB cada una), 75 i 109 MB (calculat amb aquestes mides, no mesurat al navegador).
+Bytes que esperen, amb 16 tessel·les demanades alhora. Abans de la cua a la pàgina (abf89b6) es llegien de cop 80 imatges de relleu a z12 i z13 i 116 a z15; ara 30, 30 i 45. Les que fan cua a la pàgina no en tenen cap. Les cinc que esperen dins del worker en tenen 25 a z13 (uns 3,9 MB a 156 KB cada una, 25 MB on no hi ha relleu fi) i uns 37 a z15 (5,8 i 37 MB). Abans eren 75 a z13 (11,7 i 75 MB) i 109 a z15 (17 i 109 MB). Els MB són calculats amb aquestes mides, no mesurats al navegador.
+
+Temps des del clic a «Winter» fins que el mapa queda quiet amb totes les tessel·les (2026-12-28, aquest ordinador amb GPU, 1400 x 800, dades reals, mediana de tres):
+
+| Tessel·les llegides alhora | Aneto en 3D (z13,2, 28 tessel·les) | Chamonix (z14,2, 12 tessel·les) |
+|---|---|---|
+| Sense cua a la pàgina (abf89b6) | 3,0 s | 2,0 s |
+| 3 | 4,0 s | 2,2 s |
+| 4 | 4,0 s | 2,0 s |
+| 6 | 3,5 s | 1,9 s |
+
+Sis és el més petit dels tres que queda a menys d'un 20 % del temps d'abans. D'una en una trigava de 8,8 a 10,8 s a l'Aneto, amb els boscos.
 
 MapLibre llegeix 16 imatges alhora, i el relleu 3D és una d'elles. Cada tessel·la d'hivern demanada n'ocuparia una fins que es pinta, així que la capa suma una plaça per cada una que té pendent. Mentre el mapa es mou MapLibre baixa el límit a 8, i aquest no es pot canviar: llavors el relleu 3D pot haver d'esperar que s'acabin tessel·les d'hivern. No s'ha mesurat al mòbil (T013).
 
-Llegir d'una en una fa trigar més a omplir la pantalla amb una xarxa lenta, i tampoc s'ha mesurat. La vista obre un worker propi (`winter`), amb el mateix codi que el del pendent.
+Amb una xarxa lenta no s'ha mesurat. La vista obre un worker propi (`winter`), amb el mateix codi que el del pendent.
 
 ## Boscos
 

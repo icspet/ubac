@@ -20,7 +20,7 @@ export interface WinterReads {
  * How many winter tiles are read at once on the page (#172). One holds up to eleven elevation
  * pictures, of up to 1 MB each, and a screen asks for some twenty together.
  */
-export const WINTER_TILES_AT_ONCE = 4
+export const WINTER_TILES_AT_ONCE = 6
 
 /**
  * At most `limit` pieces of work at a time, started in the order asked for. One that is aborted

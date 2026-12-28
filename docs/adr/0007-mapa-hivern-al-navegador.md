@@ -20,7 +20,7 @@ El navegador dibuixa cada tessel·la de 512 px en un worker, amb el mateix codi 
 ## Conseqüències
 
 - El telèfon fa el pintat. Al worker són 38 a 43 ms de mediana per tessel·la mesurats en un ordinador amb Node, més 10 a 16 ms per damunt de z13 per calcular el pendent de z13, i al mòbil s'estimen de tres a cinc vegades més. Cap mòbil mesurat.
-- Les tessel·les van d'una en una i el torn s'espera abans de llegir el relleu, de manera que una pantalla s'omple tessel·la a tessel·la.
+- Es llegeixen sis tessel·les alhora i es pinten d'una en una: el torn s'espera abans de llegir el relleu i les que fan cua no tenen cap byte. Amb 16 demanades alhora a z13, les que esperen en tenen uns 3,9 MB (25 MB sense relleu fi), davant d'11,7 MB (75 MB) sense aquesta cua. D'una en una no n'esperava cap, però l'Aneto en 3D trigava de 8,8 a 10,8 s a dibuixar-se en lloc d'uns 3,5 s.
 - Una pantalla llegeix veïnes i, per damunt de z13, el relleu z13: lectures que el mapa sol no faria.
 - L'aspecte es limita al que dona una tessel·la amb les veïnes: cap efecte de molta distància.
 - Queda poc marge de JS per a la resta de l'aplicació.
