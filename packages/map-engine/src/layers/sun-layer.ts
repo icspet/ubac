@@ -5,6 +5,7 @@
  */
 import type { GeoJSONSource, ImageSource, Map as MapLibreMap } from 'maplibre-gl'
 import { viewFootprint } from '../aerial/area'
+import { mapWorker } from '../map-worker'
 import { HILLSHADE_LAYER, SHARP_LAYER } from '../relief/sharp-relief'
 import type { TileId } from '../slope/core'
 import type { ReliefData } from '../slope/dem-source'
@@ -87,10 +88,7 @@ const beyond = (block?: Block): Parameters<GeoJSONSource['setData']>[0] => {
   }
 }
 
-const createSunWorker = () =>
-  new Worker(new URL('../sun/worker-entry.ts', import.meta.url), {
-    type: 'module',
-  }) as unknown as JobPort<SunRequest, SunReply>
+const createSunWorker = () => mapWorker<JobPort<SunRequest, SunReply>>('sun')
 
 interface Ground {
   ground: Pictures<GroundBlock>

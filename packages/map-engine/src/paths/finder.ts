@@ -5,6 +5,7 @@
  */
 import { PMTiles } from 'pmtiles'
 import { basemapArchiveUrl } from '../labels/sources'
+import { mapWorker } from '../map-worker'
 import { shareTiles, type TileLoader } from '../shared-tiles'
 import { metresBetween } from '../track/line'
 import type { TrackPosition } from '../track/track-layer'
@@ -34,10 +35,7 @@ export interface Archive {
   ) => Promise<{ data: ArrayBuffer } | undefined>
 }
 
-const createPathsWorker = (): JobPort<PathsRequest, PathsReply> =>
-  new Worker(new URL('./worker-entry.ts', import.meta.url), {
-    type: 'module',
-  }) as unknown as JobPort<PathsRequest, PathsReply>
+const createPathsWorker = () => mapWorker<JobPort<PathsRequest, PathsReply>>('paths')
 
 /**
  * How much has to be read around the two points to trust an answer. A way shorter than the one

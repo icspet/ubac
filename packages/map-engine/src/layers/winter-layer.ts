@@ -6,6 +6,7 @@
  */
 import { addProtocol, type Map as MapLibreMap, removeProtocol } from 'maplibre-gl'
 import { glacierLayerIds } from '../glacier/layer'
+import { mapWorker } from '../map-worker'
 import { reliefImage, slopeClassSource, timed } from '../protocols'
 import { type RevealMap, retryFailedTiles } from '../reveal/reveal'
 import type { PaintPort, PaintReply, PaintRequest, WinterJob } from '../slope/paint-worker'
@@ -17,10 +18,7 @@ export function createWinterLayer(map: MapLibreMap) {
   const classes = slopeClassSource()
   if (!classes) throw new Error('registerProtocols has not run')
   const draw = workerJobs<WinterJob>(
-    () =>
-      new Worker(new URL('../slope/paint-worker-entry.ts', import.meta.url), {
-        type: 'module',
-      }) as unknown as PaintPort<PaintRequest, PaintReply>,
+    () => mapWorker<PaintPort<PaintRequest, PaintReply>>('winter'),
     { cannot: 'Cannot draw the winter map', failed: 'The winter worker failed' },
   )
   const load = createWinterLoader({
