@@ -1,4 +1,4 @@
-const EARTH_CIRCUMFERENCE_M = 40075016.686
+export const EARTH_CIRCUMFERENCE_M = 40_075_016.686
 const TILE_SIZE = 512
 
 /** Ground gentler than this, in degrees, has no aspect: it would swing with the noise. */

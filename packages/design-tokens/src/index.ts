@@ -73,6 +73,16 @@ export const altitud = [
 ] as const
 
 /**
+ * The drawn winter map (spec 019): snow from its shade to its brightest, and bare rock. Cool and
+ * neutral colours only, so that nothing drawn reads as slope or avalanche data (constitution II).
+ */
+export const hivern = {
+  ombra: '#7692BA',
+  neu: '#F7FAFD',
+  roca: '#4C5058',
+} as const
+
+/**
  * The EAWS European avalanche danger scale, for the avalanche view only, always with the number
  * and the word. Green for level 1 is the one exception to "no green" (spec 007).
  * https://www.avalanches.org/wp-content/uploads/2022/09/European_Avalanche_Danger_Scale-EAWS.pdf

@@ -1,6 +1,8 @@
 import { risc } from '@ubac/design-tokens'
 
-export type SlopeClass = 30 | 35 | 40 | 45
+/** The slope each class starts at, in degrees, gentlest first: 45° and over is the steepest. */
+export const CLASS_FLOORS = [30, 35, 40, 45] as const
+export type SlopeClass = (typeof CLASS_FLOORS)[number]
 export type Rgba = readonly [number, number, number, number]
 
 const TRANSPARENT: Rgba = [0, 0, 0, 0]

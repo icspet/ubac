@@ -108,12 +108,12 @@
  * its room, and the box with the warning scrolls: never the title, the figures or a link.
  * `:where` leaves the specificity of `.legend`, so a view can still ask for another room.
  */
-.legend:where(:has(.glacier-note), .legend--avalanche) {
+.legend:where(:has(.glacier-note), .legend--avalanche, .legend--winter) {
   display: flex;
   flex-direction: column;
 }
 
-.legend:where(:has(.glacier-note), .legend--avalanche) > * {
+.legend:where(:has(.glacier-note), .legend--avalanche, .legend--winter) > * {
   flex: none;
 }
 

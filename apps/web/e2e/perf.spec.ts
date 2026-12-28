@@ -158,6 +158,60 @@ test('close up, painting the slope stays under 4 ms on the main thread', async (
   expect(Math.max(...warm)).toBeLessThan(SLOPE_MAIN_TAIL_MS)
 })
 
+test('a winter screen hands each tile to the worker in under 4 ms', async ({ page }, info) => {
+  if (info.project.name === 'mobile') {
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 })
+  }
+  const times = () =>
+    page.evaluate(() =>
+      performance.getEntriesByName('ubac:winter-hand-over').map((e) => e.duration),
+    )
+  /** Relief tiles asked of the network for one screen of `view`, at rest. */
+  const reads = async (view: 'relief' | 'winter', zoom: number) => {
+    await page.goto('about:blank')
+    await page.goto(`/?view=${view}#${zoom}/${ANETO[1]}/${ANETO[0]}`)
+    await page.locator('[data-map-ready]').waitFor()
+    if (view === 'winter') await expect.poll(async () => (await times()).length).toBeGreaterThan(0)
+    // Twice at rest, a second apart: the winter tiles are drawn one at a time.
+    let last = -1
+    await expect
+      .poll(
+        async () => {
+          const drawn = (await times()).length
+          const still = drawn === last && (await page.evaluate(() => window.__ubacMap?.loaded()))
+          last = drawn
+          return still
+        },
+        { intervals: [1000] },
+      )
+      .toBe(true)
+    return page.evaluate(
+      () =>
+        performance.getEntriesByType('resource').filter((e) => e.name.includes('mapterhorn'))
+          .length,
+    )
+  }
+  const lines: string[] = []
+  const handed: number[] = []
+  for (const zoom of [12, 13, 15]) {
+    const relief = await reads('relief', zoom)
+    const winter = await reads('winter', zoom)
+    const own = await times()
+    handed.push(...own.slice(1))
+    lines.push(
+      `z${zoom}: ${own.length} tiles, ${relief} relief requests in Relief, ${winter} in Winter`,
+    )
+  }
+  const report =
+    `${info.project.name} winter: ${lines.join('; ')}; hand-over median ` +
+    `${median(handed).toFixed(2)} ms, max ${Math.max(...handed).toFixed(2)} ms`
+  info.annotations.push({ type: 'perf', description: report })
+  console.info(report)
+  expect(median(handed)).toBeLessThan(SLOPE_MAIN_BUDGET_MS)
+  expect(Math.max(...handed)).toBeLessThan(SLOPE_MAIN_TAIL_MS)
+})
+
 test('decoding a class tile image costs the main thread a few milliseconds', async ({
   page,
 }, info) => {

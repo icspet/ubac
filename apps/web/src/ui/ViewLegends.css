@@ -19,6 +19,7 @@
   }
 
   /* Two columns, each read from high to low. */
+  .legend--winter,
   .legend--elevation {
     right: var(--ubac-edge-right);
     width: auto;
@@ -32,7 +33,19 @@
   }
 }
 
+/* Between its notes, not first as in the other legends. */
+.legend--winter .glacier-note {
+  margin-top: 8px;
+}
+
 @media (--low) {
+  /* Its notes do not fit under the top row: they scroll. */
+  .legend--winter {
+    right: auto;
+    width: var(--ubac-half-width);
+    padding-block: 6px;
+  }
+
   /* As wide as half the screen, with the button beside what it is about, to fit under the top row. */
   .legend--aerial {
     right: auto;
@@ -40,7 +53,9 @@
     padding-block: 6px;
   }
 
-  .legend--aerial .legend__trouble {
+  /* The status beside its button, not over it: what is under them is read without scrolling. */
+  .legend--aerial .legend__trouble,
+  .legend--winter .legend__trouble {
     display: flex;
     align-items: center;
     gap: 8px;

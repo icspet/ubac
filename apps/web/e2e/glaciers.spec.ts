@@ -1,10 +1,8 @@
 import type { Locator, Page } from '@playwright/test'
-import { tileOf } from '../../../packages/basemap-build/src/fixture'
-import { encodePolygons } from '../../../packages/map-engine/src/fixtures/encode-tile'
-import { writePmtiles } from '../../../packages/slope-build/src/pmtiles-writer'
 import { mockBulletin, REGIONS, tapRegion } from './bulletin-mock'
+import { mockGlacier } from './glacier-mock'
 import { pickView, VIEWS } from './map-views'
-import { ON_ICE, serveRanges } from './mapterhorn-mock'
+import { ON_ICE } from './mapterhorn-mock'
 import { expect, frameDrawn, test } from './test'
 
 test.use({ map: 'light' })
@@ -21,56 +19,8 @@ const ON_IT = `Glacier: crevasses possible anywhere. ${OUTLINE_SAID}`
 const ANY_NOTE = /^Glacier[: ]/
 /** A chairlift of the Cerler ski area, with its own tile in the committed archive. [lng, lat]. */
 const CERLER: [number, number] = [0.5451, 42.5742]
-/** An invented outline round a place, so that its edges are known. */
-const outlineRound = ([lng, lat]: [number, number]) => ({
-  west: lng - 0.005,
-  east: lng + 0.005,
-  south: lat - 0.003,
-  north: lat + 0.003,
-})
 /** East of the outline and still in sight. */
 const OFF_ICE: [number, number] = [0.6575, 42.6385]
-
-/** The outline cut to each tile it touches, at the zooms the map and the card read. */
-function glacierTiles(centre: [number, number]) {
-  const outline = outlineRound(centre)
-  return [11, 12, 13, 14].flatMap((z) => {
-    const n = 2 ** z
-    const px = (lng: number) => ((lng + 180) / 360) * n
-    const py = (lat: number) =>
-      ((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * n
-    const min = tileOf(outline.north, outline.west, z)
-    const max = tileOf(outline.south, outline.east, z)
-    const tiles = []
-    for (let x = min.x; x <= max.x; x++) {
-      for (let y = min.y; y <= max.y; y++) {
-        const cut = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 4096)
-        const [w, e] = [cut(px(outline.west) - x), cut(px(outline.east) - x)]
-        const [t, b] = [cut(py(outline.north) - y), cut(py(outline.south) - y)]
-        const ring: [number, number][] = [
-          [w, t],
-          [e, t],
-          [e, b],
-          [w, b],
-        ]
-        tiles.push({
-          z,
-          x,
-          y,
-          data: encodePolygons('glacier_area', [{ tags: {}, parts: [ring] }]),
-        })
-      }
-    }
-    return tiles
-  })
-}
-
-async function mockGlacier(page: Page, centre = ON_ICE) {
-  const archive = writePmtiles(glacierTiles(centre), { tileType: 'mvt' })
-  await page.route('**/basemap-data/ubac-muntanya-pyrenees.pmtiles', (route) =>
-    serveRanges(route, archive),
-  )
-}
 
 async function open(page: Page, zoom: number, [lng, lat] = ON_ICE, query = '') {
   await page.goto(`/${query}#${zoom}/${lat}/${lng}`)
@@ -106,7 +56,7 @@ test.describe('glacier surfaces (#146)', () => {
     await expect(page.getByText(HATCHED)).toBeVisible()
     for (const view of VIEWS) {
       await pickView(page, view)
-      const hatched = ['Relief', 'Slope', 'Sun'].includes(view)
+      const hatched = ['Relief', 'Slope', 'Sun', 'Winter'].includes(view)
       await expect(page.getByText(hatched ? HATCHED : UNMARKED), view).toBeVisible()
       await expect(page.getByText(ANY_NOTE), view).toHaveCount(1)
       await expect.poll(() => opacity(page), view).toBe(hatched ? 1 : 0)
