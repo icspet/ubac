@@ -7,6 +7,7 @@ import { servePaths } from './paths/worker'
 import { serveResample } from './relief/resample-worker'
 import { decodeImage, encodePng } from './slope/browser-image'
 import { servePaint } from './slope/paint-worker'
+import { serveStations } from './stations/worker'
 import { serveSun } from './sun/worker'
 
 /** This worker's end of the messages, as each job types it. */
@@ -21,6 +22,7 @@ const serve: Record<MapWorkerName, () => void> = {
   slope: () => servePaint(port(), { decodeImage, encodePng }),
   // The winter map is painted by the slope's code in a worker of its own, with its own memory.
   winter: () => servePaint(port(), { decodeImage, encodePng }),
+  stations: () => serveStations(port()),
   sun: () =>
     serveSun(port(), {
       decodeImage,

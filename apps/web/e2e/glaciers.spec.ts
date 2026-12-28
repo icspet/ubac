@@ -56,7 +56,7 @@ test.describe('glacier surfaces (#146)', () => {
     await expect(page.getByText(HATCHED)).toBeVisible()
     for (const view of VIEWS) {
       await pickView(page, view)
-      const hatched = ['Relief', 'Slope', 'Sun', 'Winter'].includes(view)
+      const hatched = ['Relief', 'Slope', 'Sun', 'Winter', 'Stations'].includes(view)
       await expect(page.getByText(hatched ? HATCHED : UNMARKED), view).toBeVisible()
       await expect(page.getByText(ANY_NOTE), view).toHaveCount(1)
       await expect.poll(() => opacity(page), view).toBe(hatched ? 1 : 0)

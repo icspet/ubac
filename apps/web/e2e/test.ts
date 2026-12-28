@@ -1,6 +1,7 @@
 import { test as base, type Locator, type Page } from '@playwright/test'
 import { mockBulletinFiles } from './bulletin-mock'
 import { mockForecast } from './forecast-mock'
+import { mockStations } from './stations-mock'
 
 export * from '@playwright/test'
 
@@ -29,6 +30,8 @@ export const test = base.extend<{ map: MapKind }>({
     await mockForecast(page)
     // A pinned point asks for its bulletin too (spec 014): none asks the real avalanche.report.
     await mockBulletinFiles(page, {}, { quiet: true })
+    // Nor the real snow stations (spec 020).
+    await mockStations(page)
     await use(page)
   },
 })

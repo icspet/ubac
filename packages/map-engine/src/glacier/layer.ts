@@ -8,7 +8,7 @@ import {
   mountainLayerId,
 } from '../labels/sources'
 import { MOUNTAIN_MIN_ZOOM } from '../labels/zoom-bands'
-import type { MapViewId } from '../views'
+import { leavesGroundBare, type MapViewId } from '../views'
 
 /** The layer of `ubac-muntanya` with the surface of each glacier. */
 export const GLACIER_SOURCE_LAYER = 'glacier_area'
@@ -149,7 +149,7 @@ export function addGlacierImage(map: Pick<MapLibreMap, 'addImage' | 'getLayer' |
  * the photo lies over it.
  */
 export const glacierHatched = (view: MapViewId): boolean =>
-  view === 'relief' || view === 'slope' || view === 'sun' || view === 'winter'
+  leavesGroundBare(view) || view === 'slope' || view === 'sun' || view === 'winter'
 
 /** Hidden by its opacity, not its visibility: the map can still say that a glacier is in view. */
 export function setGlaciers(

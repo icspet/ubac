@@ -429,7 +429,7 @@ const closeCredit = (page: Page) =>
 
 /** The two sentences of the drawn snow, once and without scrolling. */
 async function readsWinter(page: Page) {
-  const notes = page.locator('.winter-notes p:visible')
+  const notes = page.locator('.view-notes p:visible')
   await expect(notes).toHaveCount(2)
   for (const text of await notes.all()) await expect.poll(() => uncovered(text)).toBe(true)
 }

@@ -10,6 +10,7 @@
     "./contour-layer": "./src/layers/contour-layer.ts",
     "./sun-layer": "./src/layers/sun-layer.ts",
     "./winter-layer": "./src/layers/winter-layer.ts",
+    "./stations": "./src/stations/index.ts",
     "./class-source": "./src/slope/class-source.ts",
     "./dem-source": "./src/slope/dem-source.ts",
     "./point": "./src/slope/point.ts",

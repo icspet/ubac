@@ -78,11 +78,11 @@
 }
 
 /* Its two sentences are spaced as any other of the box they are in. */
-.winter-notes {
+.view-notes {
   display: contents;
 }
 
-.legend .winter-notes {
+.legend .view-notes {
   display: var(--legend-says-warnings, contents);
 }
 
@@ -131,7 +131,7 @@
 }
 
 .legend__note + .legend__note,
-.winter-notes + .legend__note {
+.view-notes + .legend__note {
   margin-top: 2px;
 }
 
@@ -140,12 +140,12 @@
  * its room, and the box with the warning scrolls: never the title, the figures or a link.
  * `:where` leaves the specificity of `.legend`, so a view can still ask for another room.
  */
-.legend:where(:has(.glacier-note), .legend--avalanche, .legend--winter) {
+.legend:where(:has(.glacier-note), .legend--avalanche, .legend--winter, .legend--stations) {
   display: flex;
   flex-direction: column;
 }
 
-.legend:where(:has(.glacier-note), .legend--avalanche, .legend--winter) > * {
+.legend:where(:has(.glacier-note), .legend--avalanche, .legend--winter, .legend--stations) > * {
   flex: none;
 }
 

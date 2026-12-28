@@ -53,6 +53,14 @@ export const icons = {
     'M12 3.5v17M4.6 7.75l14.8 8.5M4.6 16.25l14.8-8.5M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5',
     circle(12, 12, 3),
   ),
+  // A snow stake with its marks, in the snow; filled, the snow is.
+  stations: {
+    line: 'M12 3.5V17M12 5.5h4M12 9h2.5M12 12.5h4M3.5 20c2-2.5 5-3 8.5-3s6.5.5 8.5 3Z',
+    filled: {
+      solid: 'M3.5 20c2-2.5 5-3 8.5-3s6.5.5 8.5 3Z',
+      stroke: 'M12 3.5V17M12 5.5h4M12 9h2.5M12 12.5h4',
+    },
+  },
   // Filled, the disc is.
   sun: nodes(
     'M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4',

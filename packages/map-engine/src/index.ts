@@ -134,7 +134,13 @@ export {
   TERRAIN_SOURCE,
 } from './style'
 export { clockText, DAY_MINUTES, momentOf, type PlaceTime, placeTime } from './sun/clock'
-export { type MapViewId, mapViews, setMapView } from './views'
+export {
+  leavesGroundBare,
+  type MapViewId,
+  mapViews,
+  readsPoints,
+  setMapView,
+} from './views'
 export {
   filterQuery,
   formatCoordinates,

@@ -103,6 +103,7 @@ describe('glacier layers', () => {
       'relief',
       'slope',
       'winter',
+      'stations',
       'sun',
     ])
   })
