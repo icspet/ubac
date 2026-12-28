@@ -36,6 +36,7 @@ import { LazyPart } from '../ui/lazyPart'
 import { MoreBelow } from '../ui/MoreBelow'
 import { publishHeight } from '../ui/publishHeight'
 import { useMoreBelow } from '../ui/useMoreBelow'
+import { WinterNotes } from '../ui/WinterNotes'
 import type { VideoLine } from '../video/record'
 import { ExportButton } from './ExportButton'
 import { frameLine } from './frameLine'
@@ -360,7 +361,7 @@ export function TrackPanel(props: Props) {
           </button>
         </div>
         {/* In sight only where this panel covers the legend that says it (TrackPanel.css). */}
-        <div className="track-panel__glacier">
+        <div className="track-panel__warnings">
           <GlacierNote map={map} view={view} />
         </div>
         <p className="profile__status" role="status">
@@ -432,6 +433,12 @@ export function TrackPanel(props: Props) {
         )}
       </div>
       {body.more && <MoreBelow />}
+      {/* Out of what scrolls, as the note below. In sight where the legend that says it is covered. */}
+      {view === 'winter' && (
+        <div className="track-panel__winter">
+          <WinterNotes />
+        </div>
+      )}
       {measured && keyed && <SteepKey stale={!marked} coarse={profile.coarse} info={info} />}
       {drawn?.tools}
       {/* Always shown while a line is open, outside what scrolls (constitution I). */}

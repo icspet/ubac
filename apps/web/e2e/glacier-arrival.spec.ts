@@ -1,5 +1,6 @@
 import { prepareLink } from '../../../packages/map-engine/src/track/link'
 import { DAY, mockBulletin } from './bulletin-mock'
+import { drawnLink } from './drawn-link'
 import { pickView } from './map-views'
 import { ON_ICE } from './mapterhorn-mock'
 import { expect, frameDrawn, type Locator, type Page, sizeTag, test } from './test'
@@ -235,7 +236,7 @@ const PHONES: Size[] = [
   { width: 375, height: 667 },
   { width: 390, height: 844 },
 ]
-const LINE_VIEWS = ['Slope', 'Relief', 'Elevation', 'Sun', 'Avalanche', 'Aerial'] as const
+const LINE_VIEWS = ['Slope', 'Relief', 'Elevation', 'Sun', 'Avalanche', 'Aerial', 'Winter'] as const
 
 type Line =
   'opened' | 'opened with its charts' | 'being drawn' | 'drawn' | 'shared' | 'with its link box'
@@ -342,6 +343,36 @@ for (const [line, { width, height }, views] of TALLER) {
   })
 }
 
+// The drawn snow says its two sentences at any place, with no glacier too (spec 019, FR-002), and
+// they are read without scrolling. The warnings of a drawn line that is shared are the longest.
+for (const { width, height } of [
+  ...PHONES,
+  { width: 390, height: 664 },
+  { width: 360, height: 740 },
+]) {
+  for (const line of ['recorded', 'drawn'] as const) {
+    test(`the drawn snow and a shared ${line} line say all they must at ${width}x${height}`, {
+      tag: '@light-map',
+    }, async ({ page, isMobile }) => {
+      test.skip(!isMobile, 'a phone held upright')
+      await page.setViewportSize({ width, height })
+      await withoutIce(page)
+      const link = line === 'drawn' ? drawnLink() : sharedLink()
+      await page.goto(`/?view=winter${link.slice(link.indexOf('#'))}`)
+      await expect(page.getByRole('heading', { name: 'Shared line' })).toBeVisible()
+      await expect(page.locator('.steep-key')).toBeVisible()
+      await closeCredit(page)
+      const notes = page.locator('.winter-notes p:visible')
+      await expect(notes).toHaveCount(2)
+      for (const text of [...(await notes.all()), page.locator('.track-panel__note')])
+        await expect.poll(() => uncovered(text)).toBe(true)
+      await page.getByRole('button', { name: 'Remove line' }).click({ trial: true })
+      await page.locator('.maplibregl-ctrl-attrib-button').click({ trial: true })
+      await page.screenshot({ path: test.info().outputPath('winter.png') })
+    })
+  }
+}
+
 // Where the warning is cut, only these words say that it goes on.
 test('the panel says that the warning goes on, until its end is reached', {
   tag: '@light-map',
@@ -375,22 +406,40 @@ for (const line of ['opened with its charts', 'being drawn'] as const) {
   }
 }
 
-async function readsOnce(page: Page, view: (typeof LINE_VIEWS)[number]) {
-  // The ice is brought back into view: the line was framed, and may have left it out.
-  await pickView(page, view)
-  await moveToIce(page)
-  // The credit opens by itself with a new source, over what is under it. Closed from the page, with
-  // nothing to wait for: it closes by itself too.
-  await page.evaluate(() =>
+/** Whole on screen, with nothing over the ends of its lines: read without scrolling. */
+const uncovered = (text: Locator) =>
+  text.evaluate((element) => {
+    const range = document.createRange()
+    range.selectNodeContents(element)
+    return [...range.getClientRects()].every((line) =>
+      [line.left + 1, line.right - 1].every((x) =>
+        element.contains(document.elementFromPoint(x, line.top + line.height / 2)),
+      ),
+    )
+  })
+
+/** The credit opens by itself with a new source, over what is under it. Closed from the page, with
+    nothing to wait for: it closes by itself too. */
+const closeCredit = (page: Page) =>
+  page.evaluate(() =>
     document
       .querySelector<HTMLElement>('.maplibregl-compact-show .maplibregl-ctrl-attrib-button')
       ?.click(),
   )
+
+async function readsOnce(page: Page, view: (typeof LINE_VIEWS)[number]) {
+  // The ice is brought back into view: the line was framed, and may have left it out.
+  await pickView(page, view)
+  await moveToIce(page)
+  await closeCredit(page)
   const note = page.locator('.glacier-note p:visible')
   await expect(note, view).toHaveCount(1)
   await expect(note, view).toHaveText(/^Glacier.*may be out of date\.$/)
   await expect.poll(() => readToItsEnd(note), view).toEqual([true, true])
   await expect(page.locator('.track-panel__note'), view).toBeInViewport({ ratio: 1 })
+  if (view === 'Winter')
+    for (const text of await page.locator('.winter-notes p:visible').all())
+      await expect.poll(() => uncovered(text)).toBe(true)
   if (view === 'Slope')
     await expect(
       page.locator('.track-panel').getByText('Slope is not avalanche danger.'),
