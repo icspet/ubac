@@ -50,6 +50,7 @@ test.describe('view picker', { tag: '@light-map' }, () => {
       'Slope',
       'Elevation',
       'Avalanche',
+      'Winter',
       'Aerial',
       'Sun',
       'Filter',

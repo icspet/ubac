@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url'
-import { prepareLink } from '../../../packages/map-engine/src/track/link'
+import { drawnLink } from './drawn-link'
 import { mockDem, mockMapterhorn } from './mapterhorn-mock'
 import { at, mockSlopedDem } from './sloped-dem'
 import { expect, type Page, test } from './test'
@@ -14,21 +14,6 @@ const SEEN = 'Anyone with the link can see this line.'
 const BAD = 'The line in this link could not be read.'
 const SIMPLIFIED = 'Simplified for the link: short steep parts can be missing.'
 const screenshotCss = fileURLToPath(new URL('./screenshot.css', import.meta.url))
-
-/** The link of an invented drawn line with a stretch that follows no path. */
-function drawnLink() {
-  const line = [20, 120, 200, 280].map((row, i) => at(row, 256 + (i % 2) * 40))
-  const made = prepareLink(
-    {
-      lines: [line],
-      straight: [line.slice(1, 3)],
-      drawn: true,
-      paths: true,
-    },
-    '/',
-  )()
-  return made.url ?? ''
-}
 
 function gpx() {
   const points = [20, 120, 200, 280, 360, 440]
@@ -335,4 +320,16 @@ test('fits a short phone', async ({ page, isMobile }) => {
     expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(320)
   }
   await share(page).click({ trial: true })
+})
+
+test('opens a link put in the address as the map writes its own place there', {
+  tag: '@light-map',
+}, async ({ page }) => {
+  await page.goto('/')
+  await ready(page)
+  await page.evaluate((url) => {
+    window.location.hash = new URL(url, window.location.href).hash
+    history.replaceState(history.state, '', '/#12/42.6/0.6')
+  }, drawnLink())
+  await expect(panel(page).getByRole('heading', { name: 'Shared line' })).toBeVisible()
 })

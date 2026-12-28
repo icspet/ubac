@@ -19,6 +19,8 @@ const serve: Record<MapWorkerName, () => void> = {
   photo: () => serveClip(port()),
   relief: () => serveResample(port(), { decodeImage, encodePng }),
   slope: () => servePaint(port(), { decodeImage, encodePng }),
+  // The winter map is painted by the slope's code in a worker of its own, with its own memory.
+  winter: () => servePaint(port(), { decodeImage, encodePng }),
   sun: () =>
     serveSun(port(), {
       decodeImage,

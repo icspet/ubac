@@ -11,17 +11,19 @@ export interface LinkWindow {
     state: unknown
     replaceState: (state: unknown, unused: string, url: string) => void
   }
-  addEventListener: (type: 'hashchange', listener: () => void) => void
+  addEventListener: (type: 'hashchange', listener: (event: { newURL: string }) => void) => void
 }
 
 let waiting: string | null = null
 const listeners = new Set<() => void>()
 
-function take(win: LinkWindow) {
-  const { hash, pathname, search } = win.location
+function take(win: LinkWindow, hash = win.location.hash) {
   if (!hash.startsWith(LINE_HASH)) return
   waiting = hash.slice(LINE_HASH.length)
-  win.history.replaceState(win.history.state, '', `${pathname}${search}`)
+  const { hash: now, pathname, search } = win.location
+  if (now.startsWith(LINE_HASH)) {
+    win.history.replaceState(win.history.state, '', `${pathname}${search}`)
+  }
   for (const listener of listeners) listener()
 }
 
@@ -31,7 +33,9 @@ function take(win: LinkWindow) {
  */
 export function watchLinks(win: LinkWindow = window) {
   take(win)
-  win.addEventListener('hashchange', () => take(win))
+  // The address of the event and not of the page: a map that comes to rest writes its place there
+  // between the change and this call, and the line would be lost.
+  win.addEventListener('hashchange', ({ newURL }) => take(win, new URL(newURL).hash))
 }
 
 /** The payload of the link still to be opened. */

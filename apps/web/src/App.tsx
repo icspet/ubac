@@ -35,6 +35,7 @@ import { useSteadyGlaciers } from './ui/useSteadyGlaciers'
 import { useViewAt } from './ui/useViewAt'
 import { ViewSwitcher } from './ui/ViewSwitcher'
 import { loadContours, loadMapView, saveContours, saveMapView } from './ui/viewState'
+import { WinterView } from './ui/WinterView'
 
 type Line = { code: TrackCode; key: number } & (
   | { kind: 'file'; track: OpenedTrack }
@@ -54,6 +55,7 @@ const legends: Record<MapViewId, Legend | null> = {
   slope: SlopeLegend,
   elevation: ElevationLegend,
   avalanche: AvalancheView,
+  winter: WinterView,
   aerial: AerialView,
   sun: SunView,
   filter: null,

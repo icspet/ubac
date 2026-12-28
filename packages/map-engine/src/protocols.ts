@@ -109,10 +109,13 @@ export interface ProtocolOptions {
 }
 
 /**
- * Times slope work on the main thread, for the perf e2e to hold it to its budget (constitution V:
+ * Times map work on the main thread, for the perf e2e to hold it to its budget (constitution V:
  * under 4 ms).
  */
-function timed<T>(name: 'ubac:slope-palette' | 'ubac:slope-hand-over', work: () => T): T {
+export function timed<T>(
+  name: 'ubac:slope-palette' | 'ubac:slope-hand-over' | 'ubac:winter-hand-over',
+  work: () => T,
+): T {
   const start = performance.now()
   const result = work()
   performance.measure(name, { start, duration: performance.now() - start })

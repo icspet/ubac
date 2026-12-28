@@ -1,5 +1,6 @@
 import { glacera, grafit } from '@ubac/design-tokens'
 import type { FillLayerSpecification, Map as MapLibreMap, StyleImageInterface } from 'maplibre-gl'
+import { rgbOf } from '../hex'
 import {
   MUNTANYA_REGIONS,
   MUNTANYA_SOURCES,
@@ -63,8 +64,6 @@ const EDGE_ALPHA = 150
 const STEPS = 32
 
 type Rgba = readonly [number, number, number, number]
-const rgbOf = (hex: string) =>
-  [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16)) as [number, number, number]
 const TINT: Rgba = [...rgbOf(glacera), TINT_ALPHA]
 const ICE: Rgba = [...rgbOf(glacera), DASH_ALPHA]
 const RIM: Rgba = [...rgbOf(grafit[950]), EDGE_ALPHA]
@@ -150,7 +149,7 @@ export function addGlacierImage(map: Pick<MapLibreMap, 'addImage' | 'getLayer' |
  * the photo lies over it.
  */
 export const glacierHatched = (view: MapViewId): boolean =>
-  view === 'relief' || view === 'slope' || view === 'sun'
+  view === 'relief' || view === 'slope' || view === 'sun' || view === 'winter'
 
 /** Hidden by its opacity, not its visibility: the map can still say that a glacier is in view. */
 export function setGlaciers(

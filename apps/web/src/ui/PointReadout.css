@@ -101,7 +101,8 @@
   text-wrap: pretty;
 }
 
-.readout__glacier-view {
+.readout__glacier-view,
+.readout__winter {
   display: none;
   width: 0;
   min-width: 100%;
@@ -110,7 +111,8 @@
 }
 
 @media (--docked) {
-  .readout__glacier-view {
+  .readout__glacier-view,
+  .readout__winter {
     display: block;
   }
 
@@ -124,6 +126,13 @@
 
   .readout__row .readout__glacier-view {
     grid-column: 1 / -1;
+  }
+}
+
+/* Taller by the two sentences, so that two danger levels are still read without scrolling. */
+@media (--docked-upright) {
+  .readout__card[data-pinned="true"]:has(.readout__winter) {
+    --readout-dock: 400px;
   }
 }
 
@@ -394,6 +403,11 @@
   .readout__card[data-pinned="true"] {
     --readout-dock: 208px;
     --readout-dock-top: var(--ubac-under-top);
+  }
+
+  /* Taller by the two sentences, as upright. */
+  .readout__card[data-pinned="true"]:has(.readout__winter) {
+    --readout-dock: 256px;
   }
 
   .readout__card[data-pinned="true"] .readout__more {

@@ -99,7 +99,12 @@ describe('glacier layers', () => {
   })
 
   it('hatch the views where no data colour would change under it', () => {
-    expect(mapViews.map((v) => v.id).filter(glacierHatched)).toEqual(['relief', 'slope', 'sun'])
+    expect(mapViews.map((v) => v.id).filter(glacierHatched)).toEqual([
+      'relief',
+      'slope',
+      'winter',
+      'sun',
+    ])
   })
 
   it('keep the layers on, unseen, in the other views, so that what is in view is still known', () => {
