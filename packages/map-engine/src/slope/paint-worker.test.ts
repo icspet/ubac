@@ -123,6 +123,45 @@ describe('a winter tile over z13', () => {
   })
 })
 
+describe('many winter tiles at once', () => {
+  it('are drawn one at a time, so that few are decoded together', async () => {
+    let going = 0
+    let most = 0
+    const { draw } = winter(async () => {
+      most = Math.max(most, ++going)
+      await new Promise((resolve) => setTimeout(resolve, 1))
+      going--
+      return image()
+    })
+    const sides = () => ({ west: new ArrayBuffer(4), east: new ArrayBuffer(4) })
+    const jobs = Array.from({ length: 4 }, (_, i) =>
+      draw(
+        { winter: { z: 14, x: 8000 + 3 * i, y: 6000 }, centre: new ArrayBuffer(4), sides: sides() },
+        signal,
+      ),
+    )
+    await Promise.all(jobs)
+    // The three of one tile: its own and its two sides.
+    expect(most).toBe(3)
+  })
+
+  it('go on after one that failed', async () => {
+    let calls = 0
+    const { draw } = winter(async () => {
+      if (calls++ === 0) throw new Error('broken picture')
+      return image()
+    })
+    const job = (x: number) => ({
+      winter: { z: 14, x, y: 6000 },
+      centre: new ArrayBuffer(4),
+      sides: {},
+    })
+    const [first, second] = await Promise.allSettled([draw(job(1), signal), draw(job(2), signal)])
+    expect(first?.status).toBe('rejected')
+    expect(second?.status).toBe('fulfilled')
+  })
+})
+
 /** What marks the class tile apart from an elevation image in the fake decoder. */
 const CLASSES = 0x89
 

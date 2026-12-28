@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createWinterLoader, type WinterReads } from './load'
+import { createWinterLoader, WINTER_TILES_AT_ONCE, type WinterReads } from './load'
 
 const signal = new AbortController().signal
 const bytes = (value: number) => new Uint8Array([value]).buffer
@@ -119,48 +119,75 @@ describe('a tile of the winter map', () => {
   })
 })
 
-/** A drawing that ends when the test says, one at a time. */
+/** A drawing that ends when the test says, the oldest first, or when its tile is aborted. */
 function held() {
   const ends: (() => void)[] = []
-  const draw = vi.fn(() => new Promise<ArrayBuffer>((resolve) => ends.push(() => resolve(painted))))
+  const draw = vi.fn(
+    (_: unknown, abort: AbortSignal) =>
+      new Promise<ArrayBuffer>((resolve, reject) => {
+        const end = () => resolve(painted)
+        ends.push(end)
+        abort.addEventListener('abort', () => {
+          ends.splice(ends.indexOf(end), 1)
+          reject(abort.reason)
+        })
+      }),
+  )
   return { draw, end: () => ends.shift()?.() }
 }
 const settled = () => new Promise((resolve) => setTimeout(resolve))
 const url = (x: number) => `ubac-winter://13/${x}/6049`
+const N = WINTER_TILES_AT_ONCE
+/** The tile itself and its four sides. */
+const PICTURES = 5
 
 describe('many winter tiles at once', () => {
-  it('are drawn one at a time, and nothing is read for those that wait', async () => {
+  it('are read a few at a time, and nothing is read for those that wait', async () => {
     const { draw, end } = held()
     const { reads, load } = loader({ draw })
     const all = Array.from({ length: 16 }, (_, i) => load(url(8000 + 3 * i), signal))
     await settled()
-    // The tile itself and its four sides, of the one in turn.
-    expect(reads.relief).toHaveBeenCalledTimes(5)
+    // Each keeps its place until its picture is back.
+    expect(reads.relief).toHaveBeenCalledTimes(PICTURES * N)
     for (let i = 0; i < 16; i++) {
-      await settled()
       end()
+      await settled()
+      expect(reads.relief).toHaveBeenCalledTimes(PICTURES * Math.min(16, N + i + 1))
     }
     expect(await Promise.all(all)).toHaveLength(16)
-    expect(reads.relief).toHaveBeenCalledTimes(80)
   })
 
-  it('let one that is aborted leave at once, with nothing read for it', async () => {
+  it('let one that is aborted while it waits leave at once, with nothing read for it', async () => {
     const { draw, end } = held()
     const { reads, load } = loader({ draw })
     const gone = new AbortController()
-    const first = load(url(8000), signal)
-    const second = load(url(8003), gone.signal)
-    const third = load(url(8006), signal)
+    const first = Array.from({ length: N }, (_, i) => load(url(8000 + 3 * i), signal))
+    const left = load(url(9000), gone.signal)
+    const next = load(url(9003), signal)
     gone.abort()
-    await expect(second).rejects.toThrow('abort')
-    await settled()
+    await expect(left).rejects.toThrow('abort')
     end()
-    await first
     await settled()
-    end()
-    await third
-    expect(reads.relief).toHaveBeenCalledTimes(10)
-    expect(vi.mocked(reads.relief).mock.calls.map(([t]) => t.x)).not.toContain(8003)
+    expect(vi.mocked(reads.relief).mock.calls.map(([t]) => t.x)).toContain(9003)
+    expect(vi.mocked(reads.relief).mock.calls.map(([t]) => t.x)).not.toContain(9000)
+    for (let i = 0; i < N; i++) end()
+    await Promise.all([...first, next])
+  })
+
+  it('give the place of one that is aborted while it is read to the next at once', async () => {
+    const { draw, end } = held()
+    const { reads, load } = loader({ draw })
+    const gone = new AbortController()
+    const left = load(url(9000), gone.signal)
+    const rest = Array.from({ length: N }, (_, i) => load(url(8000 + 3 * i), signal))
+    await settled()
+    expect(reads.relief).toHaveBeenCalledTimes(PICTURES * N)
+    gone.abort()
+    await expect(left).rejects.toThrow('abort')
+    await settled()
+    expect(reads.relief).toHaveBeenCalledTimes(PICTURES * (N + 1))
+    for (let i = 0; i < N; i++) end()
+    await Promise.all(rest)
   })
 
   it('go on after one that failed', async () => {

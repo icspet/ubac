@@ -16,7 +16,7 @@ import {
   SOUTH,
   SPLIT,
 } from './point-bulletin'
-import { at, mockSlopedDem } from './sloped-dem'
+import { mockSlopedDem } from './sloped-dem'
 import { expect, type Locator, type Page, test } from './test'
 
 test.use({ map: 'light' })

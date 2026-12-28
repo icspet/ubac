@@ -17,15 +17,23 @@ export interface WinterReads {
 }
 
 /**
- * One piece of work at a time, in the order asked for. One that is aborted while it waits leaves
- * at once.
+ * How many winter tiles are read at once on the page (#172). One holds up to eleven elevation
+ * pictures, of up to 1 MB each, and a screen asks for some twenty together.
  */
-function oneAtATime() {
+export const WINTER_TILES_AT_ONCE = 4
+
+/**
+ * At most `limit` pieces of work at a time, started in the order asked for. One that is aborted
+ * while it waits leaves at once.
+ */
+function inTurns(limit: number) {
   const waiting: (() => void)[] = []
-  let busy = false
+  let going = 0
   return async <T>(signal: AbortSignal, work: () => Promise<T>): Promise<T> => {
     signal.throwIfAborted()
-    if (busy) {
+    if (going < limit) going++
+    else {
+      // The place of one that ends is handed over, so the count does not change.
       await new Promise<void>((resolve, reject) => {
         const leave = () => {
           waiting.splice(waiting.indexOf(go), 1)
@@ -39,13 +47,12 @@ function oneAtATime() {
         signal.addEventListener('abort', leave, { once: true })
       })
     }
-    busy = true
     try {
       return await work()
     } finally {
       const next = waiting.shift()
       if (next) next()
-      else busy = false
+      else going--
     }
   }
 }
@@ -112,10 +119,7 @@ export function createWinterLoader({ classes, relief, draw }: WinterReads) {
     )
   }
 
-  /**
-   * Tiles go one at a time: each holds up to eleven elevation pictures, of up to 1 MB each, and a
-   * screen asks for some twenty tiles together. Those that wait have read nothing.
-   */
-  const inTurn = oneAtATime()
+  /** Each keeps its place until its picture is back. Those that wait have read nothing. */
+  const inTurn = inTurns(WINTER_TILES_AT_ONCE)
   return (url: string, signal: AbortSignal) => inTurn(signal, () => load(url, signal))
 }

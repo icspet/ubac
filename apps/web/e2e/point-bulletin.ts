@@ -47,8 +47,6 @@ export const ratings = (level?: number) => ({
   maxDangerRatings: level ? { 'ES-AR-18': level } : {},
 })
 
-const FILES = { [FILE]: bulletin(), [RATINGS]: ratings(3) }
-
 export const SPLIT = bulletin([
   rating('moderate', { lowerBound: '2000' }, 'earlier'),
   rating('high', { lowerBound: '2000' }, 'later'),
