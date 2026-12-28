@@ -3,7 +3,7 @@
     288px +
     var(--steep-key, 0px),
     100dvh -
-    var(--ubac-under-compass) -
+    var(--line-top, var(--ubac-under-compass)) -
     60px
   );
   position: absolute;
@@ -157,6 +157,22 @@
 /* On the smallest phones it needs the room of the zone switcher, as on one held sideways. */
 @media (--line-over-legend) and (--smallest) and (--very-short) {
   .app:has(.track-panel__winter) .chrome--bottom {
+    display: none;
+  }
+}
+
+/* Lower still, it needs the row of the compass and the map's buttons too, as while drawing: or the
+   name, "Remove line" and the crevasse warning have no row to scroll in. */
+@media (--line-over-legend) and (--barely-tall) {
+  .app:has(.track-panel__winter) {
+    --line-top: var(--ubac-under-top);
+  }
+
+  .app:has(.track-panel__winter) .track-panel {
+    top: var(--line-top);
+  }
+
+  .app:has(.track-panel__winter) :is(.compass, .map-tools) {
     display: none;
   }
 }

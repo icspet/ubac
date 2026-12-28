@@ -19,8 +19,9 @@
 /* Room on a pinned point's card for the problems and the link of its bulletin, and for the point. */
 @custom-media --card-room (min-width: 380px) and (min-height: 800px);
 
-/* Upright phones where the panel of a line reaches over the legend and its warnings (#341). On taller ones it does only on a narrow phone, with a shared line or the box of a link,
-   which make the panel taller (TrackPanel.css). */
+/* Upright phones where the panel of a line reaches over the legend and its warnings (#341).
+   On taller ones it does only on a narrow phone, with a shared line or the box of a link, which
+   make the panel taller (TrackPanel.css). */
 @custom-media --line-over-legend (max-width: 720px) and (min-height: 501px) and (max-height: 700px);
 
 /* A short screen, phones held sideways included: a pinned point's card is docked at the bottom. */
@@ -47,6 +48,7 @@
 @custom-media --short (max-height: 700px);
 @custom-media --very-short (max-height: 640px);
 @custom-media --shortest (max-height: 600px);
+@custom-media --barely-tall (max-height: 540px);
 
 /* The top row has no room for the 2D/3D and location buttons beside the compass. */
 @custom-media --narrow-wide (min-width: 721px) and (max-width: 1023px) and (min-height: 501px);

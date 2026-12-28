@@ -347,6 +347,8 @@ for (const [line, { width, height }, views] of TALLER) {
 // they are read without scrolling. The warnings of a drawn line that is shared are the longest.
 for (const { width, height } of [
   ...PHONES,
+  { width: 320, height: 501 },
+  { width: 360, height: 540 },
   { width: 390, height: 664 },
   { width: 360, height: 740 },
 ]) {
@@ -362,10 +364,8 @@ for (const { width, height } of [
       await expect(page.getByRole('heading', { name: 'Shared line' })).toBeVisible()
       await expect(page.locator('.steep-key')).toBeVisible()
       await closeCredit(page)
-      const notes = page.locator('.winter-notes p:visible')
-      await expect(notes).toHaveCount(2)
-      for (const text of [...(await notes.all()), page.locator('.track-panel__note')])
-        await expect.poll(() => uncovered(text)).toBe(true)
+      await readsWinter(page)
+      await expect.poll(() => uncovered(page.locator('.track-panel__note'))).toBe(true)
       await page.getByRole('button', { name: 'Remove line' }).click({ trial: true })
       await page.locator('.maplibregl-ctrl-attrib-button').click({ trial: true })
       await page.screenshot({ path: test.info().outputPath('winter.png') })
@@ -401,7 +401,7 @@ for (const line of ['opened with its charts', 'being drawn'] as const) {
       await page.goto(ON_ICE_VIEW)
       await page.locator('[data-map-ready]').waitFor()
       await openLine(page, line)
-      for (const view of ['Slope', 'Elevation'] as const) await readsOnce(page, view)
+      for (const view of ['Slope', 'Elevation', 'Winter'] as const) await readsOnce(page, view)
     })
   }
 }
@@ -427,6 +427,13 @@ const closeCredit = (page: Page) =>
       ?.click(),
   )
 
+/** The two sentences of the drawn snow, once and without scrolling. */
+async function readsWinter(page: Page) {
+  const notes = page.locator('.winter-notes p:visible')
+  await expect(notes).toHaveCount(2)
+  for (const text of await notes.all()) await expect.poll(() => uncovered(text)).toBe(true)
+}
+
 async function readsOnce(page: Page, view: (typeof LINE_VIEWS)[number]) {
   // The ice is brought back into view: the line was framed, and may have left it out.
   await pickView(page, view)
@@ -437,9 +444,7 @@ async function readsOnce(page: Page, view: (typeof LINE_VIEWS)[number]) {
   await expect(note, view).toHaveText(/^Glacier.*may be out of date\.$/)
   await expect.poll(() => readToItsEnd(note), view).toEqual([true, true])
   await expect(page.locator('.track-panel__note'), view).toBeInViewport({ ratio: 1 })
-  if (view === 'Winter')
-    for (const text of await page.locator('.winter-notes p:visible').all())
-      await expect.poll(() => uncovered(text)).toBe(true)
+  if (view === 'Winter') await readsWinter(page)
   if (view === 'Slope')
     await expect(
       page.locator('.track-panel').getByText('Slope is not avalanche danger.'),
