@@ -77,6 +77,24 @@
   gap: 10px;
 }
 
+/* Its two sentences are spaced as any other of the box they are in. */
+.winter-notes {
+  display: contents;
+}
+
+.legend .winter-notes {
+  display: var(--legend-says-warnings, contents);
+}
+
+/* Put away where the panel of a line says it (TrackPanel.css), with a box that held nothing else. */
+.legend .glacier-note {
+  display: var(--legend-says-warnings, flex);
+}
+
+.legend > .legend__box:has(.glacier-note:only-child) {
+  display: var(--legend-says-warnings, flex);
+}
+
 /* Last in its box it takes no room under it. */
 .glacier-note:not(:last-child) {
   margin-bottom: 8px;
@@ -112,7 +130,8 @@
   font-size: 13px;
 }
 
-.legend__note + .legend__note {
+.legend__note + .legend__note,
+.winter-notes + .legend__note {
   margin-top: 2px;
 }
 

@@ -67,7 +67,7 @@ Tria «Winter» i reconeix les canals, les bandes de roca i on comença el bosc.
 ## Requirements _(mandatory)_
 
 - **FR-001**: «Winter» MUST ser una entrada més del selector de vistes (spec 006), també a l'adreça de la pàgina.
-- **FR-002**: La llegenda MUST mostrar sempre: «Simulated snow, not today's. It says nothing of depth or stability.» i «White does not mean skiable. Rock is an estimate from steepness, not a danger limit.» On la targeta d'un punt amaga la llegenda (mòbil), la targeta les porta.
+- **FR-002**: La llegenda MUST mostrar sempre: «Simulated snow, not today's. It says nothing of depth or stability.» i «White does not mean skiable. Rock is an estimate from steepness, not a danger limit.» On la targeta d'un punt amaga la llegenda (mòbil), la targeta les porta. On el panell d'una línia la tapa (els mòbils i les línies de la spec 002, FR-023, com a Slope), les porta el panell, fora de la part que es desplaça, i la llegenda no les repeteix (#341). El panell hi creix, i en un mòbil dret de menys de 380 px d'ample i fins a 640 d'alçada el selector de zona li cedeix el lloc. De 501 a 540 px d'alçada també l'hi cedeix la fila de la brúixola i els botons del mapa.
 - **FR-003**: La llegenda MUST enllaçar el butlletí oficial (constitució I), dir la font i l'any dels boscos («Forest: ESA WorldCover 2021, CC BY 4.0.») quan es dibuixen, i portar l'avís de glacera quan n'hi ha una a la vista. Darrere de la «i» MUST dir, com «Slope», «Short steep faces can read flatter than they are.»
 - **FR-004**: El dibuix MUST fer servir només colors freds i neutres, definits a `design-tokens` (constitució II).
 - **FR-005**: Lloc fora de la zona, càrrega en curs i error MUST veure's diferents, i cap dels tres MUST pintar blanc.

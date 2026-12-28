@@ -290,7 +290,8 @@ for (const [width, height] of [
       await open(page, 13.3)
       await pickView(page, 'Elevation')
       await page.getByRole('button', { name: 'Draw', exact: true }).click()
-      await inSight(page.getByText(UNMARKED))
+      // The panel of the line keeps a copy it does not show on this phone (#341).
+      await inSight(page.getByText(UNMARKED).filter({ visible: true }))
     })
 
     test('is on the card of a region', async ({ page }) => {

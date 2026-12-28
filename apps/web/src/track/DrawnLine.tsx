@@ -1,4 +1,4 @@
-import { pointMoved } from '@ubac/map-engine'
+import { type MapViewId, pointMoved } from '@ubac/map-engine'
 import { pathFinder, SNAP_M, SNAP_PX, snapReach } from '@ubac/map-engine/paths'
 import {
   type Answer,
@@ -63,6 +63,7 @@ interface Props {
   onCount: (points: number) => void
   filtered?: boolean | undefined
   plain?: boolean | undefined
+  view: MapViewId
 }
 
 /**
@@ -70,7 +71,7 @@ interface Props {
  * map is never moved: the line grows where the user is looking.
  */
 export function DrawnLine(props: Props) {
-  const { map, drawing, onDone, onRemove, onCount, filtered, plain } = props
+  const { map, drawing, onDone, onRemove, onCount, filtered, plain, view } = props
   const [line, setLine] = useState(EMPTY_DRAWING)
   // Kept for the handles, which are not made again when a search answers.
   const latest = useRef(line)
@@ -389,6 +390,7 @@ export function DrawnLine(props: Props) {
         onFail={onFail}
         filtered={filtered}
         plain={plain}
+        view={view}
         drawn={drawn}
       />
     </>
