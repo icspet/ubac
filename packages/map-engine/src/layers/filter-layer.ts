@@ -168,6 +168,11 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
   /** The worker has answered: its script arrived. */
   let heard = false
   const entries = new Map<string, Entry>()
+  /**
+   * The tiles whose picture is painted from far out. A change of the filter does not clear them: the
+   * map keeps the old picture until the new one, and what is said of it would go and come back.
+   */
+  const farPictures = new Set<string>()
   const waiting = new Map<
     number,
     {
@@ -219,6 +224,7 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
    * the nearest painted tile over it, or the finer ones painted within it.
    */
   const drawnFromFar = (tile: TileId) => {
+    if (farPictures.has(nameOf(tile))) return true
     const painted = (entry: Entry | undefined) =>
       entry?.state === 'matched' || entry?.state === 'unmatched'
     for (let levels = 0; tile.z - levels >= SLOPE_MIN_ZOOM; levels++) {
@@ -371,6 +377,10 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
     const record = (state: State, missing: TileId[] = []) => {
       if (asked !== revision) return
       entries.set(key, { state, missing })
+      if (state !== 'loading') {
+        if (isFar(tile) && (state === 'matched' || state === 'unmatched')) farPictures.add(key)
+        else farPictures.delete(key)
+      }
       tellSoon()
     }
     // A repaint keeps what is said of the tile until the new answer.
