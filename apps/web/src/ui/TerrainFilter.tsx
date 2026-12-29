@@ -36,7 +36,7 @@ import { Info } from './Info'
 import { glacierHeight, publishHeight } from './publishHeight'
 import { Segmented } from './Segmented'
 import { SheetHandle } from './SheetHandle'
-import { UnknownKey } from './UnknownKey'
+import { UnknownKey, UnknownSwatch } from './UnknownKey'
 import { useInView } from './useInView'
 import { useMedia } from './useMedia'
 import { useMoreBelow } from './useMoreBelow'
@@ -236,10 +236,15 @@ export function TerrainFilterPanel({ state, map, view, point, line, unknown }: P
       ))}
     </div>
   )
-  const key = (
-    <ul className="legend__list filter-key">
-      <UnknownKey>No data</UnknownKey>
-    </ul>
+  // The grey's key ends the note, on its last line: the panel has no line to spare.
+  const note = (
+    <p className="filter-note">
+      {FILTER_NOTE}
+      <span className="filter-key">
+        <UnknownSwatch />
+        No data
+      </span>
+    </p>
   )
   // The line's panel, which says it, is put away under this one (TerrainFilter.css).
   const lineWarning = line && <p className="filter-line-warning">{LINE_WARNING}</p>
@@ -298,8 +303,7 @@ export function TerrainFilterPanel({ state, map, view, point, line, unknown }: P
             {elevation}
           </span>
         </button>
-        <p className="filter-note">{FILTER_NOTE}</p>
-        {key}
+        {note}
         <FlatWarning on={warns} />
         {lineWarning}
         {bulletins}
@@ -349,6 +353,9 @@ export function TerrainFilterPanel({ state, map, view, point, line, unknown }: P
           {source?.status === 'unknown' && <p className="legend__note">Source unknown</p>}
           <p className="legend__note">Elevation data: Mapterhorn.</p>
           <p className="legend__note">{STEEP_FACES_NOTE}</p>
+          <ul className="legend__list">
+            <UnknownKey>No data</UnknownKey>
+          </ul>
           {flatOnly && <p className="legend__note">{LAKES_NOTE}</p>}
         </Info>
         <button
@@ -420,8 +427,7 @@ export function TerrainFilterPanel({ state, map, view, point, line, unknown }: P
         {!upright && glacierNote}
         {status}
         <p className="filter-note">{SLOPE_NOTE}</p>
-        <p className="filter-note">{FILTER_NOTE}</p>
-        {key}
+        {note}
         {lineWarning}
         {/* Its room is kept: the phone's sheet grows upwards and would move "Flat". */}
         <FlatWarning on={warns} room />

@@ -36,6 +36,7 @@ Sota z13, «Winter» pintava neu i el filtre podia marcar com a coincident tot e
 ## Riscos
 
 - **Moltes tessel·les a z9 i z10**: en una vista inclinada, el fons demana z8, amb 1.024 filles a z13 per tessel·la. La primera tasca mesura quantes preguntes i quants ms costa una pantalla de 1440 x 900 inclinada. Si passa de 4 ms seguits, es reparteix en trossos.
+  Mesurat amb els arxius reals a 1440 x 900, z10, sense el mapa dibuixant, a tres vistes de 60° i 80°: entre 5.800 i 18.900 preguntes. Amb els índexs ja llegits, el tros més llarg és de 2,3 ms (3,4 ms amb la CPU frenada 4 vegades) i el total, entre 0,2 i 0,6 s. La primera passada, que descomprimeix i interpreta els índexs, arriba a 6,3 ms (27 ms frenada): passa del límit una vegada, perquè la lectura d'un índex no es pot trossejar.
 - **JS**: 497,0 de 500 KB. Si el total passa de 500, es para i decideix l'Alex.
 - **Tessel·la fallida al filtre**: el filtre porta el seu propi compte de tessel·les (`FilterTiles`). S'ha de mirar si la fallida també arriba a `watchFailedTiles`; si no, la llista surt del filtre.
 

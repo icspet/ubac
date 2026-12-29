@@ -51,6 +51,7 @@ export function createGapFinder(
 ) {
   /** What is missing within a tile, for those read whole. */
   const known = new Map<string, TileId[]>()
+  // Not reset by a call: several may be under way, and they share the slice.
   let since = 0
   let resting: Promise<void> | undefined
 
@@ -95,7 +96,6 @@ export function createGapFinder(
 
   return async function find(tiles: readonly TileId[], signal: AbortSignal): Promise<Ground> {
     signal.throwIfAborted()
-    since = now()
     const found: Ground = { missing: [], unread: [] }
     const roots = outermost(
       tiles.map((tile) => (tile.z > SLOPE_BASE_ZOOM ? over(tile, tile.z - SLOPE_BASE_ZOOM) : tile)),

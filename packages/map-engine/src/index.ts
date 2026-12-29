@@ -53,7 +53,6 @@ export { ELEVATION_BANDS, ELEVATION_LAYER } from './layers/elevation-layer'
 export { paintedSlopeZoom, SLOPE_LAYER, SLOPE_SOURCE } from './layers/slope-layer'
 export {
   createUnknownLayer,
-  UNKNOWN_LAYER,
   UNKNOWN_PENDING,
   type UnknownState,
   type UnknownView,
@@ -142,8 +141,7 @@ export {
   TERRAIN_SOURCE,
 } from './style'
 export { clockText, DAY_MINUTES, momentOf, type PlaceTime, placeTime } from './sun/clock'
-export { UNKNOWN_COLOUR, UNKNOWN_OPACITY } from './unknown/colour'
-export type { Gaps } from './unknown/ground'
+export { UNKNOWN_COLOUR } from './unknown/colour'
 export {
   leavesGroundBare,
   type MapViewId,

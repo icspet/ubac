@@ -334,3 +334,15 @@
   color: var(--ubac-grafit-300);
   font: var(--ubac-type-note);
 }
+
+/* A sentence or a word among words, not a figure. */
+:is(.unknown-note, .sun-key) .legend__figure {
+  font: inherit;
+}
+
+/* A short phone with the panel of a line: no row to spare, and the panel names the grey. */
+@media (--phone-upright) and (--shortest) {
+  .app:has(.track-panel) .legend--slope .unknown-key {
+    display: none;
+  }
+}

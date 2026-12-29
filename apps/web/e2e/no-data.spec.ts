@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { PMTiles } from 'pmtiles'
 import { writePmtiles } from '../../../packages/slope-build/src/pmtiles-writer'
 import { drawnLink } from './drawn-link'
+import { showGrey } from './grey'
 import { pickView } from './map-views'
 import { mockMapterhorn, serveRanges, tileCentre } from './mapterhorn-mock'
 import { expect, frameDrawn, type Page, test } from './test'
@@ -67,11 +68,6 @@ async function colours(page: Page, points: [number, number][]): Promise<number[]
     [png, points] as const,
   )
 }
-
-const showGrey = (page: Page, on: boolean) =>
-  page.evaluate((on) => {
-    window.__ubacMap?.setLayoutProperty('ubac-unknown', 'visibility', on ? 'visible' : 'none')
-  }, on)
 
 /** How much lighter the grey makes each point: 0 where there is none. */
 async function greyAt(page: Page, points: [number, number][]): Promise<number[]> {
@@ -204,6 +200,7 @@ test.describe('a failed read @computer-size', () => {
       await expect(page.getByText(NONE)).toHaveCount(0)
       const centre = await screenOf(page, INSIDE)
       await expect.poll(async () => (await greyAt(page, [centre]))[0]).toBeGreaterThan(GREY)
+      await page.screenshot({ path: test.info().outputPath(`failed-${view}.png`) })
 
       line.down = false
       await online(page)
