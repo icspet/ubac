@@ -59,6 +59,10 @@ function addSource(map: MapLibreMap, id: AerialServiceId, maxzoom: number) {
     },
     SLOPE_LAYER,
   )
+  setDetail(map, source)
+}
+
+function setDetail(map: MapLibreMap, source: string) {
   const { maxZoomLevelsOnScreen, tileCountMaxMinRatio } = DISTANCE_DETAIL
   map.setSourceTileLodParams(maxZoomLevelsOnScreen, tileCountMaxMinRatio, source)
 }
@@ -121,8 +125,15 @@ export function createAerialLayer(map: MapLibreMap, fetchPhoto: FetchPhoto) {
     const photo = aerialSource((AERIAL_SERVICES[0] as (typeof AERIAL_SERVICES)[number]).id)
     for (const layer of BASEMAP_WATER) map.moveLayer(layer, photo)
   }
+  /** The style rebuilt after the graphics were lost has the sources, without their detail. */
+  const rebuilt = () => {
+    for (const { id } of AERIAL_SERVICES) {
+      if (map.getSource(aerialSource(id))) setDetail(map, aerialSource(id))
+    }
+  }
   if (map.getLayer(SLOPE_LAYER)) add()
   else map.once('style.load', add)
+  map.on('style.load', rebuilt)
 
   return {
     /** A tile of the service in view failed and is still blank. */
@@ -132,6 +143,7 @@ export function createAerialLayer(map: MapLibreMap, fetchPhoto: FetchPhoto) {
     retry: (id: AerialServiceId) => retryFailedTiles(revealMap, aerialSource(id)),
     destroy() {
       map.off('style.load', add)
+      map.off('style.load', rebuilt)
       // A map that has been removed has no style left to take them from.
       if (map.style && map.getSource(aerialSource('pnoa'))) {
         for (const layer of BASEMAP_WATER) map.moveLayer(layer, overWater)

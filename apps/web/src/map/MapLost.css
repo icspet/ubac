@@ -32,7 +32,9 @@
 }
 
 @keyframes map-lost {
+  /* Hidden, so that a tap or a key meant for the map does not reload the page. */
   from {
+    visibility: hidden;
     opacity: 0;
   }
 }

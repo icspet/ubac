@@ -1,6 +1,7 @@
 import { pickView } from './map-views'
 import { mockDem, mockMapterhorn } from './mapterhorn-mock'
 import { mockSlopedDem } from './sloped-dem'
+import { IN_SHADE, mockSunDem, SUN_VIEW } from './sun-dem'
 import { expect, type Page, test } from './test'
 
 // What it checks is how the 3D relief is painted again.
@@ -30,9 +31,11 @@ const lose = (page: Page) =>
     window.__lost?.loseContext()
   })
 
-/** The colour of the ground at a few places of the map, once it is all drawn. */
-const ground = (page: Page) =>
-  page.evaluate(async () => {
+const PLACES = [0.45, 0.55, 0.65].map((x) => [x, 0.6] as const)
+
+/** The colour of the map at each place, given as parts of its width and height. */
+const ground = (page: Page, places: readonly (readonly [number, number])[] = PLACES) =>
+  page.evaluate(async (places) => {
     const map = window.__ubacMap
     if (!map) throw new Error('no map')
     const canvas = map.getCanvas()
@@ -41,11 +44,11 @@ const ground = (page: Page) =>
     await drawn
     const copy = new OffscreenCanvas(canvas.width, canvas.height).getContext('2d')
     copy?.drawImage(canvas, 0, 0)
-    return [0.45, 0.55, 0.65].map((x) => {
-      const at = [Math.round(canvas.width * x), Math.round(canvas.height * 0.6)] as const
+    return places.map(([x, y]) => {
+      const at = [Math.round(canvas.width * x), Math.round(canvas.height * y)] as const
       return Array.from(copy?.getImageData(...at, 1, 1).data ?? [])
     })
-  })
+  }, places)
 
 const settled = (page: Page) =>
   page.waitForFunction(() => window.__ubacMap?.loaded() && window.__ubacMap.areTilesLoaded())
@@ -73,6 +76,33 @@ test('the ground has its own colours again when the graphics come back', async (
   expect(page.url()).toBe(camera)
   // The controls answer again.
   await pickView(page, 'Slope')
+})
+
+test('the shade of the sun view comes back with the graphics', async ({ page }) => {
+  await mockMapterhorn(page)
+  await mockSunDem(page)
+  // Midday in the Pyrenees, with the sun in the south.
+  await page.clock.setFixedTime(new Date('2026-12-21T11:50:00Z'))
+  await page.goto(`/${SUN_VIEW}`)
+  await page.locator('[data-map-ready]').waitFor()
+  await pickView(page, 'Sun')
+  await expect(page.locator('.legend__loading')).toHaveText('')
+  const blueness = async () => {
+    const at = await page.evaluate((place) => {
+      const point = window.__ubacMap?.project(place)
+      const { width = 1, height = 1 } = window.__ubacMap?.getCanvas().getBoundingClientRect() ?? {}
+      return [(point?.x ?? 0) / width, (point?.y ?? 0) / height] as const
+    }, IN_SHADE)
+    const [[red = 0, , blue = 0] = []] = await ground(page, [at])
+    return blue - red
+  }
+  await expect.poll(blueness).toBeGreaterThan(40)
+  await lose(page)
+  await expect(dialog(page)).toBeVisible()
+  await page.evaluate(() => window.__lost?.restoreContext())
+  await expect(dialog(page)).toBeHidden()
+  await settled(page)
+  await expect.poll(blueness).toBeGreaterThan(40)
 })
 
 test('while they are gone no control answers, and the page can be reloaded', {

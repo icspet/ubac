@@ -126,6 +126,8 @@ export function createReveal(map: RevealMap, options: RevealOptions) {
   /** The opacity each held layer had, to put it back. */
   const before = new Map<string, unknown>()
   let held = false
+  /** The graphics are lost and the style is not rebuilt: there is no layer to hide or to show. */
+  let gone = false
   /**
    * What the colours show has changed and the source has not read it yet: its tiles still draw the
    * old colours, which neither a hand nor the limit may bring back.
@@ -161,6 +163,8 @@ export function createReveal(map: RevealMap, options: RevealOptions) {
 
   const restore = () => {
     coming = false
+    // What it was is kept for the rebuilt style, whose layers come back hidden.
+    if (gone) return
     for (const [layer, property] of layers) {
       if (before.has(layer) && map.getLayer(layer)) set(layer, property, before.get(layer))
     }
@@ -234,6 +238,15 @@ export function createReveal(map: RevealMap, options: RevealOptions) {
   const retry = () => retryFailedTiles(map, source)
 
   const listeners: [string, (event: object) => void][] = [
+    ['webglcontextlost', () => (gone = true)],
+    [
+      'style.load',
+      () => {
+        gone = false
+        if (!held && !coming) restore()
+        check()
+      },
+    ],
     [
       'render',
       () => {
