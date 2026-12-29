@@ -273,23 +273,20 @@ test.describe('details behind an "i"', () => {
       ] as const) {
         await page.evaluate((z) => window.__ubacMap?.jumpTo({ center: [3, 45], zoom: z }), zoom)
         await expect(slope(page).getByText(status)).toBeVisible({ timeout: 30_000 })
-        // Held upright the legend gives its place up to the charts: the panel says the warning.
-        const says = height > width ? line(page) : slope(page)
-        await expect(says.getByText(DANGER)).toBeVisible()
-        for (const [text, where] of [
-          [status, slope(page)],
-          [DANGER, says],
-        ] as const) {
+        for (const text of [status, DANGER]) {
           // What is painted over the notice, at its start, middle and end.
-          const over = text === DANGER ? '.info__panel' : '.info__panel, .track-panel'
-          const covered = await where.getByText(text).evaluate((notice, over) => {
-            const range = document.createRange()
-            range.selectNodeContents(notice)
-            const box = range.getBoundingClientRect()
-            return [box.left + 2, box.left + box.width / 2, box.right - 2].some((x) =>
-              document.elementFromPoint(x, box.top + box.height / 2)?.closest(over),
-            )
-          }, over)
+          const covered = await slope(page)
+            .getByText(text)
+            .evaluate((notice) => {
+              const range = document.createRange()
+              range.selectNodeContents(notice)
+              const box = range.getBoundingClientRect()
+              return [box.left + 2, box.left + box.width / 2, box.right - 2].some((x) =>
+                document
+                  .elementFromPoint(x, box.top + box.height / 2)
+                  ?.closest('.info__panel, .track-panel'),
+              )
+            })
           expect(covered, `${text} at ${width}x${height}`).toBe(false)
         }
       }
@@ -376,15 +373,73 @@ test.describe('details behind an "i"', () => {
     await page.setViewportSize(IPHONE)
     await open(page)
     await expect(page.locator('.maplibregl-ctrl-attrib')).not.toHaveClass(/compact-show/)
+    const credit = page.locator('.maplibregl-ctrl-attrib-inner')
     for (const size of [IPHONE, { width: 360, height: 640 }]) {
       await page.setViewportSize(size)
       await frameDrawn(page)
+      // Open, its text covers neither the switcher nor the "i".
+      const folded = await page.locator('.maplibregl-ctrl-attrib-button').boundingBox()
+      await page.locator('.maplibregl-ctrl-attrib-button').tap()
+      await expect(credit).toBeInViewport({ ratio: 1 })
+      const text = await credit.boundingBox()
+      const top = await page.locator('.chrome--bottom .segmented').boundingBox()
+      expect((text?.y ?? 0) + (text?.height ?? 0)).toBeLessThanOrEqual(top?.y ?? 0)
+      expect(await page.locator('.maplibregl-ctrl-attrib-button').boundingBox()).toEqual(folded)
+      await page.locator('.maplibregl-ctrl-attrib-button').tap()
+      await expect(credit).toBeHidden()
       const i = await page.locator('.maplibregl-ctrl-attrib-button').boundingBox()
       const switcher = await page.locator('.chrome--bottom .segmented').boundingBox()
       if (!i || !switcher) throw new Error('not on screen')
       expect(size.width - (i.x + i.width)).toBeLessThanOrEqual(12)
       expect(size.height - (i.y + i.height)).toBeLessThanOrEqual(12)
       expect(i.x).toBeGreaterThanOrEqual(switcher.x + switcher.width - 1)
+    }
+  })
+
+  test('on a phone with charts open every note of the legend is in sight, in any view', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'phone layout')
+    await page.setViewportSize(IPHONE)
+    await mockSlopedDem(page)
+    await open(page, '/')
+    await openLine(page)
+    for (const view of [
+      'Relief',
+      'Elevation',
+      'Slope',
+      'Winter',
+      'Stations',
+      'Sun',
+      'Aerial',
+    ] as const) {
+      await pickView(page, view)
+      const legend = page.locator('.legend')
+      await expect(legend).toHaveAccessibleName(new RegExp(view))
+      await frameDrawn(page)
+      await expect
+        .poll(
+          () =>
+            legend.evaluate((box) => {
+              const panel = document.querySelector('.track-panel')?.getBoundingClientRect()
+              const hidden = [...box.querySelectorAll('.legend__note, .legend__status')].filter(
+                (note) => {
+                  // The details of the "i" and what is empty are not on screen on purpose.
+                  if (note.closest('.info__panel') || !note.textContent?.trim()) return false
+                  const { top, height } = note.getBoundingClientRect()
+                  return height === 0 || top < (panel?.bottom ?? 0)
+                },
+              )
+              return hidden.map((note) => note.textContent)
+            }),
+          view,
+        )
+        .toEqual([])
+      // Its bands have no other key.
+      if (view === 'Elevation') {
+        await expect(legend.locator('.legend__swatch').last()).toBeInViewport({ ratio: 1 })
+      }
     }
   })
 
@@ -409,15 +464,13 @@ test.describe('details behind an "i"', () => {
       const panel = await line(page).boundingBox()
       const switcher = await page.locator('.chrome--bottom').boundingBox()
       if (!panel || !switcher) throw new Error('not on screen')
-      // A strip of map is left for the mark on the line. The legend gives its place up, but for
-      // what it says of the data.
+      // A strip of map is left for the mark on the line. The legend keeps its words.
       expect(switcher.y - (panel.y + panel.height)).toBeGreaterThan(64)
-      if (view === 'Relief') await expect(page.locator('.legend')).toBeHidden()
-      else {
-        await expect(slope(page).getByText('Zoom in to see slope')).toBeInViewport({ ratio: 1 })
-        await expect(slope(page).locator('.legend__list')).toBeHidden()
-        const legend = await slope(page).boundingBox()
-        expect(legend?.y).toBeGreaterThanOrEqual(panel.y + panel.height)
+      const legend = await page.locator('.legend').boundingBox()
+      expect(legend?.y).toBeGreaterThanOrEqual(panel.y + panel.height)
+      if (view === 'Slope') {
+        await expect(slope(page).getByText('No slope data here yet')).toBeInViewport({ ratio: 1 })
+        await expect(slope(page).getByText(DANGER)).toBeInViewport({ ratio: 1 })
       }
     }
   })

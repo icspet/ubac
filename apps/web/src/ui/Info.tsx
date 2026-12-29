@@ -68,14 +68,10 @@ export function Info({
     if (!open) return
     const outside = (event: globalThis.MouseEvent) => {
       const at = event.target as Element
-      // A key pressed on another button is not a tap elsewhere: `detail` is 0.
-      if (
-        event.detail === 0 ||
-        hovered.current ||
-        button.current?.contains(at) ||
-        panel.current?.contains(at)
-      )
-        return
+      // Not a key pressed on another button, whose `detail` is 0, nor a mouse, which closes it by
+      // leaving.
+      if (event.detail === 0 || canHover(event)) return
+      if (button.current?.contains(at) || panel.current?.contains(at)) return
       setOpen(false)
       if (at.closest('.maplibregl-canvas-container')) event.stopPropagation()
     }

@@ -233,8 +233,39 @@
     bottom: calc(var(--over-legend) - env(safe-area-inset-bottom));
   }
 
+  /* Open, the text is a card over the legend's place, or it would cover the switcher. The "i" stays
+     where it is, to close it. */
+  .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib.maplibregl-compact {
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    background: radial-gradient(circle closest-side, var(--ubac-glass) 80%, transparent 84%);
+    box-shadow: none;
+  }
+
+  .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib-inner {
+    position: absolute;
+    top: var(--credit-top, auto);
+    right: var(--credit-right, 0px);
+    bottom: var(
+      --credit-bottom,
+      calc(var(--ubac-over-switcher) - env(safe-area-inset-bottom) - 10px)
+    );
+    box-sizing: border-box;
+    width: max-content;
+    max-width: calc(100vw - 32px - var(--credit-right, 0px));
+    scrollbar-width: none;
+    padding: 4px 10px;
+    border-radius: var(--ubac-radius-chip);
+    background: var(--ubac-raised);
+    box-shadow: var(--ubac-shadow-raised);
+  }
+
   /* What rises from the bottom covers that place. */
   .app:has(.filter--open) .maplibregl-ctrl-bottom-right {
+    --credit-top: 0;
+    --credit-right: 34px;
+    --credit-bottom: auto;
     top: var(--ubac-under-compass);
     bottom: auto;
   }
@@ -251,6 +282,9 @@
 
 @media (--phone-upright) and (--docked) {
   .app:has(.readout__card[data-pinned="true"]) .maplibregl-ctrl-bottom-right {
+    --credit-top: 0;
+    --credit-right: 34px;
+    --credit-bottom: auto;
     top: var(--ubac-under-compass);
     bottom: auto;
   }
@@ -268,6 +302,7 @@
 /* The switcher leaves no room beside it: the "i" stays with the scale. */
 @media (--phone-upright) and (--narrowest) {
   .maplibregl-ctrl-bottom-right {
+    --credit-bottom: 32px;
     bottom: var(--over-legend);
   }
 

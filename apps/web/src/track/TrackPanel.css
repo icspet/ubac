@@ -185,61 +185,66 @@
   }
 }
 
-/* With its charts open the panel takes the legend's place, so that they are seen: a strip of map is
-   left under it for the line. Of the legend only what it says of the data stays, and the panel
-   keeps off it: no data and a failed read must never look like gentle ground (constitution I). */
+/* With its charts open the panel grows, so that they are seen whole where the phone has the height.
+   The legend gives up what the panel says too, its colours and its link, and what moves the sun. It
+   keeps every note and all it says of the data (constitution I), and the panel ends over it. Not in
+   Avalanche, whose legend is the danger scale. Elevation keeps its bands: only it has their key. */
 @media (--phone-upright) {
-  .app .track-panel:has(.profile) {
+  .app:has(.track-panel .profile):not(:has(.legend--avalanche)) {
+    --line-says-warnings: none;
+    --legend-says-warnings: initial;
+  }
+
+  .app:has(.track-panel--drawing .profile):not(:has(.legend--avalanche)) {
+    --line-top: var(--ubac-under-top);
+  }
+
+  .app:has(.track-panel .profile):not(:has(.legend--avalanche)) .track-panel {
     --room: calc(
       100dvh -
       var(--line-top, var(--ubac-under-compass)) -
       var(--filter-row, 0px) -
       var(--ubac-over-switcher)
     );
-    max-height: min(
-      max(var(--notes-panel-height), var(--room) - 78px),
-      var(--room) -
-      var(--legend-says, 0px)
-    );
+    max-height: max(200px, min(var(--room) - 78px, var(--room) - var(--legend-height, 0px) - 24px));
   }
 
-  .app:has(.track-panel--drawing .profile) {
-    --line-top: var(--ubac-under-top);
+  .app:has(.track-panel .profile):not(:has(.legend--avalanche)) .legend {
+    right: var(--ubac-edge-right);
+    width: auto;
+    padding-block: 8px;
   }
 
-  .app:has(.track-panel .profile) {
+  .app:has(.track-panel .profile):not(:has(.legend--avalanche))
+    .legend:not(.legend--elevation)
+    :is(
+      .legend__list:not(.sun-key),
+      .legend__head:not(:has(.legend__loading:not(:empty))),
+      .sun-top,
+      .sun-hour
+    ),
+  .app:has(.track-panel .steep-key):has(.profile):not(:has(.legend--avalanche))
+    .legend
+    .legend__link {
+    display: none;
+  }
+}
+
+/* There the bands of Elevation and the notes of Winter leave the panel no room to grow: it stays
+   over them, and says the warnings itself. */
+@media (--phone-upright) and (--shortest) {
+  .app:has(.track-panel .profile):has(:is(.legend--elevation, .legend--winter)):not(
+    :has(.legend--avalanche)
+  ) {
     --line-says-warnings: block;
     --legend-says-warnings: none;
   }
 
-  .app:has(.track-panel .profile) .legend:not(.legend--avalanche) {
-    display: none;
-  }
-
-  .app:has(.track-panel .profile):has(.legend__status:not(:empty), .legend__loading:not(:empty)) {
-    --legend-says: 64px;
-  }
-
-  .app:has(.track-panel .profile)
-    .legend:not(.legend--avalanche):has(.legend__status:not(:empty), .legend__loading:not(:empty)) {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding-block: 8px;
-  }
-
-  .app:has(.track-panel .profile)
-    .legend:not(.legend--avalanche)
-    > :not(
-      .legend__status:not(:empty),
-      :has(.legend__status:not(:empty)),
-      :has(.legend__loading:not(:empty))
-    ) {
-    display: none;
-  }
-
-  .app:has(.track-panel .profile) .legend:not(.legend--avalanche) > * {
-    margin: 0;
+  .app:has(.track-panel .profile):has(:is(.legend--elevation, .legend--winter)):not(
+      :has(.legend--avalanche)
+    )
+    .track-panel {
+    max-height: var(--notes-panel-height);
   }
 }
 

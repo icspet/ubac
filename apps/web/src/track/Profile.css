@@ -305,11 +305,11 @@
 /* The key and the notes take more rows there. */
 @media (--smallest) and (--tall) and (--short) {
   .chart__plot--elevation {
-    height: 38px;
+    height: 36px;
   }
 
   .chart__plot--slope {
-    height: 44px;
+    height: 40px;
   }
 }
 

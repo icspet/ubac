@@ -116,8 +116,12 @@ of the top row, the text of an "i" and the calendar. The open map credit has the
   Where the panel is narrow they take two lines within the row's height; the panel does not grow.
 
 - On a phone held upright the map's "i" is in the bottom right corner of the screen, beside the zone
-  switcher, and the scale stays over the legend. With the charts of a line open its panel takes the
-  legend's place: only what the legend says of the data (zoom in, no data, a failed read) stays.
+  switcher, and the scale stays over the legend. Open, the
+  text of the credit is a card over the switcher, never on it. With the charts of a line open its
+  panel grows and the legend gives up what the panel says too: its colours, its title and its link.
+  Every note stays, and so does all it says of the data (zoom in, no data, a failed read). Elevation
+  keeps its bands and Avalanche its danger scale. Up to 600 px tall
+  Elevation and Winter leave no height for both, and the panel stays small.
 
 ## Where styles and values live
 
