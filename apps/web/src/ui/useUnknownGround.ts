@@ -1,9 +1,7 @@
 import {
   createUnknownLayer,
-  ELEVATION_LAYER,
   FILTER_LAYER,
   filterMinZoom,
-  HILLSHADE_SOURCE,
   type MapViewId,
   SLOPE_MIN_ZOOM,
   SLOPE_SOURCE,
@@ -23,7 +21,10 @@ export interface UnknownGround extends UnknownState {
   retry: () => void
 }
 
-/** The views that paint the ground from terrain data; the others mark nothing (spec 021). */
+/**
+ * The views that paint the ground from terrain data; the others mark nothing. Nor does Elevation,
+ * whose band of 2500 to 3000 m has the colour of the grey (spec 021).
+ */
 function unknownView(view: MapViewId, filterZoom: number): UnknownView | null {
   switch (view) {
     case 'slope':
@@ -36,12 +37,10 @@ function unknownView(view: MapViewId, filterZoom: number): UnknownView | null {
         source: WINTER_SOURCE,
         minZoom: WINTER_MIN_ZOOM,
         // Its code comes with the layer's.
-        find: async (tiles, signal) =>
-          (await import('@ubac/map-engine/winter-layer')).winterGaps(tiles, signal),
+        find: async (tiles, signal, onPart) =>
+          (await import('@ubac/map-engine/winter-layer')).winterGaps(tiles, signal, onPart),
         under: WINTER_SOURCE,
       }
-    case 'elevation':
-      return { source: HILLSHADE_SOURCE, minZoom: 0, under: ELEVATION_LAYER }
     default:
       return null
   }

@@ -20,6 +20,20 @@ export interface Ground {
 /** Longest run of lookups before the main thread is given back (constitution V: under 4 ms). */
 const SLICE_MS = 2
 
+/** Tiles of a view looked into at once: few, so that the first ones, the nearest, are soon known. */
+const LANES = 4
+
+/** Not a timer: browsers hold those back 4 ms, twice what a slice works. */
+const nextTask = () =>
+  new Promise<void>((resolve) => {
+    const { port1, port2 } = new MessageChannel()
+    port1.onmessage = () => {
+      port1.close()
+      resolve()
+    }
+    port2.postMessage(null)
+  })
+
 const name = ({ z, x, y }: TileId) => `${z}/${x}/${y}`
 
 /** The tile `levels` zooms over one. */
@@ -44,10 +58,7 @@ interface Timing {
  */
 export function createGapFinder(
   has: HasTile,
-  {
-    now = () => performance.now(),
-    pause = () => new Promise<void>((resolve) => setTimeout(resolve)),
-  }: Timing = {},
+  { now = () => performance.now(), pause = nextTask }: Timing = {},
 ) {
   /** What is missing within a tile, for those read whole. */
   const known = new Map<string, TileId[]>()
@@ -94,14 +105,27 @@ export function createGapFinder(
     return missing
   }
 
-  return async function find(tiles: readonly TileId[], signal: AbortSignal): Promise<Ground> {
+  /** `onPart` is given what is known so far each time more is found. */
+  return async function find(
+    tiles: readonly TileId[],
+    signal: AbortSignal,
+    onPart?: (found: Ground) => void,
+  ): Promise<Ground> {
     signal.throwIfAborted()
     const found: Ground = { missing: [], unread: [] }
     const roots = outermost(
       tiles.map((tile) => (tile.z > SLOPE_BASE_ZOOM ? over(tile, tile.z - SLOPE_BASE_ZOOM) : tile)),
     )
-    const missing = await Promise.all(roots.map((tile) => within(tile, found, signal)))
-    found.missing = missing.flat()
+    const next = roots.values()
+    const lane = async () => {
+      for (const tile of next) {
+        const unread = found.unread.length
+        const gaps = await within(tile, found, signal)
+        found.missing.push(...gaps)
+        if (gaps.length > 0 || found.unread.length > unread) onPart?.(found)
+      }
+    }
+    await Promise.all(Array.from({ length: LANES }, lane))
     return found
   }
 }

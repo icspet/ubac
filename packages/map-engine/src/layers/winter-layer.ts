@@ -38,7 +38,7 @@ const forestSource = () => {
 let findGaps: GapFinder | undefined
 
 /** The ground under these tiles where the winter map lacks the slope classes or the forest. */
-export const winterGaps: GapFinder = (tiles, signal) => {
+export const winterGaps: GapFinder = (tiles, signal, onPart) => {
   const classes = slopeClassSource()
   if (!classes) return Promise.reject(new Error('registerProtocols has not run'))
   findGaps ??= createGapFinder(async (tile, signal) => {
@@ -48,7 +48,7 @@ export const winterGaps: GapFinder = (tiles, signal) => {
     ])
     return wood && slope === 'data'
   })
-  return findGaps(tiles, signal)
+  return findGaps(tiles, signal, onPart)
 }
 
 /**

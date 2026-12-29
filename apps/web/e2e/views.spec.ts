@@ -193,8 +193,7 @@ test.describe('elevation view', () => {
     await open(page)
     await pickView(page, 'Elevation')
     const rows = legend(page, 'Elevation').getByRole('listitem')
-    // The last row is the grey of a tile that did not load.
-    await expect(rows).toHaveText([...ELEVATION_BANDS.map((b) => b.label).reverse(), 'Not loaded'])
+    await expect(rows).toHaveText(ELEVATION_BANDS.map((b) => b.label).reverse())
     await expect(legend(page, 'Elevation')).toContainText('Elevation data: Mapterhorn.')
     // Apart from the relief sentence, which is about the shading (next test).
     const own = (await legend(page, 'Elevation').innerText()).replace(

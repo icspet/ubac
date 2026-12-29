@@ -32,8 +32,7 @@ export interface UnknownView {
   /** The source that carries the colours, whose failed tiles are marked. */
   source: string
   minZoom: number
-  /** Left out where the colours cover all the map, and only a read can fail. */
-  find?: GapFinder
+  find: GapFinder
   /** The layer of the colours that the grey goes right under, where it is not the glacier hatch. */
   under?: string
 }
@@ -50,7 +49,7 @@ export function createUnknownLayer(
   let added = false
   /** The tiles last looked at, and what was found: `undefined` until the first answer. */
   let covering: TileId[] = []
-  let missing: TileId[] | undefined = find ? undefined : []
+  let missing: TileId[] | undefined
   let unread: TileId[] = []
   /** The tiles of `covering` read or being read. */
   let asked: string | undefined
@@ -104,7 +103,7 @@ export function createUnknownLayer(
   const look = async () => {
     clearTimeout(timer)
     if (life.signal.aborted || !added) return
-    if (!find || map.getZoom() < minZoom) return render(true)
+    if (map.getZoom() < minZoom) return render(true)
     const tiles = map
       .coveringTiles({
         tileSize: 512,
@@ -123,7 +122,15 @@ export function createUnknownLayer(
     reading = current
     let found: Awaited<ReturnType<GapFinder>>
     try {
-      found = await find(tiles, current.signal)
+      const before = { missing: missing ?? [], unread }
+      found = await find(tiles, current.signal, (part) => {
+        if (current.signal.aborted) return
+        // Shown as it is found: a slow phone takes seconds to read a wide view.
+        covering = tiles
+        missing = [...before.missing, ...part.missing]
+        unread = [...before.unread, ...part.unread]
+        renderSoon()
+      })
     } catch (error) {
       if (current.signal.aborted) return
       console.error('Cannot work out the ground with no data:', error)

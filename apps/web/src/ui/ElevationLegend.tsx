@@ -6,7 +6,6 @@ import { LegendBox } from './LegendBox'
 import { LoadingColours } from './LoadingColours'
 import { legendHeight } from './publishHeight'
 import { RELIEF_NOTE } from './ReliefLegend'
-import { UnknownKey } from './UnknownKey'
 import { useReveal } from './useReveal'
 
 /** Highest band first, as on a mountain. */
@@ -46,8 +45,6 @@ export function ElevationLegend({ map }: { map: MapLibreMap | null }) {
             <span className="legend__figure">{band.label}</span>
           </li>
         ))}
-        {/* The elevation covers all the map: only a read can fail. */}
-        <UnknownKey>Not loaded</UnknownKey>
       </ul>
     </section>
   )

@@ -273,8 +273,9 @@ export const slopeShowsClasses = (tile: TileId): boolean => slopeTiles?.showsCla
  * The ground under these tiles that the slope archives do not have (spec 021). Rejects when
  * `signal` aborts, and before `registerProtocols`.
  */
-export const slopeGaps: GapFinder = (tiles, signal) =>
-  findSlopeGaps?.(tiles, signal) ?? Promise.reject(new Error('registerProtocols has not run'))
+export const slopeGaps: GapFinder = (tiles, signal, onPart) =>
+  findSlopeGaps?.(tiles, signal, onPart) ??
+  Promise.reject(new Error('registerProtocols has not run'))
 
 let viewSourceReader: ReturnType<typeof createMapterhornViewSource> | undefined
 

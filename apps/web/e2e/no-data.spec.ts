@@ -20,7 +20,6 @@ const NOWHERE: [number, number] = [6.8694, 45.9237]
 const APART = 14
 
 const SLOPE_DATA = '**/slope-data/**'
-const DEM = 'https://download.mapterhorn.com/**.pmtiles'
 const NO_DATA = 'No slope data for part of the view'
 const NONE = 'No slope data here yet'
 
@@ -188,7 +187,6 @@ const FAILING = [
   { view: 'slope', zoom: 15, url: SLOPE_DATA, said: 'Colours incomplete' },
   { view: 'filter', zoom: 12, url: SLOPE_DATA, said: 'Part of the filter could not load' },
   { view: 'winter', zoom: 12, url: SLOPE_DATA, said: 'Part of the winter map did not load.' },
-  { view: 'elevation', zoom: 12, url: DEM, said: 'Colours incomplete' },
 ]
 
 test.describe('a failed read @computer-size', () => {
@@ -230,7 +228,6 @@ test.describe('a failed read @computer-size', () => {
 const LEGENDS = [
   ['slope', 'Slope legend', 'No data'],
   ['winter', 'Winter legend', 'No data'],
-  ['elevation', 'Elevation legend', 'Not loaded'],
   ['filter', 'Filter terrain', 'No data'],
   ['sun', 'Sun legend', 'Not computed'],
 ] as const

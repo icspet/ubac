@@ -19,6 +19,7 @@ El mateix gris de «Sun» a «Slope», al filtre, a «Winter» i, on calgui, a �
 
 - El terreny llunyà que el filtre no pinta en una vista inclinada: ja ho diu amb text («Distant ground is not filtered»).
 - Forats més petits que una tessel·la z13 dins d'un arxiu que sí que la té.
+- «Elevation»: la franja de 2500 a 3000 m té exactament el color d'aquest gris, i una lectura fallida s'hi llegiria com una alçada. Cobreix tot el mapa, només hi pot fallar la lectura, i la llegenda ja diu «Colours incomplete». Cal que l'Alex triï un altre color per al que no s'hagi carregat.
 - «Avalanche», «Stations» i «Relief», que no pinten el terreny amb aquestes dades.
 - La targeta d'un punt i les xifres d'una línia, que ja diuen «No data».
 
@@ -43,7 +44,7 @@ El mateix gris de «Sun» a «Slope», al filtre, a «Winter» i, on calgui, a �
 
 **Acceptance Scenarios**:
 
-1. **Given** una tessel·la de color que falla a «Slope», «Winter», «Elevation» o el filtre, **Then** el terreny que queda sense pintar es veu gris, i la llegenda diu que una part no s'ha carregat, no que no hi hagi dades.
+1. **Given** una tessel·la de color que falla a «Slope», «Winter» o el filtre, **Then** el terreny que queda sense pintar es veu gris, i la llegenda diu que una part no s'ha carregat, no que no hi hagi dades.
 2. **Given** que les dades arriben després, **Then** el gris marxa sense recarregar la pàgina.
 3. **Given** una tessel·la que falla on el mapa encara té els colors d'una de més gruixuda, **Then** aquests colors es continuen veient: el gris no tapa mai cap color de pendent.
 4. **Given** una lectura en curs, o cancel·lada en moure el mapa, **Then** no és un error i no surt gris per això.
@@ -62,7 +63,7 @@ El mateix gris de «Sun» a «Slope», al filtre, a «Winter» i, on calgui, a �
 - **FR-002**: La cobertura MUST decidir-se amb les tessel·les z13 dels arxius a qualsevol zoom, per a tota la pantalla i no per punts de mostra.
 - **FR-003**: El gris MUST anar per sota dels colors de la vista i per sobre del relleu. Per això «Winter» i el filtre MUST NOT pintar res on falta la tessel·la z13: de lluny parteixen d'una tessel·la gruixuda que allà és transparent, i s'hi veuria neu o terreny que compleix el filtre.
 - **FR-004**: El gris i la seva opacitat MUST sortir d'un sol lloc, compartit amb «Sun». No és cap color càlid (constitució II).
-- **FR-005**: La llegenda de cada una d'aquestes vistes MUST tenir sempre una entrada amb el gris. A «Slope», al filtre i a «Winter» diu «No data»; a «Elevation», «Not loaded», perquè l'elevació cobreix tot el mapa i només hi pot fallar la lectura. «Sun» conserva «Not computed».
+- **FR-005**: La llegenda de cada una d'aquestes vistes MUST tenir sempre una entrada amb el gris. A «Slope», al filtre i a «Winter» diu «No data». «Sun» conserva «Not computed».
   Al filtre, l'entrada va al final de la frase «This filter describes…», perquè el tauler no té cap línia lliure a 1280 x 800 ni als mòbils.
 - **FR-006**: Els textos MUST distingir tres casos: cap dada («No slope data here yet»), una part sense dades («No slope data for part of the view») i una lectura fallida (els textos que ja té cada vista). «Winter» conserva el seu text. Si es donen alhora un forat i una lectura fallida, es diuen tots dos.
 - **FR-007**: Si alguna cosa no es pot comprovar, MUST quedar grisa. En cap cas es dona per coberta.
@@ -78,4 +79,4 @@ El mateix gris de «Sun» a «Slope», al filtre, a «Winter» i, on calgui, a �
 
 ## Suposicions per confirmar
 
-- Els textos «No data» i «Not loaded» de la llegenda.
+- El text «No data» de la llegenda.

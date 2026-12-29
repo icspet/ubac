@@ -110,6 +110,24 @@ describe('createGapFinder', () => {
     expect(calls).toBeGreaterThan(80)
   })
 
+  it('says what it has found before the whole view is read', async () => {
+    const gap = tile(10, 500, 371)
+    const rest = [0, 1, 2, 3, 4, 5].map((i) => tile(10, 510 + i, 370))
+    let release = () => {}
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const find = createGapFinder(async (t) => {
+      if (t.x >> (t.z - 10) >= 510) await held
+      return t.x >> (t.z - 10) >= 510
+    })
+    const said: string[][] = []
+    const all = find([gap, ...rest], signal(), ({ missing }) => said.push(names(missing)))
+    await expect.poll(() => said).toEqual([[name(gap)]])
+    release()
+    expect(names((await all).missing)).toEqual([name(gap)])
+  })
+
   it('gives the main thread back between slices', async () => {
     let clock = 0
     let pauses = 0
