@@ -11,6 +11,7 @@ function loader(over: Partial<WinterReads> = {}) {
       hasClassTile: vi.fn(async () => 'data' as const),
       getClassTile: vi.fn(async () => ({ coverage: 'data' as const, data: bytes(4) })),
     },
+    holes: vi.fn(async () => []),
     forest: { read: vi.fn(async () => bytes(6)) },
     relief: vi.fn(async () => ({ data: bytes(1) })),
     draw: vi.fn(async () => painted),
@@ -33,6 +34,13 @@ describe('a tile of the winter map', () => {
     // From z13 up no classes are read: the relief says where the rock is.
     expect(job?.classes).toBeUndefined()
     expect(reads.classes.getClassTile).not.toHaveBeenCalled()
+  })
+
+  it('hands over the parts of a coarse tile that have no data', async () => {
+    const holes = [{ x: 0.5, y: 0, side: 0.5 }]
+    const { reads, load } = loader({ holes: vi.fn(async () => holes) })
+    await load('ubac-winter://12/2054/1510', signal)
+    expect(vi.mocked(reads.draw).mock.calls[0]?.[0].holes).toEqual(holes)
   })
 
   it('hands over the forest of the tile', async () => {
