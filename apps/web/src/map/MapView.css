@@ -238,6 +238,8 @@
   .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib.maplibregl-compact {
     width: 24px;
     height: 24px;
+    /* 2 px less than MapLibre's: at 360 px wide the switcher ends there. */
+    margin-right: 8px;
     padding: 0;
     background: radial-gradient(circle closest-side, var(--ubac-glass) 80%, transparent 84%);
     box-shadow: none;
