@@ -109,10 +109,15 @@ of the top row, the text of an "i" and the calendar. The open map credit has the
 - Details (sources, resolution, how to read a layer) go behind an "i" beside the title
   (`apps/web/src/ui/Info.tsx`). The "i" is one everywhere, the map credit's too: an i in a circle of
   the icons' stroke, with no ground of its own, and a 48 px touch area. With a mouse it opens when
-  the pointer is over it and closes when it leaves; a tap or a key opens and closes it. It opens over the map or the panel and moves
-  nothing. What is missing or unknown, and "Slope is not avalanche danger.", stay on screen.
+  the pointer is over it and closes when it leaves; a tap or a key opens and closes it, and a tap anywhere else
+  closes it: on the map that tap does no more. It opens over the map or the panel, never under the top
+  row, and moves nothing. What is missing or unknown, and "Slope is not avalanche danger.", stay on screen.
 - In a legend's title row the loading words go after the "i", so that they never push it along.
   Where the panel is narrow they take two lines within the row's height; the panel does not grow.
+
+- On a phone held upright the map's "i" is in the bottom right corner of the screen, beside the zone
+  switcher, and the scale stays over the legend. With the charts of a line open its panel takes the
+  legend's place: only what the legend says of the data (zoom in, no data, a failed read) stays.
 
 ## Where styles and values live
 

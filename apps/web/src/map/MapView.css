@@ -208,14 +208,13 @@
   }
 }
 
-/* A phone held upright: bottom right, as on a computer, over the legend, which is as wide as the
-   screen. */
+/* A phone held upright: the "i" in the corner of the screen, as on a computer, and the scale over
+   the legend, which is as wide as the screen. */
 @media (--phone-upright) {
   .maplibregl-ctrl-bottom-right {
-    top: auto;
     /* Over the legend, or the card in its place. Where the panel of a line leaves no room between
        them, under that panel. */
-    bottom: min(
+    --over-legend: min(
       calc(var(--ubac-over-switcher) + max(var(--legend-height, -8px), var(--region-height, -8px))),
       calc(
         100dvh -
@@ -225,6 +224,13 @@
         44px
       )
     );
+    bottom: env(safe-area-inset-bottom);
+  }
+
+  .maplibregl-ctrl-bottom-right .map-scale {
+    position: absolute;
+    right: 0;
+    bottom: calc(var(--over-legend) - env(safe-area-inset-bottom));
   }
 
   /* What rises from the bottom covers that place. */
@@ -237,6 +243,10 @@
     top: 0;
     bottom: auto;
   }
+
+  .app:has(.filter--open) .maplibregl-ctrl-bottom-right .map-scale {
+    position: static;
+  }
 }
 
 @media (--phone-upright) and (--docked) {
@@ -248,5 +258,20 @@
   .app:has(.readout__card[data-pinned="true"]) .maplibregl-ctrl-attrib-button {
     top: 0;
     bottom: auto;
+  }
+
+  .app:has(.readout__card[data-pinned="true"]) .maplibregl-ctrl-bottom-right .map-scale {
+    position: static;
+  }
+}
+
+/* The switcher leaves no room beside it: the "i" stays with the scale. */
+@media (--phone-upright) and (--narrowest) {
+  .maplibregl-ctrl-bottom-right {
+    bottom: var(--over-legend);
+  }
+
+  .maplibregl-ctrl-bottom-right .map-scale {
+    position: static;
   }
 }

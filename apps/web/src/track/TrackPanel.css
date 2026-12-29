@@ -185,6 +185,71 @@
   }
 }
 
+/* With its charts open the panel takes the legend's place, so that they are seen: a strip of map is
+   left under it for the line. Of the legend only what it says of the data stays, and the panel
+   keeps off it: no data and a failed read must never look like gentle ground (constitution I). */
+@media (--phone-upright) {
+  .app .track-panel:has(.profile) {
+    --room: calc(
+      100dvh -
+      var(--line-top, var(--ubac-under-compass)) -
+      var(--filter-row, 0px) -
+      var(--ubac-over-switcher)
+    );
+    max-height: min(
+      max(var(--notes-panel-height), var(--room) - 78px),
+      var(--room) -
+      var(--legend-says, 0px)
+    );
+  }
+
+  .app:has(.track-panel--drawing .profile) {
+    --line-top: var(--ubac-under-top);
+  }
+
+  .app:has(.track-panel .profile) {
+    --line-says-warnings: block;
+    --legend-says-warnings: none;
+  }
+
+  .app:has(.track-panel .profile) .legend:not(.legend--avalanche) {
+    display: none;
+  }
+
+  .app:has(.track-panel .profile):has(.legend__status:not(:empty), .legend__loading:not(:empty)) {
+    --legend-says: 64px;
+  }
+
+  .app:has(.track-panel .profile)
+    .legend:not(.legend--avalanche):has(.legend__status:not(:empty), .legend__loading:not(:empty)) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-block: 8px;
+  }
+
+  .app:has(.track-panel .profile)
+    .legend:not(.legend--avalanche)
+    > :not(
+      .legend__status:not(:empty),
+      :has(.legend__status:not(:empty)),
+      :has(.legend__loading:not(:empty))
+    ) {
+    display: none;
+  }
+
+  .app:has(.track-panel .profile) .legend:not(.legend--avalanche) > * {
+    margin: 0;
+  }
+}
+
+/* No strip of map is left there for the scale. */
+@media (--phone-upright) and (--narrowest) {
+  .app:has(.track-panel .profile) .map-scale {
+    display: none;
+  }
+}
+
 /* Only where the folded filter has no room for it: see `TerrainFilter.css`. */
 .track-panel__filter {
   display: none;

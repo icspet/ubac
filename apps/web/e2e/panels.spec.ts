@@ -3,7 +3,7 @@ import { mockBulletin, tapRegion } from './bulletin-mock'
 import { pickView, viewPicker } from './map-views'
 import { ANETO_VIEW, mockDem, mockMapterhorn } from './mapterhorn-mock'
 import { at, mockSlopedDem } from './sloped-dem'
-import { expect, type Locator, type Page, sizeTag, test } from './test'
+import { expect, frameDrawn, type Locator, type Page, sizeTag, test } from './test'
 
 test.use({ map: 'light' })
 
@@ -19,6 +19,9 @@ const WIDTHS = [
   { width: 1024, height: 768 },
   { width: 390, height: 844 },
 ]
+
+/** An iPhone 13 with the bars of Safari on screen. */
+const IPHONE = { width: 390, height: 699 }
 
 const slope = (page: Page) => page.getByRole('region', { name: 'Slope legend' })
 const elevation = (page: Page) => page.getByRole('region', { name: 'Elevation legend' })
@@ -270,33 +273,133 @@ test.describe('details behind an "i"', () => {
       ] as const) {
         await page.evaluate((z) => window.__ubacMap?.jumpTo({ center: [3, 45], zoom: z }), zoom)
         await expect(slope(page).getByText(status)).toBeVisible({ timeout: 30_000 })
-        for (const text of [status, DANGER]) {
+        // Held upright the legend gives its place up to the charts: the panel says the warning.
+        const says = height > width ? line(page) : slope(page)
+        await expect(says.getByText(DANGER)).toBeVisible()
+        for (const [text, where] of [
+          [status, slope(page)],
+          [DANGER, says],
+        ] as const) {
           // What is painted over the notice, at its start, middle and end.
-          const covered = await slope(page)
-            .getByText(text)
-            .evaluate((notice) => {
-              const range = document.createRange()
-              range.selectNodeContents(notice)
-              const box = range.getBoundingClientRect()
-              return [box.left + 2, box.left + box.width / 2, box.right - 2].some((x) =>
-                document.elementFromPoint(x, box.top + box.height / 2)?.closest('.info__panel'),
-              )
-            })
+          const over = text === DANGER ? '.info__panel' : '.info__panel, .track-panel'
+          const covered = await where.getByText(text).evaluate((notice, over) => {
+            const range = document.createRange()
+            range.selectNodeContents(notice)
+            const box = range.getBoundingClientRect()
+            return [box.left + 2, box.left + box.width / 2, box.right - 2].some((x) =>
+              document.elementFromPoint(x, box.top + box.height / 2)?.closest(over),
+            )
+          }, over)
           expect(covered, `${text} at ${width}x${height}`).toBe(false)
         }
       }
     }
   })
 
-  test('390x844: both charts and their axis are in view once opened', async ({
+  test('a tap closes it though Safari says it is a mouse, and so does one on the map', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'touch')
+    await page.setViewportSize(IPHONE)
+    await open(page)
+    await pickView(page, 'Slope')
+    // What Safari can say of a tap.
+    const tap = (selector: string) =>
+      page.locator(selector).evaluate((element) => {
+        for (const type of ['pointerenter', 'pointerleave', 'click']) {
+          const detail = type === 'click' ? 1 : 0
+          const init = { pointerType: 'mouse', bubbles: type === 'click', cancelable: true, detail }
+          element.dispatchEvent(new PointerEvent(type, init))
+        }
+      })
+    const button = slope(page).getByRole('button', { name: 'Slope details' })
+    for (const expanded of ['true', 'false', 'true']) {
+      await tap('.legend--slope .info__button')
+      await expect(button).toHaveAttribute('aria-expanded', expanded)
+    }
+    await page.touchscreen.tap(195, 200)
+    await expect(button).toHaveAttribute('aria-expanded', 'false')
+    // That tap read no point.
+    await expect(page.locator('.readout__card')).toHaveCount(0)
+    const credit = page.locator('.maplibregl-ctrl-attrib')
+    await expect(credit).not.toHaveClass(/compact-show/)
+    await tap('.maplibregl-ctrl-attrib-button')
+    await expect(credit).toHaveClass(/compact-show/)
+    await tap('.maplibregl-ctrl-attrib-button')
+    await expect(credit).not.toHaveClass(/compact-show/)
+  })
+
+  test('while drawing on a phone the details are clear of the top row', async ({
     page,
     isMobile,
   }) => {
     test.skip(!isMobile, 'phone layout')
-    await page.setViewportSize({ width: 390, height: 844 })
+    await page.setViewportSize(IPHONE)
     await mockSlopedDem(page)
-    // The slope legend is the taller of the two under the panel.
-    for (const view of ['Relief', 'Slope'] as const) {
+    await open(page)
+    await page.getByRole('button', { name: 'Draw', exact: true }).click()
+    const drawn = page.getByRole('region', { name: 'Drawn line' })
+    await page.waitForFunction(
+      () => window.__ubacMap?.areTilesLoaded() && !window.__ubacMap.isMoving(),
+    )
+    for (const [i, x] of [60, 320].entries()) {
+      await page.touchscreen.tap(x, 430)
+      await expect(page.locator('.draw-point')).toHaveCount(i + 1)
+    }
+    for (const charts of [false, true]) {
+      if (charts) {
+        await drawn.getByRole('button', { name: 'Charts', exact: true }).click()
+        for (const part of ['.chart__plot--elevation', '.chart__plot--slope', '.chart__axis']) {
+          await expect(drawn.locator(part)).toBeInViewport({ ratio: 1 })
+        }
+      }
+      await drawn.getByRole('button', { name: 'Chart details' }).tap()
+      const details = drawn.locator('.info__panel')
+      await expect(details).toBeInViewport({ ratio: 1 })
+      const row = await page.locator('.chrome--top').boundingBox()
+      const box = await details.boundingBox()
+      if (!row || !box) throw new Error('not on screen')
+      expect(box.y).toBeGreaterThanOrEqual(row.y + row.height)
+      // A tap on the map closes it and adds no point.
+      await page.touchscreen.tap(195, 585)
+      await expect(details).toBeHidden()
+      await expect(page.locator('.draw-point')).toHaveCount(2)
+    }
+  })
+
+  test('a phone: the "i" of the map is in the corner, beside the switcher', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'phone layout')
+    await page.setViewportSize(IPHONE)
+    await open(page)
+    await expect(page.locator('.maplibregl-ctrl-attrib')).not.toHaveClass(/compact-show/)
+    for (const size of [IPHONE, { width: 360, height: 640 }]) {
+      await page.setViewportSize(size)
+      await frameDrawn(page)
+      const i = await page.locator('.maplibregl-ctrl-attrib-button').boundingBox()
+      const switcher = await page.locator('.chrome--bottom .segmented').boundingBox()
+      if (!i || !switcher) throw new Error('not on screen')
+      expect(size.width - (i.x + i.width)).toBeLessThanOrEqual(12)
+      expect(size.height - (i.y + i.height)).toBeLessThanOrEqual(12)
+      expect(i.x).toBeGreaterThanOrEqual(switcher.x + switcher.width - 1)
+    }
+  })
+
+  test('on a phone both charts and their axis are in view once opened', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'phone layout')
+    await mockSlopedDem(page)
+    for (const [view, size] of [
+      ['Relief', { width: 390, height: 844 }],
+      ['Slope', IPHONE],
+      ['Slope', { width: 360, height: 640 }],
+    ] as const) {
+      await page.setViewportSize(size)
       await open(page, '/')
       await pickView(page, view)
       await openLine(page)
@@ -304,10 +407,18 @@ test.describe('details behind an "i"', () => {
         await expect(line(page).locator(part)).toBeInViewport({ ratio: 1 })
       }
       const panel = await line(page).boundingBox()
-      const legend = await page.locator('.legend').boundingBox()
-      if (!panel || !legend) throw new Error('not on screen')
-      // A strip of map between them, for the mark on the line.
-      expect(legend.y - (panel.y + panel.height)).toBeGreaterThan(32)
+      const switcher = await page.locator('.chrome--bottom').boundingBox()
+      if (!panel || !switcher) throw new Error('not on screen')
+      // A strip of map is left for the mark on the line. The legend gives its place up, but for
+      // what it says of the data.
+      expect(switcher.y - (panel.y + panel.height)).toBeGreaterThan(64)
+      if (view === 'Relief') await expect(page.locator('.legend')).toBeHidden()
+      else {
+        await expect(slope(page).getByText('Zoom in to see slope')).toBeInViewport({ ratio: 1 })
+        await expect(slope(page).locator('.legend__list')).toBeHidden()
+        const legend = await slope(page).boundingBox()
+        expect(legend?.y).toBeGreaterThanOrEqual(panel.y + panel.height)
+      }
     }
   })
 
@@ -365,7 +476,7 @@ test.describe('details behind an "i"', () => {
     // By keyboard: a mouse that leaves it closes it.
     await button.press('Enter')
     const search = page.locator('.search__open')
-    if (await search.isVisible()) await search.click()
+    if (await search.isVisible()) await search.press('Enter')
     const field = page.getByRole('combobox')
     await field.fill('Ordino')
     await expect(page.getByRole('listbox')).toBeVisible()

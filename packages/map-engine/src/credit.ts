@@ -1,4 +1,5 @@
 import { AttributionControl, type Map as MapLibreMap } from 'maplibre-gl'
+import { canHover } from './hover'
 
 const controls = new WeakMap<MapLibreMap, AttributionControl>()
 
@@ -75,10 +76,10 @@ function setOpen(element: HTMLElement, open: boolean) {
 /** MapLibre only toggles on click. A finger has no hover, so touch keeps that behaviour. */
 function openOnHover(map: MapLibreMap, element: HTMLElement) {
   element.addEventListener('pointerenter', (event) => {
-    if (event.pointerType === 'mouse') setOpen(element, true)
+    if (canHover(event)) setOpen(element, true)
   })
   element.addEventListener('pointerleave', (event) => {
-    if (event.pointerType === 'mouse' && seen.has(map)) setOpen(element, false)
+    if (canHover(event) && seen.has(map)) setOpen(element, false)
   })
   element.addEventListener('focusout', (event) => {
     const inside = event.relatedTarget instanceof Node && element.contains(event.relatedTarget)
@@ -90,7 +91,7 @@ function openOnHover(map: MapLibreMap, element: HTMLElement) {
     'click',
     (event) => {
       const onButton = (event.target as Element).closest('.maplibregl-ctrl-attrib-button')
-      if (!onButton || (event as PointerEvent).pointerType !== 'mouse' || !isOpen(element)) return
+      if (!onButton || !canHover(event) || !isOpen(element)) return
       event.preventDefault()
       event.stopPropagation()
     },

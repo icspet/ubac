@@ -1,3 +1,4 @@
+import { canHover } from '@ubac/map-engine'
 import {
   type MouseEvent,
   type PointerEvent,
@@ -40,25 +41,47 @@ export function Info({
 
   const leaving = useRef<number | undefined>(undefined)
   useEffect(() => () => window.clearTimeout(leaving.current), [])
+  /** The mouse is over the button or its text. */
+  const hovered = useRef(false)
   const hover = {
     onPointerEnter: (event: PointerEvent) => {
-      if (event.pointerType !== 'mouse') return
+      if (!canHover(event.nativeEvent)) return
+      hovered.current = true
       window.clearTimeout(leaving.current)
       setOpen(true)
     },
     onPointerLeave: (event: PointerEvent) => {
-      if (event.pointerType !== 'mouse') return
+      if (!canHover(event.nativeEvent)) return
+      hovered.current = false
       leaving.current = window.setTimeout(() => {
         // Someone is on one of its links with the keyboard.
         if (!panel.current?.contains(document.activeElement)) setOpen(false)
       }, LEAVE_MS)
     },
   }
-  // The mouse has opened it already: a click out of habit must not close it.
-  const press = (event: MouseEvent) => {
-    const { pointerType } = event.nativeEvent as globalThis.PointerEvent
-    setOpen(pointerType === 'mouse' || !open)
-  }
+  // The mouse has opened it already: a click out of habit must not close it. A key, which has no
+  // `detail`, does.
+  const press = (event: MouseEvent) => setOpen((hovered.current && event.detail > 0) || !open)
+
+  // A tap anywhere else closes it. On the map it does no more: no point is added or read under it.
+  useEffect(() => {
+    if (!open) return
+    const outside = (event: globalThis.MouseEvent) => {
+      const at = event.target as Element
+      // A key pressed on another button is not a tap elsewhere: `detail` is 0.
+      if (
+        event.detail === 0 ||
+        hovered.current ||
+        button.current?.contains(at) ||
+        panel.current?.contains(at)
+      )
+        return
+      setOpen(false)
+      if (at.closest('.maplibregl-canvas-container')) event.stopPropagation()
+    }
+    document.addEventListener('click', outside, { capture: true })
+    return () => document.removeEventListener('click', outside, { capture: true })
+  }, [open])
 
   // On the document, so that this Escape is not also the point readout's, on the window.
   useEscape(open, (event) => {

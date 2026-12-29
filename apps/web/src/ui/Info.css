@@ -45,6 +45,15 @@
   .legend .info__panel {
     right: 0;
     width: auto;
+    /* Never under the top row. */
+    max-height: calc(
+      100dvh -
+      var(--ubac-under-top) -
+      var(--ubac-over-switcher) -
+      var(--legend-height, 0px) -
+      8px
+    );
+    overflow-y: auto;
   }
 }
 
