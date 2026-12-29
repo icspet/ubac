@@ -1,0 +1,38 @@
+/* Shown only when the map takes long to come back: most times it is a moment. */
+.map-lost {
+  width: min(var(--ubac-panel-width), calc(100vw - 32px));
+  margin: auto;
+  padding: 16px;
+  border-radius: var(--ubac-radius-panel);
+  corner-shape: var(--ubac-corner);
+  color: var(--ubac-neu);
+  font: var(--ubac-type-text);
+}
+
+.map-lost[open],
+.map-lost[open]::backdrop {
+  animation: map-lost var(--ubac-time-state) 1s backwards;
+}
+
+.map-lost::backdrop {
+  background: color-mix(in oklab, var(--ubac-grafit-950) 70%, transparent);
+}
+
+.map-lost h2 {
+  margin: 0;
+  font: var(--ubac-type-strong);
+}
+
+.map-lost p {
+  margin: 8px 0;
+}
+
+.map-lost button {
+  margin-left: -10px;
+}
+
+@keyframes map-lost {
+  from {
+    opacity: 0;
+  }
+}

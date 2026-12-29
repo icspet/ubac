@@ -10,6 +10,7 @@
 @import "./ui/Brand.css";
 @import "./ui/Segmented.css";
 @import "./map/MapView.css";
+@import "./map/MapLost.css";
 @import "./ui/MapViewPicker.css";
 @import "./ui/Legend.css";
 @import "./ui/ViewLegends.css";
