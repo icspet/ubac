@@ -36,10 +36,6 @@
   background: var(--ubac-blau-900);
 }
 
-.sun-key__unknown {
-  background: var(--ubac-grafit-400);
-}
-
 @media (--small) {
   .legend--sun {
     right: var(--ubac-edge-right);

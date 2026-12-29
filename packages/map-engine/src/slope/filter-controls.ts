@@ -1,4 +1,5 @@
 import { ASPECTS, type Aspect } from '../bulletin/read'
+import type { Gaps } from '../unknown/ground'
 import {
   aspectSector,
   DEFAULT_TERRAIN_FILTER,
@@ -157,6 +158,8 @@ export function filterStatus(
   view: FilterView,
   zoomedOut: boolean,
   filter?: TerrainFilter,
+  /** Of the whole view, with what a coarse tile is painted without (`unknown/ground.ts`). */
+  gaps: Gaps | 'pending' = 'none',
 ): string[] {
   const { tiles, distant, estimate, unavailable } = view
   if (unavailable) {
@@ -173,8 +176,8 @@ export function filterStatus(
   if (loading > 0) return ['Loading', ...far]
   const said: string[] = []
   if (failed > 0) said.push('Part of the filter could not load')
-  if (noData > 0) {
-    const all = failed + matched + unmatched === 0
+  if (noData > 0 || gaps === 'part' || gaps === 'all') {
+    const all = gaps === 'all' || (noData > 0 && failed + matched + unmatched === 0)
     said.push(all ? 'No slope data here yet' : 'No slope data for part of the view')
   }
   // With a tile that failed, what matches there is not known.

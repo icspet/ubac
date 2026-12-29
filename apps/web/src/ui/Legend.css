@@ -327,3 +327,10 @@
     opacity: 0;
   }
 }
+
+/* In the panel of a line: small as its other sentences. */
+.unknown-note {
+  margin-bottom: 0;
+  color: var(--ubac-grafit-300);
+  font: var(--ubac-type-note);
+}

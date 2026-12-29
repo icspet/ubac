@@ -41,6 +41,7 @@ import {
 import { neighboursOfTile } from '../slope/paint'
 import { metersPerPixel } from '../slope/slope'
 import { SLOPE_BASE_ZOOM, SLOPE_FINEST_ZOOM, SLOPE_MIN_ZOOM } from '../slope/zooms'
+import type { Hole } from '../unknown/ground'
 import { SLOPE_LAYER } from './slope-layer'
 
 const SIZE = 512
@@ -60,6 +61,8 @@ export interface TileInput {
   data?: ArrayBuffer | undefined
   /** Set when `data` is a coarser tile: the part that stands in for this one. */
   window?: OverscaleWindow | undefined
+  /** Of a class tile: the parts with no data, where nothing is painted. */
+  holes?: Hole[] | undefined
 }
 
 export type FilterRequest =
@@ -109,6 +112,8 @@ export interface FilterData {
   coverage: (tile: TileId, signal: AbortSignal) => Promise<'data' | 'no-data'>
   /** The slope classes of a tile under z13. Rejects when they cannot be read. */
   getClasses: (tile: TileId, signal: AbortSignal) => Promise<ClassTile>
+  /** The parts of a tile under z13 with no data, which its classes do not show. */
+  holes: (tile: TileId, signal: AbortSignal) => Promise<Hole[]>
 }
 
 export interface FilterLayerOptions {
@@ -479,8 +484,9 @@ export function createFilterLayer(map: MapLibreMap, options: FilterLayerOptions)
     const key = `classes/${nameOf(tile)}`
     if (textures.has(key)) return { key }
     const read = await data.getClasses(tile, signal)
+    if (read.coverage !== 'data') return undefined
     // A copy: the bytes are moved to the worker, and others may hold the same read.
-    return read.coverage === 'data' ? { key, data: read.data.slice(0) } : undefined
+    return { key, data: read.data.slice(0), holes: await data.holes(tile, signal) }
   }
 
   /** Paints again if a neighbour that was missing is in memory now. */

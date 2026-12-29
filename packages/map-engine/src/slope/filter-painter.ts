@@ -2,6 +2,7 @@
  * Paints the terrain filter of one tile with WebGL2, from Terrarium elevation textures. It runs in
  * the filter worker; tests run it on the page.
  */
+import type { Hole } from '../unknown/ground'
 import { FRAGMENT_SHADER, GROUND_SHADER, VERTEX_SHADER } from './filter-glsl'
 import type { FilterUniforms } from './filter-shader'
 import { type Neighbour, neighbourOffset } from './interpolate'
@@ -107,8 +108,16 @@ export function createFilterPainter(canvas: OffscreenCanvas) {
   return {
     has: (key: string) => touch(key) !== undefined,
 
-    /** An image decoded with no colour conversion and no premultiplied alpha, or raw RGBA. */
-    upload(key: string, image: ImageBitmap | { data: Uint8ClampedArray; size: number }) {
+    /**
+     * An image decoded with no colour conversion and no premultiplied alpha, or raw RGBA.
+     * `holes`: of a class tile, the parts with no data, written as a class past the last one, which
+     * no filter lets through (`classMax`).
+     */
+    upload(
+      key: string,
+      image: ImageBitmap | { data: Uint8ClampedArray; size: number },
+      holes: readonly Hole[] = [],
+    ) {
       const before = textures.get(key)
       if (before) {
         gl.deleteTexture(before.texture)
@@ -124,6 +133,22 @@ export function createFilterPainter(canvas: OffscreenCanvas) {
         const { size } = image
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, bytes)
       } else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, image)
+      for (const { x, y, side } of holes) {
+        const width = 'size' in image ? image.size : image.width
+        const [left, top, size] = [x, y, side].map((part) => Math.round(part * width)) as number[]
+        const past = new Uint8Array(4 * (size as number) ** 2).fill(255)
+        gl.texSubImage2D(
+          gl.TEXTURE_2D,
+          0,
+          left as number,
+          top as number,
+          size as number,
+          size as number,
+          gl.RGBA,
+          gl.UNSIGNED_BYTE,
+          past,
+        )
+      }
       try {
         check(`the elevation texture ${key}`)
       } catch (error) {

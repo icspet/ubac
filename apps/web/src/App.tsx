@@ -35,6 +35,7 @@ import { useContourLayer } from './ui/useContourLayer'
 import { useFilterLayer } from './ui/useFilterLayer'
 import { useMedia } from './ui/useMedia'
 import { useSteadyGlaciers } from './ui/useSteadyGlaciers'
+import { type UnknownGround, useUnknownGround } from './ui/useUnknownGround'
 import { useViewAt } from './ui/useViewAt'
 import { ViewSwitcher } from './ui/ViewSwitcher'
 import { loadContours, loadMapView, saveContours, saveMapView } from './ui/viewState'
@@ -50,6 +51,7 @@ type Legend = ComponentType<{
   drawing?: boolean
   onLight: (lightAt: LightAt | null) => void
   pisteGrades: boolean
+  unknown: UnknownGround
 }>
 
 // Loaded when the view is first picked.
@@ -157,6 +159,7 @@ export function App() {
   const Legend = legends[shownView]
   const pisteGrades = pisteGradesShown(shownView, line !== null)
   useSteadyGlaciers(map, shownView)
+  const unknown = useUnknownGround(map, shownView, filter.filter)
   // Whether a place is in the sun, while the sun view is on: for the card of a point.
   const [light, setLight] = useState<{ at: LightAt } | null>(null)
   const onLight = useCallback((at: LightAt | null) => setLight(at && { at }), [])
@@ -241,9 +244,18 @@ export function App() {
               : painted
           }
           line={line !== null}
+          unknown={unknown}
         />
       )}
-      {Legend && <Legend map={map} drawing={drawing} onLight={onLight} pisteGrades={pisteGrades} />}
+      {Legend && (
+        <Legend
+          map={map}
+          drawing={drawing}
+          onLight={onLight}
+          pisteGrades={pisteGrades}
+          unknown={unknown}
+        />
+      )}
       {line?.kind === 'file' && (
         <line.code.TrackPanel
           key={line.key}
@@ -254,6 +266,7 @@ export function App() {
           filtered={filtering}
           plain={shownView === 'avalanche' || filtering}
           view={shownView}
+          unknown={unknown}
         />
       )}
       {line?.kind === 'drawn' && (
@@ -267,6 +280,7 @@ export function App() {
           filtered={filtering}
           plain={shownView === 'avalanche' || filtering}
           view={shownView}
+          unknown={unknown}
         />
       )}
       <footer className="chrome chrome--bottom">

@@ -51,6 +51,13 @@ export { BASEMAP_ATTRIBUTION } from './labels/sources'
 export { aerialSource, createAerialLayer } from './layers/aerial-layer'
 export { ELEVATION_BANDS, ELEVATION_LAYER } from './layers/elevation-layer'
 export { paintedSlopeZoom, SLOPE_LAYER, SLOPE_SOURCE } from './layers/slope-layer'
+export {
+  createUnknownLayer,
+  UNKNOWN_LAYER,
+  UNKNOWN_PENDING,
+  type UnknownState,
+  type UnknownView,
+} from './layers/unknown-layer'
 export { CC_BY_4_URL } from './licence'
 export { locationCamera, locationReach, type Position, showLocation } from './location/location'
 export {
@@ -63,8 +70,8 @@ export {
   registerProtocols,
   reliefImage,
   slopeClassSource,
+  slopeGaps,
   slopeShowsClasses,
-  slopeViewCoverage,
   sunRelief,
   viewSource,
 } from './protocols'
@@ -92,10 +99,11 @@ export {
   SLOPE_BASE_ZOOM,
   type SlopeCoverage,
 } from './slope/class-source'
-export { type ViewCoverage, viewSamplePoints } from './slope/coverage'
+export { viewSamplePoints } from './slope/coverage'
 export { DEFAULT_TERRAIN_FILTER, isFlatOnly, type TerrainFilter } from './slope/filter'
 export {
   elevationText,
+  FILTER_LAYER,
   type FilterLimit,
   type FilterTiles,
   type FilterView,
@@ -134,6 +142,8 @@ export {
   TERRAIN_SOURCE,
 } from './style'
 export { clockText, DAY_MINUTES, momentOf, type PlaceTime, placeTime } from './sun/clock'
+export { UNKNOWN_COLOUR, UNKNOWN_OPACITY } from './unknown/colour'
+export type { Gaps } from './unknown/ground'
 export {
   leavesGroundBare,
   type MapViewId,

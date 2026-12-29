@@ -8,8 +8,9 @@ import { LegendBox } from './LegendBox'
 import { LoadingColours } from './LoadingColours'
 import { legendHeight } from './publishHeight'
 import { SlopeSwatch } from './SlopeSwatch'
+import { UnknownKey } from './UnknownKey'
 import { useReveal } from './useReveal'
-import { useSlopeCoverage } from './useSlopeCoverage'
+import type { UnknownGround } from './useUnknownGround'
 import { useViewSource } from './useViewSource'
 
 const classes = [
@@ -21,17 +22,26 @@ const classes = [
 
 const COLOURS: Colours = { source: SLOPE_SOURCE, layers: [[SLOPE_LAYER, 'raster-opacity']] }
 
-interface Props {
-  map: MapLibreMap | null
+/** What `data-coverage` says of the ground in view, for tests and tools. */
+function coverageOf({ zoomedOut, gaps, failed }: UnknownGround) {
+  if (zoomedOut) return 'zoomed-out'
+  if (gaps === 'pending') return 'pending'
+  if (gaps !== 'none') return 'outside'
+  return failed ? 'unknown' : 'covered'
 }
 
-export function SlopeLegend({ map }: Props) {
-  const coverage = useSlopeCoverage(map)
+interface Props {
+  map: MapLibreMap | null
+  unknown: UnknownGround
+}
+
+export function SlopeLegend({ map, unknown }: Props) {
+  const coverage = coverageOf(unknown)
   const { source, reduced } = useViewSource(map)
-  const zoomedOut = coverage === 'zoomed-out'
+  const zoomedOut = unknown.zoomedOut
   const colours = useReveal(map, COLOURS, { prefetch: 'slope' })
-  // The index of the archive could not be read: whether all the colours are there is not known.
-  const unread = coverage === 'unknown' && colours === 'shown'
+  // Something in view could not be read: whether all the colours are there is not known.
+  const unread = unknown.failed && colours === 'shown'
   return (
     <section
       id="slope-legend"
@@ -51,9 +61,11 @@ export function SlopeLegend({ map }: Props) {
       <p className="legend__status" role="status">
         {zoomedOut
           ? 'Zoom in to see slope'
-          : coverage === 'outside'
+          : unknown.gaps === 'all'
             ? 'No slope data here yet'
-            : ''}
+            : unknown.gaps === 'part'
+              ? 'No slope data for part of the view'
+              : ''}
       </p>
       {/* Not a detail: it says that something is not known (constitution I). */}
       {coverage === 'covered' && source?.status === 'unknown' && (
@@ -92,6 +104,7 @@ export function SlopeLegend({ map }: Props) {
             <span className="legend__figure">{c.label}</span>
           </li>
         ))}
+        <UnknownKey>No data</UnknownKey>
       </ul>
       <p className="legend__note">{SLOPE_NOTE}</p>
       <a className="legend__link" href={BULLETINS_URL} target="_blank" rel="noopener">

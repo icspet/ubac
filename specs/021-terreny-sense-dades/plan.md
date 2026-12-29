@@ -6,6 +6,10 @@ Spec: [spec.md](spec.md). Cap dependència nova ni cap font de dades nova.
 
 Tornar una tessel·la grisa des del lector no serveix: a z10, un arxiu té la tessel·la si en té qualsevol filla, i la part que falta hi surt transparent. A més, una tessel·la que falla ha de continuar com a fallida perquè es pugui tornar a demanar. Per això el gris és una capa pròpia, just per sota dels colors de la vista. Els colors que hi hagi la tapen; on no n'hi ha, es veu.
 
+## El que la capa sola no resol
+
+Sota z13, «Winter» pintava neu i el filtre podia marcar com a coincident tot el requadre d'una tessel·la gruixuda, també la part sense cap tessel·la z13: allà les classes són transparents, igual que sota 30°. El gris de sota quedava tapat. Els dos pintors demanen ara els forats de la tessel·la a la mateixa funció i els deixen sense pintar.
+
 ## Peces que ja hi ha
 
 | Peça | Aquí |
