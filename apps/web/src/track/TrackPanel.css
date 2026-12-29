@@ -200,13 +200,18 @@
   }
 
   .app:has(.track-panel .profile):not(:has(.legend--avalanche)) .track-panel {
+    /* The figures, both charts and their axis, over the key and the warning: the rest is map. */
+    --charts-height: 440px;
     --room: calc(
       100dvh -
       var(--line-top, var(--ubac-under-compass)) -
       var(--filter-row, 0px) -
       var(--ubac-over-switcher)
     );
-    max-height: max(200px, min(var(--room) - 78px, var(--room) - var(--legend-height, 0px) - 24px));
+    max-height: max(
+      200px,
+      min(var(--charts-height), var(--room) - 78px, var(--room) - var(--legend-height, 0px) - 24px)
+    );
   }
 
   .app:has(.track-panel .profile):not(:has(.legend--avalanche)) .legend {

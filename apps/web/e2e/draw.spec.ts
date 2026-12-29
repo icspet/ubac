@@ -63,12 +63,12 @@ async function tap(page: Page, isMobile: boolean, { x, y }: { x: number; y: numb
   else await page.mouse.click(x, y)
 }
 
-/** Adds points where `spots` says, one at a time. */
-async function addPoints(page: Page, isMobile: boolean, count: number) {
+/** Adds points where `spots` says, one at a time. `lower`: that many pixels further down. */
+async function addPoints(page: Page, isMobile: boolean, count: number, lower = 0) {
   const have = await handles(page).count()
   for (const [i, spot] of spots(page, count).entries()) {
     if (i < have) continue
-    await tap(page, isMobile, spot)
+    await tap(page, isMobile, { x: spot.x, y: spot.y + lower })
     await expect(handles(page)).toHaveCount(i + 1)
   }
 }
@@ -196,7 +196,8 @@ test.describe('draw a line', () => {
 
   test('a point is dragged, with a 48 px target', async ({ page, isMobile }) => {
     await start(page)
-    await addPoints(page, isMobile, 3)
+    // On a phone, under the panel with its charts.
+    await addPoints(page, isMobile, 3, isMobile ? 140 : 0)
     await showCharts(page)
     await expect.poll(() => metres(page)).toBeGreaterThan(0)
     const whole = await metres(page)
