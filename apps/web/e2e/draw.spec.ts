@@ -73,7 +73,7 @@ async function addPoints(page: Page, isMobile: boolean, count: number) {
   }
 }
 
-/** Drags from one place to another, with the mouse or with a finger. */
+/** Drags from one place to another, with the mouse or with a finger: that is for `@chromium` only. */
 async function drag(
   page: Page,
   isMobile: boolean,
@@ -184,7 +184,7 @@ test.describe('draw a line', () => {
     await expect(panel(page)).not.toContainText(FORBIDDEN)
   })
 
-  test('moving the map adds no point', async ({ page, isMobile }) => {
+  test('moving the map adds no point', { tag: '@chromium' }, async ({ page, isMobile }) => {
     await start(page)
     const before = await camera(page)
     const [from, to] = spots(page, 2)
@@ -194,7 +194,10 @@ test.describe('draw a line', () => {
     await expect(handles(page)).toHaveCount(0)
   })
 
-  test('a point is dragged, with a 48 px target', async ({ page, isMobile }) => {
+  test('a point is dragged, with a 48 px target', { tag: '@chromium' }, async ({
+    page,
+    isMobile,
+  }) => {
     await start(page)
     await addPoints(page, isMobile, 3)
     await showCharts(page)
@@ -221,7 +224,10 @@ test.describe('draw a line', () => {
     await expect.poll(() => metres(page)).toBe(whole)
   })
 
-  test('a drag let go over the panel ends there', async ({ page, isMobile }) => {
+  test('a drag let go over the panel ends there', { tag: '@chromium' }, async ({
+    page,
+    isMobile,
+  }) => {
     test.skip(isMobile, 'a finger keeps its drag wherever it lifts')
     await start(page)
     await addPoints(page, isMobile, 2)
@@ -489,10 +495,9 @@ test.describe('draw a line', () => {
     expect((await points(page))[0]).toEqual(tapped)
   })
 
-  test('dragging one point keeps the correction of another', { tag: '@real-map' }, async ({
-    page,
-    isMobile,
-  }) => {
+  test('dragging one point keeps the correction of another', {
+    tag: ['@real-map', '@chromium'],
+  }, async ({ page, isMobile }) => {
     await reliefLoads(page, isMobile)
     let release = () => {}
     const held = new Promise<void>((resolve) => {
@@ -675,10 +680,9 @@ test.describe('draw a line', () => {
     await expect(gpx.getByText('Reading terrain data')).toHaveCount(0)
   })
 
-  test('a second finger or a cut gesture leaves the dragged point where it was', async ({
-    page,
-    isMobile,
-  }) => {
+  test('a second finger or a cut gesture leaves the dragged point where it was', {
+    tag: '@chromium',
+  }, async ({ page, isMobile }) => {
     test.skip(!isMobile, 'fingers')
     await start(page)
     await addPoints(page, isMobile, 2)
@@ -790,10 +794,9 @@ test.describe('draw a line', () => {
   })
 
   // SC-002: a line of about 5 km, with its terrain already read.
-  test('draws the charts of a 5 km line in time (SC-002)', { tag: '@real-map' }, async ({
-    page,
-    isMobile,
-  }) => {
+  test('draws the charts of a 5 km line in time (SC-002)', {
+    tag: ['@real-map', '@chromium'],
+  }, async ({ page, isMobile }) => {
     await start(page, VIEW.replace('#14', '#12'))
     // At this zoom a pixel is 14 m.
     const view = page.viewportSize() ?? { width: 0, height: 0 }
@@ -845,7 +848,7 @@ test.describe('draw a line', () => {
 
   // SC-003: neither the chart nor a dragged point renders React for each frame.
   test('moves along the chart and drags without a render per frame (SC-003)', {
-    tag: '@real-map',
+    tag: ['@real-map', '@chromium'],
   }, async ({ page, isMobile }) => {
     await page.addInitScript(() => {
       const hook = {

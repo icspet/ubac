@@ -316,8 +316,30 @@ test.describe('search', () => {
     const box = await openSearch(page)
     await box.fill('ordino arcalis')
     await expect(page.getByRole('option').first()).toBeVisible()
-    const result = await new AxeBuilder({ page }).include('.search').analyze()
+    const result = await new AxeBuilder({ page })
+      .include('.search')
+      // For Safari, where a finger or Tab cannot scroll it: the arrows do (the test below).
+      .disableRules('scrollable-region-focusable')
+      .analyze()
     expect(result.violations).toEqual([])
+  })
+
+  test('the arrows bring the option they choose into view', async ({ page }) => {
+    await page.setViewportSize({ width: 844, height: 340 })
+    await mockPhoton(page)
+    await page.goto('/')
+    await page.locator('[data-map-ready]').waitFor()
+    const box = await openSearch(page)
+    await box.fill('ordino arcalis')
+    const options = page.getByRole('option')
+    await expect(options.first()).toBeVisible()
+    await expect(options.last()).not.toBeInViewport({ ratio: 0.9 })
+    // Up from the first is the last.
+    await box.press('ArrowUp')
+    await expect(options.last()).toHaveAttribute('aria-selected', 'true')
+    await expect(options.last()).toBeInViewport({ ratio: 0.9 })
+    await box.press('ArrowDown')
+    await expect(options.first()).toBeInViewport({ ratio: 0.9 })
   })
 
   test('results list matches the visual baseline', async ({ page }) => {

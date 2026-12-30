@@ -24,13 +24,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        browser: [webkit, firefox]
-        part: [1, 2]
         include:
-          - browser: webkit
-            project: safari-phone
-          - browser: firefox
-            project: firefox
+          - { browser: webkit, project: mobile, part: 1, parts: 2 }
+          - { browser: webkit, project: mobile, part: 2, parts: 2 }
+          # Firefox draws the map several times slower than the others without a graphics card.
+          - { browser: firefox, project: desktop, part: 1, parts: 4 }
+          - { browser: firefox, project: desktop, part: 2, parts: 4 }
+          - { browser: firefox, project: desktop, part: 3, parts: 4 }
+          - { browser: firefox, project: desktop, part: 4, parts: 4 }
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -42,7 +43,7 @@ jobs:
       - run: pnpm --filter @ubac/web exec playwright install --with-deps ${{ matrix.browser }}
       - run: >-
           pnpm --filter @ubac/web exec playwright test --config playwright.browsers.config.ts
-          --project=${{ matrix.project }} --shard=${{ matrix.part }}/2
+          --project=${{ matrix.project }} --shard=${{ matrix.part }}/${{ matrix.parts }}
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:

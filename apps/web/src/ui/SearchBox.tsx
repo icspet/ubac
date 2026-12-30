@@ -221,7 +221,10 @@ export function SearchBox({ map }: Props) {
         if (!open) return setOpen(true)
         if (results.length === 0) return
         const step = event.key === 'ArrowDown' ? 1 : -1
-        setActive((i) => (i + step + results.length) % results.length)
+        const next = (active + step + results.length) % results.length
+        setActive(next)
+        // The input keeps the focus, so the browser does not bring the option into view by itself.
+        document.getElementById(`${id}-opt-${next}`)?.scrollIntoView({ block: 'nearest' })
         return
       }
       case 'Enter': {

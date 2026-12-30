@@ -285,9 +285,10 @@ test.describe('map credit', () => {
     })
   }
 
-  test('the text fades, turns back half way, and takes no press while it goes', async ({
-    page,
-  }) => {
+  // Safari and Firefox fold it at once (MapView.css).
+  test('the text fades, turns back half way, and takes no press while it goes', {
+    tag: '@chromium',
+  }, async ({ page }) => {
     await openFolded(page)
     await settled(page)
     const found = await button(page).evaluate(
@@ -393,7 +394,7 @@ test.describe('map credit', () => {
     expect(found).toEqual({ width: found.button, button: 24, display: 'none', moving: 0 })
   })
 
-  test('over a docked card, it stays on top until the text has gone', async ({
+  test('over a docked card, it stays on top until the text has gone', { tag: '@chromium' }, async ({
     page,
     isMobile,
   }) => {

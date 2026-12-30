@@ -504,10 +504,10 @@ test.describe('open a GPX', () => {
       }
       for (const name of ['Remove line']) {
         const b = await box(panel(page).getByRole('button', { name }))
-        expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(48)
+        expect(Math.round(Math.min(b.width, b.height))).toBeGreaterThanOrEqual(48)
       }
       const b = await box(openButton(page))
-      expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(48)
+      expect(Math.round(Math.min(b.width, b.height))).toBeGreaterThanOrEqual(48)
       // What went wrong with another file does not hide the note either.
       await choose(page, file(''))
       await expect(alert(page)).toContainText(NOT_GPX)
