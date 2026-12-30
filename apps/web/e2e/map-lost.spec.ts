@@ -155,3 +155,22 @@ test('a browser with no WebGL 2 says so, over an app that is there', { tag: '@li
   ])
   await expect(told).toBeVisible()
 })
+
+test('an error in the app leaves a message and not an empty page', { tag: '@light-map' }, async ({
+  page,
+}) => {
+  await open(page)
+  // What a page translator does: takes away something that React goes on to remove.
+  await page.evaluate(() => document.querySelector('.legend')?.remove())
+  await pickView(page, 'Filter').catch(() => {})
+  const told = page.getByRole('dialog', { name: 'The app stopped' })
+  await expect(told).toBeVisible()
+  await expect(told.getByRole('button')).toBeFocused()
+  await keepPicture(page, 'app-stopped')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await expect(told).toBeVisible()
+  await told.getByRole('button', { name: 'Reload the page' }).click()
+  await page.locator('[data-map-ready]').waitFor()
+  await expect(told).toBeHidden()
+})
