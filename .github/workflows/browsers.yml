@@ -27,11 +27,8 @@ jobs:
         include:
           - { browser: webkit, project: mobile, part: 1, parts: 2 }
           - { browser: webkit, project: mobile, part: 2, parts: 2 }
-          # Firefox draws the map several times slower than the others without a graphics card.
-          - { browser: firefox, project: desktop, part: 1, parts: 4 }
-          - { browser: firefox, project: desktop, part: 2, parts: 4 }
-          - { browser: firefox, project: desktop, part: 3, parts: 4 }
-          - { browser: firefox, project: desktop, part: 4, parts: 4 }
+          - { browser: firefox, project: desktop, part: 1, parts: 2 }
+          - { browser: firefox, project: desktop, part: 2, parts: 2 }
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -41,7 +38,9 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @ubac/web exec playwright install --with-deps ${{ matrix.browser }}
+      # With a virtual screen: without one, Firefox has no WebGL on a machine with no graphics card.
       - run: >-
+          xvfb-run -a
           pnpm --filter @ubac/web exec playwright test --config playwright.browsers.config.ts
           --project=${{ matrix.project }} --shard=${{ matrix.part }}/${{ matrix.parts }}
       - uses: actions/upload-artifact@v7
