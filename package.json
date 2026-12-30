@@ -25,6 +25,7 @@
     "basemap:fixture": "node --import ./scripts/register-ts.mjs packages/basemap-build/src/fixture-cli.ts",
     "slope:fixture": "node --import ./scripts/register-ts.mjs packages/slope-build/src/fixture-cli.ts",
     "validate:slope": "pnpm --filter @ubac/web validate:slope",
+    "validate:slope-report": "pnpm --filter @ubac/web validate:slope-report",
     "validate:hires": "pnpm --filter @ubac/web validate:hires",
     "validate:scan": "pnpm --filter @ubac/web validate:scan",
     "validate:zc": "pnpm --filter @ubac/web validate:zc",
