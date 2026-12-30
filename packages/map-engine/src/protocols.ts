@@ -1,5 +1,6 @@
 import { type AddProtocolAction, addProtocol } from 'maplibre-gl'
-import { FetchSource, PMTiles, Protocol } from 'pmtiles'
+import { FetchSource, type PMTiles, Protocol } from 'pmtiles'
+import { openArchive } from './archive'
 import { readHeadOnce } from './archive-head'
 import { createMapterhornViewSource, type ViewSource } from './coverage'
 import { mapWorker } from './map-worker'
@@ -80,7 +81,7 @@ const planet = () => {
 const pmtilesProtocol = () => {
   if (!pmtiles) {
     pmtiles = new Protocol({ metadata: true })
-    pmtiles.add(new PMTiles(planet()))
+    pmtiles.add(openArchive(planet()))
   }
   return pmtiles
 }
@@ -125,7 +126,13 @@ export function timed<T>(
 /** Registers the `pmtiles://`, `ubac-relief://` and `ubac-slope://` protocols once per page. */
 export function registerProtocols(options: ProtocolOptions = {}): void {
   if (registered) return
-  addProtocol('pmtiles', pmtilesProtocol().tile)
+  const protocol = pmtilesProtocol()
+  addProtocol('pmtiles', (params, abort) => {
+    // Opened here, because the protocol would open it with PMTiles' own memory.
+    const url = params.url.replace(/^pmtiles:\/\//, '').replace(/\/\d+\/\d+\/\d+$/, '')
+    if (!protocol.get(url)) protocol.add(openArchive(url))
+    return protocol.tile(params, abort)
+  })
   const relief = shareTiles(
     reliefLoader({
       dem: demSource(),
@@ -218,7 +225,7 @@ const archiveUrlOf = (tile: TileId) =>
 
 /** A new instance of an elevation archive, in the place of any the protocol had for it. */
 function newArchive(protocol: Protocol, url: string): PMTiles {
-  const archive = new PMTiles(url === planetUrl() ? planet() : url)
+  const archive = openArchive(url === planetUrl() ? planet() : url)
   protocol.add(archive)
   return archive
 }
@@ -246,7 +253,7 @@ export function readAheadRelief(view: { lng: number; lat: number; zoom: number }
     },
     failed: (tile, archive, error) => {
       const url = archiveUrlOf(tile)
-      // PMTiles keeps a failed header for good: a new instance, so that the map reads it again.
+      // A new instance, so that the map reads it again.
       if (protocol.get(url) === archive) newArchive(protocol, url)
       console.warn(`Cannot read ahead the index of ${url}:`, error)
     },
@@ -285,7 +292,7 @@ let viewSourceReader: ReturnType<typeof createMapterhornViewSource> | undefined
  * when `signal` aborts. Never part of tile loading, so it cannot block the layer.
  */
 export function viewSource(lng: number, lat: number, signal?: AbortSignal): Promise<ViewSource> {
-  viewSourceReader ??= createMapterhornViewSource((url) => new PMTiles(url))
+  viewSourceReader ??= createMapterhornViewSource(openArchive)
   return viewSourceReader(lng, lat, signal)
 }
 

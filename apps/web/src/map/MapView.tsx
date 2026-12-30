@@ -16,6 +16,7 @@ import {
   readAheadRelief,
   redrawTileEdges,
   registerProtocols,
+  retryFailures,
   type SharpMap,
   setGlaciers,
   setMapView,
@@ -145,6 +146,7 @@ export function MapView({ view, pisteGrades, point, onMap }: Props) {
       })
     })
     watchFailedTiles(instance as unknown as RevealMap)
+    const stopRetries = retryFailures(instance as unknown as RevealMap)
     // A missing label archive (a 404) leaves the map without names there (FR-011) and is not an
     // error. Having a listener stops MapLibre from logging, so every other error is logged here.
     instance.on('error', (event) => {
@@ -179,6 +181,7 @@ export function MapView({ view, pisteGrades, point, onMap }: Props) {
     onMapRef.current?.(instance)
     return () => {
       window.removeEventListener('hashchange', onHashChange)
+      stopRetries()
       stopEdges()
       stopSharp?.()
       stopWheel()
