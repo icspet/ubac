@@ -4,9 +4,8 @@ import { useEffect, useRef } from 'react'
 
 /**
  * Over the whole app while the browser has taken the map's graphics away, or when it never gave
- * them (`cannotDraw`). Modal from the first
- * moment, because every control asks something of a map that cannot answer; seen only when it lasts
- * (MapLost.css).
+ * them (`cannotDraw`). Modal from the first moment, because every control asks something of a map
+ * that cannot answer. A lost map is seen only when it lasts (MapLost.css).
  */
 export function MapLost({ map, cannotDraw }: { map: MapLibreMap | null; cannotDraw: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -41,6 +40,7 @@ export function MapLost({ map, cannotDraw }: { map: MapLibreMap | null; cannotDr
     <dialog
       ref={dialog}
       className="map-lost surface"
+      data-lost={cannotDraw ? undefined : ''}
       aria-labelledby="map-lost-title"
       onCancel={(event) => event.preventDefault()}
       // A second Escape closes it all the same.
