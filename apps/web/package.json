@@ -12,6 +12,7 @@
     "test": "vitest run --passWithNoTests",
     "e2e": "playwright test",
     "validate:slope": "vitest run --config vitest.validation.config.ts slope-icgc",
+    "validate:slope-report": "vitest run --config vitest.validation.config.ts slope-report --silent=false",
     "validate:hires": "vitest run --config vitest.validation.config.ts hires --silent=false",
     "validate:scan": "vitest run --config vitest.validation.config.ts scan-points --silent=false",
     "validate:zc": "vitest run --config vitest.validation.config.ts zc --silent=false",
