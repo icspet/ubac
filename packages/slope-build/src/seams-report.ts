@@ -21,7 +21,7 @@ export function seamsReport(
     '',
     "L'escriu `pnpm slope:seams`. No s'edita a mà.",
     '',
-    "A cada vora entre dues tessel·les de z13 es mira quant canvia l'altitud de més respecte del que fa el terreny a cada banda, en vuit trams per vora. Una cresta al llarg de la vora no compta. Es compta com a salt el que canviaria el pendent en 3° o més. La primera fila és el mateix càlcul al mig de les tessel·les, on no hi ha cap vora: és el que dona el terreny sol.",
+    "A cada vora entre dues tessel·les de z13 es mira quant canvia l'altitud de més respecte del que fa el terreny a cada banda, en vuit trams per vora. Una cresta al llarg de la vora no compta. Es compta com a salt el que canviaria en 3° o més el pendent d'un terreny pla; en una cara de 35° el mateix salt el canvia uns 2°. Només es veuen els salts d'un píxel a l'altre: un desnivell repartit en quatre píxels o més no surt aquí. La primera fila és el mateix càlcul al mig de les tessel·les, on no hi ha cap vora: és el que dona el terreny sol.",
     '',
     '| Vora entre | Trams | Salts | Part | El més gran |',
     '| --- | ---: | ---: | ---: | ---: |',

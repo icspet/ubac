@@ -7,7 +7,16 @@ import { terrarium } from '../../map-engine/src/slope/plane-fixture'
 import { createCacheReader } from './cache-reader'
 import type { DemImage } from './dem-reader'
 import { tileBbox } from './regions'
-import { countSeams, edgesOf, INSIDE, PARTS, type SeamCount, seamStep, stepsBetween } from './seams'
+import {
+  countSeams,
+  edgesOf,
+  INSIDE,
+  PARTS,
+  type SeamCount,
+  seamStep,
+  stepOf,
+  stepsBetween,
+} from './seams'
 
 const SIZE = 64
 const CELL = 7
@@ -48,6 +57,11 @@ describe('the step across a border', () => {
       const [a, b] = [edgesOf(tile(crest)), edgesOf(tile((x, y) => crest(x + SIZE, y)))]
       for (const step of stepsBetween(a.east, b.west)) expect(Math.abs(step)).toBeLessThan(0.05)
     }
+  })
+
+  test('is unknown when a side is', () => {
+    expect(stepOf(Number.NaN, 0, 5, 5)).toBeNaN()
+    expect(stepOf(0, 0, 5, Number.NaN)).toBeNaN()
   })
 
   test('is not a cliff that crosses it', () => {

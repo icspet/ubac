@@ -51,11 +51,13 @@ export function edgesOf({ image, source }: DemImage): Edges {
 /**
  * The step between the middle two of four heights in a row, one pixel apart: how much more they
  * differ than each pair beside them does. Only where it is more, or less, than both: at a crest or
- * the foot of a face the ground changes from one to the other, and that is no step.
+ * the foot of a face the ground changes from one to the other, and that is no step. NaN when one of
+ * the four is unknown, as both sides are needed to tell.
  */
 export function stepOf(p: number, q: number, r: number, s: number): number {
   const before = r - q - (q - p)
   const after = r - q - (s - r)
+  if (Number.isNaN(before + after)) return Number.NaN
   if (before * after <= 0) return 0
   return Math.abs(before) < Math.abs(after) ? before : after
 }

@@ -13,6 +13,8 @@ export interface Border {
 const STRETCH = 64
 /** How far from the outline the step is looked for, in pixels: the models are joined near it. */
 const REACH = 8
+/** The outline falls anywhere in a pixel: a step looked for at whole pixels from it can be missed. */
+const FINE = 0.25
 /** The control runs beside the border, this many pixels away: there the ground is one model's. */
 const ASIDE = 40
 
@@ -96,7 +98,7 @@ export function stepAcross(
   aside = 0,
 ): number | undefined {
   let largest: number | undefined
-  for (let d = aside - REACH; d <= aside + REACH; d++) {
+  for (let d = aside - REACH; d <= aside + REACH; d += FINE) {
     const steps: number[] = []
     for (const { at, across } of stretch) {
       const h = (k: number) =>

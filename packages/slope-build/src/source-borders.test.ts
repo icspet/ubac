@@ -29,9 +29,9 @@ const under =
   (x: number, y: number) =>
     x < 60 + (100 * y) / 256 + shift
 const place = ([lon, lat]: [number, number]) => ({ lon, lat })
-const measured = (map: Float32Array) => {
+const measured = (map: Float32Array, border = slanted) => {
   const count: BorderCount = { sources: {}, seams: [] }
-  countBorders(count, map, SIZE, [slanted], 0.73, place)
+  countBorders(count, map, SIZE, [border], 0.73, place)
   return count
 }
 
@@ -59,6 +59,19 @@ describe('the step along the outline of a model', () => {
     for (const { step } of seams) {
       expect(Math.abs(step)).toBeGreaterThan(2)
       expect(Math.abs(step)).toBeLessThan(6)
+    }
+  })
+
+  test('is whole wherever in a pixel the outline falls', () => {
+    const map = heights(5, (x) => x < 60)
+    for (const at of [60, 60.25, 60.5, 60.75]) {
+      const line: Border['line'] = [
+        [at, 0],
+        [at, 256],
+      ]
+      const { seams } = measured(map, { source: 'one', line })
+      expect(seams, `outline at ${at}`).toHaveLength(4)
+      for (const { step } of seams) expect(Math.abs(step), `outline at ${at}`).toBeCloseTo(5, 0)
     }
   })
 
