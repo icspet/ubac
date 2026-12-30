@@ -10,6 +10,7 @@ import { openRelief } from '@ubac/map-engine'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
+import { AppStopped } from './map/MapLost'
 import { iconUrl } from './ui/icons'
 import { watchLinks } from './ui/linkedLine'
 
@@ -20,10 +21,16 @@ function start() {
   // The map credit's button is MapLibre's: its "i" is painted from ours (MapView.css).
   document.documentElement.style.setProperty('--icon-info', iconUrl('info'))
 
-  const root = document.getElementById('root')
-  if (!root) throw new Error('Missing #root')
+  const element = document.getElementById('root')
+  if (!element) throw new Error('Missing #root')
 
-  createRoot(root).render(
+  const root = createRoot(element, {
+    onUncaughtError: (error, { componentStack }) => {
+      console.error(error, componentStack)
+      root.render(<AppStopped />)
+    },
+  })
+  root.render(
     <StrictMode>
       <App />
     </StrictMode>,
