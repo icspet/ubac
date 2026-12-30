@@ -245,6 +245,12 @@
     box-shadow: none;
   }
 
+  /* The touch area ends at the edge of the screen: it grows inward by those 2 px. */
+  .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib-button::after {
+    right: -8px;
+    left: -16px;
+  }
+
   .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib-inner {
     position: absolute;
     top: var(--credit-top, auto);
