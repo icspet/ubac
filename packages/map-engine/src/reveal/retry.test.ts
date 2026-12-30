@@ -31,6 +31,9 @@ function brokenMap(source = 'relief') {
     tile.state = 'errored'
     for (const listener of listeners) listener({ sourceId: source, tile, error })
   }
+  const failWhole = (error: Error) => {
+    for (const listener of listeners) listener({ sourceId: source, error })
+  }
   const load = vi.fn()
   const manager = {
     _sourceErrored: false,
@@ -48,7 +51,7 @@ function brokenMap(source = 'relief') {
     off: (_: string, listener: Listener) => listeners.delete(listener),
   } as unknown as RevealMap
   watchFailedTiles(map)
-  return { map, state, fail, load, manager }
+  return { map, state, fail, failWhole, load, manager }
 }
 
 it('asks again after a while, each time later, until it is read', async () => {
@@ -92,12 +95,36 @@ it('reads the description of a source again when that is what failed', () => {
 })
 
 it('leaves alone the names of an archive that does not exist', async () => {
+  const { map, manager, load, failWhole } = brokenMap(BASEMAP_SOURCE)
+  retryFailures(map)
+  manager._sourceErrored = true
+  failWhole(new Error('Bad response code: 404'))
+  await vi.advanceTimersByTimeAsync(RETRY_LAST_MS)
+  online?.()
+  expect(load).not.toHaveBeenCalled()
+})
+
+it('asks again for one tile of names that answered 404', () => {
   const { map, state, fail } = brokenMap(BASEMAP_SOURCE)
   retryFailures(map)
   fail(new Error('Bad response code: 404'))
-  await vi.advanceTimersByTimeAsync(RETRY_LAST_MS)
   online?.()
-  expect(state.reads).toBe(0)
+  expect(state.reads).toBe(1)
+})
+
+it('starts with the short wait again at the next cut', async () => {
+  const { map, state, fail } = brokenMap()
+  retryFailures(map)
+  fail()
+  // The tries at 4, 12 and 28 s, and it is read at 60 s.
+  await vi.advanceTimersByTimeAsync(40_000)
+  state.works = true
+  await vi.advanceTimersByTimeAsync(20_000)
+  const { reads } = state
+  await vi.advanceTimersByTimeAsync(RETRY_LAST_MS + 5000)
+  fail()
+  await vi.advanceTimersByTimeAsync(RETRY_FIRST_MS)
+  expect(state.reads).toBe(reads + 1)
 })
 
 it('stops with the map', async () => {

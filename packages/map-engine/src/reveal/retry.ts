@@ -37,15 +37,16 @@ export function retryFailures(map: Pick<RevealMap, 'on' | 'off' | 'style'>): () 
   }
   const later = () => {
     if (timer) return
-    // Long after the last try, it is another failure.
-    if (Date.now() - tried > 2 * RETRY_LAST_MS) wait = RETRY_FIRST_MS
+    // Nothing failed for a whole wait after the last try: this is another cut.
+    if (Date.now() - tried > wait) wait = RETRY_FIRST_MS
     timer = setTimeout(retry, wait)
     wait = Math.min(2 * wait, RETRY_LAST_MS)
   }
   const failed = (event: object) => {
-    const { sourceId } = event as { sourceId?: string }
+    const { sourceId, tile } = event as { sourceId?: string; tile?: unknown }
     if (!sourceId) return
-    if (isMissingLabelArchive(event)) missing.add(sourceId)
+    // Of the archive, not of one tile in an archive that is there.
+    if (!tile && isMissingLabelArchive(event)) missing.add(sourceId)
     else later()
   }
   const back = () => {

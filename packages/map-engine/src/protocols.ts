@@ -95,8 +95,7 @@ const pmtilesProtocol = () => {
  */
 export function openRelief(baseUrl?: string | undefined): void {
   demBase = baseUrl || MAPTERHORN_BASE
-  // The map reports the error. It reads the head again if this fails before it asks; if it was
-  // already waiting, PMTiles keeps the failure until the page reloads, as with its own read.
+  // The map reports the error, and reads the head again (`openArchive`).
   planet()
     .getBytes(0, DEM_HEAD_BYTES)
     .catch(() => {})
@@ -298,8 +297,8 @@ export function viewSource(lng: number, lat: number, signal?: AbortSignal): Prom
 
 /**
  * One PMTiles instance per archive URL for the page, so the header and directories are fetched
- * once. `dem-source` opens an archive again only after a failed read, and PMTiles keeps a failed
- * header for good, so that second call gets a fresh instance.
+ * once. `dem-source` opens an archive again only after a failed read, and that second call gets a
+ * fresh instance.
  */
 const handedOut = new WeakSet<PMTiles>()
 function sharedArchive(url: string): PMTiles {
