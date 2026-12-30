@@ -60,6 +60,8 @@ export function holdHash(
     hash.getHashString = () => left
   }
   let held: number[] = []
+  let landed = false
+  let taken = false
   // Turning the phone ends a "move" too, and so do the 3D button and the compass: nothing is
   // written until the map is at another place or zoom.
   const wait = () => {
@@ -78,15 +80,19 @@ export function holdHash(
   }
   const resume = () => {
     for (const type of INPUTS) win.removeEventListener(type, resume, true)
-    target.on('moveend', wait)
+    // Before the move has ended, the user is taking the map over from it.
+    if (landed) target.on('moveend', wait)
+    else taken = true
   }
   const arm = () => {
     held = place(target)
-    for (const type of INPUTS) win.addEventListener(type, resume, true)
+    landed = true
+    if (taken) target.on('moveend', wait)
   }
   waiting.set(target, cancel)
   return () => {
     if (waiting.get(target) !== cancel) return
+    for (const type of INPUTS) win.addEventListener(type, resume, true)
     if (target.isMoving()) target.once('moveend', arm)
     else arm()
   }

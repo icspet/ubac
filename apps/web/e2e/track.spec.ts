@@ -121,19 +121,22 @@ function onScreen(page: Page, points: [number, number][]) {
   )
 }
 
+/** Clear of the panel and the views, once the camera has allowed for the ground it has read. */
 async function expectWhole(page: Page) {
   const size = page.viewportSize()
   if (!size) throw new Error('no viewport')
-  const covering = [await box(panel(page)), await box(page.locator('.chrome--bottom .segmented'))]
-  for (const [x, y] of await onScreen(page, LINE)) {
-    expect(x).toBeGreaterThan(0)
-    expect(x).toBeLessThan(size.width)
-    expect(y).toBeGreaterThan(0)
-    expect(y).toBeLessThan(size.height)
-    for (const c of covering) {
-      expect(overlaps({ x, y, width: 1, height: 1 }, c)).toBe(false)
+  await expect(async () => {
+    const covering = [await box(panel(page)), await box(page.locator('.chrome--bottom .segmented'))]
+    for (const [x, y] of await onScreen(page, LINE)) {
+      expect(x).toBeGreaterThan(0)
+      expect(x).toBeLessThan(size.width)
+      expect(y).toBeGreaterThan(0)
+      expect(y).toBeLessThan(size.height)
+      for (const c of covering) {
+        expect(overlaps({ x, y, width: 1, height: 1 }, c)).toBe(false)
+      }
     }
-  }
+  }).toPass()
 }
 
 test.describe('open a GPX', () => {
