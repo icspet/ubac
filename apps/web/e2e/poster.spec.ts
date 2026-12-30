@@ -128,3 +128,53 @@ test('keeps the line when its code does not arrive, and tries again', async ({ p
   await failed.getByRole('button', { name: 'Try again' }).click()
   await expect(dialog(page).getByRole('button', { name: 'Make poster' })).toBeEnabled()
 })
+
+/** Takes the graphics away from the map the poster is drawn on, which is not the one on screen. */
+const loseGraphics = (page: Page) =>
+  page.waitForFunction(() => {
+    const canvas = document.querySelector<HTMLCanvasElement>(
+      '.video-dialog__stage .maplibregl-canvas',
+    )
+    const gl = canvas?.getContext('webgl2')
+    if (!gl || gl.isContextLost()) return false
+    gl.getExtension('WEBGL_lose_context')?.loseContext()
+    return true
+  })
+
+/** Not whether it is seen: for its first second it is open and out of sight. */
+const mapStillDraws = (page: Page) =>
+  expect(page.locator('dialog.map-lost')).not.toHaveAttribute('open')
+
+test('tries a smaller one when the graphics are lost while it is made', async ({ page }) => {
+  const aerial = await openPoster(page)
+  // The first try cannot end before its graphics are gone.
+  const release = aerial.hold()
+  await dialog(page).getByRole('button', { name: 'Make poster' }).click()
+  await expect.poll(() => aerial.asked.length).toBeGreaterThan(0)
+  await loseGraphics(page)
+  release()
+  await dialog(page).getByText('The poster is ready.').waitFor()
+  const width = await preview(page).evaluate((img: HTMLImageElement) => img.naturalWidth)
+  expect(width).toBe(1800)
+  // The map on screen has its own graphics.
+  await mapStillDraws(page)
+})
+
+test('says that it could not be made when the graphics are lost every time', async ({ page }) => {
+  await openPoster(page)
+  // As soon as each map is there, before its style.
+  await page.evaluate(() => {
+    const look = () => {
+      const canvas = document.querySelector<HTMLCanvasElement>(
+        '.video-dialog__stage .maplibregl-canvas',
+      )
+      const gl = canvas?.getContext('webgl2')
+      if (gl && !gl.isContextLost()) gl.getExtension('WEBGL_lose_context')?.loseContext()
+    }
+    new MutationObserver(look).observe(document.body, { childList: true, subtree: true })
+  })
+  await dialog(page).getByRole('button', { name: 'Make poster' }).click()
+  await expect(dialog(page).getByText('The poster could not be made.')).toBeVisible()
+  await expect(dialog(page).getByRole('button', { name: 'Try again' })).toBeEnabled()
+  await mapStillDraws(page)
+})
