@@ -17,7 +17,7 @@ export function watchWorkers(scope: { Worker: typeof Worker }): () => WorkerCoun
 
     constructor(url: string | URL, options?: WorkerOptions) {
       super(url, options)
-      // Only the ones the map library starts have no name.
+      // The map library gives its own no name. Ours all have one.
       const name = options?.name || 'maplibre'
       this.#count = counts.get(name) ?? { name, alive: 0, started: 0 }
       counts.set(name, this.#count)

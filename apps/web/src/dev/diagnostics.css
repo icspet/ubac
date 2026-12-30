@@ -4,8 +4,6 @@
   top: var(--ubac-under-compass);
   left: var(--ubac-edge-left);
   z-index: 100;
-  max-height: 60dvh;
-  overflow: hidden;
   padding: 8px 12px;
   border-radius: var(--ubac-radius-chip);
   background: color-mix(in srgb, var(--ubac-grafit-950) 92%, transparent);

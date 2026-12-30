@@ -17,7 +17,13 @@ describe('frameStats', () => {
 })
 
 it('drops the frames of before the span', () => {
-  const times = [0, 900, 1000, 2000]
+  const times = [0, 800, 900, 1100, 2000]
   dropOld(times, 1000)
-  expect(times).toEqual([1000, 2000])
+  expect(times).toEqual([900, 1100, 2000])
+})
+
+it('keeps a stop longer than the span', () => {
+  const times = [0, 10, 20, 5000]
+  dropOld(times, 1000)
+  expect(frameStats(times)?.worst).toBe(4980)
 })

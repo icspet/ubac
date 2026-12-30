@@ -23,8 +23,11 @@ export function frameStats(times: readonly number[]): FrameStats | undefined {
   }
 }
 
-/** Takes out what is older than `spanMs` before the last moment. */
+/**
+ * Takes out what is older than `spanMs` before the last moment, less the one that the span begins
+ * after: without it, a stop longer than the span would not show.
+ */
 export function dropOld(times: number[], spanMs: number): void {
   const from = (times.at(-1) ?? 0) - spanMs
-  while (times.length > 0 && (times[0] as number) < from) times.shift()
+  while (times.length > 2 && (times[1] as number) < from) times.shift()
 }
