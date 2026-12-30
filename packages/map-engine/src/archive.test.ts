@@ -1,4 +1,4 @@
-import type { Source } from 'pmtiles'
+import { EtagMismatch, type Header, type Source } from 'pmtiles'
 import { describe, expect, it } from 'vitest'
 import { openArchive } from './archive'
 
@@ -37,5 +37,55 @@ describe('openArchive', () => {
     await expect(archive.getHeader()).rejects.toThrow('404')
     await expect(archive.getHeader()).rejects.toThrow('404')
     expect(asked).toHaveLength(1)
+  })
+
+  it.each(['Failed to fetch', 'Bad response code: 404'])(
+    'asks again for a page of the index that failed with "%s"',
+    async (message) => {
+      const { asked, source } = failing(message, message)
+      const { cache } = openArchive(source)
+      const page = () => cache.getDirectory(source, 200, 50, {} as Header)
+      await expect(page()).rejects.toThrow(message)
+      await expect(page()).rejects.toThrow(message)
+      expect(asked).toEqual([200, 200])
+    },
+  )
+
+  it('reads a file that changed again, although the first try to read its new header failed', async () => {
+    // An archive with one tile, z0, as PMTiles lays it out.
+    const file = new Uint8Array(200)
+    file.set(new TextEncoder().encode('PMTiles'))
+    file[7] = 3
+    const view = new DataView(file.buffer)
+    for (const [at, value] of [
+      [8, 127],
+      [16, 5],
+      [40, 132],
+      [56, 150],
+      [64, 1],
+    ] as const) {
+      view.setUint32(at, value, true)
+    }
+    file.set([1, 1, 2], 97)
+    file.set([1, 0, 1, 1, 1], 127)
+    let version = 'a'
+    let down = false
+    const archive = openArchive({
+      getKey: () => 'archive',
+      getBytes: async (offset, length, _signal, etag) => {
+        if (down && offset === 0) throw new Error('Failed to fetch')
+        if (etag && etag !== version) throw new EtagMismatch('changed')
+        return { data: file.buffer.slice(offset, offset + length), etag: version }
+      },
+    })
+    const read = () => archive.getZxy(0, 0, 0)
+    expect(await read()).toBeDefined()
+    version = 'b'
+    down = true
+    await expect(read()).rejects.toThrow('Failed to fetch')
+    down = false
+    expect(await read()).toBeDefined()
+    version = 'c'
+    expect(await read()).toBeDefined()
   })
 })

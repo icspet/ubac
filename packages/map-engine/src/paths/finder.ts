@@ -70,14 +70,11 @@ export function pathFinder({
 
   const load: TileLoader = async (key, signal) => {
     archive ??= openArchive()
-    const current = archive
     const [x, y] = key.split('/').map(Number) as [number, number]
     try {
-      const tile = await current.getZxy(PATHS_ZOOM, x, y, signal)
+      const tile = await archive.getZxy(PATHS_ZOOM, x, y, signal)
       return { data: tile ? new Uint8Array(tile.data) : null }
     } catch (error) {
-      // The next search opens the archive again.
-      if (!signal.aborted && archive === current) archive = undefined
       const cause = error instanceof Error ? error.message : String(error)
       throw new Error(`Cannot read the paths tile ${PATHS_ZOOM}/${key}: ${cause}`)
     }

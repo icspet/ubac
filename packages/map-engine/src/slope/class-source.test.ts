@@ -134,16 +134,15 @@ describe('createClassSource', () => {
     expect(events.map((e) => e.coverage)).toEqual(['no-data', 'no-data'])
   })
 
-  it('rejects on a network error or a 5xx, then opens the archive afresh', async () => {
+  it('rejects on a network error or a 5xx, then reads the same archive again', async () => {
     for (const failure of [new TypeError('Failed to fetch'), new Error('Bad response code: 503')]) {
       const archive = fakeArchive({ '13/4110/3021': new ArrayBuffer(4) })
       archive.getHeader.mockRejectedValueOnce(failure)
       const { source, opened, events } = sourceWith({ [ARCHIVE]: archive })
       await expect(load(source, 'ubac-slope://13/4110/3021')).rejects.toBe(failure)
       expect(events).toEqual([])
-      // PMTiles keeps a failed header read for good, so the retry needs a new instance.
       expect((await load(source, 'ubac-slope://13/4110/3021')).byteLength).toBe(4)
-      expect(opened).toEqual([ARCHIVE, ARCHIVE])
+      expect(opened).toEqual([ARCHIVE])
     }
   })
 
@@ -283,14 +282,14 @@ describe('createClassSource', () => {
       expect(archive.getHeader).toHaveBeenCalledTimes(1)
     })
 
-    it('rejects on a failed read and opens the archive afresh', async () => {
+    it('rejects on a failed read, then reads the same archive again', async () => {
       const archive = fakeArchive({ '13/4110/3021': new ArrayBuffer(4) })
       archive.hasZxy.mockRejectedValueOnce(new Error('network'))
       const { source, opened, events } = sourceWith({ [ARCHIVE]: archive })
       await expect(source.hasClassTile(ANETO)).rejects.toThrow('network')
       expect(events).toEqual([])
       expect(await source.hasClassTile(ANETO)).toBe('data')
-      expect(opened).toEqual([ARCHIVE, ARCHIVE])
+      expect(opened).toEqual([ARCHIVE])
     })
 
     it('shares one lookup between callers, and joins a tile read already in flight', async () => {
