@@ -340,9 +340,26 @@
   font: inherit;
 }
 
-/* A short phone with the panel of a line: no row to spare, and the panel names the grey. */
-@media (--phone-upright) and (--shortest) {
+/* An upright phone with the panel of a line: no row to spare, and the panel names the grey. */
+@media (--phone-upright) {
   .app:has(.track-panel) .legend--slope .unknown-key {
+    display: none;
+  }
+}
+
+/* Held sideways on the narrowest phone there is no row to spare either: what is said of the ground
+   with no data carries its grey, in place of the row. */
+.legend__status .legend__swatch {
+  display: none;
+}
+
+@media (--phone-low) {
+  .legend__status .legend__swatch {
+    display: inline-block;
+    margin-right: 6px;
+  }
+
+  .legend:has(.legend__status .legend__swatch) .unknown-key {
     display: none;
   }
 }

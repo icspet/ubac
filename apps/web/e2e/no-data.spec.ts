@@ -20,7 +20,7 @@ const NOWHERE: [number, number] = [6.8694, 45.9237]
 const APART = 14
 
 const SLOPE_DATA = '**/slope-data/**'
-const NO_DATA = 'No slope data for part of the view'
+const NO_DATA = 'No slope data in places'
 const NONE = 'No slope data here yet'
 
 test.beforeEach(async ({ page }) => {

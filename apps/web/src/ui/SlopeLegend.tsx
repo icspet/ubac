@@ -8,7 +8,7 @@ import { LegendBox } from './LegendBox'
 import { LoadingColours } from './LoadingColours'
 import { legendHeight } from './publishHeight'
 import { SlopeSwatch } from './SlopeSwatch'
-import { UnknownKey } from './UnknownKey'
+import { UnknownKey, UnknownSwatch } from './UnknownKey'
 import { useReveal } from './useReveal'
 import type { UnknownGround } from './useUnknownGround'
 import { useViewSource } from './useViewSource'
@@ -59,12 +59,13 @@ export function SlopeLegend({ map, unknown }: Props) {
       {/* Says the blank ground is unknown, so it is never read as under 30° (constitution I). */}
       {/* Always mounted, so screen readers announce the text when it is set or cleared. */}
       <p className="legend__status" role="status">
+        {(unknown.gaps === 'all' || unknown.gaps === 'part') && <UnknownSwatch />}
         {zoomedOut
           ? 'Zoom in to see slope'
           : unknown.gaps === 'all'
             ? 'No slope data here yet'
             : unknown.gaps === 'part'
-              ? 'No slope data for part of the view'
+              ? 'No slope data in places'
               : ''}
       </p>
       {/* Not a detail: it says that something is not known (constitution I). */}

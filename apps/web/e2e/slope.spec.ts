@@ -196,8 +196,8 @@ const TARBES_TILE = tileCentre(4097, 3002)
 
 test.describe('coverage message', () => {
   // Either sentence: all of the view with no data, or a part of it.
-  const message = (page: Page) => page.getByText(/No slope data (here yet|for part of the view)/)
-  const partMessage = (page: Page) => page.getByText('No slope data for part of the view')
+  const message = (page: Page) => page.getByText(/No slope data (here yet|in places)/)
+  const partMessage = (page: Page) => page.getByText('No slope data in places')
   const legend = (page: Page) => page.getByRole('region', { name: 'Slope legend' })
 
   /** Opens the app with the layer on, then jumps to a view and waits for its coverage check. */

@@ -178,7 +178,7 @@ export function filterStatus(
   if (failed > 0) said.push('Part of the filter could not load')
   if (noData > 0 || gaps === 'part' || gaps === 'all') {
     const all = gaps === 'all' || (noData > 0 && failed + matched + unmatched === 0)
-    said.push(all ? 'No slope data here yet' : 'No slope data for part of the view')
+    said.push(all ? 'No slope data here yet' : 'No slope data in places')
   }
   // With a tile that failed, what matches there is not known.
   if (failed === 0 && matched === 0 && unmatched > 0) {

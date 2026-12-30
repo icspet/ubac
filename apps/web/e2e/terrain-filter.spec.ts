@@ -260,7 +260,7 @@ test('says each state of the view apart, and none without counts', async ({ page
 })
 
 // The fixture's archive does not cover the whole view, and the panel says that too.
-const PART = 'No slope data for part of the view'
+const PART = 'No slope data in places'
 
 for (const [tiles, ...lines] of [
   [{ loading: 2 }, 'Loading'],
@@ -499,9 +499,7 @@ test.describe('on the map', { tag: '@real-map' }, () => {
       expect(await changed(marked, flat, bare)).toBeGreaterThan(2000)
       expect(await changed(left, flat, bare)).toBeLessThan(200)
       if (row === 512) {
-        await expect(folded(page).locator('.filter-status')).toHaveText(
-          'No slope data for part of the view',
-        )
+        await expect(folded(page).locator('.filter-status')).toHaveText('No slope data in places')
       }
       await page.evaluate(() => localStorage.clear())
       // Only the hash changes: without leaving, the page would keep the relief of the last place.

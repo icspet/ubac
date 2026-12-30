@@ -67,7 +67,7 @@ test('the filter panel is dragged small, with its notes on screen, and back', as
   await pickView(page, 'Filter')
   const panel = filter(page)
   // What it says of the data has arrived: that line changes the height of the panel.
-  await expect(panel.getByText('No slope data for part of the view')).toBeVisible()
+  await expect(panel.getByText('No slope data in places')).toBeVisible()
   const whole = await still(panel)
   await drag(page, panel, 180)
   const small = await still(panel)
