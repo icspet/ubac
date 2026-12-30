@@ -6,8 +6,6 @@ on:
   schedule:
     - cron: "0 4 * * 1"
   workflow_dispatch:
-  push:
-    branches: [466-browsers]
 
 permissions:
   contents: read

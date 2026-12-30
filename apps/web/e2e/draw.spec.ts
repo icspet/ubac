@@ -320,7 +320,8 @@ test.describe('draw a line', () => {
     context.on('request', (request) => {
       sent.push(`${request.url()} ${request.postData() ?? ''}`)
     })
-    page.on('console', (message) => sent.push(message.text()))
+    // Firefox puts the page's address, which has the middle of the map, in its own warnings.
+    page.on('console', (message) => sent.push(message.text().replaceAll(page.url(), '')))
     await start(page)
     const url = page.url()
     await addPoints(page, isMobile, 3)
