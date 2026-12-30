@@ -502,12 +502,14 @@ test.describe('open a GPX', () => {
         await details.click()
         await check('open')
       }
-      for (const name of ['Remove line']) {
-        const b = await box(panel(page).getByRole('button', { name }))
-        expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(48)
+      for (const button of [
+        panel(page).getByRole('button', { name: 'Remove line' }),
+        openButton(page),
+      ]) {
+        const b = await box(button)
+        // To a tenth of a pixel: WebKit's sizes come with decimals.
+        expect(Number(Math.min(b.width, b.height).toFixed(1))).toBeGreaterThanOrEqual(48)
       }
-      const b = await box(openButton(page))
-      expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(48)
       // What went wrong with another file does not hide the note either.
       await choose(page, file(''))
       await expect(alert(page)).toContainText(NOT_GPX)
