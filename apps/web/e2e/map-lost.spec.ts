@@ -162,6 +162,7 @@ test('an error in the app leaves a message and not an empty page', { tag: '@ligh
   await open(page)
   // What a page translator does: takes away something that React goes on to remove.
   await page.evaluate(() => document.querySelector('.legend')?.remove())
+  // The press goes through, and then the picker it waits for is gone with the app.
   await pickView(page, 'Filter').catch(() => {})
   const told = page.getByRole('dialog', { name: 'The app stopped' })
   await expect(told).toBeVisible()

@@ -25,8 +25,8 @@ function start() {
   if (!element) throw new Error('Missing #root')
 
   const root = createRoot(element, {
-    onUncaughtError: (error) => {
-      console.error(error)
+    onUncaughtError: (error, { componentStack }) => {
+      console.error(error, componentStack)
       root.render(<AppStopped />)
     },
   })
