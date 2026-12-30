@@ -7,6 +7,7 @@ design system.
 ## Commands
 
 - `pnpm dev` runs the web app at http://localhost:5173
+  `?stats` before the `#` opens a panel with frames, workers, tiles and memory. Not in the public build.
 - `pnpm check` runs lint, types and unit tests. A Stop hook runs it for the `creator` agent and in
   cloud sessions; CI runs it on every PR.
 - `pnpm e2e` runs Playwright (e2e, visual baselines, perf). `pnpm perf:budget` after `pnpm build`.

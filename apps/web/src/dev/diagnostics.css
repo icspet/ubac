@@ -1,0 +1,23 @@
+/* Development only: see diagnostics.ts. It lets every touch through to the map. */
+.ubac-diagnostics {
+  position: fixed;
+  top: var(--ubac-under-compass);
+  left: var(--ubac-edge-left);
+  z-index: 100;
+  padding: 8px 12px;
+  border-radius: var(--ubac-radius-chip);
+  background: color-mix(in srgb, var(--ubac-grafit-950) 92%, transparent);
+  color: var(--ubac-grafit-50);
+  font: 11px / 1.4 var(--ubac-font-mono);
+  pointer-events: none;
+}
+
+.ubac-diagnostics caption {
+  padding-top: 6px;
+  color: var(--ubac-grafit-300);
+  text-align: left;
+}
+
+.ubac-diagnostics td:first-child {
+  padding-right: 12px;
+}

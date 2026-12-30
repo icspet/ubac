@@ -35,7 +35,10 @@ export function readLinked(payload: string): ReadReply {
 /** Reads a file in a worker of its own. Aborting stops the worker, and nothing settles. */
 export function readTrack(file: File, signal: AbortSignal): Promise<ReadReply> {
   return new Promise((resolve) => {
-    const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
+    const worker = new Worker(new URL('./worker.ts', import.meta.url), {
+      type: 'module',
+      name: 'line file',
+    })
     const done = (reply: ReadReply) => {
       worker.terminate()
       resolve(reply)

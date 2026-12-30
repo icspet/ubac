@@ -3,10 +3,12 @@ import type { writeGpx } from '@ubac/map-engine/write-gpx'
 // Inline: its code comes with the panel's, so an export asks the network for nothing.
 import GpxWorker from './gpx.worker.ts?worker&inline'
 
+const NAMED = { name: 'line export' }
+
 /** The text of a GPX that needs no terrain, written off the main thread. Null when it fails. */
 export function writeInWorker(gpx: Parameters<typeof writeGpx>[0]): Promise<string | null> {
   return new Promise((resolve) => {
-    const worker = new GpxWorker()
+    const worker = new GpxWorker(NAMED)
     const done = (text: string | null) => {
       worker.terminate()
       resolve(text)
@@ -30,7 +32,7 @@ export function linkInWorker(
   base: string,
   made: (name: string, result: LinkResult | null) => void,
 ) {
-  const worker = new GpxWorker()
+  const worker = new GpxWorker(NAMED)
   worker.onmessage = ({ data }: MessageEvent<{ name: string; result: LinkResult }>) =>
     made(data.name, data.result)
   worker.onerror = (event) => {
