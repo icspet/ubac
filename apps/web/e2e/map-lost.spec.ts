@@ -128,3 +128,30 @@ test('while they are gone no control answers, and the page can be reloaded', {
   await page.locator('[data-map-ready]').waitFor()
   await expect(dialog(page)).toBeHidden()
 })
+
+test('a browser with no WebGL 2 says so, over an app that is there', { tag: '@light-map' }, async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const { getContext } = HTMLCanvasElement.prototype
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string) {
+      return kind === 'webgl2' ? null : getContext.call(this, kind)
+    } as typeof getContext
+  })
+  await page.goto('/')
+  const told = page.getByRole('dialog', { name: 'This browser cannot draw the map' })
+  await expect(told).toBeVisible()
+  await expect(told).toContainText('The map needs WebGL 2.')
+  await expect(told.getByRole('button')).toBeFocused()
+  await expect(page.locator('.brand')).toBeVisible()
+  await keepPicture(page, 'no-webgl')
+  // Nothing behind it can be used, and Escape does not close it.
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await expect(told).toBeVisible()
+  await Promise.all([
+    page.waitForEvent('load'),
+    told.getByRole('button', { name: 'Reload the page' }).click(),
+  ])
+  await expect(told).toBeVisible()
+})

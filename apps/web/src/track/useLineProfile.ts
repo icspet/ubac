@@ -50,7 +50,10 @@ export function useLineProfile(lines: TrackLines, trim: Trim) {
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
-    const next = new Worker(new URL('./profile.worker.ts', import.meta.url), { type: 'module' })
+    const next = new Worker(new URL('./profile.worker.ts', import.meta.url), {
+      type: 'module',
+      name: 'line profile',
+    })
     next.onmessage = ({ data }: MessageEvent<ProfileReply | ExportReply>) => {
       if ('text' in data) {
         exported.current?.(data)

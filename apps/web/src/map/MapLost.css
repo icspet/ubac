@@ -1,4 +1,3 @@
-/* Shown only when the map takes long to come back: most times it is a moment. */
 .map-lost {
   width: min(var(--ubac-panel-width), calc(100vw - 32px));
   margin: auto;
@@ -9,8 +8,9 @@
   font: var(--ubac-type-text);
 }
 
-.map-lost[open],
-.map-lost[open]::backdrop {
+/* A lost map is told only when it takes long to come back: most times it is a moment. */
+.map-lost[data-lost][open],
+.map-lost[data-lost][open]::backdrop {
   animation: map-lost var(--ubac-time-state) 1s backwards;
 }
 
