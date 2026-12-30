@@ -1,6 +1,6 @@
 import { pickView, VIEWS, viewList, viewPicker } from './map-views'
 import { mockMapterhorn } from './mapterhorn-mock'
-import { expect, type Locator, type Page, sizeTag, test } from './test'
+import { expect, keepPicture, type Locator, type Page, sizeTag, test } from './test'
 
 test.use({ map: 'light' })
 
@@ -185,7 +185,7 @@ for (const width of [320, 341, 360, 375, 390]) {
       expect(button.right).toBeLessThanOrEqual(width)
       expect(button.spills).toEqual([0, 0])
     }
-    await page.screenshot({ path: test.info().outputPath(`tools-${width}.png`) })
+    await keepPicture(page, `tools-${width}`)
   })
 }
 

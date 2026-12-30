@@ -57,3 +57,12 @@ export const frameDrawn = (page: Page) =>
         requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
       }),
   )
+
+/**
+ * A picture of the page in the test's folder, for whoever is building to look at. Not on CI, where
+ * nobody opens it and one can take seconds: a failed test leaves its trace there.
+ */
+export const keepPicture = async (page: Page, name: string) => {
+  if (process.env.CI) return
+  await page.screenshot({ path: test.info().outputPath(`${name}.png`) })
+}

@@ -5,7 +5,7 @@ import { mockBulletin } from './bulletin-mock'
 import { forecastResponse, type Hours, mockForecast } from './forecast-mock'
 import { pickView } from './map-views'
 import { mockDem, mockMapterhorn } from './mapterhorn-mock'
-import { expect, grown, type Locator, type Page, sizeTag, test } from './test'
+import { expect, grown, keepPicture, type Locator, type Page, sizeTag, test } from './test'
 
 test.use({ map: 'light' })
 
@@ -419,12 +419,12 @@ for (const size of [
         return !el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
       })
     expect(hidden).toBe(false)
-    await page.screenshot({ path: test.info().outputPath(`line-${size.width}.png`) })
+    await keepPicture(page, `line-${size.width}`)
 
     await details(page).click()
     await grown(panel(page))
     const p = await box(panel(page))
-    await page.screenshot({ path: test.info().outputPath(`detail-${size.width}.png`) })
+    await keepPicture(page, `detail-${size.width}`)
     expect(p.x).toBeGreaterThanOrEqual(0)
     expect(p.x + p.width).toBeLessThanOrEqual(size.width)
     expect(p.y).toBeGreaterThanOrEqual(0)
@@ -446,7 +446,7 @@ for (const size of [
     const row = await box(line(page))
     expect(label.x + label.width).toBeLessThanOrEqual(button.x)
     expect(button.x + button.width).toBeLessThanOrEqual(row.x + row.width + 0.5)
-    await page.screenshot({ path: test.info().outputPath(`one-model-${size.width}.png`) })
+    await keepPicture(page, `one-model-${size.width}`)
   })
 }
 
