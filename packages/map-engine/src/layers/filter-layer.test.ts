@@ -51,6 +51,7 @@ function setup(
     },
     coverage: vi.fn(async () => 'data' as const),
     getClasses: vi.fn(async () => ({ coverage: 'data' as const, data: new ArrayBuffer(4) })),
+    holes: vi.fn(async () => []),
   }
   const createWorker = (): FilterWorker => {
     workers += 1

@@ -195,7 +195,9 @@ const ANETO_TILE = tileCentre(4110, 3021)
 const TARBES_TILE = tileCentre(4097, 3002)
 
 test.describe('coverage message', () => {
-  const message = (page: Page) => page.getByText('No slope data here yet')
+  // Either sentence: all of the view with no data, or a part of it.
+  const message = (page: Page) => page.getByText(/No slope data (here yet|in places)/)
+  const partMessage = (page: Page) => page.getByText('No slope data in places')
   const legend = (page: Page) => page.getByRole('region', { name: 'Slope legend' })
 
   /** Opens the app with the layer on, then jumps to a view and waits for its coverage check. */
@@ -241,7 +243,7 @@ test.describe('coverage message', () => {
     // At z13 the view is wider and taller than the Aneto tile, and the rows above and below
     // are not in the fixture: the centre has data, the corners do not.
     await viewAt(page, ANETO_TILE, 13, 'outside')
-    await expect(message(page)).toBeVisible()
+    await expect(partMessage(page)).toBeVisible()
     // One move back inside clears it: the check above could not pass by accident.
     await viewAt(page, ANETO_TILE, 15, 'covered')
     await expect(message(page)).toHaveCount(0)
@@ -257,7 +259,7 @@ test.describe('coverage message', () => {
     // hid the message over blank ground.
     await viewAt(page, tileCentre(4110, 3020.75), 16, 'outside', 80)
     expect(await page.evaluate(() => window.__ubacMap?.getPitch())).toBe(80)
-    await expect(message(page)).toBeVisible()
+    await expect(partMessage(page)).toBeVisible()
   })
 
   test('does not show on the all-flat Tarbes tile: no slope is not no data', async ({ page }) => {

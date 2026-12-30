@@ -5,6 +5,7 @@ import { baseWindow, neighbourOffset } from '../slope/interpolate'
 import { neighboursOfTile } from '../slope/paint'
 import type { Side, WinterJob } from '../slope/paint-worker'
 import { SLOPE_BASE_ZOOM } from '../slope/zooms'
+import type { Hole } from '../unknown/ground'
 import type { ForestSource } from './forest-source'
 
 const SIDES: readonly Side[] = ['north', 'south', 'west', 'east']
@@ -12,6 +13,8 @@ const SIDES: readonly Side[] = ['north', 'south', 'west', 'east']
 export interface WinterReads {
   /** The slope archives: what is drawn lies in their region, and far out the rock is theirs. */
   classes: Pick<ClassSource, 'hasClassTile' | 'getClassTile'>
+  /** The parts of a tile under z13 with no data, which its coarse tiles do not show. */
+  holes: (tile: TileId, signal: AbortSignal) => Promise<Hole[]>
   /** The forest archives: nothing is drawn where they have no tile. */
   forest: Pick<ForestSource, 'read'>
   /** The elevation image of a tile, or null where there is none. */
@@ -60,19 +63,19 @@ function inTurns(limit: number) {
   }
 }
 
-export function createWinterLoader({ classes, forest, relief, draw }: WinterReads) {
+export function createWinterLoader({ classes, holes, forest, relief, draw }: WinterReads) {
   /** What the archives say of a tile: nothing outside the region. */
   const region = async (
     tile: TileId,
     signal: AbortSignal,
-  ): Promise<{ classes?: ArrayBuffer } | undefined> => {
+  ): Promise<{ classes?: ArrayBuffer; holes?: Hole[] } | undefined> => {
     if (tile.z >= SLOPE_BASE_ZOOM) {
       return (await classes.hasClassTile(tile, signal)) === 'data' ? {} : undefined
     }
     const read = await classes.getClassTile(tile, signal)
     if (read.coverage !== 'data' || !read.data.byteLength) return undefined
     // A copy: the bytes are moved to the worker, and others may hold the same read.
-    return { classes: read.data.slice(0) }
+    return { classes: read.data.slice(0), holes: await holes(tile, signal) }
   }
 
   /**

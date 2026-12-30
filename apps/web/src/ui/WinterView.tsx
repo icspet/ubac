@@ -1,4 +1,4 @@
-import { type Colours, WINTER_MIN_ZOOM, WINTER_SOURCE } from '@ubac/map-engine'
+import { type Colours, WINTER_SOURCE } from '@ubac/map-engine'
 import type { createWinterLayer } from '@ubac/map-engine/winter-layer'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { useEffect, useRef, useState } from 'react'
@@ -10,16 +10,13 @@ import { Info } from './Info'
 import { LegendBox } from './LegendBox'
 import { LoadingColours } from './LoadingColours'
 import { legendHeight } from './publishHeight'
+import { UnknownKey } from './UnknownKey'
 import { useReveal } from './useReveal'
-import { useSlopeCoverage } from './useSlopeCoverage'
+import type { UnknownGround } from './useUnknownGround'
 import { WinterNotes } from './WinterNotes'
 import { winterStatus } from './winterStatus'
 
 const COLOURS: Colours = { source: WINTER_SOURCE, layers: [[WINTER_SOURCE, 'raster-opacity']] }
-
-/** Where the view is drawn. Its code comes with the layer's. */
-const covers = async (points: readonly (readonly [number, number])[], signal?: AbortSignal) =>
-  (await import('@ubac/map-engine/winter-layer')).winterCoverage(points, signal)
 
 /** The layer is there while this is mounted, and its code is loaded with it. */
 function useWinterLayer(map: MapLibreMap | null) {
@@ -48,11 +45,14 @@ function useWinterLayer(map: MapLibreMap | null) {
 }
 
 /** The legend of the winter view. */
-export function WinterView({ map }: { map: MapLibreMap | null }) {
+export function WinterView({ map, unknown }: { map: MapLibreMap | null; unknown: UnknownGround }) {
   const { broken, retry } = useWinterLayer(map)
   const drawn = useReveal(map, COLOURS)
-  const coverage = useSlopeCoverage(map, WINTER_MIN_ZOOM, covers)
-  const status = winterStatus(broken, coverage, drawn)
+  const status = winterStatus(broken, unknown, drawn)
+  const tryAgain = () => {
+    retry()
+    unknown.retry()
+  }
 
   return (
     <section
@@ -68,7 +68,7 @@ export function WinterView({ map }: { map: MapLibreMap | null }) {
             {status.said}
           </p>
           {status.retry && (
-            <button type="button" className="retry-button legend__retry" onClick={retry}>
+            <button type="button" className="retry-button legend__retry" onClick={tryAgain}>
               Try again
             </button>
           )}
@@ -83,6 +83,9 @@ export function WinterView({ map }: { map: MapLibreMap | null }) {
         {/* First, so that a low screen shows them without scrolling. */}
         <WinterNotes />
         <GlacierNote map={map} view="winter" />
+        <ul className="legend__list">
+          <UnknownKey>No data</UnknownKey>
+        </ul>
         <p className="legend__note">
           Forest: ESA WorldCover 2021, <CcByLink />. Ground at sea level is not drawn.
         </p>

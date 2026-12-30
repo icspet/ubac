@@ -2,7 +2,7 @@
 
 ## Estat
 
-Proposat, 2026-12-28. S'accepta amb la revisió del PR de la spec 020.
+Acceptat, 2026-12-28, amb la revisió del PR #476.
 
 ## Context
 

@@ -23,7 +23,6 @@ import {
   sunBlocks,
   tilesOf,
 } from '../sun/ground'
-import { UNKNOWN_COLOUR, UNKNOWN_OPACITY } from '../sun/paint'
 import { sunPosition } from '../sun/position'
 import { SHADE, SUN } from '../sun/shade'
 import type {
@@ -35,6 +34,7 @@ import type {
   SunReply,
   SunRequest,
 } from '../sun/worker'
+import { UNKNOWN_COLOUR, UNKNOWN_OPACITY } from '../unknown/colour'
 import { type JobPort, workerJobs } from '../worker-jobs'
 import { SLOPE_LAYER } from './slope-layer'
 
@@ -386,12 +386,24 @@ export function createSunLayer(map: MapLibreMap, options: SunLayerOptions) {
     for (const name of PICTURES) place(name)
   }
 
+  /** The style rebuilt after the graphics were lost has the sources, not the pictures in them. */
+  const rebuilt = () => {
+    if (!added) return
+    for (const name of PICTURES) {
+      const old = placed[name]
+      if (old !== shown?.shades[name]?.image) old?.close()
+      delete placed[name]
+      place(name)
+    }
+  }
+
   const onMoveEnd = () => void look()
   map.on('moveend', onMoveEnd)
   // The terrain loads after a move ends, and moves the ground under the screen's corners.
   map.on('idle', onMoveEnd)
   if (map.getLayer(SLOPE_LAYER)) add()
   else map.once('style.load', add)
+  map.on('style.load', rebuilt)
   void look()
 
   return {
@@ -427,6 +439,7 @@ export function createSunLayer(map: MapLibreMap, options: SunLayerOptions) {
       map.off('moveend', onMoveEnd)
       map.off('idle', onMoveEnd)
       map.off('style.load', add)
+      map.off('style.load', rebuilt)
       // A map that has been removed has no style left to take them from.
       if (map.style) {
         lightRelief()

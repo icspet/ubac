@@ -1,9 +1,10 @@
 import AxeBuilder from '@axe-core/playwright'
 import { FORBIDDEN } from './forbidden'
+import { showGrey } from './grey'
 import { pickView, VIEWS, viewList } from './map-views'
 import { ANETO_VIEW, mockDem, mockMapterhorn, ON_ICE } from './mapterhorn-mock'
 import { at, mockSlopedDem, VALLEY } from './sloped-dem'
-import { expect, type Locator, type Page, sizeTag, test } from './test'
+import { expect, keepPicture, type Locator, type Page, sizeTag, test } from './test'
 import { withoutIce } from './without-ice'
 
 test.use({ map: 'light' })
@@ -104,11 +105,7 @@ for (const size of SIZES.filter((s) => s.width === 320 || s.width === 390)) {
       if (line) {
         await expect(page.locator('.track-panel').getByText(WARNING)).toBeInViewport({ ratio: 1 })
       }
-      await page.screenshot({
-        path: test
-          .info()
-          .outputPath(`status-${size.width}x${size.height}${line ? '-line' : ''}.png`),
-      })
+      await keepPicture(page, `status-${size.width}x${size.height}${line ? '-line' : ''}`)
     })
   }
 }
@@ -258,18 +255,21 @@ test('says each state of the view apart, and none without counts', async ({ page
   await expect(panel(page).locator('.filter-status')).toHaveText('')
 })
 
-for (const [tiles, text] of [
+// The fixture's archive does not cover the whole view, and the panel says that too.
+const PART = 'No slope data in places'
+
+for (const [tiles, ...lines] of [
   [{ loading: 2 }, 'Loading'],
   [{ noData: 4 }, 'No slope data here yet'],
-  [{ failed: 1, unmatched: 3 }, 'Part of the filter could not load'],
-  [{ unmatched: 4 }, 'Nothing in view matches this filter'],
+  [{ failed: 1, unmatched: 3 }, 'Part of the filter could not load', PART],
+  [{ unmatched: 4 }, PART, 'Nothing in view matches this filter'],
 ] as const) {
-  test(`says "${text}"`, async ({ page }) => {
+  test(`says "${lines.join('" and "')}"`, async ({ page }) => {
     await open(page, tiles)
     await enter(page)
-    await expect(panel(page).locator('.filter-status')).toHaveText(text)
+    await expect(panel(page).locator('.filter-status p')).toHaveText([...lines])
     await close(page)
-    await expect(folded(page).locator('.filter-status')).toHaveText(text)
+    await expect(folded(page).locator('.filter-status p')).toHaveText([...lines])
   })
 }
 
@@ -488,14 +488,14 @@ test.describe('on the map', { tag: '@real-map' }, () => {
       await showPart(page, 'Slope')
       await panel(page).getByRole('button', { name: 'Flat', exact: true }).click()
       await close(page)
+      // The filter's own paint alone: where there is no data the map is grey besides.
+      await showGrey(page, false)
       await expectMap(page, bare, false)
       const flat = await shot(page)
       expect(await changed(marked, flat, bare)).toBeGreaterThan(2000)
       expect(await changed(left, flat, bare)).toBeLessThan(200)
       if (row === 512) {
-        await expect(folded(page).locator('.filter-status')).toHaveText(
-          'No slope data for part of the view',
-        )
+        await expect(folded(page).locator('.filter-status')).toHaveText('No slope data in places')
       }
       await page.evaluate(() => localStorage.clear())
       // Only the hash changes: without leaving, the page would keep the relief of the last place.
@@ -633,11 +633,11 @@ test.describe('on the map', { tag: '@real-map' }, () => {
     await enter(page)
     await expect(status(page)).toContainText(ESTIMATE, { timeout: 60_000 })
     await expect(status(page)).not.toContainText('Loading', { timeout: 60_000 })
-    await page.screenshot({ path: test.info().outputPath('far-open.png') })
+    await keepPicture(page, 'far-open')
     await close(page)
     await expect(folded(page).locator('.filter-status')).toContainText(ESTIMATE)
     await expectMap(page, bare, false)
-    await page.screenshot({ path: test.info().outputPath('far-folded.png') })
+    await keepPicture(page, 'far-folded')
   })
 
   // Card #331: MapLibre draws the tile above one that failed, and that one is an estimate.
@@ -650,7 +650,7 @@ test.describe('on the map', { tag: '@real-map' }, () => {
     await expect(said).toContainText('Part of the filter could not load', { timeout: 60_000 })
     await expect(said).toContainText('From far out this is an estimate.')
     // The tile above is what is drawn there.
-    await page.screenshot({ path: test.info().outputPath('failed-z13.png') })
+    await keepPicture(page, 'failed-z13')
     const covered = await shot(page)
     await pickView(page, 'Relief')
     await expectMap(page, covered, false)
@@ -676,6 +676,8 @@ test.describe('on the map', { tag: '@real-map' }, () => {
       'Part of the filter could not load',
       { timeout: 60_000 },
     )
+    // No match is painted: what is over the ground is the grey of what could not be read.
+    await showGrey(page, false)
     await expectMap(page, bare, true)
   })
 
@@ -753,7 +755,10 @@ test('Flat is pressed by a link, and the warning stays with aspects and steps', 
   await showPart(page, 'Slope')
   await expect(flat).toHaveAttribute('aria-pressed', 'false')
   // Flat ground has no aspect, so nothing can match: said so, not as a search with no result.
-  await expect(panel(page).locator('.filter-status')).toHaveText('Flat ground has no aspect')
+  await expect(panel(page).locator('.filter-status p')).toHaveText([
+    PART,
+    'Flat ground has no aspect',
+  ])
   // Still under 5 degrees only.
   await expect(panel(page).getByText(FLAT)).toBeInViewport({ ratio: 1 })
   await panel(page).getByRole('button', { name: 'Raise slope to' }).click()
@@ -791,17 +796,13 @@ for (const size of SIZES) {
     await expect(p.getByText(NOTE)).toBeInViewport({ ratio: 1 })
     await expect(p.getByRole('link')).toBeInViewport({ ratio: 1 })
     await uncovered(p.getByText(FLAT))
-    await page.screenshot({
-      path: test.info().outputPath(`flat-open-${size.width}x${size.height}.png`),
-    })
+    await keepPicture(page, `flat-open-${size.width}x${size.height}`)
     await close(page)
     await clear(page, [...chrome, '.filter'], size)
     await expect(folded(page).getByText(FLAT)).toBeInViewport({ ratio: 1 })
     await expect(folded(page).getByText(NOTE)).toBeInViewport({ ratio: 1 })
     await uncovered(folded(page).getByText(FLAT))
-    await page.screenshot({
-      path: test.info().outputPath(`flat-folded-${size.width}x${size.height}.png`),
-    })
+    await keepPicture(page, `flat-folded-${size.width}x${size.height}`)
   })
 }
 
@@ -863,9 +864,7 @@ for (const size of SIZES.filter((s) => s.height <= 500 && [568, 667, 721, 844].i
     await panel(page).getByRole('button', { name: 'Flat', exact: true }).click()
     await expect(panel(page).getByText(FLAT)).toBeVisible()
     await expect.poll(() => spilled(page)).toEqual([])
-    await page.screenshot({
-      path: test.info().outputPath(`three-${size.width}x${size.height}.png`),
-    })
+    await keepPicture(page, `three-${size.width}x${size.height}`)
   })
 }
 
@@ -958,9 +957,7 @@ for (const size of SHARED.filter((s) => [320, 390, 721, 844].includes(s.width)))
       if (await line.isVisible()) {
         await expect(line.getByText(NOTE)).toBeInViewport({ ratio: 1 })
       }
-      await page.screenshot({
-        path: test.info().outputPath(`flat-line-${size.width}x${size.height}-${drawn}.png`),
-      })
+      await keepPicture(page, `flat-line-${size.width}x${size.height}-${drawn}`)
     })
   }
 }
@@ -1048,9 +1045,7 @@ for (const size of SHARED) {
     await withoutIce(page)
     const { chip } = await shareWithLine(page, size)
     expect((await chip.boundingBox())?.height).toBeLessThanOrEqual(52)
-    await page.screenshot({
-      path: test.info().outputPath(`line-${size.width}x${size.height}.png`),
-    })
+    await keepPicture(page, `line-${size.width}x${size.height}`)
   })
 }
 
@@ -1093,9 +1088,7 @@ for (const size of SHARED) {
       await warning.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight),
     ).toBeLessThanOrEqual(1)
     await warning.evaluate((el) => el.scrollTo(0, 0))
-    await page.screenshot({
-      path: test.info().outputPath(`line-ice-${size.width}x${size.height}.png`),
-    })
+    await keepPicture(page, `line-ice-${size.width}x${size.height}`)
   })
 }
 
@@ -1132,7 +1125,7 @@ for (const size of SHARED) {
     const chip = folded(page)
     await expect(edit(page)).toBeInViewport({ ratio: 1 })
     await expect(line.getByText(NOTE)).toBeInViewport({ ratio: 1 })
-    await page.screenshot({ path: test.info().outputPath(`draw-${size.width}x${size.height}.png`) })
+    await keepPicture(page, `draw-${size.width}x${size.height}`)
   })
 }
 
@@ -1227,7 +1220,7 @@ for (const size of [
       ],
       size,
     )
-    await page.screenshot({ path: test.info().outputPath(`gpx-${name}.png`) })
+    await keepPicture(page, `gpx-${name}`)
   })
 
   test(`puts the filter aside while drawing at ${name}`, async ({ page, isMobile }) => {
@@ -1257,7 +1250,7 @@ for (const size of [
     await option.click({ force: true })
     await page.keyboard.press('Escape')
     await aside()
-    await page.screenshot({ path: test.info().outputPath(`drawing-${name}.png`) })
+    await keepPicture(page, `drawing-${name}`)
 
     const back = async () => {
       await expect(page.getByRole('button', { name: 'Map view: Filter' })).toBeVisible()

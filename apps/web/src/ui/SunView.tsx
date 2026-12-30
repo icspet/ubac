@@ -15,6 +15,7 @@ import { Info } from './Info'
 import { LegendBox } from './LegendBox'
 import { LoadingColours } from './LoadingColours'
 import { legendHeight } from './publishHeight'
+import { UnknownKey } from './UnknownKey'
 
 /** On screen with the legend; the open calendar covers it for a moment (spec 016, FR-006). */
 export const SUN_NOTE =
@@ -167,10 +168,7 @@ export function SunView({ map, onLight }: Props) {
           <span className="legend__swatch sun-key__shade" />
           Shade
         </li>
-        <li className="legend__row">
-          <span className="legend__swatch sun-key__unknown" />
-          Not computed
-        </li>
+        <UnknownKey>Not computed</UnknownKey>
       </ul>
       <p className="legend__note">{SUN_NOTE}</p>
     </section>

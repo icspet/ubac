@@ -6,7 +6,7 @@ import { writePmtiles } from '../../../packages/slope-build/src/pmtiles-writer'
 import { FORBIDDEN } from './forbidden'
 import { mockDem, mockMapterhorn, serveRanges } from './mapterhorn-mock'
 import { at, mockSlopedDem } from './sloped-dem'
-import { expect, type Page, sizeTag, test } from './test'
+import { expect, keepPicture, type Page, sizeTag, test } from './test'
 
 test.use({ map: 'light' })
 
@@ -348,7 +348,7 @@ test.describe('follow paths', () => {
           expect(covered, `${a.name} and ${b.name}`).toBe(false)
         }
       }
-      await page.screenshot({ path: test.info().outputPath(`fit-${width}x${height}.png`) })
+      await keepPicture(page, `fit-${width}x${height}`)
     })
   }
 })

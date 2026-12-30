@@ -3,12 +3,13 @@ import { classTileOffset } from './class-offset'
 import { drawnLink } from './drawn-link'
 import { FORBIDDEN } from './forbidden'
 import { mockGlacier } from './glacier-mock'
+import { showGrey } from './grey'
 import { realErrors } from './known-errors'
 import { pickView, stretchRevealLimit, viewPicker } from './map-views'
 import { mockMapterhorn, ON_ICE } from './mapterhorn-mock'
 import { BANDS, FILE, link, RATINGS, ratings, SOUTH, SPLIT } from './point-bulletin'
 import { mockSlopedDem } from './sloped-dem'
-import { expect, frameDrawn, type Locator, type Page, test } from './test'
+import { expect, frameDrawn, keepPicture, type Locator, type Page, test } from './test'
 import { CENTRE, mockWinterDem, type Row, ridges } from './winter-mock'
 
 // The drawn winter map (spec 019), over an invented relief.
@@ -70,6 +71,8 @@ async function square(page: Page, y?: number): Promise<string> {
 
 /** The mean brightness, 0 to 255, of a square of the window. */
 async function brightness(page: Page, y?: number): Promise<number> {
+  // What is asked is whether there is snow: the grey of ground with no data is lighter too.
+  await showGrey(page, false)
   return page.evaluate(
     async (base64) => {
       const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))
@@ -202,10 +205,10 @@ for (const [width, height] of SIZES) {
     })
 
     for (const [name, set] of Object.entries(CASES)) {
-      test(`shows both sentences with ${name}`, async ({ page }, info) => {
+      test(`shows both sentences with ${name}`, async ({ page }) => {
         await set(page)
         await expect(page.getByText(NOTES[0] as string).filter({ visible: true })).toBeVisible()
-        await page.screenshot({ path: info.outputPath('sentences.png') })
+        await keepPicture(page, 'sentences')
         await bothSentences(page)
       })
     }
@@ -299,11 +302,11 @@ test.describe('what the legend says where there is no snow', () => {
 
 /** The read that fails, then works: the legend says so, nothing is white, and retry draws. */
 async function failsAndRecovers(page: Page, restore: () => void) {
-  await expect(legend(page).getByRole('status')).toHaveText(FAILED)
+  await expect(legend(page).getByRole('status')).toContainText(FAILED)
   await expect(legend(page).locator('.legend__loading')).toHaveText('Incomplete')
   restore()
   await retry(page).click()
-  await expect(legend(page).getByRole('status')).not.toHaveText(FAILED)
+  await expect(legend(page).getByRole('status')).not.toContainText(FAILED)
   await rested(page)
 }
 
@@ -323,7 +326,7 @@ test.describe('a tile that cannot be read', () => {
         : route.continue(),
     )
     await open(page, at(12))
-    await expect(legend(page).getByRole('status')).toHaveText(FAILED)
+    await expect(legend(page).getByRole('status')).toContainText(FAILED)
     expect(await brightness(page)).toBeLessThan(NO_SNOW)
     await failsAndRecovers(page, () => {
       down = false
@@ -339,7 +342,7 @@ test.describe('a tile that cannot be read', () => {
   test('relief at z14: no snow there, and retry draws it', async ({ page }) => {
     const dem = await mockWinterDem(page, { zooms: [13, 14], broken: [{ z: 14, row: 0 }, PARENT] })
     await open(page, at(14))
-    await expect(legend(page).getByRole('status')).toHaveText(FAILED)
+    await expect(legend(page).getByRole('status')).toContainText(FAILED)
     expect(await brightness(page)).toBeLessThan(NO_SNOW)
     await failsAndRecovers(page, dem.restore)
     await expect.poll(() => brightness(page)).toBeGreaterThan(NO_SNOW)
@@ -351,7 +354,7 @@ test.describe('a tile that cannot be read', () => {
     // Two rows north of the middle: over the top of the screen, read only as a neighbour.
     const dem = await mockWinterDem(page, { zooms: [13, 14], broken: [{ z: 14, row: -2 }, PARENT] })
     await open(page, at(14))
-    await expect(legend(page).getByRole('status')).toHaveText(FAILED)
+    await expect(legend(page).getByRole('status')).toContainText(FAILED)
     // The row of tiles under the one that failed, above the middle of the screen.
     const BESIDE = 230
     expect(await brightness(page, BESIDE)).toBeLessThan(NO_SNOW)
@@ -363,7 +366,7 @@ test.describe('a tile that cannot be read', () => {
 test('a face of 45 to 55 degrees shows rock and not snow at z12, z13 and z15', async ({
   page,
   isMobile,
-}, info) => {
+}) => {
   test.skip(isMobile, 'the paint is the same on a phone')
   const shown: Record<string, number> = {}
   let down: (() => Promise<void>) | undefined
@@ -378,7 +381,7 @@ test('a face of 45 to 55 degrees shows rock and not snow at z12, z13 and z15', a
       await paintAlone(page)
       await rested(page)
       shown[`${degrees} z${zoom}`] = await rock(page)
-      await page.screenshot({ path: info.outputPath(`face-${degrees}-z${zoom}.png`) })
+      await keepPicture(page, `face-${degrees}-z${zoom}`)
     }
   }
   console.info('share of rock', JSON.stringify(shown))
@@ -411,14 +414,14 @@ test.describe('the edges of the drawing', () => {
   })
 
   for (const zoom of [9, 10]) {
-    test(`tilted to the horizon at z${zoom}, with no error`, async ({ page }, info) => {
+    test(`tilted to the horizon at z${zoom}, with no error`, async ({ page }) => {
       const errors: string[] = []
       page.on('pageerror', (error) => errors.push(error.message))
       await mockWinterDem(page, { zooms: [9, 10] })
       await open(page, `${at(zoom)}/0/80`)
       await rested(page)
       await expect(legend(page).getByRole('status')).not.toHaveText(FAILED)
-      await page.screenshot({ path: info.outputPath(`horizon-z${zoom}.png`) })
+      await keepPicture(page, `horizon-z${zoom}`)
       expect(realErrors(errors)).toEqual([])
     })
   }

@@ -1,14 +1,12 @@
 /** The answers of the sun worker as pictures. Pure, so that it is tested without a canvas. */
-import { blau, grafit } from '@ubac/design-tokens'
+import { blau } from '@ubac/design-tokens'
+import { UNKNOWN_COLOUR, UNKNOWN_OPACITY } from '../unknown/colour'
 import type { Block } from './ground'
 import { SHADE, UNKNOWN } from './shade'
 
 /** Blue for the shade: warm colours are for slope and avalanches (constitution II). */
 export const SHADE_COLOUR = blau[900]
 export const SHADE_OPACITY = 0.72
-/** Lighter than any shade, so that ground not known is not taken for ground in the sun. */
-export const UNKNOWN_COLOUR = grafit[400]
-export const UNKNOWN_OPACITY = 0.6
 
 const rgba = (hex: string, opacity: number): [number, number, number, number] => [
   Number.parseInt(hex.slice(1, 3), 16),

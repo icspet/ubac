@@ -5,7 +5,7 @@ import { FORBIDDEN } from './forbidden'
 import { pickView } from './map-views'
 import { mockMapterhorn } from './mapterhorn-mock'
 import { FAR_AWAY, IN_SHADE, IN_SUN, mockSunDem, SUN_VIEW, sunPlace } from './sun-dem'
-import { expect, type Page, sizeTag, test } from './test'
+import { expect, keepPicture, type Page, sizeTag, test } from './test'
 import { withoutIce } from './without-ice'
 
 test.use({ map: 'light' })
@@ -367,7 +367,7 @@ test.describe('sun view', () => {
       // The tallest it gets: ground missing and ice in view.
       await expect(legend(page).getByText(/^Glacier:/)).toBeVisible()
       await legend(page).evaluate((box) => Promise.all(box.getAnimations().map((a) => a.finished)))
-      await page.screenshot({ path: test.info().outputPath(`sun-${width}x${height}.png`) })
+      await keepPicture(page, `sun-${width}x${height}`)
       const controls = [
         '.brand',
         '.view-picker__button',

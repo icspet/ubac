@@ -40,7 +40,7 @@ export interface RevealMap {
 interface FailedTile {
   state: string
   aborted?: boolean
-  tileID?: { key: string }
+  tileID?: { key: string; canonical?: { z: number; x: number; y: number } }
   /** Set by an elevation source once it has the bytes. */
   actor?: unknown
 }
@@ -51,6 +51,9 @@ interface TileManager {
   _reloadTile?: (key: string, state: 'loading') => unknown
 }
 
+const tileManager = (style: unknown, source: string) =>
+  (style as { tileManagers?: Record<string, TileManager> } | undefined)?.tileManagers?.[source]
+
 /**
  * Asks for one failed tile again, leaving the others as they are: `map.refreshTiles` empties the
  * tile cache and reads every tile in view again, and a painted one that fails then goes blank.
@@ -59,8 +62,7 @@ interface TileManager {
  */
 function retryTile(style: unknown, source: string, tile: FailedTile) {
   const key = tile.tileID?.key
-  const manager = (style as { tileManagers?: Record<string, TileManager> } | undefined)
-    ?.tileManagers?.[source]
+  const manager = tileManager(style, source)
   if (tile.state !== 'errored' || !key || manager?.getTileByID?.(key) !== tile) return
   if (typeof manager._reloadTile !== 'function') return
   // An elevation tile that has one already would stay `loading` for good once it is read.
@@ -100,6 +102,22 @@ export function watchFailedTiles(map: Pick<RevealMap, 'on'>): (source: string) =
   return list
 }
 
+/**
+ * Where the tiles of a source failed and are still blank, without those the map no longer holds: a
+ * source that was taken away and added again keeps none of them.
+ */
+export function shownFailedTiles(
+  map: Pick<RevealMap, 'on' | 'style'>,
+  source: string,
+): { z: number; x: number; y: number }[] {
+  const manager = tileManager(map.style, source)
+  return watchFailedTiles(map)(source).flatMap((tile) => {
+    const { key, canonical } = tile.tileID ?? {}
+    const gone = key && manager?.getTileByID && manager.getTileByID(key) !== tile
+    return canonical && !gone ? [canonical] : []
+  })
+}
+
 /** Asks again for the tiles of a source that failed and are still in view, each on its own. */
 export function retryFailedTiles(map: Pick<RevealMap, 'on' | 'style'>, source: string): void {
   for (const tile of watchFailedTiles(map)(source)) retryTile(map.style, source, tile)
@@ -126,6 +144,8 @@ export function createReveal(map: RevealMap, options: RevealOptions) {
   /** The opacity each held layer had, to put it back. */
   const before = new Map<string, unknown>()
   let held = false
+  /** The graphics are lost and the style is not rebuilt: there is no layer to hide or to show. */
+  let gone = false
   /**
    * What the colours show has changed and the source has not read it yet: its tiles still draw the
    * old colours, which neither a hand nor the limit may bring back.
@@ -161,6 +181,8 @@ export function createReveal(map: RevealMap, options: RevealOptions) {
 
   const restore = () => {
     coming = false
+    // What it was is kept for the rebuilt style, whose layers come back hidden.
+    if (gone) return
     for (const [layer, property] of layers) {
       if (before.has(layer) && map.getLayer(layer)) set(layer, property, before.get(layer))
     }
@@ -234,6 +256,15 @@ export function createReveal(map: RevealMap, options: RevealOptions) {
   const retry = () => retryFailedTiles(map, source)
 
   const listeners: [string, (event: object) => void][] = [
+    ['webglcontextlost', () => (gone = true)],
+    [
+      'style.load',
+      () => {
+        gone = false
+        if (!held && !coming) restore()
+        check()
+      },
+    ],
     [
       'render',
       () => {

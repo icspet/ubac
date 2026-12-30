@@ -6,6 +6,8 @@
  */
 import type { DecodedImage, TileId } from '../slope/core'
 
+/** The coarsest zoom the forest archives hold (`scripts/forest_tiles.py`). */
+export const FOREST_MIN_ZOOM = 9
 /** The finest zoom the forest archives hold. */
 export const FOREST_MAX_ZOOM = 12
 /** Pixels of a side of a forest tile, without its border. */

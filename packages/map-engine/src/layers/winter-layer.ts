@@ -15,8 +15,9 @@ import { glacierLayerIds } from '../glacier/layer'
 import { mapWorker } from '../map-worker'
 import { reliefImage, slopeClassSource, timed } from '../protocols'
 import { type RevealMap, retryFailedTiles } from '../reveal/reveal'
-import { createCoverageChecker, type ViewCoverage } from '../slope/coverage'
 import type { PaintPort, PaintReply, PaintRequest, WinterJob } from '../slope/paint-worker'
+import { createGapFinder, type GapFinder, holesOf } from '../unknown/ground'
+import { FOREST_MIN_ZOOM } from '../winter/cover'
 import { createForestSource, type ForestSource } from '../winter/forest-source'
 import { createWinterLoader } from '../winter/load'
 import {
@@ -34,30 +35,20 @@ const forestSource = () => {
   return forestRead
 }
 
-let checkCoverage: ReturnType<typeof createCoverageChecker> | undefined
+let findGaps: GapFinder | undefined
 
-/**
- * Whether the winter map is drawn at every `[lng, lat]` point given: it needs both the slope
- * classes and the forest there.
- */
-export function winterCoverage(
-  points: readonly (readonly [number, number])[],
-  signal?: AbortSignal,
-): Promise<ViewCoverage> {
+/** The ground under these tiles where the winter map lacks the slope classes or the forest. */
+export const winterGaps: GapFinder = (tiles, signal, onPart) => {
   const classes = slopeClassSource()
   if (!classes) return Promise.reject(new Error('registerProtocols has not run'))
-  checkCoverage ??= createCoverageChecker({
-    hasClassTile: async (tile, signal) => {
-      const [slope, wood] = await Promise.all([
-        classes.hasClassTile(tile, signal),
-        forestSource().has(tile, signal),
-      ])
-      return wood ? slope : 'no-data'
-    },
-    // What the slope layer reads says nothing of the forest.
-    onCoverage: () => () => {},
+  findGaps ??= createGapFinder(async (tile, signal) => {
+    const [slope, wood] = await Promise.all([
+      classes.hasClassTile(tile, signal),
+      tile.z < FOREST_MIN_ZOOM || forestSource().has(tile, signal),
+    ])
+    return wood && slope === 'data'
   })
-  return checkCoverage(points, signal)
+  return findGaps(tiles, signal, onPart)
 }
 
 /**
@@ -82,6 +73,7 @@ export function createWinterLayer(map: MapLibreMap) {
   )
   const load = createWinterLoader({
     classes,
+    holes: (tile, signal) => holesOf(winterGaps, tile, signal),
     forest: forestSource(),
     relief: reliefImage,
     draw: (job, signal) =>

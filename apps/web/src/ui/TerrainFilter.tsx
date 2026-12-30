@@ -15,6 +15,7 @@ import {
   type TerrainFilter,
   toggleFlat,
   toggleSector,
+  type UnknownState,
 } from '@ubac/map-engine'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -35,6 +36,7 @@ import { Info } from './Info'
 import { glacierHeight, publishHeight } from './publishHeight'
 import { Segmented } from './Segmented'
 import { SheetHandle } from './SheetHandle'
+import { UnknownKey, UnknownSwatch } from './UnknownKey'
 import { useInView } from './useInView'
 import { useMedia } from './useMedia'
 import { useMoreBelow } from './useMoreBelow'
@@ -199,13 +201,14 @@ interface Props {
   point: () => LinkedPoint | null
   /** A line is on the map. */
   line: boolean
+  unknown: UnknownState
 }
 
 /** The map's credit goes under the folded filter by its height (TerrainFilter.css). */
 const filterHeight = publishHeight('--filter-height')
 
 /** The open panel, or what is left of it folded: always with the note and the bulletins. */
-export function TerrainFilterPanel({ state, map, view, point, line }: Props) {
+export function TerrainFilterPanel({ state, map, view, point, line, unknown }: Props) {
   const { filter, open, setFilter } = state
   const zoomedOut = useZoomedOut(map, filter)
   // Only the open panel names it: with no filter, nothing is read.
@@ -228,10 +231,20 @@ export function TerrainFilterPanel({ state, map, view, point, line }: Props) {
   const flat = isFlatPreset(filter)
   const status = (
     <div className="filter-status" role="status">
-      {filterStatus(view, zoomedOut, filter).map((line) => (
+      {filterStatus(view, zoomedOut, filter, unknown.gaps).map((line) => (
         <p key={line}>{line}</p>
       ))}
     </div>
+  )
+  // The grey's key ends the note, on its last line: the panel has no line to spare.
+  const note = (
+    <p className="filter-note">
+      {FILTER_NOTE}
+      <span className="filter-key">
+        <UnknownSwatch />
+        No data
+      </span>
+    </p>
   )
   // The line's panel, which says it, is put away under this one (TerrainFilter.css).
   const lineWarning = line && <p className="filter-line-warning">{LINE_WARNING}</p>
@@ -290,7 +303,7 @@ export function TerrainFilterPanel({ state, map, view, point, line }: Props) {
             {elevation}
           </span>
         </button>
-        <p className="filter-note">{FILTER_NOTE}</p>
+        {note}
         <FlatWarning on={warns} />
         {lineWarning}
         {bulletins}
@@ -340,6 +353,9 @@ export function TerrainFilterPanel({ state, map, view, point, line }: Props) {
           {source?.status === 'unknown' && <p className="legend__note">Source unknown</p>}
           <p className="legend__note">Elevation data: Mapterhorn.</p>
           <p className="legend__note">{STEEP_FACES_NOTE}</p>
+          <ul className="legend__list">
+            <UnknownKey>No data</UnknownKey>
+          </ul>
           {flatOnly && <p className="legend__note">{LAKES_NOTE}</p>}
         </Info>
         <button
@@ -411,7 +427,7 @@ export function TerrainFilterPanel({ state, map, view, point, line }: Props) {
         {!upright && glacierNote}
         {status}
         <p className="filter-note">{SLOPE_NOTE}</p>
-        <p className="filter-note">{FILTER_NOTE}</p>
+        {note}
         {lineWarning}
         {/* Its room is kept: the phone's sheet grows upwards and would move "Flat". */}
         <FlatWarning on={warns} room />
