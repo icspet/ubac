@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from 'vitest'
 import { readManifest } from '../../../packages/slope-build/src/manifest'
@@ -15,6 +16,7 @@ import {
   regressions,
   type Sample,
   type SlopeReport,
+  STEP,
 } from './slope-report'
 
 /**
@@ -26,15 +28,17 @@ import {
  */
 const REPORT = fileURLToPath(new URL('../../../specs/001-capa-pendents/informe', import.meta.url))
 const PIXELS = 512
-/** Pixels between two points: over the 3 of the slope window, so that none shares its ground. */
-const STEP = 6
 const M_PER_DEG = 111_320
 
-/** The points of one massif, on the pixel grid of the archive. No data in the ICGC: no point. */
+/**
+ * The points of one massif, on the pixel grid of the archive. No data in the ICGC: no point.
+ * `taken` holds the points of the massifs before, because two of the squares overlap.
+ */
 async function samplesOf(
   { name, lat, lon }: (typeof MASSIFS)[number],
   icgc: Awaited<ReturnType<typeof openIcgc>>,
   classes: ReturnType<typeof openClasses>,
+  taken: Set<string>,
 ): Promise<Sample[]> {
   // The corners of a square turn a little between the two grids: some cells to spare.
   const { sample } = await icgc.window(lat, lon, Math.ceil(RADIUS_M / ICGC_CELL_M) + 40)
@@ -49,6 +53,9 @@ async function samplesOf(
   for (let py = first(from.y, from.fy); py < (to.y + to.fy) * PIXELS; py += STEP) {
     const la = (Math.atan(Math.sinh(Math.PI * (1 - (2 * (py + 0.5)) / n))) * 180) / Math.PI
     for (let px = first(from.x, from.fx); px < (to.x + to.fx) * PIXELS; px += STEP) {
+      const point = `${px}/${py}`
+      if (taken.has(point)) continue
+      taken.add(point)
       const lo = ((px + 0.5) / n) * 360 - 180
       const reference = pixelGridSlope(sample, la, lo, CLASS_ZOOM)
       if (!Number.isFinite(reference)) continue
@@ -69,6 +76,7 @@ function coverage(): Record<string, Coverage> {
   const { regions } = readManifest(SLOPE_DIR)
   return Object.fromEntries(
     Object.entries(regions).map(([name, entry]) => {
+      expect(existsSync(join(SLOPE_DIR, entry.file)), entry.file).toBe(true)
       const [, x, y] = name.split('-').map(Number) as [number, number, number]
       const dates = entry.sources.flatMap(({ lastModified }) =>
         lastModified ? [new Date(lastModified).toISOString().slice(0, 10)] : [],
@@ -94,8 +102,9 @@ test('the slope classes agree with the ICGC as much as in the last report', asyn
   const icgc = await openIcgc()
   const classes = openClasses()
   const samples: Sample[] = []
+  const taken = new Set<string>()
   try {
-    for (const massif of MASSIFS) samples.push(...(await samplesOf(massif, icgc, classes)))
+    for (const massif of MASSIFS) samples.push(...(await samplesOf(massif, icgc, classes, taken)))
   } finally {
     classes.close()
   }

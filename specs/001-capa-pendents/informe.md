@@ -4,16 +4,18 @@ L'escriu `pnpm validate:slope-report`. No s'edita a mà.
 
 La referència és el model d'elevacions de 5 m de l'[ICGC](https://datacloud.icgc.cat/datacloud/model-elevacions-terreny/tif_unzip/model-elevacions-terreny-lidar-catalunya-5m-2021-2023.tif), canviat per última vegada el Mon, 04 May 2026 12:11:06 GMT. Només cobreix Catalunya: no diu res dels Alps ni de la resta dels Pirineus. El pendent es compara a la nostra quadrícula, amb una finestra d'uns 21 m.
 
+Els punts són fixos: un de cada 6 píxels de z13 en horitzontal i en vertical, en un quadrat al voltant de cada massís. On dos quadrats se sobreposen, el punt compta un sol cop, al primer massís.
+
 «Més pla» i «més dret» compten els punts que són a 3° o més de la classe que es pinta. Pintar més pla del que és és el pitjor dels dos errors.
 
 | Classe de la referència | Punts | Mateixa classe | A menys de 3° | Pintat més pla | Pintat més dret |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| <30 | 52655 | 97.4 % | 99.6 % | 0.0 % | 0.4 % |
-| 30-35 | 19504 | 83.4 % | 98.3 % | 0.6 % | 1.1 % |
-| 35-40 | 14604 | 80.4 % | 97.3 % | 1.5 % | 1.2 % |
-| 40-45 | 8267 | 78.7 % | 97.7 % | 1.6 % | 0.7 % |
-| >=45 | 11714 | 92.4 % | 98.8 % | 1.2 % | 0.0 % |
-| Totes | 106744 | 90.5 % | 98.8 % | 0.6 % | 0.6 % |
+| <30 | 52002 | 97.4 % | 99.6 % | 0.0 % | 0.4 % |
+| 30-35 | 19081 | 83.4 % | 98.3 % | 0.6 % | 1.1 % |
+| 35-40 | 14297 | 80.5 % | 97.3 % | 1.5 % | 1.2 % |
+| 40-45 | 8062 | 78.6 % | 97.7 % | 1.6 % | 0.7 % |
+| >=45 | 11114 | 92.2 % | 98.8 % | 1.2 % | 0.0 % |
+| Totes | 104556 | 90.5 % | 98.8 % | 0.6 % | 0.6 % |
 
 | Massís | Punts | Mateixa classe | A menys de 3° | Pintat més pla | Pintat més dret |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -24,7 +26,7 @@ La referència és el model d'elevacions de 5 m de l'[ICGC](https://datacloud.ic
 | Pla de Beret | 14161 | 92.6 % | 99.2 % | 0.4 % | 0.4 % |
 | Tuc de Colomers | 13991 | 93.2 % | 99.7 % | 0.1 % | 0.2 % |
 | Montsent de Pallars | 14042 | 85.5 % | 97.9 % | 0.9 % | 1.1 % |
-| Comaloforno | 14010 | 87.7 % | 97.9 % | 0.9 % | 1.3 % |
+| Comaloforno | 11822 | 87.1 % | 97.6 % | 1.0 % | 1.5 % |
 
 ## Arxius
 

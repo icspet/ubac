@@ -38,7 +38,7 @@ export function openClasses() {
     /** The class index of each pixel of a tile. */
     async tile(x: number, y: number) {
       const tile = await archiveFor(x, y).getZxy(CLASS_ZOOM, x, y)
-      if (!tile) throw new Error(`No class tile ${CLASS_ZOOM}/${x}/${y}`)
+      if (!tile) throw new Error(`No class tile ${CLASS_ZOOM}/${x}/${y} in ${SLOPE_DIR}`)
       return readClassPng(new Uint8Array(tile.data))
     },
     close() {

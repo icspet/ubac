@@ -4,46 +4,46 @@
     "lastModified": "Mon, 04 May 2026 12:11:06 GMT"
   },
   "all": {
-    "points": 106744,
+    "points": 104556,
     "exact": 0.9054,
-    "within": 0.9881,
+    "within": 0.988,
     "gentler": 0.0057,
-    "steeper": 0.0062
+    "steeper": 0.0063
   },
   "classes": {
     "<30": {
-      "points": 52655,
-      "exact": 0.9742,
+      "points": 52002,
+      "exact": 0.9743,
       "within": 0.9958,
       "gentler": 0,
       "steeper": 0.0042
     },
     "30-35": {
-      "points": 19504,
-      "exact": 0.8342,
-      "within": 0.9829,
+      "points": 19081,
+      "exact": 0.8337,
+      "within": 0.9827,
       "gentler": 0.0062,
-      "steeper": 0.0109
+      "steeper": 0.0111
     },
     "35-40": {
-      "points": 14604,
-      "exact": 0.8042,
-      "within": 0.9734,
-      "gentler": 0.0149,
-      "steeper": 0.0116
+      "points": 14297,
+      "exact": 0.8045,
+      "within": 0.9731,
+      "gentler": 0.0151,
+      "steeper": 0.0118
     },
     "40-45": {
-      "points": 8267,
-      "exact": 0.787,
-      "within": 0.9773,
-      "gentler": 0.0156,
-      "steeper": 0.0071
+      "points": 8062,
+      "exact": 0.786,
+      "within": 0.9771,
+      "gentler": 0.016,
+      "steeper": 0.0069
     },
     ">=45": {
-      "points": 11714,
-      "exact": 0.9242,
-      "within": 0.9882,
-      "gentler": 0.0118,
+      "points": 11114,
+      "exact": 0.9219,
+      "within": 0.9878,
+      "gentler": 0.0122,
       "steeper": 0
     }
   },
@@ -98,11 +98,11 @@
       "steeper": 0.0115
     },
     "Comaloforno": {
-      "points": 14010,
-      "exact": 0.8766,
-      "within": 0.9785,
-      "gentler": 0.0086,
-      "steeper": 0.0129
+      "points": 11822,
+      "exact": 0.8712,
+      "within": 0.9756,
+      "gentler": 0.0096,
+      "steeper": 0.0148
     }
   },
   "archives": {
