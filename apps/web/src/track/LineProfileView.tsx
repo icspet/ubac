@@ -1,4 +1,3 @@
-import { EAWS_URL } from '@ubac/map-engine'
 import type { LineProfile } from '@ubac/map-engine/profile'
 import {
   FILE_ELEVATION_GAP,
@@ -9,12 +8,10 @@ import {
 } from '@ubac/map-engine/profile'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { type ReactNode, useRef } from 'react'
+import { BULLETINS_URL } from '../ui/avalancheCopy'
 import { COARSE_NOTE, longLineNote, SLOPE_NOTE } from '../ui/filterNote'
 import { LineCharts } from './LineCharts'
 import { TerrainFigures } from './TerrainFigures'
-
-/** The European Avalanche Warning Services, as in the slope legend. An e2e test compares them. */
-export const BULLETINS_URL = EAWS_URL
 
 interface Props {
   map: MapLibreMap | null
