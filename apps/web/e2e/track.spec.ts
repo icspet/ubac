@@ -126,6 +126,7 @@ async function expectWhole(page: Page) {
   const size = page.viewportSize()
   if (!size) throw new Error('no viewport')
   await expect(async () => {
+    expect(await page.evaluate(() => window.__ubacMap?.isMoving())).toBe(false)
     const covering = [await box(panel(page)), await box(page.locator('.chrome--bottom .segmented'))]
     for (const [x, y] of await onScreen(page, LINE)) {
       expect(x).toBeGreaterThan(0)

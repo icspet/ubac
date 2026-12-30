@@ -161,3 +161,44 @@ export function cameraForTrack(
     duration: reducedMotion ? 0 : FLIGHT_MS,
   }
 }
+
+/** How far past the free room a line may land. Less than the gap the room keeps to the controls. */
+const SLACK = 16
+/** The furthest back the camera steps, in zooms, where hardly any room is left. */
+const FURTHEST_BACK = -2
+
+/**
+ * For a line that is on the screen at `spots`: how to bring it back into the free room, stepping
+ * back when it does not fit there. `offset` is where the centre of the screen goes, in pixels.
+ * Undefined when the line is clear.
+ */
+export function backInRoom(
+  spots: readonly { x: number; y: number }[],
+  size: { width: number; height: number },
+  inset: Inset,
+): { zoom: number; offset: [number, number] } | undefined {
+  const along = (values: number[], length: number, low: number, high: number) => {
+    const [first, last] = [Math.min(...values), Math.max(...values)]
+    return {
+      clear: first >= low - SLACK && last <= length - high + SLACK,
+      fits: Math.log2(Math.max(1, length - low - high) / Math.max(1, last - first)),
+      from: (first + last - length) / 2,
+      to: (low - high) / 2,
+    }
+  }
+  const x = along(
+    spots.map((spot) => spot.x),
+    size.width,
+    inset.left,
+    inset.right,
+  )
+  const y = along(
+    spots.map((spot) => spot.y),
+    size.height,
+    inset.top,
+    inset.bottom,
+  )
+  if (x.clear && y.clear) return undefined
+  const zoom = Math.max(FURTHEST_BACK, Math.min(0, x.fits, y.fits))
+  return { zoom, offset: [x.to - x.from * 2 ** zoom, y.to - y.from * 2 ** zoom] }
+}

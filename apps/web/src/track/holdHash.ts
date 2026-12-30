@@ -97,3 +97,13 @@ export function holdHash(
     else arm()
   }
 }
+
+/** Makes the move without the link taking the place of the line. */
+export function unlinked(map: object, move: () => void) {
+  const release = holdHash(map)
+  try {
+    move()
+  } finally {
+    release()
+  }
+}
