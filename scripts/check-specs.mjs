@@ -12,7 +12,9 @@ const OWN_LIMITS = 'perf.spec.ts'
 export function specProblems(name, source) {
   const problems = []
   if (!/^test\.use\(\{ map: '(light|heights|real)' \}\)/m.test(source)) {
-    problems.push("say which map it draws: test.use({ map: 'light' }), 'heights' or 'real' (see e2e/test.ts)")
+    problems.push(
+      "say which map it draws: test.use({ map: 'light' }), 'heights' or 'real' (see e2e/test.ts)",
+    )
   }
   if (/import \{[^}]*\btest\b[^}]*\} from '@playwright\/test'/.test(source)) {
     problems.push("import test from './test', not from '@playwright/test'")
