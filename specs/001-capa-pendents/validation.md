@@ -32,4 +32,5 @@ Cal xarxa i, si es llegeix la capa, els arxius construïts a `UBAC_SLOPE_DIR`.
 
 - `pnpm validate:slope` repeteix la comprovació de SC-002. És la que cal passar després de reconstruir les dades.
 - `pnpm validate:slope-report` compara uns 100.000 punts fixos de vuit massissos catalans amb el model de 5 m de l'ICGC i escriu l'[informe](informe.md): resultats per classe i per massís, cobertura i versió de cada arxiu. S'atura si alguna cosa és pitjor que a l'informe anterior.
+- `pnpm slope:seams` busca salts d'altitud a les vores de les tessel·les i on s'ajunten dos models nacionals, i escriu l'[informe](costures.md). Al desembre del 2026 només en fan les tessel·les ampliades de Croàcia i Bòsnia, on dues es troben.
 - `pnpm validate:zc`, `validate:hires`, `validate:zmin`, `validate:scan` i `pnpm --filter @ubac/web validate:zmin-pyramid` repeteixen estudis tancats. Només calen si es torna a obrir la decisió. `validate:zc` triga uns 35 minuts.
