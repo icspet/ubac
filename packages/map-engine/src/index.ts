@@ -72,6 +72,7 @@ export {
   slopeGaps,
   slopeShowsClasses,
   sunRelief,
+  tileCounts,
   viewSource,
 } from './protocols'
 export { recall, remember, sharedFor } from './recent'

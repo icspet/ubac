@@ -13,7 +13,7 @@ import {
 } from './relief/resample-worker'
 import { prefetchUrls, type Size } from './reveal/destination'
 import type { Destination } from './reveal/reveal'
-import { shareTiles, type TileLoader } from './shared-tiles'
+import { type SharedTiles, shareTiles, type TileCounts } from './shared-tiles'
 import { decodeImage, encodePng, enlarge } from './slope/browser-image'
 import {
   type ClassSource,
@@ -63,7 +63,7 @@ const RESAMPLED_KEPT_BYTES = 24 * 1024 * 1024
  */
 const SLOPE_KEPT_BYTES = 16 * 1024 * 1024
 /** The loaders behind `ubac-slope://` and `ubac-relief://`, set by `registerProtocols`. */
-let loaders: Record<'slope' | 'elevation', TileLoader> | undefined
+let loaders: Record<'slope' | 'elevation', SharedTiles> | undefined
 
 /** The planet keeps its header, its metadata and the directory of z0 to z6 in its first 19 KB. */
 const DEM_HEAD_BYTES = 32 * 1024
@@ -311,6 +311,12 @@ const demReads = shareTiles(async (key, signal) => {
   const tile = await pmtilesProtocol().get(url)?.getZxy(Number(z), Number(x), Number(y), signal)
   return { data: tile ? new Uint8Array(tile.data) : null }
 }, DEM_KEPT_BYTES)
+
+/** How often a tile was in memory when it was asked for. For the diagnostics panel. */
+export const tileCounts = (): Record<string, TileCounts> => ({
+  ...(loaders && { relief: loaders.elevation.counts, slope: loaders.slope.counts }),
+  archives: demReads.counts,
+})
 
 /** `sharedArchive`, with its tile reads shared too. */
 function demArchive(url: string): DemArchive {

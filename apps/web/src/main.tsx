@@ -13,6 +13,16 @@ import { App } from './App'
 import { iconUrl } from './ui/icons'
 import { watchLinks } from './ui/linkedLine'
 
+// Development and measuring builds only, on `?stats`. The public build leaves the whole file out,
+// and `scripts/bundle-budget.mjs` checks it. Before the map, so that it sees every worker start.
+if (
+  (import.meta.env.DEV || import.meta.env.VITE_TEST_HOOKS) &&
+  new URLSearchParams(window.location.search).has('stats')
+) {
+  const { startDiagnostics } = await import('./dev/diagnostics')
+  startDiagnostics()
+}
+
 openRelief(import.meta.env.VITE_DEM_BASE_URL)
 // Before the map, which would read the line's part of the address as a place.
 watchLinks()
