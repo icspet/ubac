@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
+import { BULLETINS_URL } from '../ui/avalancheCopy'
 import { COARSE_NOTE, SLOPE_NOTE } from '../ui/filterNote'
-import { BULLETINS_URL } from './LineProfileView'
 
 const CLASSES = [
   [0, 'Under 30°'],

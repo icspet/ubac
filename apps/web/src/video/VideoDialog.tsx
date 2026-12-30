@@ -1,11 +1,10 @@
 import { gpxFileName } from '@ubac/map-engine/track'
 import { useEffect, useRef, useState } from 'react'
-import { download } from '../track/download'
 import { Icon } from '../ui/Icon'
 import { LazyPart } from '../ui/lazyPart'
 import { Segmented } from '../ui/Segmented'
+import { MakerActions, useFileUrl } from './MakerActions'
 import { canMakeVideos, type Progress, recordVideo, type VideoLine } from './record'
-import { canShare, shareFile } from './share'
 import './VideoDialog.css'
 
 const loadLineMaker = () => import('../poster/LineMaker')
@@ -50,9 +49,7 @@ export default function VideoDialog({ line, onClose }: { line: VideoLine; onClos
     }
   }, [])
   const url = state.step === 'done' ? state.url : null
-  useEffect(() => {
-    if (url) return () => URL.revokeObjectURL(url)
-  }, [url])
+  useFileUrl(url)
 
   const make = async () => {
     if (!canvas.current || !stage.current) return
@@ -148,43 +145,13 @@ export default function VideoDialog({ line, onClose }: { line: VideoLine; onClos
             <progress max={1} value={state.progress.share} />
           </label>
         )}
-        <div className="video-dialog__actions">
-          {(state.step === 'ready' || state.step === 'checking' || state.step === 'failed') && (
-            <button
-              type="button"
-              className="video-dialog__main"
-              disabled={state.step === 'checking'}
-              onClick={() => void make()}
-            >
-              {state.step === 'failed' ? 'Try again' : 'Make video'}
-            </button>
-          )}
-          {making && (
-            <button type="button" className="retry-button" onClick={cancel}>
-              Cancel
-            </button>
-          )}
-          {state.step === 'done' && (
-            <>
-              {canShare(state.file) && (
-                <button
-                  type="button"
-                  className="retry-button"
-                  onClick={() => shareFile(state.file)}
-                >
-                  Share
-                </button>
-              )}
-              <button
-                type="button"
-                className="video-dialog__main"
-                onClick={() => download(state.file.name, state.file)}
-              >
-                Save video
-              </button>
-            </>
-          )}
-        </div>
+        <MakerActions
+          noun="video"
+          step={state.step}
+          file={state.step === 'done' ? state.file : undefined}
+          onMake={() => void make()}
+          onCancel={cancel}
+        />
       </div>
       {chosen.map((picture) => (
         <div key={picture} className="video-dialog__body" hidden={kind !== picture}>
