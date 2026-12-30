@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { mockAerial } from './aerial-mock'
 import { at, mockSlopedDem } from './sloped-dem'
-import { expect, type Page, test } from './test'
+import { expect, mapSettled, type Page, test } from './test'
 
 test.use({ map: 'real' })
 
@@ -51,7 +51,7 @@ test('makes a video of the line on the device, and saves it: visual baseline', a
       const map = window.__ubacMap
       return [map?.getCenter().toArray(), map?.getZoom(), map?.getBearing()]
     })
-  await expect.poll(() => page.evaluate(() => window.__ubacMap?.isMoving())).toBe(false)
+  await mapSettled(page)
   const before = await camera()
   const sent: string[] = []
   page.on('request', (request) => {

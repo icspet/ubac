@@ -128,6 +128,27 @@ describe('holdHash', () => {
     expect(t.writes()).toBe(0)
   })
 
+  it('writes again when the user takes the map over in the middle of the flight', () => {
+    const t = setup()
+    t.fly()
+    t.key()
+    // The flight ends where the user cut it, and then so does the user's own move.
+    t.moveEnd()
+    expect(t.writes()).toBe(0)
+    t.moveEnd()
+    expect(t.writes()).toBe(1)
+  })
+
+  it('stays held after a tap during the flight that moves nothing', () => {
+    const t = setup()
+    t.fly()
+    t.key()
+    t.moveEnd()
+    t.moveEnd(true)
+    expect(t.writes()).toBe(0)
+    expect(isHashHeld(t.map)).toBe(true)
+  })
+
   it('stays held when the second file arrives during the first flight', () => {
     const t = setup()
     t.fly()

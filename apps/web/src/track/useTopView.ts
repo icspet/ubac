@@ -14,7 +14,7 @@ import { followCamera } from '../map/followCamera'
 import { measureInset } from '../map/inset'
 import { motionQuery } from '../media'
 import { frameLine } from './frameLine'
-import { holdHash } from './holdHash'
+import { unlinked } from './holdHash'
 
 /** Marks the events of the flight up, so that no other move is taken for it. */
 const MARK = 'ubacFromTop'
@@ -68,16 +68,6 @@ function topCamera(
     [FLIGHT]: { center: view.to, zoom: destination.zoom, pitch: destination.pitch },
   }
   return { camera, destination, data }
-}
-
-/** Makes the move without the link taking the place of the line. */
-function unlinked(map: MapLibreMap, move: () => void) {
-  const release = holdHash(map)
-  try {
-    move()
-  } finally {
-    release()
-  }
 }
 
 /**

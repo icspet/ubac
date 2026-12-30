@@ -7,7 +7,8 @@ import {
 } from '@ubac/map-engine'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { clearOfPanels } from '../map/inset'
+import { clearOfPanels, SHOW_MS } from '../map/inset'
+import { onceLanded } from '../map/landed'
 import { addSearchMarker, moveCamera } from '../map/searchTarget'
 import { motionQuery } from '../media'
 
@@ -51,6 +52,8 @@ export function useLocation(map: MapLibreMap | null) {
   /** The reading under way, if one is. */
   const reading = useRef<object | null>(null)
   const giveUp = useRef<number | undefined>(undefined)
+  /** The map is moving to keep the dot clear of a panel that has grown: it stays there. */
+  const clearing = useRef(false)
 
   const hide = useCallback(() => {
     dot.current?.remove()
@@ -87,6 +90,8 @@ export function useLocation(map: MapLibreMap | null) {
     const leave = () => setHere(false)
     const rest = () => {
       const next = read()
+      if (clearing.current) last = next
+      clearing.current = false
       const from = map.project(last?.centre ?? next.centre)
       const to = map.project(next.centre)
       const moved = last?.turn === next.turn && Math.hypot(to.x - from.x, to.y - from.y) > STILL
@@ -144,8 +149,17 @@ export function useLocation(map: MapLibreMap | null) {
         const duration = motionQuery().matches ? 0 : FLIGHT_MS
         const camera = locationCamera(at)
         // It depends on the screen and on the rounded place only, never on the exact one.
-        const offset = clearOfPanels(map, locationReach(camera))
-        moveCamera(map, { ...camera, pitch: map.getPitch(), duration }, offset)
+        const reach = locationReach(camera)
+        const aim = { ...camera, pitch: map.getPitch() }
+        const offset = clearOfPanels(map, reach)
+        moveCamera(map, { ...aim, duration }, offset)
+        onceLanded(map, () => {
+          if (!dot.current) return
+          const clear = clearOfPanels(map, reach)
+          if (Math.hypot(clear[0] - offset[0], clear[1] - offset[1]) < 1) return
+          clearing.current = true
+          moveCamera(map, { ...aim, duration: duration && SHOW_MS }, clear)
+        })
       },
       (error) => end(FAILURES[error.code] ?? 'unavailable'),
       READ,

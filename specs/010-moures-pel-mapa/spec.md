@@ -118,7 +118,7 @@ Un esquiador toca una pala, copia l'enllaç o les coordenades i les envia al com
 6. Els botons van on va la brúixola: a la seva dreta; en columna a sota entre 721 i 1023 px d'ample, apartats d'un panell de la dreta; amb la pantalla baixa i ampla, en fila a sota fins a la brúixola; en un telèfon de costat (480 a 720 px), a la barra superior, al costat de la cerca, perquè les llegendes arriben a la filera de la brúixola.
 7. El cercle de precisió és només una línia, sense farciment, per no canviar com es llegeixen els colors del pendent.
 8. La ubicació d'una línia oberta tampoc es desa com a càmera: mentre l'adreça no la diu, no es desa res. Inclinar o girar (botó «3D», brúixola) no compta com a moviment; un desplaçament o un zoom sí, i llavors l'adreça i la càmera desada diuen la vista.
-9. Si una llegenda o un panell obert tapen el lloc on cauria el punt, la càmera apunta al costat, tan poc com cal. El centre de l'adreça es desplaça segons la pantalla i el lloc arrodonit, mai segons la posició exacta.
+9. Si una llegenda o un panell obert tapen el lloc on cauria el punt, la càmera apunta al costat, tan poc com cal. El centre de l'adreça es desplaça segons la pantalla i el lloc arrodonit, mai segons la posició exacta. Si el panell creix en arribar (la nota de glacera), el mapa es torna a moure una mica perquè el punt quedi a la vista.
 10. La càmera només es desa quan el mapa és en un lloc diferent d'on s'ha obert.
 11. En 3D una carena pot quedar davant del punt: llavors surt un anell buit al seu lloc, que desapareix quan el punt torna a ser a la vista.
 12. «3D» premut durant un vol espera que el mapa pari i llavors inclina. Un segon toc mentre espera ho desfà.
