@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { ANDORRA_SOUTH, BORDER, line, SPAIN_SOUTH } from './outline'
+import { ANDORRA_SOUTH, BORDER, FRANCE_NORTH, line, SPAIN_SOUTH } from './outline'
 
 it('reads a line from its steps', () => {
   expect(line('-13069 430751 27 -73\n209 -66')).toEqual([
@@ -9,8 +9,10 @@ it('reads a line from its steps', () => {
   ])
 })
 
-it('keeps the ends of Andorra on the border', () => {
+it('keeps the lines whole, and joined at their ends', () => {
   expect(BORDER).toContainEqual(ANDORRA_SOUTH[0])
   expect(BORDER).toContainEqual(ANDORRA_SOUTH.at(-1))
-  expect([BORDER.length, SPAIN_SOUTH.length]).toEqual([472, 8])
+  expect([FRANCE_NORTH[0], FRANCE_NORTH.at(-1)]).toEqual([BORDER[0], BORDER.at(-1)])
+  const lines = [BORDER, FRANCE_NORTH, ANDORRA_SOUTH, SPAIN_SOUTH]
+  expect(lines.map((points) => points.length)).toEqual([472, 92, 57, 8])
 })
