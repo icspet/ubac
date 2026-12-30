@@ -18,6 +18,9 @@ function reader(data: Uint8Array | undefined, fail?: Error) {
   const asked: string[] = []
   const read = glacierReader({
     openArchive: (url) => ({
+      getHeader: async () => {
+        if (fail) throw fail
+      },
       getZxy: async (z, x, y) => {
         asked.push(`${url} ${z}/${x}/${y}`)
         if (fail) throw fail
@@ -55,9 +58,22 @@ describe('glacierReader', () => {
     expect(await reader(undefined, new Error('Bad response code: 404')).read(at)).toBe(false)
   })
 
+  it('does not take a tile that answers 404 for ground without ice', async () => {
+    const read = glacierReader({
+      openArchive: () => ({
+        getHeader: async () => {},
+        getZxy: async () => {
+          throw new Error('Bad response code: 404')
+        },
+      }),
+    })
+    await expect(read(at)).rejects.toThrow(/glacier.*404/i)
+  })
+
   it('finds the ice of one region although the other cannot be read', async () => {
     const read = glacierReader({
       openArchive: (url) => ({
+        getHeader: async () => {},
         getZxy: async () => {
           if (!url.includes('pyrenees')) throw new Error('Bad response code: 500')
           return { data: areas(around(100)).slice().buffer as ArrayBuffer }

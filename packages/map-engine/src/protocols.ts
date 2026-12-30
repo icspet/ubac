@@ -129,7 +129,7 @@ export function registerProtocols(options: ProtocolOptions = {}): void {
   addProtocol('pmtiles', (params, abort) => {
     // Opened here, because the protocol would open it with PMTiles' own memory.
     const url = params.url.replace(/^pmtiles:\/\//, '').replace(/\/\d+\/\d+\/\d+$/, '')
-    if (!protocol.get(url)) protocol.add(openArchive(url))
+    sharedArchive(url)
     return protocol.tile(params, abort)
   })
   const relief = shareTiles(
@@ -222,13 +222,6 @@ const regionalUrlOf = (tile: TileId) => {
 const archiveUrlOf = (tile: TileId) =>
   tile.z <= PLANET_MAX_ZOOM ? planetUrl() : regionalUrlOf(tile)
 
-/** A new instance of an elevation archive, in the place of any the protocol had for it. */
-function newArchive(protocol: Protocol, url: string): PMTiles {
-  const archive = openArchive(url === planetUrl() ? planet() : url)
-  protocol.add(archive)
-  return archive
-}
-
 let reliefReadAhead: ReturnType<typeof createReliefReadAhead> | undefined
 
 /**
@@ -236,26 +229,20 @@ let reliefReadAhead: ReturnType<typeof createReliefReadAhead> | undefined
  * tile. See `relief/read-ahead.ts`.
  */
 export function readAheadRelief(view: { lng: number; lat: number; zoom: number }): void {
-  const protocol = pmtilesProtocol()
   reliefReadAhead ??= createReliefReadAhead({
     // Not in Safari or Firefox: there it always reads.
     saveData: () =>
       (navigator as { connection?: { saveData?: boolean } }).connection?.saveData === true,
     open: (tile) => {
       if (tile.z > PLANET_MAX_ZOOM && demSource().regionalAbsent(tile)) return undefined
-      const url = archiveUrlOf(tile)
-      return protocol.get(url) ?? newArchive(protocol, url)
+      return sharedArchive(archiveUrlOf(tile))
     },
     missing: (tile) => {
       // The planet is not optional: the map reports that for itself.
       if (tile.z > PLANET_MAX_ZOOM) demSource().markRegionalAbsent(tile)
     },
-    failed: (tile, archive, error) => {
-      const url = archiveUrlOf(tile)
-      // A new instance, so that the map reads it again.
-      if (protocol.get(url) === archive) newArchive(protocol, url)
-      console.warn(`Cannot read ahead the index of ${url}:`, error)
-    },
+    failed: (tile, error) =>
+      console.warn(`Cannot read ahead the index of ${archiveUrlOf(tile)}:`, error),
   })
   reliefReadAhead(view)
 }
@@ -297,17 +284,14 @@ export function viewSource(lng: number, lat: number, signal?: AbortSignal): Prom
 
 /**
  * One PMTiles instance per archive URL for the page, so the header and directories are fetched
- * once. `dem-source` opens an archive again only after a failed read, and that second call gets a
- * fresh instance.
+ * once.
  */
-const handedOut = new WeakSet<PMTiles>()
 function sharedArchive(url: string): PMTiles {
   const protocol = pmtilesProtocol()
-  let archive = protocol.get(url)
-  if (!archive || handedOut.has(archive)) {
-    archive = newArchive(protocol, url)
-  }
-  handedOut.add(archive)
+  const known = protocol.get(url)
+  if (known) return known
+  const archive = openArchive(url)
+  protocol.add(archive)
   return archive
 }
 
