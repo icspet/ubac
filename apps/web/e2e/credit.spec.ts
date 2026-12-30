@@ -1,7 +1,7 @@
 import { mockBulletin } from './bulletin-mock'
 import { pickView } from './map-views'
 import { mockDem, mockMapterhorn } from './mapterhorn-mock'
-import { expect, type Page, sizeTag, test } from './test'
+import { expect, keepPicture, type Page, sizeTag, test } from './test'
 
 test.use({ map: 'light' })
 
@@ -272,7 +272,7 @@ test.describe('map credit', () => {
       await expect(text(page)).toBeVisible()
       // More than one line of text.
       expect((await text(page).boundingBox())?.height).toBeGreaterThan(25)
-      await page.screenshot({ path: test.info().outputPath('open.png') })
+      await keepPicture(page, 'open')
       const folded = await pressAndMeasure(page)
       await expect(text(page)).toBeHidden()
       // The scale, put away while the text is open, is back.
@@ -281,7 +281,7 @@ test.describe('map credit', () => {
         // At once, half way through the fade and at its end.
         expect(press.after).toEqual([press.before, press.before, press.before])
       }
-      await page.screenshot({ path: test.info().outputPath('folded.png') })
+      await keepPicture(page, 'folded')
     })
   }
 

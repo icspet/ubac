@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Rules every browser spec follows, so that CI stays fast without anyone having to remember:
-// it says which map it draws, and it sets no time limit of its own (card #256).
+// it says which map it draws, sets no time limit of its own (card #256) and saves no picture that
+// nobody looks at (card #179).
 import { readdirSync, readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 
@@ -19,6 +20,9 @@ export function specProblems(name, source) {
   const limit = /\btest\.(setTimeout|slow)\(|describe\.configure\([^)]*\btimeout\b/
   if (name !== OWN_LIMITS && limit.test(source)) {
     problems.push('set no time limit: the one limit is `timeout` in playwright.config.ts')
+  }
+  if (/\boutputPath\(/.test(source)) {
+    problems.push('keep a picture to look at with `keepPicture` (e2e/test.ts), which CI skips')
   }
   return problems
 }

@@ -3,7 +3,7 @@ import { FORBIDDEN } from './forbidden'
 import { pickView, VIEWS, viewList } from './map-views'
 import { ANETO_VIEW, mockDem, mockMapterhorn, ON_ICE } from './mapterhorn-mock'
 import { at, mockSlopedDem, VALLEY } from './sloped-dem'
-import { expect, type Locator, type Page, sizeTag, test } from './test'
+import { expect, keepPicture, type Locator, type Page, sizeTag, test } from './test'
 import { withoutIce } from './without-ice'
 
 test.use({ map: 'light' })
@@ -104,11 +104,7 @@ for (const size of SIZES.filter((s) => s.width === 320 || s.width === 390)) {
       if (line) {
         await expect(page.locator('.track-panel').getByText(WARNING)).toBeInViewport({ ratio: 1 })
       }
-      await page.screenshot({
-        path: test
-          .info()
-          .outputPath(`status-${size.width}x${size.height}${line ? '-line' : ''}.png`),
-      })
+      await keepPicture(page, `status-${size.width}x${size.height}${line ? '-line' : ''}`)
     })
   }
 }
@@ -633,11 +629,11 @@ test.describe('on the map', { tag: '@real-map' }, () => {
     await enter(page)
     await expect(status(page)).toContainText(ESTIMATE, { timeout: 60_000 })
     await expect(status(page)).not.toContainText('Loading', { timeout: 60_000 })
-    await page.screenshot({ path: test.info().outputPath('far-open.png') })
+    await keepPicture(page, 'far-open')
     await close(page)
     await expect(folded(page).locator('.filter-status')).toContainText(ESTIMATE)
     await expectMap(page, bare, false)
-    await page.screenshot({ path: test.info().outputPath('far-folded.png') })
+    await keepPicture(page, 'far-folded')
   })
 
   // Card #331: MapLibre draws the tile above one that failed, and that one is an estimate.
@@ -650,7 +646,7 @@ test.describe('on the map', { tag: '@real-map' }, () => {
     await expect(said).toContainText('Part of the filter could not load', { timeout: 60_000 })
     await expect(said).toContainText('From far out this is an estimate.')
     // The tile above is what is drawn there.
-    await page.screenshot({ path: test.info().outputPath('failed-z13.png') })
+    await keepPicture(page, 'failed-z13')
     const covered = await shot(page)
     await pickView(page, 'Relief')
     await expectMap(page, covered, false)
@@ -791,17 +787,13 @@ for (const size of SIZES) {
     await expect(p.getByText(NOTE)).toBeInViewport({ ratio: 1 })
     await expect(p.getByRole('link')).toBeInViewport({ ratio: 1 })
     await uncovered(p.getByText(FLAT))
-    await page.screenshot({
-      path: test.info().outputPath(`flat-open-${size.width}x${size.height}.png`),
-    })
+    await keepPicture(page, `flat-open-${size.width}x${size.height}`)
     await close(page)
     await clear(page, [...chrome, '.filter'], size)
     await expect(folded(page).getByText(FLAT)).toBeInViewport({ ratio: 1 })
     await expect(folded(page).getByText(NOTE)).toBeInViewport({ ratio: 1 })
     await uncovered(folded(page).getByText(FLAT))
-    await page.screenshot({
-      path: test.info().outputPath(`flat-folded-${size.width}x${size.height}.png`),
-    })
+    await keepPicture(page, `flat-folded-${size.width}x${size.height}`)
   })
 }
 
@@ -863,9 +855,7 @@ for (const size of SIZES.filter((s) => s.height <= 500 && [568, 667, 721, 844].i
     await panel(page).getByRole('button', { name: 'Flat', exact: true }).click()
     await expect(panel(page).getByText(FLAT)).toBeVisible()
     await expect.poll(() => spilled(page)).toEqual([])
-    await page.screenshot({
-      path: test.info().outputPath(`three-${size.width}x${size.height}.png`),
-    })
+    await keepPicture(page, `three-${size.width}x${size.height}`)
   })
 }
 
@@ -958,9 +948,7 @@ for (const size of SHARED.filter((s) => [320, 390, 721, 844].includes(s.width)))
       if (await line.isVisible()) {
         await expect(line.getByText(NOTE)).toBeInViewport({ ratio: 1 })
       }
-      await page.screenshot({
-        path: test.info().outputPath(`flat-line-${size.width}x${size.height}-${drawn}.png`),
-      })
+      await keepPicture(page, `flat-line-${size.width}x${size.height}-${drawn}`)
     })
   }
 }
@@ -1048,9 +1036,7 @@ for (const size of SHARED) {
     await withoutIce(page)
     const { chip } = await shareWithLine(page, size)
     expect((await chip.boundingBox())?.height).toBeLessThanOrEqual(52)
-    await page.screenshot({
-      path: test.info().outputPath(`line-${size.width}x${size.height}.png`),
-    })
+    await keepPicture(page, `line-${size.width}x${size.height}`)
   })
 }
 
@@ -1093,9 +1079,7 @@ for (const size of SHARED) {
       await warning.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight),
     ).toBeLessThanOrEqual(1)
     await warning.evaluate((el) => el.scrollTo(0, 0))
-    await page.screenshot({
-      path: test.info().outputPath(`line-ice-${size.width}x${size.height}.png`),
-    })
+    await keepPicture(page, `line-ice-${size.width}x${size.height}`)
   })
 }
 
@@ -1132,7 +1116,7 @@ for (const size of SHARED) {
     const chip = folded(page)
     await expect(edit(page)).toBeInViewport({ ratio: 1 })
     await expect(line.getByText(NOTE)).toBeInViewport({ ratio: 1 })
-    await page.screenshot({ path: test.info().outputPath(`draw-${size.width}x${size.height}.png`) })
+    await keepPicture(page, `draw-${size.width}x${size.height}`)
   })
 }
 
@@ -1227,7 +1211,7 @@ for (const size of [
       ],
       size,
     )
-    await page.screenshot({ path: test.info().outputPath(`gpx-${name}.png`) })
+    await keepPicture(page, `gpx-${name}`)
   })
 
   test(`puts the filter aside while drawing at ${name}`, async ({ page, isMobile }) => {
@@ -1257,7 +1241,7 @@ for (const size of [
     await option.click({ force: true })
     await page.keyboard.press('Escape')
     await aside()
-    await page.screenshot({ path: test.info().outputPath(`drawing-${name}.png`) })
+    await keepPicture(page, `drawing-${name}`)
 
     const back = async () => {
       await expect(page.getByRole('button', { name: 'Map view: Filter' })).toBeVisible()

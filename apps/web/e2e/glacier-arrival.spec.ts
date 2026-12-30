@@ -3,7 +3,7 @@ import { DAY, mockBulletin } from './bulletin-mock'
 import { drawnLink } from './drawn-link'
 import { pickView } from './map-views'
 import { ON_ICE } from './mapterhorn-mock'
-import { expect, frameDrawn, type Locator, type Page, sizeTag, test } from './test'
+import { expect, frameDrawn, keepPicture, type Locator, type Page, sizeTag, test } from './test'
 import { holdIce, withoutIce } from './without-ice'
 
 test.use({ map: 'real' })
@@ -144,9 +144,7 @@ for (const [view, sizes] of CASES) {
       await expect(warning(page)).toHaveCount(1, { timeout: 60_000 })
       unmoved(before, await boxes(page, controls))
       await inPlace(page, controls)
-      await page.screenshot({
-        path: test.info().outputPath(`${view}-${size.replaceAll(' ', '-')}.png`),
-      })
+      await keepPicture(page, `${view}-${size.replaceAll(' ', '-')}`)
     })
   }
 }
@@ -219,7 +217,7 @@ for (const { width, height } of [
       await expect(legend(page).getByText(note)).toBeInViewport({ ratio: 1 })
     // Not cut by the box that scrolls, nor under anything.
     await link.click({ trial: true })
-    await page.screenshot({ path: test.info().outputPath(`bulletins-${width}x${height}.png`) })
+    await keepPicture(page, `bulletins-${width}x${height}`)
   })
 }
 
@@ -316,7 +314,7 @@ for (const { width, height } of PHONES) {
       await openLine(page, line)
       for (const view of LINE_VIEWS) {
         await readsOnce(page, view)
-        await page.screenshot({ path: test.info().outputPath(`${view}.png`) })
+        await keepPicture(page, `${view}`)
       }
     })
   }
@@ -368,7 +366,7 @@ for (const { width, height } of [
       await expect.poll(() => uncovered(page.locator('.track-panel__note'))).toBe(true)
       await page.getByRole('button', { name: 'Remove line' }).click({ trial: true })
       await page.locator('.maplibregl-ctrl-attrib-button').click({ trial: true })
-      await page.screenshot({ path: test.info().outputPath('winter.png') })
+      await keepPicture(page, 'winter')
     })
   }
 }

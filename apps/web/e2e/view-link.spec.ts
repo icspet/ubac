@@ -1,6 +1,6 @@
 import { pickView, viewPicker } from './map-views'
 import { ANETO_VIEW, mockDem, mockMapterhorn } from './mapterhorn-mock'
-import { expect, type Page, test } from './test'
+import { expect, keepPicture, type Page, test } from './test'
 
 test.use({ map: 'light' })
 
@@ -225,12 +225,8 @@ for (const size of [
     await button.click()
     await expect(panel(page).getByRole('button', { name: 'Link copied' })).toBeVisible()
     expect(await parts()).toEqual(before)
-    await page.screenshot({
-      path: test.info().outputPath(`copied-${size.width}x${size.height}.png`),
-    })
+    await keepPicture(page, `copied-${size.width}x${size.height}`)
     await expect(panel(page).getByRole('button', { name: 'Copy link' })).toBeVisible()
-    await page.screenshot({
-      path: test.info().outputPath(`copy-${size.width}x${size.height}.png`),
-    })
+    await keepPicture(page, `copy-${size.width}x${size.height}`)
   })
 }

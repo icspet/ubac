@@ -5,7 +5,7 @@ import { mockBulletin } from './bulletin-mock'
 import { isMissingLabelArchive, realErrors } from './known-errors'
 import { pickView } from './map-views'
 import { mockSlopedDem, at as slopedAt } from './sloped-dem'
-import { expect, type Locator, type Page, sizeTag, test } from './test'
+import { expect, keepPicture, type Locator, type Page, sizeTag, test } from './test'
 
 test.use({ map: 'real' })
 
@@ -581,7 +581,7 @@ test.describe('a marked point', { tag: '@light-map' }, () => {
       await card(page).evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
       const zoom = await page.evaluate(() => window.__ubacMap?.getZoom())
       expect(zoom).toBeCloseTo(12, 1)
-      await page.screenshot({ path: test.info().outputPath(`link-${size.width}.png`) })
+      await keepPicture(page, `link-${size.width}`)
       const at = await drawn(page)
       // The map's credit lies over part of the card, and on the smallest phone over the point, until
       // it folds by itself.
