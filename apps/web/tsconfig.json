@@ -7,6 +7,7 @@
     "perf/*.ts",
     "validation",
     "vitest.validation.config.ts",
+    "playwright.browsers.config.ts",
     "vite.config.ts",
     "no-fflate.ts",
     "vite-plugin-*.ts",

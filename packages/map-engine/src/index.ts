@@ -73,6 +73,7 @@ export {
   slopeGaps,
   slopeShowsClasses,
   sunRelief,
+  tileCounts,
   viewSource,
 } from './protocols'
 export { recall, remember, sharedFor } from './recent'
@@ -80,6 +81,7 @@ export { type ContextMap, watchContext } from './relief/context'
 export { followSharpRelief, SHARP_LAYER, type SharpMap } from './relief/sharp-relief'
 export { type EdgesMap, redrawTileEdges } from './relief/tile-edges'
 export { crossfade, type FadeMap } from './reveal/crossfade'
+export { retryFailures } from './reveal/retry'
 export {
   type ColourState,
   type Colours,

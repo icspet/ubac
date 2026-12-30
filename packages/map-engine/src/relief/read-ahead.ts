@@ -48,7 +48,7 @@ export interface ReadAheadDeps {
   open: (tile: TileId) => DirectoryArchive | undefined
   /** The archive with a tile answered 404 to its header: there is none. */
   missing: (tile: TileId) => void
-  failed: (tile: TileId, archive: DirectoryArchive, error: unknown) => void
+  failed: (tile: TileId, error: unknown) => void
 }
 
 /**
@@ -68,10 +68,10 @@ export function createReliefReadAhead({ saveData, open, missing, failed }: ReadA
       if (!archive) continue
       // The header alone first: only its 404 says that there is no archive. It is read once.
       archive.cache.getHeader(archive.source).then(
-        () => readDirectories(archive, tile).catch((error) => failed(tile, archive, error)),
+        () => readDirectories(archive, tile).catch((error) => failed(tile, error)),
         (error) => {
           if (isNotFound(error)) missing(tile)
-          else failed(tile, archive, error)
+          else failed(tile, error)
         },
       )
     }

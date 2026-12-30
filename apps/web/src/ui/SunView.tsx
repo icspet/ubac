@@ -13,6 +13,7 @@ import { DayPicker } from './DayPicker'
 import { GlacierNote } from './GlacierNote'
 import { Info } from './Info'
 import { LegendBox } from './LegendBox'
+import { LegendTrouble } from './LegendTrouble'
 import { LoadingColours } from './LoadingColours'
 import { legendHeight } from './publishHeight'
 import { UnknownKey } from './UnknownKey'
@@ -117,16 +118,10 @@ export function SunView({ map, onLight }: Props) {
     <section ref={legendHeight} className="legend legend--sun surface" aria-label="Sun legend">
       {/* What scrolls on a very low screen. The calendar opens over the legend, so it stays out. */}
       <LegendBox>
-        <div className="legend__trouble">
-          <p className="legend__status" role="status">
-            {said}
-          </p>
-          {!broken && (failed || (missing && status === 'shown')) && (
-            <button type="button" className="retry-button legend__retry" onClick={retry}>
-              Try again
-            </button>
-          )}
-        </div>
+        <LegendTrouble
+          said={said}
+          retry={!broken && (failed || (missing && status === 'shown')) && retry}
+        />
         <GlacierNote map={map} view="sun" />
       </LegendBox>
       <div className="sun-top">

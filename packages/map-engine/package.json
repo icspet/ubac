@@ -18,6 +18,7 @@
     "./track": "./src/track/index.ts",
     "./link": "./src/track/link.ts",
     "./parse-gpx": "./src/track/parse-gpx.ts",
+    "./mvt-read": "./src/mvt-read.ts",
     "./uphill": "./src/track/uphill.ts",
     "./region-names": "./src/bulletin/region-names.json",
     "./browser-image": "./src/slope/browser-image.ts",

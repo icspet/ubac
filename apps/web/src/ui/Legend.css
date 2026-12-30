@@ -303,12 +303,6 @@
   }
 }
 
-@media (--small) {
-  .legend__link {
-    min-height: var(--ubac-touch);
-  }
-}
-
 /* The colours of the view are on their way (spec 009). On the title line, so that it takes no
    height and moves no control. A wait too short to read is not shown. */
 .legend__loading {

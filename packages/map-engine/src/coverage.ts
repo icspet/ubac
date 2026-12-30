@@ -238,20 +238,12 @@ export function createMapterhornViewSource(
     ) => Promise<{ data: ArrayBuffer } | undefined>
   },
 ) {
-  // PMTiles keeps a failed header for good, so a failed read drops the instance and the next
-  // read opens a fresh one, unless a newer one has already replaced it.
   let archive: ReturnType<typeof open> | undefined
   return createViewSourceReader({
     getTile: async (z, x, y, signal) => {
-      const current = archive ?? open(COVERAGE_URL)
-      archive = current
-      try {
-        const tile = await current.getZxy(z, x, y, signal)
-        return tile ? new Uint8Array(tile.data) : undefined
-      } catch (err) {
-        if (archive === current) archive = undefined
-        throw err
-      }
+      archive ??= open(COVERAGE_URL)
+      const tile = await archive.getZxy(z, x, y, signal)
+      return tile ? new Uint8Array(tile.data) : undefined
     },
     loadAttribution: async () => {
       const response = await fetch(ATTRIBUTION_URL, {

@@ -6,7 +6,7 @@ import { ON_ICE } from './mapterhorn-mock'
 import { expect, frameDrawn, keepPicture, type Locator, type Page, sizeTag, test } from './test'
 import { holdIce, withoutIce } from './without-ice'
 
-test.use({ map: 'real' })
+test.use({ map: 'heights' })
 
 // The crevasse warning comes with the tiles, whenever they arrive: it may not move a control, hide
 // a link or be cut without saying so (spec 002, FR-023; constitution I).

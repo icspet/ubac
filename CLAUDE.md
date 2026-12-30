@@ -7,6 +7,7 @@ design system.
 ## Commands
 
 - `pnpm dev` runs the web app at http://localhost:5173
+  `?stats` before the `#` opens a panel with frames, workers, tiles and memory. Not in the public build.
 - `pnpm check` runs lint, types and unit tests. A Stop hook runs it for the `creator` agent and in
   cloud sessions; CI runs it on every PR.
 - `pnpm e2e` runs Playwright (e2e, visual baselines, perf). `pnpm perf:budget` after `pnpm build`.
@@ -30,8 +31,8 @@ The full run ends in under 8 minutes and does not fail for slowness. Keep it tha
 - A part that failed for slowness: rerun only that part (`gh run rerun <id> --failed`) and fix the
   cause in the same card. Do not raise a time limit or drop a check.
 - A new spec chooses its map (`e2e/test.ts`): `light` for controls, texts, focus and control
-  positions, `real` for slope and avalanche data, filter painting, heights, points placed on a
-  tilted map, baselines and timings. A new
+  positions, `heights` for the camera and the ground where the picture is not looked at, `real` for
+  slope and avalanche data, filter painting, points placed on a tilted map, baselines and timings. A new
   layout test uses the light map (`@light-map` in a `real` file). No time limits in a spec.
 - CI warns when a part passes 360 s of tests or a test passes 90 s. Deal with it in that PR.
 

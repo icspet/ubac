@@ -7,7 +7,7 @@ import { pickView } from './map-views'
 import { mockSlopedDem, at as slopedAt } from './sloped-dem'
 import { expect, keepPicture, type Locator, type Page, sizeTag, test } from './test'
 
-test.use({ map: 'real' })
+test.use({ map: 'heights' })
 
 // Aneto, Pyrenees (3,404 m), and open Pacific, where the Mapterhorn archive has no tile.
 const ANETO: View = { center: [0.6563, 42.6314], zoom: 12, pitch: 60 }

@@ -79,7 +79,7 @@ export async function openMap(
   view: 'aerial' | 'relief' = 'aerial',
 ) {
   const style = baseStyle({ labels: { baseUrl: import.meta.env.VITE_BASEMAP_BASE_URL } })
-  if (view === 'relief' || (import.meta.env.VITE_TEST_HOOKS && window.__ubacLightMap)) {
+  if (view === 'relief' || (import.meta.env.VITE_TEST_HOOKS && window.__ubacTestMap === 'light')) {
     delete style.terrain
   }
   const map = new MapLibreMap({

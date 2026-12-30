@@ -6,11 +6,13 @@ import { mockStations } from './stations-mock'
 export * from '@playwright/test'
 
 /**
- * Which map a test draws. `real` is what users get. `light` is the same map without the 3D relief,
- * which costs most of the time on a runner with no GPU: for tests of controls, texts, focus and
- * positions. Slope and avalanche data, filter painting, heights, baselines and timings need `real`.
+ * Which map a test draws. `real` is what users get. `heights` is the same map with a quarter of the
+ * pixels each way, which a runner with no GPU draws faster: for tests that need the ground or the
+ * camera and do not look at the picture. `light` has no 3D relief either: for tests of controls,
+ * texts, focus and positions. Slope and avalanche data, filter painting, points placed on a tilted
+ * map, baselines and timings need `real`.
  */
-export type MapKind = 'light' | 'real'
+export type MapKind = 'light' | 'heights' | 'real'
 
 /**
  * Every spec chooses with `test.use({ map })` (`scripts/check-specs.mjs` checks it). One test or
@@ -21,10 +23,11 @@ export const test = base.extend<{ map: MapKind }>({
   map: ['real', { option: true }],
   page: async ({ page, map }, use, info) => {
     const real = info.tags.includes('@real-map') || info.title.includes('visual baseline')
-    if (!real && (map === 'light' || info.tags.includes('@light-map'))) {
-      await page.addInitScript(() => {
-        window.__ubacLightMap = true
-      })
+    const kind = real ? 'real' : info.tags.includes('@light-map') ? 'light' : map
+    if (kind !== 'real') {
+      await page.addInitScript((drawn) => {
+        window.__ubacTestMap = drawn
+      }, kind)
     }
     // For every spec, so that none asks the real Open-Meteo. A later route of a spec wins.
     await mockForecast(page)

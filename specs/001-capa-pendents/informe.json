@@ -1,0 +1,166 @@
+{
+  "reference": {
+    "url": "https://datacloud.icgc.cat/datacloud/model-elevacions-terreny/tif_unzip/model-elevacions-terreny-lidar-catalunya-5m-2021-2023.tif",
+    "lastModified": "Mon, 04 May 2026 12:11:06 GMT"
+  },
+  "all": {
+    "points": 104556,
+    "exact": 0.9054,
+    "within": 0.988,
+    "gentler": 0.0057,
+    "steeper": 0.0063
+  },
+  "classes": {
+    "<30": {
+      "points": 52002,
+      "exact": 0.9743,
+      "within": 0.9958,
+      "gentler": 0,
+      "steeper": 0.0042
+    },
+    "30-35": {
+      "points": 19081,
+      "exact": 0.8337,
+      "within": 0.9827,
+      "gentler": 0.0062,
+      "steeper": 0.0111
+    },
+    "35-40": {
+      "points": 14297,
+      "exact": 0.8045,
+      "within": 0.9731,
+      "gentler": 0.0151,
+      "steeper": 0.0118
+    },
+    "40-45": {
+      "points": 8062,
+      "exact": 0.786,
+      "within": 0.9771,
+      "gentler": 0.016,
+      "steeper": 0.0069
+    },
+    ">=45": {
+      "points": 11114,
+      "exact": 0.9219,
+      "within": 0.9878,
+      "gentler": 0.0122,
+      "steeper": 0
+    }
+  },
+  "massifs": {
+    "Pica d’Estats": {
+      "points": 10928,
+      "exact": 0.9211,
+      "within": 0.9899,
+      "gentler": 0.0082,
+      "steeper": 0.0018
+    },
+    "Besiberri Sud": {
+      "points": 13372,
+      "exact": 0.9029,
+      "within": 0.9948,
+      "gentler": 0.0028,
+      "steeper": 0.0024
+    },
+    "Puigmal": {
+      "points": 12316,
+      "exact": 0.9596,
+      "within": 0.992,
+      "gentler": 0.0034,
+      "steeper": 0.0045
+    },
+    "Pedraforca": {
+      "points": 13924,
+      "exact": 0.8801,
+      "within": 0.982,
+      "gentler": 0.0086,
+      "steeper": 0.0093
+    },
+    "Pla de Beret": {
+      "points": 14161,
+      "exact": 0.9261,
+      "within": 0.9924,
+      "gentler": 0.0035,
+      "steeper": 0.0041
+    },
+    "Tuc de Colomers": {
+      "points": 13991,
+      "exact": 0.9317,
+      "within": 0.9969,
+      "gentler": 0.0014,
+      "steeper": 0.0017
+    },
+    "Montsent de Pallars": {
+      "points": 14042,
+      "exact": 0.8545,
+      "within": 0.9794,
+      "gentler": 0.009,
+      "steeper": 0.0115
+    },
+    "Comaloforno": {
+      "points": 11822,
+      "exact": 0.8712,
+      "within": 0.9756,
+      "gentler": 0.0096,
+      "steeper": 0.0148
+    }
+  },
+  "archives": {
+    "6-31-23": {
+      "tiles": 4096,
+      "expected": 4096,
+      "enlarged": 528,
+      "builtAt": "2026-12-18T17:08:06.341Z",
+      "codeHash": "f7b84ba857ff4f462e1f02b25e054d64ea1eaa49f8ca0acbfed5c9c3d29df090",
+      "source": "2026-09-12"
+    },
+    "6-32-23": {
+      "tiles": 8192,
+      "expected": 8192,
+      "enlarged": 1020,
+      "builtAt": "2026-12-18T17:15:39.323Z",
+      "codeHash": "f7b84ba857ff4f462e1f02b25e054d64ea1eaa49f8ca0acbfed5c9c3d29df090",
+      "source": "2026-09-13"
+    },
+    "6-32-22": {
+      "tiles": 4096,
+      "expected": 4096,
+      "enlarged": 0,
+      "builtAt": "2026-12-18T17:19:03.600Z",
+      "codeHash": "f7b84ba857ff4f462e1f02b25e054d64ea1eaa49f8ca0acbfed5c9c3d29df090",
+      "source": "2026-09-13"
+    },
+    "6-33-22": {
+      "tiles": 16384,
+      "expected": 16384,
+      "enlarged": 0,
+      "builtAt": "2026-12-18T17:31:28.128Z",
+      "codeHash": "f7b84ba857ff4f462e1f02b25e054d64ea1eaa49f8ca0acbfed5c9c3d29df090",
+      "source": "2026-09-13"
+    },
+    "6-33-23": {
+      "tiles": 8192,
+      "expected": 8192,
+      "enlarged": 1536,
+      "builtAt": "2026-12-18T17:37:21.672Z",
+      "codeHash": "f7b84ba857ff4f462e1f02b25e054d64ea1eaa49f8ca0acbfed5c9c3d29df090",
+      "source": "2026-09-13"
+    },
+    "6-34-22": {
+      "tiles": 16384,
+      "expected": 16384,
+      "enlarged": 1708,
+      "builtAt": "2026-12-18T17:51:03.420Z",
+      "codeHash": "f7b84ba857ff4f462e1f02b25e054d64ea1eaa49f8ca0acbfed5c9c3d29df090",
+      "source": "2026-09-13"
+    },
+    "6-34-23": {
+      "tiles": 8192,
+      "expected": 8192,
+      "enlarged": 5140,
+      "builtAt": "2026-12-18T17:57:17.144Z",
+      "codeHash": "f7b84ba857ff4f462e1f02b25e054d64ea1eaa49f8ca0acbfed5c9c3d29df090",
+      "source": "2026-09-13"
+    }
+  }
+}

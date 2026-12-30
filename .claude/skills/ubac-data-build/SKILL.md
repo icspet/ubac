@@ -40,7 +40,13 @@ and commit `apps/web/src/map/bulletin-gaps.geojson`. GitLab answers 429 to many 
 ## After
 
 1. Read the manifests: sources, dates and, for slope, `overscaledTiles`.
-2. For slope, run `pnpm validate:slope`. A lower score is a stop, not a note.
+2. For slope, run `pnpm validate:slope` and `pnpm validate:slope-report`. A lower score is a stop,
+   not a note. The second one compares 100,000 points with the last report, writes the new one in
+   `specs/001-capa-pendents/informe.md` and `.json`, and stops without writing when a class, a
+   massif or the coverage is worse. Commit the report with the change that caused the rebuild.
+   `UBAC_ACCEPT=1` writes a worse report: only when Alex has accepted the reason.
+   Then `pnpm slope:seams` (about 20 minutes) looks for steps where tiles and models meet and writes
+   `specs/001-capa-pendents/costures.md`. It never stops by itself: compare it with the one before.
 3. Run the `ubac-map-look` skill in both regions.
 4. If the format changed, rebuild the fixtures (`pnpm slope:fixture`, `pnpm basemap:fixture`).
 5. Tell Alex the sizes before and after, and the date of each source.

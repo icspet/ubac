@@ -46,7 +46,7 @@ test.describe('app shell', () => {
     await expect(page.getByRole('radio', { name: 'Pyrenees' })).toBeChecked()
   })
 
-  test('stops zooming out at the minimum zoom', async ({ page }) => {
+  test('stops zooming out at the minimum zoom', { tag: '@chromium-phone' }, async ({ page }) => {
     await page.goto('/')
     await page.locator('[data-map-ready]').waitFor()
     // The Europe view opens at z5.2. One wheel step and one press of "-" ask for well below z5.
