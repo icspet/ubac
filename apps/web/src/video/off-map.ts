@@ -75,6 +75,8 @@ export async function openMap(
   camera: CameraOptions,
   pixelRatio: number,
   signal: AbortSignal,
+  /** Aborted when the graphics of the map are lost. `signal` has to follow it. */
+  lost: AbortController,
   /** `relief`: our shading on a flat map, with no photo, to be read from straight above. */
   view: 'aerial' | 'relief' = 'aerial',
 ) {
@@ -94,6 +96,8 @@ export async function openMap(
   })
   // With a listener MapLibre does not log. The tiles that fail are looked up after each stop.
   map.on('error', () => {})
+  // From the start: a map that loses them before its style is there never says it is ready.
+  map.on('webglcontextlost', () => lost.abort(new Error('The map was lost')))
   try {
     await new Promise<void>((resolve, reject) => {
       map.once('style.load', () => resolve())
