@@ -30,7 +30,7 @@ export function serveResample(
   serveJobs<Resampling>(port, async ({ parent, window }, cancelled) => {
     const image = await deps.decodeImage(parent)
     if (cancelled()) return
-    const rgba = overscaleTerrarium(image, window, 'extend')
+    const rgba = overscaleTerrarium(image, window)
     return deps.encodePng(rgba, image.width, image.height)
   })
 }

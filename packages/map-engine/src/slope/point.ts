@@ -20,7 +20,7 @@ import {
   pixelAround,
   slopeBlock,
 } from './interpolate'
-import { type OverscaleWindow, overscaledElevation } from './overscale'
+import { type OverscaleWindow, overscaledElevation, pastEdges } from './overscale'
 import { metersPerPixel } from './slope'
 import { decodeTerrarium } from './terrarium'
 import { READOUT_ZOOM, SLOPE_BASE_ZOOM } from './zooms'
@@ -127,10 +127,7 @@ export function imageGrid({ data, width }: DecodedImage): ElevationGrid {
  * computes only the pixels read: no full tile, no PNG.
  */
 export function overscaledGrid(parent: DecodedImage, win: OverscaleWindow): ElevationGrid {
-  const source = imageGrid(parent)
-  const clamp = (v: number, size: number) => Math.min(size - 1, Math.max(0, v))
-  const parentAt = (px: number, py: number) =>
-    source.at(clamp(px, parent.width), clamp(py, parent.height))
+  const parentAt = pastEdges(imageGrid(parent).at, parent.width, parent.height)
   return {
     size: TILE_SIZE,
     at: (i, j) => Math.fround(overscaledElevation(parentAt, win, i, j)),

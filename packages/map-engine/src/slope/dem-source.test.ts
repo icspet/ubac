@@ -10,6 +10,7 @@ import {
   regionalArchiveUrl,
   regionOf,
 } from './dem-source'
+import { pastEdges } from './overscale'
 import { decodeTerrarium, decodeTerrariumTile } from './terrarium'
 
 const SIZE = 512
@@ -144,11 +145,10 @@ describe('overscale quadrant maths', () => {
     })
   })
 
-  /** Elevation of output pixel (i, j) of an overscaled window of the ramp, edges clamped. */
+  /** Elevation of output pixel (i, j) of an overscaled window of the ramp, also past the parent's edge. */
   const expected = (win: { scale: number; x0: number; y0: number }, i: number, j: number) => {
-    const clamp = (v: number) => Math.min(SIZE - 1, Math.max(0, v))
-    const sx = clamp(win.x0 + (i + 0.5) / win.scale - 0.5)
-    const sy = clamp(win.y0 + (j + 0.5) / win.scale - 0.5)
+    const sx = win.x0 + (i + 0.5) / win.scale - 0.5
+    const sy = win.y0 + (j + 0.5) / win.scale - 0.5
     return 1000 + sx + 2 * sy
   }
   const elevationAt = (rgba: Uint8ClampedArray, i: number, j: number) => {
@@ -190,14 +190,14 @@ describe('overscale quadrant maths', () => {
 
   it('reads the parent pixels outside the window at its left edge', () => {
     const out = overscaleTerrarium(rampImage(), { scale: 2, x0: 0, y0: 0 })
-    // Pixel 511 sits at parent x 255.25, between parent pixels 255 and 256.
-    expect(elevationAt(out, 511, 0)).toBeCloseTo(1000 + 255.25 + 2 * 0, 2)
+    // Pixel 511 sits at parent (255.25, -0.25), between parent pixels 255 and 256.
+    expect(elevationAt(out, 511, 0)).toBeCloseTo(1000 + 255.25 + 2 * -0.25, 2)
   })
 
-  it('clamps at the parent edge instead of reading the previous row', () => {
+  it('carries the gradient on past the parent edge instead of reading the previous row', () => {
     const out = overscaleTerrarium(rampImage(), { scale: 2, x0: 0, y0: 256 })
-    // Pixel 0 sits at parent x -0.25: it repeats parent pixel 0.
-    expect(elevationAt(out, 0, 0)).toBeCloseTo(1000 + 0 + 2 * 255.75, 2)
+    // Pixel 0 sits at parent x -0.25.
+    expect(elevationAt(out, 0, 0)).toBeCloseTo(1000 - 0.25 + 2 * 255.75, 2)
   })
 })
 
@@ -230,7 +230,7 @@ describe('fallback to the planet tile', () => {
       return decodeTerrarium(rgba[o]!, rgba[o + 1]!, rgba[o + 2]!)
     }
     expect(at(0, 0)).toBeCloseTo(1000 + 255.75 + 2 * 255.75, 2)
-    expect(at(511, 511)).toBeCloseTo(1000 + 511 + 2 * 511, 2)
+    expect(at(511, 511)).toBeCloseTo(1000 + 511.25 + 2 * 511.25, 2)
     expect(at(300, 40)).toBeCloseTo(1000 + (256 + 300.5 / 2 - 0.5) + 2 * (256 + 40.5 / 2 - 0.5), 2)
   })
 
@@ -455,15 +455,14 @@ describe('overscaledElevation', () => {
     const data = new Uint8ClampedArray(SIZE * SIZE * 4)
     for (let y = 0; y < SIZE; y++) {
       for (let x = 0; x < SIZE; x++) {
-        const metres = 2000 + 300 * Math.sin(x / 7) * Math.cos(y / 11) + 0.37 * x * y
+        const metres = 2000 + 300 * Math.sin(x / 7) * Math.cos(y / 11) + 0.01 * x * y
         data.set([...terrarium(metres), 255], (y * SIZE + x) * 4)
       }
     }
     return { data, width: SIZE, height: SIZE }
   })()
   const elevation = decodeTerrariumTile(rough.data)
-  const at = (x: number, y: number) =>
-    elevation[Math.min(SIZE - 1, Math.max(0, y)) * SIZE + Math.min(SIZE - 1, Math.max(0, x))] ?? 0
+  const at = pastEdges((x, y) => elevation[y * SIZE + x] ?? 0, SIZE, SIZE)
 
   it.each([
     { z: 13, x: 10, y: 21 },
@@ -615,7 +614,7 @@ describe('finest tile for the relief (spec 005, FR-001 and FR-002)', () => {
 
   it('carries a ramp on past the parent edge, so two parents meet without a step', () => {
     const win = { scale: 8, x0: 0, y0: 448 }
-    const out = overscaleTerrarium(rampImage(), win, 'extend')
+    const out = overscaleTerrarium(rampImage(), win)
     const elevation = decodeTerrariumTile(out)
     // Pixel (0, 511) sits at parent (-0.4375, 511.4375): outside the parent on both axes.
     expect(elevation[511 * SIZE]).toBeCloseTo(1000 - 0.4375 + 2 * 511.4375, 2)

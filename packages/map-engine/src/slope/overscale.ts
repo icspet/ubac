@@ -51,10 +51,28 @@ function encodeTerrarium(metres: number, out: Uint8ClampedArray, offset: number)
 }
 
 /**
+ * A tile's elevation that can also be read one pixel past its edge, where the last gradient is
+ * carried on. Repeating the last pixel instead would leave a flat strip where two parents meet: on
+ * an even face, one row of finer pixels too steep and the next one too gentle by a quarter.
+ */
+export function pastEdges(
+  read: (px: number, py: number) => number,
+  width: number,
+  height: number,
+): (px: number, py: number) => number {
+  const along = (p: number, size: number, at: (p: number) => number) => {
+    if (p < 0) return 2 * at(0) - at(1)
+    if (p >= size) return 2 * at(size - 1) - at(size - 2)
+    return at(p)
+  }
+  return (px, py) => along(py, height, (y) => along(px, width, (x) => read(x, y)))
+}
+
+/**
  * Elevation of pixel (`i`, `j`) of an overscaled tile, rounded to the 1/256 m step of Terrarium,
  * so it is exactly what decoding the tile `overscaleTerrarium` makes would give. `parentAt`
- * reads the parent's elevation and clamps to its edge. The point readout uses it to read a few
- * pixels without making the whole tile.
+ * reads the parent's elevation, also one pixel past its edge: see `pastEdges`. The point readout
+ * uses it to read a few pixels without making the whole tile.
  */
 export function overscaledElevation(
   parentAt: (px: number, py: number) => number,
@@ -76,33 +94,17 @@ export function overscaledElevation(
 /**
  * Upsamples a square window of a Terrarium tile to the full tile size. Elevations (not the
  * colour channels) are interpolated bilinearly between pixel centres, so a ramp stays a ramp.
- * Samples at the window edge read the parent's pixels just outside it, clamped to the parent.
- * `clamp` (the default, what the slope build and the readout do) repeats the last pixel past the
- * parent's edge, so two neighbouring parents meet with a flat strip. `extend` carries the last
- * gradient on instead: the relief uses it, because at z15 the flat strip would show as a step.
+ * Samples at the window edge read the parent's pixels just outside it, and past the parent's own
+ * edge the last gradient carried on.
  */
 export function overscaleTerrarium(
   parent: DecodedImage,
   win: Pick<OverscaleWindow, 'scale' | 'x0' | 'y0'>,
-  edge: 'clamp' | 'extend' = 'clamp',
 ): Uint8ClampedArray {
   const { width, height } = parent
   const elevation = decodeTerrariumTile(parent.data)
   const out = new Uint8ClampedArray(TILE_SIZE * TILE_SIZE * 4)
-  const inside = (px: number, py: number) =>
-    elevation[
-      Math.min(height - 1, Math.max(0, py)) * width + Math.min(width - 1, Math.max(0, px))
-    ] ?? 0
-  /** One pixel past an edge: the last gradient carried on. */
-  const past = (p: number, size: number, read: (p: number) => number) => {
-    if (p < 0) return 2 * read(0) - read(1)
-    if (p >= size) return 2 * read(size - 1) - read(size - 2)
-    return read(p)
-  }
-  const at =
-    edge === 'clamp'
-      ? inside
-      : (px: number, py: number) => past(py, height, (y) => past(px, width, (x) => inside(x, y)))
+  const at = pastEdges((px, py) => elevation[py * width + px] ?? 0, width, height)
   for (let j = 0; j < TILE_SIZE; j++) {
     for (let i = 0; i < TILE_SIZE; i++) {
       encodeTerrarium(overscaledElevation(at, win, i, j), out, (j * TILE_SIZE + i) * 4)
