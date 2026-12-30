@@ -203,6 +203,28 @@
   font: var(--ubac-type-note);
 }
 
+.filter-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 1lh;
+  margin-left: 12px;
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+/* No room for another line: the key is behind the "i", and the status says what has no data. */
+@media (--low-or-smallest) {
+  .filter-key {
+    display: none;
+  }
+}
+
+.filter-key .legend__swatch {
+  width: 14px;
+  height: 10px;
+}
+
 /* The crevasse warning has the whole width of a folded filter laid out in columns. */
 .filter--folded .filter-glacier {
   grid-column: 1 / -1;
@@ -630,9 +652,10 @@
     height: 184px;
   }
 
+  /* Smaller than the body: with a gap in the data the status has a second line, taken from it. */
   .filter-rose {
-    width: 184px;
-    height: 184px;
+    width: 168px;
+    height: 168px;
   }
 }
 

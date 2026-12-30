@@ -43,7 +43,7 @@ export function serveFilter(port: FilterPort): void {
         premultiplyAlpha: 'none',
       })
       try {
-        tiles.upload(key, bitmap)
+        tiles.upload(key, bitmap, tile.holes)
       } finally {
         bitmap.close()
       }

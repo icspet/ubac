@@ -23,7 +23,6 @@ import {
   sunBlocks,
   tilesOf,
 } from '../sun/ground'
-import { UNKNOWN_COLOUR, UNKNOWN_OPACITY } from '../sun/paint'
 import { sunPosition } from '../sun/position'
 import { SHADE, SUN } from '../sun/shade'
 import type {
@@ -35,6 +34,7 @@ import type {
   SunReply,
   SunRequest,
 } from '../sun/worker'
+import { UNKNOWN_COLOUR, UNKNOWN_OPACITY } from '../unknown/colour'
 import { type JobPort, workerJobs } from '../worker-jobs'
 import { SLOPE_LAYER } from './slope-layer'
 

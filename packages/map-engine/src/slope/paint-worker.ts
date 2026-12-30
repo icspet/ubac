@@ -3,6 +3,7 @@
  * `servePaint` runs in the worker, `paintClient` on the page.
  */
 import { forget, recall, remember } from '../recent'
+import { type Hole, inHole } from '../unknown/ground'
 import { forestTile, treeCover } from '../winter/cover'
 import { paintWinter } from '../winter/paint'
 import { type Cancel, type JobPort, type JobReply, serveJobs, workerJobs } from '../worker-jobs'
@@ -40,6 +41,8 @@ export interface WinterJob {
   sides: Partial<Record<Side, ArrayBuffer>>
   /** Under z13, the slope classes of the tile as the archives hold them: its rock comes from them. */
   classes?: ArrayBuffer | undefined
+  /** Under z13, the parts with no data, left clear: the classes are clear there too. */
+  holes?: Hole[] | undefined
   /** The forest tile that covers it (`winter/cover.ts`). */
   forest: ArrayBuffer
   /** Over z13, the elevation of the z13 tile over it: the slope of the app is that relief's. */
@@ -98,7 +101,7 @@ export function servePaint(port: PaintPort<PaintReply, PaintRequest>, deps: Pain
     return closeUpSlope(tile, ground, Object.fromEntries(others), cell)
   }
   const drawWinter = async (job: WinterJob, cancelled: () => boolean) => {
-    const { winter, centre, sides, classes, forest } = job
+    const { winter, centre, sides, classes, forest, holes = [] } = job
     const { z, x, y } = winter
     // Apart from the tiles of the slope, which are kept by the same names.
     const read = async (name: string, bytes: ArrayBuffer) =>
@@ -116,7 +119,10 @@ export function servePaint(port: PaintPort<PaintReply, PaintRequest>, deps: Pain
       ...Object.entries(sides).map(beside),
     ])
     if (cancelled()) return
-    const trees = treeCover(wood, winter, ground.size)
+    const cover = treeCover(wood, winter, ground.size)
+    // As where the forest has no data: the pixel is left clear.
+    const trees = (x: number, y: number) =>
+      inHole(holes, (x + 0.5) / ground.size, (y + 0.5) / ground.size) ? undefined : cover(x, y)
     const known = { steep, slopes, trees }
     const rgba = paintWinter(winter, ground, Object.fromEntries(others), known)
     return deps.encodePng(rgba, ground.size, ground.size)

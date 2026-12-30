@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { FORBIDDEN } from './forbidden'
+import { showGrey } from './grey'
 import { pickView, VIEWS, viewList } from './map-views'
 import { ANETO_VIEW, mockDem, mockMapterhorn, ON_ICE } from './mapterhorn-mock'
 import { at, mockSlopedDem, VALLEY } from './sloped-dem'
@@ -254,18 +255,21 @@ test('says each state of the view apart, and none without counts', async ({ page
   await expect(panel(page).locator('.filter-status')).toHaveText('')
 })
 
-for (const [tiles, text] of [
+// The fixture's archive does not cover the whole view, and the panel says that too.
+const PART = 'No slope data in places'
+
+for (const [tiles, ...lines] of [
   [{ loading: 2 }, 'Loading'],
   [{ noData: 4 }, 'No slope data here yet'],
-  [{ failed: 1, unmatched: 3 }, 'Part of the filter could not load'],
-  [{ unmatched: 4 }, 'Nothing in view matches this filter'],
+  [{ failed: 1, unmatched: 3 }, 'Part of the filter could not load', PART],
+  [{ unmatched: 4 }, PART, 'Nothing in view matches this filter'],
 ] as const) {
-  test(`says "${text}"`, async ({ page }) => {
+  test(`says "${lines.join('" and "')}"`, async ({ page }) => {
     await open(page, tiles)
     await enter(page)
-    await expect(panel(page).locator('.filter-status')).toHaveText(text)
+    await expect(panel(page).locator('.filter-status p')).toHaveText([...lines])
     await close(page)
-    await expect(folded(page).locator('.filter-status')).toHaveText(text)
+    await expect(folded(page).locator('.filter-status p')).toHaveText([...lines])
   })
 }
 
@@ -484,14 +488,14 @@ test.describe('on the map', { tag: '@real-map' }, () => {
       await showPart(page, 'Slope')
       await panel(page).getByRole('button', { name: 'Flat', exact: true }).click()
       await close(page)
+      // The filter's own paint alone: where there is no data the map is grey besides.
+      await showGrey(page, false)
       await expectMap(page, bare, false)
       const flat = await shot(page)
       expect(await changed(marked, flat, bare)).toBeGreaterThan(2000)
       expect(await changed(left, flat, bare)).toBeLessThan(200)
       if (row === 512) {
-        await expect(folded(page).locator('.filter-status')).toHaveText(
-          'No slope data for part of the view',
-        )
+        await expect(folded(page).locator('.filter-status')).toHaveText('No slope data in places')
       }
       await page.evaluate(() => localStorage.clear())
       // Only the hash changes: without leaving, the page would keep the relief of the last place.
@@ -672,6 +676,8 @@ test.describe('on the map', { tag: '@real-map' }, () => {
       'Part of the filter could not load',
       { timeout: 60_000 },
     )
+    // No match is painted: what is over the ground is the grey of what could not be read.
+    await showGrey(page, false)
     await expectMap(page, bare, true)
   })
 
@@ -749,7 +755,10 @@ test('Flat is pressed by a link, and the warning stays with aspects and steps', 
   await showPart(page, 'Slope')
   await expect(flat).toHaveAttribute('aria-pressed', 'false')
   // Flat ground has no aspect, so nothing can match: said so, not as a search with no result.
-  await expect(panel(page).locator('.filter-status')).toHaveText('Flat ground has no aspect')
+  await expect(panel(page).locator('.filter-status p')).toHaveText([
+    PART,
+    'Flat ground has no aspect',
+  ])
   // Still under 5 degrees only.
   await expect(panel(page).getByText(FLAT)).toBeInViewport({ ratio: 1 })
   await panel(page).getByRole('button', { name: 'Raise slope to' }).click()

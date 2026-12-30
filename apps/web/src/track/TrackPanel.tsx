@@ -1,4 +1,4 @@
-import { type MapViewId, SLOPE_LAYER } from '@ubac/map-engine'
+import { type MapViewId, SLOPE_LAYER, type UnknownState } from '@ubac/map-engine'
 import { type ProfileColumn, SAMPLE_STEP, type Trim } from '@ubac/map-engine/profile'
 import {
   curveLines,
@@ -36,6 +36,7 @@ import { LazyPart } from '../ui/lazyPart'
 import { MoreBelow } from '../ui/MoreBelow'
 import { publishHeight } from '../ui/publishHeight'
 import { StationNotes } from '../ui/StationNotes'
+import { showsGrey, UnknownNote } from '../ui/UnknownKey'
 import { useMoreBelow } from '../ui/useMoreBelow'
 import { WinterNotes } from '../ui/WinterNotes'
 import type { VideoLine } from '../video/record'
@@ -62,6 +63,7 @@ interface Props {
   map: MapLibreMap | null
   /** The view on the map, for what is said of a glacier in it. */
   view: MapViewId
+  unknown: UnknownState
   track: OpenedTrack
   onRemove: () => void
   onFail: () => void
@@ -91,7 +93,7 @@ const TERRAIN_PARTLY = 'Some terrain data could not be loaded: the GPX has no el
 const TERRAIN_UNREAD = 'The terrain data could not be read: the GPX has no elevation.'
 
 export function TrackPanel(props: Props) {
-  const { map, view, track, onRemove, onFail, drawn, filtered, plain } = props
+  const { map, view, unknown, track, onRemove, onFail, drawn, filtered, plain } = props
   const body = useMoreBelow()
   const Notes = VIEW_NOTES[view]
   const isDrawn = drawn !== undefined
@@ -442,9 +444,10 @@ export function TrackPanel(props: Props) {
       </div>
       {body.more && <MoreBelow />}
       {/* Out of what scrolls, as the note below. In sight where the legend that says it is covered. */}
-      {Notes && (
+      {(Notes || showsGrey(unknown)) && (
         <div className="track-panel__view-notes">
-          <Notes />
+          {Notes && <Notes />}
+          <UnknownNote view={view} unknown={unknown} />
         </div>
       )}
       {measured && keyed && <SteepKey stale={!marked} coarse={profile.coarse} info={info} />}

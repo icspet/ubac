@@ -24,7 +24,7 @@ vi.mock('../protocols', () => ({ reliefImage: vi.fn(), slopeClassSource: () => c
 const forest = vi.hoisted(() => ({ has: vi.fn(), read: vi.fn() }))
 vi.mock('../winter/forest-source', () => ({ createForestSource: () => forest }))
 
-const { createWinterLayer, winterCoverage } = await import('./winter-layer')
+const { createWinterLayer, winterGaps } = await import('./winter-layer')
 
 /** A map with only the order of its layers. */
 function fakeMap(layers: string[]) {
@@ -102,17 +102,26 @@ describe('the winter layer', () => {
 })
 
 describe('where the winter map is drawn', () => {
-  // [lng, lat]
-  const at = (lng: number): [number, number][] => [[lng, 42.6]]
-
   it.each([
-    ['data', true, 'covered'],
-    ['data', false, 'outside'],
-    ['no-data', true, 'outside'],
-  ] as const)('needs the slope classes (%s) and the forest (%s)', async (slope, wood, said) => {
+    ['data', true, 0],
+    ['data', false, 1],
+    ['no-data', true, 1],
+  ] as const)('needs the slope classes (%s) and the forest (%s)', async (slope, wood, gaps) => {
     classes.hasClassTile.mockResolvedValue(slope)
     forest.has.mockResolvedValue(wood)
-    // Another place each time: what is found of a tile is kept.
-    expect(await winterCoverage(at(wood ? (slope === 'data' ? 0.1 : 1.1) : 2.1))).toBe(said)
+    // Another tile each time: what is found of a tile is kept.
+    const x = wood ? (slope === 'data' ? 4110 : 4120) : 4130
+    const tile = { z: 13, x, y: 3021 }
+    const found = await winterGaps([tile], new AbortController().signal)
+    expect(found.missing).toHaveLength(gaps)
+  })
+
+  it('asks for no forest where its archives hold no zoom that coarse', async () => {
+    classes.hasClassTile.mockResolvedValue('data')
+    forest.has.mockClear().mockResolvedValue(true)
+    await winterGaps([{ z: 12, x: 100, y: 100 }], new AbortController().signal)
+    classes.hasClassTile.mockResolvedValue('no-data')
+    await winterGaps([{ z: 8, x: 1, y: 1 }], new AbortController().signal)
+    expect(forest.has.mock.calls.every(([tile]) => tile.z >= 9)).toBe(true)
   })
 })

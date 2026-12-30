@@ -327,3 +327,49 @@
     opacity: 0;
   }
 }
+
+/* In the panel of a line: small as its other sentences. */
+.unknown-note {
+  margin-bottom: 0;
+  color: var(--ubac-grafit-300);
+  font: var(--ubac-type-note);
+}
+
+/* A sentence or a word among words, not a figure. */
+:is(.unknown-note, .sun-key) .legend__figure {
+  font: inherit;
+}
+
+/* Where there is no row to spare, what is said of the ground with no data carries its grey, in place
+   of the row: with the panel of a line, and held sideways on the narrowest phones. */
+.legend__status .legend__swatch {
+  display: none;
+  margin-right: 6px;
+}
+
+@media (--phone-low) {
+  .legend__status .legend__swatch {
+    display: inline-block;
+  }
+
+  .legend:has(.legend__status .legend__swatch) .unknown-key {
+    display: none;
+  }
+}
+
+@media (--phone-upright) {
+  .app:has(.track-panel) .legend__status .legend__swatch {
+    display: inline-block;
+  }
+
+  .app:has(.track-panel) .legend:has(.legend__status .legend__swatch) .unknown-key {
+    display: none;
+  }
+}
+
+/* There the panel of a line names the grey itself (TrackPanel.css). */
+@media (--line-over-legend) {
+  .app:has(.track-panel) .legend--slope .unknown-key {
+    display: none;
+  }
+}

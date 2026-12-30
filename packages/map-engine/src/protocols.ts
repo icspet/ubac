@@ -22,7 +22,6 @@ import {
   SLOPE_BASE_ZOOM,
 } from './slope/class-source'
 import type { TileId } from './slope/core'
-import { type CoverageChecker, createCoverageChecker, type ViewCoverage } from './slope/coverage'
 import {
   createDemSource,
   type DemArchive,
@@ -43,11 +42,12 @@ import { type Risc, recolourClassTile } from './slope/palette'
 import { createPointReader, READOUT_ZOOM } from './slope/point'
 import { forTheMap, slopeLoader } from './slope/slope-loader'
 import { MAPTERHORN_BASE } from './sources'
+import { createGapFinder, type GapFinder, holesOf } from './unknown/ground'
 
 let registered = false
 let classSource: ClassSource | undefined
 let slopeTiles: ReturnType<typeof forTheMap> | undefined
-let checkCoverage: CoverageChecker | undefined
+let findSlopeGaps: GapFinder | undefined
 let pmtiles: Protocol | undefined
 
 /**
@@ -170,7 +170,9 @@ export function registerProtocols(options: ProtocolOptions = {}): void {
     return { data: await enlarge(data, baseWindow(tile), 512) }
   })
   classSource = source
-  checkCoverage = createCoverageChecker(source)
+  findSlopeGaps = createGapFinder(
+    async (tile, signal) => (await source.hasClassTile(tile, signal)) === 'data',
+  )
   registered = true
 }
 
@@ -268,16 +270,12 @@ export function slopeClassSource(): ClassSource | undefined {
 export const slopeShowsClasses = (tile: TileId): boolean => slopeTiles?.showsClasses(tile) ?? false
 
 /**
- * Whether the slope archives cover every `[lng, lat]` point given (the sampled view points): `outside` when one has no tile, `unknown` when its index could not be read. Rejects when `signal` aborts, and
- * before `registerProtocols`.
+ * The ground under these tiles that the slope archives do not have (spec 021). Rejects when
+ * `signal` aborts, and before `registerProtocols`.
  */
-export function slopeViewCoverage(
-  points: readonly (readonly [number, number])[],
-  signal?: AbortSignal,
-): Promise<ViewCoverage> {
-  if (!checkCoverage) return Promise.reject(new Error('registerProtocols has not run'))
-  return checkCoverage(points, signal)
-}
+export const slopeGaps: GapFinder = (tiles, signal, onPart) =>
+  findSlopeGaps?.(tiles, signal, onPart) ??
+  Promise.reject(new Error('registerProtocols has not run'))
 
 let viewSourceReader: ReturnType<typeof createMapterhornViewSource> | undefined
 
@@ -390,6 +388,7 @@ export function filterData() {
       if (!classSource) throw new Error('registerProtocols has not run')
       return classSource.getClassTile(tile, signal)
     },
+    holes: (tile: TileId, signal: AbortSignal) => holesOf(slopeGaps, tile, signal),
   }
 }
 

@@ -150,7 +150,7 @@ describe('filterStatus', () => {
 
   it('does not call a view with missing data empty without saying so', () => {
     expect(filterStatus({ tiles: tiles({ noData: 1, unmatched: 3 }) }, false)).toEqual([
-      'No slope data for part of the view',
+      'No slope data in places',
       'Nothing in view matches this filter',
     ])
   })
