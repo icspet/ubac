@@ -25,7 +25,7 @@ import {
   views,
   watchFailedTiles,
 } from '@ubac/map-engine'
-import { Map as MapLibreMap } from 'maplibre-gl'
+import { GPUInitializationError, Map as MapLibreMap } from 'maplibre-gl'
 import { useEffect, useRef, useState } from 'react'
 import { PHONE } from '../media'
 import { isHashHeld } from '../track/holdHash'
@@ -49,6 +49,8 @@ interface Props {
   /** The marked point, as it is when the map is made: a link that says no place opens on it. */
   point: LinkedPoint | null
   onMap?: (map: MapLibreMap | null) => void
+  /** The browser gives no WebGL 2, so there is no map. */
+  onCannotDraw: () => void
 }
 
 declare global {
@@ -72,7 +74,7 @@ declare global {
 /** A quarter of the pixels each way: enough for tests that do not look at the picture. */
 const TEST_MAP_PIXEL_RATIO = 0.25
 
-export function MapView({ view, pisteGrades, point, onMap }: Props) {
+export function MapView({ view, pisteGrades, point, onMap, onCannotDraw }: Props) {
   const container = useRef<HTMLElement>(null)
   const map = useRef<MapLibreMap | null>(null)
   const viewRef = useRef(view)
@@ -81,6 +83,8 @@ export function MapView({ view, pisteGrades, point, onMap }: Props) {
   gradesRef.current = pisteGrades
   const onMapRef = useRef(onMap)
   onMapRef.current = onMap
+  const cannotDraw = useRef(onCannotDraw)
+  cannotDraw.current = onCannotDraw
   const styleReady = useRef(false)
   // Read on the first render, before anything has written the address.
   const [opensOn] = useState(() => (window.location.hash ? null : point))
@@ -113,17 +117,27 @@ export function MapView({ view, pisteGrades, point, onMap }: Props) {
     // without a GPU takes to draw. Positions stay the same.
     const testMap = import.meta.env.VITE_TEST_HOOKS ? window.__ubacTestMap : undefined
     if (testMap === 'light') delete style.terrain
-    const instance = new MapLibreMap({
-      container: container.current,
-      style,
-      ...views.europe,
-      minZoom: MAP_MIN_ZOOM,
-      maxPitch: MAP_MAX_PITCH,
-      // Added through `setViewCredit`, so the legend can add the credit of the source in view.
-      attributionControl: false,
-      hash: true,
-      ...(testMap ? { pixelRatio: TEST_MAP_PIXEL_RATIO } : {}),
-    })
+    let instance: MapLibreMap
+    try {
+      instance = new MapLibreMap({
+        container: container.current,
+        style,
+        ...views.europe,
+        minZoom: MAP_MIN_ZOOM,
+        maxPitch: MAP_MAX_PITCH,
+        // Added through `setViewCredit`, so the legend can add the credit of the source in view.
+        attributionControl: false,
+        hash: true,
+        ...(testMap ? { pixelRatio: TEST_MAP_PIXEL_RATIO } : {}),
+      })
+    } catch (error) {
+      window.removeEventListener('hashchange', onHashChange)
+      // Any other error is a fault of ours.
+      if (!(error instanceof GPUInitializationError)) throw error
+      console.error(error)
+      cannotDraw.current()
+      return
+    }
     setViewCredit(instance)
     // A legend may lie over the middle of a small screen, where the linked point would be.
     if (opensOn) {

@@ -53,6 +53,16 @@ describe('shareTiles', () => {
     expect(load).toHaveBeenCalledTimes(4)
   })
 
+  it('counts what was kept, what joined a read and what was read', async () => {
+    const { calls, load } = manual()
+    const get = shareTiles(load, 1000)
+    const both = Promise.all([get('a', signal()), get('a', signal())])
+    calls[0]?.resolve(tile(10))
+    await both
+    await get('a', signal())
+    expect(get.counts).toEqual({ kept: 1, joined: 1, read: 1 })
+  })
+
   it('does not keep a failed read, and passes its error on', async () => {
     const load = vi.fn(async () => tile(10)).mockRejectedValueOnce(new Error('Bad response: 503'))
     const get = shareTiles(load, 1000)

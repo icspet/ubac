@@ -24,15 +24,20 @@ import {
 import { sampleLines } from '@ubac/map-engine/profile'
 import { cameraForTrack, showTrack, steepMarks, type TrackLines } from '@ubac/map-engine/track'
 import type { Map as MapLibreMap, SymbolLayerSpecification } from 'maplibre-gl'
+import {
+  type DrawOptions,
+  PICTURE_LIMIT_MS,
+  pictureFonts,
+  withMap,
+  writePng,
+} from '../poster/draw-picture'
 import { keepPeakNames } from '../poster/names'
 import type { Picture } from '../poster/PictureMaker'
 import { BULLETINS_NOTE, RECORDED_NOTE } from '../ui/filterNote'
 import { privateFetch } from '../ui/privateFetch'
-import { creditOf, missingNote, next, openMap, readView } from '../video/off-map'
+import { creditOf, missingNote, next, readView } from '../video/off-map'
 import type { VideoLine } from '../video/record'
 
-/** What is not there by then is said to be missing. */
-const LIMIT_MS = (import.meta.env.VITE_TEST_HOOKS && window.__ubacVideo?.limitMs) || 30_000
 /** For each read of the warning regions. */
 const REGIONS_TIMEOUT_MS = 15_000
 /** Metres between the points whose warning region is asked, and the most of them. */
@@ -62,12 +67,6 @@ const ORIGINS = {
   file: 'From a GPX file.',
   drawn: 'Drawn in Ubac.',
   shared: 'From a shared link.',
-}
-
-interface Options {
-  /** An element of the page, out of sight, for the map to live in. */
-  stage: HTMLElement
-  signal: AbortSignal
 }
 
 /** The bulletins of the places of the line. That they could not be asked is said, never hidden. */
@@ -149,7 +148,7 @@ function label(g: CanvasRenderingContext2D, words: string, top: number, font: st
 export async function makeCard(
   line: VideoLine,
   name: string,
-  { stage, signal: asked }: Options,
+  options: DrawOptions,
 ): Promise<Picture> {
   const canvas = document.createElement('canvas')
   canvas.width = CARD.width
@@ -157,15 +156,8 @@ export async function makeCard(
   try {
     const g = canvas.getContext('2d', { alpha: false })
     if (!g) throw new Error('Cannot draw a canvas of the card')
-    const root = getComputedStyle(document.documentElement)
-    const font = root.getPropertyValue('--ubac-font-sans')
-    const mono = root.getPropertyValue('--ubac-font-mono')
-    await Promise.all(
-      [`400 40px ${font}`, `700 40px ${font}`, `500 40px ${mono}`].map((face) =>
-        document.fonts.load(face),
-      ),
-    )
-    const bulletin = await bulletinsOf(line.measured, asked)
+    const { font, mono } = await pictureFonts()
+    const bulletin = await bulletinsOf(line.measured, options.signal)
     const [first = '', ...rest] = line.notes.filter((note) => note !== BULLETINS_NOTE)
     const date = new Date().toLocaleDateString('en-GB', {
       day: 'numeric',
@@ -196,16 +188,10 @@ export async function makeCard(
       { bearing: 0, pitch: 0 },
       true,
     )
-    const lost = new AbortController()
-    const signal = AbortSignal.any([asked, lost.signal])
-    stage.style.width = `${size.width}px`
-    stage.style.height = `${size.height}px`
-    const { map, close } = await openMap(stage, camera, PIXEL_RATIO, signal, 'relief')
-    try {
-      map.on('webglcontextlost', () => lost.abort(new Error('The map was lost')))
+    return await withMap(options, size, camera, PIXEL_RATIO, 'relief', async (map, signal) => {
       const badges = badgesOf(map, line)
       await drawTrack(map, line, badges, signal)
-      const view = await readView(map, signal, LIMIT_MS, HILLSHADE_SOURCE)
+      const view = await readView(map, signal, PICTURE_LIMIT_MS, HILLSHADE_SOURCE)
       const lacks = missingNote(new Set(view.missing))
       await next(map, 'render', signal)
       // In the same task as the render: after it the browser may clear the map's canvas.
@@ -227,13 +213,9 @@ export async function makeCard(
       label(g, 'North up', panel.map.top + 16, font)
       // What the map lacks is said on it (constitution I).
       if (lacks) label(g, lacks, panel.map.top + panel.map.height - 68, font)
-      const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/png'))
-      signal.throwIfAborted()
-      if (!blob) throw new Error('Cannot write the PNG of the card')
+      const blob = await writePng(canvas, signal)
       return { blob, missing: lacks, words: [...panel.words, lacks].filter(Boolean).join(' ') }
-    } finally {
-      close()
-    }
+    })
   } finally {
     canvas.width = 0
   }

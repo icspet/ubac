@@ -8,6 +8,7 @@ import { STEEP_FACES_NOTE } from './filterNote'
 import { GlacierNote } from './GlacierNote'
 import { Info } from './Info'
 import { LegendBox } from './LegendBox'
+import { LegendTrouble } from './LegendTrouble'
 import { LoadingColours } from './LoadingColours'
 import { legendHeight } from './publishHeight'
 import { UnknownKey } from './UnknownKey'
@@ -63,16 +64,7 @@ export function WinterView({ map, unknown }: { map: MapLibreMap | null; unknown:
       <LegendBox>
         {/* First in the box, which hangs from its bottom: it comes and goes without moving what is
             under it. */}
-        <div className="legend__trouble">
-          <p className="legend__status" role="status">
-            {status.said}
-          </p>
-          {status.retry && (
-            <button type="button" className="retry-button legend__retry" onClick={tryAgain}>
-              Try again
-            </button>
-          )}
-        </div>
+        <LegendTrouble said={status.said} retry={status.retry && tryAgain} />
         <div className="legend__head">
           <h2 className="legend__title">Winter</h2>
           <Info label="Winter details">

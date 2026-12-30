@@ -11,7 +11,17 @@ export interface TileResponse {
 
 export type TileLoader = (url: string, signal: AbortSignal) => Promise<TileResponse>
 
+/** Requests since the page opened. For the diagnostics panel. */
+export interface TileCounts {
+  /** Answered from what is kept. */
+  kept: number
+  /** Joined a read on its way. */
+  joined: number
+  read: number
+}
+
 export type SharedTiles = TileLoader & {
+  counts: TileCounts
   /** A copy of a tile that is kept, or undefined. Never reads. */
   peek: (url: string) => TileResponse | undefined
   /** Called each time a tile is read and kept. Returns a function that unsubscribes. */
@@ -49,6 +59,7 @@ export function shareTiles(load: TileLoader, maxBytes: number): SharedTiles {
   // A Map keeps insertion order, so the first entry is the one used longest ago.
   const kept = new Map<string, TileResponse>()
   let bytes = 0
+  const counts: TileCounts = { kept: 0, joined: 0, read: 0 }
   const listeners = new Set<() => void>()
 
   const keep = (url: string, tile: TileResponse) => {
@@ -91,11 +102,14 @@ export function shareTiles(load: TileLoader, maxBytes: number): SharedTiles {
     signal.throwIfAborted()
     const hit = kept.get(url)
     if (hit) {
+      counts.kept++
       kept.delete(url)
       kept.set(url, hit)
       return copy(hit)
     }
-    const entry = pending.get(url) ?? start(url)
+    const running = pending.get(url)
+    counts[running ? 'joined' : 'read']++
+    const entry = running ?? start(url)
     entry.waiting++
     const tile = await untilAborted(entry.promise, signal, () => {
       entry.waiting--
@@ -106,6 +120,7 @@ export function shareTiles(load: TileLoader, maxBytes: number): SharedTiles {
     return copy(tile)
   }
   return Object.assign(read, {
+    counts,
     peek: (url: string) => {
       const hit = kept.get(url)
       return hit && copy(hit)
