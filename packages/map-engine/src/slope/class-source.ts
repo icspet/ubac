@@ -93,7 +93,7 @@ export interface ClassSourceOptions {
   baseUrl?: string | undefined
   /** The archive that holds a tile, for one that is not of the slope. */
   archiveUrl?: (tile: TileId) => string
-  /** Opens an archive. Called once per URL while the archive stays usable. */
+  /** Opens an archive. Called once per URL: it must read again after a failure (`openArchive`). */
   openArchive?: (url: string) => ClassArchive
 }
 

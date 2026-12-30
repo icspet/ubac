@@ -49,7 +49,7 @@ export interface DemSourceDeps {
   planetUrl?: string
   /** Regional archive URL for a region tile. Defaults to Mapterhorn `6-X-Y.pmtiles`. */
   regionalUrl?: (x: number, y: number) => string
-  /** Opens an archive. Called once per URL while the archive stays usable. */
+  /** Opens an archive. Called once per URL: it must read again after a failure (`openArchive`). */
   openArchive?: (url: string) => DemArchive
 }
 
