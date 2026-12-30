@@ -76,7 +76,7 @@ export function clearOfPanels(
 
 /** Room around a mark that is brought into sight, and how long the map takes to do it. */
 const MARK_ROOM = 24
-const SHOW_MS = 300
+export const SHOW_MS = 300
 
 /**
  * Moves the map just enough for a point to be seen over a card of `sheet` pixels docked at the
