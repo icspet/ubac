@@ -1,5 +1,4 @@
 import {
-  FLIGHT,
   FLIGHT_MS,
   locationCamera,
   locationReach,
@@ -53,6 +52,8 @@ export function useLocation(map: MapLibreMap | null) {
   /** The reading under way, if one is. */
   const reading = useRef<object | null>(null)
   const giveUp = useRef<number | undefined>(undefined)
+  /** The map is moving to keep the dot clear of a panel that has grown: it stays there. */
+  const clearing = useRef(false)
 
   const hide = useCallback(() => {
     dot.current?.remove()
@@ -87,10 +88,10 @@ export function useLocation(map: MapLibreMap | null) {
     // Still flying there, the first rest is the arrival.
     let last = map.isMoving() ? undefined : read()
     const leave = () => setHere(false)
-    const rest = (event: object) => {
+    const rest = () => {
       const next = read()
-      // The app's own move, to keep the dot clear of a panel that has grown.
-      if (FLIGHT in event) last = next
+      if (clearing.current) last = next
+      clearing.current = false
       const from = map.project(last?.centre ?? next.centre)
       const to = map.project(next.centre)
       const moved = last?.turn === next.turn && Math.hypot(to.x - from.x, to.y - from.y) > STILL
@@ -156,6 +157,7 @@ export function useLocation(map: MapLibreMap | null) {
           if (!dot.current) return
           const clear = clearOfPanels(map, reach)
           if (Math.hypot(clear[0] - offset[0], clear[1] - offset[1]) < 1) return
+          clearing.current = true
           moveCamera(map, { ...aim, duration: duration && SHOW_MS }, clear)
         })
       },

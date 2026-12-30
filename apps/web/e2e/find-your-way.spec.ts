@@ -453,6 +453,17 @@ test.describe('where I am', () => {
     await locate(page).click()
     await expect.poll(async () => (await camera(page)).zoom).toBeGreaterThan(11)
     await dotInView(page)
+    // The glacier note makes the sheet taller, and the map moves for it: it is still there.
+    await expect(page.getByText('Glacier in or near this view')).toBeVisible()
+    await dotInView(page)
+    await expect(locate(page)).toHaveAttribute('aria-pressed', 'true')
+    // Not after a flight of the app's to a place near by, at the same zoom.
+    await page.evaluate(() => {
+      const map = window.__ubacMap
+      const { lng, lat } = map?.getCenter() ?? { lng: 0, lat: 0 }
+      map?.easeTo({ center: [lng + 0.01, lat], duration: 100 }, { ubacFlight: {} })
+    })
+    await expect(locate(page)).toHaveAttribute('aria-pressed', 'false')
   })
 
   test('@real-map the dot lies on the relief and stays in view', async ({ page }) => {
