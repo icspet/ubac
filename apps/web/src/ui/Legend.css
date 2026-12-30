@@ -340,26 +340,36 @@
   font: inherit;
 }
 
-/* An upright phone with the panel of a line: no row to spare, and the panel names the grey. */
-@media (--phone-upright) {
-  .app:has(.track-panel) .legend--slope .unknown-key {
-    display: none;
-  }
-}
-
-/* Held sideways on the narrowest phone there is no row to spare either: what is said of the ground
-   with no data carries its grey, in place of the row. */
+/* Where there is no row to spare, what is said of the ground with no data carries its grey, in place
+   of the row: with the panel of a line, and held sideways on the narrowest phones. */
 .legend__status .legend__swatch {
   display: none;
+  margin-right: 6px;
 }
 
 @media (--phone-low) {
   .legend__status .legend__swatch {
     display: inline-block;
-    margin-right: 6px;
   }
 
   .legend:has(.legend__status .legend__swatch) .unknown-key {
+    display: none;
+  }
+}
+
+@media (--phone-upright) {
+  .app:has(.track-panel) .legend__status .legend__swatch {
+    display: inline-block;
+  }
+
+  .app:has(.track-panel) .legend:has(.legend__status .legend__swatch) .unknown-key {
+    display: none;
+  }
+}
+
+/* There the panel of a line names the grey itself (TrackPanel.css). */
+@media (--line-over-legend) {
+  .app:has(.track-panel) .legend--slope .unknown-key {
     display: none;
   }
 }

@@ -255,4 +255,45 @@ test.describe('legends @light-map', () => {
     await expect(note).toBeInViewport({ ratio: 1 })
     await page.screenshot({ path: test.info().outputPath('line-390x664.png') })
   })
+
+  // In the legend or in the panel of the line, beside words that say it, and with nothing over it.
+  for (const [width, height] of [
+    [390, 844],
+    [390, 664],
+    [360, 740],
+    [320, 568],
+    [844, 390],
+    [568, 320],
+  ] as const) {
+    for (const line of [false, true]) {
+      test(`the grey of Slope is named at ${width}x${height}${line ? ' with a line' : ''} @phone-size`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width, height })
+        if (line) {
+          await page.goto(drawnLink())
+          await page.locator('[data-map-ready]').waitFor()
+          await pickView(page, 'Slope')
+          await page.evaluate((c) => window.__ubacMap?.jumpTo({ center: c, zoom: 12 }), NOWHERE)
+        } else await open(page, 'slope', 12, NOWHERE)
+        const named = () =>
+          page
+            .locator('.unknown-key .legend__swatch, .legend__status .legend__swatch')
+            .evaluateAll((swatches) =>
+              swatches
+                .filter((swatch) => {
+                  const box = swatch.getBoundingClientRect()
+                  const top = document.elementFromPoint(
+                    box.x + box.width / 2,
+                    box.y + box.height / 2,
+                  )
+                  return box.width > 0 && top === swatch
+                })
+                .map((swatch) => swatch.parentElement?.textContent),
+            )
+        await expect.poll(async () => (await named()).length).toBeGreaterThan(0)
+        for (const words of await named()) expect(words).toMatch(/no data|no slope data/i)
+      })
+    }
+  }
 })
