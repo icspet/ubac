@@ -13,6 +13,7 @@ import { BULLETINS_URL } from './avalancheCopy'
 import { GlacierNote } from './GlacierNote'
 import { Info } from './Info'
 import { LegendBox } from './LegendBox'
+import { LegendTrouble } from './LegendTrouble'
 import { LoadingColours } from './LoadingColours'
 import { legendHeight } from './publishHeight'
 import { StationCard } from './StationCard'
@@ -136,16 +137,7 @@ export default function StationsView({ map, drawing = false }: Props) {
         data-card={station !== undefined}
       >
         <LegendBox>
-          <div className="legend__trouble">
-            <p className="legend__status" role="status">
-              {said}
-            </p>
-            {failed.length > 0 && (
-              <button type="button" className="retry-button legend__retry" onClick={retry}>
-                Try again
-              </button>
-            )}
-          </div>
+          <LegendTrouble said={said} retry={failed.length > 0 && retry} />
           <div className="legend__head">
             <h2 className="legend__title">Stations</h2>
             <Info label="Stations details">
