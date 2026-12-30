@@ -303,8 +303,11 @@ test.describe('map credit', () => {
         if (!fade) return null
         fade.pause()
         fade.currentTime = halfTime
-        // Two frames for the browser to start drawing what the closed <details> held.
-        for (let i = 0; i < 2; i++) await new Promise((drawn) => requestAnimationFrame(drawn))
+        // Until the <details> has opened, by the clock of the animations: turned back when it has
+        // barely begun, it closes at once, and `getAnimations` does not list it to hold it too.
+        const clock = () => Number(document.timeline.currentTime)
+        const opened = clock() + 3 * halfTime
+        while (clock() < opened) await new Promise((drawn) => requestAnimationFrame(drawn))
         const half = opacity()
         el.click()
         const back = opacity()
