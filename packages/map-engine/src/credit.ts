@@ -1,5 +1,5 @@
 import { AttributionControl, type Map as MapLibreMap } from 'maplibre-gl'
-import { canHover } from './hover'
+import { canHover, isHovered } from './hover'
 
 const controls = new WeakMap<MapLibreMap, AttributionControl>()
 
@@ -84,7 +84,7 @@ function openOnHover(map: MapLibreMap, element: HTMLElement) {
   element.addEventListener('focusout', (event) => {
     const inside = event.relatedTarget instanceof Node && element.contains(event.relatedTarget)
     // Not while hovered: a click on the text takes the focus away from the "i".
-    if (!inside && seen.has(map) && !element.matches(':hover')) setOpen(element, false)
+    if (!inside && seen.has(map) && !isHovered(element)) setOpen(element, false)
   })
   // The hover has already opened it: a click on the "i" out of habit must not close it.
   element.addEventListener(
@@ -110,7 +110,8 @@ function foldWhenSeen(map: MapLibreMap) {
   map.once('load', () => {
     timer = setTimeout(() => {
       // Someone is reading it or on one of its links: leaving it or using the map folds it.
-      if (creditElement(map)?.matches(':hover, :focus-within')) seen.add(map)
+      const element = creditElement(map)
+      if (element && (isHovered(element) || element.matches(':focus-within'))) seen.add(map)
       else fold()
     }, CREDIT_SHOWN_MS)
   })

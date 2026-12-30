@@ -108,6 +108,18 @@ test.describe('map credit', () => {
     await expect(text(page)).toBeHidden()
   })
 
+  test('folds by itself on a phone whose last tap was where it opens', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'touch')
+    await open(page)
+    await expect(text(page)).toBeVisible()
+    // What Safari leaves after a tap: `:hover`, with no pointer there.
+    await text(page).hover()
+    await expect(text(page)).toBeHidden({ timeout: 60_000 })
+  })
+
   test('a new source in view does not unfold it', async ({ page }) => {
     await open(page)
     await expect(text(page)).toBeHidden({ timeout: 60_000 })
