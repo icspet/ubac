@@ -78,6 +78,7 @@ const legends: Record<MapViewId, Legend | null> = {
 export function App() {
   const [mapView, setMapView] = useState(() => loadMapView())
   const [map, setMap] = useState<MapLibreMap | null>(null)
+  const [cannotDraw, setCannotDraw] = useState(false)
   const [view, pickView] = useViewAt(map)
 
   // The line lives here and nowhere else: not in storage, not in the address. A link carries one
@@ -193,7 +194,13 @@ export function App() {
 
   return (
     <main className="app" data-theme="dark">
-      <MapView view={shownView} pisteGrades={pisteGrades} point={point} onMap={setMap} />
+      <MapView
+        view={shownView}
+        pisteGrades={pisteGrades}
+        point={point}
+        onMap={setMap}
+        onCannotDraw={() => setCannotDraw(true)}
+      />
       <header className="chrome chrome--top">
         <Brand />
         <MapViewPicker
@@ -287,7 +294,7 @@ export function App() {
       <footer className="chrome chrome--bottom">
         <ViewSwitcher value={view} onChange={pickView} />
       </footer>
-      <MapLost map={map} />
+      <MapLost map={map} cannotDraw={cannotDraw} />
     </main>
   )
 }

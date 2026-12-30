@@ -3,7 +3,8 @@
  * neither the avalanche view nor the whole archive is needed (spec 014). Only the little of the
  * vector tile format that this takes: https://github.com/mapbox/vector-tile-spec/tree/master/2.1
  */
-import { EtagMismatch, PMTiles } from 'pmtiles'
+import { EtagMismatch, type PMTiles } from 'pmtiles'
+import { openArchive } from '../archive'
 
 const LAYER = 'micro-regions'
 /**
@@ -156,13 +157,12 @@ export type RegionArchive = Pick<PMTiles, 'getHeader' | 'getZxy'>
 
 /**
  * The shapes read by ranges with `request`, which decides what the request says about the user.
- * PMTiles keeps a failed header for good: after a failure a new one is opened.
  */
 export function openRegions(
   url: string,
   request: (url: string, signal: AbortSignal, init: RequestInit) => Promise<Response>,
 ): RegionArchive {
-  return new PMTiles({
+  return openArchive({
     getKey: () => url,
     getBytes: async (offset, length, signal, expected) => {
       const response = await request(url, signal ?? new AbortController().signal, {

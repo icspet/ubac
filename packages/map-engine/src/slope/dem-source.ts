@@ -1,4 +1,4 @@
-import { PMTiles } from 'pmtiles'
+import { openArchive } from '../archive'
 import { MAPTERHORN_BASE, MAPTERHORN_PLANET } from '../sources'
 import type { DecodedImage, TileId } from './core'
 import { isNotFound } from './not-found'
@@ -94,13 +94,13 @@ export interface ReliefData {
  * its header) or has no such tile, the z12 planet tile stands in, overscaled, with no error.
  * Any other failure (network, 5xx, a 404 on tile data) rejects. MapLibre 6.22 then marks the
  * tile errored and loads it again only on a later request for it or a source `reload()`; the
- * archive is opened afresh for that request, because PMTiles keeps a failed header read for good.
+ * archive is opened afresh for that request.
  * One PMTiles instance per archive.
  */
 export function createDemSource(deps: DemSourceDeps) {
   const planetUrl = deps.planetUrl ?? MAPTERHORN_PLANET
   const regionalUrl = deps.regionalUrl ?? regionalArchiveUrl
-  const open = deps.openArchive ?? ((url: string) => new PMTiles(url))
+  const open = deps.openArchive ?? openArchive
   const archives = new Map<string, DemArchive>()
   /** Regional archives whose header answered 404: not asked again. */
   const absent = new Set<string>()

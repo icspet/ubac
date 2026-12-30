@@ -1,5 +1,6 @@
 import { type AddProtocolAction, addProtocol } from 'maplibre-gl'
-import { FetchSource, PMTiles, Protocol } from 'pmtiles'
+import { FetchSource, type PMTiles, Protocol } from 'pmtiles'
+import { openArchive } from './archive'
 import { readHeadOnce } from './archive-head'
 import { createMapterhornViewSource, type ViewSource } from './coverage'
 import { mapWorker } from './map-worker'
@@ -13,7 +14,7 @@ import {
 } from './relief/resample-worker'
 import { prefetchUrls, type Size } from './reveal/destination'
 import type { Destination } from './reveal/reveal'
-import { shareTiles, type TileLoader } from './shared-tiles'
+import { type SharedTiles, shareTiles, type TileCounts, type TileLoader } from './shared-tiles'
 import { decodeImage, encodePng, enlarge } from './slope/browser-image'
 import {
   type ClassSource,
@@ -63,7 +64,7 @@ const RESAMPLED_KEPT_BYTES = 24 * 1024 * 1024
  */
 const SLOPE_KEPT_BYTES = 16 * 1024 * 1024
 /** The loaders behind `ubac-slope://` and `ubac-relief://`, set by `registerProtocols`. */
-let loaders: Record<'slope' | 'elevation', TileLoader> | undefined
+let loaders: { slope: SharedTiles; elevation: TileLoader } | undefined
 
 /** The planet keeps its header, its metadata and the directory of z0 to z6 in its first 19 KB. */
 const DEM_HEAD_BYTES = 32 * 1024
@@ -80,7 +81,7 @@ const planet = () => {
 const pmtilesProtocol = () => {
   if (!pmtiles) {
     pmtiles = new Protocol({ metadata: true })
-    pmtiles.add(new PMTiles(planet()))
+    pmtiles.add(openArchive(planet()))
   }
   return pmtiles
 }
@@ -94,8 +95,7 @@ const pmtilesProtocol = () => {
  */
 export function openRelief(baseUrl?: string | undefined): void {
   demBase = baseUrl || MAPTERHORN_BASE
-  // The map reports the error. It reads the head again if this fails before it asks; if it was
-  // already waiting, PMTiles keeps the failure until the page reloads, as with its own read.
+  // The map reports the error, and reads the head again (`openArchive`).
   planet()
     .getBytes(0, DEM_HEAD_BYTES)
     .catch(() => {})
@@ -125,7 +125,13 @@ export function timed<T>(
 /** Registers the `pmtiles://`, `ubac-relief://` and `ubac-slope://` protocols once per page. */
 export function registerProtocols(options: ProtocolOptions = {}): void {
   if (registered) return
-  addProtocol('pmtiles', pmtilesProtocol().tile)
+  const protocol = pmtilesProtocol()
+  addProtocol('pmtiles', (params, abort) => {
+    // Opened here, because the protocol would open it with PMTiles' own memory.
+    const url = params.url.replace(/^pmtiles:\/\//, '').replace(/\/\d+\/\d+\/\d+$/, '')
+    if (!protocol.get(url)) protocol.add(openArchive(url))
+    return protocol.tile(params, abort)
+  })
   const relief = shareTiles(
     reliefLoader({
       dem: demSource(),
@@ -218,7 +224,7 @@ const archiveUrlOf = (tile: TileId) =>
 
 /** A new instance of an elevation archive, in the place of any the protocol had for it. */
 function newArchive(protocol: Protocol, url: string): PMTiles {
-  const archive = new PMTiles(url === planetUrl() ? planet() : url)
+  const archive = openArchive(url === planetUrl() ? planet() : url)
   protocol.add(archive)
   return archive
 }
@@ -246,7 +252,7 @@ export function readAheadRelief(view: { lng: number; lat: number; zoom: number }
     },
     failed: (tile, archive, error) => {
       const url = archiveUrlOf(tile)
-      // PMTiles keeps a failed header for good: a new instance, so that the map reads it again.
+      // A new instance, so that the map reads it again.
       if (protocol.get(url) === archive) newArchive(protocol, url)
       console.warn(`Cannot read ahead the index of ${url}:`, error)
     },
@@ -285,14 +291,14 @@ let viewSourceReader: ReturnType<typeof createMapterhornViewSource> | undefined
  * when `signal` aborts. Never part of tile loading, so it cannot block the layer.
  */
 export function viewSource(lng: number, lat: number, signal?: AbortSignal): Promise<ViewSource> {
-  viewSourceReader ??= createMapterhornViewSource((url) => new PMTiles(url))
+  viewSourceReader ??= createMapterhornViewSource(openArchive)
   return viewSourceReader(lng, lat, signal)
 }
 
 /**
  * One PMTiles instance per archive URL for the page, so the header and directories are fetched
- * once. `dem-source` opens an archive again only after a failed read, and PMTiles keeps a failed
- * header for good, so that second call gets a fresh instance.
+ * once. `dem-source` opens an archive again only after a failed read, and that second call gets a
+ * fresh instance.
  */
 const handedOut = new WeakSet<PMTiles>()
 function sharedArchive(url: string): PMTiles {
@@ -311,6 +317,15 @@ const demReads = shareTiles(async (key, signal) => {
   const tile = await pmtilesProtocol().get(url)?.getZxy(Number(z), Number(x), Number(y), signal)
   return { data: tile ? new Uint8Array(tile.data) : null }
 }, DEM_KEPT_BYTES)
+
+/**
+ * How often a tile was in memory when it was asked for. For the diagnostics panel. The relief is
+ * not here: what it passes on without resampling is kept as `elevation`, and would count as a miss.
+ */
+export const tileCounts = (): Record<string, TileCounts> => ({
+  elevation: demReads.counts,
+  ...(loaders && { slope: loaders.slope.counts }),
+})
 
 /** `sharedArchive`, with its tile reads shared too. */
 function demArchive(url: string): DemArchive {

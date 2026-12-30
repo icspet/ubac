@@ -2,7 +2,7 @@
  * Whether a point is on a glacier, read from the mountain archives themselves, so that the answer
  * does not depend on the zoom or the view of the map.
  */
-import { PMTiles } from 'pmtiles'
+import { openArchive as openPMTiles } from '../archive'
 import { MUNTANYA_REGIONS, type MuntanyaRegion, muntanyaSource } from '../labels/sources'
 import { readLayers } from '../mvt-read'
 import type { Archive } from '../paths/finder'
@@ -27,7 +27,7 @@ function inRings(rings: [number, number][][], x: number, y: number): boolean {
 
 export function glacierReader({
   baseUrl,
-  openArchive = (url: string) => new PMTiles(url),
+  openArchive = openPMTiles,
 }: {
   /** The folder of the archives, as the map's style has it. */
   baseUrl?: string | undefined
@@ -59,7 +59,7 @@ export function glacierReader({
           inRings(feature.geometry(), at.px * scale, at.py * scale),
         )
       } catch (error) {
-        // PMTiles keeps a failed header for good: the next read opens the archive again.
+        // The next read opens the archive again.
         if (!signal?.aborted && archives.get(region) === archive) archives.delete(region)
         // A region whose archive is not there has no data, like the names on the map (FR-011).
         if (isNotFound(error)) return false

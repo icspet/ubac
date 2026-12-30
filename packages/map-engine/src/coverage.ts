@@ -238,8 +238,8 @@ export function createMapterhornViewSource(
     ) => Promise<{ data: ArrayBuffer } | undefined>
   },
 ) {
-  // PMTiles keeps a failed header for good, so a failed read drops the instance and the next
-  // read opens a fresh one, unless a newer one has already replaced it.
+  // A failed read drops the instance and the next read opens a fresh one, unless a newer one has
+  // already replaced it.
   let archive: ReturnType<typeof open> | undefined
   return createViewSourceReader({
     getTile: async (z, x, y, signal) => {

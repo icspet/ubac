@@ -11,14 +11,21 @@ const BUDGET_KB = { js: 500, css: 30 }
 const dist = process.argv[2] ?? 'apps/web/dist'
 const assets = join(dist, 'assets')
 const totals = { js: 0, css: 0 }
+/** In the diagnostics panel (`src/dev/`), which must not be in the public build. */
+const PRIVATE = 'ubac-diagnostics'
+let failed = false
 
 for (const file of readdirSync(assets)) {
   const ext = file.split('.').pop()
   if (ext !== 'js' && ext !== 'css') continue
-  totals[ext] += gzipSync(readFileSync(join(assets, file)), { level: 9 }).length
+  const content = readFileSync(join(assets, file))
+  totals[ext] += gzipSync(content, { level: 9 }).length
+  if (content.includes(PRIVATE)) {
+    failed = true
+    console.log(`FAIL ${file} has the diagnostics panel, which is for development only`)
+  }
 }
 
-let failed = false
 for (const [kind, bytes] of Object.entries(totals)) {
   const kb = bytes / 1024
   const budget = BUDGET_KB[kind]
