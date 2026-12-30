@@ -134,7 +134,7 @@ export function classArchiveUrl(baseUrl: string, { z, x, y }: TileId): string {
  * Class tiles from the precomputed `slope-6-X-Y.pmtiles` archives, one PMTiles instance per
  * archive. A tile that exists comes back as its bytes, untouched (no decode on the main
  * thread). A region with no archive (404 on its header, not asked again) or a missing tile is
- * `no-data`. Any other failure rejects, and the archive is opened afresh on the next request.
+ * `no-data`. Any other failure rejects, and the next request reads again (`openArchive`).
  */
 export function createClassSource(options: ClassSourceOptions = {}) {
   const baseUrl = options.baseUrl || DEFAULT_SLOPE_BASE_URL
@@ -151,11 +151,6 @@ export function createClassSource(options: ClassSourceOptions = {}) {
       archives.set(url, a)
     }
     return a
-  }
-
-  /** Forgets a failed instance, unless a newer one has already replaced it. */
-  const drop = (url: string, instance: ClassArchive) => {
-    if (archives.get(url) === instance) archives.delete(url)
   }
 
   /**
@@ -178,13 +173,11 @@ export function createClassSource(options: ClassSourceOptions = {}) {
       } catch (error) {
         if (!isNotFound(error)) throw error
         absent.add(url)
-        drop(url, instance)
         return missing
       }
       return await operation(instance)
     } catch (error) {
       signal?.throwIfAborted()
-      drop(url, instance)
       throw error
     }
   }

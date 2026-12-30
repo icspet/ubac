@@ -1,4 +1,4 @@
-import type { Source } from 'pmtiles'
+import type { Header, Source } from 'pmtiles'
 import { describe, expect, it } from 'vitest'
 import { openArchive } from './archive'
 
@@ -38,4 +38,16 @@ describe('openArchive', () => {
     await expect(archive.getHeader()).rejects.toThrow('404')
     expect(asked).toHaveLength(1)
   })
+
+  it.each(['Failed to fetch', 'Bad response code: 404'])(
+    'asks again for a page of the index that failed with "%s"',
+    async (message) => {
+      const { asked, source } = failing(message, message)
+      const { cache } = openArchive(source)
+      const page = () => cache.getDirectory(source, 200, 50, {} as Header)
+      await expect(page()).rejects.toThrow(message)
+      await expect(page()).rejects.toThrow(message)
+      expect(asked).toEqual([200, 200])
+    },
+  )
 })

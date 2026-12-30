@@ -59,8 +59,6 @@ export function glacierReader({
           inRings(feature.geometry(), at.px * scale, at.py * scale),
         )
       } catch (error) {
-        // The next read opens the archive again.
-        if (!signal?.aborted && archives.get(region) === archive) archives.delete(region)
         // A region whose archive is not there has no data, like the names on the map (FR-011).
         if (isNotFound(error)) return false
         const cause = error instanceof Error ? error.message : String(error)

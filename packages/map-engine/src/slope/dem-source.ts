@@ -93,8 +93,8 @@ export interface ReliefData {
  * from the regional Mapterhorn archive of the tile. When that archive does not exist (404 on
  * its header) or has no such tile, the z12 planet tile stands in, overscaled, with no error.
  * Any other failure (network, 5xx, a 404 on tile data) rejects. MapLibre 6.22 then marks the
- * tile errored and loads it again only on a later request for it or a source `reload()`; the
- * archive is opened afresh for that request.
+ * tile errored and loads it again only on a later request for it or a source `reload()`
+ * (`retryFailures`), which reads the archive's index again if that is what failed (`openArchive`).
  * One PMTiles instance per archive.
  */
 export function createDemSource(deps: DemSourceDeps) {
@@ -114,18 +114,12 @@ export function createDemSource(deps: DemSourceDeps) {
     return a
   }
 
-  /** Forgets a failed instance, unless a newer one has already replaced it. */
-  const drop = (url: string, instance: DemArchive) => {
-    if (archives.get(url) === instance) archives.delete(url)
-  }
-
   async function planetTile(tile: TileId, signal?: AbortSignal): Promise<ArrayBuffer | undefined> {
     const instance = archive(planetUrl)
     try {
       return (await instance.getZxy(tile.z, tile.x, tile.y, signal))?.data
     } catch (error) {
       signal?.throwIfAborted()
-      drop(planetUrl, instance)
       throw error
     }
   }
@@ -138,7 +132,6 @@ export function createDemSource(deps: DemSourceDeps) {
       return Math.min(header.maxZoom ?? PLANET_MAX_ZOOM, PLANET_MAX_ZOOM)
     } catch (error) {
       signal?.throwIfAborted()
-      drop(planetUrl, instance)
       throw error
     }
   }
@@ -160,11 +153,9 @@ export function createDemSource(deps: DemSourceDeps) {
     } catch (error) {
       if (isNotFound(error)) {
         markRegionalAbsent(tile)
-        drop(url, instance)
         return undefined
       }
       signal?.throwIfAborted()
-      drop(url, instance)
       throw error
     }
   }
@@ -179,7 +170,6 @@ export function createDemSource(deps: DemSourceDeps) {
       return (await region.instance.getZxy(tile.z, tile.x, tile.y, signal))?.data
     } catch (error) {
       signal?.throwIfAborted()
-      drop(region.url, region.instance)
       throw error
     }
   }

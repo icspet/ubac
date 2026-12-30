@@ -254,7 +254,7 @@ describe('fallback to the planet tile', () => {
     expect(openArchive).toHaveBeenCalledTimes(2)
   })
 
-  it('rejects on a network error and opens the archive afresh next time', async () => {
+  it('rejects on a network error and reads the same archive again next time', async () => {
     const regional = fakeArchive({}, { headerError: new TypeError('Failed to fetch') })
     const { source, openArchive, decodeImage } = setup({
       [PLANET]: fakeArchive({ '12/5/10': 3 }),
@@ -263,7 +263,7 @@ describe('fallback to the planet tile', () => {
     await expect(source.getDemTile({ z: 13, x: 10, y: 20 })).rejects.toThrow('Failed to fetch')
     await expect(source.getDemTile({ z: 13, x: 11, y: 20 })).rejects.toThrow('Failed to fetch')
     expect(regional.headerCalls).toBe(2)
-    expect(openArchive.mock.calls.filter(([u]) => u !== PLANET)).toHaveLength(2)
+    expect(openArchive.mock.calls.filter(([u]) => u !== PLANET)).toHaveLength(1)
     expect(decodeImage).not.toHaveBeenCalled()
   })
 
@@ -289,36 +289,13 @@ describe('fallback to the planet tile', () => {
     expect(regional.calls).toBe(2)
   })
 
-  it('reopens the planet archive after a failed read', async () => {
+  it('reads the planet archive again after a failed read', async () => {
     const planet = fakeArchive({}, { readError: new TypeError('Failed to fetch') })
     const { source, openArchive } = setup({ [PLANET]: planet })
     await expect(source.getDemTile({ z: 5, x: 1, y: 1 })).rejects.toThrow()
     await expect(source.getDemTile({ z: 5, x: 1, y: 1 })).rejects.toThrow()
-    expect(openArchive).toHaveBeenCalledTimes(2)
-  })
-
-  it('keeps a newer instance when an older one fails late', async () => {
-    let fail!: (e: Error) => void
-    const slow: DemArchive = {
-      getHeader: async () => ({}),
-      getZxy: () => new Promise((_, reject) => (fail = reject)),
-    }
-    const fresh = fakeArchive({ '5/1/1': 4 })
-    const instances = [slow, fresh]
-    const openArchive = vi.fn(() => instances.shift()!)
-    const source = createDemSource({
-      planetUrl: PLANET,
-      openArchive,
-      decodeImage: vi.fn(),
-      encodePng: vi.fn(),
-    })
-    const first = source.getDemTile({ z: 5, x: 1, y: 1 })
-    // Another request has dropped nothing yet: force a replacement by failing, then reading.
-    fail(new TypeError('Failed to fetch'))
-    await expect(first).rejects.toThrow()
-    expect((await source.getDemTile({ z: 5, x: 1, y: 1 }))?.data).toEqual(bytes(4))
-    expect((await source.getDemTile({ z: 5, x: 1, y: 1 }))?.data).toEqual(bytes(4))
-    expect(openArchive).toHaveBeenCalledTimes(2)
+    expect(openArchive).toHaveBeenCalledTimes(1)
+    expect(planet.calls).toBe(2)
   })
 
   it('returns undefined when the planet has no parent either', async () => {
