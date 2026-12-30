@@ -309,18 +309,17 @@ test.describe('search', () => {
     expect(nominatim).toHaveLength(1)
   })
 
-  test('the open list has no axe violations (SC-009)', async ({ page }) => {
+  test('the open list has no axe violations (SC-009)', async ({ page, browserName }) => {
     await mockPhoton(page)
     await page.goto('/')
     await page.locator('[data-map-ready]').waitFor()
     const box = await openSearch(page)
     await box.fill('ordino arcalis')
     await expect(page.getByRole('option').first()).toBeVisible()
-    const result = await new AxeBuilder({ page })
-      .include('.search')
-      // For Safari, where a finger or Tab cannot scroll it: the arrows do (the test below).
-      .disableRules('scrollable-region-focusable')
-      .analyze()
+    const axe = new AxeBuilder({ page }).include('.search')
+    // Safari does not give a scroller the focus: the arrows move the list (the test below).
+    if (browserName === 'webkit') axe.disableRules('scrollable-region-focusable')
+    const result = await axe.analyze()
     expect(result.violations).toEqual([])
   })
 
@@ -337,6 +336,13 @@ test.describe('search', () => {
     // Up from the first is the last.
     await box.press('ArrowUp')
     await expect(options.last()).toHaveAttribute('aria-selected', 'true')
+    await expect(options.last()).toBeInViewport({ ratio: 0.9 })
+    // A list that opens again, or a new one, has its first option chosen and in view.
+    await box.press('Escape')
+    await box.press('ArrowDown')
+    await expect(options.first()).toHaveAttribute('aria-selected', 'true')
+    await expect(options.first()).toBeInViewport({ ratio: 0.9 })
+    await box.press('ArrowUp')
     await expect(options.last()).toBeInViewport({ ratio: 0.9 })
     await box.press('ArrowDown')
     await expect(options.first()).toBeInViewport({ ratio: 0.9 })

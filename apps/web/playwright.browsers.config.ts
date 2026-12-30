@@ -6,7 +6,8 @@ const { launchOptions: _chromiumOnly, ...use } = base.use ?? {}
 /**
  * The main flows in the engines of Safari and Firefox (card #466): `.github/workflows/browsers.yml`.
  * The full suite, the baselines and the timings are Chromium's (`playwright.config.ts`). The tag
- * `@chromium` is for a test that needs a tool only Chromium has, or that times something.
+ * `@chromium` is for a test that needs a tool only Chromium has, or that times something;
+ * `@chromium-phone`, for one that needs it only to drag with a finger or turn a wheel on a phone.
  */
 export default defineConfig({
   ...base,
@@ -34,7 +35,7 @@ export default defineConfig({
     },
     {
       name: 'desktop',
-      grepInvert: /@chromium|@phone-size|visual baseline/,
+      grepInvert: /@chromium(?!-phone)|@phone-size|visual baseline/,
       use: { ...devices['Desktop Firefox'], viewport: { width: 1440, height: 900 } },
     },
   ],

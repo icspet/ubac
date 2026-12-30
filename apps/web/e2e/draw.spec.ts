@@ -73,7 +73,7 @@ async function addPoints(page: Page, isMobile: boolean, count: number) {
   }
 }
 
-/** Drags from one place to another, with the mouse or with a finger: that is for `@chromium` only. */
+/** Drags from one place to another, with the mouse or with a finger: `@chromium-phone`. */
 async function drag(
   page: Page,
   isMobile: boolean,
@@ -184,7 +184,7 @@ test.describe('draw a line', () => {
     await expect(panel(page)).not.toContainText(FORBIDDEN)
   })
 
-  test('moving the map adds no point', { tag: '@chromium' }, async ({ page, isMobile }) => {
+  test('moving the map adds no point', { tag: '@chromium-phone' }, async ({ page, isMobile }) => {
     await start(page)
     const before = await camera(page)
     const [from, to] = spots(page, 2)
@@ -194,7 +194,7 @@ test.describe('draw a line', () => {
     await expect(handles(page)).toHaveCount(0)
   })
 
-  test('a point is dragged, with a 48 px target', { tag: '@chromium' }, async ({
+  test('a point is dragged, with a 48 px target', { tag: '@chromium-phone' }, async ({
     page,
     isMobile,
   }) => {
@@ -224,10 +224,7 @@ test.describe('draw a line', () => {
     await expect.poll(() => metres(page)).toBe(whole)
   })
 
-  test('a drag let go over the panel ends there', { tag: '@chromium' }, async ({
-    page,
-    isMobile,
-  }) => {
+  test('a drag let go over the panel ends there', async ({ page, isMobile }) => {
     test.skip(isMobile, 'a finger keeps its drag wherever it lifts')
     await start(page)
     await addPoints(page, isMobile, 2)
@@ -315,13 +312,16 @@ test.describe('draw a line', () => {
     page,
     context,
     isMobile,
+    browserName,
   }) => {
     const sent: string[] = []
     context.on('request', (request) => {
       sent.push(`${request.url()} ${request.postData() ?? ''}`)
     })
     // Firefox puts the page's address, which has the middle of the map, in its own warnings.
-    page.on('console', (message) => sent.push(message.text().replaceAll(page.url(), '')))
+    const own = (text: string) =>
+      browserName === 'firefox' ? text.replaceAll(page.url(), '') : text
+    page.on('console', (message) => sent.push(own(message.text())))
     await start(page)
     const url = page.url()
     await addPoints(page, isMobile, 3)
@@ -497,7 +497,7 @@ test.describe('draw a line', () => {
   })
 
   test('dragging one point keeps the correction of another', {
-    tag: ['@real-map', '@chromium'],
+    tag: ['@real-map', '@chromium-phone'],
   }, async ({ page, isMobile }) => {
     await reliefLoads(page, isMobile)
     let release = () => {}
@@ -682,7 +682,7 @@ test.describe('draw a line', () => {
   })
 
   test('a second finger or a cut gesture leaves the dragged point where it was', {
-    tag: '@chromium',
+    tag: '@chromium-phone',
   }, async ({ page, isMobile }) => {
     test.skip(!isMobile, 'fingers')
     await start(page)

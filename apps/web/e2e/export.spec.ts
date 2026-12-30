@@ -112,6 +112,7 @@ test('a drawn line, once finished, is downloaded as the curve that is seen', asy
 
 test('a trimmed file is downloaded trimmed, with nothing personal of the file', async ({
   page,
+  browserName,
 }) => {
   const panel = await openFile(page)
   const toggle = panel.getByRole('button', { name: 'Charts and trim' })
@@ -124,7 +125,8 @@ test('a trimmed file is downloaded trimmed, with nothing personal of the file', 
   await expect.poll(async () => (await shown(panel)).metres).toBeLessThan(whole.metres)
   const file = await download(page, panel)
   // Playwright's WebKit writes the space of a name as a low line.
-  expect(file.name).toMatch(/^Saturday[ _]couloir\.gpx$/)
+  const space = browserName === 'webkit' ? '_' : ' '
+  expect(file.name).toBe(`Saturday${space}couloir.gpx`)
   expect(file.track.name).toBe('Saturday couloir')
   for (const secret of ['ZZQ', 'zzq', '2031', '<time', '<author', '<desc']) {
     expect(file.text).not.toContain(secret)

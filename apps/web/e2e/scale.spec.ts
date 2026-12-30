@@ -41,9 +41,12 @@ test.beforeEach(async ({ page }) => {
   await expect(page.locator('.maplibregl-ctrl-attrib-inner')).toBeHidden()
 })
 
-test('the bar measures what it says, and follows every bit of zoom', async ({ page }) => {
-  // Not 1: WebKit rounds the part it sees of a width with decimals.
-  await expect(bar(page)).toBeInViewport({ ratio: 0.99 })
+test('the bar measures what it says, and follows every bit of zoom', async ({
+  page,
+  browserName,
+}) => {
+  // WebKit rounds the part it sees of a width with decimals.
+  await expect(bar(page)).toBeInViewport({ ratio: browserName === 'webkit' ? 0.99 : 1 })
   const zooms = Array.from({ length: 30 }, (_, i) => 9 + i * 0.2)
   let grew = 0
   const bars = await measured(page, zooms)
