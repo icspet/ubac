@@ -9,7 +9,7 @@ import { pickView, stretchRevealLimit, viewPicker } from './map-views'
 import { mockMapterhorn, ON_ICE } from './mapterhorn-mock'
 import { BANDS, FILE, link, RATINGS, ratings, SOUTH, SPLIT } from './point-bulletin'
 import { mockSlopedDem } from './sloped-dem'
-import { expect, frameDrawn, type Locator, type Page, test } from './test'
+import { expect, frameDrawn, keepPicture, type Locator, type Page, test } from './test'
 import { CENTRE, mockWinterDem, type Row, ridges } from './winter-mock'
 
 // The drawn winter map (spec 019), over an invented relief.
@@ -205,10 +205,10 @@ for (const [width, height] of SIZES) {
     })
 
     for (const [name, set] of Object.entries(CASES)) {
-      test(`shows both sentences with ${name}`, async ({ page }, info) => {
+      test(`shows both sentences with ${name}`, async ({ page }) => {
         await set(page)
         await expect(page.getByText(NOTES[0] as string).filter({ visible: true })).toBeVisible()
-        await page.screenshot({ path: info.outputPath('sentences.png') })
+        await keepPicture(page, 'sentences')
         await bothSentences(page)
       })
     }
@@ -366,7 +366,7 @@ test.describe('a tile that cannot be read', () => {
 test('a face of 45 to 55 degrees shows rock and not snow at z12, z13 and z15', async ({
   page,
   isMobile,
-}, info) => {
+}) => {
   test.skip(isMobile, 'the paint is the same on a phone')
   const shown: Record<string, number> = {}
   let down: (() => Promise<void>) | undefined
@@ -381,7 +381,7 @@ test('a face of 45 to 55 degrees shows rock and not snow at z12, z13 and z15', a
       await paintAlone(page)
       await rested(page)
       shown[`${degrees} z${zoom}`] = await rock(page)
-      await page.screenshot({ path: info.outputPath(`face-${degrees}-z${zoom}.png`) })
+      await keepPicture(page, `face-${degrees}-z${zoom}`)
     }
   }
   console.info('share of rock', JSON.stringify(shown))
@@ -414,14 +414,14 @@ test.describe('the edges of the drawing', () => {
   })
 
   for (const zoom of [9, 10]) {
-    test(`tilted to the horizon at z${zoom}, with no error`, async ({ page }, info) => {
+    test(`tilted to the horizon at z${zoom}, with no error`, async ({ page }) => {
       const errors: string[] = []
       page.on('pageerror', (error) => errors.push(error.message))
       await mockWinterDem(page, { zooms: [9, 10] })
       await open(page, `${at(zoom)}/0/80`)
       await rested(page)
       await expect(legend(page).getByRole('status')).not.toHaveText(FAILED)
-      await page.screenshot({ path: info.outputPath(`horizon-z${zoom}.png`) })
+      await keepPicture(page, `horizon-z${zoom}`)
       expect(realErrors(errors)).toEqual([])
     })
   }

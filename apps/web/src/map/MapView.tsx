@@ -69,6 +69,9 @@ declare global {
   }
 }
 
+/** A quarter of the pixels each way: enough for tests that do not look at the picture. */
+const LIGHT_MAP_PIXEL_RATIO = 0.25
+
 export function MapView({ view, pisteGrades, point, onMap }: Props) {
   const container = useRef<HTMLElement>(null)
   const map = useRef<MapLibreMap | null>(null)
@@ -106,8 +109,10 @@ export function MapView({ view, pisteGrades, point, onMap }: Props) {
       labels: { baseUrl: import.meta.env.VITE_BASEMAP_BASE_URL },
       sharpRelief: sharp,
     })
-    // Test builds only: the 3D relief is most of the time a runner without a GPU takes to draw.
-    if (import.meta.env.VITE_TEST_HOOKS && window.__ubacLightMap) delete style.terrain
+    // Test builds only: the 3D relief and the number of pixels are most of the time a runner
+    // without a GPU takes to draw. Positions stay the same.
+    const light = Boolean(import.meta.env.VITE_TEST_HOOKS && window.__ubacLightMap)
+    if (light) delete style.terrain
     const instance = new MapLibreMap({
       container: container.current,
       style,
@@ -117,6 +122,7 @@ export function MapView({ view, pisteGrades, point, onMap }: Props) {
       // Added through `setViewCredit`, so the legend can add the credit of the source in view.
       attributionControl: false,
       hash: true,
+      ...(light ? { pixelRatio: LIGHT_MAP_PIXEL_RATIO } : {}),
     })
     setViewCredit(instance)
     // A legend may lie over the middle of a small screen, where the linked point would be.

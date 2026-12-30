@@ -17,7 +17,7 @@ import {
   SPLIT,
 } from './point-bulletin'
 import { mockSlopedDem } from './sloped-dem'
-import { expect, type Locator, type Page, sizeTag, test } from './test'
+import { expect, keepPicture, type Locator, type Page, sizeTag, test } from './test'
 import { withoutIce } from './without-ice'
 
 test.use({ map: 'light' })
@@ -584,9 +584,7 @@ for (const { size, levels, answer, day } of [
       const cut = await text.evaluate((el) => el.scrollWidth - el.clientWidth)
       expect(cut, (await text.textContent()) ?? '').toBeLessThanOrEqual(0)
     }
-    await page.screenshot({
-      path: test.info().outputPath(`card-${size.width}x${size.height}-${levels.length}.png`),
-    })
+    await keepPicture(page, `card-${size.width}x${size.height}-${levels.length}`)
 
     await details(page).click()
     const p = await box(panel(page))
@@ -594,9 +592,7 @@ for (const { size, levels, answer, day } of [
     expect(p.x + p.width).toBeLessThanOrEqual(size.width)
     expect(p.y).toBeGreaterThanOrEqual(0)
     expect(p.y + p.height).toBeLessThanOrEqual(size.height)
-    await page.screenshot({
-      path: test.info().outputPath(`detail-${size.width}x${size.height}.png`),
-    })
+    await keepPicture(page, `detail-${size.width}x${size.height}`)
     await uncovered(details(page), 48)
   })
 }

@@ -2,7 +2,7 @@ import { pickView } from './map-views'
 import { mockDem, mockMapterhorn } from './mapterhorn-mock'
 import { mockSlopedDem } from './sloped-dem'
 import { IN_SHADE, mockSunDem, SUN_VIEW } from './sun-dem'
-import { expect, type Page, test } from './test'
+import { expect, keepPicture, type Page, test } from './test'
 
 // What it checks is how the 3D relief is painted again.
 test.use({ map: 'real' })
@@ -123,7 +123,7 @@ test('while they are gone no control answers, and the page can be reloaded', {
     })
   expect(reached).toBe(false)
   await expect.poll(() => dialog(page).evaluate((d) => getComputedStyle(d).opacity)).toBe('1')
-  await page.screenshot({ path: test.info().outputPath('lost.png') })
+  await keepPicture(page, 'lost')
   await dialog(page).getByRole('button', { name: 'Reload the page' }).click()
   await page.locator('[data-map-ready]').waitFor()
   await expect(dialog(page)).toBeHidden()

@@ -68,7 +68,7 @@ test('warns about a part and a test over budget', () => {
   assert.deepEqual(report(listing, 'part 1').warnings, [])
 })
 
-test('a spec chooses its map and sets no time limit', () => {
+test('a spec chooses its map, sets no time limit and saves no picture of its own', () => {
   const good = "import { test } from './test'\ntest.use({ map: 'light' })\n"
   assert.deepEqual(specProblems('a.spec.ts', good), [])
   assert.equal(specProblems('a.spec.ts', "import { test } from './test'\n").length, 1)
@@ -81,5 +81,7 @@ test('a spec chooses its map and sets no time limit', () => {
     specProblems('a.spec.ts', `${good}test.describe.configure({ timeout: 1 })`).length,
     1,
   )
+  const saved = "await page.screenshot({ path: test.info().outputPath('a.png') })"
+  assert.equal(specProblems('a.spec.ts', `${good}${saved}`).length, 1)
   assert.deepEqual(specProblems('perf.spec.ts', `${good}test.setTimeout(1)`), [])
 })
