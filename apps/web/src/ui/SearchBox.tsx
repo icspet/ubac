@@ -221,7 +221,10 @@ export function SearchBox({ map }: Props) {
         if (!open) return setOpen(true)
         if (results.length === 0) return
         const step = event.key === 'ArrowDown' ? 1 : -1
-        setActive((i) => (i + step + results.length) % results.length)
+        const next = (active + step + results.length) % results.length
+        setActive(next)
+        // The input keeps the focus, so the browser does not bring the option into view by itself.
+        document.getElementById(`${id}-opt-${next}`)?.scrollIntoView({ block: 'nearest' })
         return
       }
       case 'Enter': {
@@ -244,6 +247,11 @@ export function SearchBox({ map }: Props) {
         return
     }
   }
+
+  // A list that opens again starts at its first option, which is the one in view.
+  useEffect(() => {
+    if (!open) setActive(0)
+  }, [open])
 
   // Focus leaving the whole search (not moving inside it) closes the list.
   const queryRef = useRef(query)
@@ -340,7 +348,8 @@ export function SearchBox({ map }: Props) {
       </div>
       {showPanel && (
         <div className="search__panel raised">
-          <div className="search__scroll">
+          {/* A new list starts at its top. */}
+          <div className="search__scroll" key={shown.forQuery}>
             {shown.kind === 'results' ? (
               <div id={listId} role="listbox" aria-label="Places" className="search__list">
                 {results.map((result, index) => (

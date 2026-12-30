@@ -117,7 +117,10 @@ test('the address keeps the picked view while the filter is put aside', async ({
   await expect.poll(() => query(page)).toBe('?view=filter&slope=30-45')
 })
 
-test('copies the link and says so without moving anything', async ({ page, context }) => {
+test('copies the link and says so without moving anything', { tag: '@chromium' }, async ({
+  page,
+  context,
+}) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await open(page, LINK)
   await unfold(page)
@@ -137,7 +140,10 @@ test('copies the link and says so without moving anything', async ({ page, conte
   await expect(button).toBeVisible()
 })
 
-test('copies what is set, not what the address still says', async ({ page, context }) => {
+test('copies what is set, not what the address still says', { tag: '@chromium' }, async ({
+  page,
+  context,
+}) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await open(page, LINK)
   await unfold(page)
@@ -189,7 +195,7 @@ for (const size of [
   { width: 320, height: 568 },
   { width: 844, height: 390 },
 ]) {
-  test(`fits the copy button at ${size.width}x${size.height}`, async ({
+  test(`fits the copy button at ${size.width}x${size.height}`, { tag: '@chromium' }, async ({
     page,
     context,
     isMobile,
