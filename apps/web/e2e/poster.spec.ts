@@ -141,18 +141,23 @@ const loseGraphics = (page: Page) =>
     return true
   })
 
-const stopped = (page: Page) => page.getByRole('dialog', { name: 'The map stopped drawing' })
+/** Not whether it is seen: for its first second it is open and out of sight. */
+const mapStillDraws = (page: Page) =>
+  expect(page.locator('dialog.map-lost')).not.toHaveAttribute('open')
 
 test('tries a smaller one when the graphics are lost while it is made', async ({ page }) => {
   const aerial = await openPoster(page)
+  // The first try cannot end before its graphics are gone.
+  const release = aerial.hold()
   await dialog(page).getByRole('button', { name: 'Make poster' }).click()
   await expect.poll(() => aerial.asked.length).toBeGreaterThan(0)
   await loseGraphics(page)
+  release()
   await dialog(page).getByText('The poster is ready.').waitFor()
   const width = await preview(page).evaluate((img: HTMLImageElement) => img.naturalWidth)
   expect(width).toBe(1800)
   // The map on screen has its own graphics.
-  await expect(stopped(page)).toBeHidden()
+  await mapStillDraws(page)
 })
 
 test('says that it could not be made when the graphics are lost every time', async ({ page }) => {
@@ -171,5 +176,5 @@ test('says that it could not be made when the graphics are lost every time', asy
   await dialog(page).getByRole('button', { name: 'Make poster' }).click()
   await expect(dialog(page).getByText('The poster could not be made.')).toBeVisible()
   await expect(dialog(page).getByRole('button', { name: 'Try again' })).toBeEnabled()
-  await expect(stopped(page)).toBeHidden()
+  await mapStillDraws(page)
 })
