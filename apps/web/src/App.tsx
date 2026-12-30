@@ -8,6 +8,7 @@ import {
 } from '@ubac/map-engine'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { type ComponentType, useCallback, useEffect, useRef, useState } from 'react'
+import { MapLost } from './map/MapLost'
 import { MapView } from './map/MapView'
 import { DOCKED, PHONE_LOW } from './media'
 import { isHashHeld } from './track/holdHash'
@@ -286,6 +287,7 @@ export function App() {
       <footer className="chrome chrome--bottom">
         <ViewSwitcher value={view} onChange={pickView} />
       </footer>
+      <MapLost map={map} />
     </main>
   )
 }

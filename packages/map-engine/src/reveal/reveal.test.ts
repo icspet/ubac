@@ -76,6 +76,34 @@ describe('reveal', () => {
     expect(seen).toEqual(['loading', 'shown'])
   })
 
+  it('shows the colours of a rebuilt style when the limit ran out without the graphics', () => {
+    const { reveal, map, state, fire, opacity } = start()
+    map.setPaintProperty('slope', 'raster-opacity', 0.7)
+    reveal.hold()
+    fire('webglcontextlost')
+    state.layers.clear()
+    vi.advanceTimersByTime(2000)
+    // The map takes its size again before the style is there.
+    fire('movestart')
+    fire('moveend')
+    state.layers.add('slope')
+    expect(opacity()).toBe(0)
+    fire('style.load')
+    expect(opacity()).toBe(0.7)
+  })
+
+  it('goes on holding the colours of a rebuilt style until they are all there', () => {
+    const { reveal, map, state, fire, opacity } = start()
+    map.setPaintProperty('slope', 'raster-opacity', 0.7)
+    reveal.hold()
+    fire('webglcontextlost')
+    fire('style.load')
+    expect(opacity()).toBe(0)
+    state.loaded = true
+    fire('render')
+    expect(opacity()).toBe(0.7)
+  })
+
   it('does not open before a frame has asked for the tiles', () => {
     const { reveal, state, fire, opacity } = start()
     state.loaded = true
