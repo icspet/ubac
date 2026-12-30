@@ -56,8 +56,8 @@ declare global {
     /** Exposed for end-to-end tests only. */
     __ubacMap?: MapLibreMap
     __ubacSlopeColours?: Risc
-    /** Set by end-to-end tests that do not look at the terrain (`e2e/test.ts`). */
-    __ubacLightMap?: boolean
+    /** Set by end-to-end tests that need less than the whole map (`e2e/test.ts`). */
+    __ubacTestMap?: 'light' | 'heights'
     /** Set by end-to-end tests: a video of a few frames. */
     __ubacVideo?: {
       fps: number
@@ -70,7 +70,7 @@ declare global {
 }
 
 /** A quarter of the pixels each way: enough for tests that do not look at the picture. */
-const LIGHT_MAP_PIXEL_RATIO = 0.25
+const TEST_MAP_PIXEL_RATIO = 0.25
 
 export function MapView({ view, pisteGrades, point, onMap }: Props) {
   const container = useRef<HTMLElement>(null)
@@ -111,8 +111,8 @@ export function MapView({ view, pisteGrades, point, onMap }: Props) {
     })
     // Test builds only: the 3D relief and the number of pixels are most of the time a runner
     // without a GPU takes to draw. Positions stay the same.
-    const light = Boolean(import.meta.env.VITE_TEST_HOOKS && window.__ubacLightMap)
-    if (light) delete style.terrain
+    const testMap = import.meta.env.VITE_TEST_HOOKS ? window.__ubacTestMap : undefined
+    if (testMap === 'light') delete style.terrain
     const instance = new MapLibreMap({
       container: container.current,
       style,
@@ -122,7 +122,7 @@ export function MapView({ view, pisteGrades, point, onMap }: Props) {
       // Added through `setViewCredit`, so the legend can add the credit of the source in view.
       attributionControl: false,
       hash: true,
-      ...(light ? { pixelRatio: LIGHT_MAP_PIXEL_RATIO } : {}),
+      ...(testMap ? { pixelRatio: TEST_MAP_PIXEL_RATIO } : {}),
     })
     setViewCredit(instance)
     // A legend may lie over the middle of a small screen, where the linked point would be.

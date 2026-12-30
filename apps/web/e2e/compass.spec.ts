@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import { expect, type Page, test } from './test'
 
-test.use({ map: 'real' })
+test.use({ map: 'heights' })
 
 /** Rotation in degrees (-180 to 180) of an element, read from its computed transform. */
 function angleOf(page: Page, selector: string): Promise<number> {
