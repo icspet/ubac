@@ -18,6 +18,12 @@ SC-010 (`ARCHIVE_MAX_BYTES` in `src/archive-size.ts`). It does not fail.
 `--concurrency N` (1 to 16, default 6) sets the parallel range requests. Keep it low: the
 Mapterhorn endpoint is free (constitution VI).
 
+`pnpm slope:seams` looks for steps in the elevation, which would paint a slope that is not there: at
+the borders of the tiles, and where Mapterhorn joins two national models. It reads the tiles that the
+builds left in the cache and only downloads the outlines of the models (`coverage.pmtiles`). It writes
+`specs/001-capa-pendents/costures.md`, and every step it finds in `seams.json` in the data folder.
+`pnpm slope:seams 6-32-23` prints the report of one archive and leaves the one in `specs/` as it is.
+
 ## Where the data goes
 
 `UBAC_SLOPE_DIR` is the data folder. If it is not set the build uses `~/ubac-data/slope`, which
