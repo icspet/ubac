@@ -1,7 +1,6 @@
 import { gpxFileName } from '@ubac/map-engine/track'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
-import { download } from '../track/download'
-import { canShare, shareFile } from '../video/share'
+import { MakerActions, useFileUrl } from '../video/MakerActions'
 import './PictureMaker.css'
 
 export interface Picture {
@@ -45,9 +44,7 @@ export function PictureMaker({ noun, alt, intro, fields, make, onBusy }: Props) 
 
   useEffect(() => () => work.current?.abort(), [])
   const url = state.step === 'done' ? state.url : null
-  useEffect(() => {
-    if (url) return () => URL.revokeObjectURL(url)
-  }, [url])
+  useFileUrl(url)
 
   const making = state.step === 'making'
   useEffect(() => onBusy(making), [making, onBusy])
@@ -126,34 +123,13 @@ export function PictureMaker({ noun, alt, intro, fields, make, onBusy }: Props) 
           <progress />
         </label>
       )}
-      <div className="video-dialog__actions">
-        {(state.step === 'ready' || state.step === 'failed') && (
-          <button type="button" className="video-dialog__main" onClick={() => void start()}>
-            {state.step === 'failed' ? 'Try again' : `Make ${noun}`}
-          </button>
-        )}
-        {making && (
-          <button type="button" className="retry-button" onClick={cancel}>
-            Cancel
-          </button>
-        )}
-        {state.step === 'done' && (
-          <>
-            {canShare(state.file) && (
-              <button type="button" className="retry-button" onClick={() => shareFile(state.file)}>
-                Share
-              </button>
-            )}
-            <button
-              type="button"
-              className="video-dialog__main"
-              onClick={() => download(state.file.name, state.file)}
-            >
-              Save {noun}
-            </button>
-          </>
-        )}
-      </div>
+      <MakerActions
+        noun={noun}
+        step={state.step}
+        file={state.step === 'done' ? state.file : undefined}
+        onMake={() => void start()}
+        onCancel={cancel}
+      />
     </>
   )
 }

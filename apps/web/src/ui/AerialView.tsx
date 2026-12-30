@@ -12,6 +12,7 @@ import type { Map as MapLibreMap } from 'maplibre-gl'
 import { useEffect, useRef, useState } from 'react'
 import { GlacierNote } from './GlacierNote'
 import { LegendBox } from './LegendBox'
+import { LegendTrouble } from './LegendTrouble'
 import { LoadingColours } from './LoadingColours'
 import { privateFetch } from './privateFetch'
 import { legendHeight } from './publishHeight'
@@ -142,16 +143,7 @@ export function AerialView({ map }: { map: MapLibreMap | null }) {
       {/* First in the box, which hangs from its bottom: it comes and goes without moving what is
           under it. */}
       <LegendBox>
-        <div className="legend__trouble">
-          <p className="legend__status" role="status">
-            {status}
-          </p>
-          {failed.length > 0 && (
-            <button type="button" className="retry-button legend__retry" onClick={retry}>
-              Try again
-            </button>
-          )}
-        </div>
+        <LegendTrouble said={status} retry={failed.length > 0 && retry} />
         <GlacierNote map={map} view="aerial" />
       </LegendBox>
       <div className="legend__head">
