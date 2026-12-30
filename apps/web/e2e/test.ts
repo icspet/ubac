@@ -62,6 +62,24 @@ export const frameDrawn = (page: Page) =>
   )
 
 /**
+ * Once the map stays where it is, with its ground read: when a flight to a line has landed, the map
+ * moves again if a panel covers the line (`frameLine`).
+ */
+export const mapSettled = (page: Page) =>
+  page.evaluate(async () => {
+    const map = window.__ubacMap
+    if (!map) throw new Error('map is not exposed')
+    do {
+      await new Promise((resolve) => {
+        map.once('idle', resolve)
+        map.triggerRepaint()
+      })
+      for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame)
+      // With reduced motion it moves at once, and only its tiles tell.
+    } while (map.isMoving() || !map.areTilesLoaded())
+  })
+
+/**
  * A picture of the page in the test's folder, for whoever is building to look at. Not on CI, where
  * nobody opens it and one can take seconds: a failed test leaves its trace there.
  */

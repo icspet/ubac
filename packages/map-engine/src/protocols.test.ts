@@ -93,13 +93,13 @@ describe('the protocols', () => {
     expect(instances()).toBe(1)
   })
 
-  it('opens an archive anew when reading ahead failed, so that the map can read it', async () => {
+  it('says that reading ahead failed, and keeps the archive for the map to read', async () => {
     headerError = new Error('offline')
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const { readAheadRelief } = await import('./protocols')
     readAheadRelief(resting)
     await new Promise((resolve) => setTimeout(resolve, 1))
-    expect(instances()).toBe(2)
+    expect(instances()).toBe(1)
     expect(warn).toHaveBeenCalled()
     warn.mockRestore()
   })
