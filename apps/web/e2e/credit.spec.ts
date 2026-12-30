@@ -17,6 +17,12 @@ async function open(page: Page) {
   await page.locator('[data-map-ready]').waitFor()
 }
 
+/** Once it has been seen and has folded: before its text arrives it is hidden too, and then opens. */
+async function folded(page: Page) {
+  await expect(text(page)).toBeVisible()
+  await expect(text(page)).toBeHidden({ timeout: 60_000 })
+}
+
 test.describe('map credit', () => {
   test('shows without interaction, then folds by itself and leaves the "i"', async ({ page }) => {
     await open(page)
@@ -32,7 +38,7 @@ test.describe('map credit', () => {
   }) => {
     test.skip(isMobile, 'a finger has no hover')
     await open(page)
-    await expect(text(page)).toBeHidden({ timeout: 60_000 })
+    await folded(page)
     await button(page).hover()
     await expect(text(page)).toBeVisible()
     await button(page).click()
@@ -78,7 +84,7 @@ test.describe('map credit', () => {
   }) => {
     test.skip(isMobile, 'mouse')
     await open(page)
-    await expect(text(page)).toBeHidden({ timeout: 60_000 })
+    await folded(page)
     await button(page).hover()
     await page.locator('canvas.maplibregl-canvas').focus()
     await page.keyboard.press('ArrowRight')
@@ -90,7 +96,7 @@ test.describe('map credit', () => {
   test('Enter on the "i" shows it and hides it', async ({ page, isMobile }) => {
     test.skip(isMobile, 'keyboard')
     await open(page)
-    await expect(text(page)).toBeHidden({ timeout: 60_000 })
+    await folded(page)
     await button(page).focus()
     await page.keyboard.press('Enter')
     await expect(text(page)).toBeVisible()
@@ -101,7 +107,7 @@ test.describe('map credit', () => {
   test('a tap on the "i" shows it, a tap on the map folds it', async ({ page, isMobile }) => {
     test.skip(!isMobile, 'touch')
     await open(page)
-    await expect(text(page)).toBeHidden({ timeout: 60_000 })
+    await folded(page)
     await button(page).tap()
     await expect(text(page)).toBeVisible()
     await page.touchscreen.tap(195, 450)
@@ -110,7 +116,7 @@ test.describe('map credit', () => {
 
   test('a new source in view does not unfold it', async ({ page }) => {
     await open(page)
-    await expect(text(page)).toBeHidden({ timeout: 60_000 })
+    await folded(page)
     await pickView(page, 'Slope')
     await expect(text(page)).toContainText('CC BY 4.0', { timeout: 30_000 })
     await expect(text(page)).toBeHidden()
@@ -130,7 +136,7 @@ test.describe('map credit', () => {
         await page.setViewportSize({ width, height })
         if (view === 'Avalanche') await mockBulletin(page)
         await open(page)
-        await expect(text(page)).toBeHidden({ timeout: 60_000 })
+        await folded(page)
         await pickView(page, view)
         if (view === 'Slope') {
           await expect(text(page)).toContainText('CC BY 4.0', { timeout: 30_000 })
@@ -193,7 +199,7 @@ test.describe('map credit', () => {
   const openFolded = async (page: Page) => {
     await open(page)
     await expect(text(page)).toContainText('©')
-    await expect(text(page)).toBeHidden({ timeout: 60_000 })
+    await folded(page)
   }
   /** `--ubac-time-state` in milliseconds, as the page has it. */
   const fadeTime = (page: Page) =>
