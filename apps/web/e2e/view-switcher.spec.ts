@@ -1,6 +1,6 @@
 import { expect, type Page, test } from './test'
 
-test.use({ map: 'real' })
+test.use({ map: 'heights' })
 
 interface Box {
   cx: number

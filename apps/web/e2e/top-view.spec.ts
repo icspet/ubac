@@ -6,7 +6,7 @@ import { mockSlopedDem } from './sloped-dem'
 import { expect, type Page, test } from './test'
 
 // The camera over real heights: the light map has none.
-test.use({ map: 'real' })
+test.use({ map: 'heights' })
 
 // Spec 004, FR-016: stand at the top of a line and look down it. Every file here is invented.
 

@@ -4,7 +4,7 @@ import { mockDem, mockMapterhorn } from './mapterhorn-mock'
 import { at, mockSlopedDem } from './sloped-dem'
 import { expect, type Page, test } from './test'
 
-test.use({ map: 'real' })
+test.use({ map: 'heights' })
 
 // Card #163: a link that carries a line. Every line here is invented, over an invented relief.
 

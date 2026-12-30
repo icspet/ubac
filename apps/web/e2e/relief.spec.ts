@@ -4,7 +4,7 @@ import { isMissingArchive } from './known-errors'
 import { serveRanges, tileCentre } from './mapterhorn-mock'
 import { expect, type Page, test } from './test'
 
-test.use({ map: 'real' })
+test.use({ map: 'heights' })
 
 // Spec 005, US1: the relief reads up to z15 and never turns into flat ground. Each level of the
 // mock archives is a flat tile at its own altitude, so the height of the ground under a place says
