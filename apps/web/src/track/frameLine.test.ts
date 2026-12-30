@@ -10,6 +10,8 @@ vi.mock('../map/inset', () => ({
 vi.mock('../media', () => ({ motionQuery: () => ({ matches: false }) }))
 
 vi.stubGlobal('window', {})
+vi.stubGlobal('requestAnimationFrame', (run: () => void) => run() ?? 0)
+vi.stubGlobal('cancelAnimationFrame', () => {})
 
 const LINES: TrackLines = [
   [
