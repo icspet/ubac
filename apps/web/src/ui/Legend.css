@@ -367,9 +367,10 @@
   }
 }
 
-/* There the panel of a line names the grey itself (TrackPanel.css). */
+/* There the panel of a line names the grey itself, but for one with its charts open
+   (TrackPanel.css). */
 @media (--line-over-legend) {
-  .app:has(.track-panel) .legend--slope .unknown-key {
+  .app:has(.track-panel):not(:has(.profile)) .legend--slope .unknown-key {
     display: none;
   }
 }

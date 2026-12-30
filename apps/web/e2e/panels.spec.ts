@@ -273,12 +273,7 @@ test.describe('details behind an "i"', () => {
       ] as const) {
         await page.evaluate((z) => window.__ubacMap?.jumpTo({ center: [3, 45], zoom: z }), zoom)
         await expect(slope(page).getByText(status)).toBeVisible({ timeout: 30_000 })
-        // On the smallest phone the panel of the line reaches over the sentence of the grey, and
-        // says it itself.
-        const taken = width === 320 && zoom === 14
-        if (taken)
-          await expect(line(page).getByText('Grey ground has no slope data.')).toBeVisible()
-        for (const text of taken ? [DANGER] : [status, DANGER]) {
+        for (const text of [status, DANGER]) {
           // What is painted over the notice, at its start, middle and end.
           const covered = await slope(page)
             .getByText(text)
@@ -474,7 +469,7 @@ test.describe('details behind an "i"', () => {
       const legend = await page.locator('.legend').boundingBox()
       expect(legend?.y).toBeGreaterThanOrEqual(panel.y + panel.height)
       if (view === 'Slope') {
-        await expect(slope(page).getByText('No slope data here yet')).toBeInViewport({ ratio: 1 })
+        await expect(slope(page).getByText(/^No slope data/)).toBeInViewport({ ratio: 1 })
         await expect(slope(page).getByText(DANGER)).toBeInViewport({ ratio: 1 })
       }
     }

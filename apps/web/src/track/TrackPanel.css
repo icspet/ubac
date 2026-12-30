@@ -151,20 +151,21 @@
 
 /* Taller by the sentences of the view where it says them, down to the map's credit. */
 @media (--line-over-legend) {
-  .track-panel:has(.track-panel__view-notes) {
+  .track-panel:has(.track-panel__view-notes .view-notes) {
     max-height: var(--notes-panel-height);
   }
 }
 
 @media (--docked-upright) and (--smallest) {
-  .app:has(.track-panel--shared .steep-key, .share) .track-panel:has(.track-panel__view-notes) {
+  .app:has(.track-panel--shared .steep-key, .share)
+    .track-panel:has(.track-panel__view-notes .view-notes) {
     max-height: var(--notes-panel-height);
   }
 }
 
 /* On the smallest phones it needs the room of the zone switcher, as on one held sideways. */
 @media (--line-over-legend) and (--smallest) and (--very-short) {
-  .app:has(.track-panel__view-notes) .chrome--bottom {
+  .app:has(.track-panel__view-notes .view-notes) .chrome--bottom {
     display: none;
   }
 }
@@ -172,15 +173,15 @@
 /* Lower still, it needs the row of the compass and the map's buttons too, as while drawing: or the
    name, "Remove line" and the crevasse warning have no row to scroll in. */
 @media (--line-over-legend) and (--barely-tall) {
-  .app:has(.track-panel__view-notes) {
+  .app:has(.track-panel__view-notes .view-notes) {
     --line-top: var(--ubac-under-top);
   }
 
-  .app:has(.track-panel__view-notes) .track-panel {
+  .app:has(.track-panel__view-notes .view-notes) .track-panel {
     top: var(--line-top);
   }
 
-  .app:has(.track-panel__view-notes) :is(.compass, .map-tools) {
+  .app:has(.track-panel__view-notes .view-notes) :is(.compass, .map-tools) {
     display: none;
   }
 }
@@ -223,7 +224,7 @@
   .app:has(.track-panel .profile):not(:has(.legend--avalanche))
     .legend:not(.legend--elevation)
     :is(
-      .legend__list:not(.sun-key),
+      .legend__list:not(.sun-key, :has(.unknown-key)),
       .legend__head:not(:has(.legend__loading:not(:empty))),
       .sun-top,
       .sun-hour
@@ -231,6 +232,15 @@
   .app:has(.track-panel .steep-key):has(.profile):not(:has(.legend--avalanche))
     .legend
     .legend__link {
+    display: none;
+  }
+}
+
+/* Of the key of Slope it keeps the grey, where the sentence of the legend does not carry it. */
+@media (--phone-upright) {
+  .app:has(.track-panel .profile)
+    .legend--slope
+    :is(.legend__row:not(.unknown-key), .legend__list:not([data-coverage="unknown"] *)) {
     display: none;
   }
 }
