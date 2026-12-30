@@ -5,7 +5,7 @@ import { drawnLink } from './drawn-link'
 import { showGrey } from './grey'
 import { pickView } from './map-views'
 import { mockMapterhorn, serveRanges, tileCentre } from './mapterhorn-mock'
-import { expect, frameDrawn, type Page, test } from './test'
+import { expect, frameDrawn, keepPicture, type Page, test } from './test'
 import { mockWinterDem, ridges } from './winter-mock'
 
 /** Ground with no data, and ground that could not be read, are grey (spec 021). */
@@ -143,7 +143,7 @@ test.describe('partial coverage @computer-size', () => {
             return [north > GREY, Math.abs(south) <= 3]
           })
           .toEqual([true, true])
-        await page.screenshot({ path: test.info().outputPath(`${view}-z${zoom}.png`) })
+        await keepPicture(page, `${view}-z${zoom}`)
       })
     }
   }
@@ -198,7 +198,7 @@ test.describe('a failed read @computer-size', () => {
       await expect(page.getByText(NONE)).toHaveCount(0)
       const centre = await screenOf(page, INSIDE)
       await expect.poll(async () => (await greyAt(page, [centre]))[0]).toBeGreaterThan(GREY)
-      await page.screenshot({ path: test.info().outputPath(`failed-${view}.png`) })
+      await keepPicture(page, `failed-${view}`)
 
       line.down = false
       await online(page)
@@ -253,7 +253,7 @@ test.describe('legends @light-map', () => {
     const note = panel.getByText('Grey ground has no slope data.')
     // Without scrolling to it.
     await expect(note).toBeInViewport({ ratio: 1 })
-    await page.screenshot({ path: test.info().outputPath('line-390x664.png') })
+    await keepPicture(page, 'line-390x664')
   })
 
   // In the legend or in the panel of the line, beside words that say it, and with nothing over it.
