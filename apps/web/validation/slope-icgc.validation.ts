@@ -1,9 +1,5 @@
-import { homedir } from 'node:os'
-import { join } from 'node:path'
-import { PMTiles } from 'pmtiles'
 import { expect, test } from 'vitest'
-import { fileSource } from '../../../packages/slope-build/src/fixture'
-import { readClassPng } from '../../../packages/slope-build/src/png'
+import { CLASS_ZOOM, openClasses, SLOPE_DIR, tileOf } from './class-archive'
 import { candidatePoints, MASSIFS, POINTS_PER_MASSIF, RADIUS_M, SEED } from './class-points'
 import { CLASS_NAMES, classOf, distanceToClass, TOLERANCE_DEGREES } from './class-tile-tolerance'
 import { ICGC_DTM_URL, icgcFileVersion, openIcgc } from './icgc'
@@ -18,30 +14,8 @@ import { POINTS } from './points'
  *
  * Needs the built archives in UBAC_SLOPE_DIR (default ~/ubac-data/slope) and network for the ICGC.
  */
-const SLOPE_DIR = process.env.UBAC_SLOPE_DIR ?? join(homedir(), 'ubac-data', 'slope')
-const ZOOM = 13
-
-function tileOf(lat: number, lon: number) {
-  const n = 2 ** ZOOM
-  const fx = ((lon + 180) / 360) * n
-  const fy = ((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * n
-  return { x: Math.floor(fx), y: Math.floor(fy), fx: fx - Math.floor(fx), fy: fy - Math.floor(fy) }
-}
-
 test('class tiles against the ICGC 5 m model', async () => {
-  const sources = new Map<string, ReturnType<typeof fileSource>>()
-  const archives = new Map<string, PMTiles>()
-  const archiveFor = (x: number, y: number) => {
-    const name = `slope-6-${x >> (ZOOM - 6)}-${y >> (ZOOM - 6)}.pmtiles`
-    let archive = archives.get(name)
-    if (!archive) {
-      const source = fileSource(join(SLOPE_DIR, name))
-      sources.set(name, source)
-      archive = new PMTiles(source)
-      archives.set(name, archive)
-    }
-    return archive
-  }
+  const classes = openClasses()
 
   try {
     const readIcgc = await openIcgc()
@@ -100,10 +74,7 @@ test('class tiles against the ICGC 5 m model', async () => {
     const worst = { control: 0, random: 0 }
     for (const p of all) {
       const { x, y, fx, fy } = tileOf(p.lat, p.lon)
-      const tile = await archiveFor(x, y).getZxy(ZOOM, x, y)
-      if (!tile)
-        throw new Error(`No class tile ${ZOOM}/${x}/${y} for ${p.name} (${p.lat}, ${p.lon})`)
-      const { indices, width, height } = readClassPng(new Uint8Array(tile.data))
+      const { indices, width, height } = await classes.tile(x, y)
       const px = Math.min(width - 1, Math.floor(fx * width))
       const py = Math.min(height - 1, Math.floor(fy * height))
       const tileClass = indices[py * width + px] as number
@@ -142,7 +113,7 @@ test('class tiles against the ICGC 5 m model', async () => {
     const total = all.length
     const lines = [
       '',
-      `Class tiles: ${SLOPE_DIR}, z${ZOOM}. ICGC: ${ICGC_DTM_URL} (last modified ${await icgcFileVersion()}), reference = Horn on the ICGC surface sampled on the z13 pixel grid (21 m window), 3 degree margin.`,
+      `Class tiles: ${SLOPE_DIR}, z${CLASS_ZOOM}. ICGC: ${ICGC_DTM_URL} (last modified ${await icgcFileVersion()}), reference = Horn on the ICGC surface sampled on the z13 pixel grid (21 m window), 3 degree margin.`,
       `Random points: seed ${SEED}, ${POINTS_PER_MASSIF} per massif in a ${RADIUS_M} m disc around ${MASSIFS.length} massifs.`,
       '',
       '| Group | Point | Lat, lon | ICGC 15 m window (deg) | ICGC 21 m window (deg) | Class ICGC | Class tile | Degrees outside tile class | Within 3 deg | Outside with the old 15 m window |',
@@ -166,6 +137,6 @@ test('class tiles against the ICGC 5 m model', async () => {
     // T010 (#9) closes only when this passes.
     expect(failures, 'points more than 3 degrees from the class tile').toEqual([])
   } finally {
-    for (const source of sources.values()) source.close()
+    classes.close()
   }
 })

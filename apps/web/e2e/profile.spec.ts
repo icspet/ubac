@@ -7,7 +7,7 @@ import { at, mockSlopedDem, VALLEY } from './sloped-dem'
 import { expect, type Page, sizeTag, test } from './test'
 import { withoutIce } from './without-ice'
 
-test.use({ map: 'real' })
+test.use({ map: 'heights' })
 
 // Spec 008 US2 and US3, with spec 004 US2 and US3: the numbers, charts and trim of a line.
 // Every file here is invented, over an invented relief.

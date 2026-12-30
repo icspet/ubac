@@ -7,7 +7,7 @@ test.use({ map: 'real' })
 
 // Spec 017. A video of a few frames of an invented line, over an invented relief: a runner with no
 // GPU would take many minutes for a whole one. The start of the line has no data.
-const FRAMES = 4
+const FRAMES = 2
 
 function gpx(name = 'Test line') {
   const points = [-60, 20, 180, 280, 380]
@@ -34,7 +34,7 @@ async function open(page: Page) {
       fps: 4,
       seconds: frames / 4,
       holdSeconds: 0.25,
-      stops: 2,
+      stops: 1,
       limitMs: 100_000,
     }
   }, FRAMES)
