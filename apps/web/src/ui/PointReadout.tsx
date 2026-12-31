@@ -28,6 +28,7 @@ import { MoreBelow } from './MoreBelow'
 import { PointDanger } from './PointDanger'
 import { PointForecast } from './PointForecast'
 import { EDGE } from './placeDetail'
+import { sheetCovers } from './publishHeight'
 import { SheetHandle } from './SheetHandle'
 import { SlopeSwatch } from './SlopeSwatch'
 import type { LightAt } from './SunView'
@@ -217,7 +218,9 @@ export function PointReadout({ map, view, pinned, onPin, lightAt }: Props) {
       const ch = c.offsetHeight
       const below = p.y - GAP - ch < EDGE
       const left = Math.min(Math.max(p.x - cw / 2, EDGE), Math.max(EDGE, w - cw - EDGE))
-      const top = below ? p.y + GAP : p.y - GAP - ch
+      // Over the low sheet, which would cover its foot.
+      const floor = h - sheetCovers() - ch
+      const top = Math.max(EDGE, Math.min(below ? p.y + GAP : p.y - GAP - ch, floor))
       mark.style.transform = `translate(${p.x}px, ${p.y}px)`
       a.dataset.visible = p.x >= 0 && p.x <= w && p.y >= 0 && p.y <= h ? 'true' : 'false'
       c.style.transform = docked ? '' : `translate(${left}px, ${top}px)`

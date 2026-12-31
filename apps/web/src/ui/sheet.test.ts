@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { folding, givingWay, nextHeight, openness, restingHeight, SHEET, sheetStops } from './sheet'
 
 // An iPhone 13 from its Home Screen: 844 px, 47 kept at the top and 34 at the foot.
-const stops = sheetStops(800, 844, 34, true)
-const sideways = sheetStops(360, 390, 21, false)
+const stops = sheetStops(800, 844, 34, 0)
+const short = sheetStops(280, 300, 0, 0)
 
 describe('the heights of the sheet', () => {
   it('leaves the same on screen at the low height, over what the phone keeps', () => {
@@ -12,21 +12,25 @@ describe('the heights of the sheet', () => {
 
   it('takes half of a tall screen at the middle one, and no less than its minimum', () => {
     expect(800 - (stops.middle ?? 0)).toBe(SHEET.middleMin)
-    expect(1000 - (sheetStops(1000, 1040, 0, true).middle ?? 0)).toBeCloseTo(1040 * 0.52)
+    expect(1000 - (sheetStops(1000, 1040, 0, 0).middle ?? 0)).toBeCloseTo(1040 * 0.52)
   })
 
   it('leaves some map at the middle one of a short phone', () => {
-    expect(sheetStops(500, 540, 0, true).middle).toBe(SHEET.mapLeft)
+    expect(sheetStops(500, 540, 0, 0).middle).toBe(SHEET.mapLeft)
   })
 
   it('has two heights where there is no room for three', () => {
-    expect(sideways.middle).toBeUndefined()
     // The middle one would be under the low one.
-    expect(sheetStops(280, 300, 0, true).middle).toBeUndefined()
+    expect(short.middle).toBeUndefined()
+  })
+
+  it('makes the low height taller when what has to be read there takes more', () => {
+    expect(800 - sheetStops(800, 844, 34, 260).low).toBe(260 + 34 + SHEET.side)
+    expect(sheetStops(800, 844, 34, 100).low).toBe(stops.low)
   })
 
   it('is never under the foot of a tiny screen', () => {
-    expect(sheetStops(150, 160, 0, false).low).toBe(0)
+    expect(sheetStops(150, 160, 0, 0).low).toBe(0)
   })
 })
 
@@ -62,11 +66,11 @@ describe('with the keyboard', () => {
     expect(nextHeight(stops, 'middle', true)).toBe('full')
     expect(nextHeight(stops, 'full', true)).toBe('full')
     expect(nextHeight(stops, 'low', false)).toBe('low')
-    expect(nextHeight(sideways, 'low', true)).toBe('full')
+    expect(nextHeight(short, 'low', true)).toBe('full')
   })
 
   it('goes on from the middle height when a turn of the phone takes it away', () => {
-    expect(nextHeight(sideways, 'middle', false)).toBe('low')
+    expect(nextHeight(short, 'middle', false)).toBe('low')
   })
 })
 

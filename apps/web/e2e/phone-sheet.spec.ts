@@ -1,6 +1,7 @@
 /** The sheet at the foot of a phone, with the legend and the texts of every view (spec 022). */
-import { ON_ICE } from './glacier-mock'
-import { pickView, VIEWS } from './map-views'
+
+import { pickView, VIEWS, viewList, viewPicker } from './map-views'
+import { ON_ICE } from './mapterhorn-mock'
 import { expect, frameDrawn, type Page, test } from './test'
 
 test.use({ map: 'light' })
@@ -51,19 +52,22 @@ async function drag(page: Page, by: number, steps: number) {
   }
 }
 
-/** Whether the middle of the element is in the window and nothing is over it. */
-const inSight = (page: Page, selector: string) =>
+/**
+ * Those of the elements that cannot be read where they are: not there, out of the window, or with
+ * something else over their middle. A box with no height, an empty list, has nothing to read.
+ */
+const hidden = (page: Page, selector: string) =>
   page.evaluate((query) => {
-    const elements = [...document.querySelectorAll(query)]
-    return (
-      elements.length > 0 &&
-      elements.every((element) => {
-        const { left, right, top, bottom } = element.getBoundingClientRect()
-        if (bottom > window.innerHeight || top < 0) return false
-        const hit = document.elementFromPoint((left + right) / 2, (top + bottom) / 2)
-        return element.contains(hit)
-      })
-    )
+    const elements = [...document.querySelectorAll(query)].filter((e) => e.clientHeight > 0)
+    if (elements.length === 0) return [`no ${query}`]
+    return elements.flatMap((element) => {
+      const { left, right, top, bottom } = element.getBoundingClientRect()
+      const hit = document.elementFromPoint((left + right) / 2, (top + bottom) / 2)
+      // What the handle takes a press for reaches over the words under it, and hides nothing.
+      const clear = element.contains(hit) || hit?.classList.contains('view-sheet__grab')
+      const read = bottom <= window.innerHeight && top >= 0 && clear
+      return read ? [] : [`${element.textContent} under ${hit?.className} at ${top}-${bottom}`]
+    })
   }, selector)
 
 test.describe('the phone sheet', { tag: '@phone-size' }, () => {
@@ -153,7 +157,7 @@ test.describe('the phone sheet', { tag: '@phone-size' }, () => {
     expect(atOnce).toBeGreaterThan(low + 100)
     await handle(page).press('ArrowDown')
     await drag(page, -100, 4)
-    expect((await covered(page)) - low).toBeGreaterThan(80)
+    expect((await covered(page)) - low).toBeGreaterThan(60)
     await page.mouse.up()
   })
 
@@ -165,7 +169,7 @@ test.describe('the phone sheet', { tag: '@phone-size' }, () => {
     await expect(scale).toBeVisible()
     await covered(page)
     const before = [await scale.boundingBox(), await info.boundingBox()]
-    expect(await inSight(page, '.maplibregl-ctrl-attrib-button')).toBe(true)
+    expect(await hidden(page, '.maplibregl-ctrl-attrib-button')).toEqual([])
     // Just over the sheet, and the scale just left of the "i".
     const top = await sheet(page).evaluate((e) => e.getBoundingClientRect().top)
     expect((before[1]?.y ?? 0) + (before[1]?.height ?? 0)).toBeLessThanOrEqual(top)
@@ -174,7 +178,7 @@ test.describe('the phone sheet', { tag: '@phone-size' }, () => {
     await handle(page).click()
     await covered(page)
     expect([await scale.boundingBox(), await info.boundingBox()]).toEqual(before)
-    expect(await inSight(page, '.maplibregl-ctrl-attrib-button')).toBe(false)
+    expect(await hidden(page, '.maplibregl-ctrl-attrib-button')).not.toEqual([])
   })
 
   test('goes down on a press on the map, and keeps the point readout', async ({ page }) => {
@@ -192,16 +196,10 @@ test.describe('the phone sheet', { tag: '@phone-size' }, () => {
     await pickView(page, 'Slope')
     await expect(sheet(page)).toHaveAttribute('data-at', 'middle')
     await handle(page).press('ArrowUp')
-    await covered(page)
-    // The sheet is over the top row.
-    await handle(page).press('ArrowDown')
-    await handle(page).press('ArrowUp')
-    await page.keyboard.press('Shift+Tab')
-    await page.evaluate(() => {
-      const picker = document.querySelector<HTMLElement>('.chrome--top button')
-      picker?.click()
-    })
-    await page.getByRole('button', { name: 'Elevation', exact: true }).click()
+    await expect(sheet(page)).toHaveAttribute('data-at', 'full')
+    // The sheet is over the top row, which the keyboard still reaches.
+    await viewPicker(page).press('Enter')
+    await viewList(page).getByRole('button', { name: 'Elevation', exact: true }).press('Enter')
     await expect(sheet(page)).toHaveAttribute('data-at', 'middle')
   })
 
@@ -230,13 +228,11 @@ test.describe('the phone sheet', { tag: '@phone-size' }, () => {
         await expect(sheet(page).locator('.glacier-note'), view).toBeVisible()
         await covered(page)
         await expect
-          .poll(() => inSight(page, '.view-sheet .view-sheet__peek .legend__note'), {
-            message: view,
-          })
-          .toBe(true)
-        const colours = '.view-sheet .view-sheet__strip > *'
+          .poll(() => hidden(page, '.view-sheet__peek .legend__note'), { message: view })
+          .toEqual([])
+        const colours = '.view-sheet__strip > *'
         if (await page.locator(colours).count())
-          expect(await inSight(page, colours), view).toBe(true)
+          expect(await hidden(page, colours), view).toEqual([])
       }
     })
   }

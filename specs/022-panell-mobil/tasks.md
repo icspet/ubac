@@ -10,9 +10,9 @@ One card and one PR per story, in this order. Stop and ask Alex if a JS limit is
 ## US2: the views in the sheet
 
 - [x] T003 [US2] Choose the height of the sheet from place and speed as pure functions, tests first
-- [ ] T004 [US2] One sheet with three heights that holds the legend and texts of every view on a phone (FR-001, FR-002, FR-004, FR-005)
-- [ ] T005 [US2] Fix the scale beside the credit's "i" over the low height, and remove the zone switcher on phones (FR-003)
-- [ ] T006 [US2] Draw the map behind the status bar of an iPhone when opened from the home screen
+- [x] T004 [US2] One sheet with three heights that holds the legend and texts of every view on a phone (FR-001, FR-002, FR-004, FR-005)
+- [x] T005 [US2] Fix the scale beside the credit's "i" over the low height, and remove the zone switcher on phones (FR-003)
+- [x] T006 [US2] Draw the map behind the status bar of an iPhone when opened from the home screen
 
 ## US3: the filter in the sheet
 

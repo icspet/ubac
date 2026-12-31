@@ -31,6 +31,12 @@ Alçada baixa: 204 px més la zona segura. Mitjana: el màxim de 460 px i el 52 
 
 Les funcions que trien l'alçada i calculen la resistència als extrems són pures i es proven sense navegador.
 
+Targeta 2, canvis sobre el prototip:
+
+- L'alçada baixa creix quan el que s'hi ha de llegir no hi cap (avisos, data, colors). Amb el butlletí caducat i una glacera a la vista, Allaus fa 254 px a 390 x 844.
+- Al mòbil girat (500 px d'alt o menys) es manté la llegenda d'abans, sense panell. El panell és per al mòbil dret.
+- El panell d'una línia acaba sobre el panell baix, així que ja no repeteix els avisos de la vista.
+
 ## Riscos
 
 - **JS en obrir**: queden uns 4 KB. El panell substitueix codi, i els llocs desats es carreguen a part. Si no hi cap, es para i decideix l'Alex.

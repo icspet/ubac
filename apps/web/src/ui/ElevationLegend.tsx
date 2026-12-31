@@ -4,9 +4,9 @@ import { GlacierNote } from './GlacierNote'
 import { Info } from './Info'
 import { LegendBox } from './LegendBox'
 import { LoadingColours } from './LoadingColours'
-import { legendHeight } from './publishHeight'
 import { RELIEF_NOTE } from './ReliefLegend'
 import { useReveal } from './useReveal'
+import { ViewPanel } from './ViewPanel'
 
 /** Highest band first, as on a mountain. */
 const bands = ELEVATION_BANDS.toReversed()
@@ -20,32 +20,47 @@ export function ElevationLegend({ map }: { map: MapLibreMap | null }) {
   const colours = useReveal(map, COLOURS, { prefetch: 'elevation' })
 
   return (
-    <section
-      ref={legendHeight}
-      className="legend legend--elevation surface"
-      aria-label="Elevation legend"
-    >
-      <LegendBox>
-        <GlacierNote map={map} view="elevation" />
-      </LegendBox>
-      <div className="legend__head">
-        <h2 className="legend__title">Elevation</h2>
-        <Info label="Elevation details">
-          {/* The high bands are close to white, and the hillshade is over them. */}
-          <p className="legend__note">{RELIEF_NOTE}</p>
-          <p className="legend__note">Elevation data: Mapterhorn.</p>
-        </Info>
-        {/* After the "i", so that the words never push it along. */}
-        <LoadingColours state={colours} />
-      </div>
-      <ul className="legend__list">
-        {bands.map((band) => (
-          <li key={band.from} className="legend__row">
-            <span className="legend__swatch" style={{ background: band.colour }} />
-            <span className="legend__figure">{band.label}</span>
-          </li>
-        ))}
-      </ul>
-    </section>
+    <ViewPanel
+      map={map}
+      view="elevation"
+      label="Elevation legend"
+      slots={{
+        title: 'Elevation',
+        aside: 'km',
+        loading: <LoadingColours state={colours} />,
+        strip: (
+          <ul className="legend__list">
+            {bands.map((band) => (
+              <li key={band.from} className="legend__row">
+                <span className="legend__swatch" style={{ background: band.colour }} />
+                {/* The sheet of a phone says each band by where it starts. */}
+                <span className="legend__figure" data-short={band.from / 1000}>
+                  {band.label}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ),
+        // The high bands are close to white, and the hillshade is over them.
+        note: <p className="legend__note">{RELIEF_NOTE}</p>,
+        warning: <GlacierNote map={map} view="elevation" />,
+        details: <p className="legend__note">Elevation data: Mapterhorn.</p>,
+      }}
+      wide={(s) => (
+        <>
+          <LegendBox>{s.warning}</LegendBox>
+          <div className="legend__head">
+            <h2 className="legend__title">{s.title}</h2>
+            <Info label="Elevation details">
+              {s.note}
+              {s.details}
+            </Info>
+            {/* After the "i", so that the words never push it along. */}
+            {s.loading}
+          </div>
+          {s.strip}
+        </>
+      )}
+    />
   )
 }

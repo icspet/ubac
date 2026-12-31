@@ -1,11 +1,4 @@
 .track-panel {
-  --notes-panel-height: min(
-    288px +
-    var(--steep-key, 0px),
-    100dvh -
-    var(--line-top, var(--ubac-under-compass)) -
-    60px
-  );
   position: absolute;
   top: var(--ubac-under-top);
   right: var(--ubac-edge-right);
@@ -73,199 +66,42 @@
   text-wrap: pretty;
 }
 
-/*
- * The warnings of a view with a line open are said once (#341): by the legend, or here where this
- * panel reaches over the legend. That of a glacier comes and goes: under the name and its buttons,
- * which it does not move, and it scrolls with the figures, so the panel keeps its size and
- * everything under this box its place. Those of the drawn snow and of the stations are always
- * there, and never scroll.
- */
-.track-panel__warnings,
-.track-panel__view-notes,
-.track-panel__body + .more-below {
-  display: var(--line-says-warnings, none);
-}
-
-/* Without a warning in it the panel says no "More below", as before. */
-.track-panel__warnings:empty,
-.track-panel__body:has(.track-panel__warnings:empty) + .more-below {
-  display: none;
-}
-
-.track-panel__warnings {
-  margin-bottom: 8px;
-}
-
-.track-panel__view-notes {
-  flex: none;
-  margin-top: 8px;
-}
-
-/* In the gap over what follows, so that the body gives up as little as it can. */
-.track-panel > .more-below {
-  flex: none;
-  margin-bottom: -8px;
-  line-height: 1;
-}
-
-/* Which legends are under the panel. Not Avalanche's, which stands under it, nor Elevation's while
-   drawing: it starts below the panel, but for a few pixels of height on the narrowest phones. */
-@media (--line-over-legend) {
-  .app:has(.track-panel):has(
-    .legend--slope,
-    .legend--sun,
-    .legend--aerial,
-    .legend--winter,
-    .legend--stations
-  ),
-  .app:has(.track-panel:not(.track-panel--drawing)):has(.legend--elevation) {
-    --line-says-warnings: block;
-    --legend-says-warnings: none;
-  }
-}
-
-/* Relief's is short, and only the shortest phones have it under the panel. */
-@media (--line-over-legend) and (--shortest) {
-  .app:has(.track-panel):has(.legend--relief) {
-    --line-says-warnings: block;
-    --legend-says-warnings: none;
-  }
-}
-
-/* A shared line and the box of a link make the panel taller on a narrow phone (Share.css): it
-   reaches the legend of taller ones too, and Relief's from the shortest. */
-@media (--docked-upright) and (--smallest) {
-  .app:has(.track-panel--shared .steep-key, .share):has(
-    .legend--slope,
-    .legend--sun,
-    .legend--aerial,
-    .legend--elevation,
-    .legend--winter,
-    .legend--stations,
-    .legend--relief
-  ) {
-    --line-says-warnings: block;
-    --legend-says-warnings: none;
-  }
-}
-
-/* Taller by the sentences of the view where it says them, down to the map's credit. */
-@media (--line-over-legend) {
-  .track-panel:has(.track-panel__view-notes .view-notes) {
-    max-height: var(--notes-panel-height);
-  }
-}
-
-@media (--docked-upright) and (--smallest) {
-  .app:has(.track-panel--shared .steep-key, .share)
-    .track-panel:has(.track-panel__view-notes .view-notes) {
-    max-height: var(--notes-panel-height);
-  }
-}
-
-/* On the smallest phones it needs the room of the zone switcher, as on one held sideways. */
-@media (--line-over-legend) and (--smallest) and (--very-short) {
-  .app:has(.track-panel__view-notes .view-notes) .chrome--bottom {
-    display: none;
-  }
-}
-
-/* Lower still, it needs the row of the compass and the map's buttons too, as while drawing: or the
-   name, "Remove line" and the crevasse warning have no row to scroll in. */
-@media (--line-over-legend) and (--barely-tall) {
-  .app:has(.track-panel__view-notes .view-notes) {
-    --line-top: var(--ubac-under-top);
-  }
-
-  .app:has(.track-panel__view-notes .view-notes) .track-panel {
-    top: var(--line-top);
-  }
-
-  .app:has(.track-panel__view-notes .view-notes) :is(.compass, .map-tools) {
-    display: none;
-  }
-}
-
-/* With its charts open the panel grows, so that they are seen whole where the phone has the height.
-   The legend gives up what the panel says too, its colours and its link, and what moves the sun. It
-   keeps every note and all it says of the data (constitution I), and the panel ends over it. Not in
-   Avalanche, whose legend is the danger scale. Elevation keeps its bands: only it has their key. */
+/* On a phone held upright it ends over the low sheet, with a row for the scale and the credit:
+   nothing covers the colours and the warning of the view (spec 022). */
 @media (--phone-upright) {
-  .app:has(.track-panel .profile):not(:has(.legend--avalanche)) {
-    --line-says-warnings: none;
-    --legend-says-warnings: initial;
-  }
-
-  .app:has(.track-panel--drawing .profile):not(:has(.legend--avalanche)) {
-    --line-top: var(--ubac-under-top);
-  }
-
-  .app:has(.track-panel .profile):not(:has(.legend--avalanche)) .track-panel {
-    /* The figures, both charts and their axis, over the key and the warning: the rest is map. */
-    --charts-height: 440px;
+  .app:has(.view-sheet) .track-panel {
     --room: calc(
       100dvh -
       var(--line-top, var(--ubac-under-compass)) -
       var(--filter-row, 0px) -
-      var(--ubac-over-switcher)
+      var(--sheet-low, 0px) -
+      44px
     );
-    max-height: max(
-      200px,
-      min(var(--charts-height), var(--room) - 78px, var(--room) - var(--legend-height, 0px) - 24px)
+    max-height: min(
+      max(200px + var(--steep-key, 0px), 100dvh - 500px - var(--filter-row, 0px)),
+      var(--room)
     );
   }
 
-  .app:has(.track-panel .profile):not(:has(.legend--avalanche)) .legend {
-    right: var(--ubac-edge-right);
-    width: auto;
-    padding-block: 8px;
+  .app:has(.view-sheet) .track-panel--drawing {
+    --line-top: var(--ubac-under-top);
   }
 
-  .app:has(.track-panel .profile):not(:has(.legend--avalanche))
-    .legend:not(.legend--elevation)
-    :is(
-      .legend__list:not(.sun-key, :has(.unknown-key)),
-      .legend__head:not(:has(.legend__loading:not(:empty))),
-      .sun-top,
-      .sun-hour
-    ),
-  .app:has(.track-panel .steep-key):has(.profile):not(:has(.legend--avalanche))
-    .legend
-    .legend__link {
-    display: none;
+  /* With its charts open it takes all the room, so that they are seen whole where there is any. */
+  .app:has(.view-sheet) .track-panel:has(.profile) {
+    max-height: min(440px, var(--room));
   }
 }
 
-/* Of the key of Slope it keeps the grey, where the sentence of the legend does not carry it. */
-@media (--phone-upright) {
-  .app:has(.track-panel .profile)
-    .legend--slope
-    :is(.legend__row:not(.unknown-key), .legend__list:not([data-coverage="unknown"] *)) {
-    display: none;
-  }
-}
-
-/* There the bands of Elevation and the notes of Winter leave the panel no room to grow: it stays
-   over them, and says the warnings itself. */
-@media (--phone-upright) and (--shortest) {
-  .app:has(.track-panel .profile):has(:is(.legend--elevation, .legend--winter)):not(
-    :has(.legend--avalanche)
-  ) {
-    --line-says-warnings: block;
-    --legend-says-warnings: none;
+/* A short phone has no room for it under the compass: it takes that row and that of the map's
+   buttons, as while drawing. */
+@media (--phone-upright) and (--very-short) {
+  .app:has(.view-sheet) .track-panel {
+    --line-top: var(--ubac-under-top);
+    top: var(--line-top);
   }
 
-  .app:has(.track-panel .profile):has(:is(.legend--elevation, .legend--winter)):not(
-      :has(.legend--avalanche)
-    )
-    .track-panel {
-    max-height: var(--notes-panel-height);
-  }
-}
-
-/* No strip of map is left there for the scale. */
-@media (--phone-upright) and (--narrowest) {
-  .app:has(.track-panel .profile) .map-scale {
+  .app:has(.view-sheet):has(.track-panel) :is(.compass, .map-tools) {
     display: none;
   }
 }

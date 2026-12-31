@@ -26,12 +26,16 @@ export type SheetStops = Readonly<{ full: 0; middle?: number; low: number }>
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 
-/** `tall`: the height of the whole sheet. `safe`: the room the phone keeps at its foot. */
-export function sheetStops(tall: number, screen: number, safe: number, roomy: boolean): SheetStops {
-  const low = Math.max(0, tall - SHEET.low - safe - SHEET.side)
+/**
+ * `tall`: the height of the whole sheet. `safe`: the room the phone keeps at its foot. `need`: what
+ * has to be read at the low height; more than `SHEET.low` of it makes that height taller, so that
+ * no warning is cut off (constitution I).
+ */
+export function sheetStops(tall: number, screen: number, safe: number, need: number): SheetStops {
+  const low = Math.max(0, tall - Math.max(SHEET.low, need) - safe - SHEET.side)
   const middle =
     tall - Math.min(tall - SHEET.mapLeft, Math.max(SHEET.middleMin, screen * SHEET.middleShare))
-  return roomy && middle < low ? { full: 0, middle, low } : { full: 0, low }
+  return middle < low ? { full: 0, middle, low } : { full: 0, low }
 }
 
 /** The heights a sheet has, from the full one down. */

@@ -1,6 +1,7 @@
 import type { Inset } from '@ubac/map-engine/track'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { motionQuery, PHONE_UPRIGHT } from '../media'
+import { sheetCovers } from '../ui/publishHeight'
 
 /** Room between what is framed and the controls, for the relief and the marks on it. */
 const GAP = 32
@@ -19,7 +20,8 @@ export function measureInset(panel: DOMRect | undefined, width: number, height: 
   const switcher = rect('.chrome--bottom .segmented')?.top ?? height
   if (window.matchMedia(PHONE_UPRIGHT).matches) {
     const sheet = panel && panel.bottom >= height - 1
-    const under = Math.min(legend?.top ?? switcher, switcher, sheet ? panel.top : height)
+    // The sheet at its low height, wherever it is now: the camera does not go by its height.
+    const under = Math.min(height - sheetCovers(), sheet ? panel.top : height)
     return {
       top: (panel && !sheet ? panel.bottom : row) + GAP,
       bottom: height - under + GAP,

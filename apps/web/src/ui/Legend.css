@@ -15,13 +15,6 @@
   white-space: normal;
 }
 
-/* On a phone the zone switcher spans the bottom, so the legend sits above it. */
-@media (--phone) {
-  .legend {
-    bottom: var(--ubac-over-switcher);
-  }
-}
-
 .legend__title {
   margin: 0 0 8px;
   font: 700 15px / 1.2 var(--ubac-font-sans);
@@ -201,40 +194,6 @@
   }
 }
 
-/* Upright: under the compass row and the panel of a line, over the switcher, with a row left for
-   the map's scale and credit. Never less than what a legend needs beside its warning: on a short
-   phone that is more than the room, and the panel of a line covers the top of the legend (#341). */
-@media (--phone-upright) {
-  .legend:where(:has(.glacier-note)) {
-    --legend-least: 240px;
-    max-height: max(
-      var(--legend-least),
-      100dvh -
-      var(--ubac-under-compass) -
-      var(--ubac-over-switcher) -
-      var(--ubac-touch) -
-      var(--track-panel-height, 0px) -
-      4px
-    );
-  }
-}
-
-/* The shortest one: the warning gives way sooner, and leaves the middle of the map in sight.
-   Not the five bands of Elevation, which with it need all the room there is, and tighter. */
-@media (--phone-upright) and (--shortest) {
-  .legend:where(:has(.glacier-note):not(.legend--sun, .legend--avalanche, .legend--elevation)) {
-    max-height: var(--legend-least);
-  }
-
-  .legend--elevation {
-    padding-block: 8px;
-  }
-
-  .legend--elevation :is(.legend__head, .legend__list) {
-    margin-bottom: 2px;
-  }
-}
-
 /* Held sideways: under the top row. Always, so that the warning's arrival moves no control. */
 @media (--low) {
   .legend {
@@ -322,20 +281,13 @@
   }
 }
 
-/* In the panel of a line: small as its other sentences. */
-.unknown-note {
-  margin-bottom: 0;
-  color: var(--ubac-grafit-300);
-  font: var(--ubac-type-note);
-}
-
 /* A sentence or a word among words, not a figure. */
-:is(.unknown-note, .sun-key) .legend__figure {
+.sun-key .legend__figure {
   font: inherit;
 }
 
 /* Where there is no row to spare, what is said of the ground with no data carries its grey, in place
-   of the row: with the panel of a line, and held sideways on the narrowest phones. */
+   of the row: held sideways on the narrowest phones. */
 .legend__status .legend__swatch {
   display: none;
   margin-right: 6px;
@@ -347,24 +299,6 @@
   }
 
   .legend:has(.legend__status .legend__swatch) .unknown-key {
-    display: none;
-  }
-}
-
-@media (--phone-upright) {
-  .app:has(.track-panel) .legend__status .legend__swatch {
-    display: inline-block;
-  }
-
-  .app:has(.track-panel) .legend:has(.legend__status .legend__swatch) .unknown-key {
-    display: none;
-  }
-}
-
-/* There the panel of a line names the grey itself, but for one with its charts open
-   (TrackPanel.css). */
-@media (--line-over-legend) {
-  .app:has(.track-panel):not(:has(.profile)) .legend--slope .unknown-key {
     display: none;
   }
 }

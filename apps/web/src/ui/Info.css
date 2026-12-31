@@ -40,23 +40,6 @@
   width: auto;
 }
 
-/* Held upright the details take the legend's width. */
-@media (--phone) and (--tall) {
-  .legend .info__panel {
-    right: 0;
-    width: auto;
-    /* Never under the top row. */
-    max-height: calc(
-      100dvh -
-      var(--ubac-under-top) -
-      var(--ubac-over-switcher) -
-      var(--legend-height, 0px) -
-      8px
-    );
-    overflow-y: auto;
-  }
-}
-
 @media (--low) {
   /* Too low to open over the legend: the details go beside it, clear of the zone switcher. */
   .legend .info__panel {
