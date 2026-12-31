@@ -4,8 +4,8 @@ One card and one PR per story, in this order. Stop and ask Alex if a JS limit is
 
 ## US1: icons and top row
 
-- [ ] T001 [US1] Draw the views with the full shapes of set C, in the picker and its list (`apps/web/src/ui/icons.ts`, `Icon.tsx`; `DESIGN.md`)
-- [ ] T002 [US1] Remove the logo button on every screen size, with its styles and its query (`apps/web/src/ui/Brand.*`, `media.ts`)
+- [x] T001 [US1] Draw the views with the full shapes of set C, in the picker and its list (`apps/web/src/ui/icons.ts`, `Icon.tsx`; `DESIGN.md`)
+- [x] T002 [US1] Remove the logo button on every screen size, with its styles and its query (`apps/web/src/ui/Brand.*`, `media.ts`)
 
 ## US2: the views in the sheet
 
@@ -27,3 +27,8 @@ One card and one PR per story, in this order. Stop and ask Alex if a JS limit is
 
 - [ ] T010 [US5] Open the search from the foot of the screen, at the full height
 - [ ] T011 [US5] Save, list and remove places on the device (FR-006)
+
+## US6: the computer
+
+- [ ] T012 [US6] One bar at the foot with the tabs and the search field, in place of the zone switcher
+- [ ] T013 [US6] One panel at the left with the content of each tab, and the map controls at the top right

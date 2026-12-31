@@ -514,7 +514,7 @@
   }
 
   /* What the sheet covers is put away, not left half under it. */
-  .app:has(.filter--open) :is(.brand, .view-picker, .search, .draw-line, .open-track, .compass) {
+  .app:has(.filter--open) :is(.view-picker, .search, .draw-line, .open-track, .compass) {
     visibility: hidden;
   }
 }

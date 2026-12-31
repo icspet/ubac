@@ -21,7 +21,6 @@
 
 /* Glass surface: map stays legible underneath, chrome stays readable on any terrain. */
 .surface,
-.brand,
 .segmented {
   background: var(--ubac-glass);
   backdrop-filter: blur(18px) saturate(1.2);

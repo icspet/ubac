@@ -157,6 +157,19 @@
   background: var(--ubac-grafit-700);
 }
 
+/* Forced colours take the ground away, and every view has the same kind of icon. */
+@media (forced-colors: active) {
+  .view-picker__option[aria-pressed="true"] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .view-picker__option[aria-pressed="true"]:focus-visible {
+    outline-color: CanvasText;
+  }
+}
+
 .view-picker__option[aria-disabled="true"] {
   color: var(--ubac-grafit-500);
   cursor: default;

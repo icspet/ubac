@@ -205,7 +205,7 @@
 
   .search[data-expanded="true"] .search__field {
     display: flex;
-    /* Covers the brand and the view picker, so the glass is opaque enough not to show them. */
+    /* Covers the view picker, so the glass is opaque enough not to show them. */
     background: var(--ubac-raised);
     position: absolute;
     top: 0;

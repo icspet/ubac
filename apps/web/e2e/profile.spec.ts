@@ -675,7 +675,6 @@ test.describe('line profile', () => {
             await toggle(page).click()
           }
           const controls = [
-            '.brand',
             '.view-picker__button',
             '.open-track',
             width > 720 ? '.search__field' : '.search__open',

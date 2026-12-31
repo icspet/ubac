@@ -246,7 +246,6 @@ test.describe('elevation view', () => {
         const box = legend(page, view)
         await expect(box).toBeInViewport({ ratio: 1 })
         const controls = [
-          '.brand',
           '.view-picker__button',
           '.open-track',
           width > 720 ? '.search__field' : '.search__open',

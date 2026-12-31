@@ -531,7 +531,6 @@ for (const size of SIZES) {
     await allow(page)
     await open(page)
     const chrome = [
-      '.brand',
       '.view-picker__button',
       '.draw-line',
       '.open-track',

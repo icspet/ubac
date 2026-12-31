@@ -790,7 +790,7 @@ for (const size of SIZES) {
       await expect.poll(cut).toBeLessThanOrEqual(0)
     }
     await expect.poll(() => spilled(page)).toEqual([])
-    const chrome = ['.brand', '.view-picker__button', '.compass', '.legend']
+    const chrome = ['.view-picker__button', '.compass', '.legend']
     await clear(page, [...chrome, '.filter'], size)
     await expect(p.getByText(FLAT)).toBeInViewport({ ratio: 1 })
     await expect(p.getByText(NOTE)).toBeInViewport({ ratio: 1 })
@@ -1009,7 +1009,6 @@ for (const size of SIZES) {
     await page.setViewportSize(size)
     await open(page, { unmatched: 4 })
     const chrome = [
-      '.brand',
       '.view-picker__button',
       '.draw-line',
       '.open-track',

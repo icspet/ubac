@@ -117,7 +117,7 @@ test.describe('sun view', () => {
     expect(await page.evaluate(() => window.__ubacMap?.getSource('ubac-sun-near'))).toBeUndefined()
   })
 
-  // It opened over the legend, up to under the logo and the view picker of a low window.
+  // It opened over the legend, up to under the view picker of a low window.
   test('its calendar is all in sight, under nothing', async ({ page, isMobile }) => {
     const sizes = isMobile
       ? [
@@ -369,7 +369,6 @@ test.describe('sun view', () => {
       await legend(page).evaluate((box) => Promise.all(box.getAnimations().map((a) => a.finished)))
       await keepPicture(page, `sun-${width}x${height}`)
       const controls = [
-        '.brand',
         '.view-picker__button',
         '.open-track',
         width > 720 ? '.search__field' : '.search__open',

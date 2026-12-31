@@ -779,7 +779,6 @@ test.describe('avalanche view', () => {
         await frameDrawn(page)
         const controls = [
           panel,
-          '.brand',
           '.view-picker__button',
           '.open-track',
           width > 720 ? '.search__field' : '.search__open',
