@@ -1,0 +1,70 @@
+/**
+ * The geometry of the sheet at the foot of a phone (spec 022), in pixels. `y` is how far down it
+ * is from its full height, so 0 is full and it grows as the sheet goes down.
+ */
+export const SHEET = {
+  /** What stays on screen at the low height: the colours, the date and the warning of the view. */
+  low: 204,
+  /** The middle height is this share of the screen, and never less than `middleMin`. */
+  middleShare: 0.52,
+  middleMin: 460,
+  /** Map left over the sheet at the middle height, on a screen too low for `middleMin`. */
+  mapLeft: 80,
+  /** Room at its sides and foot under the full height. */
+  side: 8,
+  radius: 28,
+} as const
+
+/** How far ahead a flick is followed to choose where the sheet stops, in seconds. */
+const AHEAD = 0.18
+/** How much of the finger's way the sheet follows past its ends. */
+const GIVE = { over: 0.15, under: 0.25 }
+
+export type SheetHeight = 'full' | 'middle' | 'low'
+/** A low screen has no room for the middle one. */
+export type SheetStops = Readonly<{ full: 0; middle?: number; low: number }>
+
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
+
+/** `tall`: the height of the whole sheet. `safe`: the room the phone keeps at its foot. */
+export function sheetStops(tall: number, screen: number, safe: number, roomy: boolean): SheetStops {
+  const low = Math.max(0, tall - SHEET.low - safe - SHEET.side)
+  const middle =
+    tall - Math.min(tall - SHEET.mapLeft, Math.max(SHEET.middleMin, screen * SHEET.middleShare))
+  return roomy && middle < low ? { full: 0, middle, low } : { full: 0, low }
+}
+
+/** The heights a sheet has, from the full one down. */
+const heights = (stops: SheetStops) =>
+  (['full', 'middle', 'low'] as const).filter((height) => stops[height] !== undefined)
+
+/** Where a sheet let go at `y` stops, with the speed of the finger in px/s. */
+export function restingHeight(stops: SheetStops, y: number, speed: number): SheetHeight {
+  const ahead = y + speed * AHEAD
+  const away = (height: SheetHeight) => Math.abs((stops[height] ?? 0) - ahead)
+  return heights(stops).reduce((best, next) => (away(next) < away(best) ? next : best))
+}
+
+/** The next height up or down, or the same one at an end. */
+export function nextHeight(stops: SheetStops, from: SheetHeight, up: boolean): SheetHeight {
+  const all = heights(stops)
+  const at = Math.max(0, all.indexOf(from))
+  return all[clamp(at + (up ? -1 : 1), 0, all.length - 1)] ?? from
+}
+
+/** Where the sheet is with the finger at `y`: past its ends it gives a little and never leaves. */
+export function givingWay(stops: SheetStops, y: number): number {
+  if (y < 0) return y * GIVE.over
+  return y > stops.low ? stops.low + (y - stops.low) * GIVE.under : y
+}
+
+/** What of its look goes with its place: 0 at the full height, 1 from the next one down. */
+export function openness(stops: SheetStops, y: number): number {
+  return clamp(y / (stops.middle ?? stops.low), 0, 1)
+}
+
+/** 0 while the whole text shows, 1 at the low height, where only its first part does. */
+export function folding(stops: SheetStops, y: number): number {
+  const from = stops.middle ?? 0
+  return stops.low > from ? clamp((y - from) / (stops.low - from), 0, 1) : 0
+}
