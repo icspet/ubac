@@ -9,31 +9,32 @@ import { gzipSync } from 'node:zlib'
 // kept tight, and what is loaded only when a view, a line or a video asks for it.
 const BUDGET_KB = { 'js on opening': 570, 'js later': 100, css: 30 }
 
-/** The workers the map starts as it opens. No import names them, so they are listed here. */
-const OPENING_WORKERS = ['map-worker-entry', 'maplibre-gl-worker']
-
 const dist = process.argv[2] ?? 'apps/web/dist'
 const assets = join(dist, 'assets')
 const totals = { 'js on opening': 0, 'js later': 0, css: 0 }
 const files = readdirSync(assets).filter((file) => /\.(m?js|css)$/.test(file))
 
-/** The files the page asks for by itself: those of its HTML and all they import at once. */
+/**
+ * The files the page asks for by itself: those of its HTML, all they import at once and the workers
+ * they start, which are named by their address from the root.
+ */
 const opening = new Set()
+let workers = 0
 const open = (file) => {
   if (opening.has(file) || !files.includes(file)) return
   opening.add(file)
   if (file.endsWith('.css')) return
   const code = readFileSync(join(assets, file), 'utf8')
   for (const [, name] of code.matchAll(/(?:\bfrom|\bimport)\s*["']\.\/([^"']+)["']/g)) open(name)
+  for (const [, name] of code.matchAll(/["'`]\/assets\/([^"'`]+\.m?js)["'`]/g)) {
+    workers++
+    open(name)
+  }
 }
 const page = readFileSync(join(dist, 'index.html'), 'utf8')
 for (const [, name] of page.matchAll(/\/assets\/([^"]+\.js)"/g)) open(name)
-if (opening.size === 0) throw new Error('No script found in index.html')
-for (const worker of OPENING_WORKERS) {
-  const found = files.filter((file) => file.startsWith(`${worker}-`))
-  if (found.length !== 1) throw new Error(`${found.length} files for the worker ${worker}, not 1`)
-  open(found[0])
-}
+// The map cannot do without them: with none found, the build names them in another way.
+if (workers === 0) throw new Error('No worker found in what the page loads')
 
 /** In the diagnostics panel (`src/dev/`), which must not be in the public build. */
 const PRIVATE = 'ubac-diagnostics'

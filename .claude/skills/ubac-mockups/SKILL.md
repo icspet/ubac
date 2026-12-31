@@ -39,7 +39,7 @@ Read first: `DESIGN.md` (the system), `PRODUCT.md` (what the screen is for), and
 Both are for mockups and nowhere else. A mockup is throwaway, `apps/web` is not: the shipped UI
 stays plain CSS on the tokens. Neither is an npm dependency, since both are copied in, but
 Aceternity needs Tailwind and Motion (framer-motion), and Motion alone is about 40 KB gzip
-against the 58 KB the bundle budget has left. Use the free components; All-Access is paid.
+against what the bundle budget has left (`pnpm perf:budget`). Use the free components; All-Access is paid.
 
 shadcn/ui gives you the markup and behaviour of a sheet, popover, dialog or segmented control.
 Restyle it from `--ubac-*` until none of its own look survives, because that default look is what
