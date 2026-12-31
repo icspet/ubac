@@ -61,6 +61,7 @@ La referència és Flighty: un sol panell a baix, amb tres alçades, que es mou 
 1. **Given** una línia dibuixada o un GPX obert, **Then** té la seva pestanya, amb les xifres a l'alçada baixa i els gràfics i les accions més amunt.
 2. **Given** la pestanya de la vista, **Then** la línia continua al mapa.
 3. **Given** un avís de la línia, **Then** es llegeix a l'alçada baixa.
+4. **Given** la pestanya de la línia o la de llocs amb els colors de pendent, neu o allaus al mapa, **Then** l'avís i la data de la vista es continuen llegint (constitució I).
 
 ### User Story 5 - Buscar i llocs desats (Priority: P2)
 
