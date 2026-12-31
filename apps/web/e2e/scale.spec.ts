@@ -110,7 +110,10 @@ for (const [width, height] of [
     const clear = async (others: string[]) => {
       const info = await box('.maplibregl-ctrl-attrib-button')
       const scale = await box('.map-scale')
-      expect(scale.x + scale.width).toBeLessThanOrEqual(info.x)
+      // On most phones the "i" is in the corner of the screen, under the scale.
+      const cornered = width > 350 && width <= 720
+      if (cornered) expect(scale.y + scale.height).toBeLessThanOrEqual(info.y)
+      else expect(scale.x + scale.width).toBeLessThanOrEqual(info.x)
       expect(width - info.x - info.width).toBeLessThan(24)
       expect(info.y).toBeGreaterThan(height / 4)
       for (const selector of others) {

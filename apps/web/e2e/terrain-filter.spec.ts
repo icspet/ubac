@@ -1041,10 +1041,10 @@ for (const size of SHARED) {
     tag: sizeTag(size.width < 1000),
   }, async ({ page }) => {
     await page.setViewportSize(size)
-    // How small the folded filter is with nothing to warn of.
+    // How small the folded filter is with nothing to warn of: three lines of messages at most.
     await withoutIce(page)
     const { chip } = await shareWithLine(page, size)
-    expect((await chip.boundingBox())?.height).toBeLessThanOrEqual(52)
+    expect((await chip.boundingBox())?.height).toBeLessThan(53)
     await keepPicture(page, `line-${size.width}x${size.height}`)
   })
 }

@@ -208,14 +208,13 @@
   }
 }
 
-/* A phone held upright: bottom right, as on a computer, over the legend, which is as wide as the
-   screen. */
+/* A phone held upright: the "i" in the corner of the screen, as on a computer, and the scale over
+   the legend, which is as wide as the screen. */
 @media (--phone-upright) {
   .maplibregl-ctrl-bottom-right {
-    top: auto;
     /* Over the legend, or the card in its place. Where the panel of a line leaves no room between
        them, under that panel. */
-    bottom: min(
+    --over-legend: min(
       calc(var(--ubac-over-switcher) + max(var(--legend-height, -8px), var(--region-height, -8px))),
       calc(
         100dvh -
@@ -225,10 +224,56 @@
         44px
       )
     );
+    bottom: env(safe-area-inset-bottom);
+  }
+
+  .maplibregl-ctrl-bottom-right .map-scale {
+    position: absolute;
+    right: 0;
+    bottom: calc(var(--over-legend) - env(safe-area-inset-bottom));
+  }
+
+  /* Open, the text is a card over the legend's place, or it would cover the switcher. The "i" stays
+     where it is, to close it. */
+  .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib.maplibregl-compact {
+    width: 24px;
+    height: 24px;
+    /* 2 px less than MapLibre's: at 360 px wide the switcher ends there. */
+    margin-right: 8px;
+    padding: 0;
+    background: radial-gradient(circle closest-side, var(--ubac-glass) 80%, transparent 84%);
+    box-shadow: none;
+  }
+
+  /* The touch area ends at the edge of the screen: it grows inward by those 2 px. */
+  .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib-button::after {
+    right: -8px;
+    left: -16px;
+  }
+
+  .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib-inner {
+    position: absolute;
+    top: var(--credit-top, auto);
+    right: var(--credit-right, 0px);
+    bottom: var(
+      --credit-bottom,
+      calc(var(--ubac-over-switcher) - env(safe-area-inset-bottom) - 10px)
+    );
+    box-sizing: border-box;
+    width: max-content;
+    max-width: calc(100vw - 32px - var(--credit-right, 0px));
+    scrollbar-width: none;
+    padding: 4px 10px;
+    border-radius: var(--ubac-radius-chip);
+    background: var(--ubac-raised);
+    box-shadow: var(--ubac-shadow-raised);
   }
 
   /* What rises from the bottom covers that place. */
   .app:has(.filter--open) .maplibregl-ctrl-bottom-right {
+    --credit-top: 0;
+    --credit-right: 34px;
+    --credit-bottom: auto;
     top: var(--ubac-under-compass);
     bottom: auto;
   }
@@ -237,10 +282,17 @@
     top: 0;
     bottom: auto;
   }
+
+  .app:has(.filter--open) .maplibregl-ctrl-bottom-right .map-scale {
+    position: static;
+  }
 }
 
 @media (--phone-upright) and (--docked) {
   .app:has(.readout__card[data-pinned="true"]) .maplibregl-ctrl-bottom-right {
+    --credit-top: 0;
+    --credit-right: 34px;
+    --credit-bottom: auto;
     top: var(--ubac-under-compass);
     bottom: auto;
   }
@@ -248,5 +300,21 @@
   .app:has(.readout__card[data-pinned="true"]) .maplibregl-ctrl-attrib-button {
     top: 0;
     bottom: auto;
+  }
+
+  .app:has(.readout__card[data-pinned="true"]) .maplibregl-ctrl-bottom-right .map-scale {
+    position: static;
+  }
+}
+
+/* The switcher leaves no room beside it: the "i" stays with the scale. */
+@media (--phone-upright) and (--narrowest) {
+  .maplibregl-ctrl-bottom-right {
+    --credit-bottom: 32px;
+    bottom: var(--over-legend);
+  }
+
+  .maplibregl-ctrl-bottom-right .map-scale {
+    position: static;
   }
 }

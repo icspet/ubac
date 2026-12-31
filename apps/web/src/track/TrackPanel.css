@@ -151,20 +151,21 @@
 
 /* Taller by the sentences of the view where it says them, down to the map's credit. */
 @media (--line-over-legend) {
-  .track-panel:has(.track-panel__view-notes) {
+  .track-panel:has(.track-panel__view-notes .view-notes) {
     max-height: var(--notes-panel-height);
   }
 }
 
 @media (--docked-upright) and (--smallest) {
-  .app:has(.track-panel--shared .steep-key, .share) .track-panel:has(.track-panel__view-notes) {
+  .app:has(.track-panel--shared .steep-key, .share)
+    .track-panel:has(.track-panel__view-notes .view-notes) {
     max-height: var(--notes-panel-height);
   }
 }
 
 /* On the smallest phones it needs the room of the zone switcher, as on one held sideways. */
 @media (--line-over-legend) and (--smallest) and (--very-short) {
-  .app:has(.track-panel__view-notes) .chrome--bottom {
+  .app:has(.track-panel__view-notes .view-notes) .chrome--bottom {
     display: none;
   }
 }
@@ -172,15 +173,99 @@
 /* Lower still, it needs the row of the compass and the map's buttons too, as while drawing: or the
    name, "Remove line" and the crevasse warning have no row to scroll in. */
 @media (--line-over-legend) and (--barely-tall) {
-  .app:has(.track-panel__view-notes) {
+  .app:has(.track-panel__view-notes .view-notes) {
     --line-top: var(--ubac-under-top);
   }
 
-  .app:has(.track-panel__view-notes) .track-panel {
+  .app:has(.track-panel__view-notes .view-notes) .track-panel {
     top: var(--line-top);
   }
 
-  .app:has(.track-panel__view-notes) :is(.compass, .map-tools) {
+  .app:has(.track-panel__view-notes .view-notes) :is(.compass, .map-tools) {
+    display: none;
+  }
+}
+
+/* With its charts open the panel grows, so that they are seen whole where the phone has the height.
+   The legend gives up what the panel says too, its colours and its link, and what moves the sun. It
+   keeps every note and all it says of the data (constitution I), and the panel ends over it. Not in
+   Avalanche, whose legend is the danger scale. Elevation keeps its bands: only it has their key. */
+@media (--phone-upright) {
+  .app:has(.track-panel .profile):not(:has(.legend--avalanche)) {
+    --line-says-warnings: none;
+    --legend-says-warnings: initial;
+  }
+
+  .app:has(.track-panel--drawing .profile):not(:has(.legend--avalanche)) {
+    --line-top: var(--ubac-under-top);
+  }
+
+  .app:has(.track-panel .profile):not(:has(.legend--avalanche)) .track-panel {
+    /* The figures, both charts and their axis, over the key and the warning: the rest is map. */
+    --charts-height: 440px;
+    --room: calc(
+      100dvh -
+      var(--line-top, var(--ubac-under-compass)) -
+      var(--filter-row, 0px) -
+      var(--ubac-over-switcher)
+    );
+    max-height: max(
+      200px,
+      min(var(--charts-height), var(--room) - 78px, var(--room) - var(--legend-height, 0px) - 24px)
+    );
+  }
+
+  .app:has(.track-panel .profile):not(:has(.legend--avalanche)) .legend {
+    right: var(--ubac-edge-right);
+    width: auto;
+    padding-block: 8px;
+  }
+
+  .app:has(.track-panel .profile):not(:has(.legend--avalanche))
+    .legend:not(.legend--elevation)
+    :is(
+      .legend__list:not(.sun-key, :has(.unknown-key)),
+      .legend__head:not(:has(.legend__loading:not(:empty))),
+      .sun-top,
+      .sun-hour
+    ),
+  .app:has(.track-panel .steep-key):has(.profile):not(:has(.legend--avalanche))
+    .legend
+    .legend__link {
+    display: none;
+  }
+}
+
+/* Of the key of Slope it keeps the grey, where the sentence of the legend does not carry it. */
+@media (--phone-upright) {
+  .app:has(.track-panel .profile)
+    .legend--slope
+    :is(.legend__row:not(.unknown-key), .legend__list:not([data-coverage="unknown"] *)) {
+    display: none;
+  }
+}
+
+/* There the bands of Elevation and the notes of Winter leave the panel no room to grow: it stays
+   over them, and says the warnings itself. */
+@media (--phone-upright) and (--shortest) {
+  .app:has(.track-panel .profile):has(:is(.legend--elevation, .legend--winter)):not(
+    :has(.legend--avalanche)
+  ) {
+    --line-says-warnings: block;
+    --legend-says-warnings: none;
+  }
+
+  .app:has(.track-panel .profile):has(:is(.legend--elevation, .legend--winter)):not(
+      :has(.legend--avalanche)
+    )
+    .track-panel {
+    max-height: var(--notes-panel-height);
+  }
+}
+
+/* No strip of map is left there for the scale. */
+@media (--phone-upright) and (--narrowest) {
+  .app:has(.track-panel .profile) .map-scale {
     display: none;
   }
 }

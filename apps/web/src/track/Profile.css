@@ -292,13 +292,24 @@
 }
 
 /* Both charts and their axis in sight under the key of the line's colours. */
-@media (--phone-upright) {
+@media (--phone-upright) and (--short) {
   .chart__plot--elevation {
     height: 44px;
   }
 
   .chart__plot--slope {
     height: 50px;
+  }
+}
+
+/* The key and the notes take more rows there. */
+@media (--smallest) and (--tall) and (--short) {
+  .chart__plot--elevation {
+    height: 36px;
+  }
+
+  .chart__plot--slope {
+    height: 40px;
   }
 }
 

@@ -265,15 +265,29 @@ test.describe('legends @light-map', () => {
     [844, 390],
     [568, 320],
   ] as const) {
-    for (const line of [false, true]) {
-      test(`the grey of Slope is named at ${width}x${height}${line ? ' with a line' : ''} @phone-size`, async ({
+    for (const [line, view, failed] of [
+      ['', 'Slope', false],
+      [' with a line', 'Slope', false],
+      [' with a line', 'Slope', true],
+      [' with its charts', 'Slope', false],
+      [' with its charts', 'Slope', true],
+      [' with its charts', 'Winter', false],
+    ] as const) {
+      const why = failed ? ', not loaded' : ''
+      test(`the grey of ${view}${why} is named at ${width}x${height}${line} @phone-size`, async ({
         page,
       }) => {
         await page.setViewportSize({ width, height })
+        if (failed) await page.route(SLOPE_DATA, (route) => route.fulfill({ status: 503 }))
         if (line) {
           await page.goto(drawnLink())
           await page.locator('[data-map-ready]').waitFor()
-          await pickView(page, 'Slope')
+          await pickView(page, view)
+          const charts = page
+            .locator('.track-panel')
+            .getByRole('button', { name: /^Charts( and trim)?$/ })
+          const open = (await charts.getAttribute('aria-expanded')) === 'true'
+          if (open !== line.includes('charts')) await charts.click()
           await page.evaluate((c) => window.__ubacMap?.jumpTo({ center: c, zoom: 12 }), NOWHERE)
         } else await open(page, 'slope', 12, NOWHERE)
         const named = () =>
@@ -292,7 +306,8 @@ test.describe('legends @light-map', () => {
                 .map((swatch) => swatch.parentElement?.textContent),
             )
         await expect.poll(async () => (await named()).length).toBeGreaterThan(0)
-        for (const words of await named()) expect(words).toMatch(/no data|no slope data/i)
+        await keepPicture(page, 'named')
+        for (const words of await named()) expect(words).toMatch(/no data|no slope|did not load/i)
       })
     }
   }

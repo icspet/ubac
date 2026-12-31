@@ -44,6 +44,7 @@ import { ExportButton } from './ExportButton'
 import { frameLine } from './frameLine'
 import { LineFigures } from './LineFigures'
 import { LineProfileView } from './LineProfileView'
+import { placeChartInfo } from './placeChartInfo'
 import { ShareLink } from './ShareLink'
 import { SteepKey } from './SteepKey'
 import { TrimControls } from './TrimControls'
@@ -301,7 +302,7 @@ export function TrackPanel(props: Props) {
     [lines, track.dashes, sketched, pathsNote, shared],
   )
   const info = (
-    <Info label="Chart details">
+    <Info label="Chart details" place={placeChartInfo}>
       <p className="profile__text">
         Terrain slope estimated from Mapterhorn elevation data.{' '}
         {profile.profile &&

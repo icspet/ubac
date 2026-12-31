@@ -168,15 +168,6 @@
     --steep-key: 68px;
   }
 
-  /* Both charts whole over the buttons, without scrolling. */
-  .track-panel--drawing .chart__plot--elevation {
-    height: 36px;
-  }
-
-  .track-panel--drawing .chart__plot--slope {
-    height: 46px;
-  }
-
   .app:has(.track-panel--drawing) .compass,
   .app:has(.track-panel--drawing) .legend--elevation:not(:has(.glacier-note)),
   .app:has(.track-panel--drawing) .legend--elevation > :not(:has(.glacier-note)) {
