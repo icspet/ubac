@@ -1,0 +1,99 @@
+# Feature Specification: Panell del mòbil
+
+**Feature Branch**: una per targeta
+**Created**: 2026-12-31
+**Status**: Aprovada. L'Alex va aprovar el prototip i les icones el 2026-12-31.
+**Input**: prova de l'Alex a l'iPhone 13 i [prototip](https://claude.ai/artifact/3v7QttrReHoiimymKwyh4x) (privat)
+
+## Context
+
+Al mòbil, els textos i la llegenda de cada vista tapen el mapa. El tauler del filtre es tanca quan s'arrossega avall i no es veu com tornar-lo a obrir. El panell d'una línia és una tercera peça, amb un comportament propi.
+
+La referència és Flighty: un sol panell a baix, amb tres alçades, que es mou amb el dit i no marxa mai del tot.
+
+## Decisions de l'Alex (2026-12-31)
+
+- Un sol panell per a totes les vistes, el filtre i la línia, amb tres alçades: baixa, mitjana i completa.
+- L'escala va just a l'esquerra de la «i» del mapa, a baix a la dreta. Totes dues són fixes: el panell les tapa quan puja.
+- El selector Europe, Pyrenees, Chamonix marxa, al mòbil i a l'ordinador. Hi haurà llocs desats per l'usuari.
+- A l'ordinador, el buscador va a baix, on ara hi ha el selector. La resta d'aquella pantalla es decideix amb un prototip propi.
+- A baix, tres pestanyes (vista, línia, llocs) i un botó rodó per buscar. La línia i la vista no comparteixen capçalera.
+- Cap barra de desplaçament visible a l'alçada completa.
+- El botó del logo marxa, al mòbil i a l'ordinador.
+- La línia conserva totes les accions i icones: vista des de dalt, vídeo i imatges, exportar GPX, copiar l'enllaç, treure, gràfics i retallar.
+- Icones de les vistes: el joc C, de formes plenes.
+- El mapa arriba darrere la barra d'estat de l'iPhone.
+
+## Fora d'aquesta entrega
+
+- El panell de tres alçades a l'ordinador i a la tauleta.
+- Desar llocs en un compte o compartir-los entre dispositius.
+- Les targetes d'un punt i d'una regió, que conserven la seva forma.
+
+## User Scenarios & Testing _(mandatory)_
+
+### User Story 1 - Icones i capçalera (Priority: P1)
+
+**Independent Test**: obrir la llista de vistes a 390 i a 1440 px.
+
+1. **Given** qualsevol mida de pantalla, **Then** no hi ha cap botó amb el logo i la resta de la fila comença al marge.
+2. **Given** la llista de vistes, **Then** cada vista té la seva icona plena, i la que està posada es distingeix pel fons i el color del text.
+3. **Given** un lector de pantalla, **Then** la vista posada s'anuncia com ara (`aria-pressed`).
+
+### User Story 2 - El panell de cada vista (Priority: P1)
+
+**Independent Test**: a 390 x 844, passar per totes les vistes i arrossegar el panell amunt i avall.
+
+1. **Given** una vista, **When** s'arrossega el panell, **Then** segueix el dit i s'atura a l'alçada més propera segons on és i la velocitat.
+2. **Given** l'alçada baixa, **When** s'arrossega avall, **Then** cedeix una mica i torna. No es pot treure de la pantalla.
+3. **Given** una vista amb dades de pendent o d'allaus, **Then** els colors, la data i l'avís es llegeixen també a l'alçada baixa.
+4. **Given** l'alçada completa, **Then** el contingut es desplaça sense barra visible, i arrossegar avall des de dalt de tot baixa el panell.
+5. **Given** el panell que puja, **Then** l'escala i la «i» no es mouen i queden tapades.
+6. **Given** el teclat o un lector de pantalla, **Then** l'alçada es pot canviar amb un botó que té nom.
+
+### User Story 3 - El filtre al panell (Priority: P2)
+
+1. **Given** el filtre, **When** es baixa el panell, **Then** el filtre continua aplicat i el resum es llegeix a l'alçada baixa.
+2. **Given** el filtre a l'alçada mitjana, **Then** els controls es poden fer servir i el mapa es veu a sobre.
+
+### User Story 4 - La línia al panell (Priority: P2)
+
+1. **Given** una línia dibuixada o un GPX obert, **Then** té la seva pestanya, amb les xifres a l'alçada baixa i els gràfics i les accions més amunt.
+2. **Given** la pestanya de la vista, **Then** la línia continua al mapa.
+3. **Given** un avís de la línia, **Then** es llegeix a l'alçada baixa.
+
+### User Story 5 - Buscar i llocs desats (Priority: P2)
+
+1. **Given** el botó de buscar, **Then** el panell puja a l'alçada completa amb el camp a dalt i el teclat obert.
+2. **Given** un resultat o la vista actual, **When** es desa, **Then** surt a la pestanya de llocs i continua allà després de tancar el navegador.
+3. **Given** un lloc desat, **When** es tria, **Then** el mapa hi va i el panell baixa. **When** es treu, **Then** es pot desfer.
+4. **Given** cap lloc desat, **Then** la pestanya diu com desar-ne un.
+
+### Edge Cases
+
+- **Mòbil de costat i pantalles baixes**: no hi caben tres alçades. Hi ha la baixa i la completa.
+- **Emmagatzematge ple o bloquejat**: el lloc no es desa i es diu. El mapa continua.
+- **Un punt marcat amb el panell a l'alçada baixa**: la targeta del punt queda per sobre del panell i no tapa l'avís.
+- **Moviment reduït**: el panell canvia d'alçada sense animació, però segueix el dit.
+
+## Requirements _(mandatory)_
+
+- **FR-001**: Un sol component MUST dur l'arrossegament, les alçades i l'animació de tots els continguts.
+- **FR-002**: Els colors, la data, la font i l'avís d'una vista de pendent, neu o allaus MUST ser visibles o a un sol toc a qualsevol alçada; l'avís MUST ser sempre visible fins que el panell es canvia de pestanya (constitució I).
+- **FR-003**: Els canvis de vista i d'alçada MUST NOT moure la càmera ni l'escala.
+- **FR-004**: Cada zona tàctil MUST fer almenys 48 px.
+- **FR-005**: Arrossegar MUST NOT fer cap lectura de dades ni tornar a dibuixar el mapa (constitució V).
+- **FR-006**: Els llocs desats MUST quedar només al dispositiu, sense cap petició de xarxa (constitució VI).
+- **FR-007**: El JS MUST quedar dins dels límits actuals: 570 KB en obrir i 100 KB després.
+- **FR-008**: Cap funció que hi ha avui MUST NOT perdre's.
+- **FR-009**: Cap text MUST NOT dir ni suggerir que un lloc és segur (constitució I).
+
+## Success Criteria _(mandatory)_
+
+- **SC-001**: A 390 x 844, amb el panell baix, el panell i les pestanyes tapen com a màxim el 30 % de la pantalla en qualsevol vista.
+- **SC-002**: A l'iPhone 13 i a l'OPPO de l'Alex, el panell segueix el dit sense salts.
+- **SC-003**: Tornar a l'alçada mitjana des de la baixa demana un sol gest.
+
+## Per confirmar amb el prototip d'ordinador
+
+- On van la vista, la llegenda, la línia i els llocs desats a l'ordinador. Fins llavors hi queda tot com ara, menys el logo i les icones.
