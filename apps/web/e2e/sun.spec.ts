@@ -117,7 +117,7 @@ test.describe('sun view', () => {
     expect(await page.evaluate(() => window.__ubacMap?.getSource('ubac-sun-near'))).toBeUndefined()
   })
 
-  // It opened over the legend, up to under the logo and the view picker of a low window.
+  // It opened over the legend, up to under the view picker of a low window.
   test('its calendar is all in sight, under nothing', async ({ page, isMobile }) => {
     const sizes = isMobile
       ? [

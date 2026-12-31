@@ -5,6 +5,7 @@
  * same outline, so that nothing moves when one takes the other's place.
  * The compass and the aspect roses are instruments, not icons.
  */
+export const ICON_GRID = 24
 export const ICON_SIZE = 20
 export const ICON_STROKE = 1.75
 export const ICON_VIEW_BOX = '2 2 20 20'

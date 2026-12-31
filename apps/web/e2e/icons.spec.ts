@@ -122,6 +122,11 @@ for (const size of BARS) {
         if (await control.isVisible()) boxes.push(await box(control))
       }
       for (const control of row) await expect(control).toBeVisible()
+      // The row starts at the margin, and the view keeps its icon and its chevron.
+      expect((await box(viewPicker(page)))[0]).toBe(EDGE)
+      const drawn = viewPicker(page).locator('svg[data-icon]')
+      await expect(drawn).toHaveCount(2)
+      for (const svg of await drawn.all()) await expect(svg).toBeVisible()
       for (const [i, [x = 0, y = 0, w = 0, h = 0]] of boxes.entries()) {
         expect(x).toBeGreaterThanOrEqual(EDGE)
         expect(x + w, `${name}: ${boxes.join(' | ')}`).toBeLessThanOrEqual(size.width - EDGE)

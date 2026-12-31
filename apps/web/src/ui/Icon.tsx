@@ -3,6 +3,7 @@ import {
   type Drawing,
   type FullDrawing,
   ICON_CUT,
+  ICON_GRID,
   ICON_SIZE,
   ICON_STROKE,
   ICON_VIEW_BOX,
@@ -54,8 +55,8 @@ function Full({ drawing: { solid, cut, stroke, width } }: { drawing: FullDrawing
   return (
     <>
       {cut && (
-        <mask id={mask} maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
-          <path d="M0 0h24v24H0Z" fill="white" stroke="none" />
+        <mask id={mask} maskUnits="userSpaceOnUse" x="0" y="0" width={ICON_GRID} height={ICON_GRID}>
+          <rect width={ICON_GRID} height={ICON_GRID} fill="white" stroke="none" />
           <path d={cut} stroke="black" strokeWidth={ICON_CUT} />
         </mask>
       )}

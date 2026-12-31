@@ -164,6 +164,10 @@
     background: Highlight;
     color: HighlightText;
   }
+
+  .view-picker__option[aria-pressed="true"]:focus-visible {
+    outline-color: CanvasText;
+  }
 }
 
 .view-picker__option[aria-disabled="true"] {
