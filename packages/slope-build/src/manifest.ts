@@ -92,6 +92,7 @@ export const CODE_FILES = [
   '../../map-engine/src/slope/slope.ts',
   '../../map-engine/src/slope/terrarium.ts',
   '../../map-engine/src/slope/dem-source.ts',
+  '../../map-engine/src/slope/overscale.ts',
   './build.ts',
   './class-tile.ts',
   './dem-reader.ts',

@@ -7,8 +7,8 @@ A cada vora entre dues tessel·les de z13 es mira quant canvia l'altitud de més
 | Vora entre | Trams | Salts | Part | El més gran |
 | --- | ---: | ---: | ---: | ---: |
 | cap: mig de la tessel·la | 1048576 | 11 | 0.00 % | 1.5 m |
-| planet-overscaled i planet-overscaled | 155152 | 11372 | 7.33 % | 9.3 m |
-| planet-overscaled i regional | 4624 | 196 | 4.24 % | 2.2 m |
+| planet-overscaled i planet-overscaled | 155152 | 0 | 0.00 % | 0.5 m |
+| planet-overscaled i regional | 4624 | 0 | 0.00 % | 0.2 m |
 | regional i regional | 883424 | 24 | 0.00 % | 1.4 m |
 
 ## On s'ajunten dos models d'elevació
@@ -53,25 +53,25 @@ Mapterhorn ajunta un model per país o regió, i la vora cau dins de les tessel�
 
 | Lat, lon | Salt | Entre |
 | --- | ---: | --- |
-| 43.70759, 16.82831 | -9.3 m | planet-overscaled i planet-overscaled |
-| 44.90258, 16.02081 | 9.3 m | planet-overscaled i planet-overscaled |
-| 44.36510, 15.55664 | -9.2 m | planet-overscaled i planet-overscaled |
-| 44.27667, 16.22955 | -8.8 m | planet-overscaled i planet-overscaled |
-| 44.90258, 16.02631 | 8.7 m | planet-overscaled i planet-overscaled |
-| 44.90258, 15.94940 | 8.5 m | planet-overscaled i planet-overscaled |
-| 44.70185, 14.94141 | 8.4 m | planet-overscaled i planet-overscaled |
-| 44.40239, 15.49896 | 8.2 m | planet-overscaled i planet-overscaled |
-| 44.90258, 16.00433 | -8.2 m | planet-overscaled i planet-overscaled |
-| 44.90258, 14.79584 | -8.0 m | planet-overscaled i planet-overscaled |
 | 43.07003, 6.12202 | -7.8 m | contorn de frrgealti1metro |
-| 44.29043, 16.43555 | -7.8 m | planet-overscaled i planet-overscaled |
-| 43.13306, 16.69647 | -7.7 m | planet-overscaled i planet-overscaled |
-| 44.40239, 15.39459 | -7.5 m | planet-overscaled i planet-overscaled |
-| 44.36117, 15.55664 | -7.5 m | planet-overscaled i planet-overscaled |
-| 44.11322, 16.25977 | 7.3 m | planet-overscaled i planet-overscaled |
-| 44.69013, 14.94141 | 7.2 m | planet-overscaled i planet-overscaled |
-| 44.38865, 15.46875 | -7.2 m | planet-overscaled i planet-overscaled |
-| 44.40828, 16.17188 | -7.1 m | planet-overscaled i planet-overscaled |
-| 44.66279, 15.99609 | 7.1 m | planet-overscaled i planet-overscaled |
+| 42.41376, 2.21484 | -3.3 m | contorn de frhd2154c |
+| 44.42322, 6.94847 | -2.7 m | contorn de frhd2154d |
+| 42.78250, -0.57317 | -2.5 m | contorn de frhd2154c |
+| 45.52096, 7.34322 | 2.3 m | contorn de itaosta |
+| 47.82539, 7.56139 | -1.9 m | contorn de frrgealti1metro |
+| 45.68762, 6.85350 | -1.8 m | contorn de itaosta |
+| 45.84304, 10.76416 | 1.7 m | contorn de itlombardia |
+| 47.82532, 7.56133 | -1.6 m | contorn de frrgealti5metro |
+| 47.77900, 9.06772 | -1.5 m | contorn de swissalti3d |
+| 42.33278, 2.48790 | 1.5 m | contorn de frhd2154c |
+| 43.89637, 7.56852 | -1.5 m | contorn de frhd2154d |
+| 44.42295, 6.94762 | -1.5 m | contorn de frrgealti1metro |
+| 43.27691, 5.30344 | -1.4 m | contorn de frrgealti1metro |
+| 43.07585, 6.04518 | 1.4 m | contorn de frhd2154d |
+| 47.73355, 7.55247 | 1.4 m | contorn de frrgealti1metro |
+| 42.68244, -0.22797 | 1.4 m | regional i regional |
+| 47.65164, 9.48543 | -1.3 m | contorn de swissalti3d |
+| 45.84313, 10.76943 | 1.3 m | contorn de itlombardia |
+| 45.97427, 10.47122 | -1.3 m | contorn de itlombardia |
 
-Arxius: 6-31-23 (2026-12-18), 6-32-23 (2026-12-18), 6-32-22 (2026-12-18), 6-33-22 (2026-12-18), 6-33-23 (2026-12-18), 6-34-22 (2026-12-18), 6-34-23 (2026-12-18).
+Arxius: 6-31-23 (2026-12-30), 6-32-23 (2026-12-30), 6-32-22 (2026-12-30), 6-33-22 (2026-12-30), 6-33-23 (2026-12-30), 6-34-22 (2026-12-30), 6-34-23 (2026-12-30).

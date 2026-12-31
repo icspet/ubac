@@ -176,7 +176,7 @@ describe('readPixel', () => {
 })
 
 describe('imageGrid and overscaledGrid', () => {
-  const rough = image((x, y) => 2000 + 300 * Math.sin(x / 7) * Math.cos(y / 11) + 0.37 * x * y)
+  const rough = image((x, y) => 2000 + 300 * Math.sin(x / 7) * Math.cos(y / 11) + 0.01 * x * y)
 
   it('imageGrid decodes Terrarium pixels as Float32, like decodeTerrariumTile', () => {
     const g = imageGrid(rough)
@@ -198,6 +198,29 @@ describe('imageGrid and overscaledGrid', () => {
       [17, 255],
     ] as const) {
       expect(lazy.at(x, y)).toBe(made.at(x, y))
+    }
+  })
+})
+
+describe('the edge between two enlarged tiles', () => {
+  // An even face of 35 degrees that runs east across two planet tiles.
+  const cell = 10
+  const rise = 2 * cell * Math.tan((35 * Math.PI) / 180)
+  const west = overscaledGrid(
+    image((x) => 500 + rise * x),
+    overscaleWindow({ z: 13, x: 11, y: 20 }),
+  )
+  const east = overscaledGrid(
+    image((x) => 500 + rise * (SIZE + x)),
+    overscaleWindow({ z: 13, x: 12, y: 20 }),
+  )
+
+  it.each([
+    ['the last pixels of one', west, { east }, [509, 510, 511]],
+    ['the first pixels of the next', east, { west }, [0, 1, 2]],
+  ] as const)('keeps an even face even in %s', (_name, centre, sides, pixels) => {
+    for (const x of pixels) {
+      expect(readPixel(centre, sides, x, 100, cell).slope, `pixel ${x}`).toBeCloseTo(35, 1)
     }
   })
 })
