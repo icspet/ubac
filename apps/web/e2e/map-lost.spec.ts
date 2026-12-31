@@ -143,7 +143,7 @@ test('a browser with no WebGL 2 says so, over an app that is there', { tag: '@li
   await expect(told).toBeVisible()
   await expect(told).toContainText('The map needs WebGL 2.')
   await expect(told.getByRole('button')).toBeFocused()
-  await expect(page.locator('.brand')).toBeVisible()
+  await expect(page.locator('.view-picker__button')).toBeVisible()
   await keepPicture(page, 'no-webgl')
   // Nothing behind it can be used, and Escape does not close it.
   await page.keyboard.press('Escape')

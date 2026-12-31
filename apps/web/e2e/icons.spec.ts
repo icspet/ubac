@@ -4,7 +4,7 @@ import { expect, keepPicture, type Locator, type Page, sizeTag, test } from './t
 
 test.use({ map: 'light' })
 
-// Cards #265 and #258: one set of icons, filled when its thing is selected or active, a top row
+// Cards #265 and #258: one set of icons, with full shapes for the views (#518), a top row
 // that fits every screen, and an "i" with no solid ground.
 
 const draw = (page: Page) => page.getByRole('button', { name: 'Draw', exact: true })
@@ -35,40 +35,28 @@ const box = async (button: Locator) => {
   return [found.x, found.y, found.width, found.height].map(Math.round)
 }
 
-test('the active view has the filled icon, on the button and in the list', async ({ page }) => {
+test('each view has its full icon, and the state is in the button', async ({ page }) => {
   await open(page)
   await pickView(page, 'Slope')
   await expect(icon(viewPicker(page))).toHaveAttribute('data-icon', 'slope')
-  await expect(icon(viewPicker(page))).toHaveAttribute('data-filled', 'true')
   await viewPicker(page).click()
   await expect(viewPicker(page)).toHaveAttribute('aria-expanded', 'true')
   const options = viewList(page).getByRole('button')
-  await expect(options.locator('svg[data-icon]')).toHaveCount(VIEWS.length)
-  await expect(options.locator('svg[data-filled="true"]')).toHaveCount(1)
-  const chosen = viewList(page).getByRole('button', { name: 'Slope', exact: true })
-  await expect(chosen).toHaveAttribute('aria-pressed', 'true')
-  await expect(icon(chosen)).toHaveAttribute('data-filled', 'true')
+  await expect(options.locator('svg[data-filled="true"]')).toHaveCount(VIEWS.length)
+  await expect(viewList(page).locator('[aria-pressed="true"]')).toHaveText('Slope')
+  await expect(page.getByRole('link', { name: 'Ubac, home' })).toHaveCount(0)
 })
 
-test('a filled icon has the silhouette of its line one', async ({ page }) => {
+test('the view that is on stands out in forced colours', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active' })
   await open(page)
-  const size = (name: (typeof VIEWS)[number]) =>
-    icon(viewList(page).getByRole('button', { name, exact: true })).evaluate((svg) => {
-      const { x, y, width, height } = (svg as SVGSVGElement).getBBox()
-      return [x, y, width, height]
-    })
-  for (const [i, name] of VIEWS.entries()) {
-    // Measured while another view is on, and again once it is.
-    await pickView(page, VIEWS[(i + 1) % VIEWS.length] ?? 'Relief')
-    await viewPicker(page).click()
-    const line = await size(name)
-    await page.keyboard.press('Escape')
-    await pickView(page, name)
-    await viewPicker(page).click()
-    const filled = await size(name)
-    await page.keyboard.press('Escape')
-    for (const [j, value] of line.entries()) expect(filled[j], name).toBeCloseTo(value, 0)
-  }
+  await viewPicker(page).click()
+  const grounds = await viewList(page)
+    .getByRole('button')
+    .evaluateAll((all) => all.map((button) => getComputedStyle(button).backgroundColor))
+  const [on, ...others] = grounds
+  expect(others).toHaveLength(VIEWS.length - 1)
+  expect(others).not.toContain(on)
 })
 
 test('Draw and GPX fill while active and keep their size', async ({ page }) => {
@@ -130,7 +118,7 @@ for (const size of BARS) {
       await pickView(page, name)
       await page.evaluate(() => document.fonts.ready)
       const boxes: number[][] = []
-      for (const control of [...row, page.locator('.brand'), page.locator('.compass')]) {
+      for (const control of [...row, page.locator('.compass')]) {
         if (await control.isVisible()) boxes.push(await box(control))
       }
       for (const control of row) await expect(control).toBeVisible()

@@ -369,7 +369,6 @@ test.describe('sun view', () => {
       await legend(page).evaluate((box) => Promise.all(box.getAnimations().map((a) => a.finished)))
       await keepPicture(page, `sun-${width}x${height}`)
       const controls = [
-        '.brand',
         '.view-picker__button',
         '.open-track',
         width > 720 ? '.search__field' : '.search__open',

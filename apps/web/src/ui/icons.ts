@@ -1,19 +1,33 @@
 /**
  * Every icon of the app, drawn once (#265). One set: a 24-unit grid cut to the middle 20, so that
- * a unit is a pixel, with one stroke and round ends. What can be selected or active also has a
- * filled drawing with the same outline, so that nothing moves when one takes the other's place.
+ * a unit is a pixel, with round ends. The map views are full shapes (#518), always drawn the same.
+ * The rest are one stroke, and what can be selected or active also has a filled drawing with the
+ * same outline, so that nothing moves when one takes the other's place.
  * The compass and the aspect roses are instruments, not icons.
  */
 export const ICON_SIZE = 20
 export const ICON_STROKE = 1.75
 export const ICON_VIEW_BOX = '2 2 20 20'
+/** How wide a cut is: under this it closes at 20 px. */
+export const ICON_CUT = 1.8
 
-export interface Drawing {
+export interface LineDrawing {
   /** Stroked. */
   line: string
   /** `solid` is filled and stroked, so it ends where the line drawing does; `stroke` stays open. */
   filled?: { solid: string; stroke?: string }
 }
+
+/** A map view: `solid` is filled only, less what `cut` takes out of it; `stroke` goes over it. */
+export interface FullDrawing {
+  solid?: string
+  cut?: string
+  stroke?: string
+  /** How wide `stroke` is, where the one of the set looks thin beside the full shapes. */
+  width?: number
+}
+
+export type Drawing = LineDrawing | FullDrawing
 
 const circle = (x: number, y: number, r: number) =>
   `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`
@@ -26,47 +40,55 @@ const nodes = (stroke: string, dots: string) => ({
   filled: { solid: dots, stroke },
 })
 
+/** The same mark `n` times round the middle, from the top. */
+const around = (n: number, mark: (angle: number) => string) =>
+  Array.from({ length: n }, (_, i) => mark((i * 2 * Math.PI) / n)).join('')
+
+const spot = (radius: number, angle: number) =>
+  `${(12 + radius * Math.sin(angle)).toFixed(2)} ${(12 - radius * Math.cos(angle)).toFixed(2)}`
+
+const FUNNEL = 'M3.8 5h16.4L14 12.6V19.5l-4-2.2v-4.7Z'
+
 export const icons = {
-  // Map views: two summits, contour bands, a ramp with its angle, a slide, sliders.
-  relief: solid('M3 19 9 7l4 8 2.5-4L21 19Z'),
-  elevation: {
-    line: 'M3 19.5 12 4.5l9 15ZM7.8 11.5h8.4M5.4 15.5h13.2',
-    filled: {
-      solid: 'M12 4.5 15.3 10H8.7ZM6.75 13.25h10.5l.45.75H6.3ZM4.35 17.25h15.3L21 19.5H3Z',
-    },
+  // Map views. Two summits.
+  relief: {
+    solid:
+      'M2.5 19 8.6 6.8a.9.9 0 0 1 1.6 0l2.5 4.9L9.1 19ZM11.2 19l4.3-8.4a.8.8 0 0 1 1.4 0L21.5 19Z',
   },
-  slope: {
-    line: 'M3.5 19.5 20.5 4.5v15ZM10.5 19.5a7 7 0 0 0-1.75-4.6',
-    filled: { solid: 'M3.5 19.5 20.5 4.5v15Z' },
+  // A summit in bands.
+  elevation: { solid: 'M12 3.8 21.4 19.8H2.6Z', cut: 'M2 10.6h20M2 15.2h20' },
+  // A ramp with its angle.
+  slope: { solid: 'M3.4 19.6 20.6 4.6v15Z', cut: 'M12 20.5a9 9 0 0 0-2.6-6.9' },
+  // A slide.
+  avalanche: {
+    solid: `M2.8 9 19.2 20H2.8Z${circle(9.8, 6.2, 2.5)}${circle(16.6, 9.9, 3.1)}${circle(20.2, 15.8, 1.6)}`,
   },
-  avalanche: solid(`M3 10.5 20 20.5H3Z${circle(9, 6.5, 2.5)}${circle(17, 10.5, 3)}`),
-  // A picture of a ridge; filled, the ground in it is.
+  // A picture of a ridge.
   aerial: {
-    line: 'M3.5 5h17v14h-17ZM3.5 17 9 11l4 4.5 2.5-2.5 5 5',
-    filled: {
-      solid: 'M3.5 17 9 11l4 4.5 2.5-2.5 5 5v1h-17Z',
-      stroke: 'M3.5 17V5h17v13',
-    },
+    solid:
+      'M5.8 4.5h12.4a2.3 2.3 0 0 1 2.3 2.3v10.4a2.3 2.3 0 0 1-2.3 2.3H5.8a2.3 2.3 0 0 1-2.3-2.3V6.8a2.3 2.3 0 0 1 2.3-2.3Z',
+    cut: `M2.5 18 9 11.4l4.4 4.4 2.2-2.2 6 5.4${circle(15.8, 8.6, 0.6)}`,
   },
-  // A snow crystal; filled, its heart is.
-  winter: nodes(
-    'M12 3.5v17M4.6 7.75l14.8 8.5M4.6 16.25l14.8-8.5M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5',
-    circle(12, 12, 3),
-  ),
-  // A snow stake with its marks, in the snow; filled, the snow is.
+  // A snow crystal.
+  winter: {
+    stroke: around(
+      6,
+      (a) => `M12 12L${spot(8.6, a)}M${spot(7.6, a - 0.42)}L${spot(5, a)}L${spot(7.6, a + 0.42)}`,
+    ),
+    width: 1.9,
+  },
+  // A snow stake with its marks, in the snow.
   stations: {
-    line: 'M12 3.5V17M12 5.5h4M12 9h2.5M12 12.5h4M3.5 20c2-2.5 5-3 8.5-3s6.5.5 8.5 3Z',
-    filled: {
-      solid: 'M3.5 20c2-2.5 5-3 8.5-3s6.5.5 8.5 3Z',
-      stroke: 'M12 3.5V17M12 5.5h4M12 9h2.5M12 12.5h4',
-    },
+    solid: 'M2.8 20.2c1.8-3.4 5-4.4 9.2-4.4s7.4 1 9.2 4.4Z',
+    stroke: 'M12 4V16M12 5h4.4M12 8.7h2.7M12 12.4h4.4',
+    width: 2.2,
   },
-  // Filled, the disc is.
-  sun: nodes(
-    'M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4',
-    circle(12, 12, 4),
-  ),
-  filter: nodes('M4 7.5h8M18 7.5h2M4 16.5h2M12 16.5h8', circle(15, 7.5, 3) + circle(9, 16.5, 3)),
+  sun: {
+    solid: circle(12, 12, 4.6),
+    stroke: around(8, (a) => `M${spot(7, a)}L${spot(9, a)}`),
+    width: 2.3,
+  },
+  filter: { solid: FUNNEL, stroke: FUNNEL, width: 1.4 },
   // A slope running out onto flat ground.
   flat: solid('M3 6l7 10h11v3H3Z'),
   // Contour lines round a summit; filled, the summit is.
@@ -131,9 +153,10 @@ export const icons = {
 } satisfies Record<string, Drawing>
 
 export type IconName = keyof typeof icons
+type LineIcon = { [K in IconName]: (typeof icons)[K] extends LineDrawing ? K : never }[IconName]
 
 /** A line drawing as a CSS image, for the one button that is not ours to fill: the map credit's. */
-export function iconUrl(name: IconName): string {
+export function iconUrl(name: LineIcon): string {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${ICON_VIEW_BOX}" fill="none" stroke="black" stroke-width="${ICON_STROKE}" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[name].line}"/></svg>`
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
 }

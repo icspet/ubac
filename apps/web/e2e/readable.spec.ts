@@ -129,7 +129,6 @@ test.describe('readable map', () => {
         '.segmented',
         '.maplibregl-ctrl-attrib',
         '.compass',
-        '.brand',
         '.view-picker__button',
         width > 720 ? '.search__field' : '.search__open',
       ]) {

@@ -63,10 +63,12 @@ metric 40 / 22 / 15 mono. Sentence case, never small caps or letter-spaced label
 ## Icons
 
 - One set, one home: the drawings in `apps/web/src/ui/icons.ts`, shown by
-  `apps/web/src/ui/Icon.tsx`. 20 px on a 20-unit grid, 1.75 px stroke, round ends, in the colour of
-  the text beside it. No icon library. The compass and the aspect roses are instruments, not icons.
-- A new button carries an icon from the set: line at rest, filled when its thing is selected or
-  active (the view that is on, Draw while drawing, GPX with a file open). Both have the same
+  `apps/web/src/ui/Icon.tsx`. 20 px on a 20-unit grid, round ends, in the colour of the text beside
+  it. No icon library. The compass and the aspect roses are instruments, not icons.
+- The map views are full shapes, always drawn the same (spec 022). The ground of the button and the
+  colour of its text say which view is on.
+- A new button carries an icon from the set with a 1.75 px stroke: line at rest, filled when its
+  thing is selected or active (Draw while drawing, GPX with a file open). Both have the same
   outline, so nothing moves. Actions and the "i" are always line. The answers to a question and the
   buttons of a message are words only.
 - The icon never tells the state alone: `aria-pressed`, `aria-expanded` or the chosen ground stay.
@@ -145,14 +147,15 @@ of the top row, the text of an "i" and the calendar. The open map credit has the
   one would read as none affected. Wherever a rose is shown, a visible line says what the light
   sectors mean. `apps/web/src/ui/AspectRose.tsx`.
 
-- Map view picker (top row): a glass button with the view's filled icon and name that opens the list
+- Map view picker (top row): a glass button with the view's icon and name that opens the list
   of views; one colour view at a time, the terrain filter among them. The filter marks matching
   ground with `blau-600` at 38 % and a `blau-900` edge over the grey relief, with no pattern
   (spec 003). Elevation bands: `altitud` tokens, blau to 2500 m and grafit
-  above. Under 950 px the brand chip shows the symbol only. `apps/web/src/ui/MapViewPicker.tsx`.
+  above. `apps/web/src/ui/MapViewPicker.tsx`.
   Under the views, apart from them, the list has the "Contour lines" switch (spec 011): a knob
   in the accent colour when on. It goes with any view.
-- Brand chip (top left), view switcher (segmented control, bottom centre), MapLibre controls
+- There is no logo over the map (spec 022).
+- View switcher (segmented control, bottom centre), MapLibre controls
   restyled to the glass surface. See `apps/web/src/ui/`.
 - Calendar: the day as a button and a month over the panel, from Monday, always six weeks tall. The
   chosen day is filled and today is in the accent colour. `apps/web/src/ui/DayPicker.tsx`.

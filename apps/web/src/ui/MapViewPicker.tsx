@@ -73,7 +73,7 @@ export function MapViewPicker({
         aria-controls="view-picker-list"
         onClick={() => setOpen(!open)}
       >
-        <Icon name={active.id} filled />
+        <Icon name={active.id} />
         {/* Every name takes the same cell, so the button is as wide as the longest one and
             nothing beside it moves. The others are painted by CSS only, so they are not text. */}
         <span className="view-picker__names">
@@ -104,7 +104,7 @@ export function MapViewPicker({
                 close()
               }}
             >
-              <Icon name={view.id} filled={view.id === value} />
+              <Icon name={view.id} />
               {view.label}
             </button>
           ))}

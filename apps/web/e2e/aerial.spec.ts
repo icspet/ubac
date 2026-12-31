@@ -296,7 +296,6 @@ test.describe('aerial view', () => {
       await expect(legend(page).getByRole('status')).toContainText('ICGC (Andorra)')
       await legend(page).evaluate((box) => Promise.all(box.getAnimations().map((a) => a.finished)))
       const controls = [
-        '.brand',
         '.view-picker__button',
         '.open-track',
         width > 720 ? '.search__field' : '.search__open',

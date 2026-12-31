@@ -936,7 +936,6 @@ test.describe('draw a line', () => {
       expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(48)
       await expect(page.locator('.maplibregl-ctrl-attrib-inner')).toBeHidden({ timeout: 30_000 })
       const controls = [
-        '.brand',
         '.view-picker__button',
         '.draw-line',
         '.open-track',

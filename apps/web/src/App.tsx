@@ -15,7 +15,6 @@ import { isHashHeld } from './track/holdHash'
 import type { OpenedTrack, ReadFailure } from './track/trackCode'
 import { AerialView } from './ui/AerialView'
 import { AvalancheView } from './ui/AvalancheView'
-import { Brand } from './ui/Brand'
 import { Compass } from './ui/Compass'
 import { DRAW_ID, DrawButton } from './ui/DrawButton'
 import { ElevationLegend } from './ui/ElevationLegend'
@@ -202,7 +201,6 @@ export function App() {
         onCannotDraw={() => setCannotDraw(true)}
       />
       <header className="chrome chrome--top">
-        <Brand />
         <MapViewPicker
           value={shownView}
           onChange={pickMapView}

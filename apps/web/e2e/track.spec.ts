@@ -187,7 +187,7 @@ test.describe('open a GPX', () => {
     tag: '@real-map',
   }, async ({ page }) => {
     await ready(page)
-    for (const target of ['.map', '.brand', '.chrome--bottom']) {
+    for (const target of ['.map', '.view-picker', '.chrome--bottom']) {
       const prevented = await page.evaluate(
         ([selector, text]) => {
           const data = new DataTransfer()
@@ -472,7 +472,6 @@ test.describe('open a GPX', () => {
         legend: page.getByRole('region', { name: 'Slope legend' }),
         // Held sideways it leaves its room to the line's panel.
         ...(size.height > 500 && { switcher: page.locator('.chrome--bottom .segmented') }),
-        brand: page.locator('.brand'),
         picker: viewPicker(page),
         open: openButton(page),
         search:
