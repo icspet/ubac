@@ -4,13 +4,14 @@ Spec: [spec.md](spec.md). Cap dependència nova ni cap font de dades nova.
 
 ## Ordre
 
-Cinc targetes, una PR cada una. Cada PR deixa l'app sencera i es pot provar al mòbil.
+Sis targetes, una PR cada una. Cada PR deixa l'app sencera i es pot provar al mòbil.
 
 1. Icones C i sense logo. També es veu a l'ordinador.
 2. El panell amb les vistes, l'escala fixa i la barra d'estat. Al mòbil marxa el selector de zones, perquè ocupa el lloc del panell. «Search» es queda a dalt.
 3. El filtre. El seu tauler deixa de tancar-se en arrossegar-lo.
 4. La línia, amb les pestanyes de vista i línia.
 5. Buscar a baix i els llocs desats, amb la tercera pestanya.
+6. L'ordinador, amb la disposició A: la barra, el panell a l'esquerra i els mateixos continguts que al mòbil. Hi marxa el selector de zones.
 
 ## Peces
 

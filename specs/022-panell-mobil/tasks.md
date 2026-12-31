@@ -27,3 +27,8 @@ One card and one PR per story, in this order. Stop and ask Alex if a JS limit is
 
 - [ ] T010 [US5] Open the search from the foot of the screen, at the full height
 - [ ] T011 [US5] Save, list and remove places on the device (FR-006)
+
+## US6: the computer
+
+- [ ] T012 [US6] One bar at the foot with the tabs and the search field, in place of the zone switcher
+- [ ] T013 [US6] One panel at the left with the content of each tab, and the map controls at the top right

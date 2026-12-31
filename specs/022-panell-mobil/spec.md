@@ -16,7 +16,7 @@ La referència és Flighty: un sol panell a baix, amb tres alçades, que es mou 
 - Un sol panell per a totes les vistes, el filtre i la línia, amb tres alçades: baixa, mitjana i completa.
 - L'escala va just a l'esquerra de la «i» del mapa, a baix a la dreta. Totes dues són fixes: el panell les tapa quan puja.
 - El selector Europe, Pyrenees, Chamonix marxa, al mòbil i a l'ordinador. Hi haurà llocs desats per l'usuari.
-- A l'ordinador, el buscador va a baix, on ara hi ha el selector. La resta d'aquella pantalla es decideix amb un prototip propi.
+- A l'ordinador, el buscador va a baix, on ara hi ha el selector. La disposició és la A del [prototip d'ordinador](https://claude.ai/artifact/E929fb6vuhXiZdxCPnv5tS) (privat).
 - A baix, tres pestanyes (vista, línia, llocs) i un botó rodó per buscar. La línia i la vista no comparteixen capçalera.
 - Cap barra de desplaçament visible a l'alçada completa.
 - El botó del logo marxa, al mòbil i a l'ordinador.
@@ -70,6 +70,15 @@ La referència és Flighty: un sol panell a baix, amb tres alçades, que es mou 
 3. **Given** un lloc desat, **When** es tria, **Then** el mapa hi va i el panell baixa. **When** es treu, **Then** es pot desfer.
 4. **Given** cap lloc desat, **Then** la pestanya diu com desar-ne un.
 
+### User Story 6 - L'ordinador (Priority: P2)
+
+**Independent Test**: a 1440 x 900 i a 1024 x 768, passar per les vistes, una línia, el buscador i els llocs.
+
+1. **Given** l'ordinador, **Then** a baix al mig hi ha una barra amb les pestanyes de vista, línia i llocs i el camp de buscar, i el selector de zones no hi és.
+2. **Given** una pestanya, **Then** el seu contingut surt en un panell a l'esquerra, sota el selector de vista. Els colors, la data i l'avís de la vista s'hi llegeixen sempre, i un botó obre la resta.
+3. **Given** el camp de buscar, **Then** els resultats s'obren cap amunt i la tecla «/» hi porta.
+4. **Given** qualsevol estat, **Then** la brúixola, el 3D i la ubicació són a dalt a la dreta, i dibuixar i obrir un GPX són a la pestanya de la línia.
+
 ### Edge Cases
 
 - **Mòbil de costat i pantalles baixes**: no hi caben tres alçades. Hi ha la baixa i la completa.
@@ -94,7 +103,3 @@ La referència és Flighty: un sol panell a baix, amb tres alçades, que es mou 
 - **SC-001**: A 390 x 844, amb el panell baix, el panell i les pestanyes tapen com a màxim el 30 % de la pantalla en qualsevol vista.
 - **SC-002**: A l'iPhone 13 i a l'OPPO de l'Alex, el panell segueix el dit sense salts.
 - **SC-003**: Tornar a l'alçada mitjana des de la baixa demana un sol gest.
-
-## Per confirmar amb el prototip d'ordinador
-
-- On van la vista, la llegenda, la línia i els llocs desats a l'ordinador. Fins llavors hi queda tot com ara, menys el logo i les icones.
