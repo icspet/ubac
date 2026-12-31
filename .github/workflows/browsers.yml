@@ -1,0 +1,51 @@
+name: Other browsers
+
+# The main flows in the engines of Safari and Firefox. Not on every PR: a PR ends in minutes and has
+# the full suite in Chromium. Run it by hand on a branch that changes gestures, layout or workers.
+on:
+  schedule:
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: browsers-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  flows:
+    name: ${{ matrix.browser }} (part ${{ matrix.part }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { browser: webkit, project: mobile, part: 1, parts: 2 }
+          - { browser: webkit, project: mobile, part: 2, parts: 2 }
+          - { browser: firefox, project: desktop, part: 1, parts: 2 }
+          - { browser: firefox, project: desktop, part: 2, parts: 2 }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @ubac/web exec playwright install --with-deps ${{ matrix.browser }}
+      # With a virtual screen: without one, Firefox has no WebGL on a machine with no graphics card.
+      - run: >-
+          xvfb-run -a
+          pnpm --filter @ubac/web exec playwright test --config playwright.browsers.config.ts
+          --project=${{ matrix.project }} --shard=${{ matrix.part }}/${{ matrix.parts }}
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: browsers-${{ matrix.browser }}-${{ matrix.part }}
+          path: |
+            apps/web/playwright-report
+            apps/web/test-results
+          retention-days: 14

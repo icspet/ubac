@@ -3,7 +3,7 @@
  * can already read, so that the worker carries no archive reader; the worker decodes them and
  * searches. The points stay in the browser: what the server sees is which tiles are asked for.
  */
-import { PMTiles } from 'pmtiles'
+import { openArchive as openPMTiles } from '../archive'
 import { basemapArchiveUrl } from '../labels/sources'
 import { mapWorker } from '../map-worker'
 import { shareTiles, type TileLoader } from '../shared-tiles'
@@ -54,7 +54,7 @@ function marginFor(found: Followed, straight: number): number {
  */
 export function pathFinder({
   baseUrl,
-  openArchive = () => new PMTiles(basemapArchiveUrl(baseUrl)),
+  openArchive = () => openPMTiles(basemapArchiveUrl(baseUrl)),
   createWorker = createPathsWorker,
 }: {
   /** The folder of the basemap archive, as the map's style has it. */
@@ -70,14 +70,11 @@ export function pathFinder({
 
   const load: TileLoader = async (key, signal) => {
     archive ??= openArchive()
-    const current = archive
     const [x, y] = key.split('/').map(Number) as [number, number]
     try {
-      const tile = await current.getZxy(PATHS_ZOOM, x, y, signal)
+      const tile = await archive.getZxy(PATHS_ZOOM, x, y, signal)
       return { data: tile ? new Uint8Array(tile.data) : null }
     } catch (error) {
-      // PMTiles keeps a failed header for good: the next search opens the archive again.
-      if (!signal.aborted && archive === current) archive = undefined
       const cause = error instanceof Error ? error.message : String(error)
       throw new Error(`Cannot read the paths tile ${PATHS_ZOOM}/${key}: ${cause}`)
     }

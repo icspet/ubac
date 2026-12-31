@@ -121,19 +121,23 @@ function onScreen(page: Page, points: [number, number][]) {
   )
 }
 
+/** Clear of the panel and the views, once the camera has allowed for the ground it has read. */
 async function expectWhole(page: Page) {
   const size = page.viewportSize()
   if (!size) throw new Error('no viewport')
-  const covering = [await box(panel(page)), await box(page.locator('.chrome--bottom .segmented'))]
-  for (const [x, y] of await onScreen(page, LINE)) {
-    expect(x).toBeGreaterThan(0)
-    expect(x).toBeLessThan(size.width)
-    expect(y).toBeGreaterThan(0)
-    expect(y).toBeLessThan(size.height)
-    for (const c of covering) {
-      expect(overlaps({ x, y, width: 1, height: 1 }, c)).toBe(false)
+  await expect(async () => {
+    expect(await page.evaluate(() => window.__ubacMap?.isMoving())).toBe(false)
+    const covering = [await box(panel(page)), await box(page.locator('.chrome--bottom .segmented'))]
+    for (const [x, y] of await onScreen(page, LINE)) {
+      expect(x).toBeGreaterThan(0)
+      expect(x).toBeLessThan(size.width)
+      expect(y).toBeGreaterThan(0)
+      expect(y).toBeLessThan(size.height)
+      for (const c of covering) {
+        expect(overlaps({ x, y, width: 1, height: 1 }, c)).toBe(false)
+      }
     }
-  }
+  }).toPass()
 }
 
 test.describe('open a GPX', () => {
@@ -502,12 +506,14 @@ test.describe('open a GPX', () => {
         await details.click()
         await check('open')
       }
-      for (const name of ['Remove line']) {
-        const b = await box(panel(page).getByRole('button', { name }))
-        expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(48)
+      for (const button of [
+        panel(page).getByRole('button', { name: 'Remove line' }),
+        openButton(page),
+      ]) {
+        const b = await box(button)
+        // To a tenth of a pixel: WebKit's sizes come with decimals.
+        expect(Number(Math.min(b.width, b.height).toFixed(1))).toBeGreaterThanOrEqual(48)
       }
-      const b = await box(openButton(page))
-      expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(48)
       // What went wrong with another file does not hide the note either.
       await choose(page, file(''))
       await expect(alert(page)).toContainText(NOT_GPX)

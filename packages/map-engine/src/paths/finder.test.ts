@@ -148,7 +148,7 @@ describe('pathFinder', () => {
     expect(tiles.getZxy.mock.calls).toHaveLength(2 * reads)
   })
 
-  it('rejects when a tile cannot be read, and opens the archive again next time', async () => {
+  it('rejects when a tile cannot be read, and reads the same archive again next time', async () => {
     let down = true
     const open = vi.fn(() =>
       archive(async () => {
@@ -162,7 +162,7 @@ describe('pathFinder', () => {
     )
     down = false
     expect(await paths.find(FROM, TO, signal())).toMatchObject({ ok: true })
-    expect(open).toHaveBeenCalledTimes(2)
+    expect(open).toHaveBeenCalledTimes(1)
   })
 
   it('rejects a tile that cannot be decoded: it is not "no path"', async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cameraForTrack } from './track-camera'
+import { backInRoom, cameraForTrack } from './track-camera'
 import type { TrackLines } from './track-layer'
 
 const desktop = { width: 1440, height: 900 }
@@ -129,5 +129,50 @@ describe('cameraForTrack', () => {
       Array.from({ length: 200_000 }, (_, i) => [0.1 + i * 1e-6, 42 + i * 1e-6]),
     ]
     expect(cameraForTrack(many, desktop, inset, north, false).zoom).toBeGreaterThan(9)
+  })
+})
+
+describe('backInRoom', () => {
+  const at = (...ys: number[]) => ys.map((y) => ({ x: 195, y }))
+  /** Where a spot lands after the move, on a flat map. */
+  const moved = (y: number, by: NonNullable<ReturnType<typeof backInRoom>>) =>
+    422 + (y - 422) * 2 ** by.zoom + by.offset[1]
+
+  it('leaves a line that is clear, or a hair past the room', () => {
+    expect(backInRoom(at(80, 754), phone, inset)).toBeUndefined()
+    expect(backInRoom(at(70, 760), phone, inset)).toBeUndefined()
+  })
+
+  it('moves a line that fits into the middle of the room, at the same zoom', () => {
+    const by = backInRoom(at(20, 220), phone, inset)
+    expect(by?.zoom).toBe(0)
+    expect(by && moved(20, by)).toBeCloseTo(317)
+    expect(by && moved(220, by)).toBeCloseTo(517)
+    expect(by?.offset[0]).toBe(0)
+  })
+
+  it('steps back from a line that does not fit', () => {
+    const by = backInRoom(at(-300, 1000), phone, inset)
+    expect(by && moved(-300, by)).toBeCloseTo(80)
+    expect(by && moved(1000, by)).toBeCloseTo(754)
+  })
+
+  it('sees a line that a panel at the side covers', () => {
+    const side = { ...inset, right: 400 }
+    const by = backInRoom(
+      [
+        { x: 1000, y: 300 },
+        { x: 1200, y: 500 },
+      ],
+      desktop,
+      side,
+    )
+    expect(by).toEqual({ zoom: 0, offset: [-560, 45] })
+  })
+
+  it('steps back no further than two zooms where no room is left', () => {
+    const by = backInRoom(at(100, 700), phone, { ...inset, top: 500, bottom: 500 })
+    expect(by?.zoom).toBe(-2)
+    expect(by?.offset.every(Number.isFinite)).toBe(true)
   })
 })

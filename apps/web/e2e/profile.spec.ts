@@ -4,7 +4,7 @@ import { mockBulletin } from './bulletin-mock'
 import { pickView } from './map-views'
 import { mockDem, mockMapterhorn } from './mapterhorn-mock'
 import { at, mockSlopedDem, VALLEY } from './sloped-dem'
-import { expect, type Page, sizeTag, test } from './test'
+import { expect, mapSettled, type Page, sizeTag, test } from './test'
 import { withoutIce } from './without-ice'
 
 test.use({ map: 'heights' })
@@ -381,6 +381,7 @@ test.describe('line profile', () => {
           (window as unknown as { __REACT_DEVTOOLS_GLOBAL_HOOK__: { commits: number } })
             .__REACT_DEVTOOLS_GLOBAL_HOOK__.commits,
       )
+    await mapSettled(page)
     await chart(page).focus()
     const before = await commits()
     expect(before).toBeGreaterThan(0)

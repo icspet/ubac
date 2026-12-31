@@ -39,9 +39,8 @@ export async function withMap<T>(
   const signal = AbortSignal.any([asked, lost.signal])
   stage.style.width = `${size.width}px`
   stage.style.height = `${size.height}px`
-  const { map, close } = await openMap(stage, camera, pixelRatio, signal, view)
+  const { map, close } = await openMap(stage, camera, pixelRatio, signal, lost, view)
   try {
-    map.on('webglcontextlost', () => lost.abort(new Error('The map was lost')))
     return await draw(map, signal)
   } finally {
     close()

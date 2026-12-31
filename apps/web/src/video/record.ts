@@ -159,8 +159,7 @@ export async function recordVideo(line: VideoLine, options: Options): Promise<Bl
   let close: (() => void) | undefined
   try {
     encoder.configure(config)
-    ;({ map, close } = await openMap(stage, cameraAt(path, 0), VIDEO_PIXEL_RATIO, signal))
-    map.on('webglcontextlost', () => broken.abort(new Error('The map was lost')))
+    ;({ map, close } = await openMap(stage, cameraAt(path, 0), VIDEO_PIXEL_RATIO, signal, broken))
     drawLine(map, path, line.profile, { casing: 11, whole: 6, travelled: 7 })
 
     let stops = 0
