@@ -100,6 +100,34 @@ it('draws again a tile that was out of view when the rest were', async () => {
   stop()
 })
 
+it('draws again a tile that left the view while it was read', async () => {
+  const { state, reloads, settle, stop } = await mapWith(COARSE)
+  state.answer = FINE
+  state.ms = 10_000
+  online()
+  state.away = true
+  await vi.advanceTimersByTimeAsync(RETRY_LAST_MS)
+  expect(reloads[0]).not.toHaveBeenCalled()
+  state.away = false
+  settle()
+  await vi.advanceTimersByTimeAsync(RETRY_LAST_MS)
+  expect(reloads[0]).toHaveBeenCalledOnce()
+  stop()
+})
+
+it('does not ask twice for a tile that is being read', async () => {
+  const { state, reloads, settle, stop } = await mapWith(COARSE)
+  state.answer = FINE
+  state.ms = 3 * RETRY_FIRST_MS
+  online()
+  settle()
+  await vi.advanceTimersByTimeAsync(2 * RETRY_FIRST_MS)
+  settle()
+  await vi.advanceTimersByTimeAsync(RETRY_LAST_MS)
+  expect(reloads[0]).toHaveBeenCalledOnce()
+  stop()
+})
+
 it('asks less and less often, also when each read takes long to fail', async () => {
   const { state, stop } = await mapWith(COARSE)
   state.ms = 10_000

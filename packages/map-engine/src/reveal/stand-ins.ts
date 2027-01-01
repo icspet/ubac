@@ -23,18 +23,22 @@ export function isStandIn(url: string, tile: object): boolean {
   return last !== undefined && drawn.get(tile) !== last.time
 }
 
+/** Call it just before this tile of the map is drawn again. */
+export function drawnAgain(url: string, tile: object): void {
+  const last = standing.get(url)
+  if (last) drawn.set(tile, last.time)
+}
+
 /**
  * Whether the finest data can be read now. What is read is kept for the map, which asks for the tile
  * only then: one that failed altogether would take away what is drawn.
  */
-export async function readsWhole(url: string, tile: object, signal: AbortSignal): Promise<boolean> {
+export async function readsWhole(url: string, signal: AbortSignal): Promise<boolean> {
   const last = standing.get(url)
   if (!last) return false
   try {
-    if (standsIn(await last.load(url, signal))) return false
+    return !standsIn(await last.load(url, signal))
   } catch {
     return false
   }
-  drawn.set(tile, last.time)
-  return true
 }
