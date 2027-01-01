@@ -73,8 +73,23 @@ interface Props {
  * `transform` alone, so dragging it lays nothing out and draws nothing on the map.
  */
 export function ViewSheet(props: Props) {
-  const { map, view, label, title, aside, controls, peek, children, raised, onRaise } = props
-  const { tab = 'view', said, date, section: given, id, 'data-card': card } = props
+  const {
+    map,
+    view,
+    label,
+    title,
+    aside,
+    controls,
+    peek,
+    children,
+    raised,
+    onRaise,
+    tab = 'view',
+    said,
+    date,
+    section: given,
+    ...rest
+  } = props
   const own = useRef<HTMLElement>(null)
   const root = given ?? own
   const tabs = useContext(SheetTabContext)
@@ -334,6 +349,7 @@ export function ViewSheet(props: Props) {
     hidden = !section.offsetHeight
     measure()
     to = there(to)
+    if (!hidden) kept = to
     at = { x: end(), v: 0, target: end() }
     draw()
     setHeight(to)
@@ -383,8 +399,7 @@ export function ViewSheet(props: Props) {
       className={`view-sheet view-sheet--${view}`}
       aria-label={label}
       data-at={height}
-      data-card={card}
-      id={id}
+      {...rest}
       hidden={away}
     >
       <div className="view-sheet__all">

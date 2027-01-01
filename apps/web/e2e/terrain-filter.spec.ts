@@ -1307,6 +1307,7 @@ for (const size of [
 
     const back = async () => {
       await expect(page.getByRole('button', { name: 'Map view: Filter' })).toBeVisible()
+      await showTab(page, 'view')
       await expect(folded(page)).toContainText('30–45°')
       if (!inSheet(page)) await expect(panel(page)).toHaveCount(0)
       else await expect(panel(page)).toHaveAttribute('data-at', 'low')

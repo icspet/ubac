@@ -2,6 +2,7 @@ import type { MapViewId } from '@ubac/map-engine'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import type { ReactNode } from 'react'
 import { PHONE_UPRIGHT } from '../media'
+import { GreyKey } from './UnknownKey'
 import { useMedia } from './useMedia'
 import { ViewSheet } from './ViewSheet'
 
@@ -18,6 +19,8 @@ export interface ViewSlots {
   status?: ReactNode
   /** The colours and what they mean. */
   strip?: ReactNode
+  /** The view paints the ground with no data grey: its sheet says so beside a line too. */
+  grey?: boolean
   /** The safety sentence. */
   note?: ReactNode
   /** The crevasse warning. */
@@ -77,11 +80,10 @@ export function ViewPanel({ map, view, label, slots, wide, ...rest }: Props) {
       said={
         <>
           {/* The spaces keep them apart where they run as one paragraph. */}
-          {slots.loading} {slots.status} {slots.note} {slots.warning}
+          {slots.loading} {slots.status} {slots.note} {slots.grey && <GreyKey />} {slots.warning}
         </>
       }
-      id={rest.id}
-      data-card={rest['data-card']}
+      {...rest}
     >
       {slots.details}
       {slots.source}

@@ -6,7 +6,7 @@ import { writePmtiles } from '../../../packages/slope-build/src/pmtiles-writer'
 import { FORBIDDEN } from './forbidden'
 import { mockDem, mockMapterhorn, serveRanges } from './mapterhorn-mock'
 import { at, mockSlopedDem } from './sloped-dem'
-import { expect, keepPicture, type Page, sizeTag, test } from './test'
+import { expect, inSheet, keepPicture, type Page, sizeTag, test } from './test'
 
 test.use({ map: 'light' })
 
@@ -97,6 +97,8 @@ async function start(page: Page, url = VIEW) {
   await page.waitForFunction(
     () => window.__ubacMap?.areTilesLoaded() && !window.__ubacMap.isMoving(),
   )
+  // The places are in the lower half, where the sheet of a phone is.
+  if (inSheet(page)) await page.evaluate(() => window.__ubacMap?.panBy([0, 180], { duration: 0 }))
 }
 
 const screen = (page: Page, place: LngLat) =>

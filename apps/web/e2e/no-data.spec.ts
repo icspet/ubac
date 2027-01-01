@@ -294,7 +294,7 @@ test.describe('legends @light-map', () => {
         } else await open(page, 'slope', 12, NOWHERE)
         const named = () =>
           page
-            .locator('.unknown-key .legend__swatch, .legend__status .legend__swatch')
+            .locator(':is(.unknown-key, .legend__status, .grey-key) .legend__swatch')
             .evaluateAll((swatches) =>
               swatches
                 .filter((swatch) => {

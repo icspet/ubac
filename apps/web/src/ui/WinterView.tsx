@@ -62,6 +62,7 @@ export function WinterView({ map, unknown }: { map: MapLibreMap | null; unknown:
       label="Winter legend"
       slots={{
         title: 'Winter',
+        grey: true,
         status: <LegendTrouble said={status.said} retry={status.retry && tryAgain} />,
         loading: <LoadingColours state={status.state} loading="Drawing" incomplete="Incomplete" />,
         details: <p className="legend__note">{STEEP_FACES_NOTE}</p>,

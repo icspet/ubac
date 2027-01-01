@@ -36,7 +36,7 @@ import { Icon } from './Icon'
 import { Info } from './Info'
 import { publishHeight } from './publishHeight'
 import { Segmented } from './Segmented'
-import { UnknownKey, UnknownSwatch } from './UnknownKey'
+import { GreyKey, UnknownKey } from './UnknownKey'
 import { unstopped } from './unstopped'
 import { useInView } from './useInView'
 import { useMedia } from './useMedia'
@@ -250,10 +250,7 @@ export function TerrainFilterPanel({ state, map, view, point, line, unknown }: P
     <p className="filter-note">
       {FILTER_NOTE}
       {upright && ` ${SLOPE_NOTE}`}
-      <span className="filter-key">
-        <UnknownSwatch />
-        No data
-      </span>
+      <GreyKey className="filter-key" />
     </p>
   )
   // The line's panel, which says it, is put away under this one (TerrainFilter.css).

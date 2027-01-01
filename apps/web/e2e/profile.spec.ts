@@ -8,6 +8,7 @@ import {
   expect,
   inSheet,
   LEGEND,
+  lowerSheet,
   mapSettled,
   type Page,
   showCharts,
@@ -684,12 +685,14 @@ test.describe('line profile', () => {
       await page.setViewportSize({ width, height })
       await mockSlopedDem(page)
       await open(page)
+      await lowerSheet(page)
       // At 568x320 the slope legend reaches the top row with or without a line open.
       const views = (['Relief', 'Slope', 'Elevation'] as const).filter(
         (view) => height > 320 || view !== 'Slope',
       )
       for (const view of views) {
         await pickView(page, view)
+        await showTab(page, 'line')
         for (const expanded of inSheet(page) ? [''] : ['true', 'false']) {
           if (expanded && (await toggle(page).getAttribute('aria-expanded')) !== expanded) {
             await toggle(page).click()
@@ -737,7 +740,9 @@ test.describe('line profile', () => {
           await expect(panel(page).getByText(NOTE)).toBeInViewport({ ratio: 1 })
         }
         // The open charts can be reached, each one whole.
-        await toggle(page).click()
+        if (!inSheet(page)) await toggle(page).click()
+        else if (view === views.at(-1)) await showCharts(page)
+        else continue
         await chart(page).scrollIntoViewIfNeeded()
         await expect(chart(page)).toBeInViewport()
       }

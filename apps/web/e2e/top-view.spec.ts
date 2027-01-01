@@ -3,7 +3,7 @@ import { type PmtilesTile, writePmtiles } from '../../../packages/slope-build/sr
 import { encodePng } from '../../../packages/slope-build/src/png'
 import { serveRanges } from './mapterhorn-mock'
 import { mockSlopedDem } from './sloped-dem'
-import { expect, type Page, showCharts, test } from './test'
+import { expect, inSheet, type Page, showCharts, test } from './test'
 
 // The camera over real heights: the light map has none.
 test.use({ map: 'heights' })
@@ -94,7 +94,8 @@ async function expectTopInSight(page: Page) {
   expect(top.x).toBeLessThan(size.width)
   expect(top.y).toBeGreaterThan(size.height / 2)
   expect(top.y).toBeLessThan(size.height - 40)
-  if (covered.width > size.width / 2) expect(top.y).toBeGreaterThan(covered.y + covered.height)
+  if (inSheet(page)) expect(top.y).toBeLessThan(covered.y)
+  else if (covered.width > size.width / 2) expect(top.y).toBeGreaterThan(covered.y + covered.height)
   else expect(top.x).toBeLessThan(covered.x)
   // The line runs up the screen from it.
   for (const point of down) expect(point?.y).toBeLessThan(top.y)
@@ -295,10 +296,11 @@ test('leaves the map where a drag put it when the fine terrain arrives', async (
   await open(page)
   await topButton(page).click()
   await settled(page)
-  const height = page.viewportSize()?.height ?? 0
-  await page.mouse.move(60, height * 0.6)
+  // Over the sheet of a phone.
+  const y = (page.viewportSize()?.height ?? 0) * 0.4
+  await page.mouse.move(60, y)
   await page.mouse.down()
-  await page.mouse.move(200, height * 0.6, { steps: 10 })
+  await page.mouse.move(200, y, { steps: 10 })
   await page.mouse.up()
   await expect(topButton(page)).toHaveAttribute('aria-pressed', 'false')
   await settled(page)
@@ -334,10 +336,11 @@ test('uses the measured heights of a file without any, and a drag leaves', async
   await topButton(page).click()
   // The real ground of the line, whose highest point is a little down it from its start.
   await expectAtTheTop(page, 100)
-  const height = page.viewportSize()?.height ?? 0
-  await page.mouse.move(60, height * 0.6)
+  // Over the sheet of a phone.
+  const y = (page.viewportSize()?.height ?? 0) * 0.4
+  await page.mouse.move(60, y)
   await page.mouse.down()
-  await page.mouse.move(200, height * 0.6, { steps: 10 })
+  await page.mouse.move(200, y, { steps: 10 })
   await page.mouse.up()
   await expect(topButton(page)).toHaveAttribute('aria-pressed', 'false')
 })

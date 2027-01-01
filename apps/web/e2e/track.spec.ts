@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { isMissingArchive, realErrors } from './known-errors'
 import { pickView, viewPicker } from './map-views'
-import { expect, LEGEND, type Locator, type Page, test } from './test'
+import { expect, inSheet, LEGEND, type Locator, type Page, test } from './test'
 
 test.use({ map: 'light' })
 
@@ -478,7 +478,8 @@ test.describe('open a GPX', () => {
       await choose(page, file(gpx({ name: 'A very long name of a day out '.repeat(8) })))
       await drawn(page)
       const others = {
-        legend: page.locator(LEGEND),
+        // One sheet holds both.
+        ...(!inSheet(page) && { legend: page.locator(LEGEND) }),
         // Held sideways it leaves its room to the line's panel.
         ...(size.height > 500 &&
           size.width > 720 && { switcher: page.locator('.chrome--bottom .segmented') }),

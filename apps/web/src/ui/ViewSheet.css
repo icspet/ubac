@@ -416,7 +416,7 @@
 
 /* Where the elevation is from is read in the details. That it is being read, or cannot be, is said
    here: in the row of the values, which are only dashes then. */
-.view-sheet--line .profile__figures + .profile__text {
+.view-sheet--line .profile__figures + .profile__text:not(.terrain-figures__none) {
   display: none;
 }
 

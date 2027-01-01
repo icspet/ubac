@@ -289,3 +289,19 @@
     display: none;
   }
 }
+
+/* The grey named in a line of text. */
+.grey-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 1lh;
+  margin-left: 12px;
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+.grey-key .legend__swatch {
+  width: 14px;
+  height: 10px;
+}

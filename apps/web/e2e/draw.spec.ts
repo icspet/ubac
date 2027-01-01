@@ -792,9 +792,9 @@ test.describe('draw a line', () => {
             { x: 800, y: 330 },
           ]
         : [
-            { x: 130, y: 500 },
-            { x: 280, y: 590 },
-            { x: 290, y: 500 },
+            { x: 130, y: 320 },
+            { x: 280, y: 410 },
+            { x: 290, y: 320 },
           ]
     for (const corner of corners) await tap(page, isMobile, corner)
     await expect(handles(page)).toHaveCount(3)

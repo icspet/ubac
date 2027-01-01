@@ -62,6 +62,7 @@ export function SlopeLegend({ map, unknown }: Props) {
       data-source={source?.status ?? 'pending'}
       slots={{
         title: 'Slope',
+        grey: true,
         loading: <LoadingColours state={unread ? 'incomplete' : colours} />,
         warning: <GlacierNote map={map} view="slope" />,
         status: (

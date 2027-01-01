@@ -94,17 +94,23 @@ export async function openFilter(page: Page) {
 /** Folds the filter, or takes the sheet down to its low height. */
 export async function closeFilter(page: Page) {
   if (!inSheet(page)) return page.getByRole('button', { name: 'Close filter panel' }).click()
+  await lowerSheet(page)
+}
+
+/** Goes to the tab of the view or of the line, where there are tabs. */
+export async function showTab(page: Page, tab: 'view' | 'line') {
+  if (inSheet(page)) await page.locator(`.sheet-tabs input[value="${tab}"]`).check()
+}
+
+/** The sheet of an upright phone down at its low height, clear of the buttons of the map. */
+export async function lowerSheet(page: Page) {
+  if (!inSheet(page)) return
   const handle = page.getByRole('button', { name: 'Change the height of the panel' })
   await expect(async () => {
     await handle.press('ArrowDown')
     await expect(page.locator(SHEET)).toHaveAttribute('data-at', 'low', { timeout: 100 })
   }).toPass()
   await settled(page.locator(SHEET))
-}
-
-/** Goes to the tab of the view or of the line, where there are tabs. */
-export async function showTab(page: Page, tab: 'view' | 'line') {
-  if (inSheet(page)) await page.locator(`.sheet-tabs input[value="${tab}"]`).check()
 }
 
 /** The charts of a line and its trim: folded in a panel, or at the full height of the sheet. */
