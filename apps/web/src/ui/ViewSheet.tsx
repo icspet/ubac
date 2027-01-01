@@ -146,6 +146,7 @@ export function ViewSheet(props: Props) {
         bar,
       )
       shownSheet = section
+      section.toggleAttribute('data-crowded', section.offsetTop + stops.low < SHEET.buttons)
       page.setProperty('--sheet-low', `${section.offsetHeight - stops.low}px`)
     }
 

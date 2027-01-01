@@ -444,9 +444,18 @@
   display: inline;
 }
 
-.view-sheet__of-view .legend__status {
+.view-sheet__of-view :is(.legend__status, .legend__loading) {
+  margin: 0;
+  color: var(--ubac-neu);
   font: inherit;
   font-weight: 700;
+  white-space: normal;
+}
+
+/* So little map is left that the buttons at the top would be cut by the sheet, or under the scale.
+   The tab of the view, or a shorter warning, brings them back. */
+.app:has(.view-sheet[data-crowded]:not([hidden])) :is(.compass, .map-tools) {
+  display: none;
 }
 
 .view-sheet__of-view

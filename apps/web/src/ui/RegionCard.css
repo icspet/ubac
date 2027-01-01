@@ -169,6 +169,11 @@
   text-wrap: pretty;
 }
 
+.region-card > .line-warning {
+  flex: none;
+  margin: 4px 0 0;
+}
+
 .region-card__link {
   flex: none;
   align-self: flex-start;

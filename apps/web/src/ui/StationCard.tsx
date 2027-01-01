@@ -72,11 +72,11 @@ export function StationCard({ map, station, now, onClose }: Props) {
           {hours < 1 ? 'less than 1 h ago' : `${hours} h ago`}.
         </p>
         <StationNotes />
-        <LineWarning />
         <div className="region-card__glacier">
           <GlacierNote map={map} view="stations" />
         </div>
       </section>
+      <LineWarning />
       <a
         className="legend__link region-card__link"
         href={BULLETINS_URL}

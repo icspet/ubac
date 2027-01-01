@@ -14,6 +14,8 @@ export const SHEET = {
   mapLeft: 80,
   /** Kept free under the words once they have made the middle height taller. */
   spare: 64,
+  /** What the buttons at the top of the map and the scale take over the low height. */
+  buttons: 164,
   /** Room at its sides and foot under the full height. */
   side: 8,
   radius: 28,

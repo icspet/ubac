@@ -236,8 +236,8 @@ export function RegionCard({ map, tapped, day, now, asked, summary, onClose }: P
             {note}
           </p>
         ))}
-        <LineWarning />
       </section>
+      <LineWarning />
       {/* Outside the part that scrolls: the way to the official bulletin is never cut. */}
       <a
         className="legend__link region-card__link"

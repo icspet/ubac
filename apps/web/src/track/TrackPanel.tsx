@@ -274,6 +274,8 @@ export function TrackPanel(props: Props) {
     })
   }
   const [sharing, setSharing] = useState(false)
+  // Here and not in the box, which a phone turned on its side draws anew.
+  const [linkName, setLinkName] = useState('')
   const shareButton = useRef<HTMLButtonElement>(null)
   const unshared = useRef(false)
   // Back to the button that opened it, once it is on the page again.
@@ -372,9 +374,12 @@ export function TrackPanel(props: Props) {
   const shareLink = (
     <ShareLink
       line={toLink}
+      name={linkName}
+      onName={setLinkName}
       onClose={() => {
         unshared.current = true
         setSharing(false)
+        setLinkName('')
       }}
     />
   )
@@ -459,59 +464,62 @@ export function TrackPanel(props: Props) {
       </>
     )
   return (
-    <section
-      ref={panel}
-      className={`track-panel surface${drawn?.tools ? ' track-panel--drawing' : ''}${
-        shared ? ' track-panel--shared' : ''
-      }`}
-      aria-label={drawn ? 'Drawn line' : 'Open track'}
-    >
-      <div className="track-panel__body panel-scroll">
-        <div className="track-panel__head">
-          {/* Text from the file: React writes it as text, never as HTML. */}
-          <h2 className="track-panel__name" dir="auto">
-            {title}
-          </h2>
-          {actions}
-          {remove}
-        </div>
-        {status}
-        {measured && (
-          <>
-            {figures}
-            {sharing && !drawn?.tools ? (
-              shareLink
-            ) : (
-              <div className="profile__head">
-                <button
-                  type="button"
-                  className="profile__toggle"
-                  aria-expanded={open}
-                  onClick={toggle}
-                >
-                  {trimmable ? 'Charts and trim' : 'Charts'}
-                  <Icon name="chevron" />
-                </button>
-                {copyLink}
-                {open && !keyed && columns.length > 0 && info}
-              </div>
-            )}
-          </>
-        )}
-        {measured && open && (
-          <div ref={charts} className="profile">
-            {profileView}
+    // As in the sheet, so that the dialog outlives a turn of the phone.
+    <>
+      <section
+        ref={panel}
+        className={`track-panel surface${drawn?.tools ? ' track-panel--drawing' : ''}${
+          shared ? ' track-panel--shared' : ''
+        }`}
+        aria-label={drawn ? 'Drawn line' : 'Open track'}
+      >
+        <div className="track-panel__body panel-scroll">
+          <div className="track-panel__head">
+            {/* Text from the file: React writes it as text, never as HTML. */}
+            <h2 className="track-panel__name" dir="auto">
+              {title}
+            </h2>
+            {actions}
+            {remove}
           </div>
-        )}
-      </div>
-      {measured && keyed && <SteepKey stale={!marked} coarse={profile.coarse} info={info} />}
-      {drawn?.tools}
-      {/* Always shown while a line is open, outside what scrolls (constitution I). */}
-      <p className="track-panel__note">
-        {note}
-        {filtered && <span className="track-panel__filter"> {FILTER_NOTE}</span>}
-      </p>
+          {status}
+          {measured && (
+            <>
+              {figures}
+              {sharing && !drawn?.tools ? (
+                shareLink
+              ) : (
+                <div className="profile__head">
+                  <button
+                    type="button"
+                    className="profile__toggle"
+                    aria-expanded={open}
+                    onClick={toggle}
+                  >
+                    {trimmable ? 'Charts and trim' : 'Charts'}
+                    <Icon name="chevron" />
+                  </button>
+                  {copyLink}
+                  {open && !keyed && columns.length > 0 && info}
+                </div>
+              )}
+            </>
+          )}
+          {measured && open && (
+            <div ref={charts} className="profile">
+              {profileView}
+            </div>
+          )}
+        </div>
+        {measured && keyed && <SteepKey stale={!marked} coarse={profile.coarse} info={info} />}
+        {drawn?.tools}
+        {/* Always shown while a line is open, outside what scrolls (constitution I). */}
+        <p className="track-panel__note">
+          {note}
+          {filtered && <span className="track-panel__filter"> {FILTER_NOTE}</span>}
+        </p>
+      </section>
       {videoDialog}
-    </section>
+    </>
   )
 }

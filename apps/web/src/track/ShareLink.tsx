@@ -27,9 +27,15 @@ interface Made {
   result: LinkResult | null
 }
 
+interface Props {
+  line: LineToLink
+  name: string
+  onName: (name: string) => void
+  onClose: () => void
+}
+
 /** What is asked before a line leaves in a link: it goes to whoever has it (constitution VI). */
-export function ShareLink({ line, onClose }: { line: LineToLink; onClose: () => void }) {
-  const [name, setName] = useState('')
+export function ShareLink({ line, name, onName, onClose }: Props) {
   // The line once it has rested: not one for each step of a trim being dragged.
   const [rested, setRested] = useState(line)
   useEffect(() => {
@@ -91,7 +97,7 @@ export function ShareLink({ line, onClose }: { line: LineToLink; onClose: () => 
           maxLength={LINK_MAX_NAME}
           autoComplete="off"
           dir="auto"
-          onChange={(event) => setName(event.target.value)}
+          onChange={(event) => onName(event.target.value)}
         />
       </label>
       {ready && url === null ? (

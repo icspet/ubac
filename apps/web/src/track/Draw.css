@@ -42,7 +42,8 @@
 .draw-crosshair {
   display: none;
   position: absolute;
-  top: 50%;
+  /* `CROSS_ROOM` over the low sheet of a phone. */
+  top: min(50%, 100% - var(--sheet-low, 0px) - 40px);
   left: 50%;
   width: 24px;
   height: 24px;

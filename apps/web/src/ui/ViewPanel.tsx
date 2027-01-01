@@ -77,7 +77,7 @@ export function ViewPanel({ map, view, label, slots, wide, ...rest }: Props) {
       said={
         <>
           {/* The spaces keep them apart where they run as one paragraph. */}
-          {slots.status} {slots.note} {slots.warning}
+          {slots.loading} {slots.status} {slots.note} {slots.warning}
         </>
       }
       id={rest.id}

@@ -11,6 +11,7 @@ import {
   mapSettled,
   type Page,
   showCharts,
+  showTab,
   sizeTag,
   switcher,
   test,
@@ -195,11 +196,13 @@ test.describe('line profile', () => {
     await expect.poll(async () => (await marks(page)).map((m) => m.slope)).toEqual(MARKED)
     for (const view of ['Avalanche', 'Filter'] as const) {
       await pickView(page, view)
+      await showTab(page, 'line')
       await expect.poll(async () => (await marks(page)).length).toBe(0)
       await expect(key).toHaveCount(0)
       // The charts say it, still with their own colours. The filter hides the panel.
       if (view === 'Avalanche') await expect(note).toHaveCount(1)
       await pickView(page, 'Relief')
+      await showTab(page, 'line')
       await expect.poll(async () => (await marks(page)).map((m) => m.slope)).toEqual(MARKED)
       await expect(key).toBeVisible()
     }
@@ -212,9 +215,9 @@ test.describe('line profile', () => {
     await mockSlopedDem(page, { coarse: true })
     await open(page)
     const key = panel(page).locator('.steep-key')
+    const bulletins = key.getByRole('link', { name: 'Avalanche bulletins' })
     const parts = [
       key.getByText('Slope is not avalanche danger.'),
-      key.getByRole('link', { name: 'Avalanche bulletins' }),
       key.getByText('Under 30°'),
       key.getByText('No data'),
       key.getByText('Coarser elevation data'),
@@ -230,7 +233,8 @@ test.describe('line profile', () => {
     ] as const) {
       await page.setViewportSize({ width, height })
       for (const state of ['open', 'folded']) {
-        for (const part of parts) {
+        // In the sheet the link is with the details.
+        for (const part of inSheet(page) ? parts : [...parts, bulletins]) {
           await expect(part, `${state} at ${width}x${height}`).toBeInViewport({ ratio: 1 })
         }
         if (inSheet(page)) break

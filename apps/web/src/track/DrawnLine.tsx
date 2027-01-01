@@ -28,10 +28,13 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { PATHS_NOTE } from '../ui/filterNote'
 import { Icon } from '../ui/Icon'
+import { sheetCovers } from '../ui/publishHeight'
 import { REST_MS } from './rest'
 import { TrackPanel } from './TrackPanel'
 
 const HANDLE = 'draw-point'
+/** Pixels between the cross and the low sheet of a phone. Draw.css has the same number. */
+const CROSS_ROOM = 40
 const NO_PATH = 'No path to follow in the map data. Straight line.'
 const SEARCHING = 'Looking for a path.'
 const PATHS_UNREAD = 'Cannot load paths. Straight line.'
@@ -307,7 +310,10 @@ export function DrawnLine(props: Props) {
 
   const addCentre = () => {
     if (!map) return
-    const centre = map.getCenter()
+    const { clientWidth: width, clientHeight: height } = map.getContainer()
+    // Over the sheet where that covers the middle, as the cross is (Draw.css).
+    const y = height - sheetCovers() - CROSS_ROOM
+    const centre = y < height / 2 ? map.unproject([width / 2, y]) : map.getCenter()
     add([centre.lng, centre.lat], reachAt(map, map.project(centre)))
   }
 

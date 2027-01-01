@@ -566,10 +566,41 @@ test.describe('a line in the phone sheet', { tag: '@phone-size' }, () => {
     await expect(card).toBeVisible()
     await expect(sheet(page)).toBeHidden()
     await expect(page.locator('.sheet-tabs')).toBeHidden()
-    await expect(
-      card.getByText('Terrain above and beside the line can avalanche too.'),
-    ).toBeAttached()
+    for (const size of PHONES) {
+      await page.setViewportSize(size)
+      await expect(
+        card.getByText('Terrain above and beside the line can avalanche too.'),
+      ).toBeInViewport({ ratio: 1 })
+    }
     await page.keyboard.press('Escape')
     await expect(page.locator('.sheet-tabs')).toBeVisible()
+  })
+
+  test('the tab of the line says that the colours of the view are not all there', async ({
+    page,
+  }) => {
+    await page.route(/slope.*\.pmtiles/, (route) => route.fulfill({ status: 503 }))
+    await open(page, undefined, ON_ICE_VIEW)
+    await openLine(page)
+    await pickView(page, 'Slope')
+    await showTab(page, 'line')
+    await expect(said(page, 'Colours incomplete')).toBeInViewport({ ratio: 1, timeout: 60_000 })
+  })
+
+  test('a phone turned on its side keeps what was being done with the line', async ({ page }) => {
+    await open(page)
+    await openLine(page)
+    await showCharts(page)
+    await page.getByRole('button', { name: 'Copy link' }).click()
+    await page.getByRole('textbox', { name: 'Name' }).fill('Sunday')
+    await page.setViewportSize({ width: 844, height: 390 })
+    await expect(page.locator('.track-panel')).toBeVisible()
+    await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Sunday')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.getByRole('button', { name: 'Make a video, poster or card' }).click()
+    const poster = page.getByRole('dialog').getByRole('radio', { name: 'Poster' })
+    await poster.check()
+    await page.setViewportSize({ width: 844, height: 390 })
+    await expect(poster).toBeChecked()
   })
 })
