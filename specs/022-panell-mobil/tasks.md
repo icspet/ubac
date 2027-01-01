@@ -16,7 +16,7 @@ One card and one PR per story, in this order. Stop and ask Alex if a JS limit is
 
 ## US3: the filter in the sheet
 
-- [ ] T007 [US3] Move the filter into the sheet, with its summary at the low height
+- [x] T007 [US3] Move the filter into the sheet, with its summary at the low height
 
 ## US4: the line in the sheet
 

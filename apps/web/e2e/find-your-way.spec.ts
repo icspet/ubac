@@ -2,7 +2,18 @@ import { mockBulletin } from './bulletin-mock'
 import { isMissingArchive, realErrors } from './known-errors'
 import { pickView } from './map-views'
 import { ANETO_VIEW, mockDem, mockMapterhorn } from './mapterhorn-mock'
-import { expect, LEGEND, type Locator, type Page, sizeTag, switcher, test } from './test'
+import {
+  closeFilter,
+  expect,
+  inSheet,
+  LEGEND,
+  type Locator,
+  openFilter,
+  type Page,
+  sizeTag,
+  switcher,
+  test,
+} from './test'
 
 test.use({ map: 'light' })
 
@@ -448,9 +459,10 @@ test.describe('where I am', () => {
     await page.setViewportSize({ width: 390, height: 844 })
     await allow(page)
     await open(page, '/?view=filter#8/46/10')
-    await page.getByRole('button', { name: /^Edit filter/ }).click()
-    await page.locator('.filter--open').waitFor()
+    await openFilter(page)
     await locate(page).click()
+    // It goes down as the map flies.
+    await expect(page.locator('.view-sheet')).toHaveAttribute('data-at', 'low')
     await expect.poll(async () => (await camera(page)).zoom).toBeGreaterThan(11)
     await dotInView(page)
     // The glacier note makes the sheet taller, and the map moves for it: it is still there.
@@ -572,10 +584,10 @@ for (const size of SIZES) {
     // The filter, open and then folded.
     await pickView(page, 'Filter')
     // Where the open panel puts the compass away, the buttons go with it.
-    const away = size.height <= 500 || (size.width <= 720 && size.height <= 700)
-    if (away) await expect(tilt(page)).toBeHidden()
-    else await clear(page, chrome)
-    await page.getByRole('button', { name: 'Close filter panel' }).click()
+    if (size.height <= 500) await expect(tilt(page)).toBeHidden()
+    // The sheet of a phone goes over them as it rises.
+    else if (!inSheet(page)) await clear(page, chrome)
+    await closeFilter(page)
     await clear(page, chrome)
 
     // A line's panel.

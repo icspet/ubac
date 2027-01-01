@@ -1,3 +1,4 @@
+import { FLIGHT } from '@ubac/map-engine'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react'
 import { motionQuery } from '../media'
@@ -8,6 +9,7 @@ import {
   nextHeight,
   openness,
   restingHeight,
+  roomFor,
   SHEET,
   type SheetHeight,
   type SheetStops,
@@ -35,6 +37,9 @@ interface Props {
   aside: ReactNode
   /** What changes what the view shows. Over the words, so that it does not move with them. */
   controls?: ReactNode
+  /** Whether it is over its low height, for a view that says so itself; the others keep theirs. */
+  raised?: boolean
+  onRaise?: (raised: boolean) => void
   /** Under the title, on screen at every height. */
   peek: ReactNode
   /** Read at the middle and full heights. */
@@ -49,34 +54,58 @@ interface Props {
  * `transform` alone, so dragging it lays nothing out and draws nothing on the map.
  */
 export function ViewSheet(props: Props) {
-  const { map, view, label, title, aside, controls, peek, children, ...rest } = props
+  const { map, view, label, title, aside, controls, peek, children, raised, onRaise, ...rest } =
+    props
   const root = useRef<HTMLElement>(null)
-  const [height, setHeight] = useState<SheetHeight>(() => (kept === 'full' ? 'middle' : kept))
-  const actions = useRef<{ press: () => void; step: (up: boolean) => void }>(null)
+  const [height, setHeight] = useState<SheetHeight>('low')
+  const actions = useRef<{
+    press: () => void
+    step: (up: boolean) => void
+    raise: (up: boolean) => void
+  }>(null)
+  const first = useRef(raised)
+  const told = useRef(onRaise)
+  told.current = onRaise
   const onMap = useRef<() => void>(() => {})
 
   useLayoutEffect(() => {
     const section = root.current
     const part = (name: string) => section?.querySelector<HTMLElement>(`.view-sheet__${name}`)
-    const [head, grab, side, shown, body] = ['head', 'grab', 'aside', 'peek', 'body'].map(part)
-    if (!section?.parentElement || !head || !grab || !side || !shown || !body) return
+    const [head, shown, body] = ['head', 'peek', 'body'].map(part)
+    if (!section?.parentElement || !head || !shown || !body) return
     const app = section.parentElement
     const page = document.documentElement.style
     let to: SheetHeight = kept === 'full' ? 'middle' : kept
+    if (first.current !== undefined) to = first.current ? 'middle' : 'low'
+    let room = 0
+    let picker: HTMLElement | null | undefined
+    let picks = 0
     let stops: SheetStops = { full: 0, low: 0 }
     let at: Spring = { x: 0, v: 0, target: 0 }
     let frame = 0
 
-    const there = (next: SheetHeight) => (stops[next] === undefined ? 'low' : next)
+    // With no middle height, what is used raised is used at the full one.
+    const there = (next: SheetHeight) =>
+      stops[next] !== undefined ? next : first.current === undefined ? 'low' : 'full'
     const end = () => stops[there(to)] ?? 0
 
     const measure = () => {
       // Put away by the stylesheet it takes no room.
       if (!section.offsetHeight) return void page.removeProperty('--sheet-low')
       const inset = Number.parseFloat(getComputedStyle(section).scrollMarginBottom) || 0
-      const gap = Number.parseFloat(getComputedStyle(head).paddingBottom) || 0
-      const need = grab.offsetHeight + side.offsetHeight + shown.offsetHeight + gap
-      stops = sheetStops(section.offsetHeight, app.clientHeight, inset, need)
+      // Asked each time: a view can get its controls once its data has come.
+      picker = part('controls')
+      picks = picker?.offsetHeight ?? 0
+      room = roomFor(head.offsetHeight, to === 'low' ? 0 : room)
+      const need = head.offsetHeight - picks
+      stops = sheetStops(
+        section.offsetHeight,
+        app.clientHeight,
+        inset,
+        need,
+        head.offsetHeight,
+        room,
+      )
       page.setProperty('--sheet-low', `${section.offsetHeight - stops.low}px`)
     }
 
@@ -92,6 +121,10 @@ export function ViewSheet(props: Props) {
       // Higher than halfway to the middle it goes over the top row.
       section.toggleAttribute('data-over', y < (stops.middle ?? stops.low) / 2)
       body.style.opacity = String(Math.max(0, 1 - shut * 1.4))
+      // At the low height the words are in the place of the controls, and on the way they slide
+      // over them.
+      if (picker) picker.style.opacity = String(Math.max(0, 1 - shut * 2))
+      shown.style.transform = picks ? `translateY(${-picks * shut}px)` : ''
     }
 
     const settle = (next: SheetHeight, speed = 0) => {
@@ -99,6 +132,7 @@ export function ViewSheet(props: Props) {
       to = there(next)
       kept = to
       setHeight(to)
+      told.current?.(to !== 'low')
       if (to !== 'full') body.scrollTop = 0
       at = { x: at.x, v: speed, target: end() }
       if (motionQuery().matches) {
@@ -118,6 +152,9 @@ export function ViewSheet(props: Props) {
     actions.current = {
       press: () => settle(to === 'full' ? 'low' : nextHeight(stops, to, true)),
       step: (up) => settle(nextHeight(stops, to, up)),
+      raise: (up) => {
+        if (up === (to === 'low')) settle(up ? 'middle' : 'low')
+      },
     }
     onMap.current = () => {
       if (to !== 'low') settle('low')
@@ -233,16 +270,18 @@ export function ViewSheet(props: Props) {
     const fit = () => {
       measure()
       if (drag?.moving) return draw()
+      if (there(to) !== to) return settle(to)
       if (atRest(at)) at = { x: end(), v: 0, target: end() }
       else at = { ...at, target: end() }
       draw()
     }
     measure()
+    to = there(to)
     at = { x: end(), v: 0, target: end() }
     draw()
     setHeight(to)
     const resized = new ResizeObserver(fit)
-    for (const element of [section, app, side, shown]) resized.observe(element)
+    for (const element of [section, app, head]) resized.observe(element)
 
     return () => {
       cancelAnimationFrame(frame)
@@ -261,13 +300,23 @@ export function ViewSheet(props: Props) {
     }
   }, [])
 
+  useLayoutEffect(() => {
+    if (raised !== undefined) actions.current?.raise(raised)
+  }, [raised])
+
   // A press on the map is not one the sheet takes: the point is read as ever.
   useLayoutEffect(() => {
     if (!map) return
     const down = () => onMap.current()
+    // The map flies to a place, which may be where the sheet is.
+    const flies = (event: object) => {
+      if (FLIGHT in event) down()
+    }
     map.on('click', down)
+    map.on('movestart', flies)
     return () => {
       map.off('click', down)
+      map.off('movestart', flies)
     }
   }, [map])
 

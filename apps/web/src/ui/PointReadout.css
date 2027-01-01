@@ -282,11 +282,11 @@
 
 /*
  * With a sheet at the foot there is less room: where the card meets the top row it goes over it,
- * but not over the filter and its button, the open search or the sheet at its full height.
+ * but not over the open search or the sheet at its full height.
  */
 @media (--phone-upright) {
   .app:has(.readout__card[data-pinned="true"]):not(
-      :has(.filter, .search[data-expanded="true"], .view-sheet[data-over])
+      :has(.search[data-expanded="true"], .view-sheet[data-over])
     )
     .readout {
     z-index: 4;

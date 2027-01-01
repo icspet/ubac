@@ -5,7 +5,7 @@ import { mockBulletin } from './bulletin-mock'
 import { isMissingLabelArchive, realErrors } from './known-errors'
 import { pickView } from './map-views'
 import { mockSlopedDem, at as slopedAt } from './sloped-dem'
-import { expect, keepPicture, type Locator, type Page, sizeTag, test } from './test'
+import { expect, keepPicture, type Locator, openFilter, type Page, sizeTag, test } from './test'
 
 test.use({ map: 'heights' })
 
@@ -432,8 +432,7 @@ test.describe('a marked point', { tag: '@light-map' }, () => {
     await expect(coords(page)).toBeVisible()
     await expect.poll(() => query(page)).not.toContain('point=')
     expect(new URL(page.url()).hash).toBe('#8/46/10')
-    const edit = page.getByRole('button', { name: /^Edit filter/ })
-    if (await edit.isVisible()) await edit.click()
+    await openFilter(page)
     await page.getByRole('button', { name: 'Copy link' }).click()
     expect(await page.evaluate(() => navigator.clipboard.readText())).not.toContain('point=')
 
@@ -492,8 +491,7 @@ test.describe('a marked point', { tag: '@light-map' }, () => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write'])
     await open(page, `/?view=filter&slope=30-45&${POINT}${HASH}`)
     await expect(card(page)).toBeVisible()
-    const edit = page.getByRole('button', { name: /^Edit filter/ })
-    if (await edit.isVisible()) await edit.click()
+    await openFilter(page)
     await page.getByRole('button', { name: 'Copy link' }).click()
     expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
       `?view=filter&slope=30-45&${POINT}#`,

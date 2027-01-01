@@ -259,20 +259,6 @@
     background: var(--ubac-raised);
     box-shadow: var(--ubac-shadow-raised);
   }
-
-  /* What rises from the bottom covers that place. */
-  .app:has(.filter--open) .maplibregl-ctrl-bottom-right {
-    --credit-top: 0;
-    --credit-right: 34px;
-    --credit-bottom: auto;
-    top: var(--ubac-under-compass);
-    bottom: auto;
-  }
-
-  .app:has(.filter--open) .maplibregl-ctrl-attrib-button {
-    top: 0;
-    bottom: auto;
-  }
 }
 
 @media (--phone-upright) and (--docked) {

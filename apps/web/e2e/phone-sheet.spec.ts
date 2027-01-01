@@ -2,12 +2,10 @@
 
 import { pickView, VIEWS, viewList, viewPicker } from './map-views'
 import { ON_ICE } from './mapterhorn-mock'
-import { expect, frameDrawn, type Page, settled, test } from './test'
+import { closeFilter, expect, frameDrawn, type Page, settled, test } from './test'
 
 test.use({ map: 'light' })
 
-/** The filter has a panel of its own until it moves into the sheet. */
-const SHEET_VIEWS = VIEWS.filter((view) => view !== 'Filter')
 const PHONES = [
   { width: 320, height: 568 },
   { width: 360, height: 640 },
@@ -88,8 +86,10 @@ const hidden = (page: Page, selector: string) =>
 test.describe('the phone sheet', { tag: '@phone-size' }, () => {
   test('has every view at a low height that leaves the map', async ({ page }) => {
     await open(page)
-    for (const view of SHEET_VIEWS) {
+    for (const view of VIEWS) {
       await pickView(page, view)
+      // The filter opens raised, to be set.
+      if (view === 'Filter') await closeFilter(page)
       await expect(sheet(page)).toHaveAttribute('data-at', 'low')
       await expect(handle(page)).toHaveAttribute('aria-expanded', 'false')
       // SC-001.
@@ -335,17 +335,73 @@ test.describe('the phone sheet', { tag: '@phone-size' }, () => {
     await expect(detail).toBeInViewport({ ratio: 1 })
   })
 
+  test('says the name of the view at every height', async ({ page }) => {
+    await open(page)
+    for (const view of ['Slope', 'Avalanche', 'Filter'] as const) {
+      await pickView(page, view)
+      const title = sheet(page).getByRole('heading', { name: new RegExp(`^${view}`) })
+      for (const key of ['ArrowDown', 'ArrowDown', 'ArrowUp', 'ArrowUp']) {
+        await handle(page).press(key)
+        await covered(page)
+        await expect(title).toBeInViewport({ ratio: 1 })
+      }
+      await handle(page).press('ArrowDown')
+      await handle(page).press('ArrowDown')
+    }
+  })
+
+  for (const size of PHONES) {
+    test(`keeps the filter at the foot and brings it back at ${size.width}x${size.height}`, async ({
+      page,
+    }) => {
+      await open(page, size)
+      await pickView(page, 'Filter')
+      // It opens raised, with what sets it whole on the screen and nothing over it.
+      await expect(sheet(page)).toHaveAttribute('data-at', 'middle')
+      await covered(page)
+      expect(await hidden(page, '.filter-rose, .filter-rose g text')).toEqual([])
+      expect(await hidden(page, '.filter-note')).toEqual([])
+      await sheet(page).getByRole('button', { name: 'N', exact: true }).click()
+
+      await drag(page, 600, 12)
+      await page.waitForTimeout(150)
+      await page.mouse.up()
+      await expect(sheet(page)).toHaveAttribute('data-at', 'low')
+      await covered(page)
+      // Still set, and said; what sets it is out of the way of the keyboard too.
+      await expect(sheet(page).getByText('N, 30–45°')).toBeInViewport({ ratio: 1 })
+      expect(await hidden(page, '.filter-note')).toEqual([])
+      await expect(page.locator('.filter--sheet')).toBeHidden()
+      await expect(page.getByRole('button', { name: 'Map view: Filter' })).toBeVisible()
+
+      await drag(page, -230, 8)
+      await page.waitForTimeout(150)
+      await page.mouse.up()
+      await expect(sheet(page)).toHaveAttribute('data-at', 'middle')
+      await expect(page.locator('.filter--sheet')).toBeVisible()
+
+      // Picked again at the low height, it rises.
+      await handle(page).press('ArrowDown')
+      await expect(sheet(page)).toHaveAttribute('data-at', 'low')
+      await pickView(page, 'Filter')
+      await expect(sheet(page)).toHaveAttribute('data-at', 'middle')
+    })
+  }
+
   for (const size of PHONES) {
     test(`shows the warnings at the low height at ${size.width}x${size.height}`, async ({
       page,
     }) => {
       await open(page, size, ON_ICE_VIEW)
-      for (const view of SHEET_VIEWS) {
+      for (const view of VIEWS) {
         await pickView(page, view)
+        if (view === 'Filter') await closeFilter(page)
         await expect(sheet(page).locator('.glacier-note'), view).toBeVisible()
         await covered(page)
         await expect
-          .poll(() => hidden(page, '.view-sheet__peek .legend__note'), { message: view })
+          .poll(() => hidden(page, '.view-sheet__peek :is(.legend__note, .filter-note)'), {
+            message: view,
+          })
           .toEqual([])
         const colours = '.view-sheet__strip > *'
         if (await page.locator(colours).count())

@@ -3,7 +3,7 @@ import { mockBulletin, REGIONS, tapRegion } from './bulletin-mock'
 import { mockGlacier } from './glacier-mock'
 import { pickView, VIEWS } from './map-views'
 import { ON_ICE } from './mapterhorn-mock'
-import { expect, frameDrawn, test } from './test'
+import { closeFilter, expect, frameDrawn, test } from './test'
 
 test.use({ map: 'light' })
 
@@ -241,31 +241,16 @@ for (const [width, height] of [
       await page.setViewportSize({ width, height })
     })
 
-    test('is in the sheet of the open filter, and on the folded one', async ({ page }) => {
+    test('is in the sheet of the filter, raised and low', async ({ page }) => {
       await mockGlacier(page)
       await open(page, 13.3)
       await pickView(page, 'Filter')
       const filter = page.getByRole('region', { name: /[Ff]ilter/ })
       await inSight(filter.getByText(UNMARKED))
-      await inSight(filter.getByRole('link', { name: 'Avalanche bulletins' }))
       // The whole rose, where the phone has the room for it.
       if (height > 640) await inSight(filter.getByRole('button', { name: 'S', exact: true }))
-      await page.getByRole('button', { name: 'Close filter panel' }).click()
+      await closeFilter(page)
       await inSight(filter.getByText(UNMARKED))
-    })
-
-    test('comes and goes without moving Close', async ({ page }) => {
-      test.skip(height < 640, 'no room to spare: a little movement is accepted')
-      await mockGlacier(page)
-      await open(page, 13.3)
-      await pickView(page, 'Filter')
-      const filter = page.getByRole('region', { name: /[Ff]ilter/ })
-      await stays(
-        page,
-        filter.getByRole('button', { name: 'Close filter panel' }),
-        filter.getByText(UNMARKED),
-        10,
-      )
     })
 
     test('comes and goes on the region card without moving its Close', async ({ page }) => {

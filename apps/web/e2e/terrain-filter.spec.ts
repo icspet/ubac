@@ -5,10 +5,14 @@ import { pickView, VIEWS, viewList } from './map-views'
 import { ANETO_VIEW, mockDem, mockMapterhorn, ON_ICE } from './mapterhorn-mock'
 import { at, mockSlopedDem, VALLEY } from './sloped-dem'
 import {
+  closeFilter,
   expect,
+  filterPanel,
+  inSheet,
   keepPicture,
   LEGEND,
   type Locator,
+  openFilter,
   type Page,
   sizeTag,
   switcher,
@@ -40,9 +44,14 @@ const SIZES = [
   { width: 568, height: 320 },
 ]
 
-// With a line open the phone has one row for the filter, over the line's panel.
+/** Where the filter is in the sheet of a phone held upright (spec 022), and where it is a box. */
+const upright = (s: { width: number; height: number }) => s.width <= 720 && s.height > 500
+const SHEETS = SIZES.filter(upright)
+const BOXES = SIZES.filter((s) => !upright(s))
+
+// With a line open a low screen has one row for the filter, over the line's panel.
 // Held sideways and narrow there is no room for both, and the line's panel is put away.
-const SHARED = SIZES.filter((s) => (s.height <= 500 ? s.width > 720 : s.width <= 720))
+const SHARED = BOXES.filter((s) => s.height <= 500 && s.width > 720)
 
 const lineFile = (degrees: number) => ({
   name: 'line.gpx',
@@ -57,63 +66,31 @@ const openLine = async (page: Page, degrees = 0.004) => {
   await page.locator('input[type="file"]').setInputFiles(lineFile(degrees))
   await page.locator('.track-panel').waitFor({ state: 'attached', timeout: 60_000 })
 }
-// Four things said at once, the longest the folded filter has to hold.
-for (const size of SIZES.filter((s) => s.width === 320 || s.width === 390)) {
+// Four things said at once, the longest the sheet has to hold at its low height.
+for (const size of SHEETS) {
   for (const line of [false, true]) {
-    test(`holds every status at ${size.width}x${size.height}${line ? ' with a line' : ''}`, async ({
-      page,
-      isMobile,
-    }) => {
-      test.skip(!isMobile, 'phone sizes')
+    test(`holds every status at ${size.width}x${size.height}${line ? ' with a line' : ''}`, {
+      tag: '@phone-size',
+    }, async ({ page }) => {
       await page.setViewportSize(size)
       await open(page, { noData: 2, unmatched: 4 }, HASH, true, true)
       await setFilter(page)
       if (line) await openLine(page)
-      const chip = folded(page)
+      const sheet = folded(page)
       // On a short screen the framing of a line zooms out past the filter: back in, where it says.
       await expect(async () => {
         await page.evaluate(() => window.__ubacMap?.jumpTo({ zoom: 14 }))
-        await expect(chip.locator('.filter-status p')).toHaveCount(4, { timeout: 1_000 })
+        await expect(sheet.locator('.filter-status p')).toHaveCount(4, { timeout: 1_000 })
       }).toPass({ timeout: 30_000 })
-      const overlaps = await chip.evaluate((box) => {
-        const rect = (node: Element) => node.getBoundingClientRect()
-        const outer = rect(box)
-        const others = [...box.querySelectorAll('.filter-note, .filter-link, button')].filter(
-          (node) => getComputedStyle(node).display !== 'none',
-        )
-        return [...box.querySelectorAll('.filter-status p')].flatMap((p) => {
-          const a = rect(p)
-          const out = a.top < outer.top - 1 || a.bottom > outer.bottom + 1 ? ['outside'] : []
-          const over = others.filter((node) => {
-            const b = rect(node)
-            // The words of the summary give their place to what is said, where there is no room.
-            if (
-              node.querySelector('span') &&
-              getComputedStyle(node.querySelector('span') as Element).visibility === 'hidden'
-            )
-              return false
-            return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
-          })
-          return [...out, ...over.map((node) => node.className)].map(
-            (n) => `${p.textContent}: ${n}`,
-          )
-        })
-      })
-      expect(overlaps).toEqual([])
-      // The panel follows the filter's measured height, a frame behind what is said.
-      if (line) {
-        await expect
-          .poll(async () => {
-            const above = await chip.boundingBox()
-            const below = await page.locator('.track-panel').boundingBox()
-            return above && below ? below.y - above.y - above.height : -1
-          })
-          .toBeGreaterThanOrEqual(0)
+      for (const said of [
+        ...(await sheet.locator('.filter-status p').all()),
+        sheet.getByText(NOTE),
+      ]) {
+        await expect(said).toBeInViewport({ ratio: 1 })
+        await uncovered(said)
       }
-      await clear(page, ['.filter', '.track-panel', '.maplibregl-ctrl-attrib'], size)
-      if (line) {
+      if (line)
         await expect(page.locator('.track-panel').getByText(WARNING)).toBeInViewport({ ratio: 1 })
-      }
       await keepPicture(page, `status-${size.width}x${size.height}${line ? '-line' : ''}`)
     })
   }
@@ -141,8 +118,7 @@ async function open(
 
 /** Picking the view opens its panel. */
 const enter = (page: Page) => pickView(page, 'Filter')
-const close = (page: Page) =>
-  panel(page).getByRole('button', { name: 'Close filter panel' }).click()
+const close = closeFilter
 /** The view on, with the panel folded. */
 const setFilter = async (page: Page) => {
   await enter(page)
@@ -150,7 +126,7 @@ const setFilter = async (page: Page) => {
 }
 const edit = (page: Page) => folded(page).getByRole('button', { name: /Edit filter/ })
 const onMap = (page: Page) => page.evaluate(() => !!window.__ubacMap?.getLayer('ubac-filter'))
-const panel = (page: Page) => page.getByRole('region', { name: 'Filter terrain' })
+const panel = filterPanel
 const folded = (page: Page) => page.getByRole('region', { name: 'Terrain filter' })
 
 /** A small screen shows one condition at a time, behind tabs. */
@@ -177,9 +153,9 @@ test('is a view of its own, starts at 30 to 45 degrees and keeps what is set', a
   await expect(page.getByRole('button', { name: 'Filter terrain' })).toHaveCount(0)
   await enter(page)
   await expect(page.getByRole('button', { name: 'Map view: Filter' })).toBeVisible()
-  await expect(panel(page)).toBeFocused()
+  if (!inSheet(page)) await expect(panel(page)).toBeFocused()
   // One view at a time: no other legend.
-  await expect(page.locator(':is(.legend, .view-sheet)')).toHaveCount(0)
+  await expect(page.locator(':is(.legend, .view-sheet:not(.view-sheet--filter))')).toHaveCount(0)
   const p = panel(page)
   await expect(p.getByText(NOTE)).toBeInViewport({ ratio: 1 })
   await expect(p.getByRole('link', { name: 'Avalanche bulletins' })).toBeInViewport({ ratio: 1 })
@@ -210,14 +186,17 @@ test('is a view of its own, starts at 30 to 45 degrees and keeps what is set', a
   await p.getByRole('button', { name: 'Raise elevation from' }).click()
   await expect(p.getByRole('status', { name: 'elevation from' })).toContainText('2100 m')
 
-  await page.keyboard.press('Escape')
-  await expect(panel(page)).toHaveCount(0)
-  await expect(edit(page)).toBeFocused()
   const chip = folded(page)
+  if (inSheet(page)) await close(page)
+  else {
+    await page.keyboard.press('Escape')
+    await expect(panel(page)).toHaveCount(0)
+    await expect(edit(page)).toBeFocused()
+    await expect(chip.getByRole('link')).toBeInViewport({ ratio: 1 })
+  }
   await expect(chip).toContainText('N, NE, 30° and over')
   await expect(chip).toContainText('from 2100 m')
   await expect(chip.getByText(NOTE)).toBeInViewport({ ratio: 1 })
-  await expect(chip.getByRole('link', { name: 'Avalanche bulletins' })).toBeInViewport({ ratio: 1 })
   await expect(chip.getByRole('button', { name: 'Clear filter' })).toHaveCount(0)
 
   for (const view of ['Relief', 'Slope', 'Elevation', 'Avalanche'] as const) {
@@ -227,7 +206,8 @@ test('is a view of its own, starts at 30 to 45 degrees and keeps what is set', a
     await expect.poll(() => onMap(page)).toBe(false)
   }
   await enter(page)
-  await expect(panel(page)).toBeFocused()
+  if (inSheet(page)) await expect(panel(page)).toHaveAttribute('data-at', 'middle')
+  else await expect(panel(page)).toBeFocused()
   await close(page)
   await expect(chip).toContainText('N, NE, 30° and over')
   await expect(chip).toContainText('from 2100 m')
@@ -239,7 +219,8 @@ test('comes back after a reload folded, at 30 to 45 degrees', async ({ page }) =
   await page.reload()
   await page.locator('[data-map-ready]').waitFor({ timeout: 60_000 })
   await expect(folded(page)).toContainText('All aspects, 30–45°')
-  await expect(panel(page)).toHaveCount(0)
+  if (inSheet(page)) await expect(panel(page)).toHaveAttribute('data-at', 'low')
+  else await expect(panel(page)).toHaveCount(0)
 })
 
 test('paints under an opened line and the names', async ({ page }) => {
@@ -730,17 +711,19 @@ test('Flat is a toggle of the slope range, and says what flat ground does not me
   await expect(p.getByRole('status', { name: 'slope to' })).toContainText('5°')
   await expect(p.getByText(FLAT)).toBeInViewport({ ratio: 1 })
   // Behind the "i", and the warning never is.
-  await expect(p.getByText(LAKES)).toBeHidden()
-  await p.getByRole('button', { name: 'Filter details' }).click()
-  await expect(p.getByText(LAKES)).toBeVisible()
-  await page.keyboard.press('Escape')
-  await expect(p.getByText(LAKES)).toBeHidden()
+  if (!inSheet(page)) {
+    await expect(p.getByText(LAKES)).toBeHidden()
+    await p.getByRole('button', { name: 'Filter details' }).click()
+    await expect(p.getByText(LAKES)).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(p.getByText(LAKES)).toBeHidden()
+  }
   await close(page)
   await expect(folded(page)).toContainText('All aspects, under 5°')
   await expect(folded(page)).toContainText('from 2000 m')
   await expect(folded(page).getByText(FLAT)).toBeInViewport({ ratio: 1 })
 
-  await edit(page).click()
+  await openFilter(page)
   await showPart(page, 'Slope')
   await flat.press('Enter')
   await expect(flat).toHaveAttribute('aria-pressed', 'false')
@@ -755,7 +738,7 @@ test('Flat is pressed by a link, and the warning stays with aspects and steps', 
   page,
 }) => {
   await open(page, { unmatched: 4 }, `/?view=filter&slope=-5${HASH.slice(1)}`)
-  await edit(page).click()
+  await openFilter(page)
   await showPart(page, 'Slope')
   const flat = panel(page).getByRole('button', { name: 'Flat', exact: true })
   await expect(flat).toHaveAttribute('aria-pressed', 'true')
@@ -798,16 +781,18 @@ for (const size of SIZES) {
       const cut = () => p.locator('.filter-body').evaluate((b) => b.scrollHeight - b.clientHeight)
       await expect.poll(cut).toBeLessThanOrEqual(0)
     }
-    await expect.poll(() => spilled(page)).toEqual([])
     const chrome = ['.view-picker__button', '.compass', '.legend']
-    await clear(page, [...chrome, '.filter'], size)
+    if (!upright(size)) {
+      await expect.poll(() => spilled(page)).toEqual([])
+      await clear(page, [...chrome, '.filter'], size)
+      await expect(p.getByRole('link')).toBeInViewport({ ratio: 1 })
+    }
     await expect(p.getByText(FLAT)).toBeInViewport({ ratio: 1 })
     await expect(p.getByText(NOTE)).toBeInViewport({ ratio: 1 })
-    await expect(p.getByRole('link')).toBeInViewport({ ratio: 1 })
     await uncovered(p.getByText(FLAT))
     await keepPicture(page, `flat-open-${size.width}x${size.height}`)
     await close(page)
-    await clear(page, [...chrome, '.filter'], size)
+    if (!upright(size)) await clear(page, [...chrome, '.filter'], size)
     await expect(folded(page).getByText(FLAT)).toBeInViewport({ ratio: 1 })
     await expect(folded(page).getByText(NOTE)).toBeInViewport({ ratio: 1 })
     await uncovered(folded(page).getByText(FLAT))
@@ -894,9 +879,11 @@ for (const size of SIZES.filter((s) => [1440, 1024, 390, 320, 667, 568].includes
       const buttons = [
         p.getByRole('button', { name: 'Flat', exact: true }),
         p.getByRole('button', { name: 'Lower slope to' }),
-        p.getByRole('button', { name: /Copy link|Link copied/ }),
-        p.getByRole('link'),
-        p.getByRole('button', { name: 'Close filter panel' }),
+        // In the sheet these two are under the words, as in every view.
+        ...(upright(size)
+          ? []
+          : [p.getByRole('button', { name: /Copy link|Link copied/ }), p.getByRole('link')]),
+        p.getByRole('button', { name: /^(Close filter panel|Change the height of the panel)$/ }),
       ]
       const boxes = () => Promise.all(buttons.map((button) => button.boundingBox()))
       const before = await boxes()
@@ -924,7 +911,7 @@ test('announces the flat warning once, from a link and from the steps', async ({
   await open(page, { unmatched: 4 }, `/?view=filter&slope=-5${HASH.slice(1)}`)
   await expect.poll(told).toBe(1)
   // Opening the panel shows it, and does not say it again.
-  await edit(page).click()
+  await openFilter(page)
   await showPart(page, 'Slope')
   await expect(panel(page).getByText(FLAT)).toBeVisible()
   expect(await told()).toBe(1)
@@ -948,7 +935,7 @@ test('the open filter panel on flat ground matches the visual baseline', async (
 })
 
 // The narrowest and the lowest of the phones that share the screen with a line.
-for (const size of SHARED.filter((s) => [320, 390, 721, 844].includes(s.width))) {
+for (const size of [...SHEETS, ...SHARED]) {
   for (const drawn of [false, true]) {
     test(`warns on flat ground with a ${drawn ? 'drawn' : 'opened'} line at ${size.width}x${size.height}`, {
       tag: sizeTag(size.width < 1000),
@@ -962,8 +949,8 @@ for (const size of SHARED.filter((s) => [320, 390, 721, 844].includes(s.width)))
       const warning = folded(page).getByText(FLAT)
       await expect(warning).toBeInViewport({ ratio: 1 })
       await uncovered(warning)
-      await clear(page, ['.filter', '.track-panel', '.compass'], size)
-      if (await line.isVisible()) {
+      if (!upright(size)) await clear(page, ['.filter', '.track-panel', '.compass'], size)
+      if (!upright(size) && (await line.isVisible())) {
         await expect(line.getByText(NOTE)).toBeInViewport({ ratio: 1 })
       }
       await keepPicture(page, `flat-line-${size.width}x${size.height}-${drawn}`)
@@ -1011,7 +998,7 @@ async function clear(page: Page, selectors: string[], size: { width: number; hei
   }
 }
 
-for (const size of SIZES) {
+for (const size of BOXES) {
   test(`covers nothing at ${size.width}x${size.height}`, {
     tag: sizeTag(size.width < 1000),
   }, async ({ page }) => {
@@ -1169,8 +1156,8 @@ for (const size of SIZES.filter((s) => [1440, 390, 320].includes(s.width))) {
   })
 }
 
-// On a phone the credit opens where the folded filter is.
-for (const size of SIZES.filter((s) => s.width <= 720 || s.height <= 500)) {
+// On a low screen the credit opens where the folded filter is.
+for (const size of BOXES.filter((s) => s.height <= 500)) {
   test(`keeps the open credit off the folded filter at ${size.width}x${size.height}`, {
     tag: sizeTag(size.width < 1000),
   }, async ({ page }) => {
@@ -1265,7 +1252,8 @@ for (const size of [
     const back = async () => {
       await expect(page.getByRole('button', { name: 'Map view: Filter' })).toBeVisible()
       await expect(folded(page)).toContainText('30–45°')
-      await expect(panel(page)).toHaveCount(0)
+      if (!inSheet(page)) await expect(panel(page)).toHaveCount(0)
+      else await expect(panel(page)).toHaveAttribute('data-at', 'low')
       await expect.poll(() => onMap(page)).toBe(true)
     }
     await line.getByRole('button', { name: 'Done' }).click()
@@ -1278,8 +1266,8 @@ for (const size of [
     await aside()
     await page.setViewportSize({ width: size.height, height: size.width })
     await back()
-    await edit(page).click()
-    await expect(panel(page)).toBeVisible()
+    await openFilter(page)
+    await expect(panel(page)).toHaveAttribute('data-at', 'middle')
     await page.setViewportSize(size)
     await aside()
     await line.getByRole('button', { name: 'Done' }).click()

@@ -1,4 +1,4 @@
-import { test as base, type Locator, type Page } from '@playwright/test'
+import { test as base, expect, type Locator, type Page } from '@playwright/test'
 import { mockBulletinFiles } from './bulletin-mock'
 import { mockForecast } from './forecast-mock'
 import { mockStations } from './stations-mock'
@@ -67,6 +67,32 @@ export const closeCredit = (page: Page) =>
 export async function raise(page: Page) {
   if (!(await page.locator('.view-sheet[data-at="low"]').isVisible())) return
   await page.getByRole('button', { name: 'Change the height of the panel' }).press('ArrowUp')
+  await settled(page.locator('.view-sheet'))
+}
+
+/** Whether the filter is in the sheet of a phone held upright, open and folded (spec 022). */
+export const inSheet = (page: Page) => {
+  const { width = 0, height = 0 } = page.viewportSize() ?? {}
+  return width <= 720 && height > 500
+}
+
+/** The open filter: a panel of its own, or the sheet over its low height. */
+export const filterPanel = (page: Page) =>
+  page.getByRole('region', { name: inSheet(page) ? 'Terrain filter' : 'Filter terrain' })
+
+export async function openFilter(page: Page) {
+  if (inSheet(page)) await raise(page)
+  else await page.getByRole('button', { name: /^Edit filter/ }).click()
+}
+
+/** Folds the filter, or takes the sheet down to its low height. */
+export async function closeFilter(page: Page) {
+  if (!inSheet(page)) return page.getByRole('button', { name: 'Close filter panel' }).click()
+  const handle = page.getByRole('button', { name: 'Change the height of the panel' })
+  await expect(async () => {
+    await handle.press('ArrowDown')
+    await expect(page.locator('.view-sheet')).toHaveAttribute('data-at', 'low', { timeout: 100 })
+  }).toPass()
   await settled(page.locator('.view-sheet'))
 }
 

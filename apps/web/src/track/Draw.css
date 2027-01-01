@@ -155,7 +155,7 @@
 /* Held upright, the compass gives up its row too. */
 @media (--phone) and (--tall) {
   .track-panel--drawing {
-    top: calc(var(--ubac-under-top) + var(--filter-row, 0px));
+    top: var(--ubac-under-top);
   }
 
   /* The free row of the compass goes to what scrolls. */
@@ -169,20 +169,6 @@
 
   .app:has(.track-panel--drawing) .compass {
     display: none;
-  }
-
-  /* Its note adds lines to the panel: the figures over the tools keep a row to scroll in. */
-  .app:has(.filter--folded) .track-panel.track-panel--drawing {
-    max-height: max(
-      160px,
-      calc(296px - var(--filter-row, 0px)),
-      calc(100dvh - 500px - var(--filter-row, 0px))
-    );
-  }
-
-  /* A filter in use takes the compass row, over the drawing panel. */
-  .app:has(.track-panel--drawing) .filter.filter--folded {
-    top: var(--ubac-under-top);
   }
 }
 

@@ -31,16 +31,17 @@ import {
   SLOPE_NOTE,
   STEEP_FACES_NOTE,
 } from './filterNote'
+import { GlacierNote } from './GlacierNote'
 import { Icon } from './Icon'
 import { Info } from './Info'
-import { glacierHeight, publishHeight } from './publishHeight'
+import { publishHeight } from './publishHeight'
 import { Segmented } from './Segmented'
-import { SheetHandle } from './SheetHandle'
 import { UnknownKey, UnknownSwatch } from './UnknownKey'
 import { useInView } from './useInView'
 import { useMedia } from './useMedia'
 import { useMoreBelow } from './useMoreBelow'
 import { useViewSource } from './useViewSource'
+import { ViewSheet } from './ViewSheet'
 import { loadFilter, saveFilter } from './viewState'
 
 const EDIT_ID = 'filter-edit'
@@ -70,6 +71,7 @@ export function useTerrainFilter(putAside: boolean) {
     filter,
     open,
     setFilter,
+    setOpen,
     show: () => setOpen(true),
     /** Folds it without moving the focus. */
     putAway,
@@ -207,9 +209,13 @@ interface Props {
 /** The map's credit goes under the folded filter by its height (TerrainFilter.css). */
 const filterHeight = publishHeight('--filter-height')
 
-/** The open panel, or what is left of it folded: always with the note and the bulletins. */
+/**
+ * The open panel, or what is left of it folded: always with the note and the bulletins. On a phone
+ * held upright both are the sheet of every view (spec 022).
+ */
 export function TerrainFilterPanel({ state, map, view, point, line, unknown }: Props) {
   const { filter, open, setFilter } = state
+  const upright = useMedia(PHONE_UPRIGHT)
   const zoomedOut = useZoomedOut(map, filter)
   // Only the open panel names it: with no filter, nothing is read.
   const { source } = useViewSource(open ? map : null, { credit: false })
@@ -240,6 +246,7 @@ export function TerrainFilterPanel({ state, map, view, point, line, unknown }: P
   const note = (
     <p className="filter-note">
       {FILTER_NOTE}
+      {upright && ` ${SLOPE_NOTE}`}
       <span className="filter-key">
         <UnknownSwatch />
         No data
@@ -251,29 +258,16 @@ export function TerrainFilterPanel({ state, map, view, point, line, unknown }: P
   const glacier = useInView(map, glacierLayerIds)
   // A short screen bounds the warning, which then scrolls.
   const warning = useMoreBelow()
-  const warningRef = useCallback(
-    (element: HTMLElement | null) => {
-      warning.ref(element)
-      const stop = glacierHeight(element)
-      return () => {
-        stop?.()
-        warning.ref(null)
-      }
-    },
-    [warning.ref],
-  )
   // The filter marks glacier ground and draws no hatch there.
   const glacierNote = glacier && (
     <p
-      ref={warningRef}
+      ref={warning.ref}
       className="filter-glacier"
       {...(warning.scrolls && { tabIndex: 0, role: 'group', 'aria-label': 'Crevasse warning' })}
     >
       {GLACIER_UNMARKED_NOTE}
     </p>
   )
-  // The phone's sheet grows upwards: above its head, the warning moves only the grabber.
-  const upright = useMedia(PHONE_UPRIGHT)
   const bulletins = (
     <a className="filter-link" href={BULLETINS_URL} target="_blank" rel="noopener">
       <span className="filter-link__long">Avalanche bulletins</span>
@@ -283,91 +277,13 @@ export function TerrainFilterPanel({ state, map, view, point, line, unknown }: P
     </a>
   )
 
-  if (!open) {
-    return (
-      <section
-        ref={filterHeight}
-        className="filter filter--folded surface"
-        aria-label="Terrain filter"
-      >
-        <button
-          type="button"
-          id={EDIT_ID}
-          className="filter-chip"
-          aria-label={`Edit filter: ${aspects}, ${slope}, ${elevation}`}
-          onClick={state.show}
-        >
-          <span>
-            {aspects}, {slope}
-            <br />
-            {elevation}
-          </span>
-        </button>
-        {note}
-        <FlatWarning on={warns} />
-        {lineWarning}
-        {bulletins}
-        {status}
-        {glacierNote}
-      </section>
-    )
-  }
-
   const value = (limit: FilterLimit, unit: string, none: string) =>
     filter[limit] === undefined ? none : `${filter[limit]}${unit}`
   const step = (limit: FilterLimit, name: string, text: string) => (
     <Step filter={filter} limit={limit} name={name} value={text} onChange={setFilter} />
   )
-
-  return (
-    <section
-      id={PANEL_ID}
-      ref={panel}
-      tabIndex={-1}
-      className="filter filter--open surface"
-      aria-label="Filter terrain"
-      data-tab={tab}
-      data-sheet
-      onKeyDown={(e) => {
-        // Open details take Escape for themselves.
-        if (
-          e.key !== 'Escape' ||
-          panel.current?.querySelector('.info__button[aria-expanded="true"]')
-        )
-          return
-        e.stopPropagation()
-        state.fold()
-      }}
-    >
-      <div className="filter-head">
-        <SheetHandle name="filter" onClose={state.fold} />
-        {upright && glacierNote}
-        <h2>Filter terrain</h2>
-        <Info label="Filter details">
-          {source?.status === 'known' && (
-            <p className="legend__note">
-              Slope from {source.name},{' '}
-              <span className="legend__figure">{source.resolution} m</span>
-            </p>
-          )}
-          {source?.status === 'unknown' && <p className="legend__note">Source unknown</p>}
-          <p className="legend__note">Elevation data: Mapterhorn.</p>
-          <p className="legend__note">{STEEP_FACES_NOTE}</p>
-          <ul className="legend__list">
-            <UnknownKey>No data</UnknownKey>
-          </ul>
-          {flatOnly && <p className="legend__note">{LAKES_NOTE}</p>}
-        </Info>
-        <button
-          type="button"
-          className="filter-text"
-          aria-label="Close filter panel"
-          onClick={state.fold}
-        >
-          <Icon name="close" />
-          Close
-        </button>
-      </div>
+  const controls = (
+    <>
       <Segmented
         legend="Condition"
         name="filter-tab"
@@ -388,7 +304,7 @@ export function TerrainFilterPanel({ state, map, view, point, line, unknown }: P
           },
         ]}
       />
-      <div className="filter-body panel-scroll" data-sheet-gives>
+      <div className="filter-body panel-scroll">
         <fieldset data-part="aspect">
           <legend>
             Aspect <b>{aspects}</b>
@@ -423,13 +339,138 @@ export function TerrainFilterPanel({ state, map, view, point, line, unknown }: P
           </div>
         </fieldset>
       </div>
+    </>
+  )
+  const details = (
+    <>
+      {source?.status === 'known' && (
+        <p className="legend__note">
+          Slope from {source.name}, <span className="legend__figure">{source.resolution} m</span>
+        </p>
+      )}
+      {source?.status === 'unknown' && <p className="legend__note">Source unknown</p>}
+      <p className="legend__note">Elevation data: Mapterhorn.</p>
+      <p className="legend__note">{STEEP_FACES_NOTE}</p>
+      {/* In the sheet it is beside the note, always. */}
+      {!upright && (
+        <ul className="legend__list">
+          <UnknownKey>No data</UnknownKey>
+        </ul>
+      )}
+      {flatOnly && <p className="legend__note">{LAKES_NOTE}</p>}
+    </>
+  )
+
+  if (upright) {
+    return (
+      <ViewSheet
+        map={map}
+        view="filter"
+        label="Terrain filter"
+        title="Filter"
+        raised={open}
+        onRaise={state.setOpen}
+        aside={
+          <p className="filter-set">
+            {aspects}, {slope}
+            <br />
+            {elevation}
+          </p>
+        }
+        controls={
+          <div className="filter filter--sheet" data-tab={tab}>
+            {controls}
+          </div>
+        }
+        peek={
+          <>
+            {status}
+            {note}
+            <FlatWarning on={warns} />
+            <GlacierNote map={map} view="filter" />
+          </>
+        }
+      >
+        {lineWarning}
+        <div className="filter-foot">
+          {bulletins}
+          <CopyLink filter={filter} point={point} />
+        </div>
+        {details}
+      </ViewSheet>
+    )
+  }
+
+  if (!open) {
+    return (
+      <section
+        ref={filterHeight}
+        className="filter filter--folded surface"
+        aria-label="Terrain filter"
+      >
+        <button
+          type="button"
+          id={EDIT_ID}
+          className="filter-chip"
+          aria-label={`Edit filter: ${aspects}, ${slope}, ${elevation}`}
+          onClick={state.show}
+        >
+          <span>
+            {aspects}, {slope}
+            <br />
+            {elevation}
+          </span>
+        </button>
+        {note}
+        <FlatWarning on={warns} />
+        {lineWarning}
+        {bulletins}
+        {status}
+        {glacierNote}
+      </section>
+    )
+  }
+
+  return (
+    <section
+      id={PANEL_ID}
+      ref={panel}
+      tabIndex={-1}
+      className="filter filter--open surface"
+      aria-label="Filter terrain"
+      data-tab={tab}
+      onKeyDown={(e) => {
+        // Open details take Escape for themselves.
+        if (
+          e.key !== 'Escape' ||
+          panel.current?.querySelector('.info__button[aria-expanded="true"]')
+        )
+          return
+        e.stopPropagation()
+        state.fold()
+      }}
+    >
+      <div className="filter-head">
+        <h2>Filter terrain</h2>
+        <Info label="Filter details">{details}</Info>
+        <button
+          type="button"
+          className="filter-text"
+          aria-label="Close filter panel"
+          onClick={state.fold}
+        >
+          <Icon name="close" />
+          Close
+        </button>
+      </div>
+      {controls}
       <div className="filter-said">
-        {!upright && glacierNote}
+        {glacierNote}
         {status}
         <p className="filter-note">{SLOPE_NOTE}</p>
         {note}
         {lineWarning}
-        {/* Its room is kept: the phone's sheet grows upwards and would move "Flat". */}
+        {/* Its room is kept, so that it moves no button. */}
         <FlatWarning on={warns} room />
         <div className="filter-foot">
           {bulletins}
@@ -440,7 +481,7 @@ export function TerrainFilterPanel({ state, map, view, point, line, unknown }: P
   )
 }
 
-/** A tab of the phone panel, with what it holds, so nothing set is out of sight. */
+/** A tab of a small screen, with what it holds, so nothing set is out of sight. */
 function Tab({ name, value }: { name: string; value: string }) {
   return (
     <>
