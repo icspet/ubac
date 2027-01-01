@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { folding, givingWay, nextHeight, openness, restingHeight, SHEET, sheetStops } from './sheet'
+import {
+  folding,
+  follow,
+  givingWay,
+  nextHeight,
+  openness,
+  restingHeight,
+  SHEET,
+  sheetStops,
+  speedOf,
+  type Trail,
+} from './sheet'
 
 // An iPhone 13 from its Home Screen: 844 px, 47 kept at the top and 34 at the foot.
 const stops = sheetStops(800, 844, 34, 0)
@@ -90,5 +101,37 @@ describe('its look', () => {
     expect(openness(stops, -10)).toBe(0)
     expect(openness(stops, stops.middle ?? 0)).toBe(1)
     expect(openness(stops, stops.low)).toBe(1)
+  })
+})
+
+describe('the speed of the finger', () => {
+  const at = (points: [number, number][]) =>
+    points.reduce<Trail>((trail, [y, t]) => follow(trail, y, t), [])
+
+  it('is that of its last moments', () => {
+    expect(
+      speedOf(
+        at([
+          [0, 0],
+          [500, 100],
+          [510, 110],
+          [520, 120],
+        ]),
+        120,
+      ),
+    ).toBeCloseTo(1000)
+  })
+
+  it('is none once it has been still, or with one place only', () => {
+    expect(
+      speedOf(
+        at([
+          [0, 0],
+          [50, 20],
+        ]),
+        200,
+      ),
+    ).toBe(0)
+    expect(speedOf(at([[0, 0]]), 0)).toBe(0)
   })
 })

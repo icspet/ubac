@@ -83,6 +83,20 @@ export function clearOfPanels(
 const MARK_ROOM = 24
 export const SHOW_MS = 300
 
+const pan = (map: MapLibreMap, by: [number, number]) =>
+  map.panBy(by, { duration: motionQuery().matches ? 0 : SHOW_MS })
+
+/** Moves the map down for a card of a point that fits neither over it nor between it and the sheet. */
+export function makeRoomOver(
+  map: MapLibreMap,
+  at: { lng: number; lat: number },
+  { above, below }: { above: number; below: number },
+) {
+  const { y } = map.project([at.lng, at.lat])
+  const floor = map.getContainer().clientHeight - sheetCovers()
+  if (y < above && y + below > floor && above < floor) pan(map, [0, y - above])
+}
+
 /**
  * Moves the map just enough for a point to be seen over a card of `sheet` pixels docked at the
  * bottom: under the compass where there is room for that, and under the top row otherwise.
@@ -97,5 +111,5 @@ export function showOverSheet(map: MapLibreMap, at: { lng: number; lat: number }
   const x = Math.min(Math.max(p.x, MARK_ROOM), width - MARK_ROOM)
   const y = Math.min(Math.max(p.y, top), bottom)
   if (Math.hypot(p.x - x, p.y - y) < 1) return
-  map.panBy([p.x - x, p.y - y], { duration: motionQuery().matches ? 0 : SHOW_MS })
+  pan(map, [p.x - x, p.y - y])
 }

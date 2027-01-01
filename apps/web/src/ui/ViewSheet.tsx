@@ -3,6 +3,7 @@ import { type ReactNode, useLayoutEffect, useRef, useState } from 'react'
 import { motionQuery } from '../media'
 import {
   folding,
+  follow,
   givingWay,
   nextHeight,
   openness,
@@ -10,14 +11,14 @@ import {
   SHEET,
   type SheetHeight,
   type SheetStops,
+  SLOP,
   sheetStops,
+  speedOf,
+  swallowClick,
+  type Trail,
 } from './sheet'
 import { advance, atRest, type Spring } from './spring'
 
-/** A press moves this much before it is a drag, so that what is on the sheet can still be pressed. */
-const SLOP = 6
-/** The speed of the finger is that of its last moments. */
-const TRAIL_MS = 80
 /** A turn of a wheel smaller than this is not asking for another height. */
 const WHEEL = 20
 
@@ -128,7 +129,7 @@ export function ViewSheet(props: Props) {
       from: number
       on: Node
       moving: boolean
-      trail: { y: number; t: number }[]
+      trail: Trail
     } | null = null
 
     const begin = (x: number, y: number, on: EventTarget | null) => {
@@ -141,10 +142,12 @@ export function ViewSheet(props: Props) {
       if (!drag) return false
       const by = y - drag.y
       if (!drag.moving) {
-        if (Math.abs(by) < SLOP && Math.abs(x - drag.x) < SLOP) return false
-        // Sideways, or at the full height where the words scroll until they are at their top and
-        // the finger goes down.
+        // At the full height the words scroll, until they are at their top and the finger goes down.
         const scrolls = to === 'full' && at.x < 1 && body.contains(drag.on)
+        // That pull is taken from its first move: a browser let to begin a scroll keeps the finger.
+        if (Math.abs(by) < SLOP && Math.abs(x - drag.x) < SLOP)
+          return scrolls && by > 0 && body.scrollTop <= 0
+        // Sideways it is not a drag.
         if (Math.abs(x - drag.x) > Math.abs(by) || (scrolls && (by < 0 || body.scrollTop > 0))) {
           drag = null
           return false
@@ -154,8 +157,7 @@ export function ViewSheet(props: Props) {
         return true
       }
       at = { x: givingWay(stops, drag.from + by), v: 0, target: at.target }
-      const t = performance.now()
-      drag.trail = [...drag.trail.filter((p) => t - p.t < TRAIL_MS), { y, t }]
+      drag.trail = follow(drag.trail, y, performance.now())
       draw()
       return true
     }
@@ -163,27 +165,26 @@ export function ViewSheet(props: Props) {
       const was = drag
       drag = null
       if (!was?.moving) return
-      const [first, last] = [was.trail[0], was.trail.at(-1)]
-      const fresh = last && performance.now() - last.t < TRAIL_MS
-      const speed =
-        fresh && first && last.t > first.t ? ((last.y - first.y) / (last.t - first.t)) * 1000 : 0
+      const speed = speedOf(was.trail, performance.now())
       settle(restingHeight(stops, at.x, speed), speed)
-      // The click that ends a drag is not a press of the button under the finger.
-      const swallow = (click: Event) => {
-        click.preventDefault()
-        click.stopPropagation()
-      }
-      section.addEventListener('click', swallow, { capture: true, once: true })
-      window.setTimeout(() => section.removeEventListener('click', swallow, { capture: true }))
+      swallowClick(section)
     }
 
+    // The first finger down is the one followed, whatever others come and go.
+    let finger = -1
+    const followed = (e: TouchEvent) => [...e.touches].find((t) => t.identifier === finger)
     const touchStart = (e: TouchEvent) => {
       const [touch] = e.touches
-      if (e.touches.length === 1 && touch) begin(touch.clientX, touch.clientY, e.target)
+      if (e.touches.length !== 1 || !touch) return
+      finger = touch.identifier
+      begin(touch.clientX, touch.clientY, e.target)
+    }
+    const touchEnd = (e: TouchEvent) => {
+      if (!followed(e)) release()
     }
     // Not passive: Safari scrolls with the gesture otherwise, and takes it.
     const touchMove = (e: TouchEvent) => {
-      const [touch] = e.touches
+      const touch = followed(e)
       if (touch && carry(touch.clientX, touch.clientY)) e.preventDefault()
     }
     const mouseDown = (e: MouseEvent) => {
@@ -220,8 +221,8 @@ export function ViewSheet(props: Props) {
 
     section.addEventListener('touchstart', touchStart, { passive: true })
     section.addEventListener('touchmove', touchMove, { passive: false })
-    section.addEventListener('touchend', release)
-    section.addEventListener('touchcancel', release)
+    section.addEventListener('touchend', touchEnd)
+    section.addEventListener('touchcancel', touchEnd)
     section.addEventListener('mousedown', mouseDown)
     section.addEventListener('wheel', wheel, { passive: true })
     section.addEventListener('focusin', focused)
@@ -249,8 +250,8 @@ export function ViewSheet(props: Props) {
       page.removeProperty('--sheet-low')
       section.removeEventListener('touchstart', touchStart)
       section.removeEventListener('touchmove', touchMove)
-      section.removeEventListener('touchend', release)
-      section.removeEventListener('touchcancel', release)
+      section.removeEventListener('touchend', touchEnd)
+      section.removeEventListener('touchcancel', touchEnd)
       section.removeEventListener('mousedown', mouseDown)
       section.removeEventListener('wheel', wheel)
       section.removeEventListener('focusin', focused)

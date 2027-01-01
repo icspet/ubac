@@ -1,3 +1,4 @@
+import { nivoFiles } from '../../../packages/map-engine/src/stations/meteofrance'
 import { FORBIDDEN } from './forbidden'
 import { pickView, viewPicker } from './map-views'
 import { CATALAN, FRENCH, mockStations } from './stations-mock'
@@ -59,13 +60,15 @@ async function tap(page: Page, name: string, off = 0) {
 
 test('asks neither source until the view is picked', async ({ page }) => {
   const asked = await mockStations(page)
+  // Two of Meteocat, and those of Météo-France, which are two on the first days of a year.
+  const once = 2 + nivoFiles(Date.now()).length
   await open(page, HASH, '')
   await viewPicker(page).click()
   await page.keyboard.press('Escape')
   expect(asked).toEqual([])
   await pickView(page, 'Stations')
   await expect.poll(() => drawn(page)).toEqual(ALL)
-  expect(asked).toHaveLength(3)
+  expect(asked).toHaveLength(once)
   expect(page.url()).toContain('view=stations')
   await pickView(page, 'Relief')
   await expect(legend(page)).toHaveCount(0)
@@ -73,7 +76,7 @@ test('asks neither source until the view is picked', async ({ page }) => {
   // Kept for 30 minutes: coming back asks nothing.
   await pickView(page, 'Stations')
   await expect.poll(() => drawn(page)).toEqual(ALL)
-  expect(asked).toHaveLength(3)
+  expect(asked).toHaveLength(once)
 })
 
 test('sends no cookie and no page address to the sources', async ({ page }) => {

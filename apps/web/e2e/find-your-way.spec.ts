@@ -591,6 +591,7 @@ for (const size of SIZES) {
     // On a short upright phone the panel of a line takes that row, over the sheet (spec 022).
     if (size.width <= 720 && size.height > 500 && size.height <= 640) {
       await expect(tilt(page)).toBeHidden()
+      await expect(locate(page)).toBeHidden()
     } else await clear(page, chrome)
   })
 

@@ -192,7 +192,7 @@ test.describe('aerial view', () => {
     await expect(retry(page)).toHaveCount(0)
   })
 
-  test('says it is loading without moving a control', async ({ page }) => {
+  test('says it is loading without moving a control', async ({ page, isMobile }) => {
     const mock = await mockAerial(page)
     const release = mock.hold()
     await open(page)
@@ -201,10 +201,12 @@ test.describe('aerial view', () => {
     await expect(words).toHaveText('Loading photo')
     const boxes = () =>
       Promise.all(
-        [LEGEND, '.compass'].map(async (selector) => {
-          const box = await page.locator(selector).first().boundingBox()
-          return Object.values(box ?? {})
-        }),
+        [LEGEND, ...(isMobile ? [] : ['.legend__title', '.segmented']), '.compass'].map(
+          async (selector) => {
+            const box = await page.locator(selector).first().boundingBox()
+            return Object.values(box ?? {})
+          },
+        ),
       )
     // Past the slide in of the legend, which is not the wait moving it.
     await legend(page).evaluate((box) => Promise.all(box.getAnimations().map((a) => a.finished)))

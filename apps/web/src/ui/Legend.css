@@ -75,18 +75,6 @@
   display: contents;
 }
 
-.legend .view-notes {
-  display: contents;
-}
-
-.legend .glacier-note {
-  display: flex;
-}
-
-.legend > .legend__box:has(.glacier-note:only-child) {
-  display: flex;
-}
-
 /* Last in its box it takes no room under it. */
 .glacier-note:not(:last-child) {
   margin-bottom: 8px;

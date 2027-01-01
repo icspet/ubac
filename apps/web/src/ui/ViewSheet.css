@@ -149,6 +149,8 @@
   flex: 1;
   min-height: 0;
   overflow: hidden;
+  /* Its own: that of the sheet does not reach into what can scroll. */
+  touch-action: none;
   overscroll-behavior: none;
   scrollbar-width: none;
   padding: 6px 24px calc(24px + env(safe-area-inset-bottom));
@@ -156,6 +158,7 @@
 
 .view-sheet[data-at="full"] .view-sheet__body {
   overflow-y: auto;
+  touch-action: pan-y;
 }
 
 /* Under the foot of the screen at the low height: nothing there takes a press. */
@@ -188,6 +191,18 @@
   font: var(--ubac-type-figure-small);
 }
 
+/* Alone, the grey is no bar: beside its word it takes one line. */
+.view-sheet--winter .view-sheet__strip .legend__list .legend__row.unknown-key {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+}
+
+.view-sheet--winter .view-sheet__strip .legend__list .unknown-key .legend__swatch {
+  align-self: center;
+  width: 24px;
+}
+
 /* Nine bands, lowest first, each said by where it starts, in km. */
 .view-sheet--elevation .view-sheet__strip .legend__list {
   flex-direction: row-reverse;
@@ -204,8 +219,15 @@
 }
 
 .view-sheet--elevation .view-sheet__strip .legend__figure::after {
-  content: attr(data-short) / "";
+  content: attr(data-short);
   font: var(--ubac-type-figure-small);
+}
+
+/* Not read out, where the browser knows how: the whole words of the band are. */
+@supports (content: "x" / "") {
+  .view-sheet--elevation .view-sheet__strip .legend__figure::after {
+    content: attr(data-short) / "";
+  }
 }
 
 /* The danger scale in two rows, each level still with its number and word: the low height is for

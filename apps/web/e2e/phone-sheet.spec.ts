@@ -2,7 +2,7 @@
 
 import { pickView, VIEWS, viewList, viewPicker } from './map-views'
 import { ON_ICE } from './mapterhorn-mock'
-import { expect, frameDrawn, type Page, test } from './test'
+import { expect, frameDrawn, type Page, settled, test } from './test'
 
 test.use({ map: 'light' })
 
@@ -50,6 +50,21 @@ async function drag(page: Page, by: number, steps: number) {
     await page.mouse.move(x, y + (by * i) / steps)
     await frameDrawn(page)
   }
+}
+
+/** A finger down the middle of the screen, as the browser gets it: it can take it for a scroll. */
+async function finger(page: Page, from: number, to: number) {
+  const session = await page.context().newCDPSession(page)
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', y?: number) =>
+    session.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: y === undefined ? [] : [{ x: 160, y }],
+    })
+  await touch('touchStart', from)
+  const steps = 30
+  for (let i = 1; i <= steps; i++) await touch('touchMove', from + ((to - from) * i) / steps)
+  await touch('touchEnd')
+  await session.detach()
 }
 
 /**
@@ -144,6 +159,78 @@ test.describe('the phone sheet', { tag: '@phone-size' }, () => {
       fire('mouseup', window, at.y - 80)
     }, box)
     await expect(sheet(page)).not.toHaveAttribute('data-at', 'low')
+  })
+
+  test('goes with a finger, which scrolls the words only at the full height', async ({ page }) => {
+    await open(page, { width: 320, height: 568 })
+    await pickView(page, 'Slope')
+    await covered(page)
+    const body = sheet(page).locator('.view-sheet__body')
+    await finger(page, 500, 250)
+    await expect(sheet(page)).not.toHaveAttribute('data-at', 'low')
+    await handle(page).press('ArrowUp')
+    await handle(page).press('ArrowUp')
+    await expect(sheet(page)).toHaveAttribute('data-at', 'full')
+    await covered(page)
+    // Made longer, so that there is something to scroll whatever the view says.
+    await body.evaluate((element) => {
+      const more = document.createElement('div')
+      more.style.height = '900px'
+      element.append(more)
+    })
+    await finger(page, 500, 300)
+    await expect.poll(() => body.evaluate((element) => element.scrollTop)).toBeGreaterThan(100)
+    await expect(sheet(page)).toHaveAttribute('data-at', 'full')
+    // Once the scroll has run out: it would go on over what is set here.
+    await settled(body.locator(':scope > *').first())
+    await body.evaluate((element) => {
+      element.scrollTop = 0
+    })
+    await finger(page, 300, 540)
+    await expect(sheet(page)).not.toHaveAttribute('data-at', 'full')
+  })
+
+  test('a focus under the foot of the screen does not push the map up', async ({ page }) => {
+    await open(page)
+    await pickView(page, 'Sun')
+    await covered(page)
+    const scrolled = () =>
+      page.evaluate(() => [
+        document.querySelector('.app')?.scrollTop,
+        document.scrollingElement?.scrollTop,
+      ])
+    await sheet(page).locator('[aria-haspopup="dialog"]').click()
+    await expect(sheet(page).getByRole('dialog')).toBeInViewport({ ratio: 1 })
+    expect(await scrolled()).toEqual([0, 0])
+    await page.keyboard.press('Escape')
+    await pickView(page, 'Slope')
+    await handle(page).press('ArrowDown')
+    await handle(page).press('ArrowDown')
+    await sheet(page).getByRole('link', { name: 'Avalanche bulletins' }).focus()
+    expect(await scrolled()).toEqual([0, 0])
+  })
+
+  test('the card of a point covers neither the point nor goes under the sheet', async ({
+    page,
+  }) => {
+    await open(page)
+    await covered(page)
+    await page.mouse.click(200, 320)
+    const card = page.locator('.readout__card[data-pinned="true"]')
+    await expect(card).toBeVisible()
+    await expect(async () => {
+      const [c, mark, top] = [
+        await card.boundingBox(),
+        await page.locator('.readout__mark').boundingBox(),
+        await sheet(page).evaluate((e) => e.getBoundingClientRect().top),
+      ]
+      if (!c || !mark) throw new Error('no card')
+      const y = mark.y + mark.height / 2
+      expect(y < c.y || y > c.y + c.height, JSON.stringify([c, mark])).toBe(true)
+      expect(c.y).toBeGreaterThanOrEqual(0)
+      expect(c.y + c.height).toBeLessThanOrEqual(top + 1)
+      expect(y).toBeLessThan(top)
+    }).toPass()
   })
 
   test('moves at once with reduced motion', async ({ page }) => {

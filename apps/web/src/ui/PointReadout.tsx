@@ -18,7 +18,7 @@ import {
 import { slopeClass } from '@ubac/map-engine/slope-class'
 import type { Map as MapLibreMap, MapMouseEvent } from 'maplibre-gl'
 import { useEffect, useRef, useState } from 'react'
-import { showOverSheet } from '../map/inset'
+import { makeRoomOver, showOverSheet } from '../map/inset'
 import { DOCKED, DOCKED_UPRIGHT } from '../media'
 import { CopyButton } from './CopyButton'
 import { GLACIER_FAILED, GLACIER_NOTE, OUTLINE_NOTE } from './filterNote'
@@ -218,9 +218,9 @@ export function PointReadout({ map, view, pinned, onPin, lightAt }: Props) {
       const ch = c.offsetHeight
       const below = p.y - GAP - ch < EDGE
       const left = Math.min(Math.max(p.x - cw / 2, EDGE), Math.max(EDGE, w - cw - EDGE))
-      // Over the low sheet, which would cover its foot.
-      const floor = h - sheetCovers() - ch
-      const top = Math.max(EDGE, Math.min(below ? p.y + GAP : p.y - GAP - ch, floor))
+      // Over the low sheet, which would cover its foot, but never over its point.
+      const over = Math.max(EDGE, Math.min(p.y - GAP, h - sheetCovers()) - ch)
+      const top = below ? p.y + GAP : over
       mark.style.transform = `translate(${p.x}px, ${p.y}px)`
       a.dataset.visible = p.x >= 0 && p.x <= w && p.y >= 0 && p.y <= h ? 'true' : 'false'
       c.style.transform = docked ? '' : `translate(${left}px, ${top}px)`
@@ -243,9 +243,15 @@ export function PointReadout({ map, view, pinned, onPin, lightAt }: Props) {
   // Once for each pinned point, and not as its data arrives: a docked card must not hide it.
   const pinnedAt = shown?.target.pinned ? shown.target : null
   useEffect(() => {
-    if (!map || !pinnedAt || !window.matchMedia(DOCKED).matches) return
+    if (!map || !pinnedAt) return
+    const docked = window.matchMedia(DOCKED).matches
+    if (!docked && !sheetCovers()) return
     const show = () => {
-      if (card.current) showOverSheet(map, pinnedAt, card.current.offsetHeight)
+      const tall = card.current?.offsetHeight
+      if (!tall) return
+      if (docked) showOverSheet(map, pinnedAt, tall)
+      // A pixel more, or rounding could leave it a hair short.
+      else makeRoomOver(map, pinnedAt, { above: tall + GAP + EDGE + 1, below: tall + GAP })
     }
     show()
     // The relief of a linked point arrives after its card and moves it: looked at once more,

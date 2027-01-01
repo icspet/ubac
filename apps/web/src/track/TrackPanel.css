@@ -106,6 +106,42 @@
   }
 }
 
+/* The smallest one has not the height for all that is said of a shared line: the key of its colours
+   scrolls with the figures. Its name, its buttons and its warning stay (constitution I). */
+@media (--phone-upright) and (--barely-tall) and (--smallest) {
+  .app:has(.view-sheet) .track-panel:not(.track-panel--drawing) {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-block: 0;
+    /* What scrolls goes under what stays. */
+    background: var(--ubac-surface);
+  }
+
+  .app:has(.view-sheet) .track-panel:not(.track-panel--drawing) .track-panel__body {
+    display: contents;
+  }
+
+  .app:has(.view-sheet) .track-panel:not(.track-panel--drawing) > * {
+    flex: none;
+  }
+
+  .app:has(.view-sheet) .track-panel:not(.track-panel--drawing) .track-panel__head,
+  .app:has(.view-sheet) .track-panel:not(.track-panel--drawing) .track-panel__note {
+    position: sticky;
+    z-index: 1;
+    background: inherit;
+  }
+
+  .app:has(.view-sheet) .track-panel:not(.track-panel--drawing) .track-panel__head {
+    top: 0;
+  }
+
+  .app:has(.view-sheet) .track-panel:not(.track-panel--drawing) .track-panel__note {
+    bottom: 0;
+    padding-bottom: 8px;
+  }
+}
+
 /* Only where the folded filter has no room for it: see `TerrainFilter.css`. */
 .track-panel__filter {
   display: none;

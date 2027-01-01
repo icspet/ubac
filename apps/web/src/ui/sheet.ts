@@ -17,10 +17,39 @@ export const SHEET = {
   radius: 28,
 } as const
 
-/** How far ahead a flick is followed to choose where the sheet stops, in seconds. */
-const AHEAD = 0.18
+/** How far ahead a flick is followed to choose where a panel stops, in seconds. */
+export const AHEAD = 0.18
+/** A press moves this much before it is a drag, so that what is on a panel can still be pressed. */
+export const SLOP = 6
+/** The speed of the finger is that of its last moments. */
+const TRAIL_MS = 80
 /** How much of the finger's way the sheet follows past its ends. */
 const GIVE = { over: 0.15, under: 0.25 }
+
+/** Where the finger has just been, and when, in milliseconds. */
+export type Trail = readonly { y: number; t: number }[]
+
+export const follow = (trail: Trail, y: number, t: number): Trail => [
+  ...trail.filter((was) => t - was.t < TRAIL_MS),
+  { y, t },
+]
+
+/** In px/s when it is let go at `now`, and 0 once it has been still. */
+export function speedOf(trail: Trail, now: number): number {
+  const [first, last] = [trail[0], trail.at(-1)]
+  if (!first || !last || last.t <= first.t || now - last.t > TRAIL_MS) return 0
+  return ((last.y - first.y) / (last.t - first.t)) * 1000
+}
+
+/** The click that ends a drag is not a press of the button under the finger. */
+export function swallowClick(element: HTMLElement) {
+  const swallow = (click: Event) => {
+    click.preventDefault()
+    click.stopPropagation()
+  }
+  element.addEventListener('click', swallow, { capture: true, once: true })
+  window.setTimeout(() => element.removeEventListener('click', swallow, { capture: true }))
+}
 
 export type SheetHeight = 'full' | 'middle' | 'low'
 /** A low screen has no room for the middle one. */
