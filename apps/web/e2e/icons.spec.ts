@@ -244,25 +244,33 @@ test('the "i" of the credit is painted in forced colours', async ({ page }) => {
   expect(mark).not.toBe(ground)
 })
 
-test('the contour switch says whether it is on in forced colours', async ({ page }) => {
-  await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' })
-  await open(page)
-  await viewPicker(page).click()
-  const contours = page.getByRole('switch', { name: 'Contour lines' })
-  const drawn = () =>
-    contours.locator('.view-picker__knob').evaluate((track) => ({
-      track: getComputedStyle(track).backgroundColor,
-      knob: getComputedStyle(track, '::after').backgroundColor,
-    }))
-  const off = await drawn()
-  expect(off.knob).not.toBe(off.track)
-  await contours.click()
-  await expect(contours).toHaveAttribute('aria-checked', 'true')
-  const on = await drawn()
-  expect(on.knob).not.toBe(on.track)
-  expect(on.track).not.toBe(off.track)
-  await keepPicture(page, 'contours')
-})
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`the contour switch says whether it is on in ${colorScheme} forced colours`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce', colorScheme })
+    await open(page)
+    await viewPicker(page).click()
+    const contours = page.getByRole('switch', { name: 'Contour lines' })
+    const drawn = () =>
+      contours.locator('.view-picker__knob').evaluate((track) => {
+        const { backgroundColor, outlineColor, outlineStyle } = getComputedStyle(track)
+        const knob = getComputedStyle(track, '::after').backgroundColor
+        return { track: backgroundColor, edge: outlineColor, line: outlineStyle, knob }
+      })
+    const off = await drawn()
+    expect(off.knob).not.toBe(off.track)
+    // All that sets the track apart from the list while it is off.
+    expect(off.line).toBe('solid')
+    expect(off.edge).not.toBe(off.track)
+    await contours.click()
+    await expect(contours).toHaveAttribute('aria-checked', 'true')
+    const on = await drawn()
+    expect(on.knob).not.toBe(on.track)
+    expect(on.track).not.toBe(off.track)
+    await keepPicture(page, `contours-${colorScheme}`)
+  })
+}
 
 test('the open view list is above the open credit on a phone', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'a phone')
