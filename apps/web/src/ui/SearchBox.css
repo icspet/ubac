@@ -1,7 +1,15 @@
-/* Search: a 360 px field on the right of the top row; a 48 px button on a phone that opens full width. */
+/* Search: a 360 px field at the right of the top row; a 48 px button on a phone held sideways that
+   opens full width; on one held upright, a button at the foot that opens a sheet. */
 .search {
-  position: relative;
-  margin-left: auto;
+  position: absolute;
+  top: var(--ubac-edge-top);
+  right: var(--ubac-edge-right);
+  /* As the top row: the open list covers the map's own controls and the compass. */
+  z-index: 3;
+}
+
+.search__rows {
+  display: grid;
 }
 
 .search__open {
@@ -178,8 +186,9 @@
 }
 
 @media (--phone) {
-  .search {
-    position: static;
+  .search[data-expanded="true"] {
+    left: var(--ubac-edge-left);
+    height: var(--ubac-touch);
   }
 
   .search__open {
@@ -222,5 +231,105 @@
     right: 0;
     z-index: 2;
     width: auto;
+  }
+}
+
+/* At the foot, in the row of the tabs; open, a sheet at its full height (spec 022). */
+@media (--phone-upright) {
+  .search {
+    top: auto;
+    right: 20px;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    /* Over the sheet at any height, as the tabs are. */
+    z-index: 6;
+  }
+
+  .search__open {
+    border: 0;
+    border-radius: var(--ubac-radius-full);
+    corner-shape: round;
+    background: var(--ubac-grafit-700);
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+
+  .search[data-expanded="true"] {
+    top: max(env(safe-area-inset-top), var(--ubac-edge-top) - 4px);
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    border-radius: 28px 28px 0 0;
+    corner-shape: var(--ubac-corner);
+    background: var(--ubac-surface);
+    color: var(--ubac-fg);
+    animation: search-up var(--ubac-time-panel) var(--ubac-ease);
+  }
+
+  .search__grab {
+    flex: none;
+    height: 22px;
+  }
+
+  .search__grab .sheet-handle {
+    top: 0;
+  }
+
+  .search[data-expanded="true"] .search__field {
+    position: static;
+    flex: none;
+    margin: 0 16px;
+    background: var(--ubac-grafit-800);
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+
+  .search__panel {
+    position: static;
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+    padding: 12px 8px env(safe-area-inset-bottom);
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  /* The end of the list can be brought over the keyboard. */
+  .search__scroll {
+    flex: 1;
+    padding-bottom: 40dvh;
+    scrollbar-width: none;
+  }
+
+  .search__rows[data-stars="true"] {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 2px;
+  }
+
+  /* Two columns of one grid, so that each star is level with its result. */
+  .search__rows[data-stars="true"] > * {
+    display: grid;
+    grid-row: 1 / span 20;
+    grid-template-rows: subgrid;
+  }
+
+  .search__stars {
+    align-items: center;
+    color: var(--ubac-accent);
+  }
+}
+
+@keyframes search-up {
+  from {
+    translate: 0 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .search[data-expanded="true"] {
+    animation: none;
   }
 }

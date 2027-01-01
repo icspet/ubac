@@ -76,6 +76,11 @@
   z-index: 3;
 }
 
+/* Open, the list of the views reaches the foot of a small phone: over the tabs and the search. */
+.chrome--top:has(.view-picker__list:not([hidden])) {
+  z-index: 7;
+}
+
 @media (--low) {
   .legend ~ .chrome--bottom {
     justify-content: flex-end;

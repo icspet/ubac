@@ -23,7 +23,9 @@ import { LazyPart } from './ui/lazyPart'
 import { MapScale } from './ui/MapScale'
 import { MapTools } from './ui/MapTools'
 import { MapViewPicker } from './ui/MapViewPicker'
+import { NoLineSheet } from './ui/NoLineSheet'
 import { OPEN_TRACK_ID, OpenTrack, type TrackCode } from './ui/OpenTrack'
+import { PlacesSheet } from './ui/PlacesSheet'
 import { PointReadout } from './ui/PointReadout'
 import { ReliefLegend } from './ui/ReliefLegend'
 import { SearchBox } from './ui/SearchBox'
@@ -35,6 +37,7 @@ import { useAddress } from './ui/useAddress'
 import { useContourLayer } from './ui/useContourLayer'
 import { useFilterLayer } from './ui/useFilterLayer'
 import { useMedia } from './ui/useMedia'
+import { usePlaces } from './ui/usePlaces'
 import { useSteadyGlaciers } from './ui/useSteadyGlaciers'
 import { type UnknownGround, useUnknownGround } from './ui/useUnknownGround'
 import { useViewAt } from './ui/useViewAt'
@@ -86,12 +89,18 @@ export function App() {
   const [line, setLine] = useState<Line | null>(null)
   const [drawMode, setDrawMode] = useState(false)
   const drawing = drawMode && line?.kind === 'drawn'
-  // Held upright, a phone has the view and the line in one place, one at a time (spec 022).
-  const [tab, setTab] = useState<SheetTab>('line')
+  // Held upright, a phone has the view, the line and the places in one place, one at a time
+  // (spec 022).
+  const [tab, setTab] = useState<SheetTab>('view')
   const upright = useMedia(PHONE_UPRIGHT)
   const [slot, setSlot] = useState<HTMLElement | null>(null)
-  const sheetTab = upright && line ? tab : null
-  const tabs = useMemo(() => ({ tab: sheetTab, slot, setSlot }), [sheetTab, slot])
+  const sheetTab = upright ? tab : null
+  const hasLine = line !== null
+  const tabs = useMemo(
+    () => ({ tab: sheetTab, line: hasLine, slot, setSlot }),
+    [sheetTab, hasLine, slot],
+  )
+  const places = usePlaces()
   const [failure, setFailure] = useState<ReadFailure | null>(null)
   // Each line gets a panel of its own, so no trim or chart place outlives it.
   const lines = useRef(0)
@@ -180,6 +189,7 @@ export function App() {
 
   const removeLine = useCallback((from: string) => {
     setLine(null)
+    setTab('view')
     setDrawMode(false)
     setFailure(null)
     document.getElementById(from)?.focus()
@@ -200,6 +210,7 @@ export function App() {
   // No panel without its line: taking it away takes the line's data with it.
   const fail = useCallback(() => {
     setLine(null)
+    setTab('view')
     setDrawMode(false)
     setFailure('unreadable')
   }, [])
@@ -232,8 +243,8 @@ export function App() {
           opened={line?.kind === 'file'}
           hasDrawnLine={hasDrawnLine}
         />
-        <SearchBox map={map} />
       </header>
+      <SearchBox map={map} places={upright ? places : null} />
       <Compass map={map} />
       <MapTools map={map} />
       <MapScale map={map} />
@@ -298,6 +309,10 @@ export function App() {
             filtered={filtering}
             plain={shownView === 'avalanche' || filtering}
           />
+        )}
+        {sheetTab === 'line' && !line && <NoLineSheet map={map} />}
+        {sheetTab === 'places' && (
+          <PlacesSheet map={map} places={places} onGo={() => setTab('view')} />
         )}
         {sheetTab && <SheetTabs view={shownView} tab={sheetTab} onTab={setTab} />}
       </SheetTabContext>

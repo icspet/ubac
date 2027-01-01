@@ -531,12 +531,11 @@ test.describe('a line in the phone sheet', { tag: '@phone-size' }, () => {
     }
   })
 
-  test('a tab keeps the height of the other, by finger or by keyboard, and goes with the line', async ({
+  test('a tab keeps the height of the other, by finger or by keyboard, and the view is back without the line', async ({
     page,
   }) => {
     await open(page)
     const low = await covered(page)
-    await expect(page.locator('.sheet-tabs')).toHaveCount(0)
     await openLine(page)
     await handle(page).press('ArrowUp')
     await expect(sheet(page)).toHaveAttribute('data-at', 'middle')
@@ -548,7 +547,6 @@ test.describe('a line in the phone sheet', { tag: '@phone-size' }, () => {
     await expect(sheet(page)).toHaveAttribute('data-at', 'middle')
     await handle(page).press('ArrowDown')
     await page.getByRole('button', { name: 'Remove line' }).click()
-    await expect(page.locator('.sheet-tabs')).toHaveCount(0)
     await expect(sheet(page)).toHaveClass(/view-sheet--relief/)
     expect(await covered(page)).toBeCloseTo(low, 0)
   })

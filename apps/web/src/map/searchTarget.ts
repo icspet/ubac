@@ -1,6 +1,13 @@
-import { type CameraTarget, cameraForResult, FLIGHT, type SearchResult } from '@ubac/map-engine'
+import {
+  type CameraTarget,
+  cameraForResult,
+  FLIGHT,
+  FLIGHT_MS,
+  type SearchResult,
+} from '@ubac/map-engine'
 import { type Map as MapLibreMap, Marker, type MarkerOptions } from 'maplibre-gl'
 import { motionQuery } from '../media'
+import type { PlaceCamera } from '../ui/places'
 
 /** A discreet ring in the accent colour (never warm) on the point of the picked result. */
 export function addSearchMarker(
@@ -29,15 +36,20 @@ export function moveCamera(
   else map.jumpTo(to, data)
 }
 
-/** Moves the camera to a result by the rule for its type. */
-export function goToResult(map: MapLibreMap, result: SearchResult): void {
-  const container = map.getContainer()
-  moveCamera(
-    map,
-    cameraForResult(
-      result,
-      { width: container.clientWidth, height: container.clientHeight },
-      motionQuery().matches,
-    ),
-  )
+/** Where the camera goes for a result, by the rule for its type. */
+export function targetOf(map: MapLibreMap, result: SearchResult): CameraTarget {
+  const { clientWidth: width, clientHeight: height } = map.getContainer()
+  return cameraForResult(result, { width, height }, motionQuery().matches)
 }
+
+export const goToResult = (map: MapLibreMap, result: SearchResult): void =>
+  moveCamera(map, targetOf(map, result))
+
+/** Back to where a saved place was seen from. */
+export const goToPlace = (map: MapLibreMap, { lng, lat, zoom, pitch }: PlaceCamera): void =>
+  moveCamera(map, {
+    center: [lng, lat],
+    zoom,
+    pitch,
+    duration: motionQuery().matches ? 0 : FLIGHT_MS,
+  })

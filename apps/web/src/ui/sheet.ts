@@ -10,8 +10,8 @@ export const SHEET = {
   /** The middle height is this share of the screen, and never less than `middleMin`. */
   middleShare: 0.52,
   middleMin: 460,
-  /** Map left over the sheet at the middle height, on a screen too low for `middleMin`. */
-  mapLeft: 80,
+  /** Left over the sheet at the middle height, on a screen too low for `middleMin`: the top row. */
+  mapLeft: 56,
   /** Kept free under the words once they have made the middle height taller. */
   spare: 64,
   /** What the buttons at the top of the map and the scale take over the low height. */

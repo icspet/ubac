@@ -92,6 +92,7 @@ export function ShareLink({ line, name, onName, onClose }: Props) {
       <label className="share__name">
         Name
         <input
+          className="text-field"
           type="text"
           value={name}
           maxLength={LINK_MAX_NAME}

@@ -30,26 +30,6 @@
   font: var(--ubac-type-text);
 }
 
-.share__name input {
-  flex: 1;
-  min-width: 0;
-  height: var(--ubac-touch);
-  padding: 0 12px;
-  border: 1px solid var(--ubac-grafit-600);
-  border-radius: var(--ubac-radius-chip);
-  corner-shape: var(--ubac-corner);
-  background: transparent;
-  color: var(--ubac-neu);
-  /* Under 16 px a phone zooms in on the field. */
-  font: var(--ubac-type-body);
-}
-
-.share__name input:focus-visible {
-  border-color: var(--ubac-blau-400);
-  outline: var(--ubac-focus-ring);
-  outline-offset: -2px;
-}
-
 .share > .profile__button,
 .share__simplified,
 .share__long {

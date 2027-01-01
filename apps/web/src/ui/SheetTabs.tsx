@@ -4,20 +4,22 @@ import { LINE_WARNING } from './filterNote'
 import { Icon } from './Icon'
 import { Segmented } from './Segmented'
 
-export type SheetTab = 'view' | 'line'
+export type SheetTab = 'view' | 'line' | 'places'
 
-/** Which sheet is at the foot of a phone while a line is on the map, and null with no line. */
+/** Which sheet is at the foot of a phone held upright, and null on any other screen. */
 export const SheetTabContext = createContext<{
   tab: SheetTab | null
-  /** Where the sheet of the line says what the view says of itself. */
+  /** Whether there is a line on the map. */
+  line: boolean
+  /** Where the sheet of another tab says what the view says of itself. */
   slot: HTMLElement | null
   setSlot: (slot: HTMLElement | null) => void
-}>({ tab: null, slot: null, setSlot: () => {} })
+}>({ tab: null, line: false, slot: null, setSlot: () => {} })
 
 /** Said wherever a line is on the map and its own sheet is not there to say it (constitution I). */
 export function LineWarning() {
-  const { tab } = useContext(SheetTabContext)
-  return tab && <p className="legend__note line-warning">{LINE_WARNING}</p>
+  const { tab, line } = useContext(SheetTabContext)
+  return tab && line && <p className="legend__note line-warning">{LINE_WARNING}</p>
 }
 
 interface Props {
@@ -52,6 +54,15 @@ export function SheetTabs({ view, tab, onTab }: Props) {
               <>
                 <Icon name="gpx" />
                 Line
+              </>
+            ),
+          },
+          {
+            id: 'places',
+            label: (
+              <>
+                <Icon name="star" filled />
+                Places
               </>
             ),
           },

@@ -54,17 +54,21 @@
   grid-auto-columns: 1fr;
   grid-auto-flow: column;
   min-inline-size: 0;
-  margin: 0;
+  /* At the right is the button of the search (SearchBox.css). */
+  margin: 0 56px 0 0;
   padding: 0;
   border: 0;
 }
 
 .sheet-tabs__list .segmented__item span {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 2px;
   min-height: var(--ubac-touch);
+  padding: 0;
+  font: 700 12px / 1.2 var(--ubac-font-sans);
 }
 
 /* Over the top row, which is otherwise over it, with its lists. */
@@ -74,7 +78,8 @@
 
 /* A card of the bulletin or of a station stands in its place. */
 .view-sheet[data-card="true"],
-.app:has(.view-sheet[data-card="true"]) :is(.view-sheet, .sheet-tabs) {
+.app:has(.view-sheet[data-card="true"])
+  :is(.view-sheet, .sheet-tabs, .search:not([data-expanded="true"])) {
   display: none;
 }
 
@@ -472,4 +477,62 @@
     .view-notes
   ):not(.glacier-note *, .legend__status--room) {
   display: inline;
+}
+
+/* The saved places. */
+.places {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.places li {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--ubac-grafit-800);
+}
+
+.places .icon-button {
+  color: var(--ubac-grafit-300);
+}
+
+.places__go {
+  flex: 1;
+  min-width: 0;
+  min-height: 60px;
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: var(--ubac-type-body);
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.places__go small {
+  display: block;
+  color: var(--ubac-grafit-300);
+  font: var(--ubac-type-note);
+}
+
+.places__go:focus-visible {
+  outline: var(--ubac-focus-ring);
+  outline-offset: -2px;
+}
+
+.places__name {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  padding: 6px 0;
+}
+
+.places__said,
+.places__none {
+  margin: 0;
+  padding: 8px 0;
+  font: var(--ubac-type-body);
+  text-wrap: pretty;
 }

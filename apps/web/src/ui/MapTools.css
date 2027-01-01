@@ -54,7 +54,6 @@
 @media (--phone) {
   .map-tools {
     top: var(--ubac-under-top);
-    /* Under the search button, and in line with it. */
     left: auto;
     right: var(--ubac-edge-right);
   }
@@ -70,7 +69,7 @@
   }
 
   /* The open search covers the top of the screen, as for the compass. */
-  .chrome--top:has(.search[data-expanded="true"]) ~ .map-tools {
+  .search[data-expanded="true"] ~ .map-tools {
     visibility: hidden;
   }
 }
