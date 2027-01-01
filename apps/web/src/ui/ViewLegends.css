@@ -114,19 +114,3 @@
     padding: 0 10px;
   }
 }
-
-/* Under the panel of a line there is little height: kept tight always, so that the crevasse
-   warning has a line without moving a control. */
-@media (--phone-upright) {
-  .app:has(.track-panel) .legend--slope {
-    padding-block: 4px;
-  }
-
-  .app:has(.track-panel) .legend--slope :is(.legend__head, .legend__list) {
-    margin-bottom: 2px;
-  }
-
-  .app:has(.track-panel) .legend--slope .legend__status:not(:empty) {
-    margin-bottom: 4px;
-  }
-}

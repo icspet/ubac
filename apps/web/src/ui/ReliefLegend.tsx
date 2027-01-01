@@ -2,8 +2,8 @@ import { pisteGradeLayerIds } from '@ubac/map-engine'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { GlacierNote } from './GlacierNote'
 import { LegendBox } from './LegendBox'
-import { legendHeight } from './publishHeight'
 import { useInView } from './useInView'
+import { ViewPanel } from './ViewPanel'
 
 export const RELIEF_NOTE = 'Shading shows relief, not snow or aspect.'
 const PISTE_NOTE =
@@ -20,16 +20,23 @@ export function ReliefLegend({
   // No zoom or view tells this: an archive may have no grades, and so may the pistes in view.
   const coloured = useInView(map, pisteGradeLayerIds)
   return (
-    <section
-      ref={legendHeight}
-      className="legend legend--relief surface"
-      aria-label="Relief legend"
-    >
-      <p className="legend__note">{RELIEF_NOTE}</p>
-      {pisteGrades && coloured && <p className="legend__note">{PISTE_NOTE}</p>}
-      <LegendBox>
-        <GlacierNote map={map} view="relief" />
-      </LegendBox>
-    </section>
+    <ViewPanel
+      map={map}
+      view="relief"
+      label="Relief legend"
+      slots={{
+        title: 'Relief',
+        note: <p className="legend__note">{RELIEF_NOTE}</p>,
+        details: pisteGrades && coloured && <p className="legend__note">{PISTE_NOTE}</p>,
+        warning: <GlacierNote map={map} view="relief" />,
+      }}
+      wide={(s) => (
+        <>
+          {s.note}
+          {s.details}
+          <LegendBox>{s.warning}</LegendBox>
+        </>
+      )}
+    />
   )
 }

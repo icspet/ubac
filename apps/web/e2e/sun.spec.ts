@@ -5,7 +5,7 @@ import { FORBIDDEN } from './forbidden'
 import { pickView } from './map-views'
 import { mockMapterhorn } from './mapterhorn-mock'
 import { FAR_AWAY, IN_SHADE, IN_SUN, mockSunDem, SUN_VIEW, sunPlace } from './sun-dem'
-import { expect, keepPicture, type Page, sizeTag, test } from './test'
+import { expect, keepPicture, LEGEND, type Page, sizeTag, switcher, test } from './test'
 import { withoutIce } from './without-ice'
 
 test.use({ map: 'light' })
@@ -166,8 +166,11 @@ test.describe('sun view', () => {
     await page.keyboard.press('Escape')
     await legend(page).getByText('Shade', { exact: true }).dblclick()
     expect(await selected()).toBe('')
-    await page.getByRole('radio', { name: 'Pyrenees' }).dblclick()
-    expect(await selected()).toBe('')
+    // A phone has no zone switcher.
+    if (switcher(page.viewportSize()?.width ?? 0).length) {
+      await page.getByRole('radio', { name: 'Pyrenees' }).dblclick()
+      expect(await selected()).toBe('')
+    }
   })
 
   test('its calendar picks a day, with a pointer and with the keyboard', async ({ page }) => {
@@ -333,12 +336,16 @@ test.describe('sun view', () => {
     await expect(said(page)).toHaveText('Zoom in to see sun and shade')
   })
 
-  test('says what it counts, with no forbidden word and nothing for axe', async ({ page }) => {
+  test('says what it counts, with no forbidden word and nothing for axe', async ({
+    page,
+    isMobile,
+  }) => {
     await mockSunDem(page)
     await open(page)
     await computed(page)
     await expect(legend(page).getByText(NOTE)).toBeInViewport({ ratio: 1 })
-    await legend(page).getByRole('button', { name: 'Sun details' }).click()
+    // The sheet of a phone has the details further down, with no "i".
+    if (!isMobile) await legend(page).getByRole('button', { name: 'Sun details' }).click()
     const text = await legend(page).innerText()
     expect(text).toContain('Central European time')
     // The source of the relief is in the credit of the map.
@@ -347,7 +354,9 @@ test.describe('sun view', () => {
     for (const control of [hour(page), day(page)]) {
       expect((await control.boundingBox())?.height).toBeGreaterThan(47.99)
     }
-    const { violations } = await new AxeBuilder({ page }).include('.legend').analyze()
+    const { violations } = await new AxeBuilder({ page })
+      .include(':is(.legend, .view-sheet)')
+      .analyze()
     expect(violations).toEqual([])
   })
 
@@ -374,9 +383,9 @@ test.describe('sun view', () => {
         width > 720 ? '.search__field' : '.search__open',
         '.compass',
         '.map-tools',
-        '.segmented',
+        ...switcher(width),
         '.maplibregl-ctrl-attrib',
-        '.legend',
+        LEGEND,
       ]
       const boxes = await Promise.all(
         controls.map(async (selector) => {
@@ -385,7 +394,8 @@ test.describe('sun view', () => {
           return { selector, ...found }
         }),
       )
-      await expect(legend(page)).toBeInViewport({ ratio: 1 })
+      // Of the sheet of a phone, what is on screen at its low height.
+      await expect(page.locator(':is(.legend, .view-sheet__peek)')).toBeInViewport({ ratio: 1 })
       // Nothing spills out of its box.
       const inner = await legend(page).evaluate((box) => {
         const { right } = box.getBoundingClientRect()
