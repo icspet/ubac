@@ -58,8 +58,11 @@ export function savePlaces(places: Place[], storage?: Pick<Storage, 'setItem'>):
   }
 }
 
+/** Not `randomUUID`, which a page served without https does not have. */
+const newId = () => crypto.getRandomValues(new Uint32Array(4)).join('-')
+
 export const withPlace = (places: Place[], place: Omit<Place, 'id'>): Place[] => [
-  { ...place, name: clean(place.name), id: crypto.randomUUID() },
+  { ...place, name: clean(place.name), id: newId() },
   ...places,
 ]
 

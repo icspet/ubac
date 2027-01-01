@@ -268,7 +268,8 @@ export function SearchBox({ map, places }: Props) {
         if (open && shown !== null) setOpen(false)
         else {
           clear()
-          setExpanded(false)
+          if (isSheet()) fold()
+          else setExpanded(false)
         }
         return
     }
@@ -302,7 +303,22 @@ export function SearchBox({ map, places }: Props) {
   const source = shown && shown.kind !== 'unavailable' ? shown.source : 'Photon'
 
   return (
-    <div ref={root} className="search" data-expanded={expanded} data-sheet>
+    // biome-ignore lint/a11y/noStaticElementInteractions: a dialog while it is a sheet
+    <div
+      ref={root}
+      className="search"
+      data-expanded={expanded}
+      data-sheet
+      {...(expanded && places && { role: 'dialog', 'aria-modal': true, 'aria-label': 'Search' })}
+      onKeyDown={(event) => {
+        // From a star or another of its buttons; the field has its own.
+        if (event.key !== 'Escape' || event.target === input.current) return
+        event.preventDefault()
+        if (isSheet()) return fold()
+        input.current?.focus()
+        setOpen(false)
+      }}
+    >
       <button
         ref={opener}
         type="button"
@@ -344,6 +360,7 @@ export function SearchBox({ map, places }: Props) {
           value={query}
           onChange={(event) => {
             clearMarker()
+            setUnsaved(false)
             setQuery(event.target.value)
           }}
           onFocus={() => {

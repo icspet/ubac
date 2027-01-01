@@ -238,8 +238,8 @@
 @media (--phone-upright) {
   .search {
     top: auto;
-    right: 20px;
-    bottom: calc(12px + env(safe-area-inset-bottom));
+    right: calc(var(--bar-side) + 4px);
+    bottom: calc(var(--bar-foot) + 4px + env(safe-area-inset-bottom));
     /* Over the sheet at any height, as the tabs are. */
     z-index: 6;
   }
@@ -261,7 +261,7 @@
     display: flex;
     flex-direction: column;
     height: auto;
-    border-radius: 28px 28px 0 0;
+    border-radius: var(--ubac-radius-sheet) var(--ubac-radius-sheet) 0 0;
     corner-shape: var(--ubac-corner);
     background: var(--ubac-surface);
     color: var(--ubac-fg);
