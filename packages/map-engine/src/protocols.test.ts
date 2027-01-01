@@ -158,6 +158,18 @@ describe('the protocols', () => {
     }
   })
 
+  it('notes the slope that shows its classes because its elevation was not read', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { isStandIn } = await import('./reveal/stand-ins')
+    const url = 'ubac-slope://14/8220/6040'
+    const action = await handler('ubac-slope')
+    // These bytes are no image: neither the elevation nor the classes can be drawn here.
+    await Promise.resolve(action(tile(url), new AbortController())).catch(() => {})
+    expect(warn).toHaveBeenCalled()
+    expect(isStandIn(url, {})).toBe(true)
+    warn.mockRestore()
+  })
+
   it('leaves other archives alone', async () => {
     const action = await handler('pmtiles')
     const url = 'pmtiles:///basemap-data/basemap.pmtiles/12/1/1'
