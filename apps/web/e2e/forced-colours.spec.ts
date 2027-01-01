@@ -49,11 +49,11 @@ async function standsOut(one: Locator) {
   expect(own).not.toBe('rgba(0, 0, 0, 0)')
 }
 
-for (const view of ['Slope', 'Elevation', 'Avalanche', 'Stations'] as const) {
+for (const view of ['Slope', 'Elevation', 'Avalanche'] as const) {
   test(`the key of ${view} keeps the colours of the map in forced colours`, async ({ page }) => {
     await open(page)
     await pickView(page, view)
-    const swatches = page.locator('.legend__swatch, .danger__swatch, .stations-key__dot')
+    const swatches = page.locator('.legend__swatch, .danger__swatch')
     await expect(swatches.first()).toBeAttached()
     const before = await painted(swatches)
     await page.emulateMedia({ forcedColors: 'active' })
@@ -92,6 +92,31 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await keepPicture(page, `view-name-${colorScheme}`)
     })
 
+    test('the north of the compass reads on its ground', async ({ page }) => {
+      await open(page)
+      const [letter, ink] = await page
+        .locator('.compass__letter--north')
+        .evaluate((el) => [getComputedStyle(el).fill, getComputedStyle(document.body).color])
+      expect(letter).toBe(ink)
+    })
+
+    test('the key of the stations tells a new reading from an old one', async ({ page }) => {
+      await open(page)
+      await pickView(page, 'Stations')
+      const dots = page.locator('.stations-key__dot')
+      await expect(dots).toHaveCount(2)
+      const [recent, old] = await dots.evaluateAll((all) =>
+        all.map((el) => {
+          const { backgroundColor, borderColor } = getComputedStyle(el)
+          return { fill: backgroundColor, edge: borderColor }
+        }),
+      )
+      expect(recent?.fill).toBe(recent?.edge)
+      expect(old?.fill).not.toBe(old?.edge)
+      expect(old?.edge).toBe(recent?.edge)
+      await keepPicture(page, `stations-${colorScheme}`)
+    })
+
     test('the filter shows its open tab and its picked aspects', async ({ page }) => {
       await open(page)
       await pickView(page, 'Filter')
@@ -113,6 +138,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
             getComputedStyle(sector.querySelector(part) as Element).fill
           return { letter: fill('text'), sector: fill('path') }
         })
+      // Else the system paints the page's ground behind each letter, over its sector.
+      await expect(north.locator('text')).toHaveCSS('forced-color-adjust', 'none')
       const before = await ink()
       const was = await north.getAttribute('aria-pressed')
       await north.click()
@@ -136,6 +163,16 @@ for (const colorScheme of ['light', 'dark'] as const) {
       const today = calendar.getByRole('button', { name: 'Monday 21 December 2026' })
       await expect(picked).toHaveAttribute('aria-pressed', 'true')
       await standsOut(picked)
+      // The calendar opens with the keys on it.
+      await expect(picked).toBeFocused()
+      await page.keyboard.press('ArrowRight')
+      await page.keyboard.press('ArrowLeft')
+      await expect(picked).toBeFocused()
+      const ring = await picked.evaluate((el) => {
+        const { outlineColor, outlineStyle, color } = getComputedStyle(el)
+        return { outlineColor, outlineStyle, color }
+      })
+      expect(ring).toEqual({ outlineColor: ring.color, outlineStyle: 'solid', color: ring.color })
       await expect(today).toHaveCSS('text-decoration-line', 'underline')
       await keepPicture(page, `calendar-${colorScheme}`)
     })

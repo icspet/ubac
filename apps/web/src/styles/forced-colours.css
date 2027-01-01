@@ -16,7 +16,9 @@
 
   #root button[aria-pressed="true"]:focus-visible,
   #root .segmented__item input:focus-visible:checked + span {
-    outline-color: CanvasText;
+    /* Within the fill, whichever side of the edge the component draws it on. */
+    outline-color: HighlightText;
+    outline-offset: -4px;
   }
 
   .day-picker__day[aria-current="date"] {
@@ -34,17 +36,34 @@
     forced-color-adjust: none;
   }
 
+  /* The system leaves the letters of a drawing as they are: white, on a page that can be white. */
+  .compass__letter--north,
+  .rose text {
+    fill: CanvasText;
+  }
+
   /* The keys to the map, which keeps its colours. The edge is for a colour close to the page's. */
   .legend__swatch,
   .danger__swatch,
   .glacier-note__swatch,
-  .stations-key__dot,
   .steep-key li::before {
     forced-color-adjust: none;
     outline: 1px solid CanvasText;
   }
 
+  /* White on a white page, a full dot and a ring would be the same: the shape is what tells. */
+  .stations-key__dot {
+    border-color: CanvasText;
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+
+  .stations-key__dot--old {
+    background: Canvas;
+  }
+
   /* The marks over the map, with the dark edge that parts them from snow. */
+  .draw-crosshair,
   .draw-point::after,
   .readout__mark,
   .search-marker,
