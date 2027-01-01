@@ -23,6 +23,8 @@ import { advance, atRest, type Spring } from './spring'
 
 /** A turn of a wheel smaller than this is not asking for another height. */
 const WHEEL = 20
+/** The least of the details that is worth scrolling under the head, in pixels. */
+const BODY_LEFT = 96
 
 /** Each view draws a sheet of its own, and the next one opens at the same height. */
 let kept: SheetHeight = 'low'
@@ -71,8 +73,8 @@ export function ViewSheet(props: Props) {
   useLayoutEffect(() => {
     const section = root.current
     const part = (name: string) => section?.querySelector<HTMLElement>(`.view-sheet__${name}`)
-    const [head, shown, body] = ['head', 'peek', 'body'].map(part)
-    if (!section?.parentElement || !head || !shown || !body) return
+    const [all, head, shown, body] = ['all', 'head', 'peek', 'body'].map(part)
+    if (!section?.parentElement || !all || !head || !shown || !body) return
     const app = section.parentElement
     const page = document.documentElement.style
     let to: SheetHeight = kept === 'full' ? 'middle' : kept
@@ -80,6 +82,8 @@ export function ViewSheet(props: Props) {
     let room = 0
     let picker: HTMLElement | null | undefined
     let picks = 0
+    // What scrolls at the full height: the details, or all of it where the head leaves them no room.
+    let scroller = body
     let stops: SheetStops = { full: 0, low: 0 }
     let at: Spring = { x: 0, v: 0, target: 0 }
     let frame = 0
@@ -98,6 +102,9 @@ export function ViewSheet(props: Props) {
       picks = picker?.offsetHeight ?? 0
       room = roomFor(head.offsetHeight, to === 'low' ? 0 : room)
       const need = head.offsetHeight - picks
+      const tight = head.offsetHeight + BODY_LEFT > section.offsetHeight
+      section.toggleAttribute('data-tight', tight)
+      scroller = tight ? all : body
       stops = sheetStops(
         section.offsetHeight,
         app.clientHeight,
@@ -133,7 +140,7 @@ export function ViewSheet(props: Props) {
       kept = to
       setHeight(to)
       told.current?.(to !== 'low')
-      if (to !== 'full') body.scrollTop = 0
+      if (to !== 'full') all.scrollTop = body.scrollTop = 0
       at = { x: at.x, v: speed, target: end() }
       if (motionQuery().matches) {
         at = { x: at.target, v: 0, target: at.target }
@@ -180,12 +187,15 @@ export function ViewSheet(props: Props) {
       const by = y - drag.y
       if (!drag.moving) {
         // At the full height the words scroll, until they are at their top and the finger goes down.
-        const scrolls = to === 'full' && at.x < 1 && body.contains(drag.on)
+        const scrolls = to === 'full' && at.x < 1 && scroller.contains(drag.on)
         // That pull is taken from its first move: a browser let to begin a scroll keeps the finger.
         if (Math.abs(by) < SLOP && Math.abs(x - drag.x) < SLOP)
-          return scrolls && by > 0 && body.scrollTop <= 0
+          return scrolls && by > 0 && scroller.scrollTop <= 0
         // Sideways it is not a drag.
-        if (Math.abs(x - drag.x) > Math.abs(by) || (scrolls && (by < 0 || body.scrollTop > 0))) {
+        if (
+          Math.abs(x - drag.x) > Math.abs(by) ||
+          (scrolls && (by < 0 || scroller.scrollTop > 0))
+        ) {
           drag = null
           return false
         }
@@ -328,27 +338,29 @@ export function ViewSheet(props: Props) {
       data-at={height}
       {...rest}
     >
-      <div className="view-sheet__head">
-        <button
-          type="button"
-          className="view-sheet__grab"
-          aria-label="Change the height of the panel"
-          aria-expanded={height !== 'low'}
-          onClick={() => actions.current?.press()}
-          onKeyDown={(event) => {
-            if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
-            event.preventDefault()
-            actions.current?.step(event.key === 'ArrowUp')
-          }}
-        />
-        <div className="view-sheet__title">
-          <h2>{title}</h2>
-          <div className="view-sheet__aside">{aside}</div>
+      <div className="view-sheet__all">
+        <div className="view-sheet__head">
+          <button
+            type="button"
+            className="view-sheet__grab"
+            aria-label="Change the height of the panel"
+            aria-expanded={height !== 'low'}
+            onClick={() => actions.current?.press()}
+            onKeyDown={(event) => {
+              if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
+              event.preventDefault()
+              actions.current?.step(event.key === 'ArrowUp')
+            }}
+          />
+          <div className="view-sheet__title">
+            <h2>{title}</h2>
+            <div className="view-sheet__aside">{aside}</div>
+          </div>
+          {controls && <div className="view-sheet__controls">{controls}</div>}
+          <div className="view-sheet__peek">{peek}</div>
         </div>
-        {controls && <div className="view-sheet__controls">{controls}</div>}
-        <div className="view-sheet__peek">{peek}</div>
+        <div className="view-sheet__body">{children}</div>
       </div>
-      <div className="view-sheet__body">{children}</div>
     </section>
   )
 }

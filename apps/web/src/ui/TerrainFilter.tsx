@@ -387,11 +387,12 @@ export function TerrainFilterPanel({ state, map, view, point, line, unknown }: P
             {status}
             {note}
             <FlatWarning on={warns} />
+            {/* Raised, the sheet covers the panel of the line, which says it. */}
+            {open && lineWarning}
             <GlacierNote map={map} view="filter" />
           </>
         }
       >
-        {lineWarning}
         <div className="filter-foot">
           {bulletins}
           <CopyLink filter={filter} point={point} />

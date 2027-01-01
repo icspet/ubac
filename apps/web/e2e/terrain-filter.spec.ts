@@ -14,6 +14,7 @@ import {
   type Locator,
   openFilter,
   type Page,
+  settled,
   sizeTag,
   switcher,
   test,
@@ -950,12 +951,64 @@ for (const size of [...SHEETS, ...SHARED]) {
       await expect(warning).toBeInViewport({ ratio: 1 })
       await uncovered(warning)
       if (!upright(size)) await clear(page, ['.filter', '.track-panel', '.compass'], size)
-      if (!upright(size) && (await line.isVisible())) {
+      // In the sheet the note is beside the warning, not in the panel of the line.
+      if (upright(size)) await expect(folded(page).getByText(NOTE)).toBeInViewport({ ratio: 1 })
+      else if (await line.isVisible()) {
         await expect(line.getByText(NOTE)).toBeInViewport({ ratio: 1 })
       }
       await keepPicture(page, `flat-line-${size.width}x${size.height}-${drawn}`)
     })
   }
+}
+
+// Raised, the sheet covers the panel of a line, and a small screen has no room for all it says.
+for (const size of SHEETS) {
+  test(`every warning of the raised sheet can be read at ${size.width}x${size.height}`, {
+    tag: '@phone-size',
+  }, async ({ page }) => {
+    await page.setViewportSize(size)
+    await open(
+      page,
+      { noData: 2, unmatched: 4 },
+      `/?view=filter&slope=-5${HASH.slice(1)}`,
+      true,
+      true,
+    )
+    await openLine(page)
+    await page.evaluate((at) => window.__ubacMap?.jumpTo({ center: at, zoom: 12 }), ON_ICE)
+    const sheet = panel(page)
+    await expect(sheet.locator('.glacier-note')).toBeVisible()
+    await openFilter(page)
+    await expect(sheet.getByText(WARNING)).toBeVisible()
+    await settled(page.locator('.view-sheet'))
+    const texts = [
+      sheet.getByText(WARNING),
+      sheet.getByText(NOTE),
+      sheet.getByText(FLAT),
+      sheet.locator('.glacier-note'),
+      sheet.getByRole('link', { name: 'Avalanche bulletins' }),
+    ]
+    // At the middle height nothing scrolls, so the warnings are all on the screen.
+    if ((await sheet.getAttribute('data-at')) === 'middle') {
+      for (const text of texts.slice(0, 4)) await expect(text).toBeInViewport({ ratio: 1 })
+      await page.getByRole('button', { name: 'Change the height of the panel' }).press('ArrowUp')
+    }
+    await expect(sheet).toHaveAttribute('data-at', 'full')
+    await settled(page.locator('.view-sheet'))
+    for (const text of texts) {
+      // Scrolled as a finger does, only where that scrolls.
+      await text.evaluate((element) => {
+        const box = element.closest('[data-tight]')
+          ? element.closest('.view-sheet__all')
+          : element.closest('.view-sheet__body')
+        if (box && getComputedStyle(box).overflowY === 'auto')
+          box.scrollTop += element.getBoundingClientRect().bottom - innerHeight + 24
+      })
+      await expect(text).toBeInViewport({ ratio: 1 })
+      await uncovered(text)
+    }
+    await keepPicture(page, `raised-${size.width}x${size.height}`)
+  })
 }
 
 /** The text is not under something else, at its first and last line. */

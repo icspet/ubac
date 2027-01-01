@@ -29,6 +29,16 @@
   display: none;
 }
 
+.view-sheet__all {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  scrollbar-width: none;
+}
+
 .view-sheet__head {
   flex: none;
   padding: 0 24px 4px;
@@ -154,6 +164,17 @@
 }
 
 .view-sheet[data-at="full"] .view-sheet__body {
+  overflow-y: auto;
+  touch-action: pan-y;
+}
+
+/* The head fills the screen: it scrolls too, so that no warning is cut off. */
+.view-sheet[data-tight] .view-sheet__body {
+  flex: none;
+  overflow: visible;
+}
+
+.view-sheet[data-tight][data-at="full"] .view-sheet__all {
   overflow-y: auto;
   touch-action: pan-y;
 }

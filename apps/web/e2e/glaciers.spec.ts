@@ -253,6 +253,20 @@ for (const [width, height] of [
       await inSight(filter.getByText(UNMARKED))
     })
 
+    test('comes and goes without moving the controls of the filter', async ({ page }) => {
+      test.skip(height < 640, 'no room to spare: a little movement is accepted')
+      await mockGlacier(page)
+      await open(page, 13.3)
+      await pickView(page, 'Filter')
+      const filter = page.getByRole('region', { name: 'Terrain filter' })
+      await stays(
+        page,
+        filter.getByRole('button', { name: 'N', exact: true }),
+        filter.getByText(UNMARKED),
+        10,
+      )
+    })
+
     test('comes and goes on the region card without moving its Close', async ({ page }) => {
       const region = [...REGIONS['ES-CT-RF']] as [number, number]
       await mockBulletin(page)
