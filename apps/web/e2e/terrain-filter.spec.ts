@@ -439,7 +439,7 @@ test.describe('on the map', { tag: '@real-map' }, () => {
     await expectMap(page, bare, false)
     const painted = await shot(page)
 
-    await edit(page).click()
+    await openFilter(page)
     await showPart(page, 'Aspect')
     const requests: string[] = []
     page.on('request', (request) => {

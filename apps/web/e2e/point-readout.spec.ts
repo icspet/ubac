@@ -5,7 +5,16 @@ import { mockBulletin } from './bulletin-mock'
 import { isMissingLabelArchive, realErrors } from './known-errors'
 import { pickView } from './map-views'
 import { mockSlopedDem, at as slopedAt } from './sloped-dem'
-import { expect, keepPicture, type Locator, openFilter, type Page, sizeTag, test } from './test'
+import {
+  expect,
+  filterPanel,
+  keepPicture,
+  type Locator,
+  openFilter,
+  type Page,
+  sizeTag,
+  test,
+} from './test'
 
 test.use({ map: 'heights' })
 
@@ -433,7 +442,7 @@ test.describe('a marked point', { tag: '@light-map' }, () => {
     await expect.poll(() => query(page)).not.toContain('point=')
     expect(new URL(page.url()).hash).toBe('#8/46/10')
     await openFilter(page)
-    await page.getByRole('button', { name: 'Copy link' }).click()
+    await filterPanel(page).getByRole('button', { name: 'Copy link' }).click()
     expect(await page.evaluate(() => navigator.clipboard.readText())).not.toContain('point=')
 
     // A move of the user ends the hold, and the point still pinned goes in with no other tap.
