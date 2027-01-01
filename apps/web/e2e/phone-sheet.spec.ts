@@ -52,7 +52,7 @@ async function drag(page: Page, by: number, steps: number) {
   }
 }
 
-/** A finger down the middle of the screen, as the browser gets it: it can take it for a scroll. */
+/** A finger down the middle of the screen, as the browser gets it: it can take it for a scroll. `@chromium-phone`. */
 async function finger(page: Page, from: number, to: number) {
   const session = await page.context().newCDPSession(page)
   const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', y?: number) =>
@@ -161,7 +161,9 @@ test.describe('the phone sheet', { tag: '@phone-size' }, () => {
     await expect(sheet(page)).not.toHaveAttribute('data-at', 'low')
   })
 
-  test('goes with a finger, which scrolls the words only at the full height', async ({ page }) => {
+  test('goes with a finger, which scrolls the words only at the full height', {
+    tag: '@chromium-phone',
+  }, async ({ page }) => {
     await open(page, { width: 320, height: 568 })
     await pickView(page, 'Slope')
     await covered(page)
