@@ -528,9 +528,10 @@ test.describe('no button changes place when clicked', () => {
       if (name === 'Change the height of the panel') continue
       // Nor can what it covers be pressed.
       if (inSheet(page) && !(await onTop(control))) continue
-      // These open or close their own panel. The charts also scroll it, to come into view, and so
-      // does the steepest place, which is shown on them.
-      if (/Remove line|^Done$|^Clear$|Close search|^Charts|^Steepest/.test(name)) continue
+      // These open or close their own panel, and the name of a place raises the sheet. The charts
+      // also scroll it, to come into view, and so does the steepest place, which is shown on them.
+      if (/Remove line|^Done$|^Clear$|Close search|^Charts|^Steepest|^Save this place$/.test(name))
+        continue
       try {
         await control.click({ timeout: 30_000 })
       } catch (error) {
