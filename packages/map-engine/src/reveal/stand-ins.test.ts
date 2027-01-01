@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { shareTiles, type TileResponse } from '../shared-tiles'
-import { RETRY_FIRST_MS, RETRY_LAST_MS, retryFailures } from './retry'
+import { RETRY_FIRST_MS, RETRY_LAST_MS } from './again'
+import { retryFailures } from './retry'
 import type { RevealMap } from './reveal'
 import { noteStandIn } from './stand-ins'
 

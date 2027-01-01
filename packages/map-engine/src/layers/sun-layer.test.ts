@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { RETRY_FIRST_MS, RETRY_LAST_MS } from '../reveal/again'
 import { SHADE, SUN } from '../sun/shade'
 import type { SunReply, SunRequest } from '../sun/worker'
 import type { JobPort } from '../worker-jobs'
@@ -8,8 +9,25 @@ const NOON = new Date('2026-12-21T11:50:00Z')
 const MIDNIGHT = new Date('2026-12-21T23:00:00Z')
 const PLACE = [0.65, 42.6] as const
 
+let online: (() => void) | undefined
+beforeEach(() => {
+  vi.stubGlobal('window', {
+    addEventListener: (_: string, listener: () => void) => {
+      online = listener
+    },
+    removeEventListener: () => {
+      online = undefined
+    },
+  })
+})
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
 /** A map with no drawing, and a worker that answers sun by day and shade by night. */
-function setup({ failure = false, pitch = 0 } = {}) {
+function setup({ failure = false, absent = false, pitch = 0 } = {}) {
+  const ground = { failure, absent, reads: 0 }
   const sources = new Map<string, { updateImage: ReturnType<typeof vi.fn>; setData: unknown }>()
   const layers = new Set(['slope'])
   const events = new Map<string, Set<() => void>>()
@@ -78,17 +96,22 @@ function setup({ failure = false, pitch = 0 } = {}) {
     return port
   }
   const layer = createSunLayer(map as never, {
-    getRelief: async () => ({
-      data: new ArrayBuffer(8),
-      dataZoom: 12,
-      ...(failure && { failure: new Error('offline') }),
-    }),
+    getRelief: async () => {
+      ground.reads++
+      if (ground.absent) return undefined
+      return {
+        data: new ArrayBuffer(8),
+        dataZoom: 12,
+        ...(ground.failure && { failure: new Error('offline') }),
+      }
+    },
     at: NOON,
     onState: (state) => states.push(state),
     createWorker,
   })
   return {
     layer,
+    ground,
     sources,
     images,
     jobs,
@@ -183,6 +206,85 @@ describe('createSunLayer', () => {
     const t = setup({ failure: true })
     await shown(t)
     expect(t.state()).toMatchObject({ missing: true, incomplete: true })
+  })
+
+  it('asks again by itself for terrain that failed, and shows it once read', async () => {
+    vi.useFakeTimers()
+    const t = setup({ failure: true })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(t.state()).toMatchObject({ status: 'shown', missing: true })
+    const before = t.ground.reads
+    const told = t.state()
+    await vi.advanceTimersByTimeAsync(RETRY_FIRST_MS)
+    // Still out: asked for, with nothing computed again and nothing new on the screen.
+    expect(t.ground.reads).toBe(2 * before)
+    expect(t.jobs).toHaveLength(1)
+    expect(t.state()).toBe(told)
+    t.ground.failure = false
+    await vi.advanceTimersByTimeAsync(2 * RETRY_FIRST_MS)
+    expect(t.state()).toMatchObject({ status: 'shown', missing: false })
+    expect(t.jobs).toHaveLength(2)
+    const after = t.ground.reads
+    await vi.advanceTimersByTimeAsync(10 * RETRY_LAST_MS)
+    expect(t.ground.reads).toBe(after)
+  })
+
+  it('asks at once when the connection is back', async () => {
+    vi.useFakeTimers()
+    const t = setup({ failure: true })
+    await vi.advanceTimersByTimeAsync(0)
+    t.ground.failure = false
+    online?.()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(t.state()).toMatchObject({ status: 'shown', missing: false })
+  })
+
+  it('does not ask again for ground that has no elevation', async () => {
+    vi.useFakeTimers()
+    const t = setup({ absent: true })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(t.state()).toMatchObject({ missing: true })
+    const before = t.ground.reads
+    await vi.advanceTimersByTimeAsync(10 * RETRY_LAST_MS)
+    expect(t.ground.reads).toBe(before)
+  })
+
+  it('stops asking for ground that failed and turns out to have no elevation', async () => {
+    vi.useFakeTimers()
+    const t = setup({ failure: true })
+    await vi.advanceTimersByTimeAsync(0)
+    t.ground.absent = true
+    await vi.advanceTimersByTimeAsync(RETRY_FIRST_MS)
+    expect(t.state()).toMatchObject({ status: 'shown', missing: true })
+    const before = t.ground.reads
+    await vi.advanceTimersByTimeAsync(10 * RETRY_LAST_MS)
+    expect(t.ground.reads).toBe(before)
+  })
+
+  it('asks for nothing once the view is left with ground still failing', async () => {
+    vi.useFakeTimers()
+    const t = setup({ failure: true })
+    await vi.advanceTimersByTimeAsync(0)
+    const before = t.ground.reads
+    t.layer.destroy()
+    await vi.advanceTimersByTimeAsync(10 * RETRY_LAST_MS)
+    expect(t.ground.reads).toBe(before)
+  })
+
+  it('waits while the map is far, and stops when the view is left', async () => {
+    vi.useFakeTimers()
+    const t = setup({ failure: true })
+    await vi.advanceTimersByTimeAsync(0)
+    const before = t.ground.reads
+    t.zoomTo(5)
+    await vi.advanceTimersByTimeAsync(RETRY_FIRST_MS)
+    expect(t.ground.reads).toBe(before)
+    t.zoomTo(12)
+    t.ground.failure = false
+    await vi.advanceTimersByTimeAsync(2 * RETRY_FIRST_MS)
+    expect(t.state()).toMatchObject({ status: 'shown', missing: false })
+    t.layer.destroy()
+    expect(online).toBeUndefined()
   })
 
   it('leaves nothing when it is left between two pictures of a new hour', async () => {

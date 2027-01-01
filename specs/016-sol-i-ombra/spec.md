@@ -38,6 +38,7 @@ Tria «Sun», mou l'hora i veu avançar l'ombra per la vall.
 ### Edge Cases
 
 - **Vora de les dades**: una zona amb relleu del voltant incomplet es marca com a desconeguda, no com a assolellada.
+- **Relleu que no s'ha pogut llegir**: queda com a desconegut i es torna a demanar sol, també quan torna la connexió. «Try again» hi continua sent. El que la font no té no es torna a demanar.
 - **Canvi d'hora**: l'hora és la d'Europa central, també els dies que canvia.
 - **Mapa vist de lluny**: per sota d'un zoom mínim no es calcula, i es llegeix que cal acostar-se.
 - **Moure l'hora de pressa**: només compta l'última hora demanada.

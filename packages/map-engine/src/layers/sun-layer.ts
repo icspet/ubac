@@ -7,6 +7,7 @@ import type { GeoJSONSource, ImageSource, Map as MapLibreMap } from 'maplibre-gl
 import { viewFootprint } from '../aerial/area'
 import { mapWorker } from '../map-worker'
 import { HILLSHADE_LAYER, SHARP_LAYER } from '../relief/sharp-relief'
+import { askAgain, RETRY_LAST_MS } from '../reveal/again'
 import type { TileId } from '../slope/core'
 import type { ReliefData } from '../slope/dem-source'
 import {
@@ -119,6 +120,8 @@ export function createSunLayer(map: MapLibreMap, options: SunLayerOptions) {
   let read: Ground | undefined
   let held: { blocks: Pictures<Block>; missing: boolean } | undefined
   let reading: AbortController | undefined
+  /** The terrain of the last look that failed, and not what the archive does not have. */
+  let unread: TileId[] = []
   let shown: { blocks: Pictures<Block>; shades: Pictures<Shade> } | undefined
   /** What the map holds, which it keeps to draw again: closed once another takes its place. */
   const placed: Partial<Record<Picture, ImageBitmap>> = {}
@@ -297,22 +300,27 @@ export function createSunLayer(map: MapLibreMap, options: SunLayerOptions) {
 
   const readBlock = async (block: Block, signal: AbortSignal) => {
     let missing = false
+    const broken: TileId[] = []
     const tiles = await Promise.all(
       tilesOf(block).map(async (tile): Promise<GroundTile | undefined> => {
         try {
           const relief = await getRelief(tile, signal)
           // Coarser ground moves the shadows, so it stands in but is told of.
-          if (relief?.failure) missing = true
+          if (relief?.failure) {
+            missing = true
+            broken.push(tile)
+          }
           if (relief) return { data: relief.data, window: relief.window }
         } catch (error) {
           signal.throwIfAborted()
+          broken.push(tile)
           console.error(`Cannot read the terrain ${tile.z}/${tile.x}/${tile.y}:`, error)
         }
         missing = true
         return undefined
       }),
     )
-    return { block, tiles, missing }
+    return { block, tiles, missing, broken }
   }
 
   const look = async () => {
@@ -337,11 +345,41 @@ export function createSunLayer(map: MapLibreMap, options: SunLayerOptions) {
       reading = undefined
       const ground = Object.fromEntries(made) as unknown as Pictures<GroundBlock>
       read = { ground, missing: made.some(([, { missing }]) => missing) }
+      unread = made.flatMap(([, { broken }]) => broken)
+      if (unread.length > 0) again.later()
       recompute()
     } catch (error) {
       if (!abort.signal.aborted) throw error
     }
   }
+
+  const lookAgain = () => {
+    failed = false
+    asked = undefined
+    void look()
+  }
+
+  /** Nothing changes on the screen until some of what failed can be read. */
+  const again = askAgain(async () => {
+    // A look under way asks by itself if it fails.
+    if (reading || unread.length === 0) return
+    if (isFar()) return again.later()
+    const tiles = unread
+    const signal = AbortSignal.any([life.signal, AbortSignal.timeout(RETRY_LAST_MS)])
+    const whole = await Promise.all(
+      tiles.map((tile) =>
+        getRelief(tile, signal).then(
+          // An answer too: the archive has no such tile.
+          (relief) => !relief?.failure,
+          () => false,
+        ),
+      ),
+    )
+    // The view moved meanwhile, or was left.
+    if (life.signal.aborted || reading || unread !== tiles) return
+    if (whole.includes(true)) lookAgain()
+    else again.laterFromNow()
+  })
 
   const under = () => {
     // Above the slope colours, under the lines and the names.
@@ -411,7 +449,7 @@ export function createSunLayer(map: MapLibreMap, options: SunLayerOptions) {
       if (next.getTime() === at.getTime()) return
       at = next
       // With no terrain in the worker, it is read again.
-      if (failed) this.retry()
+      if (failed) lookAgain()
       else recompute()
     },
     /**
@@ -428,13 +466,10 @@ export function createSunLayer(map: MapLibreMap, options: SunLayerOptions) {
       }
       return 'unknown'
     },
-    retry() {
-      failed = false
-      asked = undefined
-      void look()
-    },
+    retry: lookAgain,
     destroy() {
       life.abort()
+      again.stop()
       reading?.abort()
       map.off('moveend', onMoveEnd)
       map.off('idle', onMoveEnd)

@@ -330,6 +330,19 @@ test.describe('sun view', () => {
     await expect(card(page)).not.toContainText('LightSun')
   })
 
+  test('asks again by itself for ground that failed', async ({ page }) => {
+    let down = true
+    await mockSunDem(page, { down: () => down })
+    await open(page)
+    await hour(page).fill(MIDDAY)
+    await expect(said(page)).toContainText('no terrain data')
+    down = false
+    // Nobody presses anything.
+    await expect(said(page)).not.toContainText('no terrain data')
+    await computed(page)
+    await expectLight(page, IN_SHADE, 'Shade')
+  })
+
   test('says to zoom in from far away', async ({ page }) => {
     await mockSunDem(page)
     await open(page, '#8/42.6/0.65')

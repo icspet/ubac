@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { BASEMAP_SOURCE } from '../labels/sources'
-import { RETRY_FIRST_MS, RETRY_LAST_MS, retryFailures } from './retry'
+import { RETRY_FIRST_MS, RETRY_LAST_MS } from './again'
+import { retryFailures } from './retry'
 import { type RevealMap, watchFailedTiles } from './reveal'
 
 type Listener = (event: object) => void
