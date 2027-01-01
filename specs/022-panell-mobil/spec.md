@@ -54,7 +54,10 @@ La referència és Flighty: un sol panell a baix, amb tres alçades, que es mou 
 ### User Story 3 - El filtre al panell (Priority: P2)
 
 1. **Given** el filtre, **When** es baixa el panell, **Then** el filtre continua aplicat i el resum es llegeix a l'alçada baixa.
-2. **Given** el filtre a l'alçada mitjana, **Then** els controls es poden fer servir i el mapa es veu a sobre.
+2. **Given** el filtre a l'alçada mitjana, **Then** els controls es poden fer servir i el mapa es veu a sobre. En una pantalla on els controls i els avisos no hi caben, el panell s'obre complet.
+3. **Given** la vista Filter, **When** es tria a la llista, **Then** el panell s'obre a l'alçada mitjana, també si ja era la vista posada i el panell era baix.
+4. **Given** qualsevol vista a qualsevol alçada, **Then** el seu nom es llegeix (l'Alex, 2027-01-01, després de provar-ho a l'iPhone).
+5. **Given** el panell pujat, **When** el mapa vola cap a un lloc, **Then** el panell baixa i no el tapa.
 
 ### User Story 4 - La línia al panell (Priority: P2)
 

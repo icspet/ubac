@@ -1,7 +1,16 @@
 import { mockBulletin } from './bulletin-mock'
 import { pickView } from './map-views'
 import { mockDem, mockMapterhorn } from './mapterhorn-mock'
-import { expect, keepPicture, LEGEND, type Page, sizeTag, switcher, test } from './test'
+import {
+  closeFilter,
+  expect,
+  keepPicture,
+  LEGEND,
+  type Page,
+  sizeTag,
+  switcher,
+  test,
+} from './test'
 
 test.use({ map: 'light' })
 
@@ -234,8 +243,7 @@ test.describe('map credit', () => {
   }
   const foldFilter = async (page: Page) => {
     await pickView(page, 'Filter')
-    await page.getByRole('button', { name: 'Close filter' }).click()
-    await expect(page.locator('.filter--folded')).toBeVisible()
+    await closeFilter(page)
   }
   const slope = async (page: Page) => {
     await pickView(page, 'Slope')
@@ -255,7 +263,6 @@ test.describe('map credit', () => {
     { name: 'on a computer with a line', phone: false, size: [800, 700], set: openLine },
     { name: 'over the legend', phone: true, set: slope },
     { name: 'held sideways', phone: true, size: [844, 390], set: slope },
-    { name: 'with the filter open', phone: true, set: (page) => pickView(page, 'Filter') },
     { name: 'with the filter folded', phone: true, set: foldFilter },
     { name: 'sideways under the folded filter', phone: true, size: [844, 390], set: foldFilter },
     { name: 'with a line', phone: true, set: openLine },

@@ -3,7 +3,16 @@ import { mockBulletin, tapRegion } from './bulletin-mock'
 import { pickView, viewPicker } from './map-views'
 import { ANETO_VIEW, mockDem, mockMapterhorn } from './mapterhorn-mock'
 import { at, mockSlopedDem } from './sloped-dem'
-import { expect, frameDrawn, type Locator, type Page, sizeTag, test } from './test'
+import {
+  closeFilter,
+  expect,
+  frameDrawn,
+  inSheet,
+  type Locator,
+  type Page,
+  sizeTag,
+  test,
+} from './test'
 
 test.use({ map: 'light' })
 
@@ -313,9 +322,9 @@ test.describe('details behind an "i"', () => {
     isMobile,
   }) => {
     test.skip(!isMobile, 'touch')
-    await page.setViewportSize(IPHONE)
+    // The "i" of the filter: held upright, a phone has none on the sheet of a view.
+    await page.setViewportSize({ width: 844, height: 390 })
     await open(page)
-    // The "i" of the filter: a phone has none on the sheet of a view.
     await pickView(page, 'Filter')
     // What Safari can say of a tap.
     const tap = (selector: string) =>
@@ -331,10 +340,12 @@ test.describe('details behind an "i"', () => {
       await tap('.filter .info__button')
       await expect(button).toHaveAttribute('aria-expanded', expanded)
     }
-    await page.touchscreen.tap(195, 200)
+    await page.touchscreen.tap(150, 200)
     await expect(button).toHaveAttribute('aria-expanded', 'false')
     // That tap read no point.
     await expect(page.locator('.readout__card')).toHaveCount(0)
+    await page.setViewportSize(IPHONE)
+    await closeFilter(page)
     const credit = page.locator('.maplibregl-ctrl-attrib')
     await expect(credit).not.toHaveClass(/compact-show/)
     await tap('.maplibregl-ctrl-attrib-button')
@@ -823,6 +834,8 @@ test.describe('no scrollbar on a rounded corner', () => {
       await page.setViewportSize(size)
       await open(page, '/')
       await pickView(page, 'Filter')
+      // In the sheet of a phone it is whole, with nothing to scroll.
+      if (inSheet(page)) return
       await expectClearCorners(page, 'filter-body')
       if (!isMobile) await expectBarByEdge(page, 'filter-body')
     })

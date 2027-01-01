@@ -139,9 +139,8 @@
   }
 }
 
-/* Where the open filter puts the compass away (TerrainFilter.css), these go with it: a low screen,
-   and a short phone, where the map's credit takes the row. */
-@media (--low), (--phone) and (--tall) and (--short) {
+/* Where the open filter puts the compass away (TerrainFilter.css), these go with it. */
+@media (--low) {
   .app:has(.filter--open) .map-tools {
     visibility: hidden;
   }

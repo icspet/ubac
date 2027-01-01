@@ -1,6 +1,6 @@
 import { pickView, viewPicker } from './map-views'
 import { ANETO_VIEW, mockDem, mockMapterhorn } from './mapterhorn-mock'
-import { expect, keepPicture, type Page, test } from './test'
+import { closeFilter, expect, filterPanel, keepPicture, openFilter, type Page, test } from './test'
 
 test.use({ map: 'light' })
 
@@ -11,7 +11,7 @@ const HASH = `#14/${ANETO_VIEW[1].toFixed(5)}/${ANETO_VIEW[0].toFixed(5)}`
 const LINK = `/?view=filter&slope=35-&aspect=N,NE&elevation=2200-${HASH}`
 const SAID = 'N, NE, 35° and over'
 
-const panel = (page: Page) => page.getByRole('region', { name: 'Filter terrain' })
+const panel = filterPanel
 const folded = (page: Page) => page.getByRole('region', { name: 'Terrain filter' })
 const query = (page: Page) => new URL(page.url()).search
 const ready = (page: Page) => page.locator('[data-map-ready]').waitFor({ timeout: 60_000 })
@@ -21,10 +21,7 @@ async function open(page: Page, url = `/${HASH}`) {
   await ready(page)
 }
 
-const unfold = (page: Page) =>
-  folded(page)
-    .getByRole('button', { name: /Edit filter/ })
-    .click()
+const unfold = openFilter
 
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -111,7 +108,7 @@ test('the address keeps the picked view while the filter is put aside', async ({
   await page.setViewportSize({ width: 667, height: 375 })
   await open(page)
   await pickView(page, 'Filter')
-  await panel(page).getByRole('button', { name: 'Close filter panel' }).click()
+  await closeFilter(page)
   await page.getByRole('button', { name: 'Draw', exact: true }).click()
   await expect(viewPicker(page)).toHaveAccessibleName('Map view: Relief')
   await expect.poll(() => query(page)).toBe('?view=filter&slope=30-45')

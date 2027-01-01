@@ -6,6 +6,7 @@ import {
   nextHeight,
   openness,
   restingHeight,
+  roomFor,
   SHEET,
   sheetStops,
   speedOf,
@@ -42,6 +43,22 @@ describe('the heights of the sheet', () => {
 
   it('takes no more than its share of a short screen', () => {
     expect(550 - sheetStops(550, 568, 0, 0).low).toBeCloseTo(568 * SHEET.lowShare + SHEET.side)
+  })
+
+  it('makes the middle height taller for what is used there, or leaves it out', () => {
+    expect(800 - (sheetStops(800, 844, 34, 0, 500).middle ?? 0)).toBe(500 + 34 + SHEET.side)
+    expect(sheetStops(800, 844, 34, 0, 100).middle).toBe(stops.middle)
+    expect(sheetStops(500, 540, 0, 0, 450).middle).toBeUndefined()
+    // The room to spare is the first to go.
+    expect(sheetStops(500, 540, 0, 0, 400, 450).middle).toBe(SHEET.mapLeft)
+  })
+
+  it('gives its words room once, so that a line more moves nothing', () => {
+    const room = roomFor(400, 0)
+    expect(room).toBe(400 + SHEET.spare)
+    expect(roomFor(room, room)).toBe(room)
+    expect(roomFor(300, room)).toBe(room)
+    expect(roomFor(room + 1, room)).toBe(room + 1 + SHEET.spare)
   })
 
   it('is never under the foot of a tiny screen', () => {

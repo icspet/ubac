@@ -29,6 +29,16 @@
   display: none;
 }
 
+.view-sheet__all {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  scrollbar-width: none;
+}
+
 .view-sheet__head {
   flex: none;
   padding: 0 24px 4px;
@@ -81,13 +91,23 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  min-height: 38px;
+  /* Loading words come and go with nothing under them moving. */
+  min-height: 30px;
+  margin-bottom: 4px;
 }
 
 .view-sheet__title h2 {
   margin: 0;
   font: 800 24px / 1.1 var(--ubac-font-sans);
   letter-spacing: -0.015em;
+  white-space: nowrap;
+}
+
+/* The longest title leaves the date its line. */
+@media (--smallest) {
+  .view-sheet__title h2 {
+    font-size: 20px;
+  }
 }
 
 .view-sheet__aside {
@@ -99,8 +119,6 @@
   margin-left: auto;
   color: var(--ubac-grafit-300);
   font: var(--ubac-type-figure-small);
-  /* Loading words come and go with nothing under them moving. */
-  min-height: 1lh;
   text-align: right;
 }
 
@@ -114,23 +132,9 @@
   display: none;
 }
 
-/* At the low height the title gives its room to the map; the sheet keeps its name. */
-.view-sheet[data-folded] .view-sheet__title {
-  min-height: 0;
-}
-
-.view-sheet[data-folded] .view-sheet__title h2 {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-/* With the title: the low height has no room for it. */
+/* Under the words at the low height (ViewSheet.tsx): nothing there takes a press or the focus. */
 .view-sheet[data-folded] .view-sheet__controls {
-  display: none;
+  visibility: hidden;
 }
 
 .view-sheet__controls .day-pick {
@@ -141,6 +145,9 @@
 
 .view-sheet__peek {
   display: flow-root;
+  position: relative;
+  /* It slides over the controls. */
+  background: var(--ubac-surface);
   /* The notes that run as one paragraph take their line height from the box they are in. */
   font: var(--ubac-type-note);
 }
@@ -157,6 +164,17 @@
 }
 
 .view-sheet[data-at="full"] .view-sheet__body {
+  overflow-y: auto;
+  touch-action: pan-y;
+}
+
+/* The head fills the screen: it scrolls too, so that no warning is cut off. */
+.view-sheet[data-tight] .view-sheet__body {
+  flex: none;
+  overflow: visible;
+}
+
+.view-sheet[data-tight][data-at="full"] .view-sheet__all {
   overflow-y: auto;
   touch-action: pan-y;
 }

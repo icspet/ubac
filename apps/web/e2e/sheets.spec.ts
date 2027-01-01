@@ -60,69 +60,6 @@ async function still(panel: Locator) {
   return box(panel)
 }
 
-const filter = (page: Page) => page.getByRole('region', { name: 'Filter terrain' })
-
-test('the filter panel is dragged small, with its notes on screen, and back', async ({ page }) => {
-  await open(page)
-  await pickView(page, 'Filter')
-  const panel = filter(page)
-  // What it says of the data has arrived: that line changes the height of the panel.
-  await expect(panel.getByText('No slope data in places')).toBeVisible()
-  const whole = await still(panel)
-  await drag(page, panel, 180)
-  const small = await still(panel)
-  expect(small.y).toBeGreaterThan(whole.y + 100)
-  await expect(panel.getByText('Slope is not avalanche danger.')).toBeInViewport({ ratio: 1 })
-  await expect(panel.getByRole('link', { name: 'Avalanche bulletins' })).toBeInViewport({
-    ratio: 1,
-  })
-  await drag(page, panel, -180)
-  expect((await still(panel)).y).toBeCloseTo(whole.y, 0)
-})
-
-test('while the finger is down the panel is where the finger is', async ({ page }) => {
-  await open(page)
-  await pickView(page, 'Filter')
-  const panel = filter(page)
-  const { y: top } = await still(panel)
-  const { x, y } = await box(panel.locator('.sheet-handle'))
-  await page.mouse.move(x + 36, y + 10)
-  await page.mouse.down()
-  await page.mouse.move(x + 36, y + 20)
-  for (const by of [40, 90, 60, 300]) {
-    await page.mouse.move(x + 36, y + 20 + by)
-    expect((await box(panel)).y).toBeCloseTo(top + by, 0)
-  }
-  await page.mouse.move(x + 36, y + 20)
-  await page.mouse.up()
-})
-
-test('a flick down closes the filter panel', async ({ page }) => {
-  await open(page)
-  await pickView(page, 'Filter')
-  const panel = filter(page)
-  await still(panel)
-  await drag(page, panel, 420, true)
-  await expect(panel.locator('.filter-body')).toHaveCount(0)
-})
-
-test('the handle works with the keyboard, and a tab opens the panel again', async ({ page }) => {
-  await open(page)
-  await pickView(page, 'Filter')
-  const panel = filter(page)
-  const whole = await still(panel)
-  await panel.getByRole('button', { name: 'Shrink the filter panel to see the map' }).press('Enter')
-  expect((await still(panel)).y).toBeGreaterThan(whole.y + 100)
-  await expect(panel.getByRole('button', { name: 'Show the whole filter panel' })).toHaveAttribute(
-    'aria-expanded',
-    'false',
-  )
-  await panel
-    .locator('.filter-tabs label', { has: page.getByRole('radio', { name: /^Slope/ }) })
-    .click()
-  expect((await still(panel)).y).toBeLessThan(whole.y + 100)
-})
-
 test('a small region card keeps its level, its validity and its link', async ({ page }) => {
   await mockBulletin(page)
   await open(page, HASH)
@@ -253,10 +190,39 @@ test('a small card keeps its words when they take more lines', async ({ page }) 
   await inSight(page, /^Valid until/)
 })
 
-test('a panel does not follow a mouse with no button pressed', async ({ page }) => {
-  await open(page)
-  await pickView(page, 'Filter')
-  const panel = filter(page)
+async function openRegion(page: Page) {
+  await mockBulletin(page)
+  await open(page, HASH)
+  await pickView(page, 'Avalanche')
+  await tapRegion(page, 'ES-CT-RF')
+  await expect(card(page).getByText('Danger by elevation')).toBeVisible()
+  return card(page)
+}
+
+test('while the finger is down the card is where the finger is', async ({ page }) => {
+  const panel = await openRegion(page)
+  const { y: top } = await still(panel)
+  const { x, y } = await box(panel.locator('.sheet-handle'))
+  await page.mouse.move(x + 36, y + 10)
+  await page.mouse.down()
+  await page.mouse.move(x + 36, y + 20)
+  for (const by of [20, 40, 30, 300]) {
+    await page.mouse.move(x + 36, y + 20 + by)
+    expect((await box(panel)).y).toBeCloseTo(top + by, 0)
+  }
+  await page.mouse.move(x + 36, y + 20)
+  await page.mouse.up()
+})
+
+test('a flick down closes the card of a region', async ({ page }) => {
+  const panel = await openRegion(page)
+  await still(panel)
+  await drag(page, panel, 420, true)
+  await expect(panel).toHaveCount(0)
+})
+
+test('a card does not follow a mouse with no button pressed', async ({ page }) => {
+  const panel = await openRegion(page)
   const { y: top } = await still(panel)
   const { x, y } = await box(panel.locator('.sheet-handle'))
   await page.mouse.move(x + 36, y + 6)

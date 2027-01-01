@@ -12,6 +12,8 @@ export const SHEET = {
   middleMin: 460,
   /** Map left over the sheet at the middle height, on a screen too low for `middleMin`. */
   mapLeft: 80,
+  /** Kept free under the words once they have made the middle height taller. */
+  spare: 64,
   /** Room at its sides and foot under the full height. */
   side: 8,
   radius: 28,
@@ -60,15 +62,36 @@ const clamp = (value: number, min: number, max: number) => Math.min(max, Math.ma
 /**
  * `tall`: the height of the whole sheet. `inset`: the room the phone keeps at its foot. `need`: what
  * has to be read at the low height; where that takes more than the height leaves, it grows, so that
- * no warning is cut off (constitution I).
+ * no warning is cut off (constitution I). `head`: what has to be seen at the middle height, which is
+ * not there when the screen is too low for it, and `room` what it gets where there is that much.
  */
-export function sheetStops(tall: number, screen: number, inset: number, need: number): SheetStops {
+export function sheetStops(
+  tall: number,
+  screen: number,
+  inset: number,
+  need: number,
+  head = 0,
+  room = head,
+): SheetStops {
   const rest = Math.min(SHEET.low, screen * SHEET.lowShare)
   const low = Math.max(0, tall - Math.max(rest, need) - inset - SHEET.side)
+  const around = inset + SHEET.side
   const middle =
-    tall - Math.min(tall - SHEET.mapLeft, Math.max(SHEET.middleMin, screen * SHEET.middleShare))
-  return middle < low ? { full: 0, middle, low } : { full: 0, low }
+    tall -
+    Math.min(
+      tall - SHEET.mapLeft,
+      Math.max(SHEET.middleMin, screen * SHEET.middleShare, room + around),
+    )
+  return middle < low && head + around <= tall - middle
+    ? { full: 0, middle, low }
+    : { full: 0, low }
 }
+
+/**
+ * The room the middle height gives the head, which was `was`. It stays while the head fits: what a
+ * press makes the sheet say then moves no button from under the finger.
+ */
+export const roomFor = (head: number, was: number) => (head <= was ? was : head + SHEET.spare)
 
 /** The heights a sheet has, from the full one down. */
 const heights = (stops: SheetStops) =>

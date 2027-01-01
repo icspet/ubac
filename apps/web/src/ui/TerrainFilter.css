@@ -1,12 +1,17 @@
-/* Terrain filter, a map view: the panel on the right, folded on the left. */
+/* Terrain filter, a map view: the panel on the right, folded on the left. On a phone held upright
+   its controls are in the sheet (ViewSheet.css). */
 .filter {
+  color: var(--ubac-neu);
+}
+
+.filter--open,
+.filter--folded {
   position: absolute;
   z-index: 2;
   display: flex;
   flex-direction: column;
   border-radius: var(--ubac-radius-panel);
   corner-shape: var(--ubac-corner);
-  color: var(--ubac-neu);
 }
 
 .filter button {
@@ -378,28 +383,10 @@
   }
 }
 
-@media (--phone-upright) {
-  .filter.filter--folded {
-    right: var(--ubac-edge-right);
-  }
-}
-
 @media (--phone) {
   .filter--folded {
     right: calc(var(--ubac-edge-right) + var(--ubac-credit-room));
     width: auto;
-  }
-
-  /* A sheet from the bottom, under the compass row and the map's credit. */
-  .filter--open {
-    top: auto;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    width: auto;
-    max-height: calc(100dvh - var(--ubac-edge-top) - 3 * var(--ubac-touch) - 24px);
-    padding-bottom: max(4px, env(safe-area-inset-bottom));
-    border-radius: var(--ubac-radius-sheet) var(--ubac-radius-sheet) 0 0;
   }
 }
 
@@ -519,23 +506,9 @@
   }
 }
 
-/* The smallest phones: the link goes beside the note, so the folded filter ends above the legend. */
-@media (--smallest) and (--tall) {
-  .app:not(:has(.track-panel)) .filter.filter--folded {
-    grid-template-columns: minmax(0, 1fr) auto;
-    column-gap: 8px;
-    padding-right: 4px;
-  }
-
-  .app:not(:has(.track-panel)) .filter--folded .filter-link {
-    grid-area: 2 / 2;
-    width: 80px;
-  }
-}
-
 /* Where there is no room for one more line, what is said of the view takes the summary's place,
    and the row grows with it. */
-@media (--low-or-smallest) {
+@media (--low) {
   .app:not(:has(.track-panel)) .filter.filter--folded {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -564,105 +537,10 @@
   }
 }
 
-/* A short phone held upright: the sheet rises to the compass row, so the whole rose fits. */
-@media (--phone) and (--tall) and (--short) {
-  /* The sheet rises by the crevasse warning, up to the top row. */
-  .filter.filter--open {
-    max-height: min(
-      100dvh -
-      var(--ubac-under-compass) +
-      var(--glacier-height, 0px),
-      100dvh -
-      var(--ubac-under-top)
-    );
-  }
-
-  .app:has(.filter--open) .compass {
-    visibility: hidden;
-  }
-
-  /* The credit takes the compass row. */
-  .app:has(.filter--open) .maplibregl-ctrl-bottom-right {
-    top: var(--ubac-under-top);
-  }
-}
-
-@media (--phone-upright) {
-  /* The crevasse warning takes a row of its own on top of the sheet, under the grabber. */
-  .filter--open .filter-head {
-    flex-wrap: wrap;
-  }
-
-  .filter--open .filter-glacier {
-    flex: 0 0 100%;
-    padding: 14px 12px 4px 0;
-  }
-}
-
-@media (--phone) and (--tall) and (--short) {
-  /* Risen over the map's credit, which would show through the safety text. */
-  .filter--open:has(.filter-glacier) {
-    background: var(--ubac-surface);
-  }
-}
-
-/* One height for the rose and the body, with the crevasse warning or without it, so that it fits
-   on a short phone and moves no control. */
-@media (--phone) and (--tall) and (--short) {
-  .filter-rose {
-    height: 168px;
-  }
-
-  .filter-body {
-    height: 172px;
-  }
-}
-
-@media (--smallest) and (--tall) and (--very-short) {
-  /* No room to keep three lines: the sheet keeps one height instead, and the body gives them up. */
-  .filter.filter--open {
-    height: min(
-      100dvh -
-      var(--ubac-under-compass) +
-      var(--glacier-height, 0px),
-      100dvh -
-      var(--ubac-under-top)
-    );
-  }
-
-  .filter-said {
-    margin-top: auto;
-  }
-
-  .filter--open .filter-status {
-    min-height: 1.3em;
-    font-size: 13px;
-  }
-
-  /* What the flat ground warning takes, the tabs give up, so the whole rose stays in view. */
-  .filter-tabs.segmented {
-    margin-bottom: 2px;
-  }
-
-  .filter-tabs .segmented__item span {
-    height: var(--ubac-touch);
-  }
-
-  .filter-body {
-    height: 184px;
-  }
-
-  /* Smaller than the body: with a gap in the data the status has a second line, taken from it. */
-  .filter-rose {
-    width: 168px;
-    height: 168px;
-  }
-}
-
-/* On a phone with a line open there is room for one row: the summary and the bulletins. What is
+/* On a low screen with a line open there is room for one row: the summary and the bulletins. What is
    said of the view takes the summary's place, and the row grows with it. The line's panel goes
    under the filter and says its note. */
-@media (--small) {
+@media (--low) {
   .app:has(.track-panel):has(.filter--folded) {
     --filter-row: calc(var(--filter-height, var(--ubac-touch)) + 8px);
   }
@@ -707,21 +585,6 @@
 
   .app:has(.filter--folded) .track-panel__filter {
     display: inline;
-  }
-}
-
-@media (--phone) and (--tall) {
-  .app:has(.track-panel) .filter.filter--folded {
-    right: var(--ubac-edge-right);
-  }
-
-  /* The panel ends where it did: a taller filter takes from it, down to what the warning needs. */
-  .app:has(.filter--folded) .track-panel {
-    max-height: max(
-      120px,
-      calc(256px - var(--filter-row, 0px)),
-      calc(100dvh - 500px - var(--filter-row, 0px))
-    );
   }
 }
 
@@ -775,7 +638,7 @@
 /* On a short screen the line's panel needs what a whole crevasse warning would take: as in a legend,
    the warning gives way and scrolls. Two lines say that there may be crevasses, and the half line
    under them that there is more. Clear of the panel's rounded corner. */
-@media (--low), (--phone) and (--very-short) {
+@media (--low) {
   .app:has(.track-panel) .filter--folded .filter-glacier {
     max-height: 2.5lh;
     margin: 0 8px 6px 0;
@@ -784,7 +647,7 @@
 }
 
 /* The row has space for one word of the link: the eye reads that, a screen reader both. */
-@media (--small) {
+@media (--low) {
   .app:has(.track-panel) .filter--folded .filter-link__long {
     position: absolute;
     width: 1px;
@@ -823,4 +686,51 @@
     max-height: 36px;
     overflow-y: auto;
   }
+}
+
+/* In the sheet: a rose of one height, so that the words under it fit at the middle height. */
+.filter--sheet {
+  --rose: 184px;
+}
+
+@media (--short) {
+  .filter--sheet {
+    --rose: 168px;
+  }
+}
+
+.filter--sheet .filter-body,
+.filter--sheet .filter-rose {
+  height: var(--rose);
+}
+
+/* What is set is beside the title. */
+.filter--sheet .filter-tabs b {
+  display: none;
+}
+
+.filter--sheet .filter-tabs .segmented__item span {
+  height: var(--ubac-touch);
+}
+
+.view-sheet--filter .view-sheet__aside {
+  color: var(--ubac-neu);
+}
+
+/* What it says comes as the map is read: one line is kept for it. */
+.view-sheet--filter .filter-status {
+  min-height: 1lh;
+}
+
+.view-sheet--filter
+  :is(.filter-status p, .filter-note, .filter-flat-warning, .filter-line-warning) {
+  margin: 0 0 4px;
+}
+
+.filter-set {
+  margin: 0;
+}
+
+.view-sheet--filter .filter-key {
+  display: inline-flex;
 }
