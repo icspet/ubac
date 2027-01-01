@@ -15,7 +15,7 @@ import {
 
 // An iPhone 13 from its Home Screen: 844 px, 47 kept at the top and 34 at the foot.
 const stops = sheetStops(800, 844, 34, 0)
-const short = sheetStops(280, 300, 0, 200)
+const short = sheetStops(240, 260, 0, 200)
 
 describe('the heights of the sheet', () => {
   it('leaves the same on screen at the low height, over what the phone keeps', () => {

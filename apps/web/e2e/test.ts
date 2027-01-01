@@ -98,7 +98,7 @@ export async function closeFilter(page: Page) {
 }
 
 /** Goes to the tab of the view or of the line, where there are tabs. */
-export async function showTab(page: Page, tab: 'view' | 'line') {
+export async function showTab(page: Page, tab: 'view' | 'line' | 'places') {
   if (inSheet(page)) await page.locator(`.sheet-tabs input[value="${tab}"]`).check()
 }
 

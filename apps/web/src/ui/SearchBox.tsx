@@ -11,10 +11,13 @@ import {
 import type { Map as MapLibreMap, Marker } from 'maplibre-gl'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { addSearchMarker, goToResult } from '../map/searchTarget'
-import { PHONE } from '../media'
+import { addSearchMarker, goToResult, targetOf } from '../map/searchTarget'
+import { PHONE, PHONE_UPRIGHT } from '../media'
 import { highlightParts } from './highlight'
 import { Icon } from './Icon'
+import { NOT_KEPT, savedAt } from './places'
+import { SheetHandle } from './SheetHandle'
+import type { Places } from './usePlaces'
 
 const MIN_CHARS = 2
 const DEBOUNCE_MS = 250
@@ -23,6 +26,8 @@ const COOLDOWN_MS = 10_000
 
 interface Props {
   map: MapLibreMap | null
+  /** Where a result can be saved. */
+  places: Places | null
 }
 
 type Shown =
@@ -37,6 +42,11 @@ const MESSAGES = {
 
 const clean = (text: string) => text.trim().replace(/\s+/g, ' ')
 const isCompact = () => window.matchMedia(PHONE).matches
+/** There the open search is a sheet at its full height (spec 022). */
+const isSheet = () => window.matchMedia(PHONE_UPRIGHT).matches
+
+const aboutOf = ({ type, context, country }: SearchResult) =>
+  [type, context, country].filter(Boolean).join(', ')
 
 function isEditable(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null
@@ -61,7 +71,7 @@ function announcement(shown: Shown | null): string {
   return MESSAGES[shown.kind]
 }
 
-export function SearchBox({ map }: Props) {
+export function SearchBox({ map, places }: Props) {
   const id = useId()
   const listId = `${id}-list`
   const root = useRef<HTMLDivElement>(null)
@@ -71,6 +81,17 @@ export function SearchBox({ map }: Props) {
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
   const [expanded, setExpanded] = useState(false)
+  const [unsaved, setUnsaved] = useState(false)
+  const opener = useRef<HTMLButtonElement>(null)
+
+  const fold = useCallback(() => {
+    flushSync(() => {
+      setOpen(false)
+      setExpanded(false)
+      setUnsaved(false)
+    })
+    opener.current?.focus()
+  }, [])
 
   const photonCache = useRef(new Map<string, SearchResult[]>())
   const nominatimCache = useRef(new Map<string, SearchResult[]>())
@@ -146,12 +167,14 @@ export function SearchBox({ map }: Props) {
       setQuery(result.name)
       setShown(null)
       setOpen(false)
+      // The map it flies over is under the sheet.
+      if (isSheet()) fold()
       if (!target) return
       clearMarker()
       goToResult(target, result)
       marker.current = addSearchMarker(target, result.point)
     },
-    [clearMarker],
+    [clearMarker, fold],
   )
 
   // Nominatim: one request, only on Enter, after Photon failed (its policy forbids autocomplete).
@@ -191,7 +214,8 @@ export function SearchBox({ map }: Props) {
     // The field shows and takes the focus at once. A frame later, the button, now hidden, could have
     // lost the focus to nothing, which closes the field.
     if (isCompact()) flushSync(() => setExpanded(true))
-    input.current?.focus()
+    input.current?.focus({ preventScroll: true })
+    input.current?.select()
   }, [])
 
   useEffect(() => {
@@ -244,7 +268,8 @@ export function SearchBox({ map }: Props) {
         if (open && shown !== null) setOpen(false)
         else {
           clear()
-          setExpanded(false)
+          if (isSheet()) fold()
+          else setExpanded(false)
         }
         return
     }
@@ -263,8 +288,10 @@ export function SearchBox({ map }: Props) {
     if (!el) return
     const onFocusOut = (event: FocusEvent) => {
       if (el.contains(event.relatedTarget as Node | null)) return
+      // The keyboard of the phone put away: the results stay.
+      if (isSheet() && !event.relatedTarget) return
       setOpen(false)
-      if (queryRef.current === '') setExpanded(false)
+      if (queryRef.current === '' || isSheet()) setExpanded(false)
     }
     el.addEventListener('focusout', onFocusOut)
     return () => el.removeEventListener('focusout', onFocusOut)
@@ -276,8 +303,24 @@ export function SearchBox({ map }: Props) {
   const source = shown && shown.kind !== 'unavailable' ? shown.source : 'Photon'
 
   return (
-    <div ref={root} className="search" data-expanded={expanded}>
+    // biome-ignore lint/a11y/noStaticElementInteractions: a dialog while it is a sheet
+    <div
+      ref={root}
+      className="search"
+      data-expanded={expanded}
+      data-sheet
+      {...(expanded && places && { role: 'dialog', 'aria-modal': true, 'aria-label': 'Search' })}
+      onKeyDown={(event) => {
+        // From a star or another of its buttons; the field has its own.
+        if (event.key !== 'Escape' || event.target === input.current) return
+        event.preventDefault()
+        if (isSheet()) return fold()
+        input.current?.focus()
+        setOpen(false)
+      }}
+    >
       <button
+        ref={opener}
         type="button"
         className="search__open icon-button surface"
         aria-label="Search"
@@ -285,19 +328,16 @@ export function SearchBox({ map }: Props) {
       >
         <Icon name="search" />
       </button>
+      {expanded && places && (
+        <div className="search__grab">
+          <SheetHandle name="search" whole onClose={fold} />
+        </div>
+      )}
       <div className="search__field surface">
         <span className="search__icon" aria-hidden="true">
           <Icon name="search" />
         </span>
-        <button
-          type="button"
-          className="search__back"
-          aria-label="Close search"
-          onClick={() => {
-            setOpen(false)
-            setExpanded(false)
-          }}
-        >
+        <button type="button" className="search__back" aria-label="Close search" onClick={fold}>
           <Icon name="back" />
         </button>
         <input
@@ -320,6 +360,7 @@ export function SearchBox({ map }: Props) {
           value={query}
           onChange={(event) => {
             clearMarker()
+            setUnsaved(false)
             setQuery(event.target.value)
           }}
           onFocus={() => {
@@ -353,35 +394,65 @@ export function SearchBox({ map }: Props) {
           {/* A new list starts at its top. */}
           <div className="search__scroll" key={shown.forQuery}>
             {shown.kind === 'results' ? (
-              <div id={listId} role="listbox" aria-label="Places" className="search__list">
-                {results.map((result, index) => (
-                  // biome-ignore lint/a11y/useKeyWithClickEvents lint/a11y/useFocusableInteractive: the combobox input keeps focus and owns the keyboard.
-                  <div
-                    key={result.id}
-                    id={`${id}-opt-${index}`}
-                    role="option"
-                    aria-selected={index === active}
-                    className="search__row"
-                    onMouseDown={(event) => event.preventDefault()}
-                    onMouseMove={() => active !== index && setActive(index)}
-                    onClick={() => pick(result)}
-                  >
-                    <span className="search__name">
-                      {highlightParts(result.name, query).map((part, i) =>
-                        part.bold ? (
-                          // biome-ignore lint/suspicious/noArrayIndexKey: parts never reorder.
-                          <b key={i}>{part.text}</b>
-                        ) : (
-                          // biome-ignore lint/suspicious/noArrayIndexKey: parts never reorder.
-                          <span key={i}>{part.text}</span>
-                        ),
-                      )}
-                    </span>
-                    <span className="search__meta">
-                      {[result.type, result.context, result.country].filter(Boolean).join(', ')}
-                    </span>
+              <div className="search__rows" data-stars={places !== null}>
+                <div id={listId} role="listbox" aria-label="Places" className="search__list">
+                  {results.map((result, index) => (
+                    // biome-ignore lint/a11y/useKeyWithClickEvents lint/a11y/useFocusableInteractive: the combobox input keeps focus and owns the keyboard.
+                    <div
+                      key={result.id}
+                      id={`${id}-opt-${index}`}
+                      role="option"
+                      aria-selected={index === active}
+                      className="search__row"
+                      onMouseDown={(event) => event.preventDefault()}
+                      onMouseMove={() => active !== index && setActive(index)}
+                      onClick={() => pick(result)}
+                    >
+                      <span className="search__name">
+                        {highlightParts(result.name, query).map((part, i) =>
+                          part.bold ? (
+                            // biome-ignore lint/suspicious/noArrayIndexKey: parts never reorder.
+                            <b key={i}>{part.text}</b>
+                          ) : (
+                            // biome-ignore lint/suspicious/noArrayIndexKey: parts never reorder.
+                            <span key={i}>{part.text}</span>
+                          ),
+                        )}
+                      </span>
+                      <span className="search__meta">{aboutOf(result)}</span>
+                    </div>
+                  ))}
+                </div>
+                {places && map && (
+                  // Beside the options and not in them: a list of options holds no buttons.
+                  // biome-ignore lint/a11y/useSemanticElements: a fieldset is no part of a grid
+                  <div className="search__stars" role="group" aria-label="Save places">
+                    {results.map((result) => {
+                      const { center, zoom, pitch } = targetOf(map, result)
+                      const camera = { lng: center[0], lat: center[1], zoom, pitch }
+                      const saved = savedAt(places.list, camera)
+                      return (
+                        <button
+                          key={result.id}
+                          type="button"
+                          className="icon-button"
+                          aria-label={`Save ${result.name}`}
+                          aria-pressed={saved !== undefined}
+                          onClick={() => {
+                            const about = aboutOf(result)
+                            setUnsaved(
+                              !(saved
+                                ? places.remove(saved.id)
+                                : places.save({ name: result.name, about, camera })),
+                            )
+                          }}
+                        >
+                          <Icon name="star" filled={saved !== undefined} />
+                        </button>
+                      )
+                    })}
                   </div>
-                ))}
+                )}
               </div>
             ) : (
               <p className="search__message" aria-hidden="true">
@@ -389,6 +460,11 @@ export function SearchBox({ map }: Props) {
               </p>
             )}
           </div>
+          {unsaved && (
+            <p className="search__message" role="alert">
+              {NOT_KEPT}
+            </p>
+          )}
           <p className="search__credit">Search by {source}, © OpenStreetMap contributors</p>
         </div>
       )}

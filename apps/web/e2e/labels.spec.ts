@@ -339,11 +339,10 @@ test.describe('labels: other mountain names, lifts and pistes (T010, T011)', () 
 test.describe('labels: visual baselines', () => {
   /** Hides the page chrome, so the baseline is the canvas alone. */
   async function canvasOnly(page: Page) {
-    await page.evaluate(() => {
-      const canvas = document.querySelector('canvas.maplibregl-canvas')
-      for (const el of document.body.querySelectorAll<HTMLElement>('*')) {
-        if (!el.contains(canvas) && !canvas?.contains(el)) el.style.visibility = 'hidden'
-      }
+    // By a rule: what is drawn later is hidden too.
+    await page.addStyleTag({
+      content: `body * { visibility: hidden !important }
+        body canvas.maplibregl-canvas { visibility: visible !important }`,
     })
   }
 

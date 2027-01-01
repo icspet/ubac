@@ -25,8 +25,8 @@ One card and one PR per story, in this order. Stop and ask Alex if a JS limit is
 
 ## US5: search and saved places
 
-- [ ] T010 [US5] Open the search from the foot of the screen, at the full height
-- [ ] T011 [US5] Save, list and remove places on the device (FR-006)
+- [x] T010 [US5] Open the search from the foot of the screen, at the full height
+- [x] T011 [US5] Save, list and remove places on the device (FR-006)
 
 ## US6: the computer
 

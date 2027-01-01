@@ -485,10 +485,13 @@ test.describe('open a GPX', () => {
           size.width > 720 && { switcher: page.locator('.chrome--bottom .segmented') }),
         picker: viewPicker(page),
         open: openButton(page),
-        search:
-          size.width > 720
-            ? page.locator('.search__field')
-            : page.getByRole('button', { name: /search/i }),
+        // At the foot of a phone held upright it is in the sheet.
+        ...(!(inSheet(page) && size.width <= 720) && {
+          search:
+            size.width > 720
+              ? page.locator('.search__field')
+              : page.getByRole('button', { name: /search/i }),
+        }),
         compass: page.locator('.compass'),
         attribution: page.locator('.maplibregl-ctrl-attrib'),
       }

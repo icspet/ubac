@@ -423,13 +423,14 @@ export function ViewSheet(props: Props) {
           {controls && <div className="view-sheet__controls">{controls}</div>}
           <div className="view-sheet__peek">
             {!away && peek}
-            {tab === 'view' && <LineWarning />}
-            {tab === 'line' && <div ref={tabs.setSlot} className="view-sheet__of-view" />}
+            {tab !== 'line' && <LineWarning />}
+            {tab !== 'view' && !away && <div ref={tabs.setSlot} className="view-sheet__of-view" />}
           </div>
         </div>
         <div className="view-sheet__body">{children}</div>
       </div>
       {away &&
+        tab === 'view' &&
         tabs.slot &&
         createPortal(
           <>

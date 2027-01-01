@@ -503,7 +503,9 @@ test.describe('a marked point', { tag: '@light-map' }, () => {
     await open(page, `/?view=filter&slope=30-45&${POINT}${HASH}`)
     await expect(card(page)).toBeVisible()
     await openFilter(page)
-    await page.getByRole('button', { name: 'Copy link' }).click()
+    // Under the tabs of a phone at the middle height: the focus raises the sheet.
+    await page.getByRole('button', { name: 'Copy link' }).press('Enter')
+    await expect(page.getByRole('button', { name: 'Link copied' })).toBeVisible()
     expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
       `?view=filter&slope=30-45&${POINT}#`,
     )

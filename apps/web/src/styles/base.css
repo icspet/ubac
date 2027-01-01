@@ -112,6 +112,7 @@ summary:active,
 .track-panel__remove,
 .track-message__dismiss,
 .retry-button,
+.text-button,
 .profile__toggle,
 .profile__button {
   border: 0;
@@ -119,7 +120,8 @@ summary:active,
 }
 
 /* "Try again" after something failed to load. */
-.retry-button {
+.retry-button,
+.text-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -138,12 +140,14 @@ summary:active,
     var(--ubac-press);
 }
 
-.retry-button:hover {
+.retry-button:hover,
+.text-button:hover {
   background: var(--ubac-grafit-700);
   color: var(--ubac-neu);
 }
 
-.retry-button:focus-visible {
+.retry-button:focus-visible,
+.text-button:focus-visible {
   outline: var(--ubac-focus-ring);
   outline-offset: var(--ubac-focus-offset);
 }
@@ -202,4 +206,32 @@ input,
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+.text-button {
+  color: var(--ubac-blau-300);
+}
+
+.text-button:disabled {
+  color: var(--ubac-grafit-300);
+}
+
+.text-field {
+  flex: 1;
+  min-width: 0;
+  height: var(--ubac-touch);
+  padding: 0 12px;
+  border: 1px solid var(--ubac-grafit-600);
+  border-radius: var(--ubac-radius-chip);
+  corner-shape: var(--ubac-corner);
+  background: transparent;
+  color: var(--ubac-neu);
+  /* Under 16 px a phone zooms in on the field. */
+  font: var(--ubac-type-body);
+}
+
+.text-field:focus-visible {
+  border-color: var(--ubac-blau-400);
+  outline: var(--ubac-focus-ring);
+  outline-offset: -2px;
 }

@@ -164,9 +164,12 @@ of the top row, the text of an "i" and the calendar. The open map credit has the
   On a phone held upright both stand over the legend.
 - The sheet at the foot of a phone held upright holds every view, the terrain filter among them, at
   three heights, and never leaves the screen (spec 022). The name of the view, its warnings and its
-  date are read at all three. `apps/web/src/ui/ViewSheet.tsx`. With a line on the map, two tabs at
-  its foot go between the view and the line, and each says the warnings of the other.
-  `apps/web/src/ui/SheetTabs.tsx`.
+  date are read at all three. `apps/web/src/ui/ViewSheet.tsx`. Three tabs at
+  its foot go between the view, the line and the saved places. Each says the warnings of the others
+  while they are on the map. `apps/web/src/ui/SheetTabs.tsx`.
+- Saved places: kept on the device, last saved on top. A place has a name, the point, the zoom and
+  the tilt, not the view. Saved with the star of a search result or from what is on screen; renamed
+  in the list; a removed one comes back with "Undo". `apps/web/src/ui/PlacesSheet.tsx`.
 - Cards at the bottom of a phone (region bulletin, a point on a short screen): the head has a 36 px
   grabber and is dragged down to see the map. The bulletin stops small, with its danger level and
   alerts on screen; further down, or with a flick, it closes. The grabber is a button too, for the
@@ -187,7 +190,7 @@ of the top row, the text of an "i" and the calendar. The open map credit has the
   `apps/web/src/ui/MapTools.tsx` (spec 010).
 - Search box: a 360 px glass field on the right of the top row, body type (17 px), `blau-400`
   border on focus, a `/` key hint in 13 px mono. On a phone it is a 48 px button that opens the
-  field full width. Results are a WAI-ARIA combobox list; the picked place gets a 22 px marker
+  field full width; held upright, a round one at the foot that opens a sheet of the full height. Results are a WAI-ARIA combobox list; the picked place gets a 22 px marker
   until the next pan. `apps/web/src/ui/SearchBox.tsx`.
 - Map labels (spec 002): text `grafit-50` on a `grafit-950` halo at 85 % (1.5 px), never a warm
   colour. Sizes: cities 17 bold, towns 16 bold, villages 15 bold, ranges 15 bold, peak names 14

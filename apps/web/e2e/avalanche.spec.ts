@@ -804,7 +804,10 @@ test.describe('avalanche view', () => {
           panel,
           '.view-picker__button',
           '.open-track',
-          width > 720 ? '.search__field' : '.search__open',
+          // The card of a region goes over the sheet of a phone, and the search is in it.
+          ...(panel === '.region-card' && inSheet(page) && width <= 720
+            ? []
+            : [width > 720 ? '.search__field' : '.search__open']),
           '.compass',
           ...switcher(width),
           '.maplibregl-ctrl-attrib',

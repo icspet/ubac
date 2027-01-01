@@ -232,7 +232,8 @@ test.describe('search', () => {
     // The list closes and the field shows the name.
     await expect(page.getByRole('listbox')).toHaveCount(0)
     // Escape then clears the field and the marker.
-    await searchBox(page).focus()
+    await (await openSearch(page)).focus()
+    await expect(box).toHaveValue('Ordino-Arcalís')
     await page.keyboard.press('Escape')
     await expect(marker).toHaveCount(0)
   })
