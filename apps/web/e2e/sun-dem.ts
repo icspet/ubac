@@ -49,8 +49,8 @@ export const FAR_AWAY = sunPlace(-1000)
 /** South of both, so that on a phone they stand over the legend and the map's credit. */
 export const SUN_VIEW = `#12/${sunPlace(320)[1].toFixed(5)}/${sunPlace(320)[0].toFixed(5)}`
 
-/** `hole`: there is no elevation in the middle tile. */
-export async function mockSunDem(page: Page, { hole = false } = {}) {
+/** `hole`: there is no elevation in the middle tile. `down`: while it is true, no read arrives. */
+export async function mockSunDem(page: Page, { hole = false, down = (): boolean => false } = {}) {
   const wall = await picture((row) => (row >= 200 && row < 230 ? 2500 : 1000))
   const flat = await picture(() => 1000)
   const tiles: PmtilesTile[] = [
@@ -64,6 +64,6 @@ export async function mockSunDem(page: Page, { hole = false } = {}) {
     { metadata: { name: 'Sun with a hole' } },
   )
   await page.route('https://download.mapterhorn.com/planet.pmtiles', (route) =>
-    serveRanges(route, hole ? holed : archive),
+    down() ? route.abort() : serveRanges(route, hole ? holed : archive),
   )
 }
