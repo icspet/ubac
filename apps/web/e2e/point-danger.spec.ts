@@ -17,7 +17,7 @@ import {
   SPLIT,
 } from './point-bulletin'
 import { mockSlopedDem } from './sloped-dem'
-import { expect, keepPicture, type Locator, type Page, sizeTag, test } from './test'
+import { closeCredit, expect, keepPicture, type Locator, type Page, sizeTag, test } from './test'
 import { withoutIce } from './without-ice'
 
 test.use({ map: 'light' })
@@ -297,6 +297,8 @@ test('answers for the second point when it is tapped before the first answers', 
   await page.goto(link(NORTH))
   await page.locator('[data-map-ready]').waitFor({ timeout: 60_000 })
   await expect.poll(() => held.length).toBe(1)
+  // The credit, open, stands on the sheet of a phone, where the second point is.
+  await closeCredit(page)
   const to = await page.evaluate((at) => window.__ubacMap?.project(at), SOUTH)
   const map = await box(page.locator('.map'))
   if (!to) throw new Error('no map')
@@ -535,7 +537,7 @@ for (const { size, levels, answer, day } of [
       expect(y).toBeLessThan(c.y)
       // What it covers cannot be reached.
       await expect(page.locator('.chrome--bottom')).toBeHidden()
-      await expect(page.locator('.legend')).toBeHidden()
+      await expect(page.locator(':is(.legend, .view-sheet)')).toBeHidden()
     }
     expect(c.x).toBeGreaterThanOrEqual(0)
     expect(c.x + c.width).toBeLessThanOrEqual(size.width)
@@ -614,7 +616,8 @@ test('on a short screen moves the map for a point under the card, once', async (
   await page.locator('[data-map-ready]').waitFor({ timeout: 60_000 })
   const map = await box(page.locator('.map'))
   // Low on the screen, where the card is about to be.
-  await page.mouse.click(map.x + map.width - 60, map.y + map.height - 150)
+  const sheet = await box(page.locator('.view-sheet__head'))
+  await page.mouse.click(map.x + 60, sheet.y - 20)
   await expect(line(page)).toBeVisible()
   const clear = async () => {
     const point = await box(page.locator('.readout__mark'))

@@ -178,7 +178,7 @@
 @media (--phone) {
   .region-card {
     top: auto;
-    bottom: var(--ubac-over-switcher);
+    bottom: var(--ubac-edge-bottom);
     left: var(--ubac-edge-left);
     width: auto;
     max-height: max(240px, 52dvh);

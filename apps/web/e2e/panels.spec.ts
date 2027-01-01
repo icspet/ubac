@@ -121,6 +121,16 @@ test.beforeEach(async ({ page }) => {
   await mockDem(page)
 })
 
+/**
+ * An "i" on the screen with Slope picked. A phone has none on the sheet of the view, which shows
+ * those details higher up (spec 022): there it is that of the charts of a line.
+ */
+async function anInfo(page: Page, isMobile: boolean) {
+  if (!isMobile) return slope(page).getByRole('button', { name: 'Slope details' })
+  await openLine(page)
+  return line(page).getByRole('button', { name: 'Chart details' })
+}
+
 test.describe('details behind an "i"', () => {
   /** The button, closed: the details hidden. Open: shown, and no button has moved. */
   async function opens(page: Page, panel: Locator, name: string, detail: string) {
@@ -174,15 +184,17 @@ test.describe('details behind an "i"', () => {
     test.skip(!isMobile, 'touch')
     await open(page)
     await pickView(page, 'Slope')
-    const button = slope(page).getByRole('button', { name: 'Slope details' })
-    const text = slope(page).getByText(SHORT_FACES)
+    const button = await anInfo(page, true)
+    const text = line(page).locator('.info__panel').getByText(SHORT_FACES)
     await button.tap()
     await expect(text).toBeVisible()
     await button.tap()
     await expect(text).toBeHidden()
   })
 
-  test('slope legend: only the warning and the bulletins stay', async ({ page }) => {
+  test('slope legend: only the warning and the bulletins stay', {
+    tag: '@computer-size',
+  }, async ({ page }) => {
     await open(page)
     await pickView(page, 'Slope')
     await expect(slope(page)).toHaveAttribute('data-source', 'known', { timeout: 30_000 })
@@ -203,7 +215,9 @@ test.describe('details behind an "i"', () => {
     await expect(slope(page).getByText('Zoom in to see slope')).toBeVisible()
   })
 
-  test('elevation legend: the shading note and the source', async ({ page }) => {
+  test('elevation legend: the shading note and the source', {
+    tag: '@computer-size',
+  }, async ({ page }) => {
     await open(page)
     await pickView(page, 'Elevation')
     await opens(page, elevation(page), 'Elevation details', 'Shading shows relief')
@@ -300,7 +314,8 @@ test.describe('details behind an "i"', () => {
     test.skip(!isMobile, 'touch')
     await page.setViewportSize(IPHONE)
     await open(page)
-    await pickView(page, 'Slope')
+    // The "i" of the filter: a phone has none on the sheet of a view.
+    await pickView(page, 'Filter')
     // What Safari can say of a tap.
     const tap = (selector: string) =>
       page.locator(selector).evaluate((element) => {
@@ -310,9 +325,9 @@ test.describe('details behind an "i"', () => {
           element.dispatchEvent(new PointerEvent(type, init))
         }
       })
-    const button = slope(page).getByRole('button', { name: 'Slope details' })
+    const button = page.getByRole('button', { name: 'Filter details' })
     for (const expanded of ['true', 'false', 'true']) {
-      await tap('.legend--slope .info__button')
+      await tap('.filter .info__button')
       await expect(button).toHaveAttribute('aria-expanded', expanded)
     }
     await page.touchscreen.tap(195, 200)
@@ -341,7 +356,8 @@ test.describe('details behind an "i"', () => {
       () => window.__ubacMap?.areTilesLoaded() && !window.__ubacMap.isMoving(),
     )
     for (const [i, x] of [60, 320].entries()) {
-      await page.touchscreen.tap(x, 430)
+      // Over the open credit too, which stands on the sheet.
+      await page.touchscreen.tap(x, 380)
       await expect(page.locator('.draw-point')).toHaveCount(i + 1)
     }
     for (const charts of [false, true]) {
@@ -377,22 +393,23 @@ test.describe('details behind an "i"', () => {
     for (const size of [IPHONE, { width: 360, height: 640 }]) {
       await page.setViewportSize(size)
       await frameDrawn(page)
-      // Open, its text covers neither the switcher nor the "i".
+      // Open, its text covers neither the low sheet nor the "i".
       const folded = await page.locator('.maplibregl-ctrl-attrib-button').boundingBox()
       await page.locator('.maplibregl-ctrl-attrib-button').tap()
       await expect(credit).toBeInViewport({ ratio: 1 })
       const text = await credit.boundingBox()
-      const top = await page.locator('.chrome--bottom .segmented').boundingBox()
+      const top = await page.locator('.view-sheet__head').boundingBox()
       expect((text?.y ?? 0) + (text?.height ?? 0)).toBeLessThanOrEqual(top?.y ?? 0)
       expect(await page.locator('.maplibregl-ctrl-attrib-button').boundingBox()).toEqual(folded)
       await page.locator('.maplibregl-ctrl-attrib-button').tap()
       await expect(credit).toBeHidden()
       const i = await page.locator('.maplibregl-ctrl-attrib-button').boundingBox()
-      const switcher = await page.locator('.chrome--bottom .segmented').boundingBox()
-      if (!i || !switcher) throw new Error('not on screen')
+      const sheet = await page.locator('.view-sheet__head').boundingBox()
+      if (!i || !sheet) throw new Error('not on screen')
+      // At the right edge, just over the low sheet.
       expect(size.width - (i.x + i.width)).toBeLessThanOrEqual(12)
-      expect(size.height - (i.y + i.height)).toBeLessThanOrEqual(12)
-      expect(i.x).toBeGreaterThanOrEqual(switcher.x + switcher.width - 1)
+      expect(sheet.y - (i.y + i.height)).toBeGreaterThanOrEqual(0)
+      expect(sheet.y - (i.y + i.height)).toBeLessThanOrEqual(32)
     }
   })
 
@@ -415,7 +432,7 @@ test.describe('details behind an "i"', () => {
       'Aerial',
     ] as const) {
       await pickView(page, view)
-      const legend = page.locator('.legend')
+      const legend = page.locator('.view-sheet')
       await expect(legend).toHaveAccessibleName(new RegExp(view))
       await frameDrawn(page)
       await expect
@@ -423,14 +440,13 @@ test.describe('details behind an "i"', () => {
           () =>
             legend.evaluate((box) => {
               const panel = document.querySelector('.track-panel')?.getBoundingClientRect()
-              const hidden = [...box.querySelectorAll('.legend__note, .legend__status')].filter(
-                (note) => {
-                  // The details of the "i" and what is empty are not on screen on purpose.
-                  if (note.closest('.info__panel') || !note.textContent?.trim()) return false
-                  const { top, height } = note.getBoundingClientRect()
-                  return height === 0 || top < (panel?.bottom ?? 0)
-                },
-              )
+              // What is on screen at the low height: the details are read higher.
+              const said = '.view-sheet__peek :is(.legend__note, .legend__status)'
+              const hidden = [...box.querySelectorAll(said)].filter((note) => {
+                if (!note.textContent?.trim()) return false
+                const { top, bottom, height } = note.getBoundingClientRect()
+                return height === 0 || top < (panel?.bottom ?? 0) || bottom > window.innerHeight
+              })
               return hidden.map((note) => note.textContent)
             }),
           view,
@@ -458,16 +474,19 @@ test.describe('details behind an "i"', () => {
       await open(page, '/')
       await pickView(page, view)
       await openLine(page)
+      // On a shorter phone the panel ends over the low sheet, and its charts scroll into view.
       for (const part of ['.chart__plot--elevation', '.chart__plot--slope', '.chart__axis']) {
-        await expect(line(page).locator(part)).toBeInViewport({ ratio: 1 })
+        if (size.height < 700) await line(page).locator(part).scrollIntoViewIfNeeded()
+        // A pixel of rounding where it was scrolled to.
+        await expect(line(page).locator(part), `${view} ${size.height} ${part}`).toBeInViewport({
+          ratio: size.height < 700 ? 0.98 : 1,
+        })
       }
       const panel = await line(page).boundingBox()
-      const switcher = await page.locator('.chrome--bottom').boundingBox()
-      if (!panel || !switcher) throw new Error('not on screen')
-      // A strip of map is left for the mark on the line. The legend keeps its words.
-      expect(switcher.y - (panel.y + panel.height)).toBeGreaterThan(64)
-      const legend = await page.locator('.legend').boundingBox()
-      expect(legend?.y).toBeGreaterThanOrEqual(panel.y + panel.height)
+      const sheet = await page.locator('.view-sheet__head').boundingBox()
+      if (!panel || !sheet) throw new Error('not on screen')
+      // A strip of map is left for the mark on the line, over the sheet and its words.
+      expect(sheet.y - (panel.y + panel.height)).toBeGreaterThanOrEqual(40)
       if (view === 'Slope') {
         await expect(slope(page).getByText(/^No slope data/)).toBeInViewport({ ratio: 1 })
         await expect(slope(page).getByText(DANGER)).toBeInViewport({ ratio: 1 })
@@ -521,11 +540,12 @@ test.describe('details behind an "i"', () => {
       .toBeGreaterThan(0)
   })
 
-  test('Escape in the search leaves the "i" and the focus alone', async ({ page }) => {
+  test('Escape in the search leaves the "i" and the focus alone', async ({ page, isMobile }) => {
     await mockSearch(page)
-    await open(page)
+    if (isMobile) await mockSlopedDem(page)
+    await open(page, isMobile ? '/' : undefined)
     await pickView(page, 'Slope')
-    const button = slope(page).getByRole('button', { name: 'Slope details' })
+    const button = await anInfo(page, isMobile)
     // By keyboard: a mouse that leaves it closes it.
     await button.press('Enter')
     const search = page.locator('.search__open')
@@ -605,15 +625,21 @@ test.describe('pressed controls', () => {
     ['no-preference', '0.97'],
     ['reduce', 'none'],
   ] as const) {
-    test(`a button shrinks while pressed, with motion ${reducedMotion}`, async ({ page }) => {
+    test(`a button shrinks while pressed, with motion ${reducedMotion}`, async ({
+      page,
+      isMobile,
+    }) => {
       await page.emulateMedia({ reducedMotion })
       await open(page)
       await pickView(page, 'Slope')
       for (const control of [
         viewPicker(page),
-        slope(page).getByRole('button', { name: 'Slope details' }),
         page.locator('.compass'),
         page.locator('.maplibregl-ctrl-attrib-button'),
+        // Last: pressed, the handle of a phone's sheet raises it over the others.
+        isMobile
+          ? slope(page).getByRole('button', { name: 'Change the height of the panel' })
+          : slope(page).getByRole('button', { name: 'Slope details' }),
       ]) {
         await press(page, control)
         await expect.poll(() => scale(control), await nameOf(control)).toBe(expected)
@@ -660,6 +686,8 @@ test.describe('no button changes place when clicked', () => {
       // Gone with what an earlier click closed, or made anew, as the credit is with its sources.
       if (!before || !(await control.isEnabled())) continue
       const name = await nameOf(control)
+      // The handle of a sheet moves with it: that is what it is pressed for (spec 022).
+      if (name === 'Change the height of the panel') continue
       // These open or close their own panel. The charts also scroll it, to come into view, and so
       // does the steepest place, which is shown on them.
       if (/Remove line|^Done$|^Clear$|Close search|^Charts|^Steepest/.test(name)) continue
@@ -805,11 +833,9 @@ test.describe('no scrollbar on a rounded corner', () => {
       await mockBulletin(page, { now: '2026-12-22T18:30:00+01:00' })
       await open(page, '/#8/42.65/0.8')
       await pickView(page, 'Avalanche')
+      // The sheet of an upright phone scrolls with no bar at all (spec 022).
       if (size.width < 720 && size.height > 500) {
-        await page.locator('input[type=file]').setInputFiles(gpx())
-        await expectClearCorners(page, 'legend__scroll')
-        await page.getByRole('button', { name: 'Remove line' }).click()
-        await page.evaluate(() => window.__ubacMap?.jumpTo({ center: [0.8, 42.65], zoom: 8 }))
+        await expect(page.locator('.view-sheet__body')).toHaveCSS('scrollbar-width', 'none')
       }
       if (size.height <= 500) await expectClearCorners(page, 'legend__scroll')
       await tapRegion(page, 'ES-CT-RF')

@@ -15,7 +15,17 @@ import {
 } from './bulletin-mock'
 import { FORBIDDEN } from './forbidden'
 import { pickView, stretchRevealLimit, viewList, viewPicker } from './map-views'
-import { expect, frameDrawn, type Page, sizeTag, test } from './test'
+import {
+  expect,
+  frameDrawn,
+  LEGEND,
+  type Page,
+  raise,
+  settled,
+  sizeTag,
+  switcher,
+  test,
+} from './test'
 import { withoutIce } from './without-ice'
 
 test.use({ map: 'real' })
@@ -32,6 +42,12 @@ async function open(page: Page, hash = HASH) {
 }
 
 /** Opens the view and waits until the map has drawn its regions. */
+/** A phone has the days higher up than its low height. */
+async function pickDay(page: Page, name: 'Today' | 'Tomorrow') {
+  await raise(page)
+  await page.getByRole('radio', { name }).check()
+}
+
 async function openAvalanche(page: Page) {
   await open(page)
   await pickView(page, 'Avalanche')
@@ -285,8 +301,9 @@ test.describe('avalanche view', () => {
       files: { '2026-12-23.ratings.json': { maxDangerRatings: { 'ES-CT-RF': 4 } } },
     })
     await openAvalanche(page)
+    await raise(page)
     await expect(legend(page).getByRole('radio', { name: 'Today' })).toBeChecked()
-    await legend(page).getByRole('radio', { name: 'Tomorrow' }).check()
+    await pickDay(page, 'Tomorrow')
     await expect(legend(page)).toContainText('23 Dec')
     await expect.poll(async () => (await drawnAt(page, 'ES-CT-RF')).colour).toBe(SCALE[4])
     await expect.poll(async () => (await drawnAt(page, 'AD-01')).colour).toBeNull()
@@ -306,7 +323,7 @@ test.describe('avalanche view', () => {
         seen.push(window.__ubacMap?.getPaintProperty('ubac-bulletin-fill', 'fill-opacity'))
       })
     })
-    await legend(page).getByRole('radio', { name: 'Tomorrow' }).check()
+    await pickDay(page, 'Tomorrow')
     await expect.poll(async () => (await drawnAt(page, 'ES-CT-RF')).colour).toBe(SCALE[4])
     const seen = () => page.evaluate(() => (window as unknown as { seen: unknown[] }).seen)
     expect(await seen()).toContain(0)
@@ -334,7 +351,7 @@ test.describe('avalanche view', () => {
       map.on('render', () => {
         if (map.getPaintProperty('ubac-bulletin-fill', 'fill-opacity') === 0) return
         frames++
-        const shown = document.querySelector('.legend__day')?.textContent ?? ''
+        const shown = document.querySelector('.legend__day, .view-sheet__aside')?.textContent ?? ''
         const day = shown.includes('23 Dec') ? '2026-12-23' : '2026-12-22'
         const filter = JSON.stringify(map.getFilter('ubac-bulletin-fill'))
         if (!filter.includes(day)) wrong.push(`${shown}: ${filter.slice(0, 120)}`)
@@ -431,9 +448,9 @@ test.describe('avalanche view', () => {
     await expect(loading).toHaveText('', { timeout: 60_000 })
     const today = (await drawnAt(page, 'ES-CT-RF')).colour as string
     await holdRegionReads(page)
-    await legend(page).getByRole('radio', { name: 'Tomorrow' }).check()
+    await pickDay(page, 'Tomorrow')
     const first = await heldReads(page)
-    await legend(page).getByRole('radio', { name: 'Today' }).check()
+    await pickDay(page, 'Today')
     await page.waitForTimeout(500)
     await answerReads(page, first)
     await page.waitForTimeout(500)
@@ -450,7 +467,7 @@ test.describe('avalanche view', () => {
     await holdRegionReads(page)
     await pickView(page, 'Avalanche')
     const first = await heldReads(page)
-    await legend(page).getByRole('radio', { name: 'Tomorrow' }).check()
+    await pickDay(page, 'Tomorrow')
     await page.waitForTimeout(500)
     await answerReads(page, first)
     await page.waitForTimeout(500)
@@ -477,6 +494,7 @@ test.describe('avalanche view', () => {
     await pickView(page, 'Avalanche')
     const first = await heldReads(page)
     ratings()
+    await raise(page)
     await expect(legend(page).getByRole('radio', { name: 'Tomorrow' })).toBeVisible()
     await page.waitForTimeout(500)
     await answerReads(page, first)
@@ -512,7 +530,7 @@ test.describe('avalanche view', () => {
       const loading = legend(page).locator('.legend__loading')
       await expect(loading).toHaveText('', { timeout: 60_000 })
       await holdRegionReads(page)
-      await legend(page).getByRole('radio', { name: 'Tomorrow' }).check()
+      await pickDay(page, 'Tomorrow')
       await act(page)
       expect(await fillOpacity(page)).toBe(0)
       await expect(loading).toHaveText('Loading')
@@ -531,7 +549,7 @@ test.describe('avalanche view', () => {
     const loading = legend(page).locator('.legend__loading')
     await expect(loading).toHaveText('', { timeout: 60_000 })
     const today = (await drawnAt(page, 'ES-CT-RF')).colour as string
-    await legend(page).getByRole('radio', { name: 'Tomorrow' }).check()
+    await pickDay(page, 'Tomorrow')
     await expect.poll(async () => (await drawnAt(page, 'ES-CT-RF')).colour).toBe(SCALE[4])
     await expect(loading).toHaveText('', { timeout: 60_000 })
     await holdRegionReads(page)
@@ -654,7 +672,7 @@ test.describe('avalanche view', () => {
     files['2026-12-23.ratings.json'] = { maxDangerRatings: { 'ES-CT-RF': 4 } }
     await comeBack(page, '2026-12-22T19:30:00+01:00')
     await expect(status).toContainText('may have expired. Pick Tomorrow.')
-    await legend(page).getByRole('radio', { name: 'Tomorrow' }).check()
+    await pickDay(page, 'Tomorrow')
     await expect(status).toHaveText('')
   })
 
@@ -680,10 +698,11 @@ test.describe('avalanche view', () => {
     await mockBulletin(page, { files })
     await stopMinuteCheck(page)
     await openAvalanche(page)
-    await legend(page).getByRole('radio', { name: 'Tomorrow' }).check()
+    await pickDay(page, 'Tomorrow')
     await expect.poll(async () => (await drawnAt(page, 'ES-CT-RF')).colour).toBe(SCALE[4])
     files['2026-12-24.ratings.json'] = { maxDangerRatings: { 'ES-CT-RF': 1 } }
     await comeBack(page, '2026-12-23T08:00:00+01:00')
+    await raise(page)
     await expect(legend(page).getByRole('radio', { name: 'Today' })).toBeChecked()
     await expect(legend(page)).toContainText('23 Dec')
     await expect.poll(async () => (await drawnAt(page, 'ES-CT-RF')).colour).toBe(SCALE[4])
@@ -783,7 +802,7 @@ test.describe('avalanche view', () => {
           '.open-track',
           width > 720 ? '.search__field' : '.search__open',
           '.compass',
-          '.chrome--bottom .segmented',
+          ...switcher(width),
           '.maplibregl-ctrl-attrib',
           ...(line ? ['.track-panel'] : []),
         ]
@@ -807,16 +826,26 @@ test.describe('avalanche view', () => {
           }
         }
       }
-      await clear('.legend')
+      await clear(LEGEND)
       // The two sentences and the link are on screen without scrolling the legend.
       for (const note of ['Highest danger of the day', 'Danger 1 is not zero danger.']) {
         const text = legend(page).getByText(note)
         if (line && height < 700) await text.scrollIntoViewIfNeeded()
         await expect(text).toBeInViewport({ ratio: 1 })
       }
+      // A phone held upright has the link one step up.
+      await raise(page)
       // With a message to show, a very low legend scrolls to its link.
       if (late) await legend(page).getByRole('link').scrollIntoViewIfNeeded()
       await expect(legend(page).getByRole('link')).toBeInViewport({ ratio: 0.98 })
+      // Down again, off the region.
+      const sheet = page.locator('.view-sheet')
+      if (await sheet.count()) {
+        await page
+          .getByRole('button', { name: 'Change the height of the panel' })
+          .press('ArrowDown')
+        await settled(sheet)
+      }
       await tapRegion(page, 'ES-CT-RF')
       await expect(card(page)).toContainText('Valid until')
       await clear('.region-card')
@@ -840,11 +869,13 @@ test.describe('avalanche view', () => {
       // A loading word that goes takes its animation with it.
       Promise.allSettled(box.getAnimations({ subtree: true }).map((a) => a.finished)),
     )
+    // On the sheet of a phone the link is under the words, and goes where they end.
+    const upright = (await page.locator('.view-sheet').count()) > 0
     return Promise.all(
       [
         dayInput(page, 'Today'),
         dayInput(page, 'Tomorrow'),
-        legend(page).getByRole('link', { name: 'Official bulletins' }),
+        ...(upright ? [] : [legend(page).getByRole('link', { name: 'Official bulletins' })]),
       ].map((control) => control.boundingBox()),
     )
   }
@@ -870,11 +901,12 @@ test.describe('avalanche view', () => {
       const status = legend(page).getByRole('status')
       await expect(status).toContainText('may have expired. Pick Tomorrow.')
       await expect(legend(page).locator('.legend__loading')).toHaveText('')
+      await raise(page)
       const before = await clickable(page)
-      await dayInput(page, 'Tomorrow').check()
+      await pickDay(page, 'Tomorrow')
       await expect(status).toHaveText('')
       expect(await clickable(page)).toEqual(before)
-      await dayInput(page, 'Today').check()
+      await pickDay(page, 'Today')
       await expect(status).toContainText('may have expired')
       expect(await clickable(page)).toEqual(before)
     })
@@ -898,6 +930,7 @@ test.describe('avalanche view', () => {
       await open(page)
       await pickView(page, 'Avalanche')
       if (line) await addLine(page)
+      await raise(page)
       await expect(dayInput(page, 'Tomorrow')).toBeVisible()
       await expect(legend(page).locator('.legend__loading')).toHaveText('Loading')
       const before = await clickable(page)
@@ -920,6 +953,7 @@ test.describe('avalanche view', () => {
     await mockBulletin(page, { files: { ...TOMORROW } })
     await stopMinuteCheck(page)
     await openAvalanche(page)
+    await raise(page)
     await expect(dayInput(page, 'Tomorrow')).toBeVisible()
     await expect(legend(page).locator('.legend__loading')).toHaveText('', { timeout: 60_000 })
     const before = await clickable(page)
@@ -934,6 +968,7 @@ test.describe('avalanche view', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await mockBulletin(page, { files: { ...TOMORROW } })
     await openAvalanche(page)
+    await raise(page)
     const group = legend(page).getByRole('group', { name: 'Day' })
     const highlight = group.locator('.segmented__highlight')
     const under = async (name: 'Today' | 'Tomorrow') => {
@@ -947,7 +982,7 @@ test.describe('avalanche view', () => {
     // No motion asked for: it is there at once.
     expect(await under('Tomorrow')).toBeLessThan(1)
     await page.emulateMedia({ reducedMotion: 'no-preference' })
-    await dayInput(page, 'Today').check()
+    await pickDay(page, 'Today')
     await expect.poll(() => under('Today')).toBeLessThan(1)
   })
 

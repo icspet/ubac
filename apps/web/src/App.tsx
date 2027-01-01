@@ -10,7 +10,7 @@ import type { Map as MapLibreMap } from 'maplibre-gl'
 import { type ComponentType, useCallback, useEffect, useRef, useState } from 'react'
 import { MapLost } from './map/MapLost'
 import { MapView } from './map/MapView'
-import { DOCKED, PHONE_LOW } from './media'
+import { DOCKED, PHONE, PHONE_LOW } from './media'
 import { isHashHeld } from './track/holdHash'
 import type { OpenedTrack, ReadFailure } from './track/trackCode'
 import { AerialView } from './ui/AerialView'
@@ -118,6 +118,8 @@ export function App() {
   // Held sideways and narrow, the drawing panel needs the room of the filter and its note: the
   // filter is put aside until the drawing ends.
   const cramped = useMedia(PHONE_LOW)
+  // On a phone the sheet of the view takes the place of the zone switcher (spec 022).
+  const phone = useMedia(PHONE)
   const putAside = drawing && cramped
   // What the map shows, which the picker, the layers, the panel and the legend all go by. With the
   // filter put aside that is Relief: a picker reading "Filter" over unmarked ground would say
@@ -271,8 +273,6 @@ export function App() {
           onFail={fail}
           filtered={filtering}
           plain={shownView === 'avalanche' || filtering}
-          view={shownView}
-          unknown={unknown}
         />
       )}
       {line?.kind === 'drawn' && (
@@ -285,13 +285,13 @@ export function App() {
           onCount={countDrawn}
           filtered={filtering}
           plain={shownView === 'avalanche' || filtering}
-          view={shownView}
-          unknown={unknown}
         />
       )}
-      <footer className="chrome chrome--bottom">
-        <ViewSwitcher value={view} onChange={pickView} />
-      </footer>
+      {!phone && (
+        <footer className="chrome chrome--bottom">
+          <ViewSwitcher value={view} onChange={pickView} />
+        </footer>
+      )}
       <MapLost map={map} cannotDraw={cannotDraw} />
     </main>
   )

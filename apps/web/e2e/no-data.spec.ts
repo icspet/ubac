@@ -241,18 +241,20 @@ test.describe('legends @light-map', () => {
     })
   }
 
-  test('a phone with a line open says what the grey is in its panel @phone-size', async ({
-    page,
-  }) => {
+  test('a phone with a line open still says what the grey is @phone-size', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 664 })
     await page.goto(drawnLink())
     await page.locator('[data-map-ready]').waitFor()
     await pickView(page, 'Slope')
     await page.evaluate((c) => window.__ubacMap?.jumpTo({ center: c, zoom: 12 }), NOWHERE)
-    const panel = page.getByRole('region', { name: 'Open track' })
-    const note = panel.getByText('Grey ground has no slope data.')
-    // Without scrolling to it.
-    await expect(note).toBeInViewport({ ratio: 1 })
+    await expect(page.getByRole('region', { name: 'Open track' })).toBeVisible()
+    // In the sheet of the view, under the panel of the line.
+    const legend = page.getByRole('region', { name: 'Slope legend' })
+    for (const words of ['No slope data here yet', 'No data']) {
+      const said = legend.getByText(words, { exact: true })
+      await expect(said).toBeInViewport({ ratio: 1 })
+      await said.click({ trial: true })
+    }
     await keepPicture(page, 'line-390x664')
   })
 

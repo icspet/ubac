@@ -281,6 +281,19 @@
 }
 
 /*
+ * With a sheet at the foot there is less room: where the card meets the top row it goes over it,
+ * but not over the filter and its button, the open search or the sheet at its full height.
+ */
+@media (--phone-upright) {
+  .app:has(.readout__card[data-pinned="true"]):not(
+      :has(.filter, .search[data-expanded="true"], .view-sheet[data-over])
+    )
+    .readout {
+    z-index: 4;
+  }
+}
+
+/*
  * Too low for one more row: the coordinates go beside the forecast, in two lines, with the word of
  * their button under its icon, so that the card stays about as narrow as its figures.
  */
@@ -336,7 +349,7 @@
 
   /* What the card covers is put away, so that nothing under it can be reached. */
   .app:has(.readout__card[data-pinned="true"]):not(:has(.filter--open))
-    :is(.legend, .chrome--bottom, .track-panel) {
+    :is(.legend, .view-sheet, .chrome--bottom, .track-panel) {
     visibility: hidden;
   }
 

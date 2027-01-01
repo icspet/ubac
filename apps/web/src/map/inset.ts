@@ -1,10 +1,11 @@
 import type { Inset } from '@ubac/map-engine/track'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { motionQuery, PHONE_UPRIGHT } from '../media'
+import { sheetCovers } from '../ui/publishHeight'
 
 /** Room between what is framed and the controls, for the relief and the marks on it. */
 const GAP = 32
-/** The least map beside the legend, or above it, that a line is framed in. */
+/** The least map beside the legend, or above it, or under a panel, that a line is framed in. */
 const BESIDE = 100
 
 /**
@@ -19,10 +20,14 @@ export function measureInset(panel: DOMRect | undefined, width: number, height: 
   const switcher = rect('.chrome--bottom .segmented')?.top ?? height
   if (window.matchMedia(PHONE_UPRIGHT).matches) {
     const sheet = panel && panel.bottom >= height - 1
-    const under = Math.min(legend?.top ?? switcher, switcher, sheet ? panel.top : height)
+    // The sheet at its low height, wherever it is now: the camera does not go by its height.
+    const under = Math.min(height - sheetCovers(), sheet ? panel.top : height)
+    const top = (panel && !sheet ? panel.bottom : row) + GAP
     return {
-      top: (panel && !sheet ? panel.bottom : row) + GAP,
-      bottom: height - under + GAP,
+      top,
+      // On a short phone the panel of a line and the low sheet can leave next to no map, and a line
+      // framed in that is seen from far away: it then reaches under the sheet.
+      bottom: Math.min(height - under + GAP, height - top - BESIDE),
       left: GAP,
       right: GAP,
     }
@@ -78,6 +83,27 @@ export function clearOfPanels(
 const MARK_ROOM = 24
 export const SHOW_MS = 300
 
+const footOf = (selector: string) =>
+  document.querySelector(selector)?.getBoundingClientRect().bottom ?? 0
+
+const pan = (map: MapLibreMap, by: [number, number]) =>
+  map.panBy(by, { duration: motionQuery().matches ? 0 : SHOW_MS })
+
+/**
+ * Moves the map down for a card of a point that fits neither over it nor between it and the sheet,
+ * as far as leaves the card under the top row.
+ */
+export function makeRoomOver(
+  map: MapLibreMap,
+  at: { lng: number; lat: number },
+  { above, below }: { above: number; below: number },
+) {
+  const { y } = map.project([at.lng, at.lat])
+  const floor = map.getContainer().clientHeight - sheetCovers()
+  const to = above + footOf('.chrome--top')
+  if (y < above && y + below > floor && to < floor) pan(map, [0, y - to])
+}
+
 /**
  * Moves the map just enough for a point to be seen over a card of `sheet` pixels docked at the
  * bottom: under the compass where there is room for that, and under the top row otherwise.
@@ -85,12 +111,11 @@ export const SHOW_MS = 300
 export function showOverSheet(map: MapLibreMap, at: { lng: number; lat: number }, sheet: number) {
   const { clientWidth: width, clientHeight: height } = map.getContainer()
   const bottom = height - sheet - MARK_ROOM
-  const under = (selector: string) =>
-    (document.querySelector(selector)?.getBoundingClientRect().bottom ?? 0) + MARK_ROOM
+  const under = (selector: string) => footOf(selector) + MARK_ROOM
   const top = under('.compass') <= bottom ? under('.compass') : under('.chrome--top')
   const p = map.project([at.lng, at.lat])
   const x = Math.min(Math.max(p.x, MARK_ROOM), width - MARK_ROOM)
   const y = Math.min(Math.max(p.y, top), bottom)
   if (Math.hypot(p.x - x, p.y - y) < 1) return
-  map.panBy([p.x - x, p.y - y], { duration: motionQuery().matches ? 0 : SHOW_MS })
+  pan(map, [p.x - x, p.y - y])
 }

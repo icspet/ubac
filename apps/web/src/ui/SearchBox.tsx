@@ -10,6 +10,7 @@ import {
 } from '@ubac/map-engine'
 import type { Map as MapLibreMap, Marker } from 'maplibre-gl'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { addSearchMarker, goToResult } from '../map/searchTarget'
 import { PHONE } from '../media'
 import { highlightParts } from './highlight'
@@ -187,9 +188,10 @@ export function SearchBox({ map }: Props) {
   }, [query, shown])
 
   const focusInput = useCallback(() => {
-    if (isCompact()) setExpanded(true)
-    // The field is hidden until it is expanded: focus once it shows.
-    requestAnimationFrame(() => input.current?.focus())
+    // The field shows and takes the focus at once. A frame later, the button, now hidden, could have
+    // lost the focus to nothing, which closes the field.
+    if (isCompact()) flushSync(() => setExpanded(true))
+    input.current?.focus()
   }, [])
 
   useEffect(() => {
