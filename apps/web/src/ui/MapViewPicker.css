@@ -157,19 +157,8 @@
   background: var(--ubac-grafit-700);
 }
 
-/* Forced colours take the ground away, and every view has the same kind of icon. */
 @media (forced-colors: active) {
-  .view-picker__option[aria-pressed="true"] {
-    forced-color-adjust: none;
-    background: Highlight;
-    color: HighlightText;
-  }
-
-  .view-picker__option[aria-pressed="true"]:focus-visible {
-    outline-color: CanvasText;
-  }
-
-  /* The contour switch, drawn by its grounds alone, would vanish too. */
+  /* The contour switch, drawn by its grounds alone, would vanish. */
   .view-picker__knob {
     forced-color-adjust: none;
     outline: 1px solid CanvasText;

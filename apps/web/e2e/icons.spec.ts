@@ -242,6 +242,9 @@ test('the "i" of the credit is painted in forced colours', async ({ page }) => {
     getComputedStyle(document.body).backgroundColor,
   ])
   expect(mark).not.toBe(ground)
+  // Folded, it lies on the map, which can be as dark as the mark.
+  await expect(creditButton(page)).toHaveCSS('background-color', ground as string)
+  await keepPicture(page, 'credit')
 })
 
 for (const colorScheme of ['light', 'dark'] as const) {

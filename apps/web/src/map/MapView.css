@@ -113,8 +113,14 @@
   mask: var(--icon-info) center / contain no-repeat;
 }
 
-/* Forced colours repaint a background as the box's own, which would hide the "i". */
+/* Forced colours repaint a background as the box's own, which would hide the "i". Its colour goes
+   with the page's and not with the map's, so it brings the page's ground. */
 @media (forced-colors: active) {
+  .maplibregl-ctrl-attrib.maplibregl-compact .maplibregl-ctrl-attrib-button {
+    border-radius: var(--ubac-radius-full);
+    background: Canvas;
+  }
+
   .maplibregl-ctrl-attrib-button::before {
     background: CanvasText;
   }

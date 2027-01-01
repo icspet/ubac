@@ -1,0 +1,54 @@
+/* High contrast: the system repaints every ground as the page's own. What Ubac says with a ground
+   alone is said again here, for every component at once. */
+@media (forced-colors: active) {
+  /* What is on or picked. The id outweighs the components' own rules for the same states. */
+  #root :is(button[aria-pressed="true"], [role="option"][aria-selected="true"]),
+  #root .segmented__item input:checked + span {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  #root :is(button[aria-pressed="true"], [role="option"][aria-selected="true"]) *,
+  #root .segmented__item input:checked + span * {
+    color: inherit;
+  }
+
+  #root button[aria-pressed="true"]:focus-visible,
+  #root .segmented__item input:focus-visible:checked + span {
+    outline-color: CanvasText;
+  }
+
+  .day-picker__day[aria-current="date"] {
+    text-decoration: underline;
+  }
+
+  /* The names that only hold the width: the system puts a ground behind each, hidden or not, and it
+     covered the name of the view. */
+  .view-picker__names > [data-other] {
+    forced-color-adjust: none;
+  }
+
+  /* The letters of the rose turn with their sectors, which keep their colours. */
+  .filter-rose text {
+    forced-color-adjust: none;
+  }
+
+  /* The keys to the map, which keeps its colours. The edge is for a colour close to the page's. */
+  .legend__swatch,
+  .danger__swatch,
+  .glacier-note__swatch,
+  .stations-key__dot,
+  .steep-key li::before {
+    forced-color-adjust: none;
+    outline: 1px solid CanvasText;
+  }
+
+  /* The marks over the map, with the dark edge that parts them from snow. */
+  .draw-point::after,
+  .readout__mark,
+  .search-marker,
+  .track-mark {
+    forced-color-adjust: none;
+  }
+}
