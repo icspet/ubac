@@ -7,7 +7,7 @@ import { gzipSync } from 'node:zlib'
 
 // The JS is in two since 2026-12-31, with Alex's leave: what everyone waits for when the map opens,
 // kept tight, and what is loaded only when a view, a line or a video asks for it.
-const BUDGET_KB = { 'js on opening': 570, 'js later': 100, css: 30 }
+const BUDGET_KB = { 'js on opening': 580, 'js later': 100, css: 30 }
 
 const dist = process.argv[2] ?? 'apps/web/dist'
 const assets = join(dist, 'assets')

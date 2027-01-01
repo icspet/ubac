@@ -94,7 +94,7 @@ La referència és Flighty: un sol panell a baix, amb tres alçades, que es mou 
 - **FR-004**: Cada zona tàctil MUST fer almenys 48 px.
 - **FR-005**: Arrossegar MUST NOT fer cap lectura de dades ni tornar a dibuixar el mapa (constitució V).
 - **FR-006**: Els llocs desats MUST quedar només al dispositiu, sense cap petició de xarxa (constitució VI).
-- **FR-007**: El JS MUST quedar dins dels límits actuals: 570 KB en obrir i 100 KB després.
+- **FR-007**: El JS MUST quedar dins dels límits: 580 KB en obrir (eren 570 fins al 2027-01-01, quan l'Alex va acceptar apujar-los per acabar el panell) i 100 KB després.
 - **FR-008**: Cap funció que hi ha avui MUST NOT perdre's.
 - **FR-009**: Cap text MUST NOT dir ni suggerir que un lloc és segur (constitució I).
 
