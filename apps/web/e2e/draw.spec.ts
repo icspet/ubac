@@ -5,7 +5,16 @@ import { card, HASH, legend, mockBulletin, tapRegion } from './bulletin-mock'
 import { pickView } from './map-views'
 import { mockDem, mockMapterhorn } from './mapterhorn-mock'
 import { at, mockSlopedDem, VALLEY } from './sloped-dem'
-import { expect, type Locator, type Page, sizeTag, test } from './test'
+import {
+  closeCredit,
+  expect,
+  LEGEND,
+  type Locator,
+  type Page,
+  sizeTag,
+  switcher,
+  test,
+} from './test'
 
 test.use({ map: 'light' })
 
@@ -199,6 +208,8 @@ test.describe('draw a line', () => {
     isMobile,
   }) => {
     await start(page)
+    // The credit, open, stands on the sheet of a phone, where the points go.
+    await closeCredit(page)
     // On a phone, under the panel with its charts.
     await addPoints(page, isMobile, 3, isMobile ? 140 : 0)
     await showCharts(page)
@@ -942,9 +953,9 @@ test.describe('draw a line', () => {
         width > 720 ? '.search__field' : '.search__open',
         ...(phone ? [] : ['.compass']),
         // Held sideways it leaves its room to the line's panel.
-        ...(height > 500 ? ['.segmented'] : []),
+        ...(height > 500 ? switcher(width) : []),
         '.maplibregl-ctrl-attrib',
-        '.legend',
+        LEGEND,
         '.track-panel',
       ]
       const clear = async (shown: string[]) => {
@@ -972,7 +983,7 @@ test.describe('draw a line', () => {
         await pickView(page, view)
         await expect(page.locator('.maplibregl-ctrl-attrib-inner')).toBeHidden()
         // The elevation legend says nothing about safety: it waits on a phone held upright.
-        const shown = controls.filter((c) => c !== '.legend' || !(phone && view === 'Elevation'))
+        const shown = controls
         await expect(() => clear(shown)).toPass({ timeout: 15_000 })
         await expect(panel(page).getByText(AVALANCHE)).toBeInViewport({ ratio: 1 })
         await expect(panel(page).getByText(SKETCH)).toBeInViewport({ ratio: 1 })
@@ -981,9 +992,7 @@ test.describe('draw a line', () => {
         // Map left to draw on, under the panel and over the legend.
         if (phone) {
           const above = await middle(page.locator('.track-panel'))
-          const below = await middle(
-            page.locator(view === 'Elevation' ? '.chrome--bottom .segmented' : '.legend'),
-          )
+          const below = await middle(page.locator('.view-sheet__head'))
           // The key of the line's colours takes some of it on a short phone.
           expect(below.y - below.height / 2 - (above.y + above.height / 2), view).toBeGreaterThan(
             height > 700 ? 96 : 72,

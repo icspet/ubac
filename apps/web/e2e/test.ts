@@ -40,10 +40,46 @@ export const test = base.extend<{ map: MapKind }>({
 })
 
 /**
+ * The legend of the view on, or what its sheet shows at the low height on a phone held upright
+ * (spec 022): what nothing may cover.
+ */
+export const LEGEND = ':is(.legend, .view-sheet__head)'
+
+/** The zone switcher, which a phone does not draw (spec 022). */
+export const switcher = (width: number) => (width > 720 ? ['.chrome--bottom .segmented'] : [])
+
+/**
  * The tag of a test that sets its own screen size: only the project of that size runs it
  * (`playwright.config.ts`). `test.skip` in its body would open the page first.
  */
 export const sizeTag = (phone: boolean) => (phone ? '@phone-size' : '@computer-size')
+
+/** The credit opens by itself with a new source, over what is under it. Closed from the page, with
+    nothing to wait for: it closes by itself too. */
+export const closeCredit = (page: Page) =>
+  page.evaluate(() =>
+    document
+      .querySelector<HTMLElement>('.maplibregl-compact-show .maplibregl-ctrl-attrib-button')
+      ?.click(),
+  )
+
+/** The sheet of a phone from its low height to the middle one, where all of it is used. */
+export async function raise(page: Page) {
+  if (!(await page.locator('.view-sheet[data-at="low"]').isVisible())) return
+  await page.getByRole('button', { name: 'Change the height of the panel' }).press('ArrowUp')
+  await settled(page.locator('.view-sheet'))
+}
+
+/** Once the spring of the sheet has come to rest: still for some frames, however slow they are. */
+export const settled = (sheet: Locator) =>
+  sheet.evaluate(async (element) => {
+    for (let last = Number.NaN, still = 0; still < 10; ) {
+      await new Promise(requestAnimationFrame)
+      const { y } = element.getBoundingClientRect()
+      still = y === last ? still + 1 : 0
+      last = y
+    }
+  })
 
 /** Once what opens has finished growing in: until then it measures less than it is. */
 export const grown = (locator: Locator) =>

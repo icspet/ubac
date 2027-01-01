@@ -8,7 +8,7 @@ import {
 } from '../../../packages/map-engine/src/layers/elevation-layer'
 import { pickView, viewList, viewPicker } from './map-views'
 import { mockDem, mockMapterhorn } from './mapterhorn-mock'
-import { expect, grown, type Page, test } from './test'
+import { expect, grown, LEGEND, type Page, switcher, test } from './test'
 
 test.use({ map: 'real' })
 
@@ -206,11 +206,16 @@ test.describe('elevation view', () => {
   // The high bands are close to white, so the sentence of the relief legend is one tap away.
   test('says the shading is relief behind its "i", in the words of the relief legend', async ({
     page,
+    isMobile,
   }) => {
     await open(page)
-    const note = await legend(page, 'Relief').innerText()
+    const relief = legend(page, 'Relief')
+    const note = await (isMobile ? relief.locator('.legend__note') : relief).first().innerText()
     await pickView(page, 'Elevation')
-    await legend(page, 'Elevation').getByRole('button', { name: 'Elevation details' }).click()
+    // A phone has no "i": the sheet says it at its low height.
+    if (!isMobile) {
+      await legend(page, 'Elevation').getByRole('button', { name: 'Elevation details' }).click()
+    }
     await expect(legend(page, 'Elevation').getByText(note, { exact: true })).toBeVisible()
   })
 
@@ -243,16 +248,17 @@ test.describe('elevation view', () => {
       }
       for (const view of views) {
         await pickView(page, view)
-        const box = legend(page, view)
+        // Of the sheet of a phone, what is on screen at its low height.
+        const box = page.locator(':is(.legend, .view-sheet__peek)')
         await expect(box).toBeInViewport({ ratio: 1 })
         const controls = [
           '.view-picker__button',
           '.open-track',
           width > 720 ? '.search__field' : '.search__open',
           '.compass',
-          '.segmented',
+          ...switcher(width),
           '.maplibregl-ctrl-attrib',
-          '.legend',
+          LEGEND,
           ...(line ? ['.track-panel'] : []),
         ]
         const boxes = await Promise.all(
@@ -275,11 +281,13 @@ test.describe('elevation view', () => {
         if (view !== 'Elevation') continue
         // Every label on one line.
         for (const row of await box.getByRole('listitem').all()) {
-          expect((await row.boundingBox())?.height).toBeLessThan(26)
+          // A row of the strip of a sheet has its swatch over its label.
+          const sheet = width <= 720 && height > 500
+          expect((await row.boundingBox())?.height).toBeLessThan(sheet ? 36 : 26)
         }
         // Short of room under the compass: keep a few pixels, as fonts measure apart by machine.
         if (height < 500) {
-          const mine = boxes.find((b) => b.selector === '.legend')
+          const mine = boxes.find((b) => b.selector === LEGEND)
           const compass = boxes.find((b) => b.selector === '.compass')
           expect((mine?.y ?? 0) - ((compass?.y ?? 0) + (compass?.height ?? 0))).toBeGreaterThan(4)
         }

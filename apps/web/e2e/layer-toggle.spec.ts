@@ -100,7 +100,8 @@ test.describe('slope view and legend', () => {
     await page.goto('/')
     await page.locator('[data-map-ready]').waitFor()
     const note = page.getByRole('region', { name: 'Relief legend' })
-    await expect(note).toHaveText('Shading shows relief, not snow or aspect.')
+    // The sheet of a phone has the name of the view with it.
+    await expect(note).toContainText('Shading shows relief, not snow or aspect.')
     await pickView(page, 'Slope')
     await expect(page.getByRole('region', { name: 'Slope legend' })).toBeVisible()
     await expect(note).toHaveCount(0)

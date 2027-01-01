@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url'
 import { isMissingArchive, realErrors } from './known-errors'
 import { pickView } from './map-views'
 import { ANETO_COARSE, ANETO_COVERAGE, ANETO_VIEW, mockMapterhorn } from './mapterhorn-mock'
-import { expect, type Page, test } from './test'
+import { expect, type Page, raise, test } from './test'
 
 test.use({ map: 'real' })
 
@@ -13,8 +13,11 @@ test.use({ map: 'real' })
 const legend = (page: Page) => page.getByRole('region', { name: 'Slope legend' })
 const attribution = (page: Page) => page.locator('.maplibregl-ctrl-attrib')
 
-/** Opens the details behind the "i". */
-const expand = (page: Page) => legend(page).getByRole('button', { name: 'Slope details' }).click()
+/** Opens the details behind the "i". The sheet of a phone has them further down instead. */
+async function expand(page: Page) {
+  if (await page.locator('.view-sheet').count()) return raise(page)
+  await legend(page).getByRole('button', { name: 'Slope details' }).click()
+}
 
 function watch(page: Page) {
   const problems: string[] = []
@@ -113,8 +116,13 @@ test.describe('legend source and notes', () => {
       await expect(legend(page).getByText(label, { exact: true })).toBeVisible()
     }
     await expect(legend(page).getByText('Slope is not avalanche danger.')).toBeVisible()
-    await expect(legend(page).getByText(SHORT_FACES)).toBeHidden()
-    await expect(legend(page).getByText('Elevation data: Mapterhorn.')).toBeHidden()
+    // The sheet of a phone has them under its low height, where nothing is drawn.
+    const body = page.locator('.view-sheet__body')
+    if (await body.count()) await expect(body).toHaveCSS('opacity', '0')
+    else {
+      await expect(legend(page).getByText(SHORT_FACES)).toBeHidden()
+      await expect(legend(page).getByText('Elevation data: Mapterhorn.')).toBeHidden()
+    }
     await expand(page)
     await expect(legend(page).getByText(SHORT_FACES)).toBeVisible()
     await expect(legend(page).getByText('Elevation data: Mapterhorn.')).toBeVisible()

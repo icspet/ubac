@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { isMissingArchive, realErrors } from './known-errors'
 import { pickView, viewPicker } from './map-views'
-import { expect, type Locator, type Page, test } from './test'
+import { expect, LEGEND, type Locator, type Page, test } from './test'
 
 test.use({ map: 'light' })
 
@@ -127,7 +127,9 @@ async function expectWhole(page: Page) {
   if (!size) throw new Error('no viewport')
   await expect(async () => {
     expect(await page.evaluate(() => window.__ubacMap?.isMoving())).toBe(false)
-    const covering = [await box(panel(page)), await box(page.locator('.chrome--bottom .segmented'))]
+    // The zone switcher, or the low sheet that a phone has at its foot instead.
+    const foot = page.locator(':is(.chrome--bottom .segmented, .view-sheet__head)')
+    const covering = [await box(panel(page)), await box(foot)]
     for (const [x, y] of await onScreen(page, LINE)) {
       expect(x).toBeGreaterThan(0)
       expect(x).toBeLessThan(size.width)
@@ -187,7 +189,7 @@ test.describe('open a GPX', () => {
     tag: '@real-map',
   }, async ({ page }) => {
     await ready(page)
-    for (const target of ['.map', '.view-picker', '.chrome--bottom']) {
+    for (const target of ['.map', '.view-picker', ':is(.chrome--bottom, .view-sheet)']) {
       const prevented = await page.evaluate(
         ([selector, text]) => {
           const data = new DataTransfer()
@@ -223,7 +225,8 @@ test.describe('open a GPX', () => {
     await choose(page, file(gpx()))
     await drawn(page)
     expect(await page.evaluate(() => window.__ubacMap?.getPitch())).toBeCloseTo(55, 5)
-    await expect.poll(() => page.evaluate(() => window.__ubacMap?.getZoom())).toBeGreaterThan(12)
+    // A phone frames it in the room over the low sheet, from a little farther.
+    await expect.poll(() => page.evaluate(() => window.__ubacMap?.getZoom())).toBeGreaterThan(11.5)
     await expectWhole(page)
   })
 
@@ -469,9 +472,10 @@ test.describe('open a GPX', () => {
       await choose(page, file(gpx({ name: 'A very long name of a day out '.repeat(8) })))
       await drawn(page)
       const others = {
-        legend: page.getByRole('region', { name: 'Slope legend' }),
+        legend: page.locator(LEGEND),
         // Held sideways it leaves its room to the line's panel.
-        ...(size.height > 500 && { switcher: page.locator('.chrome--bottom .segmented') }),
+        ...(size.height > 500 &&
+          size.width > 720 && { switcher: page.locator('.chrome--bottom .segmented') }),
         picker: viewPicker(page),
         open: openButton(page),
         search:

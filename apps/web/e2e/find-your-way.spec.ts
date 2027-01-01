@@ -2,7 +2,7 @@ import { mockBulletin } from './bulletin-mock'
 import { isMissingArchive, realErrors } from './known-errors'
 import { pickView } from './map-views'
 import { ANETO_VIEW, mockDem, mockMapterhorn } from './mapterhorn-mock'
-import { expect, type Locator, type Page, sizeTag, test } from './test'
+import { expect, LEGEND, type Locator, type Page, sizeTag, switcher, test } from './test'
 
 test.use({ map: 'light' })
 
@@ -92,7 +92,7 @@ test.beforeEach(async ({ page }) => {
 test.describe('reopening', () => {
   const HASH = `#12/${ANETO_VIEW[1].toFixed(4)}/${ANETO_VIEW[0].toFixed(4)}/-20/40`
 
-  test('opens the bare address where the map was left', async ({ page }) => {
+  test('opens the bare address where the map was left', async ({ page, isMobile }) => {
     await open(page, `/${HASH}`)
     await page.evaluate(() => window.__ubacMap?.jumpTo({ center: [1.5, 42.6], zoom: 11.5 }))
     await expect
@@ -108,8 +108,8 @@ test.describe('reopening', () => {
     expect(view.pitch).toBeCloseTo(40, 1)
     // So that a link copied now says what is on screen.
     expect(new URL(page.url()).hash).toBe('#11.5/42.6/1.5/-20/40')
-    // Somewhere else than the named views.
-    await expect(page.getByRole('radio', { name: 'Europe' })).not.toBeChecked()
+    // Somewhere else than the named views. A phone has no zone switcher to say it.
+    if (!isMobile) await expect(page.getByRole('radio', { name: 'Europe' })).not.toBeChecked()
   })
 
   test('lets a link win over what is saved', async ({ page }) => {
@@ -134,7 +134,7 @@ test.describe('reopening', () => {
       },
     ],
   ] as const) {
-    test(`opens Europe with ${name}`, async ({ page }) => {
+    test(`opens Europe with ${name}`, async ({ page, isMobile }) => {
       const errors: string[] = []
       page.on('pageerror', (error) => errors.push(error.message))
       page.on('console', (message) => {
@@ -145,7 +145,7 @@ test.describe('reopening', () => {
       const view = await camera(page)
       expect(view.zoom).toBeCloseTo(5.2, 2)
       expect(view.lat).toBeCloseTo(46.2, 2)
-      await expect(page.getByRole('radio', { name: 'Europe' })).toBeChecked()
+      if (!isMobile) await expect(page.getByRole('radio', { name: 'Europe' })).toBeChecked()
       expect(realErrors(errors)).toEqual([])
     })
   }
@@ -378,7 +378,7 @@ test.describe('where I am', () => {
     const low = { latitude: 42.6351, longitude: 0.657, accuracy: 25 }
     await allow(page, low)
     await open(page, '/?view=slope')
-    await expect(page.locator('.legend')).toBeVisible()
+    await expect(page.locator(LEGEND)).toBeVisible()
     await locate(page).click()
     await dotInView(page, low)
   })
@@ -537,8 +537,8 @@ for (const size of SIZES) {
       size.width > 720 ? '.search__field' : '.search__open',
       '.compass',
       '.maplibregl-ctrl-attrib-button',
-      '.legend',
-      '.chrome--bottom .segmented',
+      LEGEND,
+      ...switcher(size.width),
       '.filter',
       '.track-panel',
     ]
@@ -565,7 +565,7 @@ for (const size of SIZES) {
     const views = size.height <= 500 ? (['Slope', 'Avalanche'] as const) : (['Slope'] as const)
     for (const view of views) {
       await pickView(page, view)
-      await expect(page.locator('.legend')).toBeVisible()
+      await expect(page.locator(LEGEND)).toBeVisible()
       await clear(page, chrome)
     }
 
@@ -588,7 +588,11 @@ for (const size of SIZES) {
       ),
     })
     await expect(page.getByRole('region', { name: 'Open track' })).toBeVisible()
-    await clear(page, chrome)
+    // On a short upright phone the panel of a line takes that row, over the sheet (spec 022).
+    if (size.width <= 720 && size.height > 500 && size.height <= 640) {
+      await expect(tilt(page)).toBeHidden()
+      await expect(locate(page)).toBeHidden()
+    } else await clear(page, chrome)
   })
 
   test(`its message covers no button at ${size.width}x${size.height}`, {

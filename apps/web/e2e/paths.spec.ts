@@ -303,8 +303,9 @@ test.describe('follow paths', () => {
     const from = lngLatOf(longest[0] as [number, number])
     const to = lngLatOf(longest.at(-1) as [number, number])
     const middle = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2] as LngLat
-    // Low enough that both ends are clear of the panel.
-    await start(page, `/#${ZOOM}/${(middle[1] + 0.004).toFixed(5)}/${middle[0].toFixed(5)}`)
+    // Low enough that both ends are clear of the panel, and on a phone over its sheet and credit.
+    const up = isMobile ? 0.002 : 0.004
+    await start(page, `/#${ZOOM}/${(middle[1] + up).toFixed(5)}/${middle[0].toFixed(5)}`)
     await follow(page).click()
     await tap(page, isMobile, from)
     await tap(page, isMobile, to)

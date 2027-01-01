@@ -1,0 +1,363 @@
+/** The sheet at the foot of a phone, with the legend and the texts of every view (spec 022). */
+
+import { pickView, VIEWS, viewList, viewPicker } from './map-views'
+import { ON_ICE } from './mapterhorn-mock'
+import { expect, frameDrawn, type Page, settled, test } from './test'
+
+test.use({ map: 'light' })
+
+/** The filter has a panel of its own until it moves into the sheet. */
+const SHEET_VIEWS = VIEWS.filter((view) => view !== 'Filter')
+const PHONES = [
+  { width: 320, height: 568 },
+  { width: 360, height: 640 },
+  { width: 390, height: 844 },
+]
+const ON_ICE_VIEW = `/#12/${ON_ICE[1]}/${ON_ICE[0]}/0/0`
+
+const sheet = (page: Page) => page.locator('.view-sheet')
+const handle = (page: Page) =>
+  sheet(page).getByRole('button', { name: 'Change the height of the panel' })
+
+async function open(page: Page, size = { width: 390, height: 844 }, path = '/') {
+  await page.setViewportSize(size)
+  await page.goto(path)
+  await page.locator('[data-map-ready]').waitFor()
+  await expect(sheet(page)).toBeVisible()
+}
+
+/** How much of the screen is under the top of the sheet, once it has stopped. */
+const covered = (page: Page) =>
+  sheet(page).evaluate(async (element) => {
+    let last = Number.NaN
+    let top = element.getBoundingClientRect().top
+    for (let still = 0; still < 3; ) {
+      await new Promise(requestAnimationFrame)
+      last = top
+      top = element.getBoundingClientRect().top
+      still = Math.abs(top - last) < 0.1 ? still + 1 : 0
+    }
+    return window.innerHeight - top
+  })
+
+async function drag(page: Page, by: number, steps: number) {
+  const box = await handle(page).boundingBox()
+  if (!box) throw new Error('no handle')
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  for (let i = 1; i <= steps; i++) {
+    await page.mouse.move(x, y + (by * i) / steps)
+    await frameDrawn(page)
+  }
+}
+
+/** A finger down the middle of the screen, as the browser gets it: it can take it for a scroll. */
+async function finger(page: Page, from: number, to: number) {
+  const session = await page.context().newCDPSession(page)
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', y?: number) =>
+    session.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: y === undefined ? [] : [{ x: 160, y }],
+    })
+  await touch('touchStart', from)
+  const steps = 30
+  for (let i = 1; i <= steps; i++) await touch('touchMove', from + ((to - from) * i) / steps)
+  await touch('touchEnd')
+  await session.detach()
+}
+
+/**
+ * Those of the elements that cannot be read where they are: not there, out of the window, or with
+ * something else over their middle. A box with no height, an empty list, has nothing to read.
+ */
+const hidden = (page: Page, selector: string) =>
+  page.evaluate((query) => {
+    const elements = [...document.querySelectorAll(query)].filter((e) => e.clientHeight > 0)
+    if (elements.length === 0) return [`no ${query}`]
+    return elements.flatMap((element) => {
+      const { left, right, top, bottom } = element.getBoundingClientRect()
+      const hit = document.elementFromPoint((left + right) / 2, (top + bottom) / 2)
+      // What the handle takes a press for reaches over the words under it, and hides nothing.
+      const clear = element.contains(hit) || hit?.classList.contains('view-sheet__grab')
+      const read = bottom <= window.innerHeight && top >= 0 && clear
+      return read ? [] : [`${element.textContent} under ${hit?.className} at ${top}-${bottom}`]
+    })
+  }, selector)
+
+test.describe('the phone sheet', { tag: '@phone-size' }, () => {
+  test('has every view at a low height that leaves the map', async ({ page }) => {
+    await open(page)
+    for (const view of SHEET_VIEWS) {
+      await pickView(page, view)
+      await expect(sheet(page)).toHaveAttribute('data-at', 'low')
+      await expect(handle(page)).toHaveAttribute('aria-expanded', 'false')
+      // SC-001.
+      expect(await covered(page), view).toBeLessThanOrEqual(844 * 0.3)
+    }
+    await expect(page.getByRole('radio', { name: 'Europe' })).toHaveCount(0)
+  })
+
+  test('goes through three heights with its button and the arrow keys', async ({ page }) => {
+    await open(page)
+    const low = await covered(page)
+    await handle(page).click()
+    await expect(sheet(page)).toHaveAttribute('data-at', 'middle')
+    await expect(handle(page)).toHaveAttribute('aria-expanded', 'true')
+    const middle = await covered(page)
+    expect(middle).toBeGreaterThan(low + 100)
+    await handle(page).press('ArrowUp')
+    await expect(sheet(page)).toHaveAttribute('data-at', 'full')
+    expect(await covered(page)).toBeGreaterThan(middle + 100)
+    await handle(page).press('ArrowUp')
+    await expect(sheet(page)).toHaveAttribute('data-at', 'full')
+    await handle(page).press('ArrowDown')
+    await handle(page).press('ArrowDown')
+    await expect(sheet(page)).toHaveAttribute('data-at', 'low')
+    expect(await covered(page)).toBeCloseTo(low, 0)
+  })
+
+  test('follows the finger, stops at the nearest height and never leaves', async ({ page }) => {
+    await open(page)
+    const low = await covered(page)
+    await drag(page, -200, 8)
+    // It moves with the finger before it is let go.
+    expect((await covered(page)) - low).toBeGreaterThan(150)
+    await page.waitForTimeout(150)
+    await page.mouse.up()
+    await expect(sheet(page)).toHaveAttribute('data-at', 'middle')
+
+    await handle(page).press('ArrowDown')
+    await covered(page)
+    await drag(page, 120, 6)
+    const pulled = await covered(page)
+    // It gives way a little.
+    expect(low - pulled).toBeGreaterThan(5)
+    expect(low - pulled).toBeLessThan(60)
+    await page.mouse.up()
+    await expect(sheet(page)).toHaveAttribute('data-at', 'low')
+    expect(await covered(page)).toBeCloseTo(low, 0)
+  })
+
+  test('takes a flick further than the finger went', async ({ page }) => {
+    await open(page)
+    await covered(page)
+    const box = await handle(page).boundingBox()
+    if (!box) throw new Error('no handle')
+    // Within one task of the page, so that a slow runner cannot turn a flick into a slow drag.
+    await handle(page).evaluate((button, at) => {
+      const fire = (type: string, target: EventTarget, y: number) =>
+        target.dispatchEvent(
+          new MouseEvent(type, { bubbles: true, button: 0, clientX: at.x, clientY: y }),
+        )
+      fire('mousedown', button, at.y)
+      for (const by of [10, 40, 80]) {
+        const until = performance.now() + 8
+        while (performance.now() < until);
+        fire('mousemove', window, at.y - by)
+      }
+      fire('mouseup', window, at.y - 80)
+    }, box)
+    await expect(sheet(page)).not.toHaveAttribute('data-at', 'low')
+  })
+
+  test('goes with a finger, which scrolls the words only at the full height', async ({ page }) => {
+    await open(page, { width: 320, height: 568 })
+    await pickView(page, 'Slope')
+    await covered(page)
+    const body = sheet(page).locator('.view-sheet__body')
+    await finger(page, 500, 250)
+    await expect(sheet(page)).not.toHaveAttribute('data-at', 'low')
+    await handle(page).press('ArrowUp')
+    await handle(page).press('ArrowUp')
+    await expect(sheet(page)).toHaveAttribute('data-at', 'full')
+    await covered(page)
+    // Made longer, so that there is something to scroll whatever the view says.
+    await body.evaluate((element) => {
+      const more = document.createElement('div')
+      more.style.height = '900px'
+      element.append(more)
+    })
+    await finger(page, 500, 300)
+    await expect.poll(() => body.evaluate((element) => element.scrollTop)).toBeGreaterThan(100)
+    await expect(sheet(page)).toHaveAttribute('data-at', 'full')
+    // Once the scroll has run out: it would go on over what is set here.
+    await settled(body.locator(':scope > *').first())
+    await body.evaluate((element) => {
+      element.scrollTop = 0
+    })
+    await finger(page, 300, 540)
+    await expect(sheet(page)).not.toHaveAttribute('data-at', 'full')
+  })
+
+  test('a focus under the foot of the screen does not push the map up', async ({ page }) => {
+    await open(page)
+    await pickView(page, 'Sun')
+    await covered(page)
+    const scrolled = () =>
+      page.evaluate(() => [
+        document.querySelector('.app')?.scrollTop,
+        document.scrollingElement?.scrollTop,
+      ])
+    await sheet(page).locator('[aria-haspopup="dialog"]').click()
+    await expect(sheet(page).getByRole('dialog')).toBeInViewport({ ratio: 1 })
+    expect(await scrolled()).toEqual([0, 0])
+    await page.keyboard.press('Escape')
+    await pickView(page, 'Slope')
+    await handle(page).press('ArrowDown')
+    await handle(page).press('ArrowDown')
+    await sheet(page).getByRole('link', { name: 'Avalanche bulletins' }).focus()
+    expect(await scrolled()).toEqual([0, 0])
+  })
+
+  test('the card of a point covers neither the point nor goes under the sheet', async ({
+    page,
+  }) => {
+    await open(page)
+    await covered(page)
+    // Where it fits neither over the point nor under it.
+    await page.mouse.click(200, 320)
+    const card = page.locator('.readout__card[data-pinned="true"]')
+    await expect(card).toBeVisible()
+    await expect(async () => {
+      const [c, mark, top] = [
+        await card.boundingBox(),
+        await page.locator('.readout__mark').boundingBox(),
+        await sheet(page).evaluate((e) => e.getBoundingClientRect().top),
+      ]
+      if (!c || !mark) throw new Error('no card')
+      const y = mark.y + mark.height / 2
+      expect(y < c.y || y > c.y + c.height, JSON.stringify([c, mark])).toBe(true)
+      expect(c.y).toBeGreaterThanOrEqual(0)
+      expect(c.y + c.height).toBeLessThanOrEqual(top + 1)
+      expect(y).toBeLessThan(top)
+    }).toPass()
+    // Under the sheet at its full height, and back.
+    const ownsItsPlace = () =>
+      card.evaluate((e) => {
+        const { x, y, width, height } = e.getBoundingClientRect()
+        return e.contains(document.elementFromPoint(x + width / 2, y + height / 2))
+      })
+    await handle(page).press('ArrowUp')
+    await handle(page).press('ArrowUp')
+    await expect.poll(ownsItsPlace).toBe(false)
+    await handle(page).press('ArrowDown')
+    await handle(page).press('ArrowDown')
+    await expect.poll(ownsItsPlace).toBe(true)
+    // Clear of the top row.
+    await page.getByRole('button', { name: 'Close point readout' }).click()
+    await expect(card).toHaveCount(0)
+  })
+
+  test('moves at once with reduced motion', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await open(page)
+    const low = await covered(page)
+    await handle(page).click()
+    await frameDrawn(page)
+    const atOnce = await sheet(page).evaluate((e) => innerHeight - e.getBoundingClientRect().top)
+    expect(atOnce).toBeCloseTo(await covered(page), 0)
+    expect(atOnce).toBeGreaterThan(low + 100)
+    await handle(page).press('ArrowDown')
+    await drag(page, -100, 4)
+    expect((await covered(page)) - low).toBeGreaterThan(60)
+    await page.mouse.up()
+  })
+
+  test('keeps the scale and the "i" still, and covers them as it rises', async ({ page }) => {
+    await open(page)
+    const corner = page.locator('.maplibregl-ctrl-bottom-right')
+    const scale = corner.locator('.map-scale')
+    const info = corner.locator('.maplibregl-ctrl-attrib-button')
+    await expect(scale).toBeVisible()
+    await covered(page)
+    const before = [await scale.boundingBox(), await info.boundingBox()]
+    expect(await hidden(page, '.maplibregl-ctrl-attrib-button')).toEqual([])
+    // Just over the sheet, and the scale just left of the "i".
+    const top = await sheet(page).evaluate((e) => e.getBoundingClientRect().top)
+    expect((before[1]?.y ?? 0) + (before[1]?.height ?? 0)).toBeLessThanOrEqual(top)
+    expect(before[0]?.x ?? 0).toBeLessThan(before[1]?.x ?? 0)
+
+    await handle(page).click()
+    await covered(page)
+    expect([await scale.boundingBox(), await info.boundingBox()]).toEqual(before)
+    expect(await hidden(page, '.maplibregl-ctrl-attrib-button')).not.toEqual([])
+  })
+
+  test('goes down on a press on the map, and keeps the point readout', async ({ page }) => {
+    await open(page)
+    await handle(page).click()
+    await covered(page)
+    await page.mouse.click(120, 260)
+    await expect(sheet(page)).toHaveAttribute('data-at', 'low')
+    await expect(page.getByRole('button', { name: 'Close point readout' })).toBeVisible()
+  })
+
+  test('keeps its height in another view, but for the full one', async ({ page }) => {
+    await open(page)
+    await handle(page).click()
+    await pickView(page, 'Slope')
+    await expect(sheet(page)).toHaveAttribute('data-at', 'middle')
+    await handle(page).press('ArrowUp')
+    await expect(sheet(page)).toHaveAttribute('data-at', 'full')
+    // The sheet is over the top row, which the keyboard still reaches.
+    await viewPicker(page).press('Enter')
+    await viewList(page).getByRole('button', { name: 'Elevation', exact: true }).press('Enter')
+    await expect(sheet(page)).toHaveAttribute('data-at', 'middle')
+  })
+
+  test('scrolls only at the full height, and goes down from the top of its words', async ({
+    page,
+  }) => {
+    await open(page, { width: 320, height: 568 })
+    await pickView(page, 'Slope')
+    const body = sheet(page).locator('.view-sheet__body')
+    await expect(body).toHaveCSS('overflow-y', 'hidden')
+    await handle(page).press('ArrowUp')
+    await handle(page).press('ArrowUp')
+    await expect(sheet(page)).toHaveAttribute('data-at', 'full')
+    await expect(body).toHaveCSS('overflow-y', 'auto')
+    await expect(body).toHaveCSS('scrollbar-width', 'none')
+    await expect(sheet(page).getByRole('link', { name: 'Avalanche bulletins' })).toBeVisible()
+  })
+
+  test('shows what a computer keeps behind the "i" higher up, with no "i"', async ({ page }) => {
+    await open(page)
+    await pickView(page, 'Slope')
+    await expect(sheet(page).getByRole('button', { name: 'Slope details' })).toHaveCount(0)
+    const detail = sheet(page).getByText('Elevation data: Mapterhorn.')
+    // At the low height what is further down is not drawn.
+    await expect(page.locator('.view-sheet__body')).toHaveCSS('opacity', '0')
+    await handle(page).press('ArrowUp')
+    await covered(page)
+    await expect(detail).toBeInViewport({ ratio: 1 })
+  })
+
+  for (const size of PHONES) {
+    test(`shows the warnings at the low height at ${size.width}x${size.height}`, async ({
+      page,
+    }) => {
+      await open(page, size, ON_ICE_VIEW)
+      for (const view of SHEET_VIEWS) {
+        await pickView(page, view)
+        await expect(sheet(page).locator('.glacier-note'), view).toBeVisible()
+        await covered(page)
+        await expect
+          .poll(() => hidden(page, '.view-sheet__peek .legend__note'), { message: view })
+          .toEqual([])
+        const colours = '.view-sheet__strip > *'
+        if (await page.locator(colours).count())
+          expect(await hidden(page, colours), view).toEqual([])
+      }
+    })
+  }
+})
+
+test.describe('the legend of a computer', { tag: '@computer-size' }, () => {
+  test('has no sheet and keeps the zone switcher', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.locator('.legend')).toBeVisible()
+    await expect(sheet(page)).toHaveCount(0)
+    await expect(page.getByRole('radio', { name: 'Europe' })).toBeVisible()
+  })
+})

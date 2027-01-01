@@ -10,10 +10,10 @@ import { Info } from './Info'
 import { LegendBox } from './LegendBox'
 import { LegendTrouble } from './LegendTrouble'
 import { LoadingColours } from './LoadingColours'
-import { legendHeight } from './publishHeight'
 import { UnknownKey } from './UnknownKey'
 import { useReveal } from './useReveal'
 import type { UnknownGround } from './useUnknownGround'
+import { ViewPanel } from './ViewPanel'
 import { WinterNotes } from './WinterNotes'
 import { winterStatus } from './winterStatus'
 
@@ -56,35 +56,51 @@ export function WinterView({ map, unknown }: { map: MapLibreMap | null; unknown:
   }
 
   return (
-    <section
-      ref={legendHeight}
-      className="legend legend--winter surface"
-      aria-label="Winter legend"
-    >
-      <LegendBox>
-        {/* First in the box, which hangs from its bottom: it comes and goes without moving what is
-            under it. */}
-        <LegendTrouble said={status.said} retry={status.retry && tryAgain} />
-        <div className="legend__head">
-          <h2 className="legend__title">Winter</h2>
-          <Info label="Winter details">
-            <p className="legend__note">{STEEP_FACES_NOTE}</p>
-          </Info>
-          <LoadingColours state={status.state} loading="Drawing" incomplete="Incomplete" />
-        </div>
-        {/* First, so that a low screen shows them without scrolling. */}
-        <WinterNotes />
-        <GlacierNote map={map} view="winter" />
-        <ul className="legend__list">
-          <UnknownKey>No data</UnknownKey>
-        </ul>
-        <p className="legend__note">
-          Forest: ESA WorldCover 2021, <CcByLink />. Ground at sea level is not drawn.
-        </p>
-        <a className="legend__link" href={BULLETINS_URL} target="_blank" rel="noopener">
-          Avalanche bulletins
-        </a>
-      </LegendBox>
-    </section>
+    <ViewPanel
+      map={map}
+      view="winter"
+      label="Winter legend"
+      slots={{
+        title: 'Winter',
+        status: <LegendTrouble said={status.said} retry={status.retry && tryAgain} />,
+        loading: <LoadingColours state={status.state} loading="Drawing" incomplete="Incomplete" />,
+        details: <p className="legend__note">{STEEP_FACES_NOTE}</p>,
+        note: <WinterNotes />,
+        warning: <GlacierNote map={map} view="winter" />,
+        strip: (
+          <ul className="legend__list">
+            <UnknownKey>No data</UnknownKey>
+          </ul>
+        ),
+        source: (
+          <p className="legend__note">
+            Forest: ESA WorldCover 2021, <CcByLink />. Ground at sea level is not drawn.
+          </p>
+        ),
+        links: (
+          <a className="legend__link" href={BULLETINS_URL} target="_blank" rel="noopener">
+            Avalanche bulletins
+          </a>
+        ),
+      }}
+      wide={(s) => (
+        <LegendBox>
+          {/* First in the box, which hangs from its bottom: it comes and goes without moving what
+              is under it. */}
+          {s.status}
+          <div className="legend__head">
+            <h2 className="legend__title">{s.title}</h2>
+            <Info label="Winter details">{s.details}</Info>
+            {s.loading}
+          </div>
+          {/* First, so that a low screen shows them without scrolling. */}
+          {s.note}
+          {s.warning}
+          {s.strip}
+          {s.source}
+          {s.links}
+        </LegendBox>
+      )}
+    />
   )
 }

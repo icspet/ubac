@@ -1,5 +1,5 @@
 import { mockDem, mockMapterhorn } from './mapterhorn-mock'
-import { expect, type Page, test } from './test'
+import { expect, LEGEND, type Page, switcher, test } from './test'
 
 test.use({ map: 'real' })
 
@@ -72,8 +72,7 @@ test.describe('readable map', () => {
     await openTerrain(page, true)
     const attribution = page.locator('.maplibregl-ctrl-attrib')
     const others = [
-      page.locator('.segmented'),
-      page.locator('#slope-legend'),
+      page.locator('.view-sheet__head'),
       page.locator('.compass'),
       page.locator('.chrome--top'),
     ]
@@ -112,6 +111,8 @@ test.describe('readable map', () => {
       await page.setViewportSize({ width, height })
       await openTerrain(page, true)
       const legend = page.locator('#slope-legend')
+      // Held upright it is the sheet: its link is read one height up.
+      const upright = height > 500 && width <= 720
       // Whole, not scrolled out of the legend or the screen.
       for (const text of [
         '30–35°',
@@ -119,14 +120,14 @@ test.describe('readable map', () => {
         '40–45°',
         '45° and over',
         'Slope is not avalanche danger.',
-        'Avalanche bulletins',
+        ...(upright ? [] : ['Avalanche bulletins']),
       ]) {
         await expect(legend.getByText(text, { exact: true })).toBeInViewport({ ratio: 1 })
       }
-      const box = await legend.boundingBox()
+      const box = await page.locator(LEGEND).boundingBox()
       if (!box) throw new Error('the legend is not on screen')
       for (const selector of [
-        '.segmented',
+        ...switcher(width),
         '.maplibregl-ctrl-attrib',
         '.compass',
         '.view-picker__button',
@@ -136,6 +137,9 @@ test.describe('readable map', () => {
         if (!other) throw new Error(`${selector} is not on screen`)
         expect(overlap(box, other), `the legend covers ${selector}`).toBe(false)
       }
+      if (!upright) return
+      await page.getByRole('button', { name: 'Change the height of the panel' }).press('ArrowUp')
+      await expect(legend.getByText('Avalanche bulletins')).toBeInViewport({ ratio: 1 })
     })
   }
 

@@ -1,7 +1,7 @@
 import { mockBulletin, tapRegion } from './bulletin-mock'
 import { pickView } from './map-views'
 import { mockDem, mockMapterhorn } from './mapterhorn-mock'
-import { expect, frameDrawn, type Page, sizeTag, test } from './test'
+import { expect, frameDrawn, LEGEND, type Page, sizeTag, switcher, test } from './test'
 
 test.use({ map: 'light' })
 
@@ -110,10 +110,7 @@ for (const [width, height] of [
     const clear = async (others: string[]) => {
       const info = await box('.maplibregl-ctrl-attrib-button')
       const scale = await box('.map-scale')
-      // On most phones the "i" is in the corner of the screen, under the scale.
-      const cornered = width > 350 && width <= 720
-      if (cornered) expect(scale.y + scale.height).toBeLessThanOrEqual(info.y)
-      else expect(scale.x + scale.width).toBeLessThanOrEqual(info.x)
+      expect(scale.x + scale.width).toBeLessThanOrEqual(info.x)
       expect(width - info.x - info.width).toBeLessThan(24)
       expect(info.y).toBeGreaterThan(height / 4)
       for (const selector of others) {
@@ -128,11 +125,11 @@ for (const [width, height] of [
         }
       }
     }
-    const always = ['.compass', '.map-tools', '.chrome--bottom .segmented']
+    const always = ['.compass', '.map-tools', ...switcher(page.viewportSize()?.width ?? 0)]
     for (const view of ['Slope', 'Elevation', 'Sun', 'Avalanche'] as const) {
       await pickView(page, view)
-      await expect(page.locator('.legend')).toBeVisible()
-      await expect(async () => clear([...always, '.legend'])).toPass()
+      await expect(page.locator(LEGEND)).toBeVisible()
+      await expect(async () => clear([...always, LEGEND])).toPass()
     }
     // The card of a region is in the place of the legend.
     await page.evaluate(() => window.__ubacMap?.jumpTo({ center: [0.8, 42.65], zoom: 8 }))

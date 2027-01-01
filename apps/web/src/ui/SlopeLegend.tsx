@@ -6,12 +6,12 @@ import { GlacierNote } from './GlacierNote'
 import { Info } from './Info'
 import { LegendBox } from './LegendBox'
 import { LoadingColours } from './LoadingColours'
-import { legendHeight } from './publishHeight'
 import { SlopeSwatch } from './SlopeSwatch'
 import { UnknownKey, UnknownSwatch } from './UnknownKey'
 import { useReveal } from './useReveal'
 import type { UnknownGround } from './useUnknownGround'
 import { useViewSource } from './useViewSource'
+import { ViewPanel } from './ViewPanel'
 
 const classes = [
   { id: 30, label: '30–35°' },
@@ -43,74 +43,95 @@ export function SlopeLegend({ map, unknown }: Props) {
   // Something in view could not be read: whether all the colours are there is not known.
   const unread = unknown.failed && colours === 'shown'
   return (
-    <section
+    <ViewPanel
+      map={map}
+      view="slope"
+      label="Slope legend"
       id="slope-legend"
-      ref={legendHeight}
-      className="legend legend--slope surface"
-      aria-label="Slope legend"
       data-coverage={coverage}
       data-source={source?.status ?? 'pending'}
-    >
-      {/* First in the box, which hangs from its bottom: what is said comes and goes without moving
-          the "i" (DESIGN.md). */}
-      <LegendBox>
-        <GlacierNote map={map} view="slope" />
-      </LegendBox>
-      {/* Says the blank ground is unknown, so it is never read as under 30° (constitution I). */}
-      {/* Always mounted, so screen readers announce the text when it is set or cleared. */}
-      <p className="legend__status" role="status">
-        {(unknown.gaps === 'all' || unknown.gaps === 'part') && <UnknownSwatch />}
-        {zoomedOut
-          ? 'Zoom in to see slope'
-          : unknown.gaps === 'all'
-            ? 'No slope data here yet'
-            : unknown.gaps === 'part'
-              ? 'No slope data in places'
-              : ''}
-      </p>
-      {/* Not a detail: it says that something is not known (constitution I). */}
-      {coverage === 'covered' && source?.status === 'unknown' && (
-        <p className="legend__note">Source unknown</p>
+      slots={{
+        title: 'Slope',
+        loading: <LoadingColours state={unread ? 'incomplete' : colours} />,
+        warning: <GlacierNote map={map} view="slope" />,
+        status: (
+          <>
+            {/* Says the blank ground is unknown, so it is never read as under 30°
+                (constitution I). Always mounted, so screen readers announce it. */}
+            <p className="legend__status" role="status">
+              {(unknown.gaps === 'all' || unknown.gaps === 'part') && <UnknownSwatch />}
+              {zoomedOut
+                ? 'Zoom in to see slope'
+                : unknown.gaps === 'all'
+                  ? 'No slope data here yet'
+                  : unknown.gaps === 'part'
+                    ? 'No slope data in places'
+                    : ''}
+            </p>
+            {/* Not a detail: it says that something is not known (constitution I). */}
+            {coverage === 'covered' && source?.status === 'unknown' && (
+              <p className="legend__note">Source unknown</p>
+            )}
+          </>
+        ),
+        details: (
+          <>
+            <p className="legend__note">
+              Below <span className="legend__figure">30°</span> is not painted.
+            </p>
+            {coverage === 'covered' && source?.status === 'known' && (
+              <p className="legend__note">
+                Slope from {source.name},{' '}
+                <span className="legend__figure">{source.resolution} m</span>
+              </p>
+            )}
+            {!zoomedOut && reduced && (
+              <p className="legend__note">
+                Steepest class in each pixel when zoomed out, so steep ground can look larger.
+              </p>
+            )}
+            <p className="legend__note">Elevation data: Mapterhorn.</p>
+            {/* Also when only part of the view has data, because that part is painted (FR-012). */}
+            {coverage !== 'pending' && !zoomedOut && (
+              <p className="legend__note">{STEEP_FACES_NOTE}</p>
+            )}
+          </>
+        ),
+        strip: (
+          <ul className="legend__list">
+            {classes.map((c) => (
+              <li key={c.id} className="legend__row">
+                <SlopeSwatch cls={c.id} />
+                <span className="legend__figure">{c.label}</span>
+              </li>
+            ))}
+            <UnknownKey>No data</UnknownKey>
+          </ul>
+        ),
+        note: <p className="legend__note">{SLOPE_NOTE}</p>,
+        links: (
+          <a className="legend__link" href={BULLETINS_URL} target="_blank" rel="noopener">
+            Avalanche bulletins
+          </a>
+        ),
+      }}
+      wide={(s) => (
+        <>
+          {/* First in the box, which hangs from its bottom: what is said comes and goes without
+              moving the "i" (DESIGN.md). */}
+          <LegendBox>{s.warning}</LegendBox>
+          {s.status}
+          <div className="legend__head">
+            <h2 className="legend__title">{s.title}</h2>
+            <Info label="Slope details">{s.details}</Info>
+            {/* After the "i", so that the words never push it along. */}
+            {s.loading}
+          </div>
+          {s.strip}
+          {s.note}
+          {s.links}
+        </>
       )}
-      <div className="legend__head">
-        <h2 className="legend__title">Slope</h2>
-        <Info label="Slope details">
-          <p className="legend__note">
-            Below <span className="legend__figure">30°</span> is not painted.
-          </p>
-          {coverage === 'covered' && source?.status === 'known' && (
-            <p className="legend__note">
-              Slope from {source.name},{' '}
-              <span className="legend__figure">{source.resolution} m</span>
-            </p>
-          )}
-          {!zoomedOut && reduced && (
-            <p className="legend__note">
-              Steepest class in each pixel when zoomed out, so steep ground can look larger.
-            </p>
-          )}
-          <p className="legend__note">Elevation data: Mapterhorn.</p>
-          {/* Also when only part of the view has data, because that part is painted (FR-012). */}
-          {coverage !== 'pending' && !zoomedOut && (
-            <p className="legend__note">{STEEP_FACES_NOTE}</p>
-          )}
-        </Info>
-        {/* After the "i", so that the words never push it along. */}
-        <LoadingColours state={unread ? 'incomplete' : colours} />
-      </div>
-      <ul className="legend__list">
-        {classes.map((c) => (
-          <li key={c.id} className="legend__row">
-            <SlopeSwatch cls={c.id} />
-            <span className="legend__figure">{c.label}</span>
-          </li>
-        ))}
-        <UnknownKey>No data</UnknownKey>
-      </ul>
-      <p className="legend__note">{SLOPE_NOTE}</p>
-      <a className="legend__link" href={BULLETINS_URL} target="_blank" rel="noopener">
-        Avalanche bulletins
-      </a>
-    </section>
+    />
   )
 }

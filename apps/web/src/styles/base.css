@@ -178,7 +178,8 @@ body {
 .app {
   position: relative;
   height: 100dvh;
-  overflow: hidden;
+  /* Not `hidden`, which a focus can scroll: the sheet of a phone goes on under its foot. */
+  overflow: clip;
   color-scheme: dark;
   /* An app, not a page: a click on a word leaves no caret or selection behind. */
   cursor: default;
