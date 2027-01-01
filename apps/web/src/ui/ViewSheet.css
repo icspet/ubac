@@ -452,6 +452,10 @@
   white-space: normal;
 }
 
+.view-sheet__of-view [data-unstopped]::after {
+  content: ".";
+}
+
 /* So little map is left that the buttons at the top would be cut by the sheet, or under the scale.
    The tab of the view, or a shorter warning, brings them back. */
 .app:has(.view-sheet[data-crowded]:not([hidden])) :is(.compass, .map-tools) {
@@ -466,6 +470,6 @@
     .filter-status p,
     .filter-note,
     .view-notes
-  ):not(.glacier-note *) {
+  ):not(.glacier-note *, .legend__status--room) {
   display: inline;
 }

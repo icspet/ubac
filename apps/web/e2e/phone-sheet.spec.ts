@@ -584,7 +584,12 @@ test.describe('a line in the phone sheet', { tag: '@phone-size' }, () => {
     await openLine(page)
     await pickView(page, 'Slope')
     await showTab(page, 'line')
-    await expect(said(page, 'Colours incomplete')).toBeInViewport({ ratio: 1, timeout: 60_000 })
+    const notice = said(page, 'Colours incomplete')
+    await expect(notice).toBeInViewport({ ratio: 1, timeout: 60_000 })
+    // The words that follow start a sentence of their own.
+    expect(await notice.evaluate((element) => getComputedStyle(element, '::after').content)).toBe(
+      '"."',
+    )
   })
 
   test('a phone turned on its side keeps what was being done with the line', async ({ page }) => {

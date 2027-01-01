@@ -37,6 +37,7 @@ import { Info } from './Info'
 import { publishHeight } from './publishHeight'
 import { Segmented } from './Segmented'
 import { UnknownKey, UnknownSwatch } from './UnknownKey'
+import { unstopped } from './unstopped'
 import { useInView } from './useInView'
 import { useMedia } from './useMedia'
 import { useMoreBelow } from './useMoreBelow'
@@ -238,7 +239,9 @@ export function TerrainFilterPanel({ state, map, view, point, line, unknown }: P
   const status = (
     <div className="filter-status" role="status">
       {filterStatus(view, zoomedOut, filter, unknown.gaps).map((line) => (
-        <p key={line}>{line}</p>
+        <p key={line} {...unstopped(line)}>
+          {line}
+        </p>
       ))}
     </div>
   )
