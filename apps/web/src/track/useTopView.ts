@@ -6,8 +6,8 @@ import {
   sameCamera,
   TURN_MS,
 } from '@ubac/map-engine'
-import { type TrackLines, viewFromTop } from '@ubac/map-engine/track'
-import { LngLat, type Map as MapLibreMap, type MapSourceDataEvent } from 'maplibre-gl'
+import { type Inset, type TrackLines, viewFromTop } from '@ubac/map-engine/track'
+import { LngLat, type Map as MapLibreMap } from 'maplibre-gl'
 import { type RefObject, useEffect, useMemo, useRef, useState } from 'react'
 import { cameraOf } from '../map/cameraOf'
 import { followCamera } from '../map/followCamera'
@@ -29,14 +29,13 @@ const MOST_CORRECTIONS = 4
 /** The camera at the top of the line, looking down it. Null when the line cannot say. */
 function topCamera(
   map: MapLibreMap,
-  /** Where the panel of the line is. */
-  panel: DOMRect,
+  /** What the controls and the panel of the line cover. */
+  inset: Inset,
   relief: TrackLines,
   /** Whether the terrain loaded is that of the destination. */
   settled: boolean,
 ) {
-  const { clientWidth: width, clientHeight: height } = map.getContainer()
-  const inset = measureInset(panel, width, height)
+  const height = map.getContainer().clientHeight
   // Degrees from the middle of the screen down to the foot of what the panel leaves free.
   const focal = height / 2 / Math.tan((map.getVerticalFieldOfView() * Math.PI) / 360)
   const below = (Math.atan((height / 2 - inset.bottom) / focal) * 180) / Math.PI
@@ -100,21 +99,28 @@ export function useTopView(
     if (!map || !on) return
     // Measured once: opening the charts later must not move the camera.
     const box = panel.current?.getBoundingClientRect()
-    const up = (settled: boolean) =>
-      box && latest.current ? topCamera(map, box, latest.current, settled) : null
-    /** Whether terrain has arrived since that was worked out. */
-    let fresh = true
-    let corrections = 0
-    const onTerrain = (event: MapSourceDataEvent) => {
-      if (event.tile && event.sourceId === map.getTerrain()?.source) fresh = true
+    const covered = () => {
+      const { clientWidth, clientHeight } = map.getContainer()
+      return measureInset(box, clientWidth, clientHeight)
     }
+    let inset = covered()
+    const up = (settled: boolean) =>
+      box && latest.current ? topCamera(map, inset, latest.current, settled) : null
+    const right = (view: ReturnType<typeof up>) =>
+      !view || sameCamera(view.destination, cameraOf(map))
+    let looked = false
+    let corrections = 0
     // With the map at rest, the camera is put right if finer terrain says otherwise. Tiles can
-    // arrive long after the flight, or after an earlier correction.
+    // arrive long after the flight, after an earlier correction or during one, which then ends at
+    // another height than it was sent to: so it is looked at each time the map comes to rest.
     const correct = () => {
-      if (!fresh) return
-      fresh = false
+      // The words of a phone's sheet can change its height. That alone moves the camera only once,
+      // at the end of the flight.
+      if (looked && right(up(true))) return
+      looked = true
+      inset = covered()
       const next = up(true)
-      if (!next || sameCamera(next.destination, cameraOf(map))) return
+      if (!next || right(next)) return
       corrections += 1
       const duration = motionQuery().matches ? 0 : TURN_MS
       follower.expect(next.destination, duration)
@@ -140,7 +146,6 @@ export function useTopView(
         map.triggerRepaint()
       },
     )
-    map.on('sourcedata', onTerrain)
     // Before the flight is expected: the end of an earlier move is not its own.
     map.stop()
     const first = up(false)
@@ -155,7 +160,6 @@ export function useTopView(
     return () => {
       follower.stop()
       stopCorrecting()
-      map.off('sourcedata', onTerrain)
     }
   }, [map, on, panel])
 

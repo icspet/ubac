@@ -182,7 +182,8 @@ test.describe('line profile', () => {
     // Said once, with the charts open or folded.
     const note = panel(page).getByText('Slope is not avalanche danger.')
     await expect(note).toHaveCount(1)
-    await toggle(page).click()
+    // The sheet of a phone has them always open.
+    if (!inSheet(page)) await toggle(page).click()
     await expect(note).toHaveCount(1)
   })
 

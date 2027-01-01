@@ -324,8 +324,8 @@ test('a press on the map that stops the flight leaves the view', async ({ page }
   await open(page)
   await topButton(page).click()
   await page.waitForFunction(() => window.__ubacMap?.isMoving())
-  const size = page.viewportSize()
-  await page.mouse.click(60, (size?.height ?? 0) * 0.6)
+  // Over the sheet of a phone, which is taller with a glacier in view.
+  await page.mouse.click(60, (page.viewportSize()?.height ?? 0) * 0.4)
   await expect(topButton(page)).toHaveAttribute('aria-pressed', 'false')
 })
 
