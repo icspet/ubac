@@ -27,7 +27,7 @@ afterEach(() => {
 
 /** A map with no drawing, and a worker that answers sun by day and shade by night. */
 function setup({ failure = false, absent = false, pitch = 0 } = {}) {
-  const ground = { failure, reads: 0 }
+  const ground = { failure, absent, reads: 0 }
   const sources = new Map<string, { updateImage: ReturnType<typeof vi.fn>; setData: unknown }>()
   const layers = new Set(['slope'])
   const events = new Map<string, Set<() => void>>()
@@ -98,7 +98,7 @@ function setup({ failure = false, absent = false, pitch = 0 } = {}) {
   const layer = createSunLayer(map as never, {
     getRelief: async () => {
       ground.reads++
-      if (absent) return undefined
+      if (ground.absent) return undefined
       return {
         data: new ArrayBuffer(8),
         dataZoom: 12,
@@ -245,6 +245,28 @@ describe('createSunLayer', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(t.state()).toMatchObject({ missing: true })
     const before = t.ground.reads
+    await vi.advanceTimersByTimeAsync(10 * RETRY_LAST_MS)
+    expect(t.ground.reads).toBe(before)
+  })
+
+  it('stops asking for ground that failed and turns out to have no elevation', async () => {
+    vi.useFakeTimers()
+    const t = setup({ failure: true })
+    await vi.advanceTimersByTimeAsync(0)
+    t.ground.absent = true
+    await vi.advanceTimersByTimeAsync(RETRY_FIRST_MS)
+    expect(t.state()).toMatchObject({ status: 'shown', missing: true })
+    const before = t.ground.reads
+    await vi.advanceTimersByTimeAsync(10 * RETRY_LAST_MS)
+    expect(t.ground.reads).toBe(before)
+  })
+
+  it('asks for nothing once the view is left with ground still failing', async () => {
+    vi.useFakeTimers()
+    const t = setup({ failure: true })
+    await vi.advanceTimersByTimeAsync(0)
+    const before = t.ground.reads
+    t.layer.destroy()
     await vi.advanceTimersByTimeAsync(10 * RETRY_LAST_MS)
     expect(t.ground.reads).toBe(before)
   })

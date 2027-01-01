@@ -29,7 +29,8 @@ function blurred(manager: Manager): { url: string; tile: Drawn }[] {
 }
 
 /**
- * Asks again for what the map could not read, in every source, when `askAgain` says. MapLibre leaves a failed tile as it is until it is out of view. Returns its stop.
+ * Asks again for what the map could not read, in every source, when `askAgain` says. MapLibre
+ * leaves a failed tile as it is until it is out of view. Returns its stop.
  */
 export function retryFailures(map: Pick<RevealMap, 'on' | 'off' | 'style'>): () => void {
   /** Label archives that do not exist. */

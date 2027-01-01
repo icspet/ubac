@@ -369,7 +369,8 @@ export function createSunLayer(map: MapLibreMap, options: SunLayerOptions) {
     const whole = await Promise.all(
       tiles.map((tile) =>
         getRelief(tile, signal).then(
-          (relief) => relief !== undefined && !relief.failure,
+          // An answer too: the archive has no such tile.
+          (relief) => !relief?.failure,
           () => false,
         ),
       ),
