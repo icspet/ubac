@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import AxeBuilder from '@axe-core/playwright'
+import { pickView } from './map-views'
 import { expect, type Page, type Route, test } from './test'
 
 test.use({ map: 'light' })
@@ -267,6 +268,7 @@ test.describe('search', () => {
 
   test('says "Search is unavailable right now" when Photon fails, and the map still works', async ({
     page,
+    isMobile,
   }) => {
     await page.route(PHOTON, (route) => route.fulfill({ status: 503, body: 'down' }))
     await page.goto('/')
@@ -278,6 +280,13 @@ test.describe('search', () => {
     await expect(page.locator('[role=status]:not([data-readout-status])')).not.toContainText(
       /enter/i,
     )
+    if (isMobile) {
+      // A phone has no zone switcher, and the open search covers its top row.
+      await page.locator('.search__back').click()
+      await pickView(page, 'Slope')
+      await expect(page.getByRole('region', { name: 'Slope legend' })).toBeVisible()
+      return
+    }
     await page.getByRole('radio', { name: 'Pyrenees' }).check({ force: true })
     await expect(page.getByRole('radio', { name: 'Pyrenees' })).toBeChecked()
   })

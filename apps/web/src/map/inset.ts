@@ -83,10 +83,16 @@ export function clearOfPanels(
 const MARK_ROOM = 24
 export const SHOW_MS = 300
 
+const footOf = (selector: string) =>
+  document.querySelector(selector)?.getBoundingClientRect().bottom ?? 0
+
 const pan = (map: MapLibreMap, by: [number, number]) =>
   map.panBy(by, { duration: motionQuery().matches ? 0 : SHOW_MS })
 
-/** Moves the map down for a card of a point that fits neither over it nor between it and the sheet. */
+/**
+ * Moves the map down for a card of a point that fits neither over it nor between it and the sheet,
+ * as far as leaves the card under the top row.
+ */
 export function makeRoomOver(
   map: MapLibreMap,
   at: { lng: number; lat: number },
@@ -94,7 +100,8 @@ export function makeRoomOver(
 ) {
   const { y } = map.project([at.lng, at.lat])
   const floor = map.getContainer().clientHeight - sheetCovers()
-  if (y < above && y + below > floor && above < floor) pan(map, [0, y - above])
+  const to = above + footOf('.chrome--top')
+  if (y < above && y + below > floor && to < floor) pan(map, [0, y - to])
 }
 
 /**
@@ -104,8 +111,7 @@ export function makeRoomOver(
 export function showOverSheet(map: MapLibreMap, at: { lng: number; lat: number }, sheet: number) {
   const { clientWidth: width, clientHeight: height } = map.getContainer()
   const bottom = height - sheet - MARK_ROOM
-  const under = (selector: string) =>
-    (document.querySelector(selector)?.getBoundingClientRect().bottom ?? 0) + MARK_ROOM
+  const under = (selector: string) => footOf(selector) + MARK_ROOM
   const top = under('.compass') <= bottom ? under('.compass') : under('.chrome--top')
   const p = map.project([at.lng, at.lat])
   const x = Math.min(Math.max(p.x, MARK_ROOM), width - MARK_ROOM)

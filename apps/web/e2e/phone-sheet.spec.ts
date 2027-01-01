@@ -215,6 +215,7 @@ test.describe('the phone sheet', { tag: '@phone-size' }, () => {
   }) => {
     await open(page)
     await covered(page)
+    // Where it fits neither over the point nor under it.
     await page.mouse.click(200, 320)
     const card = page.locator('.readout__card[data-pinned="true"]')
     await expect(card).toBeVisible()
@@ -231,6 +232,21 @@ test.describe('the phone sheet', { tag: '@phone-size' }, () => {
       expect(c.y + c.height).toBeLessThanOrEqual(top + 1)
       expect(y).toBeLessThan(top)
     }).toPass()
+    // Under the sheet at its full height, and back.
+    const ownsItsPlace = () =>
+      card.evaluate((e) => {
+        const { x, y, width, height } = e.getBoundingClientRect()
+        return e.contains(document.elementFromPoint(x + width / 2, y + height / 2))
+      })
+    await handle(page).press('ArrowUp')
+    await handle(page).press('ArrowUp')
+    await expect.poll(ownsItsPlace).toBe(false)
+    await handle(page).press('ArrowDown')
+    await handle(page).press('ArrowDown')
+    await expect.poll(ownsItsPlace).toBe(true)
+    // Clear of the top row.
+    await page.getByRole('button', { name: 'Close point readout' }).click()
+    await expect(card).toHaveCount(0)
   })
 
   test('moves at once with reduced motion', async ({ page }) => {
