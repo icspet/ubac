@@ -56,7 +56,7 @@ describe('readHeadOnce', () => {
     expect(reads).toHaveLength(2)
   })
 
-  it('does not keep an answer that is no archive, like the page of a network that asks to log in', async () => {
+  it('does not keep an answer that is no archive, like an error sent as text', async () => {
     const { reads, state, source } = file()
     const head = readHeadOnce(source, 32)
     state.bad = true
@@ -94,6 +94,32 @@ describe('readHeadOnce', () => {
     await head.getBytes(0, 4)
     late()
     await expect(old).rejects.toThrow(EtagMismatch)
+    await head.getBytes(0, 4)
+    expect(reads.filter(([offset]) => offset === 0)).toHaveLength(2)
+  })
+
+  it('keeps the new head when the one it replaced turns out to be no archive', async () => {
+    const { reads, state, source } = file()
+    let release = () => {}
+    let first = true
+    const slow: Source = {
+      ...source,
+      async getBytes(offset, length, signal, etag) {
+        if (offset !== 0 || !first) return source.getBytes(offset, length, signal, etag)
+        first = false
+        state.bad = true
+        const answer = await source.getBytes(offset, length, signal, etag)
+        state.bad = false
+        await new Promise<void>((resolve) => (release = resolve))
+        return answer
+      },
+    }
+    const head = readHeadOnce(slow, 32)
+    const old = head.getBytes(0, 4)
+    await expect(head.getBytes(50, 4, undefined, 'z')).rejects.toThrow(EtagMismatch)
+    await head.getBytes(0, 4)
+    release()
+    await old
     await head.getBytes(0, 4)
     expect(reads.filter(([offset]) => offset === 0)).toHaveLength(2)
   })

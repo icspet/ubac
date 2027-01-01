@@ -22,7 +22,7 @@ export function readHeadOnce(source: Source, bytes: number): Source {
     const forget = () => {
       if (head === read) head = undefined
     }
-    // An answer can arrive well and be something else: a page to log in, or an error in words.
+    // An answer can arrive well and be something else: an error in words, or a page of a proxy.
     read.then((answer) => isArchive(answer) || forget(), forget)
     return read
   }
