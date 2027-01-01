@@ -121,7 +121,10 @@ describe('the protocols', () => {
   })
 
   it('gives the map the index that openRelief has started to read', async () => {
-    const fetched = vi.fn(async () => new Response(new Uint8Array(32 * 1024), { status: 206 }))
+    const head = new Uint8Array(32 * 1024)
+    // As every archive begins.
+    head.set([0x50, 0x4d])
+    const fetched = vi.fn(async () => new Response(head, { status: 206 }))
     vi.stubGlobal('fetch', fetched)
     try {
       const { openRelief } = await import('./protocols')
@@ -153,6 +156,18 @@ describe('the protocols', () => {
     } finally {
       vi.unstubAllGlobals()
     }
+  })
+
+  it('notes the slope that shows its classes because its elevation was not read', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { isStandIn } = await import('./reveal/stand-ins')
+    const url = 'ubac-slope://14/8220/6040'
+    const action = await handler('ubac-slope')
+    // These bytes are no image: neither the elevation nor the classes can be drawn here.
+    await Promise.resolve(action(tile(url), new AbortController())).catch(() => {})
+    expect(warn).toHaveBeenCalled()
+    expect(isStandIn(url, {})).toBe(true)
+    warn.mockRestore()
   })
 
   it('leaves other archives alone', async () => {

@@ -168,6 +168,25 @@
   .view-picker__option[aria-pressed="true"]:focus-visible {
     outline-color: CanvasText;
   }
+
+  /* The contour switch, drawn by its grounds alone, would vanish too. */
+  .view-picker__knob {
+    forced-color-adjust: none;
+    outline: 1px solid CanvasText;
+    background: Canvas;
+  }
+
+  .view-picker__knob::after {
+    background: CanvasText;
+  }
+
+  .view-picker__switch[aria-checked="true"] .view-picker__knob {
+    background: Highlight;
+  }
+
+  .view-picker__switch[aria-checked="true"] .view-picker__knob::after {
+    background: HighlightText;
+  }
 }
 
 .view-picker__option[aria-disabled="true"] {

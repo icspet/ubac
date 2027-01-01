@@ -14,6 +14,7 @@ import {
 } from './relief/resample-worker'
 import { prefetchUrls, type Size } from './reveal/destination'
 import type { Destination } from './reveal/reveal'
+import { noteStandIn } from './reveal/stand-ins'
 import { type SharedTiles, shareTiles, type TileCounts, type TileLoader } from './shared-tiles'
 import { decodeImage, encodePng, enlarge } from './slope/browser-image'
 import {
@@ -140,12 +141,12 @@ export function registerProtocols(options: ProtocolOptions = {}): void {
     }),
     RESAMPLED_KEPT_BYTES,
   )
-  addProtocol(
-    'ubac-relief',
-    (params, abort) =>
-      // MapLibre's type leaves out the null that stands for a tile that does not exist.
-      relief(params.url, abort.signal) as ReturnType<AddProtocolAction>,
-  )
+  addProtocol('ubac-relief', async (params, abort) => {
+    const tile = await relief(params.url, abort.signal)
+    noteStandIn(params.url, tile, relief)
+    // MapLibre's type leaves out the null that stands for a tile that does not exist.
+    return tile as Awaited<ReturnType<AddProtocolAction>>
+  })
   // Precomputed class tiles, read from the slope archives.
   const source = createClassSource({ baseUrl: options.slopeBaseUrl })
   const paint = paintClient(() => mapWorker('slope'))
@@ -164,6 +165,7 @@ export function registerProtocols(options: ProtocolOptions = {}): void {
   loaders = { slope, elevation: relief }
   addProtocol('ubac-slope', async (params, abort) => {
     const read = await shown.load(params.url, abort.signal)
+    noteStandIn(params.url, read, slope)
     const bytes = read.data?.buffer as ArrayBuffer
     if (!read.coarse) return { data: bytes }
     // The archives carry the `risc` colours too; this overrides them, so the tokens are the

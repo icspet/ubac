@@ -53,3 +53,43 @@ test('it is read again when the browser says nothing of the cut', async ({ page 
   state.cut = false
   await whole(page)
 })
+
+test('ground shown with less detail is read again, and stays drawn meanwhile', async ({ page }) => {
+  const state = { cut: true, asked: 0 }
+  await mockMapterhorn(page)
+  await mockDem(page)
+  // The archives of the finest elevation, over the one of the planet, which answers.
+  await page.route(/\/6-\d+-\d+\.pmtiles/, (route) => {
+    state.asked++
+    return state.cut ? route.abort() : route.fulfill({ status: 404 })
+  })
+  await page.goto('/#13.5/42.6314/0.6564')
+  await page.locator('[data-map-ready]').waitFor()
+  await whole(page)
+  expect(state.asked).toBeGreaterThan(0)
+  /** The elevation of each relief tile over z12 in view that is still the one marked before. */
+  const ground = (mark: boolean) =>
+    page.evaluate((first) => {
+      type Drawn = { tileID: { canonical: { z: number } }; dem?: { old?: boolean } }
+      const managers = Object.values(window.__ubacMap?.style.tileManagers ?? {})
+      const all = managers
+        .flatMap((m) => m._inViewTiles.getAllTiles() as unknown as Drawn[])
+        .flatMap(({ tileID, dem }) => (dem && tileID.canonical.z > 12 ? dem : []))
+      if (first) for (const dem of all) dem.old = true
+      return { all: all.length, old: all.filter(({ old }) => old).length }
+    }, mark)
+  const before = await ground(true)
+  expect(before.all).toBeGreaterThan(0)
+
+  // Still cut: it is asked for in vain, twice, so the first answers are in. What is drawn stays.
+  for (let round = 0; round < 2; round++) {
+    const { asked } = state
+    await expect.poll(() => state.asked).toBeGreaterThan(asked)
+  }
+  expect((await ground(false)).old).toBe(before.old)
+
+  state.cut = false
+  await page.evaluate(() => window.dispatchEvent(new Event('online')))
+  await expect.poll(async () => (await ground(false)).old).toBe(0)
+  await whole(page)
+})
