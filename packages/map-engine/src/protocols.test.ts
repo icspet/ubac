@@ -25,7 +25,7 @@ vi.mock('pmtiles', async (original) => {
     // Longer than a turn, so that two requests overlap.
     await new Promise((resolve) => setTimeout(resolve, 5))
     signal.throwIfAborted()
-    return { data: new TextEncoder().encode(content).buffer }
+    return { data: Uint8Array.from(content, (c) => c.charCodeAt(0)).buffer }
   }
   class FakeArchive {
     source: import('pmtiles').Source
@@ -115,15 +115,18 @@ describe('the protocols', () => {
     expect(reads.map((r) => r.url)).toEqual([`${MAPTERHORN_PLANET} 12 2055 1510`])
   })
 
-  it('does not keep an elevation tile that is not an image', async () => {
-    const action = await handler('ubac-relief')
-    content = '<html>Sign in to this network</html>'
-    await expect(action(tile(relief), new AbortController())).rejects.toThrow(/not an elevation/i)
-    content = IMAGE
-    const { data } = await action(tile(relief), new AbortController())
-    expect(new TextDecoder().decode(data as ArrayBuffer)).toBe(IMAGE)
-    expect(reads).toHaveLength(2)
-  })
+  it.each([IMAGE, '\x89PNG\r\n'])(
+    'does not keep a tile that is not an image: %j',
+    async (image) => {
+      const action = await handler('ubac-relief')
+      content = '<html>Sign in to this network</html>'
+      await expect(action(tile(relief), new AbortController())).rejects.toThrow(/not an elevation/i)
+      content = image
+      const { data } = await action(tile(relief), new AbortController())
+      expect(String.fromCharCode(...new Uint8Array(data as ArrayBuffer))).toBe(image)
+      expect(reads).toHaveLength(2)
+    },
+  )
 
   it('stops the read when the only request for the tile is aborted', async () => {
     const action = await handler('ubac-relief')
