@@ -297,11 +297,21 @@ function sharedArchive(url: string): PMTiles {
   return archive
 }
 
+/** WebP, as in the archives, or PNG, by the first bytes. */
+const isTileImage = (data: Uint8Array) => {
+  const head = String.fromCharCode(...data.subarray(0, 12))
+  return (head.startsWith('RIFF') && head.endsWith('WEBP')) || head.startsWith('\x89PNG')
+}
+
 /** Elevation tiles as read from the archives, shared by the relief and the point readout. */
 const demReads = shareTiles(async (key, signal) => {
   const [url = '', z, x, y] = key.split(' ')
   const tile = await pmtilesProtocol().get(url)?.getZxy(Number(z), Number(x), Number(y), signal)
-  return { data: tile ? new Uint8Array(tile.data) : null }
+  if (!tile) return { data: null }
+  const data = new Uint8Array(tile.data)
+  // An answer can arrive well and be something else. Kept, it would leave a hole until a reload.
+  if (!isTileImage(data)) throw new Error(`Not an elevation image: ${key}`)
+  return { data }
 }, DEM_KEPT_BYTES)
 
 /**

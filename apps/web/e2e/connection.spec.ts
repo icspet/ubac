@@ -3,12 +3,15 @@ import { expect, type Page, test } from './test'
 
 test.use({ map: 'heights' })
 
-/** Everything the map reads fails while `cut` is true. */
-async function cuttable(page: Page) {
+/** What the map reads fails while `cut` is true, or is answered with `words` in place of data. */
+async function cuttable(page: Page, words?: string) {
   const state = { cut: false }
   await mockMapterhorn(page)
   await mockDem(page)
-  await page.route(/\.pmtiles/, (route) => (state.cut ? route.abort() : route.fallback()))
+  await page.route(/\.pmtiles/, (route) => {
+    if (!state.cut) return route.fallback()
+    return words ? route.fulfill({ status: 206, body: words }) : route.abort()
+  })
   return state
 }
 
@@ -51,6 +54,14 @@ test('it is read again when the browser says nothing of the cut', async ({ page 
   const state = await cuttable(page)
   await moveWithout(page, state)
   state.cut = false
+  await whole(page)
+})
+
+test('ground answered with the page of a network to sign in to is read again', async ({ page }) => {
+  const state = await cuttable(page, '<html>Sign in to this network</html>')
+  await moveWithout(page, state)
+  state.cut = false
+  await page.evaluate(() => window.dispatchEvent(new Event('online')))
   await whole(page)
 })
 

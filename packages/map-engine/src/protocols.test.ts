@@ -10,6 +10,10 @@ const reads: Read[] = []
 const archives: PMTiles[] = []
 /** What the header of an archive fails with, when it does. */
 let headerError: Error | undefined
+/** The start of a WebP, as the elevation tiles are. */
+const IMAGE = 'RIFF\0\0\0\0WEBP'
+/** What a tile is answered with. */
+let content = IMAGE
 
 vi.mock('maplibre-gl', () => ({
   addProtocol: (name: string, action: AddProtocolAction) => handlers.set(name, action),
@@ -21,7 +25,7 @@ vi.mock('pmtiles', async (original) => {
     // Longer than a turn, so that two requests overlap.
     await new Promise((resolve) => setTimeout(resolve, 5))
     signal.throwIfAborted()
-    return { data: new Uint8Array([1, 2, 3]).buffer }
+    return { data: Uint8Array.from(content, (c) => c.charCodeAt(0)).buffer }
   }
   class FakeArchive {
     source: import('pmtiles').Source
@@ -72,6 +76,7 @@ describe('the protocols', () => {
     reads.length = 0
     archives.length = 0
     headerError = undefined
+    content = IMAGE
   })
 
   /** Zoom 12: both levels read ahead are in the regional archive. */
@@ -109,6 +114,19 @@ describe('the protocols', () => {
     await Promise.all([1, 2].map(() => action(tile(relief), new AbortController())))
     expect(reads.map((r) => r.url)).toEqual([`${MAPTERHORN_PLANET} 12 2055 1510`])
   })
+
+  it.each([IMAGE, '\x89PNG\r\n'])(
+    'does not keep a tile that is not an image: %j',
+    async (image) => {
+      const action = await handler('ubac-relief')
+      content = '<html>Sign in to this network</html>'
+      await expect(action(tile(relief), new AbortController())).rejects.toThrow(/not an elevation/i)
+      content = image
+      const { data } = await action(tile(relief), new AbortController())
+      expect(String.fromCharCode(...new Uint8Array(data as ArrayBuffer))).toBe(image)
+      expect(reads).toHaveLength(2)
+    },
+  )
 
   it('stops the read when the only request for the tile is aborted', async () => {
     const action = await handler('ubac-relief')
@@ -163,6 +181,7 @@ describe('the protocols', () => {
     const { isStandIn } = await import('./reveal/stand-ins')
     const url = 'ubac-slope://14/8220/6040'
     const action = await handler('ubac-slope')
+    content = 'no image'
     // These bytes are no image: neither the elevation nor the classes can be drawn here.
     await Promise.resolve(action(tile(url), new AbortController())).catch(() => {})
     expect(warn).toHaveBeenCalled()
