@@ -81,10 +81,11 @@ test('ground shown with less detail is read again, and stays drawn meanwhile', a
   const before = await ground(true)
   expect(before.all).toBeGreaterThan(0)
 
-  // Still cut: it is asked for in vain, and what is drawn stays.
-  const { asked } = state
-  await page.evaluate(() => window.dispatchEvent(new Event('online')))
-  await expect.poll(() => state.asked).toBeGreaterThan(asked)
+  // Still cut: it is asked for in vain, twice, so the first answers are in. What is drawn stays.
+  for (let round = 0; round < 2; round++) {
+    const { asked } = state
+    await expect.poll(() => state.asked).toBeGreaterThan(asked)
+  }
   expect((await ground(false)).old).toBe(before.old)
 
   state.cut = false

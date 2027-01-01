@@ -1,6 +1,6 @@
 import { isMissingLabelArchive } from '../labels/label-layers'
 import { type RevealMap, retryFailedTiles, shownFailedTiles } from './reveal'
-import { isStandIn, onStandIn, readsWhole } from './stand-ins'
+import { isStandIn, readsWhole } from './stand-ins'
 
 /** The wait before the first try, which doubles with each one that fails, up to the last. */
 export const RETRY_FIRST_MS = 4000
@@ -10,23 +10,23 @@ export const RETRY_LAST_MS = 60_000
 interface Manager {
   _sourceErrored?: boolean
   _source?: { load?: () => unknown; tiles?: string[] }
-  _inViewTiles?: {
-    getAllTiles: () => { tileID: { key: string; canonical: { z: number; x: number; y: number } } }[]
-  }
+  _inViewTiles?: { getAllTiles: () => Drawn[] }
   _reloadTile?: (key: string, state: 'reloading') => unknown
 }
 
-/** Tiles in view that show less detail than there is: each is drawn again once it can be read. */
-function sharpen(manager: Manager, later: () => void) {
-  const address = manager._source?.tiles?.[0]
-  for (const { tileID } of (address && manager._inViewTiles?.getAllTiles()) || []) {
-    const { z, x, y } = tileID.canonical
-    const url = address?.replace('{z}', `${z}`).replace('{x}', `${x}`).replace('{y}', `${y}`) ?? ''
-    if (!isStandIn(url)) continue
-    readsWhole(url).then((whole) =>
-      whole ? manager._reloadTile?.(tileID.key, 'reloading') : later(),
-    )
-  }
+interface Drawn {
+  tileID: { key: string; canonical: { z: number; x: number; y: number } }
+}
+
+/** The tiles of a source in view that show less detail than there is, with their addresses. */
+function blurred({ _source, _inViewTiles }: Manager): { url: string; tile: Drawn }[] {
+  const address = _source?.tiles?.[0]
+  if (!address) return []
+  return (_inViewTiles?.getAllTiles() ?? []).flatMap((tile) => {
+    const { z, x, y } = tile.tileID.canonical
+    const url = address.replace('{z}', `${z}`).replace('{x}', `${x}`).replace('{y}', `${y}`)
+    return isStandIn(url, tile) ? { url, tile } : []
+  })
 }
 
 /**
@@ -40,22 +40,38 @@ export function retryFailures(map: Pick<RevealMap, 'on' | 'off' | 'style'>): () 
   let tried = 0
   /** Label archives that do not exist. */
   const missing = new Set<string>()
+  let stopped = false
+
+  const managers = () =>
+    Object.entries(
+      ((map.style ?? {}) as { tileManagers?: Record<string, Manager> }).tileManagers ?? {},
+    )
+  /** Each is drawn again once it can be read, and until then stays as it is. */
+  const sharpen = (manager: Manager) => {
+    for (const { url, tile } of blurred(manager)) {
+      readsWhole(url, tile, AbortSignal.timeout(RETRY_LAST_MS)).then((whole) => {
+        if (whole) return manager._reloadTile?.(tile.tileID.key, 'reloading')
+        // From now, and not from when it was asked for: a read can take long to fail.
+        tried = Date.now()
+        return later()
+      })
+    }
+  }
 
   const retry = () => {
     clearTimeout(timer)
     timer = undefined
     tried = Date.now()
-    const { tileManagers = {} } = (map.style ?? {}) as { tileManagers?: Record<string, Manager> }
-    for (const [source, manager] of Object.entries(tileManagers)) {
+    for (const [source, manager] of managers()) {
       if (missing.has(source)) continue
       // A source whose description could not be read has no tiles yet.
       if (manager._sourceErrored) manager._source?.load?.()
       else if (shownFailedTiles(map, source).length > 0) retryFailedTiles(map, source)
-      sharpen(manager, later)
+      sharpen(manager)
     }
   }
   const later = () => {
-    if (timer) return
+    if (timer || stopped) return
     // Nothing failed for a whole wait after the last try: this is another cut.
     if (Date.now() - tried > wait) wait = RETRY_FIRST_MS
     timer = setTimeout(retry, wait)
@@ -72,12 +88,17 @@ export function retryFailures(map: Pick<RevealMap, 'on' | 'off' | 'style'>): () 
     wait = RETRY_FIRST_MS
     retry()
   }
+  // No error tells of them, and one that comes back into view is not read again.
+  const settled = () => {
+    if (managers().some(([, manager]) => blurred(manager).length > 0)) later()
+  }
   map.on('error', failed)
-  const stopStandIns = onStandIn(later)
+  map.on('idle', settled)
   window.addEventListener('online', back)
   return () => {
+    stopped = true
     map.off('error', failed)
-    stopStandIns()
+    map.off('idle', settled)
     window.removeEventListener('online', back)
     clearTimeout(timer)
   }
