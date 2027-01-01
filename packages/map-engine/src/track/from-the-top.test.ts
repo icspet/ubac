@@ -134,6 +134,20 @@ describe('viewFromTop', () => {
     }
   })
 
+  it('does not put the middle of the screen on the face of a step in the terrain', () => {
+    // Fine terrain that falls as the line does, and coarse terrain 1300 m over it from 900 m on.
+    const ground: DrawnGround = (_, lat) => {
+      const metres = at([LNG, lat])
+      return DRAWN_TOP - metres * 0.577 * TERRAIN_EXAGGERATION + (metres > 900 ? 1300 : 0)
+    }
+    // Wherever the top is asked for: one of these rays meets the face.
+    for (let below = 5; below <= 35; below += 1) {
+      const top = view([descent], ground, below)
+      expect(Math.abs((ground(...top.to) ?? 0) - top.toAltitude), `${below}`).toBeLessThan(10)
+      expect(under(top, 0, DRAWN_TOP), `${below}`).toBeGreaterThan(0)
+    }
+  })
+
   it('does not tilt past the limit of the map', () => {
     const flat = line(2000, 2000, 2000, 2000, 2000, 2000, 2000, 2000, 2000, 2000, 2000)
     expect(pitchOf(view([flat], none, 60))).toBeLessThanOrEqual(MAP_MAX_PITCH + 1e-6)
