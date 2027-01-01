@@ -66,6 +66,9 @@ function expectLanded({ target, samples }: Run) {
 }
 
 test.describe('view switcher', () => {
+  // A phone has no zone switcher (spec 022).
+  test.skip(({ isMobile }) => isMobile, 'computer layout')
+
   test.beforeEach(async ({ page }) => {
     await page.goto('/')
     await expect(page.getByRole('radio', { name: 'Europe' })).toBeChecked()

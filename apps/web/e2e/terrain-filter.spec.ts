@@ -4,7 +4,16 @@ import { showGrey } from './grey'
 import { pickView, VIEWS, viewList } from './map-views'
 import { ANETO_VIEW, mockDem, mockMapterhorn, ON_ICE } from './mapterhorn-mock'
 import { at, mockSlopedDem, VALLEY } from './sloped-dem'
-import { expect, keepPicture, type Locator, type Page, sizeTag, test } from './test'
+import {
+  expect,
+  keepPicture,
+  LEGEND,
+  type Locator,
+  type Page,
+  sizeTag,
+  switcher,
+  test,
+} from './test'
 import { withoutIce } from './without-ice'
 
 test.use({ map: 'light' })
@@ -170,7 +179,7 @@ test('is a view of its own, starts at 30 to 45 degrees and keeps what is set', a
   await expect(page.getByRole('button', { name: 'Map view: Filter' })).toBeVisible()
   await expect(panel(page)).toBeFocused()
   // One view at a time: no other legend.
-  await expect(page.locator('.legend')).toHaveCount(0)
+  await expect(page.locator(':is(.legend, .view-sheet)')).toHaveCount(0)
   const p = panel(page)
   await expect(p.getByText(NOTE)).toBeInViewport({ ratio: 1 })
   await expect(p.getByRole('link', { name: 'Avalanche bulletins' })).toBeInViewport({ ratio: 1 })
@@ -1015,8 +1024,8 @@ for (const size of SIZES) {
       size.width > 720 ? '.search__field' : '.search__open',
       '.compass',
       '.maplibregl-ctrl-attrib-button',
-      '.legend',
-      '.chrome--bottom .segmented',
+      LEGEND,
+      ...switcher(size.width),
     ]
     await enter(page)
     await clear(page, [...chrome, '.filter'], size)
@@ -1204,8 +1213,10 @@ for (const size of [
     }
     await clear(page, ['.filter', '.maplibregl-ctrl-attrib'], size)
     const info = await page.locator('.maplibregl-ctrl-attrib-button').boundingBox()
-    const zones = await page.locator('.chrome--bottom .segmented').boundingBox()
-    expect((info?.y ?? 0) + (info?.height ?? 0)).toBeLessThanOrEqual(zones?.y ?? 0)
+    // Over the zone switcher, which a phone does not have: there it is the foot of the screen.
+    const zones = switcher(size.width)[0]
+    const foot = zones ? (await page.locator(zones).boundingBox())?.y : size.height
+    expect((info?.y ?? 0) + (info?.height ?? 0)).toBeLessThanOrEqual(foot ?? 0)
     await clear(
       page,
       [
@@ -1215,7 +1226,7 @@ for (const size of [
         '.search__open',
         '.search__field',
         '.compass',
-        '.chrome--bottom .segmented',
+        ...switcher(size.width),
       ],
       size,
     )

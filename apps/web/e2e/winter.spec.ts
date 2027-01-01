@@ -9,7 +9,16 @@ import { pickView, stretchRevealLimit, viewPicker } from './map-views'
 import { mockMapterhorn, ON_ICE } from './mapterhorn-mock'
 import { BANDS, FILE, link, RATINGS, ratings, SOUTH, SPLIT } from './point-bulletin'
 import { mockSlopedDem } from './sloped-dem'
-import { expect, frameDrawn, keepPicture, type Locator, type Page, test } from './test'
+import {
+  expect,
+  frameDrawn,
+  keepPicture,
+  type Locator,
+  type Page,
+  raise,
+  settled,
+  test,
+} from './test'
 import { CENTRE, mockWinterDem, type Row, ridges } from './winter-mock'
 
 // The drawn winter map (spec 019), over an invented relief.
@@ -507,11 +516,21 @@ test('keeps two danger levels in sight on a phone on its side', { tag: '@light-m
   await bothSentences(page)
 })
 
-test('says that short steep faces can read flatter', { tag: '@light-map' }, async ({ page }) => {
+test('says that short steep faces can read flatter', { tag: '@light-map' }, async ({
+  page,
+  isMobile,
+}) => {
   await mockWinterDem(page, { zooms: [12, 13] })
   await open(page, at(13))
-  await legend(page).getByRole('button', { name: 'Winter details' }).click()
-  await inSight(legend(page).getByText('Short steep faces can read flatter than they are.'))
+  const faces = legend(page).getByText('Short steep faces can read flatter than they are.')
+  // The sheet of a phone says it further down, with no "i": at its full height, by scrolling.
+  if (isMobile) {
+    await raise(page)
+    await page.getByRole('button', { name: 'Change the height of the panel' }).press('ArrowUp')
+    await settled(page.locator('.view-sheet'))
+    await faces.scrollIntoViewIfNeeded()
+  } else await legend(page).getByRole('button', { name: 'Winter details' }).click()
+  await inSight(faces)
   // The two sentences are read with no tap, as before.
   await bothSentences(page)
 })

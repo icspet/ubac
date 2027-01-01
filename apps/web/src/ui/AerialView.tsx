@@ -15,7 +15,7 @@ import { LegendBox } from './LegendBox'
 import { LegendTrouble } from './LegendTrouble'
 import { LoadingColours } from './LoadingColours'
 import { privateFetch } from './privateFetch'
-import { legendHeight } from './publishHeight'
+import { ViewPanel } from './ViewPanel'
 
 export const PHOTO_NOTE = "Photo from a past flight, not today's snow. Dates vary by place."
 
@@ -135,23 +135,34 @@ export function AerialView({ map }: { map: MapLibreMap | null }) {
           : ''
 
   return (
-    <section
-      ref={legendHeight}
-      className="legend legend--aerial surface"
-      aria-label="Aerial legend"
-    >
-      {/* First in the box, which hangs from its bottom: it comes and goes without moving what is
-          under it. */}
-      <LegendBox>
-        <LegendTrouble said={status} retry={failed.length > 0 && retry} />
-        <GlacierNote map={map} view="aerial" />
-      </LegendBox>
-      <div className="legend__head">
-        <h2 className="legend__title">Aerial</h2>
-        <LoadingColours state={loading ? 'loading' : 'shown'} loading="Loading photo" />
-      </div>
-      <p className="legend__note">{PHOTO_NOTE}</p>
-      {names && <p className="legend__note">Photo: {names}.</p>}
-    </section>
+    <ViewPanel
+      map={map}
+      view="aerial"
+      label="Aerial legend"
+      slots={{
+        title: 'Aerial',
+        status: <LegendTrouble said={status} retry={failed.length > 0 && retry} />,
+        warning: <GlacierNote map={map} view="aerial" />,
+        loading: <LoadingColours state={loading ? 'loading' : 'shown'} loading="Loading photo" />,
+        note: <p className="legend__note">{PHOTO_NOTE}</p>,
+        source: names && <p className="legend__note">Photo: {names}.</p>,
+      }}
+      wide={(s) => (
+        <>
+          {/* First in the box, which hangs from its bottom: it comes and goes without moving what
+              is under it. */}
+          <LegendBox>
+            {s.status}
+            {s.warning}
+          </LegendBox>
+          <div className="legend__head">
+            <h2 className="legend__title">{s.title}</h2>
+            {s.loading}
+          </div>
+          {s.note}
+          {s.source}
+        </>
+      )}
+    />
   )
 }

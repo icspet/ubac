@@ -15,11 +15,11 @@ import { Info } from './Info'
 import { LegendBox } from './LegendBox'
 import { LegendTrouble } from './LegendTrouble'
 import { LoadingColours } from './LoadingColours'
-import { legendHeight } from './publishHeight'
 import { StationCard } from './StationCard'
 import { StationNotes } from './StationNotes'
 import { useEscape } from './useEscape'
 import { useStations } from './useStations'
+import { ViewPanel } from './ViewPanel'
 
 /** Half the side of a touch target (48 px). */
 const REACH_PX = 24
@@ -130,17 +130,17 @@ export default function StationsView({ map, drawing = false }: Props) {
 
   return (
     <>
-      <section
-        ref={legendHeight}
-        className="legend legend--stations surface"
-        aria-label="Stations legend"
+      <ViewPanel
+        map={map}
+        view="stations"
+        label="Stations legend"
         data-card={station !== undefined}
-      >
-        <LegendBox>
-          <LegendTrouble said={said} retry={failed.length > 0 && retry} />
-          <div className="legend__head">
-            <h2 className="legend__title">Stations</h2>
-            <Info label="Stations details">
+        slots={{
+          title: 'Stations',
+          status: <LegendTrouble said={said} retry={failed.length > 0 && retry} />,
+          loading: <LoadingColours state={loading ? 'loading' : 'shown'} loading="Loading" />,
+          details: (
+            <>
               <p className="legend__note">
                 Readings over {SHOWN_HOURS} h old are not shown. Some are automatic and not checked
                 yet: a few centimetres can be an error of the sensor.
@@ -148,38 +148,58 @@ export default function StationsView({ map, drawing = false }: Props) {
               <p className="legend__note">
                 No stations yet from Aragon, Andorra, Switzerland, Italy or Austria.
               </p>
-            </Info>
-            <LoadingColours state={loading ? 'loading' : 'shown'} loading="Loading" />
-          </div>
-          <StationNotes />
-          <ul className="stations-key">
-            <li>
-              <span className="stations-key__dot" aria-hidden="true" />
-              Under {OLD_HOURS} h old
-            </li>
-            <li>
-              <span className="stations-key__dot stations-key__dot--old" aria-hidden="true" />
-              {OLD_HOURS} to {SHOWN_HOURS} h old
-            </li>
-          </ul>
-          <GlacierNote map={map} view="stations" />
-          <p className="legend__note">
-            Snow depth:{' '}
-            {STATION_SOURCES.map(({ id, name, url }, i) => (
-              <Fragment key={id}>
-                {i > 0 && ', '}
-                <a href={url} target="_blank" rel="noopener">
-                  {name}
-                </a>
-              </Fragment>
-            ))}
-            .
-          </p>
-          <a className="legend__link" href={BULLETINS_URL} target="_blank" rel="noopener">
-            Avalanche bulletins
-          </a>
-        </LegendBox>
-      </section>
+            </>
+          ),
+          note: <StationNotes />,
+          strip: (
+            <ul className="stations-key">
+              <li>
+                <span className="stations-key__dot" aria-hidden="true" />
+                Under {OLD_HOURS} h old
+              </li>
+              <li>
+                <span className="stations-key__dot stations-key__dot--old" aria-hidden="true" />
+                {OLD_HOURS} to {SHOWN_HOURS} h old
+              </li>
+            </ul>
+          ),
+          warning: <GlacierNote map={map} view="stations" />,
+          source: (
+            <p className="legend__note">
+              Snow depth:{' '}
+              {STATION_SOURCES.map(({ id, name, url }, i) => (
+                <Fragment key={id}>
+                  {i > 0 && ', '}
+                  <a href={url} target="_blank" rel="noopener">
+                    {name}
+                  </a>
+                </Fragment>
+              ))}
+              .
+            </p>
+          ),
+          links: (
+            <a className="legend__link" href={BULLETINS_URL} target="_blank" rel="noopener">
+              Avalanche bulletins
+            </a>
+          ),
+        }}
+        wide={(s) => (
+          <LegendBox>
+            {s.status}
+            <div className="legend__head">
+              <h2 className="legend__title">{s.title}</h2>
+              <Info label="Stations details">{s.details}</Info>
+              {s.loading}
+            </div>
+            {s.note}
+            {s.strip}
+            {s.warning}
+            {s.source}
+            {s.links}
+          </LegendBox>
+        )}
+      />
       {station && <StationCard map={map} station={station} now={now} onClose={close} />}
     </>
   )

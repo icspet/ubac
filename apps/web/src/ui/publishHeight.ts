@@ -1,9 +1,8 @@
-type Name =
-  | '--filter-height'
-  | '--track-panel-height'
-  | '--legend-height'
-  | '--region-height'
-  | '--glacier-height'
+type Name = '--filter-height' | '--track-panel-height' | '--region-height' | '--glacier-height'
+
+/** What the low height of the sheet covers of the foot of a phone, or 0 where there is none. */
+export const sheetCovers = () =>
+  Number.parseFloat(document.documentElement.style.getPropertyValue('--sheet-low')) || 0
 
 /** A `ref` that keeps the height of its element in a CSS variable, for what goes beside it. */
 export const publishHeight = (name: Name) => (element: HTMLElement | null) => {
@@ -28,5 +27,3 @@ export const publishHeight = (name: Name) => (element: HTMLElement | null) => {
 export const regionHeight = publishHeight('--region-height')
 /** The crevasse warning on top of a phone's sheet, which grows by it. */
 export const glacierHeight = publishHeight('--glacier-height')
-/** On every legend: on a phone the scale and the credit of the map go over it (MapView.css). */
-export const legendHeight = publishHeight('--legend-height')

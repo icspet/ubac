@@ -1,0 +1,306 @@
+/* The sheet at the foot of a phone held upright (spec 022). Its place, its sides and its corners
+   come from `sheet.ts`, as `transform` and `clip-path`. */
+.view-sheet {
+  position: absolute;
+  /* From just over the top row, which it covers at its full height, to the foot. Never under the
+     status bar. */
+  top: max(env(safe-area-inset-top), var(--ubac-edge-top) - 4px);
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  background: var(--ubac-surface);
+  color: var(--ubac-fg);
+  touch-action: none;
+  will-change: transform, clip-path;
+  /* Read by the script: an `env()` cannot be asked for. */
+  scroll-margin-bottom: env(safe-area-inset-bottom);
+}
+
+/* Over the top row, which is otherwise over it, with its lists. */
+.view-sheet[data-over] {
+  z-index: 4;
+}
+
+/* A card of the bulletin or of a station stands in its place. */
+.view-sheet[data-card="true"] {
+  display: none;
+}
+
+.view-sheet__head {
+  flex: none;
+  padding: 0 24px 4px;
+  cursor: grab;
+}
+
+.view-sheet__grab {
+  position: relative;
+  display: block;
+  width: 72px;
+  height: 22px;
+  margin: 0 auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: grab;
+}
+
+.view-sheet__grab::before {
+  content: "";
+  position: absolute;
+  top: 9px;
+  left: 18px;
+  width: 36px;
+  height: 4px;
+  border-radius: var(--ubac-radius-full);
+  background: var(--ubac-grafit-500);
+}
+
+/* 48 px to press, down over what is under it. What is pressed there is over it. */
+.view-sheet__grab::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 calc(100% - var(--ubac-touch));
+}
+
+.view-sheet__head > :not(.view-sheet__grab) :is(button, a, input[type="range"]) {
+  position: relative;
+}
+
+.view-sheet__grab:focus-visible {
+  border-radius: var(--ubac-radius-chip);
+  corner-shape: var(--ubac-corner);
+  outline: var(--ubac-focus-ring);
+  outline-offset: -2px;
+}
+
+.view-sheet__title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 38px;
+}
+
+.view-sheet__title h2 {
+  margin: 0;
+  font: 800 24px / 1.1 var(--ubac-font-sans);
+  letter-spacing: -0.015em;
+}
+
+.view-sheet__aside {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  column-gap: 8px;
+  margin-left: auto;
+  color: var(--ubac-grafit-300);
+  font: var(--ubac-type-figure-small);
+  /* Loading words come and go with nothing under them moving. */
+  min-height: 1lh;
+  text-align: right;
+}
+
+/* Under the date, not beside it: the title keeps its lines and the day buttons their place. */
+.view-sheet--avalanche:not([data-folded]) .view-sheet__aside {
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.view-sheet__aside .legend__loading:empty {
+  display: none;
+}
+
+/* At the low height the title gives its room to the map; the sheet keeps its name. */
+.view-sheet[data-folded] .view-sheet__title {
+  min-height: 0;
+}
+
+.view-sheet[data-folded] .view-sheet__title h2 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* With the title: the low height has no room for it. */
+.view-sheet[data-folded] .view-sheet__controls {
+  display: none;
+}
+
+.view-sheet__controls .day-pick {
+  display: flex;
+  width: max-content;
+  margin-bottom: 8px;
+}
+
+.view-sheet__peek {
+  display: flow-root;
+  /* The notes that run as one paragraph take their line height from the box they are in. */
+  font: var(--ubac-type-note);
+}
+
+.view-sheet__body {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  /* Its own: that of the sheet does not reach into what can scroll. */
+  touch-action: none;
+  overscroll-behavior: none;
+  scrollbar-width: none;
+  padding: 6px 24px calc(24px + env(safe-area-inset-bottom));
+}
+
+.view-sheet[data-at="full"] .view-sheet__body {
+  overflow-y: auto;
+  touch-action: pan-y;
+}
+
+/* Under the foot of the screen at the low height: nothing there takes a press. */
+.view-sheet[data-folded] .view-sheet__body {
+  pointer-events: none;
+}
+
+/* The colours of a view: one bar with its words under it. */
+.view-sheet__strip .legend__list:not(.legend__scale, .sun-key) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 3px;
+  margin-bottom: 8px;
+}
+
+.view-sheet__strip .legend__list:not(.legend__scale, .sun-key) .legend__row {
+  flex: 1 0 auto;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.view-sheet__strip .legend__list:not(.legend__scale, .sun-key) .legend__swatch {
+  align-self: stretch;
+  width: auto;
+  height: 10px;
+}
+
+.view-sheet__strip .legend__figure {
+  font: var(--ubac-type-figure-small);
+}
+
+/* Alone, the grey is no bar: beside its word it takes one line. */
+.view-sheet--winter .view-sheet__strip .legend__list .legend__row.unknown-key {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+}
+
+.view-sheet--winter .view-sheet__strip .legend__list .unknown-key .legend__swatch {
+  align-self: center;
+  width: 24px;
+}
+
+/* Nine bands, lowest first, each said by where it starts, in km. */
+.view-sheet--elevation .view-sheet__strip .legend__list {
+  flex-direction: row-reverse;
+  flex-wrap: nowrap;
+}
+
+.view-sheet--elevation .view-sheet__strip .legend__row {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.view-sheet--elevation .view-sheet__strip .legend__figure {
+  font-size: 0;
+}
+
+.view-sheet--elevation .view-sheet__strip .legend__figure::after {
+  content: attr(data-short);
+  font: var(--ubac-type-figure-small);
+}
+
+/* Not read out, where the browser knows how: the whole words of the band are. */
+@supports (content: "x" / "") {
+  .view-sheet--elevation .view-sheet__strip .legend__figure::after {
+    content: attr(data-short) / "";
+  }
+}
+
+/* The danger scale in two rows, each level still with its number and word: the low height is for
+   the map too (SC-001). */
+.view-sheet__strip .legend__scale {
+  grid-template-columns: repeat(3, auto);
+  grid-template-rows: repeat(2, auto);
+  gap: 4px 8px;
+  margin-bottom: 6px;
+}
+
+.view-sheet__strip .danger {
+  gap: 4px;
+  font: var(--ubac-type-note);
+  color: var(--ubac-fg);
+}
+
+.view-sheet__strip .danger__swatch {
+  width: 12px;
+  height: 12px;
+}
+
+/* One paragraph: apart, the two notes of the bulletins take a line more. */
+.view-sheet--avalanche .view-sheet__peek .legend__note:not(.glacier-note *) {
+  display: inline;
+}
+
+.view-sheet__peek .legend__status:not(:empty) {
+  margin-bottom: 4px;
+}
+
+.view-sheet__strip .sun-key {
+  margin-bottom: 8px;
+}
+
+.view-sheet__strip .stations-key {
+  margin-block: 0 8px;
+}
+
+.view-sheet .legend__note + .legend__note,
+.view-sheet .view-notes + .legend__note {
+  margin-top: 4px;
+}
+
+.view-sheet__peek .glacier-note {
+  margin-top: 6px;
+}
+
+.view-sheet__body > * {
+  margin-block: 0 12px;
+}
+
+/* The calendar opens over the sheet, from under its handle. */
+.view-sheet .day-picker__panel {
+  --from: top left;
+  top: 24px;
+  right: 16px;
+  bottom: auto;
+  left: 16px;
+}
+
+/* The day and the hour are 48 px to press and take less on screen, so that the low height of Sun
+   leaves as much map as the others. */
+.view-sheet__aside .sun-when {
+  margin-block: -8px;
+}
+
+.view-sheet__strip .sun-hour {
+  margin-block: -8px;
+}
+
+/* The grey is no step of the bar, nor a bar across the sheet where it takes a row of its own. */
+.view-sheet__strip .legend__list:not(.legend__scale, .sun-key) .unknown-key {
+  flex-grow: 0;
+  min-width: 56px;
+}

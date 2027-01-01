@@ -1,11 +1,7 @@
 import { type RefObject, useEffect, useRef, useState } from 'react'
 import { motionQuery, PHONE_UPRIGHT } from '../media'
+import { AHEAD, follow, SLOP, speedOf, swallowClick, type Trail } from './sheet'
 import { advance, atRest, type Spring } from './spring'
-
-/** A press moves this much before it is a drag, so that the buttons beside the handle still work. */
-const SLOP = 6
-/** How far ahead a flick is followed to choose where the panel stops, in seconds. */
-const AHEAD = 0.18
 
 interface Props {
   /** What the panel is, for the button's name: "filter", "point". */
@@ -100,7 +96,7 @@ export function SheetHandle({ name, media = PHONE_UPRIGHT, whole: fixed = false,
 
     /** `stop`: where it was going before the finger came. */
     let drag: { id: number; from: number; x: number; stop: number; moving: boolean } | null = null
-    let trail: { y: number; t: number }[] = []
+    let trail: Trail = []
     const down = (event: PointerEvent) => {
       if (!phone.matches || drag || !event.isPrimary || event.button !== 0) return
       const stop = at.target
@@ -125,10 +121,7 @@ export function SheetHandle({ name, media = PHONE_UPRIGHT, whole: fixed = false,
         return
       }
       at = { ...at, x: Math.max(0, drag.x + by), v: 0 }
-      trail = [
-        ...trail.filter(({ t }) => event.timeStamp - t < 80),
-        { y: event.clientY, t: event.timeStamp },
-      ]
+      trail = follow(trail, event.clientY, event.timeStamp)
       draw()
     }
     const up = (event: PointerEvent) => {
@@ -138,21 +131,12 @@ export function SheetHandle({ name, media = PHONE_UPRIGHT, whole: fixed = false,
       if (!moving) return
       // Taken away by the browser, and not let go: it goes back.
       if (event.type === 'pointercancel') return settle(stop)
-      const [first, last] = [trail[0], trail.at(-1)]
-      const time = first && last ? (last.t - first.t) / 1000 : 0
-      const still = !last || event.timeStamp - last.t > 80
-      const v = first && last && time > 0 && !still ? (last.y - first.y) / time : 0
+      const v = speedOf(trail, event.timeStamp)
       at = { ...at, v }
       const ahead = at.x + v * AHEAD
       const stops = [0, given(), given() + rest]
       settle(stops.reduce((a, b) => (Math.abs(b - ahead) < Math.abs(a - ahead) ? b : a)))
-      // The click that ends a drag is not a press of the button under the finger.
-      const swallow = (click: Event) => {
-        click.preventDefault()
-        click.stopPropagation()
-      }
-      head.addEventListener('click', swallow, { capture: true, once: true })
-      window.setTimeout(() => head.removeEventListener('click', swallow, { capture: true }))
+      swallowClick(head)
     }
     const whenSmall = () => at.target > 0 && settle(0)
     // A bulletin that arrives with the panel small can bring an alert, which has to stay too.

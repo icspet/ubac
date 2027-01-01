@@ -15,8 +15,8 @@ import { Info } from './Info'
 import { LegendBox } from './LegendBox'
 import { LegendTrouble } from './LegendTrouble'
 import { LoadingColours } from './LoadingColours'
-import { legendHeight } from './publishHeight'
 import { UnknownKey } from './UnknownKey'
+import { ViewPanel } from './ViewPanel'
 
 /** On screen with the legend; the open calendar covers it for a moment (spec 016, FR-006). */
 export const SUN_NOTE =
@@ -115,57 +115,83 @@ export function SunView({ map, onLight }: Props) {
           .join(' ')
 
   return (
-    <section ref={legendHeight} className="legend legend--sun surface" aria-label="Sun legend">
-      {/* What scrolls on a very low screen. The calendar opens over the legend, so it stays out. */}
-      <LegendBox>
-        <LegendTrouble
-          said={said}
-          retry={!broken && (failed || (missing && status === 'shown')) && retry}
-        />
-        <GlacierNote map={map} view="sun" />
-      </LegendBox>
-      <div className="sun-top">
-        <div className="legend__head">
-          <h2 className="legend__title">Sun</h2>
-          <Info label="Sun details">
-            <p className="legend__note">Hours are in Central European time.</p>
-          </Info>
+    <ViewPanel
+      map={map}
+      view="sun"
+      label="Sun legend"
+      slots={{
+        title: 'Sun',
+        status: (
+          <LegendTrouble
+            said={said}
+            retry={!broken && (failed || (missing && status === 'shown')) && retry}
+          />
+        ),
+        warning: <GlacierNote map={map} view="sun" />,
+        details: <p className="legend__note">Hours are in Central European time.</p>,
+        loading: (
           <LoadingColours
             state={!failed && status === 'loading' ? 'loading' : 'shown'}
             loading="Computing"
           />
-        </div>
-        <div className="sun-when">
-          <DayPicker
-            value={picked.day}
-            today={today}
-            onChange={(day) => setPicked({ ...picked, day })}
-          />
-          {/* The slider says it to a screen reader. */}
-          <span className="legend__figure" aria-hidden="true">
-            {clockText(picked.minutes)}
-          </span>
-        </div>
-      </div>
-      <input
-        type="range"
-        className="sun-hour"
-        aria-label="Hour"
-        aria-valuetext={clockText(picked.minutes)}
-        min={0}
-        max={DAY_MINUTES - STEP_MINUTES}
-        step={STEP_MINUTES}
-        value={picked.minutes}
-        onChange={(e) => setPicked({ ...picked, minutes: Number(e.target.value) })}
-      />
-      <ul className="legend__list sun-key">
-        <li className="legend__row">
-          <span className="legend__swatch sun-key__shade" />
-          Shade
-        </li>
-        <UnknownKey>Not computed</UnknownKey>
-      </ul>
-      <p className="legend__note">{SUN_NOTE}</p>
-    </section>
+        ),
+        aside: (
+          <div className="sun-when">
+            <DayPicker
+              value={picked.day}
+              today={today}
+              onChange={(day) => setPicked({ ...picked, day })}
+            />
+            {/* The slider says it to a screen reader. */}
+            <span className="legend__figure" aria-hidden="true">
+              {clockText(picked.minutes)}
+            </span>
+          </div>
+        ),
+        strip: (
+          <>
+            <input
+              type="range"
+              className="sun-hour"
+              aria-label="Hour"
+              aria-valuetext={clockText(picked.minutes)}
+              min={0}
+              max={DAY_MINUTES - STEP_MINUTES}
+              step={STEP_MINUTES}
+              value={picked.minutes}
+              onChange={(e) => setPicked({ ...picked, minutes: Number(e.target.value) })}
+            />
+            <ul className="legend__list sun-key">
+              <li className="legend__row">
+                <span className="legend__swatch sun-key__shade" />
+                Shade
+              </li>
+              <UnknownKey>Not computed</UnknownKey>
+            </ul>
+          </>
+        ),
+        note: <p className="legend__note">{SUN_NOTE}</p>,
+      }}
+      wide={(s) => (
+        <>
+          {/* What scrolls on a very low screen. The calendar opens over the legend, so it stays
+              out. */}
+          <LegendBox>
+            {s.status}
+            {s.warning}
+          </LegendBox>
+          <div className="sun-top">
+            <div className="legend__head">
+              <h2 className="legend__title">{s.title}</h2>
+              <Info label="Sun details">{s.details}</Info>
+              {s.loading}
+            </div>
+            {s.aside}
+          </div>
+          {s.strip}
+          {s.note}
+        </>
+      )}
+    />
   )
 }

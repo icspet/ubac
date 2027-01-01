@@ -3,7 +3,16 @@ import { DAY, mockBulletin } from './bulletin-mock'
 import { drawnLink } from './drawn-link'
 import { pickView } from './map-views'
 import { ON_ICE } from './mapterhorn-mock'
-import { expect, frameDrawn, keepPicture, type Locator, type Page, sizeTag, test } from './test'
+import {
+  closeCredit,
+  expect,
+  frameDrawn,
+  keepPicture,
+  type Locator,
+  type Page,
+  sizeTag,
+  test,
+} from './test'
 import { holdIce, withoutIce } from './without-ice'
 
 test.use({ map: 'heights' })
@@ -34,7 +43,7 @@ const SIZES: Size[] = [
 ]
 
 /** The legend of whichever view is on. */
-const legend = (page: Page) => page.locator('.legend')
+const legend = (page: Page) => page.locator(':is(.legend, .view-sheet)')
 
 const moveToIce = (page: Page) =>
   page.evaluate((at) => window.__ubacMap?.jumpTo({ center: at, zoom: 12 }), ON_ICE)
@@ -45,13 +54,16 @@ const more = (page: Page) => legend(page).getByText('More below')
 /** The controls end inside the legend's glass, and clear of the zone switcher. */
 async function inPlace(page: Page, controls: Locator[]) {
   const glass = await legend(page).boundingBox()
-  const switcher = await page.locator('.chrome--bottom .segmented').boundingBox()
-  if (!glass || !switcher) throw new Error('the legend or the zone switcher is not on screen')
+  // A phone has no zone switcher to stay clear of.
+  const zones = page.locator('.chrome--bottom .segmented')
+  const switcher = (await zones.count()) ? await zones.boundingBox() : null
+  if (!glass) throw new Error('the legend is not on screen')
   for (const control of controls) {
     const box = await control.boundingBox()
     if (!box) throw new Error(`${control} is not on screen`)
     expect(box.y + box.height, `${control}`).toBeLessThanOrEqual(glass.y + glass.height + 0.5)
     const under =
+      !!switcher &&
       box.x < switcher.x + switcher.width &&
       switcher.x < box.x + box.width &&
       box.y < switcher.y + switcher.height &&
@@ -120,8 +132,12 @@ for (const [view, sizes] of CASES) {
       await page.setViewportSize({ width, height })
       await mockBulletin(page, { files: { ...TOMORROW } })
       const release = await openView(page, view, line)
-      const controls =
-        view === 'Elevation'
+      // The sheet of an upright phone is anchored to the foot and grows with what it has to say, so
+      // what is on it and on it stands rises. There, what stays is the top of the screen.
+      const sheet = width <= 720 && height > 500
+      const controls = sheet
+        ? [page.getByRole('button', { name: /^Map view/ }), page.locator('.compass')]
+        : view === 'Elevation'
           ? [
               legend(page).getByRole('button', { name: 'Elevation details' }),
               legend(page).locator('.legend__row').last(),
@@ -143,7 +159,8 @@ for (const [view, sizes] of CASES) {
       release()
       await expect(warning(page)).toHaveCount(1, { timeout: 60_000 })
       unmoved(before, await boxes(page, controls))
-      await inPlace(page, controls)
+      if (sheet) await expect(warning(page)).toBeInViewport({ ratio: 1 })
+      else await inPlace(page, controls)
       await keepPicture(page, `${view}-${size.replaceAll(' ', '-')}`)
     })
   }
@@ -371,8 +388,8 @@ for (const { width, height } of [
   }
 }
 
-// Where the warning is cut, only these words say that it goes on.
-test('the panel says that the warning goes on, until its end is reached', {
+// The panel of a line ends over the sheet, so nothing cuts the warning on the smallest phone.
+test('the warning of the view is whole under the panel of a line, without scrolling', {
   tag: '@light-map',
 }, async ({ page, isMobile }) => {
   test.skip(!isMobile, 'a phone held upright')
@@ -382,11 +399,10 @@ test('the panel says that the warning goes on, until its end is reached', {
   await openLine(page, 'opened')
   await pickView(page, 'Slope')
   await moveToIce(page)
-  await expect(page.locator('.glacier-note p:visible')).toHaveCount(1)
-  const said = page.locator('.track-panel').getByText('More below')
-  await expect(said).toBeInViewport({ ratio: 1 })
-  await page.locator('.track-panel__body').evaluate((el) => el.scrollTo(0, el.scrollHeight))
-  await expect(said).toHaveCount(0)
+  await closeCredit(page)
+  const note = page.locator('.view-sheet .glacier-note p')
+  await expect(note).toHaveCount(1)
+  await expect.poll(() => uncovered(note)).toBe(true)
 })
 
 for (const line of ['opened with its charts', 'being drawn'] as const) {
@@ -416,15 +432,6 @@ const uncovered = (text: Locator) =>
     )
   })
 
-/** The credit opens by itself with a new source, over what is under it. Closed from the page, with
-    nothing to wait for: it closes by itself too. */
-const closeCredit = (page: Page) =>
-  page.evaluate(() =>
-    document
-      .querySelector<HTMLElement>('.maplibregl-compact-show .maplibregl-ctrl-attrib-button')
-      ?.click(),
-  )
-
 /** The two sentences of the drawn snow, once and without scrolling. */
 async function readsWinter(page: Page) {
   const notes = page.locator('.view-notes p:visible')
@@ -445,7 +452,7 @@ async function readsOnce(page: Page, view: (typeof LINE_VIEWS)[number]) {
   if (view === 'Winter') await readsWinter(page)
   if (view === 'Slope')
     await expect(
-      page.locator('.track-panel').getByText('Slope is not avalanche danger.'),
+      page.locator('.view-sheet').getByText('Slope is not avalanche danger.'),
     ).toBeInViewport({ ratio: 1 })
 }
 
@@ -456,13 +463,8 @@ for (const { width, height } of PHONES.slice(0, 3)) {
     test.skip(!isMobile, 'a phone held upright')
     await page.setViewportSize({ width, height })
     const release = await openView(page, 'Slope', true)
-    const controls = [
-      page.getByRole('button', { name: 'Remove line' }),
-      page.getByRole('link', { name: 'Avalanche bulletins' }).first(),
-      page.locator('.track-panel__note'),
-      page.getByRole('button', { name: 'Slope details' }),
-      page.locator('.maplibregl-ctrl-attrib-button'),
-    ]
+    // What is at the foot of the panel goes up with the sheet, which grows with the warning.
+    const controls = [page.getByRole('button', { name: 'Remove line' })]
     await expect(legend(page).locator('.legend__loading')).toHaveText('', { timeout: 60_000 })
     await expect(page.locator('.glacier-note')).toHaveCount(0)
     // Read until every control has a box: that of the credit's button now and then comes back empty

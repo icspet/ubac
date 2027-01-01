@@ -11,13 +11,12 @@ import {
 } from '@ubac/map-engine'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
-import { DOCKED_UPRIGHT, PHONE_LOWEST } from '../media'
+import { PHONE_LOWEST } from '../media'
 import { AvalancheScale } from './AvalancheScale'
 import { BULLETINS_URL, NOTES } from './avalancheCopy'
 import { GlacierNote } from './GlacierNote'
 import { LegendBox } from './LegendBox'
 import { LoadingColours } from './LoadingColours'
-import { legendHeight } from './publishHeight'
 import { RegionCard } from './RegionCard'
 import { Segmented } from './Segmented'
 import { type Summary, useSummaries } from './useBulletin'
@@ -25,6 +24,7 @@ import { type Tapped, useBulletinMap } from './useBulletinMap'
 import { useEscape } from './useEscape'
 import { useMedia } from './useMedia'
 import { useReveal } from './useReveal'
+import { ViewPanel } from './ViewPanel'
 
 /** Every bulletin layer with something to see: they come in together. */
 const COLOURS: Colours = {
@@ -107,11 +107,9 @@ export function AvalancheView({ map, drawing = false }: Props) {
   // The same ratings read again name the same colours.
   const painted = `${day} ${summary.status} ${[...levels].join()}`
   const colours = useReveal(map, COLOURS, { waiting, painted, stale: hadColours })
-  // Where the figures and the warning do not both fit, the figures scroll with it, under it. On a
-  // small phone held sideways the link too, or the danger sentences would leave the screen.
+  // On a small phone held sideways the figures and the link scroll with the warning, under it, or
+  // the danger sentences would leave the screen.
   const tiny = useMedia(PHONE_LOWEST)
-  const full = useMedia(DOCKED_UPRIGHT) || tiny
-
   useEffect(() => {
     if (drawing) setTapped(null)
   }, [drawing])
@@ -123,76 +121,95 @@ export function AvalancheView({ map, drawing = false }: Props) {
 
   useEscape(tapped !== null, close, 'window')
 
-  // One block, so that the notes can run as one paragraph.
-  const figures = (
-    <div>
-      <div className="legend__head">
-        <h2 className="legend__title">
-          Avalanche danger
-          <span className="legend__day">
-            {formatDay(day)}
-            {/* Shapes that failed are not coming: the line above says so. */}
-            <LoadingColours
-              state={shapesFailed ? 'shown' : waiting ? 'loading' : colours}
-              loading="Loading"
-              incomplete="Incomplete"
-            />
-          </span>
-        </h2>
-        {hasTomorrow && (
-          <Segmented
-            className="day-pick"
-            legend="Day"
-            name="bulletin-day"
-            options={DAYS}
-            value={isTomorrow ? 'tomorrow' : 'today'}
-            onChange={(id) => pick(id === 'tomorrow' ? tomorrow : today)}
-          />
-        )}
+  const slots = {
+    title: 'Avalanche danger',
+    aside: formatDay(day),
+    // Shapes that failed are not coming: the line above says so.
+    loading: (
+      <LoadingColours
+        state={shapesFailed ? 'shown' : waiting ? 'loading' : colours}
+        loading="Loading"
+        incomplete="Incomplete"
+      />
+    ),
+    status: (
+      <div className="legend__notice">
+        {/* Always mounted, so screen readers announce the text when it is set or cleared. */}
+        <p className="legend__status" role="status">
+          {notice(summary, levels.size, late)}
+        </p>
+        <p className="legend__status legend__status--room" aria-hidden="true">
+          {todayNotice}
+        </p>
       </div>
-      <AvalancheScale />
-      {NOTES.map((note) => (
-        // The space keeps the two apart where they run as one paragraph.
-        <Fragment key={note}>
-          <p className="legend__note">{note}</p>{' '}
-        </Fragment>
-      ))}
-    </div>
-  )
-
-  const link = (
-    <a className="legend__link" href={BULLETINS_URL} target="_blank" rel="noopener">
-      Official bulletins
-    </a>
-  )
+    ),
+    warning: <GlacierNote map={map} view="avalanche" />,
+    controls: hasTomorrow && (
+      <Segmented
+        className="day-pick"
+        legend="Day"
+        name="bulletin-day"
+        options={DAYS}
+        value={isTomorrow ? 'tomorrow' : 'today'}
+        onChange={(id) => pick(id === 'tomorrow' ? tomorrow : today)}
+      />
+    ),
+    strip: <AvalancheScale />,
+    note: NOTES.map((note) => (
+      // The space keeps the two apart where they run as one paragraph.
+      <Fragment key={note}>
+        <p className="legend__note">{note}</p>{' '}
+      </Fragment>
+    )),
+    links: (
+      <a className="legend__link" href={BULLETINS_URL} target="_blank" rel="noopener">
+        Official bulletins
+      </a>
+    ),
+  }
 
   return (
     <>
-      <section
-        ref={legendHeight}
-        className="legend legend--avalanche surface"
-        aria-label="Avalanche legend"
+      <ViewPanel
+        map={map}
+        view="avalanche"
+        label="Avalanche legend"
         data-card={tapped !== null}
-      >
-        {/* First, and what scrolls: the legend hangs from its bottom, so nothing under this box
-            moves when it has more or less to say. */}
-        <LegendBox>
-          <div className="legend__notice">
-            {/* Always mounted, so screen readers announce the text when it is set or cleared. */}
-            <p className="legend__status" role="status">
-              {notice(summary, levels.size, late)}
-            </p>
-            <p className="legend__status legend__status--room" aria-hidden="true">
-              {todayNotice}
-            </p>
-          </div>
-          <GlacierNote map={map} view="avalanche" />
-          {full && figures}
-          {tiny && link}
-        </LegendBox>
-        {!full && figures}
-        {!tiny && link}
-      </section>
+        slots={slots}
+        wide={(s) => {
+          // One block, so that the notes can run as one paragraph.
+          const figures = (
+            <div>
+              <div className="legend__head">
+                <h2 className="legend__title">
+                  {s.title}
+                  <span className="legend__day">
+                    {s.aside}
+                    {s.loading}
+                  </span>
+                </h2>
+                {s.controls}
+              </div>
+              {s.strip}
+              {s.note}
+            </div>
+          )
+          return (
+            <>
+              {/* First, and what scrolls: the legend hangs from its bottom, so nothing under this
+                  box moves when it has more or less to say. */}
+              <LegendBox>
+                {s.status}
+                {s.warning}
+                {tiny && figures}
+                {tiny && s.links}
+              </LegendBox>
+              {!tiny && figures}
+              {!tiny && s.links}
+            </>
+          )
+        }}
+      />
       {tapped && (
         <RegionCard
           map={map}

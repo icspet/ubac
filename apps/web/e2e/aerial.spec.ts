@@ -5,7 +5,7 @@ import { COLOURS, type MockedService, mockAerial, PHOTO_URL, type Rgb } from './
 import { FORBIDDEN } from './forbidden'
 import { pickView } from './map-views'
 import { mockDem, mockMapterhorn } from './mapterhorn-mock'
-import { expect, type Page, test } from './test'
+import { expect, LEGEND, type Page, switcher, test } from './test'
 
 test.use({ map: 'light' })
 
@@ -192,7 +192,7 @@ test.describe('aerial view', () => {
     await expect(retry(page)).toHaveCount(0)
   })
 
-  test('says it is loading without moving a control', async ({ page }) => {
+  test('says it is loading without moving a control', async ({ page, isMobile }) => {
     const mock = await mockAerial(page)
     const release = mock.hold()
     await open(page)
@@ -201,10 +201,12 @@ test.describe('aerial view', () => {
     await expect(words).toHaveText('Loading photo')
     const boxes = () =>
       Promise.all(
-        ['.legend', '.legend__title', '.segmented', '.compass'].map(async (selector) => {
-          const box = await page.locator(selector).first().boundingBox()
-          return Object.values(box ?? {})
-        }),
+        [LEGEND, ...(isMobile ? [] : ['.legend__title', '.segmented']), '.compass'].map(
+          async (selector) => {
+            const box = await page.locator(selector).first().boundingBox()
+            return Object.values(box ?? {})
+          },
+        ),
       )
     // Past the slide in of the legend, which is not the wait moving it.
     await legend(page).evaluate((box) => Promise.all(box.getAnimations().map((a) => a.finished)))
@@ -275,7 +277,9 @@ test.describe('aerial view', () => {
     await pickView(page, 'Aerial')
     await expect(retry(page)).toBeVisible()
     expect((await retry(page).boundingBox())?.height).toBeGreaterThan(47.99)
-    const { violations } = await new AxeBuilder({ page }).include('.legend').analyze()
+    const { violations } = await new AxeBuilder({ page })
+      .include(':is(.legend, .view-sheet)')
+      .analyze()
     expect(violations).toEqual([])
   })
 
@@ -300,9 +304,9 @@ test.describe('aerial view', () => {
         '.open-track',
         width > 720 ? '.search__field' : '.search__open',
         '.compass',
-        '.segmented',
+        ...switcher(width),
         '.maplibregl-ctrl-attrib',
-        '.legend',
+        LEGEND,
       ]
       const boxes = await Promise.all(
         controls.map(async (selector) => {
@@ -311,7 +315,8 @@ test.describe('aerial view', () => {
           return { selector, ...found }
         }),
       )
-      await expect(legend(page)).toBeInViewport({ ratio: 1 })
+      // Of the sheet of a phone, what is on screen at its low height.
+      await expect(page.locator(':is(.legend, .view-sheet__peek)')).toBeInViewport({ ratio: 1 })
       for (const [i, a] of boxes.entries()) {
         for (const b of boxes.slice(i + 1)) {
           const covered =

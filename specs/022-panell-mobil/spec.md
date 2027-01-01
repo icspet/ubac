@@ -81,7 +81,7 @@ La referència és Flighty: un sol panell a baix, amb tres alçades, que es mou 
 
 ### Edge Cases
 
-- **Mòbil de costat i pantalles baixes**: no hi caben tres alçades. Hi ha la baixa i la completa.
+- **Mòbil de costat i pantalles baixes**: en un mòbil dret on no caben tres alçades hi ha la baixa i la completa. De costat (500 px d'alt o menys) es manté la llegenda d'abans.
 - **Emmagatzematge ple o bloquejat**: el lloc no es desa i es diu. El mapa continua.
 - **Un punt marcat amb el panell a l'alçada baixa**: la targeta del punt queda per sobre del panell i no tapa l'avís.
 - **Moviment reduït**: el panell canvia d'alçada sense animació, però segueix el dit.
@@ -90,7 +90,7 @@ La referència és Flighty: un sol panell a baix, amb tres alçades, que es mou 
 
 - **FR-001**: Un sol component MUST dur l'arrossegament, les alçades i l'animació de tots els continguts.
 - **FR-002**: Els colors, la data, la font i l'avís d'una vista de pendent, neu o allaus MUST ser visibles o a un sol toc a qualsevol alçada; l'avís MUST ser sempre visible fins que el panell es canvia de pestanya (constitució I).
-- **FR-003**: Els canvis de vista i d'alçada MUST NOT moure la càmera ni l'escala.
+- **FR-003**: Els canvis de vista i d'alçada MUST NOT moure la càmera. L'escala i la «i» queden fixes sobre l'alçada baixa, i només pugen quan aquesta creix perquè hi càpiga un avís.
 - **FR-004**: Cada zona tàctil MUST fer almenys 48 px.
 - **FR-005**: Arrossegar MUST NOT fer cap lectura de dades ni tornar a dibuixar el mapa (constitució V).
 - **FR-006**: Els llocs desats MUST quedar només al dispositiu, sense cap petició de xarxa (constitució VI).
