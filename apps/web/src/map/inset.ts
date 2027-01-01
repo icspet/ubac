@@ -10,8 +10,7 @@ const BESIDE = 100
 
 /**
  * What the controls and an open panel cover, measured, so the camera can keep what it shows clear
- * of them. The panel is one on the right, over the top of an upright phone or a sheet from its
- * bottom.
+ * of them. The panel is one on the right: an upright phone has its sheet instead.
  */
 export function measureInset(panel: DOMRect | undefined, width: number, height: number): Inset {
   const rect = (selector: string) => document.querySelector(selector)?.getBoundingClientRect()
@@ -19,15 +18,12 @@ export function measureInset(panel: DOMRect | undefined, width: number, height: 
   const legend = rect('.legend')
   const switcher = rect('.chrome--bottom .segmented')?.top ?? height
   if (window.matchMedia(PHONE_UPRIGHT).matches) {
-    const sheet = panel && panel.bottom >= height - 1
-    // The sheet at its low height, wherever it is now: the camera does not go by its height.
-    const under = Math.min(height - sheetCovers(), sheet ? panel.top : height)
-    const top = (panel && !sheet ? panel.bottom : row) + GAP
+    const top = row + GAP
     return {
       top,
-      // On a short phone the panel of a line and the low sheet can leave next to no map, and a line
-      // framed in that is seen from far away: it then reaches under the sheet.
-      bottom: Math.min(height - under + GAP, height - top - BESIDE),
+      // The sheet at its low height, wherever it is now: the camera does not go by its height. Where
+      // that leaves next to no map, a line would be seen from far away: it then reaches under it.
+      bottom: Math.min(sheetCovers() + GAP, height - top - BESIDE),
       left: GAP,
       right: GAP,
     }

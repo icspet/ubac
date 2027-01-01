@@ -164,7 +164,9 @@ of the top row, the text of an "i" and the calendar. The open map credit has the
   On a phone held upright both stand over the legend.
 - The sheet at the foot of a phone held upright holds every view, the terrain filter among them, at
   three heights, and never leaves the screen (spec 022). The name of the view, its warnings and its
-  date are read at all three. `apps/web/src/ui/ViewSheet.tsx`.
+  date are read at all three. `apps/web/src/ui/ViewSheet.tsx`. With a line on the map, two tabs at
+  its foot go between the view and the line, and each says the warnings of the other.
+  `apps/web/src/ui/SheetTabs.tsx`.
 - Cards at the bottom of a phone (region bulletin, a point on a short screen): the head has a 36 px
   grabber and is dragged down to see the map. The bulletin stops small, with its danger level and
   alerts on screen; further down, or with a flick, it closes. The grabber is a button too, for the

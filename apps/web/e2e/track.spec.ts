@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { isMissingArchive, realErrors } from './known-errors'
 import { pickView, viewPicker } from './map-views'
-import { expect, LEGEND, type Locator, type Page, test } from './test'
+import { expect, inSheet, LEGEND, type Locator, type Page, test } from './test'
 
 test.use({ map: 'light' })
 
@@ -128,7 +128,9 @@ async function expectWhole(page: Page) {
   await expect(async () => {
     expect(await page.evaluate(() => window.__ubacMap?.isMoving())).toBe(false)
     // The zone switcher, or the low sheet that a phone has at its foot instead.
-    const foot = page.locator(':is(.chrome--bottom .segmented, .view-sheet__head)')
+    const foot = page.locator(
+      ':is(.chrome--bottom .segmented, .view-sheet:not([hidden]) .view-sheet__head)',
+    )
     const covering = [await box(panel(page)), await box(foot)]
     for (const [x, y] of await onScreen(page, LINE)) {
       expect(x).toBeGreaterThan(0)
@@ -189,7 +191,11 @@ test.describe('open a GPX', () => {
     tag: '@real-map',
   }, async ({ page }) => {
     await ready(page)
-    for (const target of ['.map', '.view-picker', ':is(.chrome--bottom, .view-sheet)']) {
+    for (const target of [
+      '.map',
+      '.view-picker',
+      ':is(.chrome--bottom, .view-sheet:not([hidden]))',
+    ]) {
       const prevented = await page.evaluate(
         ([selector, text]) => {
           const data = new DataTransfer()
@@ -472,7 +478,8 @@ test.describe('open a GPX', () => {
       await choose(page, file(gpx({ name: 'A very long name of a day out '.repeat(8) })))
       await drawn(page)
       const others = {
-        legend: page.locator(LEGEND),
+        // One sheet holds both.
+        ...(!inSheet(page) && { legend: page.locator(LEGEND) }),
         // Held sideways it leaves its room to the line's panel.
         ...(size.height > 500 &&
           size.width > 720 && { switcher: page.locator('.chrome--bottom .segmented') }),

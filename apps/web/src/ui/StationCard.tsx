@@ -6,6 +6,7 @@ import { BULLETINS_URL } from './avalancheCopy'
 import { GlacierNote } from './GlacierNote'
 import { Icon } from './Icon'
 import { regionHeight } from './publishHeight'
+import { LineWarning } from './SheetTabs'
 import { StationNotes } from './StationNotes'
 
 interface Props {
@@ -75,6 +76,7 @@ export function StationCard({ map, station, now, onClose }: Props) {
           <GlacierNote map={map} view="stations" />
         </div>
       </section>
+      <LineWarning />
       <a
         className="legend__link region-card__link"
         href={BULLETINS_URL}

@@ -5,11 +5,17 @@ import { pickView } from './map-views'
 import { ON_ICE } from './mapterhorn-mock'
 import {
   closeCredit,
+  closeFilter,
   expect,
   frameDrawn,
+  inSheet,
   keepPicture,
+  LINE,
   type Locator,
   type Page,
+  SHEET,
+  showCharts,
+  showTab,
   sizeTag,
   test,
 } from './test'
@@ -23,7 +29,8 @@ test.use({ map: 'heights' })
 /** Off any glacier, far enough that no tile of the ice is read before it is asked for. */
 const OFF_ICE = '/#11/42.3/1.4/0/0'
 const TOMORROW = { '2026-12-23.ratings.json': { maxDangerRatings: { 'ES-CT-RF': 4 } } }
-const LINE =
+const LINE_WARNING = 'Terrain above and beside the line can avalanche too.'
+const GPX =
   '<gpx version="1.1" creator="test"><trk><trkseg><trkpt lat="42.51" lon="0.82"/>' +
   '<trkpt lat="42.54" lon="0.86"/></trkseg></trk></gpx>'
 
@@ -43,7 +50,7 @@ const SIZES: Size[] = [
 ]
 
 /** The legend of whichever view is on. */
-const legend = (page: Page) => page.locator(':is(.legend, .view-sheet)')
+const legend = (page: Page) => page.locator(':is(.legend, .view-sheet:not([hidden]))')
 
 const moveToIce = (page: Page) =>
   page.evaluate((at) => window.__ubacMap?.jumpTo({ center: at, zoom: 12 }), ON_ICE)
@@ -100,9 +107,10 @@ async function openView(page: Page, view: View, line?: boolean) {
     await page.locator('input[type=file]').setInputFiles({
       name: 'line.gpx',
       mimeType: 'application/gpx+xml',
-      buffer: Buffer.from(LINE),
+      buffer: Buffer.from(GPX),
     })
-    await expect(page.locator('.track-panel')).toBeVisible()
+    await expect(page.locator(LINE)).toBeVisible()
+    await showTab(page, 'view')
   }
   const release = await holdIce(page)
   await moveToIce(page)
@@ -292,11 +300,15 @@ async function openLine(page: Page, line: Line) {
       mimeType: 'application/gpx+xml',
       buffer: Buffer.from(ON_ICE_LINE),
     })
-    if (line === 'opened with its charts')
-      await page.getByRole('button', { name: 'Charts and trim' }).click()
-    if (line === 'with its link box') await page.getByRole('button', { name: 'Copy link' }).click()
+    if (line === 'opened with its charts') await showCharts(page)
+    if (line === 'with its link box') {
+      await showCharts(page)
+      await page.getByRole('button', { name: 'Copy link' }).click()
+    }
   }
-  await expect(page.locator('.track-panel')).toBeVisible()
+  // A raised sheet covers the list of views.
+  if (inSheet(page) && line !== 'being drawn') await closeFilter(page)
+  await expect(page.locator(LINE)).toBeVisible()
 }
 
 /** Its first line and its last can each be brought where nothing is over them. */
@@ -380,16 +392,19 @@ for (const { width, height } of [
       await expect(page.locator('.steep-key')).toBeVisible()
       await closeCredit(page)
       await readsWinter(page)
-      await expect.poll(() => uncovered(page.locator('.track-panel__note'))).toBe(true)
+      await expect
+        .poll(() => uncovered(page.locator('.view-sheet--line .view-sheet__peek > .legend__note')))
+        .toBe(true)
       await page.getByRole('button', { name: 'Remove line' }).click({ trial: true })
+      // In the tab of the view on the lowest phone, where the warnings of both leave it no map.
+      await showTab(page, 'view')
       await page.locator('.maplibregl-ctrl-attrib-button').click({ trial: true })
       await keepPicture(page, 'winter')
     })
   }
 }
 
-// The panel of a line ends over the sheet, so nothing cuts the warning on the smallest phone.
-test('the warning of the view is whole under the panel of a line, without scrolling', {
+test('the warning of the view is whole with a line on the map, without scrolling', {
   tag: '@light-map',
 }, async ({ page, isMobile }) => {
   test.skip(!isMobile, 'a phone held upright')
@@ -400,7 +415,7 @@ test('the warning of the view is whole under the panel of a line, without scroll
   await pickView(page, 'Slope')
   await moveToIce(page)
   await closeCredit(page)
-  const note = page.locator('.view-sheet .glacier-note p')
+  const note = page.locator(`${SHEET} .glacier-note p`)
   await expect(note).toHaveCount(1)
   await expect.poll(() => uncovered(note)).toBe(true)
 })
@@ -425,9 +440,12 @@ const uncovered = (text: Locator) =>
   text.evaluate((element) => {
     const range = document.createRange()
     range.selectNodeContents(element)
+    // Words that run on in a paragraph end a line on the space after them, which is the paragraph's.
+    const inline = getComputedStyle(element).display === 'inline'
+    const box = (inline && element.parentElement) || element
     return [...range.getClientRects()].every((line) =>
       [line.left + 1, line.right - 1].every((x) =>
-        element.contains(document.elementFromPoint(x, line.top + line.height / 2)),
+        box.contains(document.elementFromPoint(x, line.top + line.height / 2)),
       ),
     )
   })
@@ -448,12 +466,14 @@ async function readsOnce(page: Page, view: (typeof LINE_VIEWS)[number]) {
   await expect(note, view).toHaveCount(1)
   await expect(note, view).toHaveText(/^Glacier.*may be out of date\.$/)
   await expect.poll(() => readToItsEnd(note), view).toEqual([true, true])
-  await expect(page.locator('.track-panel__note'), view).toBeInViewport({ ratio: 1 })
+  await expect(page.locator(SHEET).getByText(LINE_WARNING), view).toBeInViewport({ ratio: 1 })
   if (view === 'Winter') await readsWinter(page)
   if (view === 'Slope')
     await expect(
-      page.locator('.view-sheet').getByText('Slope is not avalanche danger.'),
-    ).toBeInViewport({ ratio: 1 })
+      page.locator(SHEET).getByText('Slope is not avalanche danger.').first(),
+    ).toBeInViewport({
+      ratio: 1,
+    })
 }
 
 for (const { width, height } of PHONES.slice(0, 3)) {
@@ -463,9 +483,8 @@ for (const { width, height } of PHONES.slice(0, 3)) {
     test.skip(!isMobile, 'a phone held upright')
     await page.setViewportSize({ width, height })
     const release = await openView(page, 'Slope', true)
-    // What is at the foot of the panel goes up with the sheet, which grows with the warning.
-    const controls = [page.getByRole('button', { name: 'Remove line' })]
-    await expect(legend(page).locator('.legend__loading')).toHaveText('', { timeout: 60_000 })
+    // The sheet grows with the warning, and what is on it goes up: the tabs and the map's do not.
+    const controls = [page.locator('.sheet-tabs'), page.locator('.compass')]
     await expect(page.locator('.glacier-note')).toHaveCount(0)
     // Read until every control has a box: that of the credit's button now and then comes back empty
     // while the map is still on its way, with the button in place.

@@ -21,6 +21,7 @@ import { GlacierNote } from './GlacierNote'
 import { Icon } from './Icon'
 import { glacierHeight, regionHeight } from './publishHeight'
 import { SheetHandle } from './SheetHandle'
+import { LineWarning } from './SheetTabs'
 import { type Detail, type Summary, useDetail } from './useBulletin'
 import type { Tapped } from './useBulletinMap'
 import { useMedia } from './useMedia'
@@ -236,6 +237,7 @@ export function RegionCard({ map, tapped, day, now, asked, summary, onClose }: P
           </p>
         ))}
       </section>
+      <LineWarning />
       {/* Outside the part that scrolls: the way to the official bulletin is never cut. */}
       <a
         className="legend__link region-card__link"

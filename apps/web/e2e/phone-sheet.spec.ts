@@ -1,8 +1,20 @@
 /** The sheet at the foot of a phone, with the legend and the texts of every view (spec 022). */
 
+import { mockBulletin, tapRegion } from './bulletin-mock'
 import { pickView, VIEWS, viewList, viewPicker } from './map-views'
 import { ON_ICE } from './mapterhorn-mock'
-import { closeFilter, expect, frameDrawn, type Page, settled, test } from './test'
+import {
+  closeFilter,
+  expect,
+  frameDrawn,
+  LINE,
+  type Page,
+  SHEET,
+  settled,
+  showCharts,
+  showTab,
+  test,
+} from './test'
 
 test.use({ map: 'light' })
 
@@ -13,7 +25,7 @@ const PHONES = [
 ]
 const ON_ICE_VIEW = `/#12/${ON_ICE[1]}/${ON_ICE[0]}/0/0`
 
-const sheet = (page: Page) => page.locator('.view-sheet')
+const sheet = (page: Page) => page.locator(SHEET)
 const handle = (page: Page) =>
   sheet(page).getByRole('button', { name: 'Change the height of the panel' })
 
@@ -417,5 +429,183 @@ test.describe('the legend of a computer', { tag: '@computer-size' }, () => {
     await expect(page.locator('.legend')).toBeVisible()
     await expect(sheet(page)).toHaveCount(0)
     await expect(page.getByRole('radio', { name: 'Europe' })).toBeVisible()
+  })
+})
+
+const NAME = 'A long day out from the hut to the lake and over the pass'
+async function openLine(page: Page) {
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'line.gpx',
+    mimeType: 'application/gpx+xml',
+    buffer: Buffer.from(
+      `<gpx version="1.1" creator="test"><trk><name>${NAME}</name><trkseg>` +
+        '<trkpt lat="42.63" lon="0.65"><ele>2000</ele></trkpt>' +
+        '<trkpt lat="42.64" lon="0.66"><ele>2400</ele></trkpt></trkseg></trk></gpx>',
+    ),
+  })
+  await expect(page.locator(LINE)).toBeVisible()
+  await settled(sheet(page))
+}
+const said = (page: Page, text: string) =>
+  sheet(page).locator('.view-sheet__peek').getByText(text, { exact: false })
+
+test.describe('a line in the phone sheet', { tag: '@phone-size' }, () => {
+  for (const size of PHONES) {
+    test(`both tabs say their warnings at the low height at ${size.width}x${size.height}`, async ({
+      page,
+    }) => {
+      await mockBulletin(page)
+      await open(page, size, ON_ICE_VIEW)
+      await openLine(page)
+      for (const [view, notes] of [
+        ['Slope', ['Slope is not avalanche danger.']],
+        ['Winter', ["Simulated snow, not today's."]],
+        ['Avalanche', ['Danger 1 is not zero danger.', 'Tue 22 Dec']],
+      ] as const) {
+        // Picking a view shows what it says; the line stays on the map.
+        await pickView(page, view)
+        await expect(sheet(page)).toHaveClass(new RegExp(`view-sheet--${view.toLowerCase()}`))
+        for (const tab of ['view', 'line'] as const) {
+          await showTab(page, tab)
+          await settled(sheet(page))
+          await expect(sheet(page)).toHaveAttribute('data-at', 'low')
+          const warning = 'Terrain above and beside the line can avalanche too.'
+          for (const note of [...notes, warning]) {
+            // The date of a view is beside its title in its own tab.
+            const text =
+              tab === 'view' && note === 'Tue 22 Dec'
+                ? sheet(page).getByText(note)
+                : said(page, note)
+            await expect(text.first(), `${view}, ${tab}: ${note}`).toBeInViewport({ ratio: 1 })
+          }
+          await expect
+            .poll(
+              () => hidden(page, `${SHEET} .view-sheet__peek :is(p, dd, li)`),
+              `${view}, ${tab}`,
+            )
+            .toEqual([])
+          // The scale is over the sheet, and the tabs over its foot.
+          const top = (await sheet(page).boundingBox())?.y ?? 0
+          const scale = await page.locator('.map-scale').boundingBox()
+          expect((scale?.y ?? 0) + (scale?.height ?? 0)).toBeLessThanOrEqual(top)
+        }
+      }
+    })
+  }
+
+  test('has the actions at every height, and the charts, the trim and the link higher up', async ({
+    page,
+  }) => {
+    await open(page)
+    await openLine(page)
+    const title = sheet(page).getByRole('heading', { name: NAME })
+    for (const at of ['low', 'middle', 'full'] as const) {
+      await expect(sheet(page)).toHaveAttribute('data-at', at)
+      await settled(sheet(page))
+      await expect(title).toBeInViewport({ ratio: 1 })
+      for (const name of [
+        'View from the top',
+        'Make a video, poster or card',
+        'Export GPX',
+        'Remove line',
+      ]) {
+        const button = sheet(page).getByRole('button', { name })
+        await expect(button).toBeInViewport({ ratio: 1 })
+        await button.click({ trial: true })
+      }
+      if (at !== 'full') await handle(page).press('ArrowUp')
+    }
+    await showCharts(page)
+    for (const part of [
+      sheet(page).getByRole('button', { name: 'Copy link' }),
+      sheet(page).getByRole('slider', { name: 'Line profile' }),
+      sheet(page).getByRole('slider', { name: 'Trim start' }),
+      sheet(page).locator('.view-sheet__body').getByText('Elevation from the file'),
+      sheet(page).getByRole('link', { name: 'Avalanche bulletins' }),
+    ]) {
+      await part.scrollIntoViewIfNeeded()
+      await expect(part).toBeInViewport({ ratio: 0.95 })
+      const box = await part.boundingBox()
+      const tabs = await page.locator('.sheet-tabs').boundingBox()
+      expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(tabs?.y ?? 0)
+    }
+  })
+
+  test('a tab keeps the height of the other, by finger or by keyboard, and goes with the line', async ({
+    page,
+  }) => {
+    await open(page)
+    const low = await covered(page)
+    await expect(page.locator('.sheet-tabs')).toHaveCount(0)
+    await openLine(page)
+    await handle(page).press('ArrowUp')
+    await expect(sheet(page)).toHaveAttribute('data-at', 'middle')
+    await page.locator('.sheet-tabs label').first().click()
+    await expect(sheet(page)).toHaveClass(/view-sheet--relief/)
+    await expect(sheet(page)).toHaveAttribute('data-at', 'middle')
+    await page.locator('.sheet-tabs input[value="view"]').press('ArrowRight')
+    await expect(sheet(page)).toHaveClass(/view-sheet--line/)
+    await expect(sheet(page)).toHaveAttribute('data-at', 'middle')
+    await handle(page).press('ArrowDown')
+    await page.getByRole('button', { name: 'Remove line' }).click()
+    await expect(page.locator('.sheet-tabs')).toHaveCount(0)
+    await expect(sheet(page)).toHaveClass(/view-sheet--relief/)
+    expect(await covered(page)).toBeCloseTo(low, 0)
+  })
+
+  test('the card of a region stands in its place, with the warning of the line', async ({
+    page,
+  }) => {
+    await mockBulletin(page)
+    await open(page, undefined, '/#8/42.35/0.9')
+    await openLine(page)
+    await pickView(page, 'Avalanche')
+    await page.evaluate(() => window.__ubacMap?.jumpTo({ center: [0.9, 42.5], zoom: 8 }))
+    await tapRegion(page, 'ES-CT-RF')
+    const card = page.locator('.region-card')
+    await expect(card).toBeVisible()
+    await expect(sheet(page)).toBeHidden()
+    await expect(page.locator('.sheet-tabs')).toBeHidden()
+    for (const size of PHONES) {
+      await page.setViewportSize(size)
+      await expect(
+        card.getByText('Terrain above and beside the line can avalanche too.'),
+      ).toBeInViewport({ ratio: 1 })
+    }
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.sheet-tabs')).toBeVisible()
+  })
+
+  test('the tab of the line says that the colours of the view are not all there', async ({
+    page,
+  }) => {
+    await page.route(/slope.*\.pmtiles/, (route) => route.fulfill({ status: 503 }))
+    await open(page, undefined, ON_ICE_VIEW)
+    await openLine(page)
+    await pickView(page, 'Slope')
+    await showTab(page, 'line')
+    const notice = said(page, 'Colours incomplete')
+    await expect(notice).toBeInViewport({ ratio: 1, timeout: 60_000 })
+    // The words that follow start a sentence of their own.
+    expect(await notice.evaluate((element) => getComputedStyle(element, '::after').content)).toBe(
+      '"."',
+    )
+  })
+
+  test('a phone turned on its side keeps what was being done with the line', async ({ page }) => {
+    await open(page)
+    await openLine(page)
+    await showCharts(page)
+    await page.getByRole('button', { name: 'Copy link' }).click()
+    await page.getByRole('textbox', { name: 'Name' }).fill('Sunday')
+    await page.setViewportSize({ width: 844, height: 390 })
+    await expect(page.locator('.track-panel')).toBeVisible()
+    await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Sunday')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.getByRole('button', { name: 'Make a video, poster or card' }).click()
+    const poster = page.getByRole('dialog').getByRole('radio', { name: 'Poster' })
+    await poster.check()
+    await page.setViewportSize({ width: 844, height: 390 })
+    await expect(poster).toBeChecked()
   })
 })

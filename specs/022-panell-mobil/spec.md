@@ -61,9 +61,9 @@ La referència és Flighty: un sol panell a baix, amb tres alçades, que es mou 
 
 ### User Story 4 - La línia al panell (Priority: P2)
 
-1. **Given** una línia dibuixada o un GPX obert, **Then** té la seva pestanya, amb les xifres a l'alçada baixa i els gràfics i les accions més amunt.
-2. **Given** la pestanya de la vista, **Then** la línia continua al mapa.
-3. **Given** un avís de la línia, **Then** es llegeix a l'alçada baixa.
+1. **Given** una línia dibuixada o un GPX obert, **Then** té la seva pestanya, amb el nom, les xifres i les icones a totes les alçades, i els gràfics, el retall i l'enllaç més amunt. Mentre es dibuixa, les eines també són a l'alçada baixa.
+2. **Given** la pestanya de la vista, **Then** la línia continua al mapa. Triar una vista porta a la seva pestanya, menys mentre es dibuixa. Sense línia no hi ha pestanyes fins que arribin els llocs desats (història 5).
+3. **Given** un avís de la línia, **Then** es llegeix a l'alçada baixa, també a la pestanya de la vista i a la targeta d'una regió o d'una estació.
 4. **Given** la pestanya de la línia o la de llocs amb els colors de pendent, neu o allaus al mapa, **Then** l'avís i la data de la vista es continuen llegint (constitució I).
 
 ### User Story 5 - Buscar i llocs desats (Priority: P2)
@@ -103,6 +103,6 @@ La referència és Flighty: un sol panell a baix, amb tres alçades, que es mou 
 
 ## Success Criteria _(mandatory)_
 
-- **SC-001**: A 390 x 844, amb el panell baix, el panell i les pestanyes tapen com a màxim el 30 % de la pantalla en qualsevol vista.
+- **SC-001**: A 390 x 844, amb el panell baix, el panell i les pestanyes tapen com a màxim el 30 % de la pantalla en qualsevol vista sense línia. Amb una línia els avisos de tots dos passen davant, i poden arribar al 40 %.
 - **SC-002**: A l'iPhone 13 i a l'OPPO de l'Alex, el panell segueix el dit sense salts.
 - **SC-003**: Tornar a l'alçada mitjana des de la baixa demana un sol gest.

@@ -145,10 +145,3 @@
     visibility: hidden;
   }
 }
-
-/* While drawing on an upright phone the line's panel takes the compass row. */
-@media (--phone) and (--tall) {
-  .app:has(.track-panel--drawing) .map-tools {
-    display: none;
-  }
-}

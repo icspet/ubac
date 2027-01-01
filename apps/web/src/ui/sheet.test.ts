@@ -61,6 +61,14 @@ describe('the heights of the sheet', () => {
     expect(roomFor(room + 1, room)).toBe(room + 1 + SHEET.spare)
   })
 
+  it('keeps what has to be read over the tabs', () => {
+    expect(sheetStops(800, 844, 34, 100, 0, 0, 56).low).toBe(stops.low)
+    expect(800 - sheetStops(800, 844, 34, 200, 0, 0, 56).low).toBe(200 + 56 + 34 + SHEET.side)
+    expect(800 - (sheetStops(800, 844, 34, 0, 500, 500, 56).middle ?? 0)).toBe(
+      500 + 56 + 34 + SHEET.side,
+    )
+  })
+
   it('is never under the foot of a tiny screen', () => {
     expect(sheetStops(150, 160, 0, 200).low).toBe(0)
   })

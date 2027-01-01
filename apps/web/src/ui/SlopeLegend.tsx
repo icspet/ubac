@@ -8,10 +8,13 @@ import { LegendBox } from './LegendBox'
 import { LoadingColours } from './LoadingColours'
 import { SlopeSwatch } from './SlopeSwatch'
 import { UnknownKey, UnknownSwatch } from './UnknownKey'
+import { unstopped } from './unstopped'
 import { useReveal } from './useReveal'
 import type { UnknownGround } from './useUnknownGround'
 import { useViewSource } from './useViewSource'
 import { ViewPanel } from './ViewPanel'
+
+const SOURCE_UNKNOWN = 'Source unknown'
 
 const classes = [
   { id: 30, label: '30–35°' },
@@ -42,6 +45,13 @@ export function SlopeLegend({ map, unknown }: Props) {
   const colours = useReveal(map, COLOURS, { prefetch: 'slope' })
   // Something in view could not be read: whether all the colours are there is not known.
   const unread = unknown.failed && colours === 'shown'
+  const said = zoomedOut
+    ? 'Zoom in to see slope'
+    : unknown.gaps === 'all'
+      ? 'No slope data here yet'
+      : unknown.gaps === 'part'
+        ? 'No slope data in places'
+        : ''
   return (
     <ViewPanel
       map={map}
@@ -52,25 +62,22 @@ export function SlopeLegend({ map, unknown }: Props) {
       data-source={source?.status ?? 'pending'}
       slots={{
         title: 'Slope',
+        grey: true,
         loading: <LoadingColours state={unread ? 'incomplete' : colours} />,
         warning: <GlacierNote map={map} view="slope" />,
         status: (
           <>
             {/* Says the blank ground is unknown, so it is never read as under 30°
                 (constitution I). Always mounted, so screen readers announce it. */}
-            <p className="legend__status" role="status">
+            <p className="legend__status" role="status" {...unstopped(said)}>
               {(unknown.gaps === 'all' || unknown.gaps === 'part') && <UnknownSwatch />}
-              {zoomedOut
-                ? 'Zoom in to see slope'
-                : unknown.gaps === 'all'
-                  ? 'No slope data here yet'
-                  : unknown.gaps === 'part'
-                    ? 'No slope data in places'
-                    : ''}
+              {said}
             </p>
             {/* Not a detail: it says that something is not known (constitution I). */}
             {coverage === 'covered' && source?.status === 'unknown' && (
-              <p className="legend__note">Source unknown</p>
+              <p className="legend__note" {...unstopped(SOURCE_UNKNOWN)}>
+                {SOURCE_UNKNOWN}
+              </p>
             )}
           </>
         ),

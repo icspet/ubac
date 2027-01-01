@@ -20,8 +20,8 @@ One card and one PR per story, in this order. Stop and ask Alex if a JS limit is
 
 ## US4: the line in the sheet
 
-- [ ] T008 [US4] Tabs for the view and the line at the foot of the screen
-- [ ] T009 [US4] Move the panel of a line into the sheet, with every action and chart it has now (FR-008)
+- [x] T008 [US4] Tabs for the view and the line at the foot of the screen
+- [x] T009 [US4] Move the panel of a line into the sheet, with every action and chart it has now (FR-008)
 
 ## US5: search and saved places
 

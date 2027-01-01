@@ -4,7 +4,19 @@ import { mockBulletin } from './bulletin-mock'
 import { pickView } from './map-views'
 import { mockDem, mockMapterhorn } from './mapterhorn-mock'
 import { at, mockSlopedDem, VALLEY } from './sloped-dem'
-import { expect, LEGEND, mapSettled, type Page, sizeTag, switcher, test } from './test'
+import {
+  expect,
+  inSheet,
+  LEGEND,
+  lowerSheet,
+  mapSettled,
+  type Page,
+  showCharts,
+  showTab,
+  sizeTag,
+  switcher,
+  test,
+} from './test'
 import { withoutIce } from './without-ice'
 
 test.use({ map: 'heights' })
@@ -67,7 +79,7 @@ async function open(page: Page, file = gpx()) {
   await page.locator('[data-map-ready]').waitFor()
   await page.locator('input[type=file]').setInputFiles(file)
   await expect(figure(page, 'Distance')).toBeVisible()
-  if ((await toggle(page).getAttribute('aria-expanded')) === 'false') await toggle(page).click()
+  await showCharts(page)
   await expect(chart(page)).toBeVisible()
   // The credit folds a few seconds after the map loads: look at the lasting state.
   await expect(page.locator('.maplibregl-ctrl-attrib-inner')).toBeHidden({ timeout: 30_000 })
@@ -99,7 +111,8 @@ test.describe('line profile', () => {
     await expect(panel(page)).toContainText('Height: line gradient.')
     await expect(panel(page)).toContainText('Slope is not avalanche danger.')
     await expect(panel(page)).toContainText('Short steep faces can read flatter than they are.')
-    await expect(panel(page).getByText('Short steep faces')).toBeHidden()
+    // Behind the "i", which a phone held upright has not: its sheet shows them.
+    if (!inSheet(page)) await expect(panel(page).getByText('Short steep faces')).toBeHidden()
     await expect(panel(page).getByRole('link', { name: 'Avalanche bulletins' })).toHaveAttribute(
       'href',
       'https://www.avalanches.org/',
@@ -169,7 +182,8 @@ test.describe('line profile', () => {
     // Said once, with the charts open or folded.
     const note = panel(page).getByText('Slope is not avalanche danger.')
     await expect(note).toHaveCount(1)
-    await toggle(page).click()
+    // The sheet of a phone has them always open.
+    if (!inSheet(page)) await toggle(page).click()
     await expect(note).toHaveCount(1)
   })
 
@@ -185,11 +199,13 @@ test.describe('line profile', () => {
     await expect.poll(async () => (await marks(page)).map((m) => m.slope)).toEqual(MARKED)
     for (const view of ['Avalanche', 'Filter'] as const) {
       await pickView(page, view)
+      await showTab(page, 'line')
       await expect.poll(async () => (await marks(page)).length).toBe(0)
       await expect(key).toHaveCount(0)
       // The charts say it, still with their own colours. The filter hides the panel.
       if (view === 'Avalanche') await expect(note).toHaveCount(1)
       await pickView(page, 'Relief')
+      await showTab(page, 'line')
       await expect.poll(async () => (await marks(page)).map((m) => m.slope)).toEqual(MARKED)
       await expect(key).toBeVisible()
     }
@@ -202,9 +218,9 @@ test.describe('line profile', () => {
     await mockSlopedDem(page, { coarse: true })
     await open(page)
     const key = panel(page).locator('.steep-key')
+    const bulletins = key.getByRole('link', { name: 'Avalanche bulletins' })
     const parts = [
       key.getByText('Slope is not avalanche danger.'),
-      key.getByRole('link', { name: 'Avalanche bulletins' }),
       key.getByText('Under 30°'),
       key.getByText('No data'),
       key.getByText('Coarser elevation data'),
@@ -220,9 +236,11 @@ test.describe('line profile', () => {
     ] as const) {
       await page.setViewportSize({ width, height })
       for (const state of ['open', 'folded']) {
-        for (const part of parts) {
+        // In the sheet the link is with the details.
+        for (const part of inSheet(page) ? parts : [...parts, bulletins]) {
           await expect(part, `${state} at ${width}x${height}`).toBeInViewport({ ratio: 1 })
         }
+        if (inSheet(page)) break
         // Room is left to read what scrolls, or all of it does.
         const body = await panel(page).locator('.track-panel__body').boundingBox()
         expect(body?.height, `${state} at ${width}x${height}`).toBeGreaterThan(36)
@@ -233,6 +251,7 @@ test.describe('line profile', () => {
         await toggle(page).click()
         await panel(page).evaluate((element) => element.scrollTo(0, 0))
       }
+      if (inSheet(page)) continue
       await key.getByRole('button', { name: 'Chart details' }).click()
       await expect(key.getByText('Short steep faces')).toBeInViewport({ ratio: 1 })
       await page.keyboard.press('Escape')
@@ -302,7 +321,8 @@ test.describe('line profile', () => {
       const terrain = panel(page).locator('.terrain-figures')
       await expect(terrain.locator('dd').first()).toHaveText('No data for part')
       const over = await terrain.evaluate((el) => {
-        const edge = el.closest('.track-panel__body')?.getBoundingClientRect().right ?? 0
+        const edge =
+          el.closest('.track-panel__body, .view-sheet__body')?.getBoundingClientRect().right ?? 0
         return [...el.querySelectorAll('dd, dt, button, p')].filter((inner) => {
           const text = document.createRange()
           text.selectNodeContents(inner)
@@ -545,14 +565,18 @@ test.describe('line profile', () => {
     await mockSlopedDem(page)
     await open(page, gpx({ elevations: true }))
     const source = panel(page).getByText('Line gradient from the file’s elevations.')
-    await expect(source).toBeHidden()
-    await panel(page).getByRole('button', { name: 'Chart details' }).click()
+    // The sheet of a phone has them under the charts.
+    if (!inSheet(page)) {
+      await expect(source).toBeHidden()
+      await panel(page).getByRole('button', { name: 'Chart details' }).click()
+    }
     await expect(source).toBeVisible()
     await expect(source).toContainText('Terrain slope estimated from Mapterhorn elevation data.')
     await page.keyboard.press('Escape')
     const warning = panel(page).getByText('Slope is not avalanche danger.')
     await expect(warning).toBeInViewport({ ratio: 1 })
-    await expect(panel(page).locator('.track-panel__body').filter({ has: warning })).toHaveCount(0)
+    const scrolls = panel(page).locator(':is(.track-panel__body, .view-sheet__body)')
+    await expect(scrolls.filter({ has: warning })).toHaveCount(0)
   })
 
   test('always keeps a piece of the line, and the size of the panel while trimming', {
@@ -605,7 +629,7 @@ test.describe('line profile', () => {
     expect(await text()).toMatch(/terrain slope 4\d\.\d°, no data for part/)
     await expect(panel(page).locator('.profile__readout')).toContainText(/≥ 4\d\.\d°/)
     const width = await panel(page)
-      .locator('.track-panel__body')
+      .locator(':is(.track-panel__body, .view-sheet__body)')
       .evaluate((body) => [body.scrollWidth, body.clientWidth] as const)
     expect(width[0]).toBeLessThanOrEqual(width[1])
   })
@@ -632,9 +656,8 @@ test.describe('line profile', () => {
     await page.goto('/')
     await page.locator('[data-map-ready]').waitFor()
     await page.locator('input[type=file]').setInputFiles(gpx({ rows: [200, 200] }))
-    const charts = toggle(page)
-    await expect(charts).toBeVisible()
-    if ((await charts.getAttribute('aria-expanded')) === 'false') await charts.click()
+    await expect(panel(page)).toBeVisible()
+    await showCharts(page)
     await expect(panel(page)).toContainText('A chart needs two points apart.')
     await expect(chart(page)).toBeHidden()
   })
@@ -664,14 +687,16 @@ test.describe('line profile', () => {
       await page.setViewportSize({ width, height })
       await mockSlopedDem(page)
       await open(page)
+      await lowerSheet(page)
       // At 568x320 the slope legend reaches the top row with or without a line open.
       const views = (['Relief', 'Slope', 'Elevation'] as const).filter(
         (view) => height > 320 || view !== 'Slope',
       )
       for (const view of views) {
         await pickView(page, view)
-        for (const expanded of ['true', 'false']) {
-          if ((await toggle(page).getAttribute('aria-expanded')) !== expanded) {
+        await showTab(page, 'line')
+        for (const expanded of inSheet(page) ? [''] : ['true', 'false']) {
+          if (expanded && (await toggle(page).getAttribute('aria-expanded')) !== expanded) {
             await toggle(page).click()
           }
           const controls = [
@@ -683,7 +708,7 @@ test.describe('line profile', () => {
             ...(height > 500 ? switcher(width) : []),
             '.maplibregl-ctrl-attrib',
             LEGEND,
-            '.track-panel',
+            ...(inSheet(page) ? [] : ['.track-panel']),
           ]
           // A change of view writes the credit again.
           await expect(page.locator('.maplibregl-ctrl-attrib')).toBeVisible()
@@ -717,7 +742,9 @@ test.describe('line profile', () => {
           await expect(panel(page).getByText(NOTE)).toBeInViewport({ ratio: 1 })
         }
         // The open charts can be reached, each one whole.
-        await toggle(page).click()
+        if (!inSheet(page)) await toggle(page).click()
+        else if (view === views.at(-1)) await showCharts(page)
+        else continue
         await chart(page).scrollIntoViewIfNeeded()
         await expect(chart(page)).toBeInViewport()
       }

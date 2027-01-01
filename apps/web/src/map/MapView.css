@@ -218,9 +218,20 @@
    covers them as it rises. Without one they are in the corner, or over the card in its place. */
 @media (--phone-upright) {
   .maplibregl-ctrl-bottom-right {
-    bottom: var(
-      --sheet-low,
-      max(env(safe-area-inset-bottom), var(--ubac-edge-bottom) + var(--region-height, -24px) + 8px)
+    /* Never as high as the top row, where a tiny screen has all its warnings to say. */
+    bottom: min(
+      var(
+        --sheet-low,
+        max(
+          env(safe-area-inset-bottom),
+          var(--ubac-edge-bottom) +
+          var(--region-height, -24px) +
+          8px
+        )
+      ),
+      100dvh -
+      var(--ubac-under-top) -
+      40px
     );
   }
 

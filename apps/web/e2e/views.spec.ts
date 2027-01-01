@@ -8,7 +8,7 @@ import {
 } from '../../../packages/map-engine/src/layers/elevation-layer'
 import { pickView, viewList, viewPicker } from './map-views'
 import { mockDem, mockMapterhorn } from './mapterhorn-mock'
-import { expect, grown, LEGEND, type Page, switcher, test } from './test'
+import { expect, grown, inSheet, LEGEND, LINE, type Page, switcher, test } from './test'
 
 test.use({ map: 'real' })
 
@@ -244,12 +244,12 @@ test.describe('elevation view', () => {
               '<trkpt lat="42.64" lon="0.66"/></trkseg></trk></gpx>',
           ),
         })
-        await expect(page.locator('.track-panel')).toBeVisible()
+        await expect(page.locator(LINE)).toBeVisible()
       }
       for (const view of views) {
         await pickView(page, view)
         // Of the sheet of a phone, what is on screen at its low height.
-        const box = page.locator(':is(.legend, .view-sheet__peek)')
+        const box = page.locator(':is(.legend, .view-sheet:not([hidden]) .view-sheet__peek)')
         await expect(box).toBeInViewport({ ratio: 1 })
         const controls = [
           '.view-picker__button',
@@ -259,7 +259,7 @@ test.describe('elevation view', () => {
           ...switcher(width),
           '.maplibregl-ctrl-attrib',
           LEGEND,
-          ...(line ? ['.track-panel'] : []),
+          ...(line && !inSheet(page) ? ['.track-panel'] : []),
         ]
         const boxes = await Promise.all(
           controls.map(async (selector) => {

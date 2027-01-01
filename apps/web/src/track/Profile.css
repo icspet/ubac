@@ -88,23 +88,6 @@
   width: auto;
 }
 
-/* A narrow panel: the "i" beside the classes, which take two rows, leaves the text two lines. */
-@media (--smallest) and (--tall) {
-  .steep-key > :first-child {
-    grid-column: 1 / -1;
-  }
-
-  .steep-key > ul {
-    grid-column: 1;
-    grid-row: 2;
-  }
-
-  .steep-key > .info__button {
-    grid-row: 2;
-    grid-column: 2;
-  }
-}
-
 /* Held sideways it is narrower: the "i" goes after the link, on the last line of the text. */
 @media (--low) {
   .steep-key {
@@ -289,28 +272,6 @@
 
 .chart__plot--slope {
   height: 80px;
-}
-
-/* Both charts and their axis in sight under the key of the line's colours. */
-@media (--phone-upright) and (--short) {
-  .chart__plot--elevation {
-    height: 44px;
-  }
-
-  .chart__plot--slope {
-    height: 50px;
-  }
-}
-
-/* The key and the notes take more rows there. */
-@media (--smallest) and (--tall) and (--short) {
-  .chart__plot--elevation {
-    height: 36px;
-  }
-
-  .chart__plot--slope {
-    height: 40px;
-  }
 }
 
 @media (--low) {

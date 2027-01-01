@@ -36,7 +36,8 @@ import { Icon } from './Icon'
 import { Info } from './Info'
 import { publishHeight } from './publishHeight'
 import { Segmented } from './Segmented'
-import { UnknownKey, UnknownSwatch } from './UnknownKey'
+import { GreyKey, UnknownKey } from './UnknownKey'
+import { unstopped } from './unstopped'
 import { useInView } from './useInView'
 import { useMedia } from './useMedia'
 import { useMoreBelow } from './useMoreBelow'
@@ -238,7 +239,9 @@ export function TerrainFilterPanel({ state, map, view, point, line, unknown }: P
   const status = (
     <div className="filter-status" role="status">
       {filterStatus(view, zoomedOut, filter, unknown.gaps).map((line) => (
-        <p key={line}>{line}</p>
+        <p key={line} {...unstopped(line)}>
+          {line}
+        </p>
       ))}
     </div>
   )
@@ -247,10 +250,7 @@ export function TerrainFilterPanel({ state, map, view, point, line, unknown }: P
     <p className="filter-note">
       {FILTER_NOTE}
       {upright && ` ${SLOPE_NOTE}`}
-      <span className="filter-key">
-        <UnknownSwatch />
-        No data
-      </span>
+      <GreyKey className="filter-key" />
     </p>
   )
   // The line's panel, which says it, is put away under this one (TerrainFilter.css).
@@ -362,6 +362,14 @@ export function TerrainFilterPanel({ state, map, view, point, line, unknown }: P
   )
 
   if (upright) {
+    const said = (
+      <>
+        {status}
+        {note}
+        <FlatWarning on={warns} />
+        <GlacierNote map={map} view="filter" />
+      </>
+    )
     return (
       <ViewSheet
         map={map}
@@ -377,21 +385,14 @@ export function TerrainFilterPanel({ state, map, view, point, line, unknown }: P
             {elevation}
           </p>
         }
+        date={`${aspects}, ${slope}, ${elevation}`}
+        said={said}
         controls={
           <div className="filter filter--sheet" data-tab={tab}>
             {controls}
           </div>
         }
-        peek={
-          <>
-            {status}
-            {note}
-            <FlatWarning on={warns} />
-            {/* Raised, the sheet covers the panel of the line, which says it. */}
-            {open && lineWarning}
-            <GlacierNote map={map} view="filter" />
-          </>
-        }
+        peek={said}
       >
         <div className="filter-foot">
           {bulletins}

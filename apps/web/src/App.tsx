@@ -7,10 +7,10 @@ import {
   readsPoints,
 } from '@ubac/map-engine'
 import type { Map as MapLibreMap } from 'maplibre-gl'
-import { type ComponentType, useCallback, useEffect, useRef, useState } from 'react'
+import { type ComponentType, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MapLost } from './map/MapLost'
 import { MapView } from './map/MapView'
-import { DOCKED, PHONE, PHONE_LOW } from './media'
+import { DOCKED, PHONE, PHONE_LOW, PHONE_UPRIGHT } from './media'
 import { isHashHeld } from './track/holdHash'
 import type { OpenedTrack, ReadFailure } from './track/trackCode'
 import { AerialView } from './ui/AerialView'
@@ -27,6 +27,7 @@ import { OPEN_TRACK_ID, OpenTrack, type TrackCode } from './ui/OpenTrack'
 import { PointReadout } from './ui/PointReadout'
 import { ReliefLegend } from './ui/ReliefLegend'
 import { SearchBox } from './ui/SearchBox'
+import { type SheetTab, SheetTabContext, SheetTabs } from './ui/SheetTabs'
 import { SlopeLegend } from './ui/SlopeLegend'
 import { type LightAt, SunView } from './ui/SunView'
 import { TerrainFilterPanel, useTerrainFilter } from './ui/TerrainFilter'
@@ -85,6 +86,12 @@ export function App() {
   const [line, setLine] = useState<Line | null>(null)
   const [drawMode, setDrawMode] = useState(false)
   const drawing = drawMode && line?.kind === 'drawn'
+  // Held upright, a phone has the view and the line in one place, one at a time (spec 022).
+  const [tab, setTab] = useState<SheetTab>('line')
+  const upright = useMedia(PHONE_UPRIGHT)
+  const [slot, setSlot] = useState<HTMLElement | null>(null)
+  const sheetTab = upright && line ? tab : null
+  const tabs = useMemo(() => ({ tab: sheetTab, slot, setSlot }), [sheetTab, slot])
   const [failure, setFailure] = useState<ReadFailure | null>(null)
   // Each line gets a panel of its own, so no trim or chart place outlives it.
   const lines = useRef(0)
@@ -92,9 +99,11 @@ export function App() {
     lines.current += 1
     setLine({ kind: 'file', track, code, key: lines.current })
     setDrawMode(false)
+    setTab('line')
   }, [])
 
   const toggleDrawing = async () => {
+    setTab('line')
     if (line?.kind === 'drawn') return setDrawMode(!drawing)
     const before = lines.current
     const code = line?.code ?? (await import('./track/trackCode'))
@@ -131,6 +140,8 @@ export function App() {
   const filter = useTerrainFilter(putAside)
   const pickMapView = (next: MapViewId) => {
     setMapView(next)
+    // The tools of a line being drawn stay at hand.
+    if (!drawing) setTab('view')
     if (next === 'filter') filter.show()
   }
   // While a line is drawn a tap adds a point, not a reading.
@@ -237,56 +248,59 @@ export function App() {
           lightAt={light?.at}
         />
       )}
-      {filtering && (
-        <TerrainFilterPanel
-          state={filter}
-          map={map}
-          point={linkedPoint}
-          view={
-            filterHook
-              ? {
-                  tiles: filterHook.tiles,
-                  distant: filterHook.distant === true,
-                  estimate: filterHook.estimate === true,
-                }
-              : painted
-          }
-          line={line !== null}
-          unknown={unknown}
-        />
-      )}
-      {Legend && (
-        <Legend
-          map={map}
-          drawing={drawing}
-          onLight={onLight}
-          pisteGrades={pisteGrades}
-          unknown={unknown}
-        />
-      )}
-      {line?.kind === 'file' && (
-        <line.code.TrackPanel
-          key={line.key}
-          map={map}
-          track={line.track}
-          onRemove={() => removeLine(OPEN_TRACK_ID)}
-          onFail={fail}
-          filtered={filtering}
-          plain={shownView === 'avalanche' || filtering}
-        />
-      )}
-      {line?.kind === 'drawn' && (
-        <line.code.DrawnLine
-          key={line.key}
-          map={map}
-          drawing={drawing}
-          onDone={stopDrawing}
-          onRemove={removeDrawn}
-          onCount={countDrawn}
-          filtered={filtering}
-          plain={shownView === 'avalanche' || filtering}
-        />
-      )}
+      <SheetTabContext value={tabs}>
+        {filtering && (
+          <TerrainFilterPanel
+            state={filter}
+            map={map}
+            point={linkedPoint}
+            view={
+              filterHook
+                ? {
+                    tiles: filterHook.tiles,
+                    distant: filterHook.distant === true,
+                    estimate: filterHook.estimate === true,
+                  }
+                : painted
+            }
+            line={line !== null}
+            unknown={unknown}
+          />
+        )}
+        {Legend && (
+          <Legend
+            map={map}
+            drawing={drawing}
+            onLight={onLight}
+            pisteGrades={pisteGrades}
+            unknown={unknown}
+          />
+        )}
+        {line?.kind === 'file' && (
+          <line.code.TrackPanel
+            key={line.key}
+            map={map}
+            track={line.track}
+            onRemove={() => removeLine(OPEN_TRACK_ID)}
+            onFail={fail}
+            filtered={filtering}
+            plain={shownView === 'avalanche' || filtering}
+          />
+        )}
+        {line?.kind === 'drawn' && (
+          <line.code.DrawnLine
+            key={line.key}
+            map={map}
+            drawing={drawing}
+            onDone={stopDrawing}
+            onRemove={removeDrawn}
+            onCount={countDrawn}
+            filtered={filtering}
+            plain={shownView === 'avalanche' || filtering}
+          />
+        )}
+        {sheetTab && <SheetTabs view={shownView} tab={sheetTab} onTab={setTab} />}
+      </SheetTabContext>
       {!phone && (
         <footer className="chrome chrome--bottom">
           <ViewSwitcher value={view} onChange={pickView} />

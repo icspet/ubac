@@ -19,6 +19,7 @@ import { LegendBox } from './LegendBox'
 import { LoadingColours } from './LoadingColours'
 import { RegionCard } from './RegionCard'
 import { Segmented } from './Segmented'
+import { unstopped } from './unstopped'
 import { type Summary, useSummaries } from './useBulletin'
 import { type Tapped, useBulletinMap } from './useBulletinMap'
 import { useEscape } from './useEscape'
@@ -102,6 +103,7 @@ export function AvalancheView({ map, drawing = false }: Props) {
       .join(' ')
   // What today has to say keeps its room where the legend scrolls: see `.legend__notice`.
   const todayNotice = notice(todaySummary, levelsOf(todaySummary).size, isLateInDay(now))
+  const said = notice(summary, levels.size, late)
   // After the layers are on the map, which the hook above sees to.
   const waiting = summary.status === 'loading' || pending
   // The same ratings read again name the same colours.
@@ -124,6 +126,7 @@ export function AvalancheView({ map, drawing = false }: Props) {
   const slots = {
     title: 'Avalanche danger',
     aside: formatDay(day),
+    date: formatDay(day),
     // Shapes that failed are not coming: the line above says so.
     loading: (
       <LoadingColours
@@ -135,8 +138,8 @@ export function AvalancheView({ map, drawing = false }: Props) {
     status: (
       <div className="legend__notice">
         {/* Always mounted, so screen readers announce the text when it is set or cleared. */}
-        <p className="legend__status" role="status">
-          {notice(summary, levels.size, late)}
+        <p className="legend__status" role="status" {...unstopped(said)}>
+          {said}
         </p>
         <p className="legend__status legend__status--room" aria-hidden="true">
           {todayNotice}

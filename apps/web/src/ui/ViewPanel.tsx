@@ -2,6 +2,7 @@ import type { MapViewId } from '@ubac/map-engine'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import type { ReactNode } from 'react'
 import { PHONE_UPRIGHT } from '../media'
+import { GreyKey } from './UnknownKey'
 import { useMedia } from './useMedia'
 import { ViewSheet } from './ViewSheet'
 
@@ -10,12 +11,16 @@ export interface ViewSlots {
   title: string
   /** The date of what is on the map, and what moves it. */
   aside?: ReactNode
+  /** The date in words, where `aside` is more than that or there is none. */
+  date?: string
   /** The words said while the view is on its way. */
   loading?: ReactNode
   /** What is not known or could not be read. */
   status?: ReactNode
   /** The colours and what they mean. */
   strip?: ReactNode
+  /** The view paints the ground with no data grey: its sheet says so beside a line too. */
+  grey?: boolean
   /** The safety sentence. */
   note?: ReactNode
   /** The crevasse warning. */
@@ -69,6 +74,13 @@ export function ViewPanel({ map, view, label, slots, wide, ...rest }: Props) {
           <div className="view-sheet__strip">{slots.strip}</div>
           {slots.note}
           {slots.warning}
+        </>
+      }
+      date={slots.date}
+      said={
+        <>
+          {/* The spaces keep them apart where they run as one paragraph. */}
+          {slots.loading} {slots.status} {slots.note} {slots.grey && <GreyKey />} {slots.warning}
         </>
       }
       {...rest}

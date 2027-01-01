@@ -42,7 +42,8 @@
 .draw-crosshair {
   display: none;
   position: absolute;
-  top: 50%;
+  /* `CROSS_ROOM` over the low sheet of a phone. */
+  top: min(50%, 100% - var(--sheet-low, 0px) - 40px);
   left: 50%;
   width: 24px;
   height: 24px;
@@ -109,9 +110,9 @@
   cursor: default;
 }
 
-/* While drawing on a phone the map needs the room: the panel drops its title (Done and Clear are
-   there) and shows its figures in one row. */
-@media (--small) {
+/* While drawing on a phone held sideways the map needs the room: the panel drops its title (Done
+   and Clear are there) and shows its figures in one row. */
+@media (--low) {
   .track-panel--drawing {
     padding-top: 8px;
   }
@@ -152,26 +153,6 @@
   }
 }
 
-/* Held upright, the compass gives up its row too. */
-@media (--phone) and (--tall) {
-  .track-panel--drawing {
-    top: var(--ubac-under-top);
-  }
-
-  /* The free row of the compass goes to what scrolls. */
-  .app:has(.track-panel--drawing .steep-key) {
-    --steep-key: 16px;
-  }
-
-  .app:has(.track-panel--drawing .steep-key ul ~ p) {
-    --steep-key: 68px;
-  }
-
-  .app:has(.track-panel--drawing) .compass {
-    display: none;
-  }
-}
-
 /* Held sideways, or on a small phone, the panel is narrow: the tools keep to one row, or the
    figures are pushed out. The others say their words with the icon. */
 @media (--low), (--smallest) {
@@ -185,14 +166,6 @@
 
   .draw-tools__button .button-label {
     display: none;
-  }
-}
-
-/* The key takes two rows more there. */
-@media (--smallest) and (--tall) {
-  .app:has(.track-panel--drawing .steep-key),
-  .app:has(.track-panel--drawing .steep-key ul ~ p) {
-    --steep-key: 96px;
   }
 }
 

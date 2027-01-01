@@ -14,7 +14,8 @@ import {
 } from '@ubac/map-engine/track'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
-import { ROOMY } from '../media'
+import { PHONE_UPRIGHT, ROOMY } from '../media'
+import { BULLETINS_URL } from '../ui/avalancheCopy'
 import {
   BULLETINS_NOTE,
   COARSE_NOTE,
@@ -33,10 +34,12 @@ import { Icon } from '../ui/Icon'
 import { Info } from '../ui/Info'
 import { LazyPart } from '../ui/lazyPart'
 import { publishHeight } from '../ui/publishHeight'
+import { useMedia } from '../ui/useMedia'
+import { ViewSheet } from '../ui/ViewSheet'
 import type { VideoLine } from '../video/record'
 import { ExportButton } from './ExportButton'
 import { frameLine } from './frameLine'
-import { LineFigures } from './LineFigures'
+import { elevationFrom, LineFigures } from './LineFigures'
 import { LineProfileView } from './LineProfileView'
 import { placeChartInfo } from './placeChartInfo'
 import { ShareLink } from './ShareLink'
@@ -92,6 +95,8 @@ export function TrackPanel(props: Props) {
   const failed = useRef(onFail)
   failed.current = onFail
 
+  // A phone held upright has it in the sheet at its foot, where the charts are under the rest.
+  const upright = useMedia(PHONE_UPRIGHT)
   const [open, setOpen] = useState(() => window.matchMedia(ROOMY).matches)
   const [trim, setTrim] = useState(UNTRIMMED)
   const profile = useLineProfile(track.lines, trim)
@@ -124,7 +129,10 @@ export function TrackPanel(props: Props) {
   const charts = useRef<HTMLDivElement>(null)
 
   // The attribution and the phone legend make room for the panel by its height (TrackPanel.css).
-  useEffect(() => publishHeight('--track-panel-height')(panel.current), [])
+  useEffect(
+    () => (upright ? undefined : publishHeight('--track-panel-height')(panel.current)),
+    [upright],
+  )
 
   // The line is on the map while this panel is on the page. A file's line is framed once drawn.
   useEffect(() => {
@@ -266,6 +274,8 @@ export function TrackPanel(props: Props) {
     })
   }
   const [sharing, setSharing] = useState(false)
+  // Here and not in the box, which a phone turned on its side draws anew.
+  const [linkName, setLinkName] = useState('')
   const shareButton = useRef<HTMLButtonElement>(null)
   const unshared = useRef(false)
   // Back to the button that opened it, once it is on the page again.
@@ -284,8 +294,8 @@ export function TrackPanel(props: Props) {
     }),
     [lines, track.dashes, sketched, pathsNote, shared],
   )
-  const info = (
-    <Info label="Chart details" place={placeChartInfo}>
+  const details = (
+    <>
       <p className="profile__text">
         Terrain slope estimated from Mapterhorn elevation data.{' '}
         {profile.profile &&
@@ -294,148 +304,222 @@ export function TrackPanel(props: Props) {
             : 'Line gradient from the same data.')}
       </p>
       <p className="profile__text">{STEEP_FACES_NOTE}</p>
+    </>
+  )
+  const info = (
+    <Info label="Chart details" place={placeChartInfo}>
+      {details}
     </Info>
   )
-  return (
-    <section
-      ref={panel}
-      className={`track-panel surface${drawn?.tools ? ' track-panel--drawing' : ''}${
-        shared ? ' track-panel--shared' : ''
-      }`}
-      aria-label={drawn ? 'Drawn line' : 'Open track'}
+  const remove = (
+    <button
+      type="button"
+      className="track-panel__remove icon-button"
+      aria-label="Remove line"
+      onClick={onRemove}
     >
-      <div className="track-panel__body panel-scroll">
-        <div className="track-panel__head">
-          {/* Text from the file: React writes it as text, never as HTML. */}
-          <h2 className="track-panel__name" dir="auto">
-            {title}
-          </h2>
-          {measured && !drawn?.tools && (
-            <button
-              type="button"
-              className="track-panel__top icon-button"
-              aria-label="View from the top"
-              title="View from the top"
-              aria-pressed={top.on}
-              disabled={!top.available}
-              onClick={top.press}
-            >
-              <Icon name="eye" filled={top.on} />
-            </button>
-          )}
-          {/* A drawn line is exported once it is finished, not while its tools are up. */}
-          {measured && !drawn?.tools && (
-            <button
-              type="button"
-              className="track-panel__export icon-button"
-              aria-label="Make a video, poster or card"
-              title="Make a video, poster or card"
-              disabled={!filmed}
-              onClick={film}
-            >
-              <Icon name="video" />
-            </button>
-          )}
-          {measured && !drawn?.tools && (
-            <ExportButton
-              disabled={!exportable}
-              fileName={gpxFileName(drawn ? null : track.name)}
-              make={makeGpx}
-              partialNote={profile.broken ? TERRAIN_UNREAD : TERRAIN_PARTLY}
-              onNote={setExportNote}
-            />
-          )}
-          <button
-            type="button"
-            className="track-panel__remove icon-button"
-            aria-label="Remove line"
-            onClick={onRemove}
-          >
-            <Icon name="close" />
-          </button>
-        </div>
-        <p className="profile__status" role="status">
-          {drawn?.points === 0 && 'Tap the map to add points.'}
-          {drawn?.points === 1 && 'Add another point to measure the line.'}
-          {drawn?.undrawn && ' The line could not be drawn on the map.'}
-          {drawn?.notice && ` ${drawn.notice}`}
-          {exportNote}
-        </p>
-        {drawn?.onRetry && (
-          <button type="button" className="profile__button" onClick={drawn.onRetry}>
-            Try again
-          </button>
-        )}
-        {measured && (
-          <>
-            <LineFigures profile={profile.profile} stale={stale} broken={profile.broken} />
-            {sharing && !drawn?.tools ? (
-              <ShareLink
-                line={toLink}
-                onClose={() => {
-                  unshared.current = true
-                  setSharing(false)
-                }}
-              />
-            ) : (
-              <div className="profile__head">
-                <button
-                  type="button"
-                  className="profile__toggle"
-                  aria-expanded={open}
-                  onClick={toggle}
-                >
-                  {trimmable ? 'Charts and trim' : 'Charts'}
-                  <Icon name="chevron" />
-                </button>
-                {/* Once the line is finished, and its paths are found. */}
-                {!drawn?.tools && (
-                  <button
-                    ref={shareButton}
-                    type="button"
-                    className="profile__button share__open"
-                    disabled={moving}
-                    onClick={() => setSharing(true)}
-                  >
-                    <Icon name="link" />
-                    Copy link
-                  </button>
-                )}
-                {open && !keyed && columns.length > 0 && info}
-              </div>
-            )}
-          </>
-        )}
-        {measured && open && (
-          <div ref={charts} className="profile">
-            <LineProfileView
-              map={map}
-              {...profile}
-              stale={stale}
-              keyed={keyed}
-              onRetry={profile.retry}
-            >
-              {trimmable && profile.profile && (
-                <TrimControls length={profile.profile.fullLength} trim={trim} onChange={setTrim} />
-              )}
-            </LineProfileView>
-          </div>
-        )}
-      </div>
-      {measured && keyed && <SteepKey stale={!marked} coarse={profile.coarse} info={info} />}
-      {drawn?.tools}
-      {/* Always shown while a line is open, outside what scrolls (constitution I). */}
-      <p className="track-panel__note">
-        <span>{drawn ? SKETCH_NOTE : shared ? SHARED_NOTE : RECORDED_NOTE}</span>{' '}
-        <span>{LINE_WARNING}</span>
-        {simplifiedNote && <span> {simplifiedNote}</span>}
-        {shared?.drawn && <span> {SKETCH_NOTE}</span>}
-        {pathsNote && <span> {pathsNote}</span>}
-        {filtered && <span className="track-panel__filter"> {FILTER_NOTE}</span>}
+      <Icon name="close" />
+    </button>
+  )
+  // A drawn line is exported once it is finished, not while its tools are up.
+  const actions = measured && !drawn?.tools && (
+    <>
+      <button
+        type="button"
+        className="track-panel__top icon-button"
+        aria-label="View from the top"
+        title="View from the top"
+        aria-pressed={top.on}
+        disabled={!top.available}
+        onClick={top.press}
+      >
+        <Icon name="eye" filled={top.on} />
+      </button>
+      <button
+        type="button"
+        className="track-panel__export icon-button"
+        aria-label="Make a video, poster or card"
+        title="Make a video, poster or card"
+        disabled={!filmed}
+        onClick={film}
+      >
+        <Icon name="video" />
+      </button>
+      <ExportButton
+        disabled={!exportable}
+        fileName={gpxFileName(drawn ? null : track.name)}
+        make={makeGpx}
+        partialNote={profile.broken ? TERRAIN_UNREAD : TERRAIN_PARTLY}
+        onNote={setExportNote}
+      />
+    </>
+  )
+  const status = (
+    <>
+      <p className="profile__status" role="status">
+        {drawn?.points === 0 && 'Tap the map to add points.'}
+        {drawn?.points === 1 && 'Add another point to measure the line.'}
+        {drawn?.undrawn && ' The line could not be drawn on the map.'}
+        {drawn?.notice && ` ${drawn.notice}`}
+        {exportNote}
       </p>
-      {video && (
-        <LazyPart load={loadVideoDialog} props={{ line: video, onClose: () => setVideo(null) }} />
+      {drawn?.onRetry && (
+        <button type="button" className="profile__button" onClick={drawn.onRetry}>
+          Try again
+        </button>
       )}
-    </section>
+    </>
+  )
+  const figures = <LineFigures profile={profile.profile} stale={stale} broken={profile.broken} />
+  const shareLink = (
+    <ShareLink
+      line={toLink}
+      name={linkName}
+      onName={setLinkName}
+      onClose={() => {
+        unshared.current = true
+        setSharing(false)
+        setLinkName('')
+      }}
+    />
+  )
+  // Once the line is finished, and its paths are found.
+  const copyLink = !drawn?.tools && (
+    <button
+      ref={shareButton}
+      type="button"
+      className="profile__button share__open"
+      disabled={moving}
+      onClick={() => setSharing(true)}
+    >
+      <Icon name="link" />
+      Copy link
+    </button>
+  )
+  const profileView = (
+    <LineProfileView map={map} {...profile} stale={stale} keyed={keyed} onRetry={profile.retry}>
+      {trimmable && profile.profile && (
+        <TrimControls length={profile.profile.fullLength} trim={trim} onChange={setTrim} />
+      )}
+    </LineProfileView>
+  )
+  const note = (
+    <>
+      <span>{drawn ? SKETCH_NOTE : shared ? SHARED_NOTE : RECORDED_NOTE}</span>{' '}
+      <span>{LINE_WARNING}</span>
+      {simplifiedNote && <span> {simplifiedNote}</span>}
+      {shared?.drawn && <span> {SKETCH_NOTE}</span>}
+      {pathsNote && <span> {pathsNote}</span>}
+    </>
+  )
+  const videoDialog = video && (
+    <LazyPart load={loadVideoDialog} props={{ line: video, onClose: () => setVideo(null) }} />
+  )
+
+  if (upright)
+    return (
+      <>
+        <ViewSheet
+          section={panel}
+          map={map}
+          tab="line"
+          view="line"
+          label={drawn ? 'Drawn line' : 'Open track'}
+          title={title}
+          // Low when it comes: the line is looked at first, or drawn.
+          raised={false}
+          aside={
+            <>
+              {actions}
+              {remove}
+            </>
+          }
+          peek={
+            <>
+              {status}
+              {measured && figures}
+              {drawn?.tools}
+              {measured && keyed && <SteepKey stale={!marked} coarse={profile.coarse} />}
+              <p className="legend__note">{note}</p>
+            </>
+          }
+        >
+          {measured && (
+            <>
+              <div className="profile">{profileView}</div>
+              {sharing && !drawn?.tools ? shareLink : copyLink}
+              {profile.profile && (
+                <p className="profile__text">{elevationFrom(profile.profile)}.</p>
+              )}
+              {details}
+              {keyed && (
+                <a className="legend__link" href={BULLETINS_URL} target="_blank" rel="noopener">
+                  Avalanche bulletins
+                </a>
+              )}
+            </>
+          )}
+        </ViewSheet>
+        {videoDialog}
+      </>
+    )
+  return (
+    // As in the sheet, so that the dialog outlives a turn of the phone.
+    <>
+      <section
+        ref={panel}
+        className={`track-panel surface${drawn?.tools ? ' track-panel--drawing' : ''}${
+          shared ? ' track-panel--shared' : ''
+        }`}
+        aria-label={drawn ? 'Drawn line' : 'Open track'}
+      >
+        <div className="track-panel__body panel-scroll">
+          <div className="track-panel__head">
+            {/* Text from the file: React writes it as text, never as HTML. */}
+            <h2 className="track-panel__name" dir="auto">
+              {title}
+            </h2>
+            {actions}
+            {remove}
+          </div>
+          {status}
+          {measured && (
+            <>
+              {figures}
+              {sharing && !drawn?.tools ? (
+                shareLink
+              ) : (
+                <div className="profile__head">
+                  <button
+                    type="button"
+                    className="profile__toggle"
+                    aria-expanded={open}
+                    onClick={toggle}
+                  >
+                    {trimmable ? 'Charts and trim' : 'Charts'}
+                    <Icon name="chevron" />
+                  </button>
+                  {copyLink}
+                  {open && !keyed && columns.length > 0 && info}
+                </div>
+              )}
+            </>
+          )}
+          {measured && open && (
+            <div ref={charts} className="profile">
+              {profileView}
+            </div>
+          )}
+        </div>
+        {measured && keyed && <SteepKey stale={!marked} coarse={profile.coarse} info={info} />}
+        {drawn?.tools}
+        {/* Always shown while a line is open, outside what scrolls (constitution I). */}
+        <p className="track-panel__note">
+          {note}
+          {filtered && <span className="track-panel__filter"> {FILTER_NOTE}</span>}
+        </p>
+      </section>
+      {videoDialog}
+    </>
   )
 }

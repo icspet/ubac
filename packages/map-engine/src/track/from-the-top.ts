@@ -40,7 +40,9 @@ const SIGHT_SAMPLES = 64
 /** How far the ground in the middle of the screen is looked for, and the shortest step. */
 const LOOK_FAR = 8000
 const LOOK_STEP = 10
-/** How much the camera tilts down each time its middle would meet no ground. */
+/** The most metres the ground met may stand over the ray that meets it. */
+const STEP_UP = 10
+/** How much the camera tilts down each time its middle would meet no ground to rest on. */
 const TILT_STEP = 2
 const METRES_PER_DEGREE = 111_320
 const DEGREES = 180 / Math.PI
@@ -173,24 +175,28 @@ export function viewFromTop(lines: TrackLines, ground: DrawnGround, below = BELO
   // The top stays `below` the middle from wherever the camera ended up. The middle of the screen
   // is where that ray meets the ground: the map keeps its middle there.
   const toTop = Math.atan2(back, altitude - topAltitude) * DEGREES
-  const meets = (far: number, pitch: number) => {
+  /** How many metres the ground stands over the ray there. */
+  const over = (far: number, pitch: number) => {
     const [lng, lat] = at(far)
     const height = ground(lng, lat) ?? lineGround(way, far - back, ele)
-    return height >= altitude - far / Math.tan(pitch / DEGREES)
+    return height - (altitude - far / Math.tan(pitch / DEGREES))
   }
   for (let pitch = Math.min(MAP_MAX_PITCH, toTop + below); pitch > TILT_STEP; pitch -= TILT_STEP) {
     let before = 0
     for (let far = LOOK_STEP; far <= LOOK_FAR; far += Math.max(LOOK_STEP, far / 100)) {
-      if (!meets(far, pitch)) {
+      if (over(far, pitch) < 0) {
         before = far
         continue
       }
       let after = far
       for (let i = 0; i < 8; i++) {
         const half = (before + after) / 2
-        if (meets(half, pitch)) after = half
+        if (over(half, pitch) >= 0) after = half
         else before = half
       }
+      // The face of a step, as where coarse terrain begins: the map would put its middle on top of
+      // it, and the camera that much higher.
+      if (over(after, pitch) > STEP_UP) break
       return {
         from,
         fromAltitude: altitude,

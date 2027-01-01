@@ -18,10 +18,14 @@ import { pickView, stretchRevealLimit, viewList, viewPicker } from './map-views'
 import {
   expect,
   frameDrawn,
+  inSheet,
   LEGEND,
+  LINE,
   type Page,
   raise,
+  SHEET,
   settled,
+  showTab,
   sizeTag,
   switcher,
   test,
@@ -100,7 +104,7 @@ test.describe('avalanche view', () => {
       })
     await openAvalanche(page)
     await addLine()
-    await expect(page.locator('.track-panel')).toBeVisible()
+    await expect(page.locator(LINE)).toBeVisible()
     await expect.poll(above).toBe(true)
     // The line first, then the view.
     await pickView(page, 'Relief')
@@ -783,7 +787,7 @@ test.describe('avalanche view', () => {
           mimeType: 'application/gpx+xml',
           buffer: Buffer.from(GPX),
         })
-        await expect(page.locator('.track-panel')).toBeVisible()
+        await expect(page.locator(LINE)).toBeVisible()
         // With too little map left between the panel and the legend, the camera zooms all the way out.
         await expect
           .poll(() => page.evaluate(() => window.__ubacMap?.getZoom() ?? 0))
@@ -804,7 +808,7 @@ test.describe('avalanche view', () => {
           '.compass',
           ...switcher(width),
           '.maplibregl-ctrl-attrib',
-          ...(line ? ['.track-panel'] : []),
+          ...(line && !inSheet(page) ? ['.track-panel'] : []),
         ]
         const boxes = await Promise.all(
           controls.map(async (selector) => {
@@ -826,6 +830,7 @@ test.describe('avalanche view', () => {
           }
         }
       }
+      await showTab(page, 'view')
       await clear(LEGEND)
       // The two sentences and the link are on screen without scrolling the legend.
       for (const note of ['Highest danger of the day', 'Danger 1 is not zero danger.']) {
@@ -839,7 +844,7 @@ test.describe('avalanche view', () => {
       if (late) await legend(page).getByRole('link').scrollIntoViewIfNeeded()
       await expect(legend(page).getByRole('link')).toBeInViewport({ ratio: 0.98 })
       // Down again, off the region.
-      const sheet = page.locator('.view-sheet')
+      const sheet = page.locator(SHEET)
       if (await sheet.count()) {
         await page
           .getByRole('button', { name: 'Change the height of the panel' })
@@ -861,7 +866,8 @@ test.describe('avalanche view', () => {
       mimeType: 'application/gpx+xml',
       buffer: Buffer.from(GPX),
     })
-    await expect(page.locator('.track-panel')).toBeVisible()
+    await expect(page.locator(LINE)).toBeVisible()
+    await showTab(page, 'view')
   }
   /** Everything in the legend that can be clicked, once its way in is over. */
   const clickable = async (page: Page) => {

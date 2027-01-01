@@ -1,6 +1,7 @@
 import {
   clockText,
   DAY_MINUTES,
+  formatDay,
   momentOf,
   type PlaceTime,
   placeTime,
@@ -121,6 +122,7 @@ export function SunView({ map, onLight }: Props) {
       label="Sun legend"
       slots={{
         title: 'Sun',
+        date: `${formatDay(picked.day)}, ${clockText(picked.minutes)}.`,
         status: (
           <LegendTrouble
             said={said}

@@ -12,6 +12,7 @@ import {
   type Locator,
   openFilter,
   type Page,
+  showTab,
   sizeTag,
   test,
 } from './test'
@@ -434,6 +435,7 @@ test.describe('a marked point', { tag: '@light-map' }, () => {
         return Boolean(map && !map.isMoving() && map.getCenter().lat < 43)
       })
     await resting()
+    await showTab(page, 'view')
     const canvas = page.locator('canvas.maplibregl-canvas')
     // Enter pins the centre, over the line.
     await canvas.focus()

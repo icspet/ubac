@@ -169,6 +169,11 @@
   text-wrap: pretty;
 }
 
+.region-card > .line-warning {
+  flex: none;
+  margin: 4px 0 0;
+}
+
 .region-card__link {
   flex: none;
   align-self: flex-start;
@@ -182,11 +187,6 @@
     left: var(--ubac-edge-left);
     width: auto;
     max-height: max(240px, 52dvh);
-  }
-
-  /* Clear of an open line's panel, which sits under the compass. */
-  .app:has(.track-panel) .region-card {
-    max-height: max(200px, calc(100dvh - 320px - var(--track-panel-height, 0px)));
   }
 }
 

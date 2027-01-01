@@ -14,6 +14,8 @@ export const SHEET = {
   mapLeft: 80,
   /** Kept free under the words once they have made the middle height taller. */
   spare: 64,
+  /** What the buttons at the top of the map and the scale take over the low height. */
+  buttons: 164,
   /** Room at its sides and foot under the full height. */
   side: 8,
   radius: 28,
@@ -64,6 +66,7 @@ const clamp = (value: number, min: number, max: number) => Math.min(max, Math.ma
  * has to be read at the low height; where that takes more than the height leaves, it grows, so that
  * no warning is cut off (constitution I). `head`: what has to be seen at the middle height, which is
  * not there when the screen is too low for it, and `room` what it gets where there is that much.
+ * `bar`: what the tabs cover of its foot. They come out of the room that the low height has to spare.
  */
 export function sheetStops(
   tall: number,
@@ -72,10 +75,11 @@ export function sheetStops(
   need: number,
   head = 0,
   room = head,
+  bar = 0,
 ): SheetStops {
   const rest = Math.min(SHEET.low, screen * SHEET.lowShare)
-  const low = Math.max(0, tall - Math.max(rest, need) - inset - SHEET.side)
-  const around = inset + SHEET.side
+  const low = Math.max(0, tall - Math.max(rest, need + bar) - inset - SHEET.side)
+  const around = inset + SHEET.side + bar
   const middle =
     tall -
     Math.min(
