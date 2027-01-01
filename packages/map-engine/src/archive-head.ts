@@ -1,5 +1,11 @@
 import { EtagMismatch, type RangeResponse, type Source } from 'pmtiles'
 
+/** The two letters every PMTiles archive begins with, which PMTiles itself looks for. */
+const isArchive = ({ data }: RangeResponse) => {
+  const [p, m] = new Uint8Array(data, 0, Math.min(2, data.byteLength))
+  return p === 0x50 && m === 0x4d
+}
+
 /**
  * Wraps an archive so that everything inside its first `bytes` comes from one read. PMTiles reads
  * the header, then the metadata, then a directory, each after the other, before the first tile. In
@@ -13,9 +19,11 @@ export function readHeadOnce(source: Source, bytes: number): Source {
     // No signal: the reads that share it can be given up one by one.
     const read = source.getBytes(0, bytes)
     head = read
-    read.catch(() => {
+    const forget = () => {
       if (head === read) head = undefined
-    })
+    }
+    // An answer can arrive well and be something else: an error in words, or a page of a proxy.
+    read.then((answer) => isArchive(answer) || forget(), forget)
     return read
   }
 

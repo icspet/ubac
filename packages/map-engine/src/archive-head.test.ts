@@ -2,10 +2,10 @@ import { EtagMismatch, type RangeResponse, type Source } from 'pmtiles'
 import { describe, expect, it } from 'vitest'
 import { readHeadOnce } from './archive-head'
 
-/** A file of 100 bytes, each with its own position as value. */
+/** A file of 100 bytes, each with its own position as value after the "PM" of every archive. */
 function file() {
   const reads: [number, number][] = []
-  const state = { etag: 'a', fail: false }
+  const state = { etag: 'a', fail: false, bad: false }
   const source: Source = {
     getKey: () => 'https://example.test/file.pmtiles',
     getBytes: async (offset, length, _signal, etag): Promise<RangeResponse> => {
@@ -13,6 +13,7 @@ function file() {
       if (state.fail) throw new Error('Bad response code: 503')
       if (etag && etag !== state.etag) throw new EtagMismatch('changed')
       const all = Uint8Array.from({ length: 100 }, (_, i) => i)
+      if (!state.bad) all.set([0x50, 0x4d])
       return { data: all.slice(offset, offset + length).buffer, etag: state.etag }
     },
   }
@@ -30,7 +31,7 @@ describe('readHeadOnce', () => {
       bytes(head.getBytes(30, 2)),
     ])
     expect(got).toEqual([
-      [0, 1, 2, 3],
+      [0x50, 0x4d, 2, 3],
       [10, 11],
       [30, 31],
     ])
@@ -51,7 +52,18 @@ describe('readHeadOnce', () => {
     state.fail = true
     await expect(head.getBytes(0, 4)).rejects.toThrow('503')
     state.fail = false
+    expect(await bytes(head.getBytes(0, 4))).toEqual([0x50, 0x4d, 2, 3])
+    expect(reads).toHaveLength(2)
+  })
+
+  it('does not keep an answer that is no archive, like an error sent as text', async () => {
+    const { reads, state, source } = file()
+    const head = readHeadOnce(source, 32)
+    state.bad = true
+    // Handed on: PMTiles is who says what is wrong with it.
     expect(await bytes(head.getBytes(0, 4))).toEqual([0, 1, 2, 3])
+    state.bad = false
+    expect(await bytes(head.getBytes(0, 4))).toEqual([0x50, 0x4d, 2, 3])
     expect(reads).toHaveLength(2)
   })
 
@@ -86,6 +98,32 @@ describe('readHeadOnce', () => {
     expect(reads.filter(([offset]) => offset === 0)).toHaveLength(2)
   })
 
+  it('keeps the new head when the one it replaced turns out to be no archive', async () => {
+    const { reads, state, source } = file()
+    let release = () => {}
+    let first = true
+    const slow: Source = {
+      ...source,
+      async getBytes(offset, length, signal, etag) {
+        if (offset !== 0 || !first) return source.getBytes(offset, length, signal, etag)
+        first = false
+        state.bad = true
+        const answer = await source.getBytes(offset, length, signal, etag)
+        state.bad = false
+        await new Promise<void>((resolve) => (release = resolve))
+        return answer
+      },
+    }
+    const head = readHeadOnce(slow, 32)
+    const old = head.getBytes(0, 4)
+    await expect(head.getBytes(50, 4, undefined, 'z')).rejects.toThrow(EtagMismatch)
+    await head.getBytes(0, 4)
+    release()
+    await old
+    await head.getBytes(0, 4)
+    expect(reads.filter(([offset]) => offset === 0)).toHaveLength(2)
+  })
+
   it('refuses a read that expects another version of the file', async () => {
     const { source } = file()
     const head = readHeadOnce(source, 32)
@@ -100,7 +138,7 @@ describe('readHeadOnce', () => {
     const stays = head.getBytes(0, 4)
     abort.abort()
     await expect(left).rejects.toThrow(/abort/i)
-    expect(await bytes(stays)).toEqual([0, 1, 2, 3])
+    expect(await bytes(stays)).toEqual([0x50, 0x4d, 2, 3])
     expect(reads).toHaveLength(1)
   })
 })
