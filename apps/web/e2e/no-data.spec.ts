@@ -247,8 +247,7 @@ test.describe('legends @light-map', () => {
     await page.locator('[data-map-ready]').waitFor()
     await pickView(page, 'Slope')
     await page.evaluate((c) => window.__ubacMap?.jumpTo({ center: c, zoom: 12 }), NOWHERE)
-    await expect(page.getByRole('region', { name: 'Open track' })).toBeVisible()
-    // In the sheet of the view, under the panel of the line.
+    // In the tab of the view, beside that of the line.
     const legend = page.getByRole('region', { name: 'Slope legend' })
     for (const words of ['No slope data here yet', 'No data']) {
       const said = legend.getByText(words, { exact: true })

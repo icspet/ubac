@@ -111,7 +111,8 @@ test.describe('line profile', () => {
     await expect(panel(page)).toContainText('Height: line gradient.')
     await expect(panel(page)).toContainText('Slope is not avalanche danger.')
     await expect(panel(page)).toContainText('Short steep faces can read flatter than they are.')
-    await expect(panel(page).getByText('Short steep faces')).toBeHidden()
+    // Behind the "i", which a phone held upright has not: its sheet shows them.
+    if (!inSheet(page)) await expect(panel(page).getByText('Short steep faces')).toBeHidden()
     await expect(panel(page).getByRole('link', { name: 'Avalanche bulletins' })).toHaveAttribute(
       'href',
       'https://www.avalanches.org/',

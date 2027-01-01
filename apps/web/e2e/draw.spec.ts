@@ -11,6 +11,7 @@ import {
   inSheet,
   LEGEND,
   type Locator,
+  lowerSheet,
   type Page,
   SHEET,
   showCharts,
@@ -207,10 +208,10 @@ test.describe('draw a line', () => {
     await start(page)
     // The credit, open, stands on the sheet of a phone, where the points go.
     await closeCredit(page)
-    // On a phone, under the panel with its charts.
     await addPoints(page, isMobile, 3)
     await withCharts(page)
     await expect.poll(() => metres(page)).toBeGreaterThan(0)
+    await lowerSheet(page)
     const whole = await metres(page)
     const line = await onMap(page)
     const placed = await points(page)
@@ -653,7 +654,7 @@ test.describe('draw a line', () => {
     const gpx = page.getByRole('region', { name: 'Open track' })
     const distance = gpx.locator('.profile__figure', { hasText: 'Distance' }).locator('dd')
     await expect(distance).not.toHaveText('–')
-    await withCharts(page)
+    await showCharts(page)
     await page.evaluate(() => Object.assign(window, { holdTrim: true }))
     await gpx.getByRole('slider', { name: 'Trim start' }).fill('300')
     await expect(gpx.getByText('Reading terrain data')).toBeVisible()

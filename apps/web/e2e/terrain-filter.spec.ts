@@ -1005,8 +1005,9 @@ for (const size of SHEETS) {
         const box = element.closest('[data-tight]')
           ? element.closest('.view-sheet__all')
           : element.closest('.view-sheet__body')
+        const tabs = document.querySelector<HTMLElement>('.sheet-tabs')?.offsetHeight ?? 0
         if (box && getComputedStyle(box).overflowY === 'auto')
-          box.scrollTop += element.getBoundingClientRect().bottom - innerHeight + 24
+          box.scrollTop += element.getBoundingClientRect().bottom - innerHeight + tabs + 24
       })
       await expect(text).toBeInViewport({ ratio: 1 })
       await uncovered(text)
@@ -1020,12 +1021,15 @@ async function uncovered(text: Locator) {
   await expect
     .poll(() =>
       text.evaluate((element) => {
-        const { left, right, top, bottom } = element.getBoundingClientRect()
-        return [
-          [left + 2, top + 4],
-          [(left + right) / 2, (top + bottom) / 2],
-          [left + 2, bottom - 4],
-        ].every(([x, y]) => element.contains(document.elementFromPoint(x as number, y as number)))
+        // By lines: within a paragraph the words can start in the middle of one.
+        const lines = [...element.getClientRects()]
+        return lines
+          .flatMap(({ left, right, top, bottom }) => [
+            [left + 2, top + 4],
+            [(left + right) / 2, (top + bottom) / 2],
+            [left + 2, bottom - 4],
+          ])
+          .every(([x, y]) => element.contains(document.elementFromPoint(x as number, y as number)))
       }),
     )
     .toBe(true)

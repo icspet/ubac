@@ -9,6 +9,7 @@ import {
   frameDrawn,
   inSheet,
   type Locator,
+  lowerSheet,
   type Page,
   showCharts,
   sizeTag,
@@ -96,6 +97,12 @@ async function boxes(page: Page) {
   return last
 }
 
+const onTop = (control: Locator) =>
+  control.evaluate((element) => {
+    const { x, y, width, height } = element.getBoundingClientRect()
+    return element.contains(document.elementFromPoint(x + width / 2, y + height / 2))
+  })
+
 const nameOf = (control: Locator) =>
   control.evaluate(
     (element) =>
@@ -118,13 +125,12 @@ test.beforeEach(async ({ page }) => {
 })
 
 /**
- * An "i" on the screen with Slope picked. A phone has none on the sheet of the view, which shows
- * those details higher up (spec 022): there it is that of the charts of a line.
+ * The "i" of Slope. A phone held upright has none, as its sheet shows the details higher up
+ * (spec 022): there it is turned on its side.
  */
 async function anInfo(page: Page, isMobile: boolean) {
-  if (!isMobile) return slope(page).getByRole('button', { name: 'Slope details' })
-  await openLine(page)
-  return line(page).getByRole('button', { name: 'Chart details' })
+  if (isMobile) await page.setViewportSize({ width: 844, height: 390 })
+  return slope(page).getByRole('button', { name: 'Slope details' })
 }
 
 test.describe('details behind an "i"', () => {
@@ -181,7 +187,7 @@ test.describe('details behind an "i"', () => {
     await open(page)
     await pickView(page, 'Slope')
     const button = await anInfo(page, true)
-    const text = line(page).locator('.info__panel').getByText(SHORT_FACES)
+    const text = slope(page).locator('.info__panel').getByText(SHORT_FACES)
     await button.tap()
     await expect(text).toBeVisible()
     await button.tap()
@@ -226,8 +232,10 @@ test.describe('details behind an "i"', () => {
     await openLine(page)
     await expect(line(page).getByText(DANGER)).toBeVisible()
     await expect(line(page).getByText('No terrain data for part of the line')).toBeVisible()
-    await opens(page, line(page), 'Chart details', 'Terrain slope estimated from Mapterhorn')
-    await opens(page, line(page), 'Chart details', SHORT_FACES)
+    for (const detail of ['Terrain slope estimated from Mapterhorn', SHORT_FACES]) {
+      if (inSheet(page)) await expect(line(page).getByText(detail)).toBeVisible()
+      else await opens(page, line(page), 'Chart details', detail)
+    }
   })
 
   test('a phone held sideways: open details cover no warning', async ({ page, isMobile }) => {
@@ -261,10 +269,9 @@ test.describe('details behind an "i"', () => {
   }) => {
     test.skip(!isMobile, 'phone layout')
     await mockSlopedDem(page)
+    // Held upright there is no "i": the details are in the sheet.
     for (const [width, height] of [
-      [375, 667],
       [667, 375],
-      [320, 568],
       [568, 320],
     ] as const) {
       await page.setViewportSize({ width, height })
@@ -374,8 +381,7 @@ test.describe('details behind an "i"', () => {
 
   test('Escape in the search leaves the "i" and the focus alone', async ({ page, isMobile }) => {
     await mockSearch(page)
-    if (isMobile) await mockSlopedDem(page)
-    await open(page, isMobile ? '/' : undefined)
+    await open(page)
     await pickView(page, 'Slope')
     const button = await anInfo(page, isMobile)
     // By keyboard: a mouse that leaves it closes it.
@@ -520,6 +526,8 @@ test.describe('no button changes place when clicked', () => {
       const name = await nameOf(control)
       // The handle of a sheet moves with it: that is what it is pressed for (spec 022).
       if (name === 'Change the height of the panel') continue
+      // Nor can what it covers be pressed.
+      if (inSheet(page) && !(await onTop(control))) continue
       // These open or close their own panel. The charts also scroll it, to come into view, and so
       // does the steepest place, which is shown on them.
       if (/Remove line|^Done$|^Clear$|Close search|^Charts|^Steepest/.test(name)) continue
@@ -570,6 +578,9 @@ test.describe('no button changes place when clicked', () => {
         undefined,
         { timeout: 60_000 },
       )
+      expect(await moved(page, async () => {})).toEqual([])
+      if (!inSheet(page)) return
+      await lowerSheet(page)
       expect(await moved(page, async () => {})).toEqual([])
     })
   }

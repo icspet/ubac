@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import { lowerSheet, SHEET } from './test'
 
 /** The views in the order of the list. A new view is added here and in no other test. */
 export const VIEWS = [
@@ -19,6 +20,8 @@ export const viewPicker = (page: Page) => page.getByRole('button', { name: /^Map
 export const viewList = (page: Page) => page.getByRole('group', { name: 'Map view' })
 
 export async function pickView(page: Page, label: (typeof VIEWS)[number]) {
+  // At its full height the sheet of a phone covers the button.
+  if (await page.locator(`${SHEET}[data-at="full"]`).count()) await lowerSheet(page)
   await viewPicker(page).click()
   await viewList(page).getByRole('button', { name: label, exact: true }).click()
 }

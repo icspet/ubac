@@ -397,7 +397,7 @@ test(
       { width: 390, height: 664 },
     ]) {
       await page.setViewportSize(size)
-      const name = await panel(page).getByRole('heading').boundingBox()
+      const name = await panel(page).getByRole('heading', { level: 2 }).boundingBox()
       expect(name?.width).toBeGreaterThanOrEqual(48)
       const buttons = panel(page).locator('.view-sheet__aside button')
       await expect(buttons).toHaveCount(4)

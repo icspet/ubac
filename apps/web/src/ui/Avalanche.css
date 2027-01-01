@@ -256,7 +256,8 @@
     padding: 14px 12px 0 0;
   }
 
-  .region-card {
+  /* `.app`: over the height RegionCard.css gives it on any phone. */
+  .app .region-card {
     max-height: calc(max(240px, 52dvh) + var(--glacier-height, 0px));
   }
 }
