@@ -156,7 +156,10 @@ test('adds a point while a line is drawn, and opens no station', async ({ page }
   }
 })
 
-test('says what the numbers do and do not say, with its key and sources', async ({ page }) => {
+test('says what the numbers do and do not say, with its key and sources', async ({
+  page,
+  isMobile,
+}) => {
   await open(page)
   await expect.poll(() => drawn(page)).toEqual(ALL)
   for (const note of NOTES) {
@@ -170,7 +173,8 @@ test('says what the numbers do and do not say, with its key and sources', async 
   const credit = page.locator('.maplibregl-ctrl-attrib-inner')
   await expect(credit.getByRole('link', { name: 'Météo-France' })).toHaveCount(1)
   await expect(credit.getByRole('link', { name: 'Meteocat' })).toHaveCount(1)
-  await legend(page).getByRole('button', { name: 'Stations details' }).click()
+  // The sheet of a phone says it further down, with no "i".
+  if (!isMobile) await legend(page).getByRole('button', { name: 'Stations details' }).click()
   await expect(
     page.getByText(
       'Readings over 48 h old are not shown. Some are automatic and not checked yet: a few centimetres can be an error of the sensor.',

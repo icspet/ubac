@@ -335,7 +335,7 @@ test('asks for nothing without a pinned point with an elevation', async ({ page 
   await expect(line(page)).toHaveCount(0)
   // The avalanche view.
   await open(page, '/?view=avalanche&point=42.63678,0.65712#12/42.6314/0.6563')
-  await expect(page.locator('.legend')).toBeVisible()
+  await expect(page.locator(':is(.legend, .view-sheet)')).toBeVisible()
   await expect(card(page)).toHaveCount(0)
   expect(urls).toEqual([])
   await pickView(page, 'Relief')

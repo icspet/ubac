@@ -218,6 +218,18 @@ test.describe('the phone sheet', { tag: '@phone-size' }, () => {
     await expect(sheet(page).getByRole('link', { name: 'Avalanche bulletins' })).toBeVisible()
   })
 
+  test('shows what a computer keeps behind the "i" higher up, with no "i"', async ({ page }) => {
+    await open(page)
+    await pickView(page, 'Slope')
+    await expect(sheet(page).getByRole('button', { name: 'Slope details' })).toHaveCount(0)
+    const detail = sheet(page).getByText('Elevation data: Mapterhorn.')
+    // At the low height what is further down is not drawn.
+    await expect(page.locator('.view-sheet__body')).toHaveCSS('opacity', '0')
+    await handle(page).press('ArrowUp')
+    await covered(page)
+    await expect(detail).toBeInViewport({ ratio: 1 })
+  })
+
   for (const size of PHONES) {
     test(`shows the warnings at the low height at ${size.width}x${size.height}`, async ({
       page,

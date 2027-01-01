@@ -100,7 +100,9 @@ test.describe('colours come all at once', () => {
     const [withWords, without] = await loading(page).evaluate((words) => {
       const boxes = () =>
         [
-          ...document.querySelectorAll('.legend, .legend *:not(.legend__title, .legend__loading)'),
+          ...document.querySelectorAll(
+            '.legend, .legend *:not(.legend__title, .legend__loading), .view-sheet, .view-sheet *:not(.legend__loading, .view-sheet__aside)',
+          ),
         ].map((el) => {
           const { x, y, width, height } = el.getBoundingClientRect()
           return [el.className, x, y, width, height].join(' ')
@@ -172,7 +174,10 @@ test.describe('colours come all at once', () => {
     await expect(loading(page)).toHaveText('Colours incomplete', { timeout: 30_000 })
   })
 
-  test('are held during a region flight, and a hand on the map hides nothing', async ({ page }) => {
+  // Only a computer has the zone switcher that starts such a flight.
+  test('are held during a region flight, and a hand on the map hides nothing', {
+    tag: '@computer-size',
+  }, async ({ page }) => {
     await start(page, '')
     await pickView(page, 'Slope')
     await expect.poll(() => opacity(page), { timeout: 60_000 }).toBeUndefined()

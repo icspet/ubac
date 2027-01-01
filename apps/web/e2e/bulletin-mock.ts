@@ -107,7 +107,7 @@ const look = (page: Page, region: Region) =>
       const { clientWidth, clientHeight } = map.getContainer()
       const at = { x: clientWidth * 0.65, y: clientHeight * 0.3 }
       const panel = document.querySelector('.track-panel')?.getBoundingClientRect()
-      const legend = document.querySelector('.legend')?.getBoundingClientRect()
+      const legend = document.querySelector('.legend, .view-sheet__head')?.getBoundingClientRect()
       if (panel && legend?.width) {
         if (clientWidth > 720) at.x = (legend.right + panel.left) / 2
         else at.y = (panel.bottom + legend.top) / 2

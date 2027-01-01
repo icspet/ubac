@@ -1,7 +1,7 @@
 import { mockBulletin } from './bulletin-mock'
 import { pickView } from './map-views'
 import { mockDem, mockMapterhorn } from './mapterhorn-mock'
-import { expect, keepPicture, type Page, sizeTag, test } from './test'
+import { expect, keepPicture, LEGEND, type Page, sizeTag, test } from './test'
 
 test.use({ map: 'light' })
 
@@ -158,7 +158,7 @@ test.describe('map credit', () => {
         if (view === 'Avalanche') await expect(text(page)).toContainText('avalanche.report')
         const credit = await page.locator('.maplibregl-ctrl-attrib').boundingBox()
         if (!credit) throw new Error('the credit is not on screen')
-        for (const selector of ['.legend', '.segmented', '.compass', '.chrome--top']) {
+        for (const selector of [LEGEND, '.compass', '.chrome--top']) {
           const other = await page.locator(selector).boundingBox()
           if (!other) throw new Error(`${selector} is not on screen`)
           const covered =

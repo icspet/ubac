@@ -4,7 +4,7 @@ import { mockBulletin } from './bulletin-mock'
 import { pickView } from './map-views'
 import { mockDem, mockMapterhorn } from './mapterhorn-mock'
 import { at, mockSlopedDem, VALLEY } from './sloped-dem'
-import { expect, mapSettled, type Page, sizeTag, test } from './test'
+import { expect, LEGEND, mapSettled, type Page, sizeTag, switcher, test } from './test'
 import { withoutIce } from './without-ice'
 
 test.use({ map: 'heights' })
@@ -680,9 +680,9 @@ test.describe('line profile', () => {
             width > 720 ? '.search__field' : '.search__open',
             '.compass',
             // Held sideways it leaves its room to the line's panel.
-            ...(height > 500 ? ['.segmented'] : []),
+            ...(height > 500 ? switcher(width) : []),
             '.maplibregl-ctrl-attrib',
-            '.legend',
+            LEGEND,
             '.track-panel',
           ]
           // A change of view writes the credit again.
