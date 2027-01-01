@@ -183,11 +183,6 @@
     width: auto;
     max-height: max(240px, 52dvh);
   }
-
-  /* Clear of an open line's panel, which sits under the compass. */
-  .app:has(.track-panel) .region-card {
-    max-height: max(200px, calc(100dvh - 320px - var(--track-panel-height, 0px)));
-  }
 }
 
 /* Beside the panel of an open line, which has the right edge. */

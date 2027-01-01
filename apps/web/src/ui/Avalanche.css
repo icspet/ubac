@@ -153,22 +153,6 @@
     width: auto;
     padding-bottom: 0;
   }
-
-  /* Leaves map between the panel of an open line and the legend, to frame the line and to tap. */
-  .app:has(.legend--avalanche) .track-panel {
-    max-height: max(200px, calc(100dvh - 645px));
-  }
-
-  /* On a short screen its box scrolls, over the figures and the link. */
-  .app:has(.track-panel) .legend--avalanche:not([data-card="true"]) {
-    max-height: calc(100dvh - 325px - var(--track-panel-height, 0px));
-    /* For the line of the crevasse warning, with it or without. */
-    padding-top: 8px;
-  }
-
-  .app:has(.track-panel) .legend__status--room {
-    display: block;
-  }
 }
 
 /* This legend is wide: under this width it would reach the zone switcher. */
@@ -272,7 +256,7 @@
     padding: 14px 12px 0 0;
   }
 
-  .app:not(:has(.track-panel)) .region-card {
+  .region-card {
     max-height: calc(max(240px, 52dvh) + var(--glacier-height, 0px));
   }
 }

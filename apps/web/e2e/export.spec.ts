@@ -4,7 +4,7 @@ import { parseGpx } from '../../../packages/map-engine/src/track/parse-gpx'
 import type { TrackLines } from '../../../packages/map-engine/src/track/track-layer'
 import { mockDem, mockMapterhorn } from './mapterhorn-mock'
 import { at, mockSlopedDem } from './sloped-dem'
-import { expect, type Locator, mapSettled, type Page, test } from './test'
+import { expect, type Locator, mapSettled, type Page, showCharts, test } from './test'
 
 test.use({ map: 'light' })
 
@@ -115,8 +115,7 @@ test('a trimmed file is downloaded trimmed, with nothing personal of the file', 
   browserName,
 }) => {
   const panel = await openFile(page)
-  const toggle = panel.getByRole('button', { name: 'Charts and trim' })
-  if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click()
+  await showCharts(page)
   const trim = panel.getByRole('slider', { name: 'Trim start' })
   await expect(distance(panel)).toHaveText(/\d/)
   const whole = await shown(panel)

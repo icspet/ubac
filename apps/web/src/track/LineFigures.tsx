@@ -12,6 +12,9 @@ interface Props {
   broken: boolean
 }
 
+export const elevationFrom = ({ elevationSource }: LineProfile) =>
+  `Elevation from the ${elevationSource === 'file' ? 'file' : 'terrain data'}`
+
 export function LineFigures({ profile, stale, broken }: Props) {
   const current = stale ? null : profile
   const summary = current?.summary
@@ -34,10 +37,10 @@ export function LineFigures({ profile, stale, broken }: Props) {
           </div>
         ))}
       </dl>
-      {/* Drawing on a phone hides the first of the two, for its room. */}
+      {/* A phone hides the first of the two for its room: while drawing, and in its sheet. */}
       <p className={broken ? 'profile__status' : 'profile__text'}>
         {current
-          ? `Elevation from the ${current.elevationSource === 'file' ? 'file' : 'terrain data'}`
+          ? elevationFrom(current)
           : broken
             ? 'The terrain could not be read'
             : 'Reading terrain data'}

@@ -10,6 +10,8 @@ export interface ViewSlots {
   title: string
   /** The date of what is on the map, and what moves it. */
   aside?: ReactNode
+  /** The date in words, where `aside` is more than that or there is none. */
+  date?: string
   /** The words said while the view is on its way. */
   loading?: ReactNode
   /** What is not known or could not be read. */
@@ -71,7 +73,15 @@ export function ViewPanel({ map, view, label, slots, wide, ...rest }: Props) {
           {slots.warning}
         </>
       }
-      {...rest}
+      date={slots.date}
+      said={
+        <>
+          {/* The spaces keep them apart where they run as one paragraph. */}
+          {slots.status} {slots.note} {slots.warning}
+        </>
+      }
+      id={rest.id}
+      data-card={rest['data-card']}
     >
       {slots.details}
       {slots.source}

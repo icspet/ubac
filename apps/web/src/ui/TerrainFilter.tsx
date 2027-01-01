@@ -362,6 +362,14 @@ export function TerrainFilterPanel({ state, map, view, point, line, unknown }: P
   )
 
   if (upright) {
+    const said = (
+      <>
+        {status}
+        {note}
+        <FlatWarning on={warns} />
+        <GlacierNote map={map} view="filter" />
+      </>
+    )
     return (
       <ViewSheet
         map={map}
@@ -377,21 +385,14 @@ export function TerrainFilterPanel({ state, map, view, point, line, unknown }: P
             {elevation}
           </p>
         }
+        date={`${aspects}, ${slope}, ${elevation}`}
+        said={said}
         controls={
           <div className="filter filter--sheet" data-tab={tab}>
             {controls}
           </div>
         }
-        peek={
-          <>
-            {status}
-            {note}
-            <FlatWarning on={warns} />
-            {/* Raised, the sheet covers the panel of the line, which says it. */}
-            {open && lineWarning}
-            <GlacierNote map={map} view="filter" />
-          </>
-        }
+        peek={said}
       >
         <div className="filter-foot">
           {bulletins}

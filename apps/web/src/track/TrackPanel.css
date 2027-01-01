@@ -66,78 +66,6 @@
   text-wrap: pretty;
 }
 
-/* On a phone held upright it ends over the low sheet, with a row for the scale and the credit:
-   nothing covers the colours and the warning of the view (spec 022). */
-@media (--phone-upright) {
-  .app:has(.view-sheet) .track-panel {
-    --room: calc(
-      100dvh -
-      var(--line-top, var(--ubac-under-compass)) -
-      var(--sheet-low, 0px) -
-      42px
-    );
-    max-height: min(max(200px + var(--steep-key, 0px), 100dvh - 500px), var(--room));
-  }
-
-  .app:has(.view-sheet) .track-panel--drawing {
-    --line-top: var(--ubac-under-top);
-  }
-
-  /* With its charts open it takes all the room, so that they are seen whole where there is any. */
-  .app:has(.view-sheet) .track-panel:has(.profile) {
-    max-height: min(440px, var(--room));
-  }
-}
-
-/* A short phone has no room for it under the compass: it takes that row and that of the map's
-   buttons, as while drawing. */
-@media (--phone-upright) and (--very-short) {
-  .app:has(.view-sheet) .track-panel {
-    --line-top: var(--ubac-under-top);
-    top: var(--line-top);
-  }
-
-  .app:has(.view-sheet):has(.track-panel) :is(.compass, .map-tools) {
-    display: none;
-  }
-}
-
-/* The smallest one has not the height for all that is said of a shared line: the key of its colours
-   scrolls with the figures. Its name, its buttons and its warning stay (constitution I). */
-@media (--phone-upright) and (--barely-tall) and (--smallest) {
-  .app:has(.view-sheet) .track-panel:not(.track-panel--drawing) {
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding-block: 0;
-    /* What scrolls goes under what stays. */
-    background: var(--ubac-surface);
-  }
-
-  .app:has(.view-sheet) .track-panel:not(.track-panel--drawing) .track-panel__body {
-    display: contents;
-  }
-
-  .app:has(.view-sheet) .track-panel:not(.track-panel--drawing) > * {
-    flex: none;
-  }
-
-  .app:has(.view-sheet) .track-panel:not(.track-panel--drawing) .track-panel__head,
-  .app:has(.view-sheet) .track-panel:not(.track-panel--drawing) .track-panel__note {
-    position: sticky;
-    z-index: 1;
-    background: inherit;
-  }
-
-  .app:has(.view-sheet) .track-panel:not(.track-panel--drawing) .track-panel__head {
-    top: 0;
-  }
-
-  .app:has(.view-sheet) .track-panel:not(.track-panel--drawing) .track-panel__note {
-    bottom: 0;
-    padding-bottom: 8px;
-  }
-}
-
 /* Only where the folded filter has no room for it: see `TerrainFilter.css`. */
 .track-panel__filter {
   display: none;
@@ -216,33 +144,14 @@
   }
 }
 
-/* On a phone the panel spans the screen under the compass, and the credit and the message sit
-   under the panel. */
-@media (--phone) {
-  .track-panel {
-    top: calc(var(--ubac-under-compass) + var(--filter-row, 0px));
-    left: var(--ubac-edge-left);
-    width: auto;
-    /* Over the legend, leaving a strip of map for the mark on the line. */
-    max-height: max(200px + var(--steep-key, 0px), calc(100dvh - 500px - var(--filter-row, 0px)));
-  }
-
-  /* What the key of the line's colours takes, so that the rest still has a row to scroll in. */
-  .app:has(.steep-key) {
-    --steep-key: 36px;
-  }
-
+@media (--phone) and (--low) {
   .track-panel__name {
     -webkit-line-clamp: 1;
   }
+}
 
+@media (--phone) {
   .track-message {
-    top: calc(
-      var(--ubac-under-compass) +
-      8px +
-      var(--filter-row, 0px) +
-      var(--track-panel-height, 0px)
-    );
     width: calc(100vw - 32px);
     max-width: var(--ubac-panel-width);
   }
@@ -331,24 +240,6 @@
     right: 44px;
     bottom: auto;
     z-index: 2;
-  }
-}
-
-/* The name keeps some room beside four buttons, on two lines. */
-@media (--smallest) and (--tall) {
-  .track-panel__head {
-    gap: 0;
-  }
-
-  .track-panel__name {
-    -webkit-line-clamp: 2;
-  }
-}
-
-/* The key takes one more row there. */
-@media (--smallest) and (--tall) {
-  .app:has(.steep-key) {
-    --steep-key: 56px;
   }
 }
 

@@ -6,6 +6,7 @@ import { BULLETINS_URL } from './avalancheCopy'
 import { GlacierNote } from './GlacierNote'
 import { Icon } from './Icon'
 import { regionHeight } from './publishHeight'
+import { LineWarning } from './SheetTabs'
 import { StationNotes } from './StationNotes'
 
 interface Props {
@@ -71,6 +72,7 @@ export function StationCard({ map, station, now, onClose }: Props) {
           {hours < 1 ? 'less than 1 h ago' : `${hours} h ago`}.
         </p>
         <StationNotes />
+        <LineWarning />
         <div className="region-card__glacier">
           <GlacierNote map={map} view="stations" />
         </div>

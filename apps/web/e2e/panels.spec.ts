@@ -10,6 +10,7 @@ import {
   inSheet,
   type Locator,
   type Page,
+  showCharts,
   sizeTag,
   test,
 } from './test'
@@ -60,25 +61,10 @@ async function open(page: Page, hash = `/#16/${ANETO_VIEW[1]}/${ANETO_VIEW[0]}/0
 async function openLine(page: Page) {
   await page.locator('input[type=file]').setInputFiles(gpx())
   await expect(line(page)).toBeVisible()
-  const toggle = line(page).getByRole('button', { name: 'Charts and trim' })
-  // Not with the mouse: the chart opens under it, and Safari's engine takes that for a move.
-  if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.press('Enter')
+  await showCharts(page)
   await expect(line(page).getByRole('slider', { name: 'Line profile' })).toBeVisible({
     timeout: 60_000,
   })
-}
-
-/** Terrain asked for from now on waits until the returned function is called. */
-async function holdTerrain(page: Page) {
-  let release = () => {}
-  const held = new Promise<void>((resolve) => {
-    release = resolve
-  })
-  await page.route(/mapterhorn/, async (route) => {
-    await held
-    await route.fallback()
-  })
-  return release
 }
 
 /** Where every visible button is, once the page holds still. */
@@ -354,45 +340,6 @@ test.describe('details behind an "i"', () => {
     await expect(credit).not.toHaveClass(/compact-show/)
   })
 
-  test('while drawing on a phone the details are clear of the top row', async ({
-    page,
-    isMobile,
-  }) => {
-    test.skip(!isMobile, 'phone layout')
-    await page.setViewportSize(IPHONE)
-    await mockSlopedDem(page)
-    await open(page)
-    await page.getByRole('button', { name: 'Draw', exact: true }).click()
-    const drawn = page.getByRole('region', { name: 'Drawn line' })
-    await page.waitForFunction(
-      () => window.__ubacMap?.areTilesLoaded() && !window.__ubacMap.isMoving(),
-    )
-    for (const [i, x] of [60, 320].entries()) {
-      // Over the open credit too, which stands on the sheet.
-      await page.touchscreen.tap(x, 380)
-      await expect(page.locator('.draw-point')).toHaveCount(i + 1)
-    }
-    for (const charts of [false, true]) {
-      if (charts) {
-        await drawn.getByRole('button', { name: 'Charts', exact: true }).click()
-        for (const part of ['.chart__plot--elevation', '.chart__plot--slope', '.chart__axis']) {
-          await expect(drawn.locator(part)).toBeInViewport({ ratio: 1 })
-        }
-      }
-      await drawn.getByRole('button', { name: 'Chart details' }).tap()
-      const details = drawn.locator('.info__panel')
-      await expect(details).toBeInViewport({ ratio: 1 })
-      const row = await page.locator('.chrome--top').boundingBox()
-      const box = await details.boundingBox()
-      if (!row || !box) throw new Error('not on screen')
-      expect(box.y).toBeGreaterThanOrEqual(row.y + row.height)
-      // A tap on the map closes it and adds no point.
-      await page.touchscreen.tap(195, 585)
-      await expect(details).toBeHidden()
-      await expect(page.locator('.draw-point')).toHaveCount(2)
-    }
-  })
-
   test('a phone: the "i" of the map is in the corner, beside the switcher', async ({
     page,
     isMobile,
@@ -423,133 +370,6 @@ test.describe('details behind an "i"', () => {
       expect(sheet.y - (i.y + i.height)).toBeGreaterThanOrEqual(0)
       expect(sheet.y - (i.y + i.height)).toBeLessThanOrEqual(32)
     }
-  })
-
-  test('on a phone with charts open every note of the legend is in sight, in any view', async ({
-    page,
-    isMobile,
-  }) => {
-    test.skip(!isMobile, 'phone layout')
-    await page.setViewportSize(IPHONE)
-    await mockSlopedDem(page)
-    await open(page, '/')
-    await openLine(page)
-    for (const view of [
-      'Relief',
-      'Elevation',
-      'Slope',
-      'Winter',
-      'Stations',
-      'Sun',
-      'Aerial',
-    ] as const) {
-      await pickView(page, view)
-      const legend = page.locator('.view-sheet')
-      await expect(legend).toHaveAccessibleName(new RegExp(view))
-      await frameDrawn(page)
-      await expect
-        .poll(
-          () =>
-            legend.evaluate((box) => {
-              const panel = document.querySelector('.track-panel')?.getBoundingClientRect()
-              // What is on screen at the low height: the details are read higher.
-              const said = '.view-sheet__peek :is(.legend__note, .legend__status)'
-              const hidden = [...box.querySelectorAll(said)].filter((note) => {
-                if (!note.textContent?.trim()) return false
-                const { top, bottom, height } = note.getBoundingClientRect()
-                return height === 0 || top < (panel?.bottom ?? 0) || bottom > window.innerHeight
-              })
-              return hidden.map((note) => note.textContent)
-            }),
-          view,
-        )
-        .toEqual([])
-      // Its bands have no other key.
-      if (view === 'Elevation') {
-        await expect(legend.locator('.legend__swatch').last()).toBeInViewport({ ratio: 1 })
-      }
-    }
-  })
-
-  test('on a phone both charts and their axis are in view once opened', async ({
-    page,
-    isMobile,
-  }) => {
-    test.skip(!isMobile, 'phone layout')
-    await mockSlopedDem(page)
-    for (const [view, size] of [
-      ['Relief', { width: 390, height: 844 }],
-      ['Slope', IPHONE],
-      ['Slope', { width: 360, height: 640 }],
-    ] as const) {
-      await page.setViewportSize(size)
-      await open(page, '/')
-      await pickView(page, view)
-      await openLine(page)
-      // On a shorter phone the panel ends over the low sheet, and its charts scroll into view.
-      for (const part of ['.chart__plot--elevation', '.chart__plot--slope', '.chart__axis']) {
-        if (size.height < 700) await line(page).locator(part).scrollIntoViewIfNeeded()
-        // A pixel of rounding where it was scrolled to.
-        await expect(line(page).locator(part), `${view} ${size.height} ${part}`).toBeInViewport({
-          ratio: size.height < 700 ? 0.98 : 1,
-        })
-      }
-      const panel = await line(page).boundingBox()
-      const sheet = await page.locator('.view-sheet__head').boundingBox()
-      if (!panel || !sheet) throw new Error('not on screen')
-      // A strip of map is left for the mark on the line, over the sheet and its words.
-      expect(sheet.y - (panel.y + panel.height)).toBeGreaterThanOrEqual(40)
-      if (view === 'Slope') {
-        await expect(slope(page).getByText(/^No slope data/)).toBeInViewport({ ratio: 1 })
-        await expect(slope(page).getByText(DANGER)).toBeInViewport({ ratio: 1 })
-      }
-    }
-  })
-
-  test('390x844: charts opened before the terrain is read come into view with it', async ({
-    page,
-    isMobile,
-  }) => {
-    test.skip(!isMobile, 'phone layout')
-    await page.setViewportSize({ width: 390, height: 844 })
-    await mockSlopedDem(page)
-    await open(page, '/')
-    const release = await holdTerrain(page)
-    await page.locator('input[type=file]').setInputFiles(gpx())
-    await line(page).getByRole('button', { name: 'Charts and trim' }).click()
-    await expect(line(page).locator('.profile')).toBeAttached()
-    await expect(line(page).locator('.chart__plot--elevation')).toHaveCount(0)
-    release()
-    for (const part of ['.chart__plot--elevation', '.chart__plot--slope', '.chart__axis']) {
-      await expect(line(page).locator(part)).toBeInViewport({ ratio: 1 })
-    }
-  })
-
-  test('390x844: so do the charts of a drawn line', async ({ page, isMobile }) => {
-    test.skip(!isMobile, 'phone layout')
-    await page.setViewportSize({ width: 390, height: 844 })
-    await mockSlopedDem(page)
-    await open(page)
-    await page.getByRole('button', { name: 'Draw', exact: true }).click()
-    const drawn = page.getByRole('region', { name: 'Drawn line' })
-    await expect(drawn).toBeVisible()
-    // A tap on a map still loading is lost.
-    await page.waitForFunction(
-      () => window.__ubacMap?.areTilesLoaded() && !window.__ubacMap.isMoving(),
-    )
-    const release = await holdTerrain(page)
-    for (const [i, x] of [60, 320].entries()) {
-      await page.touchscreen.tap(x, 480)
-      await expect(page.locator('.draw-point')).toHaveCount(i + 1)
-    }
-    await drawn.getByRole('button', { name: 'Charts', exact: true }).click()
-    await expect(drawn.locator('.chart__plot--elevation')).toHaveCount(0)
-    release()
-    await expect(drawn.locator('.chart__plot--elevation')).toBeInViewport({ ratio: 1 })
-    // On this panel that chart can fit without scrolling: the scroll itself is what tells.
-    await expect
-      .poll(() => drawn.locator('.track-panel__body').evaluate((body) => body.scrollTop))
-      .toBeGreaterThan(0)
   })
 
   test('Escape in the search leaves the "i" and the focus alone', async ({ page, isMobile }) => {
@@ -822,6 +642,8 @@ test.describe('no scrollbar on a rounded corner', () => {
       const back = page.locator('.search__back')
       if (await back.isVisible()) await back.click()
       await openLine(page)
+      // The sheet of a phone has no bar of its own, as its legends have none.
+      if (inSheet(page)) return
       // On the lowest screens the whole panel scrolls.
       await expectClearCorners(page, size.height > 340 ? 'track-panel__body' : 'track-panel')
       if (!isMobile) await expectBarByEdge(page, 'track-panel__body')

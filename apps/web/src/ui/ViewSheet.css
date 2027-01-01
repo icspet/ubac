@@ -17,6 +17,54 @@
   will-change: transform, clip-path;
   /* Read by the script: an `env()` cannot be asked for. */
   scroll-margin-bottom: env(safe-area-inset-bottom);
+  scroll-margin-top: var(--sheet-bar, 0px);
+}
+
+/* Behind the other tab. */
+.view-sheet[hidden] {
+  display: none;
+}
+
+.app:has(.sheet-tabs) {
+  --sheet-bar: 56px;
+}
+
+/* The tabs, over the foot of the sheet and inside its sides at every height. */
+.sheet-tabs {
+  position: absolute;
+  right: 16px;
+  bottom: 8px;
+  left: 16px;
+  z-index: 5;
+  height: calc(var(--sheet-bar) + env(safe-area-inset-bottom));
+  /* Inside the corners of the sheet, 8 px away: `SHEET.radius` less that. */
+  border-radius: 0 0 20px 20px;
+  background: var(--ubac-surface);
+  touch-action: none;
+}
+
+/* At the full height the sheet has no edge under them. */
+.app:has(.view-sheet[data-at="full"]:not([hidden])) .sheet-tabs {
+  box-shadow: 0 8px 0 var(--ubac-surface);
+}
+
+.sheet-tabs__list {
+  position: relative;
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.sheet-tabs__list .segmented__item span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: var(--ubac-touch);
 }
 
 /* Over the top row, which is otherwise over it, with its lists. */
@@ -25,7 +73,8 @@
 }
 
 /* A card of the bulletin or of a station stands in its place. */
-.view-sheet[data-card="true"] {
+.view-sheet[data-card="true"],
+.app:has(.view-sheet[data-card="true"]) :is(.view-sheet, .sheet-tabs) {
   display: none;
 }
 
@@ -160,7 +209,9 @@
   touch-action: none;
   overscroll-behavior: none;
   scrollbar-width: none;
-  padding: 6px 24px calc(24px + env(safe-area-inset-bottom));
+  padding: 6px 24px calc(24px + var(--sheet-bar, 0px) + env(safe-area-inset-bottom));
+  /* What the keyboard goes to is not left under the tabs. */
+  scroll-padding-bottom: calc(8px + var(--sheet-bar, 0px) + env(safe-area-inset-bottom));
 }
 
 .view-sheet[data-at="full"] .view-sheet__body {
@@ -321,4 +372,91 @@
 .view-sheet__strip .legend__list:not(.legend__scale, .sun-key) .unknown-key {
   flex-grow: 0;
   min-width: 56px;
+}
+
+/* The line: its name is the user's own, of any length. */
+.view-sheet--line .view-sheet__title h2 {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 20px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* Their 48 px take no more height than the name, which has what they leave. */
+.view-sheet--line .view-sheet__aside {
+  flex: none;
+  gap: 0;
+  margin-block: -9px;
+  margin-right: -12px;
+}
+
+.view-sheet--line .share__open {
+  margin: 0 0 4px -12px;
+}
+
+/* Five in a row, to be read at the low height. */
+.view-sheet--line .view-sheet__peek > .profile__figures {
+  grid-template-columns: repeat(5, auto);
+  justify-content: space-between;
+  gap: 4px 6px;
+}
+
+@media (--smallest) {
+  .view-sheet--line .view-sheet__title h2 {
+    font-size: 16px;
+  }
+
+  .view-sheet--line .view-sheet__peek > .profile__figures dd {
+    font-size: 13px;
+  }
+}
+
+/* Where the elevation is from is read in the details. That it is being read, or cannot be, is said
+   here: in the row of the values, which are only dashes then. */
+.view-sheet--line .profile__figures + .profile__text {
+  display: none;
+}
+
+.view-sheet--line .profile__figures[data-reading="true"] dd {
+  visibility: hidden;
+}
+
+.view-sheet--line .profile__figures[data-reading="true"] + .profile__text {
+  display: block;
+  height: 17px;
+  margin: -21px 0 4px;
+}
+
+.view-sheet--line .steep-key {
+  margin-block: 4px;
+}
+
+/* One paragraph, as short as it can be: the low height is for the map. */
+.view-sheet__of-view {
+  margin-top: 4px;
+  font: var(--ubac-type-note);
+}
+
+.view-sheet__of-view .legend__trouble:not(:has(button)) {
+  display: inline;
+}
+
+.view-sheet__of-view .legend__status {
+  font: inherit;
+  font-weight: 700;
+}
+
+.view-sheet__of-view
+  :is(
+    .legend__note,
+    .legend__status,
+    .filter-status,
+    .filter-status p,
+    .filter-note,
+    .view-notes
+  ):not(.glacier-note *) {
+  display: inline;
 }

@@ -8,9 +8,12 @@ import { at, mockSlopedDem, VALLEY } from './sloped-dem'
 import {
   closeCredit,
   expect,
+  inSheet,
   LEGEND,
   type Locator,
   type Page,
+  SHEET,
+  showCharts,
   sizeTag,
   switcher,
   test,
@@ -60,7 +63,7 @@ const terrainLoaded = (page: Page) =>
 /** Places on the map clear of the panel and the legend, zigzagging left to right. */
 function spots(page: Page, count: number) {
   const { width } = page.viewportSize() ?? { width: 0 }
-  const [left, top, across, down] = width > 720 ? [420, 280, 480, 260] : [50, 420, width - 110, 50]
+  const [left, top, across, down] = width > 720 ? [420, 280, 480, 260] : [50, 300, width - 110, 50]
   return Array.from({ length: count }, (_, i) => ({
     x: left + (across * i) / Math.max(1, count - 1),
     y: top + (i % 2) * down,
@@ -72,12 +75,12 @@ async function tap(page: Page, isMobile: boolean, { x, y }: { x: number; y: numb
   else await page.mouse.click(x, y)
 }
 
-/** Adds points where `spots` says, one at a time. `lower`: that many pixels further down. */
-async function addPoints(page: Page, isMobile: boolean, count: number, lower = 0) {
+/** Adds points where `spots` says, one at a time. */
+async function addPoints(page: Page, isMobile: boolean, count: number) {
   const have = await handles(page).count()
   for (const [i, spot] of spots(page, count).entries()) {
     if (i < have) continue
-    await tap(page, isMobile, { x: spot.x, y: spot.y + lower })
+    await tap(page, isMobile, spot)
     await expect(handles(page)).toHaveCount(i + 1)
   }
 }
@@ -142,15 +145,9 @@ const points = (page: Page) =>
     ]),
   )
 
-/** Charts start folded on a phone. */
-async function showCharts(page: Page) {
-  await unfoldCharts(page)
+async function withCharts(page: Page) {
+  await showCharts(page)
   await expect(chart(page)).toBeVisible()
-}
-
-async function unfoldCharts(page: Page) {
-  const toggle = button(page, 'Charts')
-  if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click()
 }
 
 const metres = async (page: Page) => {
@@ -183,7 +180,7 @@ test.describe('draw a line', () => {
     await expect.poll(async () => (await onMap(page)).length).toBeGreaterThan(5)
     const line = await onMap(page)
     for (const point of await points(page)) expect(line).toContainEqual(point)
-    await showCharts(page)
+    await withCharts(page)
     await expect.poll(() => metres(page)).toBeGreaterThan(500)
     await expect(panel(page)).toContainText('Elevation from the terrain data')
     await expect(panel(page)).toContainText('Height: line gradient.')
@@ -211,8 +208,8 @@ test.describe('draw a line', () => {
     // The credit, open, stands on the sheet of a phone, where the points go.
     await closeCredit(page)
     // On a phone, under the panel with its charts.
-    await addPoints(page, isMobile, 3, isMobile ? 140 : 0)
-    await showCharts(page)
+    await addPoints(page, isMobile, 3)
+    await withCharts(page)
     await expect.poll(() => metres(page)).toBeGreaterThan(0)
     const whole = await metres(page)
     const line = await onMap(page)
@@ -312,7 +309,7 @@ test.describe('draw a line', () => {
     const [first, second] = await onMap(page)
     expect(first?.[0]).toBeCloseTo(LNG, 4)
     expect(second?.[0]).toBeGreaterThan(first?.[0] ?? 0)
-    await showCharts(page)
+    await withCharts(page)
     const scan = () =>
       new AxeBuilder({ page }).exclude('.maplibregl-map').exclude('.compass').analyze()
     expect((await scan()).violations).toEqual([])
@@ -337,7 +334,7 @@ test.describe('draw a line', () => {
     await start(page)
     const url = page.url()
     await addPoints(page, isMobile, 3)
-    await showCharts(page)
+    await withCharts(page)
     await expect.poll(() => metres(page)).toBeGreaterThan(0)
     const points = await onMap(page)
     await button(page, 'Done').click()
@@ -534,31 +531,6 @@ test.describe('draw a line', () => {
     await expect.poll(async () => (await points(page))[0], { timeout: 60_000 }).not.toEqual(flat)
   })
 
-  // Spec 008: on a phone held upright both charts are read without scrolling the panel.
-  test('shows both charts whole on a phone while drawing', async ({ page, isMobile }) => {
-    test.skip(!isMobile, 'a phone')
-    await page.setViewportSize({ width: 390, height: 844 })
-    await start(page)
-    await addPoints(page, isMobile, 4)
-    await showCharts(page)
-    await expect.poll(() => metres(page)).toBeGreaterThan(0)
-    const size = async () => (await middle(page.locator('.track-panel'))).height
-    const before = await size()
-    const whole = async () => {
-      const body = await middle(page.locator('.track-panel__body'))
-      for (const name of ['elevation', 'slope']) {
-        const plot = await middle(page.locator(`.chart__plot--${name}`))
-        expect(plot.y - plot.height / 2, name).toBeGreaterThanOrEqual(body.y - body.height / 2)
-        expect(plot.y + plot.height / 2, name).toBeLessThanOrEqual(body.y + body.height / 2)
-      }
-    }
-    await whole()
-    await chart(page).focus()
-    await page.keyboard.press('ArrowRight')
-    await whole()
-    expect(await size()).toBe(before)
-  })
-
   // The mark is a place read on the line before: it may be off the one being dragged.
   test('takes the chart’s mark off the map while a point is dragged', async ({
     page,
@@ -567,7 +539,7 @@ test.describe('draw a line', () => {
     test.skip(isMobile, 'the same on a phone, where the chart is folded')
     await start(page)
     await addPoints(page, isMobile, 3)
-    await showCharts(page)
+    await withCharts(page)
     await expect.poll(() => metres(page)).toBeGreaterThan(0)
     await chart(page).focus()
     await page.keyboard.press('Home')
@@ -588,7 +560,7 @@ test.describe('draw a line', () => {
     await expect(card(page)).toBeVisible()
     await draw(page).click()
     await expect(card(page)).toHaveCount(0)
-    await expect(legend(page)).toBeVisible()
+    if (!inSheet(page)) await expect(legend(page)).toBeVisible()
     await addPoints(page, isMobile, 2)
     await expect(card(page)).toHaveCount(0)
     await button(page, 'Done').click()
@@ -625,7 +597,7 @@ test.describe('draw a line', () => {
     await addPoints(page, isMobile, 2)
     const reading = panel(page).getByText('Reading terrain data')
     // No chart yet, only the reading of the terrain.
-    await unfoldCharts(page)
+    await showCharts(page)
     await expect(reading).toBeVisible()
     await expect(figure(page, 'Distance')).toHaveText('–')
     await expect(panel(page)).not.toContainText('two points apart')
@@ -633,9 +605,9 @@ test.describe('draw a line', () => {
     await expect.poll(() => metres(page)).toBeGreaterThan(0)
     await expect(reading).toHaveCount(0)
 
-    // One more point, with the charts folded on a phone and open elsewhere.
-    if (isMobile) await button(page, 'Charts').click()
-    const height = async () => (await middle(page.locator('.track-panel'))).height
+    // One more point, with the charts open.
+    const height = async () =>
+      (await middle(page.locator(`:is(.track-panel, ${SHEET} .view-sheet__head)`))).height
     const before = await height()
     await page.evaluate((center) => {
       ;(window as { held?: (() => void)[] }).held = []
@@ -645,7 +617,7 @@ test.describe('draw a line', () => {
     await expect(handles(page)).toHaveCount(3)
     await expect(reading).toBeVisible()
     await expect(figure(page, 'Distance')).toHaveText('–')
-    if (!isMobile) await expect(page.locator('.profile__charts')).toHaveCSS('opacity', '0.35')
+    await expect(page.locator('.profile__charts')).toHaveCSS('opacity', '0.35')
     expect(await height()).toBeCloseTo(before, 0)
     await page.evaluate(() => {
       const held = window as { held?: (() => void)[] }
@@ -681,8 +653,7 @@ test.describe('draw a line', () => {
     const gpx = page.getByRole('region', { name: 'Open track' })
     const distance = gpx.locator('.profile__figure', { hasText: 'Distance' }).locator('dd')
     await expect(distance).not.toHaveText('–')
-    const toggle = gpx.getByRole('button', { name: 'Charts and trim' })
-    if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click()
+    await withCharts(page)
     await page.evaluate(() => Object.assign(window, { holdTrim: true }))
     await gpx.getByRole('slider', { name: 'Trim start' }).fill('300')
     await expect(gpx.getByText('Reading terrain data')).toBeVisible()
@@ -771,7 +742,7 @@ test.describe('draw a line', () => {
     await start(page)
     await addPoints(page, isMobile, 5)
     await button(page, 'Done').click()
-    await showCharts(page)
+    await withCharts(page)
     await chart(page).focus()
     await page.keyboard.press('Home')
     const count = Number(await chart(page).getAttribute('aria-valuemax')) + 1
@@ -827,7 +798,7 @@ test.describe('draw a line', () => {
           ]
     for (const corner of corners) await tap(page, isMobile, corner)
     await expect(handles(page)).toHaveCount(3)
-    await showCharts(page)
+    await withCharts(page)
     await expect.poll(() => metres(page)).toBeGreaterThan(isMobile ? 3000 : 5000)
     const whole = await figure(page, 'Distance').innerText()
     const third = (await points(page))[2] as [number, number] | undefined
@@ -883,7 +854,7 @@ test.describe('draw a line', () => {
       )
     await start(page)
     await addPoints(page, isMobile, 3)
-    await showCharts(page)
+    await withCharts(page)
     await expect.poll(() => metres(page)).toBeGreaterThan(0)
     await chart(page).focus()
     const before = await commits()
@@ -951,12 +922,12 @@ test.describe('draw a line', () => {
         '.draw-line',
         '.open-track',
         width > 720 ? '.search__field' : '.search__open',
-        ...(phone ? [] : ['.compass']),
+        '.compass',
         // Held sideways it leaves its room to the line's panel.
         ...(height > 500 ? switcher(width) : []),
         '.maplibregl-ctrl-attrib',
         LEGEND,
-        '.track-panel',
+        ...(inSheet(page) ? [] : ['.track-panel']),
       ]
       const clear = async (shown: string[]) => {
         const boxes = await Promise.all(
@@ -981,6 +952,7 @@ test.describe('draw a line', () => {
       }
       for (const view of ['Relief', 'Slope', 'Elevation', 'Avalanche', 'Aerial'] as const) {
         await pickView(page, view)
+        // The tools stay at hand.
         await expect(page.locator('.maplibregl-ctrl-attrib-inner')).toBeHidden()
         // The elevation legend says nothing about safety: it waits on a phone held upright.
         const shown = controls
@@ -989,14 +961,11 @@ test.describe('draw a line', () => {
         await expect(panel(page).getByText(SKETCH)).toBeInViewport({ ratio: 1 })
         await expect(button(page, 'Done')).toBeInViewport({ ratio: 1 })
         await expect(figure(page, 'Distance')).toBeInViewport({ ratio: 1 })
-        // Map left to draw on, under the panel and over the legend.
+        // Map left to draw on, over the sheet.
         if (phone) {
-          const above = await middle(page.locator('.track-panel'))
-          const below = await middle(page.locator('.view-sheet__head'))
-          // The key of the line's colours takes some of it on a short phone.
-          expect(below.y - below.height / 2 - (above.y + above.height / 2), view).toBeGreaterThan(
-            height > 700 ? 96 : 72,
-          )
+          const row = await middle(page.locator('.compass'))
+          const below = await middle(page.locator(LEGEND))
+          expect(below.y - below.height / 2 - (row.y + row.height / 2), view).toBeGreaterThan(72)
         }
       }
     })
@@ -1032,9 +1001,9 @@ test.describe('draw a line', () => {
       const done = panel(page).getByRole('button', { name: 'Done' })
       await done.scrollIntoViewIfNeeded()
       await expect(done, at).toBeInViewport({ ratio: 0.95 })
-      const body = await panel(page).locator('.track-panel__body').boundingBox()
       // A row, also with the longest key.
-      expect(body?.height, at).toBeGreaterThan(32)
+      const body = panel(page).locator('.track-panel__body')
+      if (!inSheet(page)) expect((await body.boundingBox())?.height, at).toBeGreaterThan(32)
       await panel(page).evaluate((element) => element.scrollTo(0, 0))
     }
   })
@@ -1044,7 +1013,7 @@ test.describe('draw a line', () => {
     // From farther away, so that the line runs out of the relief there is data for.
     await start(page, VIEW.replace('#14', '#12'))
     await addPoints(page, isMobile, 4)
-    await showCharts(page)
+    await withCharts(page)
     const none = panel(page).getByText('Steepest: no data for part of the line.')
     await expect(none).toBeVisible()
   })
@@ -1068,7 +1037,7 @@ test.describe('draw a line', () => {
         }),
     )
     await addPoints(page, isMobile, 4)
-    await showCharts(page)
+    await withCharts(page)
     await expect.poll(() => metres(page)).toBeGreaterThan(0)
     await expect(page.locator('.maplibregl-ctrl-attrib-inner')).toBeHidden({ timeout: 30_000 })
     if (!isMobile)

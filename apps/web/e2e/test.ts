@@ -43,7 +43,13 @@ export const test = base.extend<{ map: MapKind }>({
  * The legend of the view on, or what its sheet shows at the low height on a phone held upright
  * (spec 022): what nothing may cover.
  */
-export const LEGEND = ':is(.legend, .view-sheet__head)'
+export const LEGEND = ':is(.legend, .view-sheet:not([hidden]) .view-sheet__head)'
+
+/** The sheet on screen: with a line on the map there is one behind the other tab. */
+export const SHEET = '.view-sheet:not([hidden])'
+
+/** What is said of a line: a panel of its own, or the sheet of a phone held upright. */
+export const LINE = ':is(.track-panel, .view-sheet--line)'
 
 /** The zone switcher, which a phone does not draw (spec 022). */
 export const switcher = (width: number) => (width > 720 ? ['.chrome--bottom .segmented'] : [])
@@ -65,9 +71,9 @@ export const closeCredit = (page: Page) =>
 
 /** The sheet of a phone from its low height to the middle one, where all of it is used. */
 export async function raise(page: Page) {
-  if (!(await page.locator('.view-sheet[data-at="low"]').isVisible())) return
+  if (!(await page.locator(`${SHEET}[data-at="low"]`).isVisible())) return
   await page.getByRole('button', { name: 'Change the height of the panel' }).press('ArrowUp')
-  await settled(page.locator('.view-sheet'))
+  await settled(page.locator(SHEET))
 }
 
 /** Whether the filter is in the sheet of a phone held upright, open and folded (spec 022). */
@@ -91,9 +97,31 @@ export async function closeFilter(page: Page) {
   const handle = page.getByRole('button', { name: 'Change the height of the panel' })
   await expect(async () => {
     await handle.press('ArrowDown')
-    await expect(page.locator('.view-sheet')).toHaveAttribute('data-at', 'low', { timeout: 100 })
+    await expect(page.locator(SHEET)).toHaveAttribute('data-at', 'low', { timeout: 100 })
   }).toPass()
-  await settled(page.locator('.view-sheet'))
+  await settled(page.locator(SHEET))
+}
+
+/** Goes to the tab of the view or of the line, where there are tabs. */
+export async function showTab(page: Page, tab: 'view' | 'line') {
+  if (inSheet(page)) await page.locator(`.sheet-tabs input[value="${tab}"]`).check()
+}
+
+/** The charts of a line and its trim: folded in a panel, or at the full height of the sheet. */
+export async function showCharts(page: Page) {
+  if (!inSheet(page)) {
+    const toggle = page.getByRole('button', { name: /^Charts( and trim)?$/ })
+    // Not with the mouse: the chart opens under it, and Safari's engine takes that for a move.
+    if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.press('Enter')
+    return
+  }
+  await showTab(page, 'line')
+  const handle = page.getByRole('button', { name: 'Change the height of the panel' })
+  await expect(async () => {
+    await handle.press('ArrowUp')
+    await expect(page.locator(SHEET)).toHaveAttribute('data-at', 'full', { timeout: 100 })
+  }).toPass()
+  await settled(page.locator(SHEET))
 }
 
 /** Once the spring of the sheet has come to rest: still for some frames, however slow they are. */

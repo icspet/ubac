@@ -3,7 +3,7 @@ import { type PmtilesTile, writePmtiles } from '../../../packages/slope-build/sr
 import { encodePng } from '../../../packages/slope-build/src/png'
 import { serveRanges } from './mapterhorn-mock'
 import { mockSlopedDem } from './sloped-dem'
-import { expect, type Page, test } from './test'
+import { expect, type Page, showCharts, test } from './test'
 
 // The camera over real heights: the light map has none.
 test.use({ map: 'heights' })
@@ -345,8 +345,7 @@ test('uses the measured heights of a file without any, and a drag leaves', async
 test('a trim of the line leaves the view', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await open(page)
-  const charts = panel(page).getByRole('button', { name: 'Charts and trim' })
-  if ((await charts.getAttribute('aria-expanded')) === 'false') await charts.click()
+  await showCharts(page)
   const end = panel(page).getByRole('slider', { name: 'Trim end' })
   await expect(end).toBeAttached()
   await topButton(page).click()
@@ -397,7 +396,7 @@ test(
       await page.setViewportSize(size)
       const name = await panel(page).getByRole('heading').boundingBox()
       expect(name?.width).toBeGreaterThanOrEqual(48)
-      const buttons = panel(page).locator('.track-panel__head button')
+      const buttons = panel(page).locator('.view-sheet__aside button')
       await expect(buttons).toHaveCount(4)
       let right = (name?.x ?? 0) + (name?.width ?? 0)
       for (const button of await buttons.all()) {

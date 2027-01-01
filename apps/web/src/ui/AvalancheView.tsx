@@ -124,6 +124,7 @@ export function AvalancheView({ map, drawing = false }: Props) {
   const slots = {
     title: 'Avalanche danger',
     aside: formatDay(day),
+    date: formatDay(day),
     // Shapes that failed are not coming: the line above says so.
     loading: (
       <LoadingColours

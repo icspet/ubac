@@ -128,7 +128,9 @@ async function expectWhole(page: Page) {
   await expect(async () => {
     expect(await page.evaluate(() => window.__ubacMap?.isMoving())).toBe(false)
     // The zone switcher, or the low sheet that a phone has at its foot instead.
-    const foot = page.locator(':is(.chrome--bottom .segmented, .view-sheet__head)')
+    const foot = page.locator(
+      ':is(.chrome--bottom .segmented, .view-sheet:not([hidden]) .view-sheet__head)',
+    )
     const covering = [await box(panel(page)), await box(foot)]
     for (const [x, y] of await onScreen(page, LINE)) {
       expect(x).toBeGreaterThan(0)
@@ -189,7 +191,11 @@ test.describe('open a GPX', () => {
     tag: '@real-map',
   }, async ({ page }) => {
     await ready(page)
-    for (const target of ['.map', '.view-picker', ':is(.chrome--bottom, .view-sheet)']) {
+    for (const target of [
+      '.map',
+      '.view-picker',
+      ':is(.chrome--bottom, .view-sheet:not([hidden]))',
+    ]) {
       const prevented = await page.evaluate(
         ([selector, text]) => {
           const data = new DataTransfer()

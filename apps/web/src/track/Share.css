@@ -65,12 +65,3 @@
   margin-left: auto;
   border: 0;
 }
-
-/* A short phone: the longer warnings of a shared line, and the box of a link, need more of the
-   map's room for a row of the panel to stay in sight. */
-@media (--smallest) and (--tall) {
-  .app:has(.track-panel--shared .steep-key),
-  .app:has(.share) {
-    --steep-key: 120px;
-  }
-}

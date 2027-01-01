@@ -2,7 +2,7 @@ import { nivoFiles } from '../../../packages/map-engine/src/stations/meteofrance
 import { FORBIDDEN } from './forbidden'
 import { pickView, viewPicker } from './map-views'
 import { CATALAN, FRENCH, mockStations } from './stations-mock'
-import { expect, type Page, test } from './test'
+import { expect, LINE, type Page, test } from './test'
 import { mockWinterDem } from './winter-mock'
 
 // The snow measured at the stations (spec 020), with invented answers.
@@ -151,7 +151,7 @@ test('adds a point while a line is drawn, and opens no station', async ({ page }
   await expect.poll(() => drawn(page)).toEqual(ALL)
   await page.getByRole('button', { name: 'Draw', exact: false }).first().click()
   await tap(page, 'Lower Wood')
-  await expect(page.locator('.track-panel')).toBeVisible()
+  await expect(page.locator(LINE)).toBeVisible()
   await expect(card(page)).toHaveCount(0)
   // The panel of the line says the two sentences where it covers the legend, and only there.
   for (const note of NOTES) {

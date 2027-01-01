@@ -5,7 +5,7 @@ import { drawnLink } from './drawn-link'
 import { showGrey } from './grey'
 import { pickView } from './map-views'
 import { mockMapterhorn, serveRanges, tileCentre } from './mapterhorn-mock'
-import { expect, frameDrawn, keepPicture, type Page, test } from './test'
+import { expect, frameDrawn, inSheet, keepPicture, type Page, showCharts, test } from './test'
 import { mockWinterDem, ridges } from './winter-mock'
 
 /** Ground with no data, and ground that could not be read, are grey (spec 021). */
@@ -285,11 +285,11 @@ test.describe('legends @light-map', () => {
           await page.goto(drawnLink())
           await page.locator('[data-map-ready]').waitFor()
           await pickView(page, view)
-          const charts = page
-            .locator('.track-panel')
-            .getByRole('button', { name: /^Charts( and trim)?$/ })
-          const open = (await charts.getAttribute('aria-expanded')) === 'true'
-          if (open !== line.includes('charts')) await charts.click()
+          if (line.includes('charts')) await showCharts(page)
+          else if (!inSheet(page)) {
+            const charts = page.getByRole('button', { name: /^Charts( and trim)?$/ })
+            if ((await charts.getAttribute('aria-expanded')) === 'true') await charts.click()
+          }
           await page.evaluate((c) => window.__ubacMap?.jumpTo({ center: c, zoom: 12 }), NOWHERE)
         } else await open(page, 'slope', 12, NOWHERE)
         const named = () =>

@@ -1,7 +1,16 @@
 import { FLIGHT } from '@ubac/map-engine'
 import type { Map as MapLibreMap } from 'maplibre-gl'
-import { type ReactNode, useLayoutEffect, useRef, useState } from 'react'
+import {
+  type ReactNode,
+  type RefObject,
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
+import { createPortal } from 'react-dom'
 import { motionQuery } from '../media'
+import { LineWarning, type SheetTab, SheetTabContext } from './SheetTabs'
 import {
   folding,
   follow,
@@ -28,6 +37,8 @@ const BODY_LEFT = 96
 
 /** Each view draws a sheet of its own, and the next one opens at the same height. */
 let kept: SheetHeight = 'low'
+/** The sheet on screen, whose low height is the one the page knows. */
+let shownSheet: HTMLElement | null = null
 
 interface Props {
   map: MapLibreMap | null
@@ -36,7 +47,7 @@ interface Props {
   label: string
   title: string
   /** Beside the title, and still there at the low height: a date, the loading words. */
-  aside: ReactNode
+  aside?: ReactNode
   /** What changes what the view shows. Over the words, so that it does not move with them. */
   controls?: ReactNode
   /** Whether it is over its low height, for a view that says so itself; the others keep theirs. */
@@ -46,9 +57,15 @@ interface Props {
   peek: ReactNode
   /** Read at the middle and full heights. */
   children: ReactNode
-  id?: string
+  id?: string | undefined
   /** A card stands in its place. */
-  'data-card'?: boolean
+  'data-card'?: boolean | undefined
+  /** The tab it is under while there are tabs. */
+  tab?: SheetTab
+  /** What the sheet of a line goes on saying of this view, beside its name and `date`. */
+  said?: ReactNode
+  date?: ReactNode
+  section?: RefObject<HTMLElement | null>
 }
 
 /**
@@ -56,9 +73,12 @@ interface Props {
  * `transform` alone, so dragging it lays nothing out and draws nothing on the map.
  */
 export function ViewSheet(props: Props) {
-  const { map, view, label, title, aside, controls, peek, children, raised, onRaise, ...rest } =
-    props
-  const root = useRef<HTMLElement>(null)
+  const { map, view, label, title, aside, controls, peek, children, raised, onRaise } = props
+  const { tab = 'view', said, date, section: given, id, 'data-card': card } = props
+  const own = useRef<HTMLElement>(null)
+  const root = given ?? own
+  const tabs = useContext(SheetTabContext)
+  const away = tabs.tab !== null && tabs.tab !== tab
   const [height, setHeight] = useState<SheetHeight>('low')
   const actions = useRef<{
     press: () => void
@@ -86,23 +106,34 @@ export function ViewSheet(props: Props) {
     let scroller = body
     let stops: SheetStops = { full: 0, low: 0 }
     let at: Spring = { x: 0, v: 0, target: 0 }
+    let bar = 0
     let frame = 0
+    // Behind the other tab, or under a card.
+    let hidden = false
 
     // With no middle height, what is used raised is used at the full one.
     const there = (next: SheetHeight) =>
       stops[next] !== undefined ? next : first.current === undefined ? 'low' : 'full'
     const end = () => stops[there(to)] ?? 0
 
+    const leave = () => {
+      if (shownSheet !== section) return
+      shownSheet = null
+      page.removeProperty('--sheet-low')
+    }
+
     const measure = () => {
       // Put away by the stylesheet it takes no room.
-      if (!section.offsetHeight) return void page.removeProperty('--sheet-low')
-      const inset = Number.parseFloat(getComputedStyle(section).scrollMarginBottom) || 0
+      if (!section.offsetHeight) return leave()
+      const { scrollMarginBottom, scrollMarginTop } = getComputedStyle(section)
+      const inset = Number.parseFloat(scrollMarginBottom) || 0
+      bar = Number.parseFloat(scrollMarginTop) || 0
       // Asked each time: a view can get its controls once its data has come.
       picker = part('controls')
       picks = picker?.offsetHeight ?? 0
       room = roomFor(head.offsetHeight, to === 'low' ? 0 : room)
       const need = head.offsetHeight - picks
-      const tight = head.offsetHeight + BODY_LEFT > section.offsetHeight
+      const tight = head.offsetHeight + BODY_LEFT + bar > section.offsetHeight
       section.toggleAttribute('data-tight', tight)
       scroller = tight ? all : body
       stops = sheetStops(
@@ -112,7 +143,9 @@ export function ViewSheet(props: Props) {
         need,
         head.offsetHeight,
         room,
+        bar,
       )
+      shownSheet = section
       page.setProperty('--sheet-low', `${section.offsetHeight - stops.low}px`)
     }
 
@@ -246,7 +279,8 @@ export function ViewSheet(props: Props) {
     const focused = (e: FocusEvent) => {
       const on = e.target as Element
       if (to === 'full' || !body.contains(on) || !on.matches(':focus-visible')) return
-      if (to === 'low' || on.getBoundingClientRect().bottom > window.innerHeight) settle('full')
+      if (to === 'low' || on.getBoundingClientRect().bottom > window.innerHeight - bar)
+        settle('full')
     }
     // A calendar opens over the sheet: it rises until the whole of it is on the screen.
     const opens = (e: MouseEvent) => {
@@ -257,7 +291,7 @@ export function ViewSheet(props: Props) {
         const foot = open.offsetTop + open.offsetHeight
         const middle = stops.middle
         settle(
-          middle !== undefined && foot <= section.offsetHeight - middle
+          middle !== undefined && foot <= section.offsetHeight - middle - bar
             ? to === 'low'
               ? 'middle'
               : to
@@ -278,13 +312,25 @@ export function ViewSheet(props: Props) {
     window.addEventListener('mouseup', release)
 
     const fit = () => {
+      const back = hidden
+      hidden = !section.offsetHeight
       measure()
+      if (hidden) return
+      // The other tab may have been left at another height.
+      if (back) {
+        to = there(kept)
+        at = { x: end(), v: 0, target: end() }
+        setHeight(to)
+        told.current?.(to !== 'low')
+        return draw()
+      }
       if (drag?.moving) return draw()
       if (there(to) !== to) return settle(to)
       if (atRest(at)) at = { x: end(), v: 0, target: end() }
       else at = { ...at, target: end() }
       draw()
     }
+    hidden = !section.offsetHeight
     measure()
     to = there(to)
     at = { x: end(), v: 0, target: end() }
@@ -296,7 +342,7 @@ export function ViewSheet(props: Props) {
     return () => {
       cancelAnimationFrame(frame)
       resized.disconnect()
-      page.removeProperty('--sheet-low')
+      leave()
       section.removeEventListener('touchstart', touchStart)
       section.removeEventListener('touchmove', touchMove)
       section.removeEventListener('touchend', touchEnd)
@@ -308,7 +354,7 @@ export function ViewSheet(props: Props) {
       window.removeEventListener('mousemove', mouseMove)
       window.removeEventListener('mouseup', release)
     }
-  }, [])
+  }, [root])
 
   useLayoutEffect(() => {
     if (raised !== undefined) actions.current?.raise(raised)
@@ -336,7 +382,9 @@ export function ViewSheet(props: Props) {
       className={`view-sheet view-sheet--${view}`}
       aria-label={label}
       data-at={height}
-      {...rest}
+      data-card={card}
+      id={id}
+      hidden={away}
     >
       <div className="view-sheet__all">
         <div className="view-sheet__head">
@@ -353,14 +401,29 @@ export function ViewSheet(props: Props) {
             }}
           />
           <div className="view-sheet__title">
-            <h2>{title}</h2>
+            <h2 dir="auto">{title}</h2>
             <div className="view-sheet__aside">{aside}</div>
           </div>
           {controls && <div className="view-sheet__controls">{controls}</div>}
-          <div className="view-sheet__peek">{peek}</div>
+          <div className="view-sheet__peek">
+            {!away && peek}
+            {tab === 'view' && <LineWarning />}
+            {tab === 'line' && <div ref={tabs.setSlot} className="view-sheet__of-view" />}
+          </div>
         </div>
         <div className="view-sheet__body">{children}</div>
       </div>
+      {away &&
+        tabs.slot &&
+        createPortal(
+          <>
+            <p className="legend__note">
+              <strong>{title}:</strong> {date}
+            </p>{' '}
+            {said}
+          </>,
+          tabs.slot,
+        )}
     </section>
   )
 }

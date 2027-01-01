@@ -6,6 +6,7 @@ import {
   expect,
   keepPicture,
   LEGEND,
+  LINE,
   type Page,
   sizeTag,
   switcher,
@@ -239,7 +240,7 @@ test.describe('map credit', () => {
   }
   const openLine = async (page: Page) => {
     await page.locator('input[type=file]').setInputFiles(drawFile)
-    await expect(page.locator('.track-panel')).toBeVisible()
+    await expect(page.locator(LINE)).toBeVisible()
   }
   const foldFilter = async (page: Page) => {
     await pickView(page, 'Filter')

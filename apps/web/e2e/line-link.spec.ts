@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url'
 import { drawnLink } from './drawn-link'
 import { mockDem, mockMapterhorn } from './mapterhorn-mock'
 import { at, mockSlopedDem } from './sloped-dem'
-import { expect, type Page, test } from './test'
+import { expect, inSheet, type Page, showCharts, test } from './test'
 
 test.use({ map: 'heights' })
 
@@ -35,6 +35,11 @@ const panel = (page: Page) => page.getByRole('region', { name: 'Open track' })
 const distance = (page: Page) =>
   panel(page).locator('.profile__figure', { hasText: 'Distance' }).locator('dd')
 const share = (page: Page) => panel(page).getByRole('button', { name: 'Copy link' })
+/** The sheet of a phone has the button under its charts. */
+async function openShare(page: Page) {
+  if (inSheet(page)) await showCharts(page)
+  await share(page).click()
+}
 const nameField = (page: Page) => panel(page).getByRole('textbox', { name: 'Name' })
 const ready = (page: Page) => page.locator('[data-map-ready]').waitFor({ timeout: 60_000 })
 
@@ -62,8 +67,7 @@ async function openFile(page: Page) {
 }
 
 async function trim(page: Page) {
-  const toggle = panel(page).getByRole('button', { name: 'Charts and trim' })
-  if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click()
+  await showCharts(page)
   const whole = await distance(page).innerText()
   await panel(page).getByRole('slider', { name: 'Trim start' }).fill('300')
   await expect(distance(page)).not.toHaveText(whole)
@@ -71,7 +75,7 @@ async function trim(page: Page) {
 
 /** Opens the box, types `name` if any, copies and gives the link copied. */
 async function copy(page: Page, name?: string) {
-  await share(page).click()
+  await openShare(page)
   await expect(panel(page)).toContainText(SEEN)
   await expect(nameField(page)).toHaveValue('')
   if (name) await nameField(page).fill(name)
@@ -135,7 +139,7 @@ test('a trimmed line opens from its link, the same and with no name', async ({ p
 
 test('carries the name only when typed, and closes with Escape', async ({ page, context }) => {
   await openFile(page)
-  await share(page).click()
+  await openShare(page)
   await page.keyboard.press('Escape')
   await expect(panel(page).getByText(SEEN)).toHaveCount(0)
   await expect(share(page)).toBeFocused()
@@ -173,7 +177,7 @@ test('says so when a line does not fit a link', { tag: '@light-map' }, async ({ 
     ...gpx(),
     buffer: Buffer.from(`<gpx version="1.1"><trk><trkseg>${points}</trkseg></trk></gpx>`),
   })
-  await share(page).click()
+  await openShare(page)
   await expect(panel(page)).toContainText('This line is too long for a link.')
   await expect(share(page)).toHaveCount(0)
 })
@@ -193,7 +197,7 @@ test('says that a simplified line is so, before it is copied and once opened', a
     ...gpx(),
     buffer: Buffer.from(`<gpx version="1.1"><trk><trkseg>${points}</trkseg></trk></gpx>`),
   })
-  await share(page).click()
+  await openShare(page)
   await expect(panel(page).getByText(SIMPLIFIED)).toBeVisible()
   await share(page).click()
   const link = await page.evaluate(() => navigator.clipboard.readText())
@@ -201,7 +205,9 @@ test('says that a simplified line is so, before it is copied and once opened', a
   await setUp(friend)
   await friend.goto(link)
   await ready(friend)
-  await expect(panel(friend).locator('.track-panel__note')).toContainText(SIMPLIFIED)
+  await expect(panel(friend).locator(':is(.track-panel__note, .view-sheet__peek)')).toContainText(
+    SIMPLIFIED,
+  )
   const download = friend.waitForEvent('download')
   await panel(friend).getByRole('button', { name: 'Export GPX' }).click()
   const file = await (await download).createReadStream()
@@ -266,7 +272,7 @@ test('keeps the link when its code cannot be loaded, to try again', { tag: '@lig
 
 test('share box matches the visual baseline', async ({ page }) => {
   await openFile(page)
-  await share(page).click()
+  await openShare(page)
   await expect(share(page)).toBeEnabled()
   // The shot is of the panel: a runner without a GPU still drawing terrain cannot take it in time.
   await page.evaluate(
@@ -308,7 +314,7 @@ test('fits a short phone', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'phone layout')
   await page.setViewportSize({ width: 320, height: 568 })
   await openFile(page)
-  await share(page).click()
+  await openShare(page)
   for (const part of [
     nameField(page),
     share(page),

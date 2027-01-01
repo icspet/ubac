@@ -600,11 +600,7 @@ for (const size of SIZES) {
       ),
     })
     await expect(page.getByRole('region', { name: 'Open track' })).toBeVisible()
-    // On a short upright phone the panel of a line takes that row, over the sheet (spec 022).
-    if (size.width <= 720 && size.height > 500 && size.height <= 640) {
-      await expect(tilt(page)).toBeHidden()
-      await expect(locate(page)).toBeHidden()
-    } else await clear(page, chrome)
+    await clear(page, chrome)
   })
 
   test(`its message covers no button at ${size.width}x${size.height}`, {

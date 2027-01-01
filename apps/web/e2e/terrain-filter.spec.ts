@@ -11,10 +11,13 @@ import {
   inSheet,
   keepPicture,
   LEGEND,
+  LINE,
   type Locator,
   openFilter,
   type Page,
+  SHEET,
   settled,
+  showTab,
   sizeTag,
   switcher,
   test,
@@ -65,7 +68,7 @@ const lineFile = (degrees: number) => ({
 const WARNING = 'Terrain above and beside the line can avalanche too.'
 const openLine = async (page: Page, degrees = 0.004) => {
   await page.locator('input[type="file"]').setInputFiles(lineFile(degrees))
-  await page.locator('.track-panel').waitFor({ state: 'attached', timeout: 60_000 })
+  await page.locator(LINE).waitFor({ state: 'attached', timeout: 60_000 })
 }
 // Four things said at once, the longest the sheet has to hold at its low height.
 for (const size of SHEETS) {
@@ -77,7 +80,8 @@ for (const size of SHEETS) {
       await open(page, { noData: 2, unmatched: 4 }, HASH, true, true)
       await setFilter(page)
       if (line) await openLine(page)
-      const sheet = folded(page)
+      // With a line its own sheet says them too.
+      const sheet = page.locator(SHEET)
       // On a short screen the framing of a line zooms out past the filter: back in, where it says.
       await expect(async () => {
         await page.evaluate(() => window.__ubacMap?.jumpTo({ zoom: 14 }))
@@ -90,8 +94,7 @@ for (const size of SHEETS) {
         await expect(said).toBeInViewport({ ratio: 1 })
         await uncovered(said)
       }
-      if (line)
-        await expect(page.locator('.track-panel').getByText(WARNING)).toBeInViewport({ ratio: 1 })
+      if (line) await expect(sheet.getByText(WARNING)).toBeInViewport({ ratio: 1 })
       await keepPicture(page, `status-${size.width}x${size.height}${line ? '-line' : ''}`)
     })
   }
@@ -947,12 +950,12 @@ for (const size of [...SHEETS, ...SHARED]) {
       else await openLine(page)
       const line = page.getByRole('region', { name: drawn ? 'Drawn line' : 'Open track' })
       await expect(line).toBeAttached()
-      const warning = folded(page).getByText(FLAT)
+      const said = upright(size) ? page.locator(SHEET) : folded(page)
+      const warning = said.getByText(FLAT)
       await expect(warning).toBeInViewport({ ratio: 1 })
       await uncovered(warning)
       if (!upright(size)) await clear(page, ['.filter', '.track-panel', '.compass'], size)
-      // In the sheet the note is beside the warning, not in the panel of the line.
-      if (upright(size)) await expect(folded(page).getByText(NOTE)).toBeInViewport({ ratio: 1 })
+      if (upright(size)) await expect(said.getByText(NOTE)).toBeInViewport({ ratio: 1 })
       else if (await line.isVisible()) {
         await expect(line.getByText(NOTE)).toBeInViewport({ ratio: 1 })
       }
@@ -976,11 +979,12 @@ for (const size of SHEETS) {
     )
     await openLine(page)
     await page.evaluate((at) => window.__ubacMap?.jumpTo({ center: at, zoom: 12 }), ON_ICE)
+    await showTab(page, 'view')
     const sheet = panel(page)
     await expect(sheet.locator('.glacier-note')).toBeVisible()
     await openFilter(page)
     await expect(sheet.getByText(WARNING)).toBeVisible()
-    await settled(page.locator('.view-sheet'))
+    await settled(page.locator(SHEET))
     const texts = [
       sheet.getByText(WARNING),
       sheet.getByText(NOTE),
@@ -994,7 +998,7 @@ for (const size of SHEETS) {
       await page.getByRole('button', { name: 'Change the height of the panel' }).press('ArrowUp')
     }
     await expect(sheet).toHaveAttribute('data-at', 'full')
-    await settled(page.locator('.view-sheet'))
+    await settled(page.locator(SHEET))
     for (const text of texts) {
       // Scrolled as a finger does, only where that scrolls.
       await text.evaluate((element) => {
@@ -1170,7 +1174,6 @@ for (const size of SHARED) {
     const line = page.getByRole('region', { name: 'Drawn line' })
     await expect(line).toBeVisible()
     await clear(page, ['.filter', '.track-panel', '.compass'], size)
-    const chip = folded(page)
     await expect(edit(page)).toBeInViewport({ ratio: 1 })
     await expect(line.getByText(NOTE)).toBeInViewport({ ratio: 1 })
     await keepPicture(page, `draw-${size.width}x${size.height}`)
