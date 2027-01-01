@@ -36,6 +36,10 @@ Targeta 2, canvis sobre el prototip:
 - L'alçada baixa creix quan el que s'hi ha de llegir no hi cap (avisos, data, colors). Amb el butlletí caducat i una glacera a la vista, Allaus fa 254 px a 390 x 844.
 - Al mòbil girat (500 px d'alt o menys) es manté la llegenda d'abans, sense panell. El panell és per al mòbil dret.
 - El panell d'una línia acaba sobre el panell baix, així que ja no repeteix els avisos de la vista.
+- En una pantalla baixa, l'alçada baixa no passa d'un quart de la pantalla, si el que s'hi ha de llegir hi cap.
+- En un mòbil dret curt (640 px d'alt o menys), el panell d'una línia ocupa la fila de la brúixola, el 3D i la posició, com quan es dibuixa.
+- Els comandaments que seuen sobre el panell (escala i crèdit) pugen quan l'alçada baixa creix, per exemple quan arriba l'avís de glacera.
+- Amb el panell i el tauler d'una línia sense lloc entre ells, la línia s'enquadra en 100 px sota el tauler, encara que passi per sota del panell.
 
 ## Riscos
 

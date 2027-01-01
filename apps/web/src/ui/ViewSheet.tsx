@@ -32,6 +32,8 @@ interface Props {
   title: string
   /** Beside the title, and still there at the low height: a date, the loading words. */
   aside: ReactNode
+  /** What changes what the view shows. Over the words, so that it does not move with them. */
+  controls?: ReactNode
   /** Under the title, on screen at every height. */
   peek: ReactNode
   /** Read at the middle and full heights. */
@@ -45,7 +47,8 @@ interface Props {
  * The panel at the foot of a phone held upright, with three heights (spec 022). It is moved by
  * `transform` alone, so dragging it lays nothing out and draws nothing on the map.
  */
-export function ViewSheet({ map, view, label, title, aside, peek, children, ...rest }: Props) {
+export function ViewSheet(props: Props) {
+  const { map, view, label, title, aside, controls, peek, children, ...rest } = props
   const root = useRef<HTMLElement>(null)
   const [height, setHeight] = useState<SheetHeight>(() => (kept === 'full' ? 'middle' : kept))
   const actions = useRef<{ press: () => void; step: (up: boolean) => void }>(null)
@@ -69,10 +72,10 @@ export function ViewSheet({ map, view, label, title, aside, peek, children, ...r
     const measure = () => {
       // Put away by the stylesheet it takes no room.
       if (!section.offsetHeight) return void page.removeProperty('--sheet-low')
-      const safe = Number.parseFloat(getComputedStyle(section).scrollMarginBottom) || 0
+      const inset = Number.parseFloat(getComputedStyle(section).scrollMarginBottom) || 0
       const gap = Number.parseFloat(getComputedStyle(head).paddingBottom) || 0
       const need = grab.offsetHeight + side.offsetHeight + shown.offsetHeight + gap
-      stops = sheetStops(section.offsetHeight, app.clientHeight, safe, need)
+      stops = sheetStops(section.offsetHeight, app.clientHeight, inset, need)
       page.setProperty('--sheet-low', `${section.offsetHeight - stops.low}px`)
     }
 
@@ -197,9 +200,22 @@ export function ViewSheet({ map, view, label, title, aside, peek, children, ...r
       if (to === 'full' || !body.contains(on) || !on.matches(':focus-visible')) return
       if (to === 'low' || on.getBoundingClientRect().bottom > window.innerHeight) settle('full')
     }
+    // A calendar opens over the sheet: it rises until the whole of it is on the screen.
     const opens = (e: MouseEvent) => {
-      if (to === 'low' && (e.target as Element).closest('[aria-haspopup="dialog"]'))
-        settle('middle')
+      if (to === 'full' || !(e.target as Element).closest('[aria-haspopup="dialog"]')) return
+      requestAnimationFrame(() => {
+        const open = section.querySelector<HTMLElement>('[role="dialog"]:not([hidden])')
+        if (!open) return
+        const foot = open.offsetTop + open.offsetHeight
+        const middle = stops.middle
+        settle(
+          middle !== undefined && foot <= section.offsetHeight - middle
+            ? to === 'low'
+              ? 'middle'
+              : to
+            : 'full',
+        )
+      })
     }
 
     section.addEventListener('touchstart', touchStart, { passive: true })
@@ -279,6 +295,7 @@ export function ViewSheet({ map, view, label, title, aside, peek, children, ...r
           <h2>{title}</h2>
           <div className="view-sheet__aside">{aside}</div>
         </div>
+        {controls && <div className="view-sheet__controls">{controls}</div>}
         <div className="view-sheet__peek">{peek}</div>
       </div>
       <div className="view-sheet__body">{children}</div>

@@ -65,7 +65,7 @@
   inset: 0 0 calc(100% - var(--ubac-touch));
 }
 
-.view-sheet__head > :not(.view-sheet__grab) :is(button, input, a) {
+.view-sheet__head > :not(.view-sheet__grab) :is(button, a, input[type="range"]) {
   position: relative;
 }
 
@@ -99,7 +99,15 @@
   margin-left: auto;
   color: var(--ubac-grafit-300);
   font: var(--ubac-type-figure-small);
+  /* Loading words come and go with nothing under them moving. */
+  min-height: 1lh;
   text-align: right;
+}
+
+/* Under the date, not beside it: the title keeps its lines and the day buttons their place. */
+.view-sheet--avalanche:not([data-folded]) .view-sheet__aside {
+  flex-direction: column;
+  align-items: flex-end;
 }
 
 .view-sheet__aside .legend__loading:empty {
@@ -118,6 +126,17 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* With the title: the low height has no room for it. */
+.view-sheet[data-folded] .view-sheet__controls {
+  display: none;
+}
+
+.view-sheet__controls .day-pick {
+  display: flex;
+  width: max-content;
+  margin-bottom: 8px;
 }
 
 .view-sheet__peek {
@@ -243,7 +262,9 @@
 .view-sheet .day-picker__panel {
   --from: top left;
   top: 24px;
+  right: 16px;
   bottom: auto;
+  left: 16px;
 }
 
 /* The day and the hour are 48 px to press and take less on screen, so that the low height of Sun
@@ -260,9 +281,4 @@
 .view-sheet__strip .legend__list:not(.legend__scale, .sun-key) .unknown-key {
   flex-grow: 0;
   min-width: 56px;
-}
-
-.view-sheet__body > .day-pick {
-  display: flex;
-  width: max-content;
 }

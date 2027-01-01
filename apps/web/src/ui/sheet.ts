@@ -5,6 +5,8 @@
 export const SHEET = {
   /** What stays on screen at the low height: the colours, the date and the warning of the view. */
   low: 204,
+  /** On a short screen the low height is no more than this share of it (spec 022, SC-001). */
+  lowShare: 0.25,
   /** The middle height is this share of the screen, and never less than `middleMin`. */
   middleShare: 0.52,
   middleMin: 460,
@@ -27,12 +29,13 @@ export type SheetStops = Readonly<{ full: 0; middle?: number; low: number }>
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 
 /**
- * `tall`: the height of the whole sheet. `safe`: the room the phone keeps at its foot. `need`: what
- * has to be read at the low height; more than `SHEET.low` of it makes that height taller, so that
+ * `tall`: the height of the whole sheet. `inset`: the room the phone keeps at its foot. `need`: what
+ * has to be read at the low height; where that takes more than the height leaves, it grows, so that
  * no warning is cut off (constitution I).
  */
-export function sheetStops(tall: number, screen: number, safe: number, need: number): SheetStops {
-  const low = Math.max(0, tall - Math.max(SHEET.low, need) - safe - SHEET.side)
+export function sheetStops(tall: number, screen: number, inset: number, need: number): SheetStops {
+  const rest = Math.min(SHEET.low, screen * SHEET.lowShare)
+  const low = Math.max(0, tall - Math.max(rest, need) - inset - SHEET.side)
   const middle =
     tall - Math.min(tall - SHEET.mapLeft, Math.max(SHEET.middleMin, screen * SHEET.middleShare))
   return middle < low ? { full: 0, middle, low } : { full: 0, low }

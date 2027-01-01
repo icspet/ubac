@@ -56,6 +56,7 @@ export function ViewPanel({ map, view, label, slots, wide, ...rest }: Props) {
       view={view}
       label={label}
       title={slots.title}
+      controls={slots.controls}
       aside={
         <>
           {slots.aside}
@@ -72,7 +73,6 @@ export function ViewPanel({ map, view, label, slots, wide, ...rest }: Props) {
       }
       {...rest}
     >
-      {slots.controls}
       {slots.details}
       {slots.source}
       {slots.links}

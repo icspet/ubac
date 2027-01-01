@@ -5,7 +5,7 @@ import { sheetCovers } from '../ui/publishHeight'
 
 /** Room between what is framed and the controls, for the relief and the marks on it. */
 const GAP = 32
-/** The least map beside the legend, or above it, that a line is framed in. */
+/** The least map beside the legend, or above it, or under a panel, that a line is framed in. */
 const BESIDE = 100
 
 /**
@@ -22,9 +22,12 @@ export function measureInset(panel: DOMRect | undefined, width: number, height: 
     const sheet = panel && panel.bottom >= height - 1
     // The sheet at its low height, wherever it is now: the camera does not go by its height.
     const under = Math.min(height - sheetCovers(), sheet ? panel.top : height)
+    const top = (panel && !sheet ? panel.bottom : row) + GAP
     return {
-      top: (panel && !sheet ? panel.bottom : row) + GAP,
-      bottom: height - under + GAP,
+      top,
+      // On a short phone the panel of a line and the low sheet can leave next to no map, and a line
+      // framed in that is seen from far away: it then reaches under the sheet.
+      bottom: Math.min(height - under + GAP, height - top - BESIDE),
       left: GAP,
       right: GAP,
     }

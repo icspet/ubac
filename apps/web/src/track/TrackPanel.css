@@ -75,7 +75,7 @@
       var(--line-top, var(--ubac-under-compass)) -
       var(--filter-row, 0px) -
       var(--sheet-low, 0px) -
-      44px
+      42px
     );
     max-height: min(
       max(200px + var(--steep-key, 0px), 100dvh - 500px - var(--filter-row, 0px)),
