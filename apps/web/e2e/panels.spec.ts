@@ -52,7 +52,8 @@ async function openLine(page: Page) {
   await page.locator('input[type=file]').setInputFiles(gpx())
   await expect(line(page)).toBeVisible()
   const toggle = line(page).getByRole('button', { name: 'Charts and trim' })
-  if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click()
+  // Not with the mouse: the chart opens under it, and Safari's engine takes that for a move.
+  if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.press('Enter')
   await expect(line(page).getByRole('slider', { name: 'Line profile' })).toBeVisible({
     timeout: 60_000,
   })

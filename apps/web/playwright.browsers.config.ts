@@ -18,6 +18,7 @@ export default defineConfig({
     'export',
     'find-your-way',
     'panels',
+    'phone-sheet',
     'scale',
     'search',
     'shell',
