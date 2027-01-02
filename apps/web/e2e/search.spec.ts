@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import AxeBuilder from '@axe-core/playwright'
 import { pickView } from './map-views'
-import { expect, type Page, type Route, test } from './test'
+import { expect, grown, type Page, type Route, test } from './test'
 
 test.use({ map: 'light' })
 
@@ -195,6 +195,8 @@ test.describe('search', () => {
     const box = await openSearch(page)
     await box.fill('qqzzxx')
     await expect(page.locator('.search__message')).toHaveText('No places found')
+    // There is no list, and a screen reader is not told of one.
+    await expect(box).toHaveAttribute('aria-expanded', 'false')
     await box.press('Enter')
     await page.waitForTimeout(300)
     const after = await camera(page)
@@ -324,8 +326,10 @@ test.describe('search', () => {
     const axe = new AxeBuilder({ page }).include('.search')
     // Safari does not give a scroller the focus: the arrows move the list (the test below).
     if (browserName === 'webkit') axe.disableRules('scrollable-region-focusable')
-    const result = await axe.analyze()
-    expect(result.violations).toEqual([])
+    // The list fades in, and until then its words have less contrast.
+    await grown(page.locator('.search'))
+    await grown(page.locator('.search__panel'))
+    expect((await axe.analyze()).violations).toEqual([])
   })
 
   test('the arrows bring the option they choose into view', async ({ page }) => {

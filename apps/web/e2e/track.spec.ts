@@ -7,10 +7,13 @@ import { pickView, viewPicker } from './map-views'
 import {
   atDesk,
   expect,
+  grown,
   inSheet,
   LEGEND,
   type Locator,
   type Page,
+  SHEET,
+  settled,
   showLineButtons,
   test,
 } from './test'
@@ -451,6 +454,8 @@ test.describe('open a GPX', () => {
     await page.keyboard.press('Enter')
     await (await chooser).setFiles(file(gpx()))
     await drawn(page)
+    if (inSheet(page)) await settled(page.locator(SHEET))
+    await grown(panel(page))
     // The compass is left out: its "N" is not in its accessible name, which is not of this feature.
     const scan = () =>
       new AxeBuilder({ page }).exclude('.maplibregl-map').exclude('.compass').analyze()

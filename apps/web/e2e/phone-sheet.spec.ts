@@ -536,7 +536,8 @@ test.describe('a line in the phone sheet', { tag: '@phone-size' }, () => {
               tab === 'view' && note === 'Tue 22 Dec'
                 ? sheet(page).getByText(note)
                 : said(page, note)
-            await expect(text.first(), `${view}, ${tab}: ${note}`).toBeInViewport({ ratio: 1 })
+            // Not 1: Safari's engine rounds a box that is whole to a little less.
+            await expect(text.first(), `${view}, ${tab}: ${note}`).toBeInViewport({ ratio: 0.999 })
           }
           await expect
             .poll(

@@ -298,7 +298,8 @@ export function SearchBox({ map, places }: Props) {
   }, [])
 
   const showPanel = open && shown !== null
-  const activeId = showPanel && shown.kind === 'results' ? `${id}-opt-${active}` : undefined
+  const listed = showPanel && shown.kind === 'results'
+  const activeId = listed ? `${id}-opt-${active}` : undefined
   const results = shown?.kind === 'results' ? shown.results : []
   const source = shown && shown.kind !== 'unavailable' ? shown.source : 'Photon'
 
@@ -348,8 +349,9 @@ export function SearchBox({ map, places }: Props) {
           aria-label="Search places"
           aria-autocomplete="list"
           aria-haspopup="listbox"
-          aria-expanded={showPanel}
-          aria-controls={showPanel && shown.kind === 'results' ? listId : undefined}
+          // Of the list: the panel can also hold one line that says there is none.
+          aria-expanded={listed}
+          aria-controls={listed ? listId : undefined}
           aria-activedescendant={activeId}
           placeholder="Search peaks, resorts, places"
           autoComplete="off"

@@ -109,3 +109,53 @@
     white-space: nowrap;
   }
 }
+
+/* A computer zoomed to 400 % (320x256): one column, and what does not fit scrolls. */
+@media (--low) and (--slim) {
+  .legend[class] {
+    box-sizing: border-box;
+    right: auto;
+    width: var(--ubac-half-width);
+    padding-inline: 8px;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+
+  /* What it opens is over everything, as wide as the screen, and is not cut by it. */
+  .legend[class]:has(:is(.info__panel, .day-picker__panel):not([hidden])) {
+    z-index: 7;
+    overflow: visible;
+    /* The rest of the legend still ends at its foot. */
+    clip-path: inset(-100dvh -100vw 0);
+  }
+
+  .legend[class] :is(.info__panel, .day-picker__panel) {
+    right: auto;
+    bottom: 0;
+    left: 0;
+    box-sizing: border-box;
+    width: calc(100vw - 2 * var(--ubac-edge));
+    max-height: calc(100dvh - 2 * var(--ubac-edge-bottom-tight));
+    overflow-y: auto;
+  }
+
+  .legend[class] .legend__list {
+    grid-auto-flow: row;
+    grid-template-rows: none;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .legend .legend__figure {
+    white-space: normal;
+  }
+
+  .legend :is(.legend__head, .day-pick, .sun-when) {
+    flex-wrap: wrap;
+  }
+
+  /* The day on as many lines as it needs, with its year. */
+  .legend[class] .day-picker__button {
+    white-space: normal;
+    text-align: start;
+  }
+}
