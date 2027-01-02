@@ -274,7 +274,7 @@ test('share box matches the visual baseline', async ({ page }) => {
   await openFile(page)
   await openShare(page)
   await expect(share(page)).toBeEnabled()
-  // The shot is of the panel: a runner without a GPU still drawing terrain cannot take it in time.
+  // Over no map: a runner without a GPU still drawing terrain cannot take it in time.
   await page.evaluate(
     () =>
       new Promise<void>((resolve) => {
@@ -286,7 +286,11 @@ test('share box matches the visual baseline', async ({ page }) => {
         map.triggerRepaint()
       }),
   )
-  await expect(panel(page)).toHaveScreenshot('share-box.png', { stylePath: screenshotCss })
+  // The box and not its panel, which is scrolled by more or less as the text over the box comes.
+  await expect(panel(page).getByRole('button', { name: /^Steepest/ })).toBeVisible()
+  const box = panel(page).locator('.share')
+  await box.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+  await expect(box).toHaveScreenshot('share-box.png', { stylePath: screenshotCss })
 })
 
 test('a broken link opens the map with one message', { tag: '@light-map' }, async ({ page }) => {
