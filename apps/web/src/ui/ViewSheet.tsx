@@ -122,7 +122,8 @@ export function ViewSheet(props: Props) {
   useLayoutEffect(() => {
     if (desk) {
       told.current?.(true)
-      return
+      // Left there, it would be taken for raised on a phone.
+      return () => told.current?.(false)
     }
     const section = root.current
     const part = (name: string) => section?.querySelector<HTMLElement>(`.view-sheet__${name}`)
@@ -371,12 +372,15 @@ export function ViewSheet(props: Props) {
     at = { x: end(), v: 0, target: end() }
     draw()
     setHeight(to)
+    told.current?.(to !== 'low')
     const resized = new ResizeObserver(fit)
     for (const element of [section, app, head]) resized.observe(element)
 
     return () => {
       cancelAnimationFrame(frame)
       resized.disconnect()
+      actions.current = null
+      onMap.current = () => {}
       leave()
       // On a computer it is where the stylesheet says.
       for (const moved of [section, body, shown, picker]) moved?.removeAttribute('style')

@@ -152,17 +152,17 @@
   }
 }
 
-/* Desktop: a long credit wraps upward instead of running under the view switcher. */
+/* Desktop: a long credit wraps upward instead of running far along the foot. */
 @media (--wide) {
   /* Two classes, to outweigh MapLibre's `content-box` on the compact control: its padding has to
-     count inside the limit, or the box runs under the switcher. */
+     count inside the limit, or the box is wider than it says. */
   .maplibregl-ctrl-attrib.maplibregl-compact {
     box-sizing: border-box;
     max-width: calc(50vw - 180px);
   }
 }
 
-/* A phone held sideways: under the compass, away from the legend and the switcher. Open, it grows
+/* A phone held sideways: under the compass, away from the legend. Open, it grows
    over the map only. */
 @media (--low) {
   /* At the top of its place there is no margin above, only the gap under the compass. */
@@ -183,10 +183,10 @@
   }
 }
 
-/* A phone held sideways is too low to stack the legend on the switcher: they sit side by side,
-   the legend narrow enough to stay clear of the compass. */
+/* A phone held sideways is low: the legend is narrow enough to stay clear of the
+   compass. */
 @media (--low) {
-  /* Open, the credit keeps to the right half, between the legend, the compass and the switcher. */
+  /* Open, the credit keeps to the right half, between the legend and the compass. */
   .maplibregl-ctrl-attrib.maplibregl-compact {
     box-sizing: border-box;
     max-width: calc(50vw - 24px);

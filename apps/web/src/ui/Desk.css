@@ -91,6 +91,11 @@
     white-space: nowrap;
   }
 
+  /* All that is set can take more than one. */
+  .view-sheet__aside .filter-set {
+    white-space: normal;
+  }
+
   /* The head stays, and the rest scrolls under it. */
   .view-sheet__body {
     flex: 0 1 auto;
@@ -211,6 +216,8 @@
 
   .line-buttons .track-message {
     position: static;
+    /* Under both buttons, whichever of them it is of. */
+    order: 1;
     grid-column: 1 / -1;
     width: auto;
     max-width: none;

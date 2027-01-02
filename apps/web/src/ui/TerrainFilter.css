@@ -552,7 +552,7 @@
     column-gap: 0;
   }
 
-  /* Two lines beside the link, or the filter reaches the zone switcher. */
+  /* Two lines beside the link, so that the filter stays low. */
   .app:has(.track-panel) .filter--folded .filter-chip {
     padding-right: 0;
     font-size: 13px;
@@ -624,7 +624,7 @@
   }
 }
 
-/* With a line too the filter reaches the zone switcher: the credit goes beside it, under the
+/* With a line too the filter reaches the foot of the screen: the credit goes beside it, under the
    compass and over the legend. */
 @media (--phone) and (--low) {
   .app:has(.track-panel):has(.filter--folded) .maplibregl-ctrl-bottom-right {

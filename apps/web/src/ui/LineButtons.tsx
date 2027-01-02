@@ -15,12 +15,21 @@ export function useLineButtons() {
   return host
 }
 
+/** The one of them with the keyboard: out of the page it loses it, and has it back in its new place. */
+let focused: HTMLElement | null = null
+
 /** Where they are now. */
 export function LineButtons() {
   const { lineButtons } = useContext(SheetTabContext)
   const place = useCallback(
     (slot: HTMLElement | null) => {
-      if (lineButtons) slot?.append(lineButtons)
+      if (!lineButtons) return
+      const active = document.activeElement
+      if (active instanceof HTMLElement && lineButtons.contains(active)) focused = active
+      if (!slot) return
+      slot.append(lineButtons)
+      focused?.focus({ preventScroll: true })
+      focused = null
     },
     [lineButtons],
   )

@@ -148,8 +148,8 @@
   }
 }
 
-/* A phone held sideways: the legend fills the left, so the panel goes to the right, down to the
-   zone switcher, with the map's credit beside it. */
+/* A phone held sideways: the legend fills the left, so the panel goes to the right, with the
+   map's credit beside it. */
 @media (--low) {
   .track-panel {
     top: calc(var(--ubac-under-top) + var(--filter-row, 0px));
@@ -165,7 +165,7 @@
     );
   }
 
-  /* The key of the line's colours needs the room of the zone switcher. */
+  /* The key of the line's colours needs more room. */
   .app:has(.steep-key) {
     --steep-key: 64px;
   }

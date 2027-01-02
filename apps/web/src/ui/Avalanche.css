@@ -155,7 +155,7 @@
   }
 }
 
-/* A phone held sideways: legend or card on the left, the zone switcher on the right. */
+/* A phone held sideways: legend or card on the left. */
 @media (--low) {
   .legend--avalanche {
     right: auto;
