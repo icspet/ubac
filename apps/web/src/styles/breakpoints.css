@@ -52,3 +52,9 @@
 /* The bar at the foot of a computer leaves no room for the scale, nor the top row of a low screen
    for the verb of "Open GPX". */
 @custom-media --under-1060 (max-width: 1060px);
+
+/* A phone held upright whose top row has room for 3D and the location too. */
+@custom-media --one-row (min-width: 360px) and (max-width: 720px) and (min-height: 501px);
+
+/* The panel at the left reaches the middle of the top row, where the compass is. */
+@custom-media --under-840 (max-width: 839px);

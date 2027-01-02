@@ -7,6 +7,7 @@ const SELECTABLE = ['draw', 'gpx', 'contours', 'tilt', 'location', 'eye'] as con
 const ACTIONS = [
   'search',
   'info',
+  'calendar',
   'close',
   'back',
   'export',

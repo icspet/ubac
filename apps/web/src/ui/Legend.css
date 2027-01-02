@@ -39,6 +39,11 @@
   list-style: none;
 }
 
+/* A key is looked at, not read as a text. */
+.legend__list {
+  cursor: default;
+}
+
 .legend__row {
   display: flex;
   align-items: center;

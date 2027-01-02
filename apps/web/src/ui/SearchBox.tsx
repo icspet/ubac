@@ -12,11 +12,12 @@ import type { Map as MapLibreMap, Marker } from 'maplibre-gl'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { addSearchMarker, goToResult, targetOf } from '../map/searchTarget'
-import { PHONE, PHONE_UPRIGHT } from '../media'
+import { PHONE_UPRIGHT, ROOMY } from '../media'
 import { highlightParts } from './highlight'
 import { Icon } from './Icon'
 import { NOT_KEPT, savedAt } from './places'
 import { SheetHandle } from './SheetHandle'
+import { useMedia } from './useMedia'
 import type { Places } from './usePlaces'
 
 const MIN_CHARS = 2
@@ -41,9 +42,10 @@ const MESSAGES = {
 } as const
 
 const clean = (text: string) => text.trim().replace(/\s+/g, ' ')
-const isCompact = () => window.matchMedia(PHONE).matches
 /** There the open search is a sheet at its full height (spec 022). */
 const isSheet = () => window.matchMedia(PHONE_UPRIGHT).matches
+/** There it is a round button in the bar at the foot, and opens in its place. */
+const isBar = () => window.matchMedia(ROOMY).matches
 
 const aboutOf = ({ type, context, country }: SearchResult) =>
   [type, context, country].filter(Boolean).join(', ')
@@ -83,6 +85,7 @@ export function SearchBox({ map, places }: Props) {
   const [expanded, setExpanded] = useState(false)
   const [unsaved, setUnsaved] = useState(false)
   const opener = useRef<HTMLButtonElement>(null)
+  const sheet = useMedia(PHONE_UPRIGHT) && expanded && places !== null
 
   const fold = useCallback(() => {
     flushSync(() => {
@@ -213,7 +216,7 @@ export function SearchBox({ map, places }: Props) {
   const focusInput = useCallback(() => {
     // The field shows and takes the focus at once. A frame later, the button, now hidden, could have
     // lost the focus to nothing, which closes the field.
-    if (isCompact()) flushSync(() => setExpanded(true))
+    flushSync(() => setExpanded(true))
     input.current?.focus({ preventScroll: true })
     input.current?.select()
   }, [])
@@ -268,7 +271,7 @@ export function SearchBox({ map, places }: Props) {
         if (open && shown !== null) setOpen(false)
         else {
           clear()
-          if (isSheet()) fold()
+          if (isSheet() || isBar()) fold()
           else setExpanded(false)
         }
         return
@@ -310,7 +313,7 @@ export function SearchBox({ map, places }: Props) {
       className="search"
       data-expanded={expanded}
       data-sheet
-      {...(expanded && places && { role: 'dialog', 'aria-modal': true, 'aria-label': 'Search' })}
+      {...(sheet && { role: 'dialog', 'aria-modal': true, 'aria-label': 'Search' })}
       onKeyDown={(event) => {
         // From a star or another of its buttons; the field has its own.
         if (event.key !== 'Escape' || event.target === input.current) return
@@ -329,7 +332,7 @@ export function SearchBox({ map, places }: Props) {
       >
         <Icon name="search" />
       </button>
-      {expanded && places && (
+      {sheet && (
         <div className="search__grab">
           <SheetHandle name="search" whole onClose={fold} />
         </div>

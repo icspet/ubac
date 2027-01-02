@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import AxeBuilder from '@axe-core/playwright'
+import { pickView } from './map-views'
 import { expect, inSheet, lowerSheet, type Page, SHEET, showTab, test } from './test'
 
 test.use({ map: 'light' })
@@ -103,8 +104,7 @@ test('each star is level with its result on a computer', { tag: '@computer-size'
   page,
 }) => {
   await open(page)
-  await page.getByRole('combobox').fill('ordino')
-  await expect(page.getByRole('option').first()).toBeVisible()
+  await search(page)
   const middles = (selector: string) =>
     page.locator(selector).evaluateAll((all) =>
       all.map((element) => {
@@ -202,6 +202,20 @@ test('the date of the view is read in every tab, at the low height too', async (
     await expect(page.locator(SHEET).getByText('Avalanche danger:')).toBeInViewport({ ratio: 1 })
     await expect(page.locator('.view-sheet__of-view')).toContainText(/\d{1,2} [A-Z][a-z]{2}/)
   }
+})
+
+test('says of the view only the warning of its colours', async ({ page }) => {
+  await page.goto('/?view=filter#12/42.63/0.65')
+  await page.locator('[data-map-ready]').waitFor()
+  await showTab(page, 'places')
+  const said = page.locator('.view-sheet__of-view')
+  await expect(said.getByText('Slope is not avalanche danger.')).toBeVisible()
+  await expect(said).not.toContainText('elevation')
+  await expect(said.getByText('No data')).toBeHidden()
+  // Relief has no colours to warn of.
+  await pickView(page, 'Relief')
+  await showTab(page, 'places')
+  await expect(said).toBeEmpty()
 })
 
 test('the warning of the colours on the map is read in every tab', async ({ page }) => {

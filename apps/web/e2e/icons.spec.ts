@@ -7,6 +7,7 @@ import {
   type Locator,
   openGpx,
   type Page,
+  SHEET,
   showLineButtons,
   sizeTag,
   test,
@@ -134,7 +135,9 @@ for (const size of BARS) {
       }
       for (const control of row) await expect(control).toBeVisible()
       // The row starts at the margin, and the view keeps its icon and its chevron.
-      expect((await box(viewPicker(page)))[0]).toBe(EDGE)
+      // On a computer it is just inside the panel, which does.
+      const [start = 0] = await box(atDesk(page) ? page.locator(SHEET) : viewPicker(page))
+      expect(start).toBe(EDGE)
       const drawn = viewPicker(page).locator('svg[data-icon]')
       await expect(drawn).toHaveCount(2)
       for (const svg of await drawn.all()) await expect(svg).toBeVisible()
@@ -158,11 +161,11 @@ for (const size of BARS) {
       await expect(viewPicker(page).getByText(name, { exact: true })).toBeVisible()
     }
     // A view with a short name moves nothing.
-    for (const control of [viewPicker(page), ...line]) {
-      places.push((await box(control)).join())
-    }
+    // On a computer nothing is beside the view picker, which is as wide as its name.
+    const fixed = atDesk(page) ? [search] : [viewPicker(page), ...line]
+    for (const control of fixed) places.push((await box(control)).join())
     await pickView(page, 'Relief')
-    for (const [i, control] of [viewPicker(page), ...line].entries()) {
+    for (const [i, control] of fixed.entries()) {
       expect((await box(control)).join()).toBe(places[i])
     }
   })

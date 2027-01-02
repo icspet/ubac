@@ -1,4 +1,5 @@
-/* Search: a 360 px field at the right of the top row; a 48 px button on a phone held sideways that
+/* Search: a 360 px field at the right of the top row of a low window; a round button in the bar of a
+   computer (Desk.css); a 48 px button on a phone held sideways that
    opens full width; on one held upright, a button at the foot that opens a sheet. */
 .search {
   position: absolute;

@@ -91,6 +91,10 @@ export const icons = {
     width: 2.3,
   },
   filter: { solid: FUNNEL, stroke: FUNNEL, width: 1.4 },
+  // A leaf of a calendar, with its two rings.
+  calendar: {
+    line: 'M6.3 5.5h11.4a2.3 2.3 0 0 1 2.3 2.3v9.9a2.3 2.3 0 0 1-2.3 2.3H6.3A2.3 2.3 0 0 1 4 17.7V7.8a2.3 2.3 0 0 1 2.3-2.3ZM4 10.2h16M8.4 3.6v3.6M15.6 3.6v3.6',
+  },
   // A slope running out onto flat ground.
   flat: solid('M3 6l7 10h11v3H3Z'),
   // Contour lines round a summit; filled, the summit is.

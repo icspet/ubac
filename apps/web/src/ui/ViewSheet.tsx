@@ -1,4 +1,4 @@
-import { FLIGHT } from '@ubac/map-engine'
+import { FLIGHT, leavesGroundBare, type MapViewId } from '@ubac/map-engine'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import {
   Children,
@@ -13,6 +13,7 @@ import { createPortal } from 'react-dom'
 import { motionQuery, ROOMY } from '../media'
 import { Icon } from './Icon'
 import { LineButtons } from './LineButtons'
+import { PanelEdge } from './PanelEdge'
 import { LineWarning, type SheetTab, SheetTabContext } from './SheetTabs'
 import {
   folding,
@@ -40,6 +41,10 @@ const WHEEL = 20
 const MARKS = ['data-tight', 'data-crowded', 'data-folded', 'data-over']
 /** The least of the details that is worth scrolling under the head, in pixels. */
 const BODY_LEFT = 96
+/** The same in the panel of a computer. */
+const DESK_BODY_LEFT = 160
+/** What a line of words is for a wheel that counts in lines. */
+const WHEEL_LINE = 16
 
 /** Each view draws a sheet of its own, and the next one opens at the same height. */
 let kept: SheetHeight = 'low'
@@ -47,6 +52,34 @@ let kept: SheetHeight = 'low'
 let keptOpen = false
 /** The sheet on screen, whose low height is the one the page knows. */
 let shownSheet: HTMLElement | null = null
+
+/**
+ * On a computer the head stays and the details scroll under it, with the wheel over either. A head
+ * that leaves them next to no room scrolls with them.
+ */
+function scrollAsOne(section: HTMLElement) {
+  const part = (name: string) => section.querySelector<HTMLElement>(`.view-sheet__${name}`)
+  const [all, head, body] = ['all', 'head', 'body'].map(part)
+  if (!all || !head || !body) return
+  const fit = () => {
+    const { maxHeight, paddingTop } = getComputedStyle(section)
+    const room = Number.parseFloat(maxHeight) - Number.parseFloat(paddingTop) - head.offsetHeight
+    section.toggleAttribute('data-tight', room < DESK_BODY_LEFT)
+  }
+  const wheel = (event: WheelEvent) => {
+    if (event.ctrlKey || body.contains(event.target as Node)) return
+    body.scrollTop +=
+      event.deltaY * (event.deltaMode === WheelEvent.DOM_DELTA_LINE ? WHEEL_LINE : 1)
+  }
+  const resized = new ResizeObserver(fit)
+  for (const element of [document.documentElement, head]) resized.observe(element)
+  section.addEventListener('wheel', wheel, { passive: true })
+  return () => {
+    resized.disconnect()
+    section.removeAttribute('data-tight')
+    section.removeEventListener('wheel', wheel)
+  }
+}
 
 interface Props {
   map: MapLibreMap | null
@@ -79,7 +112,8 @@ interface Props {
 /**
  * What a view, a line or the places say (spec 022). At the foot of a phone held upright it has
  * three heights, and is moved by `transform` alone, so dragging it lays nothing out and draws
- * nothing on the map. On a computer it stands at the left, and a button shows the details of a view.
+ * nothing on the map. On a computer it stands at the left under the view picker, which is its first
+ * row, and a button shows the details of a view.
  */
 export function ViewSheet(props: Props) {
   const {
@@ -103,6 +137,10 @@ export function ViewSheet(props: Props) {
   const root = given ?? own
   const tabs = useContext(SheetTabContext)
   const away = tabs.tab !== null && tabs.tab !== tab
+  // Beside the places only what the colours on the map need said of them, and nothing of a view
+  // that has none.
+  const brief = tabs.tab === 'places'
+  const unsaid = brief && leavesGroundBare(view as MapViewId)
   const [height, setHeight] = useState<SheetHeight>('low')
   const desk = useMedia(ROOMY)
   const [open, setOpen] = useState(keptOpen)
@@ -120,12 +158,16 @@ export function ViewSheet(props: Props) {
   const onMap = useRef<() => void>(() => {})
 
   useLayoutEffect(() => {
+    const section = root.current
     if (desk) {
       told.current?.(true)
-      // Left there, it would be taken for raised on a phone.
-      return () => told.current?.(false)
+      const stop = section ? scrollAsOne(section) : undefined
+      return () => {
+        stop?.()
+        // Left there, it would be taken for raised on a phone.
+        told.current?.(false)
+      }
     }
-    const section = root.current
     const part = (name: string) => section?.querySelector<HTMLElement>(`.view-sheet__${name}`)
     const [all, head, shown, body] = ['all', 'head', 'peek', 'body'].map(part)
     if (!section?.parentElement || !all || !head || !shown || !body) return
@@ -456,7 +498,10 @@ export function ViewSheet(props: Props) {
             />
           )}
           <div className="view-sheet__title">
-            <h2 dir="auto">{title}</h2>
+            {/* On a computer the view picker, over it, says the name. */}
+            <h2 dir="auto" className={desk && tab === 'view' ? 'visually-hidden' : undefined}>
+              {title}
+            </h2>
             <div className="view-sheet__aside">{aside}</div>
             {desk && folds && (
               <button
@@ -469,7 +514,7 @@ export function ViewSheet(props: Props) {
                   setOpen(keptOpen)
                 }}
               >
-                <Icon name="chevron" />
+                <Icon name="info" />
               </button>
             )}
           </div>
@@ -485,13 +530,15 @@ export function ViewSheet(props: Props) {
           {children}
         </div>
       </div>
+      {desk && !away && <PanelEdge />}
       {away &&
         tab === 'view' &&
         tabs.slot &&
+        !unsaid &&
         createPortal(
           <>
             <p className="legend__note">
-              <strong>{title}:</strong> {date}
+              <strong>{title}:</strong> {brief && view === 'filter' ? null : date}
             </p>{' '}
             {said}
           </>,

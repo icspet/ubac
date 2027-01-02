@@ -1,27 +1,59 @@
-/* A computer (spec 022): the panel of the view, the line and the places at the left, under the view
-   picker; their tabs and the search in one bar at the foot; the map's own buttons at the top
-   right. What they say and how is in ViewSheet.css, the same as on a phone. */
+/* A computer (spec 022): the panel of the view, the line and the places at the left, with the view
+   picker as its first row; their tabs and the search in one bar at the foot; the compass at the top
+   in the middle, and the map's other buttons at the top right. What they say and how is in ViewSheet.css, the same as on a phone. */
 @media (--roomy) {
   .app {
     --desk-bar: 68px;
-    /* Half of the bar: three tabs, the field and the room around them. */
-    --desk-half: 297px;
-    --desk-field: 320px;
+    /* The search is a round button until it is pressed: the bar grows from the middle to make room
+       for the field. Half of the bar is three tabs, the field and the room around them. */
+    --desk-half-open: 297px;
+    --desk-field: 56px;
+    --desk-half: 165px;
+    --desk-grow: var(--ubac-time-panel) var(--ubac-ease);
+    /* The row of the view picker, over what scrolls. */
+    --desk-row: 52px;
     --desk-over-bar: calc(var(--ubac-edge-bottom) + var(--desk-bar) + 16px);
+  }
+
+  .app:has(.search[data-expanded="true"]) {
+    --desk-field: 320px;
+    --desk-half: var(--desk-half-open);
   }
 
   .app:has(.sheet-tabs) {
     --sheet-bar: 0px;
   }
 
+  /* Part of the panel: no glass of its own, and as wide as its name. */
+  .app:has(.view-sheet:not([hidden])) .view-picker__button {
+    margin: 2px;
+    background: none;
+    border-color: transparent;
+    box-shadow: none;
+    backdrop-filter: none;
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.015em;
+  }
+
+  .view-picker__names > [data-other] {
+    display: none;
+  }
+
   .view-sheet {
-    top: var(--ubac-under-top);
+    box-sizing: border-box;
+    top: var(--ubac-edge-top);
     right: auto;
     bottom: auto;
     left: var(--ubac-edge-left);
-    width: var(--ubac-panel-width);
-    max-height: calc(100dvh - var(--ubac-under-top) - var(--desk-over-bar));
-    overflow: hidden;
+    /* `panelMax` in panelWidth.ts has the same limits. */
+    width: clamp(
+      var(--ubac-panel-width),
+      var(--panel-chosen, 0px),
+      max(var(--ubac-panel-width), min(640px, 50vw - 56px))
+    );
+    max-height: calc(100dvh - var(--ubac-edge-top) - var(--desk-over-bar));
+    padding-top: var(--desk-row);
     border: var(--ubac-hairline);
     border-radius: var(--ubac-radius-panel);
     corner-shape: var(--ubac-corner);
@@ -32,26 +64,64 @@
 
   .view-sheet__all {
     overflow-y: auto;
-  }
-
-  /* The calendar is taller than the panel of Sun. */
-  .view-sheet:has(.day-picker__panel:not([hidden])) {
-    overflow: visible;
+    border-radius: 0 0 var(--ubac-radius-panel) var(--ubac-radius-panel);
+    corner-shape: var(--ubac-corner);
   }
 
   .view-sheet .day-picker__panel {
-    top: 0;
+    top: var(--desk-row);
     right: 0;
     left: 0;
   }
 
   .view-sheet__head {
-    padding: 12px 20px;
+    padding: 0 20px 12px;
     cursor: auto;
   }
 
   .view-sheet__title {
     min-height: 38px;
+  }
+
+  /* The picker over it says the name of the view. Here is only what is beside it on a phone. */
+  .view-sheet__title:has(.view-sheet__more),
+  .view-sheet--relief .view-sheet__title {
+    min-height: 0;
+  }
+
+  .view-sheet:not(.view-sheet--line, .view-sheet--places) .view-sheet__aside {
+    flex: 1;
+    justify-content: flex-start;
+    margin-left: 0;
+    text-align: start;
+  }
+
+  .view-sheet--avalanche:not([data-folded]) .view-sheet__aside {
+    align-items: flex-start;
+  }
+
+  .view-sheet__aside .sun-when {
+    flex: 1;
+  }
+
+  /* In the row of the picker, whose end is free: it moves nothing. */
+  .view-sheet .view-sheet__aside .legend__loading {
+    position: absolute;
+    top: 0;
+    right: 52px;
+    bottom: auto;
+    margin: 0;
+    line-height: var(--desk-row);
+  }
+
+  .view-sheet--sun .view-sheet__title {
+    position: static;
+  }
+
+  /* Under the row of the picker, which these are not of. */
+  :is(.view-sheet--line, .view-sheet--places) .view-sheet__head {
+    padding-top: 8px;
+    border-top: var(--ubac-hairline);
   }
 
   /* As tall with no line as with the buttons of one, so that Draw and Open GPX stay in place. */
@@ -64,9 +134,10 @@
     letter-spacing: -0.05em;
   }
 
-  .view-sheet__more {
-    flex: none;
-    margin: -5px -14px -5px -8px;
+  .view-sheet__head > .view-sheet__title .view-sheet__more.icon-button {
+    position: absolute;
+    top: 2px;
+    right: 2px;
     color: var(--ubac-grafit-300);
   }
 
@@ -74,12 +145,46 @@
     color: var(--ubac-neu);
   }
 
-  .view-sheet__more .icon {
-    transition: rotate var(--ubac-time-state) var(--ubac-ease);
+  .view-sheet__more[aria-expanded="true"] {
+    color: var(--ubac-accent);
   }
 
-  .view-sheet__more[aria-expanded="true"] .icon {
-    rotate: 180deg;
+  /* Past the edge of the panel, clear of its scrollbar. */
+  .panel-edge {
+    position: absolute;
+    top: 0;
+    right: -20px;
+    bottom: 0;
+    width: 20px;
+    cursor: ew-resize;
+    touch-action: none;
+  }
+
+  .panel-edge::after {
+    content: "";
+    position: absolute;
+    top: calc(50% - 18px);
+    left: 4px;
+    width: 4px;
+    height: 36px;
+    border-radius: var(--ubac-radius-full);
+    background: var(--ubac-grafit-300);
+    box-shadow: 0 0 0 1px var(--ubac-nit);
+    opacity: 0.6;
+    transition: opacity var(--ubac-time-state) var(--ubac-ease);
+  }
+
+  .panel-edge:is(:hover, :active, :focus-visible)::after {
+    opacity: 1;
+  }
+
+  .panel-edge:focus-visible {
+    outline: none;
+  }
+
+  .panel-edge:focus-visible::after {
+    outline: var(--ubac-focus-ring);
+    outline-offset: var(--ubac-focus-offset);
   }
 
   .view-sheet__title h2 {
@@ -129,6 +234,9 @@
     border: var(--ubac-hairline);
     border-radius: var(--ubac-radius-full);
     box-shadow: var(--ubac-shadow-raised);
+    transition:
+      left var(--desk-grow),
+      width var(--desk-grow);
   }
 
   .app:has(.view-sheet[data-at="full"]:not([hidden])) .sheet-tabs {
@@ -137,6 +245,7 @@
 
   .sheet-tabs__list {
     margin-right: calc(var(--desk-field) + 8px);
+    transition: margin-right var(--desk-grow);
   }
 
   .sheet-tabs__list .segmented__item span {
@@ -154,6 +263,35 @@
     bottom: calc(var(--ubac-edge-bottom) + 6px);
     /* Over the bar it is in. */
     z-index: 6;
+    transition: right var(--desk-grow);
+  }
+
+  .search__open {
+    display: grid;
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    width: auto;
+    height: auto;
+    border: 0;
+    border-radius: var(--ubac-radius-full);
+    corner-shape: round;
+    background: none;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+
+  /* The glass of the field under it, which does not move as the field opens. */
+  .search__open .icon {
+    opacity: 0;
+  }
+
+  .search[data-expanded="true"] .search__open {
+    display: none;
+  }
+
+  .search:not([data-expanded="true"]) .search__field > :not(.search__icon) {
+    visibility: hidden;
   }
 
   .search__field {
@@ -166,6 +304,9 @@
     background: var(--ubac-grafit-800);
     box-shadow: none;
     backdrop-filter: none;
+    border-color: transparent;
+    overflow: hidden;
+    transition: width var(--desk-grow);
   }
 
   .search__clear {
@@ -177,12 +318,6 @@
     --from: bottom right;
     top: auto;
     bottom: calc(100% + 14px);
-  }
-
-  .compass {
-    left: auto;
-    right: calc(var(--ubac-edge-right) + 2 * var(--ubac-touch) + 8px);
-    translate: none;
   }
 
   .map-tools {
@@ -234,7 +369,7 @@
   }
 
   .maplibregl-ctrl-attrib.maplibregl-compact {
-    max-width: calc(50vw - var(--desk-half) - 32px);
+    max-width: calc(50vw - var(--desk-half-open) - 32px);
   }
 }
 
@@ -254,5 +389,27 @@
 
   .maplibregl-ctrl-attrib.maplibregl-compact {
     max-width: calc(50vw - 16px);
+  }
+}
+
+/* No room for the compass in the middle, nor for a wider panel. */
+@media (--roomy) and (--under-840) {
+  .compass {
+    left: auto;
+    right: calc(var(--ubac-edge-right) + 2 * var(--ubac-touch) + 8px);
+    translate: none;
+  }
+
+  .panel-edge {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet-tabs,
+  .sheet-tabs__list,
+  .search,
+  .search__field {
+    transition: none;
   }
 }

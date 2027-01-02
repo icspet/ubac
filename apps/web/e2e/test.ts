@@ -95,12 +95,12 @@ export const atDesk = (page: Page) => inSheet(page) && (page.viewportSize()?.wid
 export const deskBar = (page: Page) => (atDesk(page) ? ['.sheet-tabs'] : [])
 
 /**
- * The controls of the top row. On a computer it has the view picker alone: the others are in the
- * tab of the line and in the bar.
+ * The controls of the top row. A computer has none: the view picker is in the panel, and the others
+ * are in the tab of the line and in the bar.
  */
 export const topRow = (page: Page) =>
   atDesk(page)
-    ? ['.view-picker__button']
+    ? []
     : [
         '.view-picker__button',
         '.draw-line',

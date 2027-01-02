@@ -484,6 +484,98 @@ test.describe('a computer', { tag: '@computer-size' }, () => {
     await expect(more).toHaveCount(0)
   })
 
+  test('says the name of the view once, in the button that opens the list', async ({ page }) => {
+    await open(page, { width: 1440, height: 900 })
+    await pickView(page, 'Slope')
+    const picker = await viewPicker(page).boundingBox()
+    const panel = await sheet(page).boundingBox()
+    if (!picker || !panel) throw new Error('not on screen')
+    // Inside the panel, in its first row.
+    expect(picker.x).toBeGreaterThanOrEqual(panel.x)
+    expect(picker.y).toBeGreaterThanOrEqual(panel.y)
+    expect(picker.x + picker.width).toBeLessThan(panel.x + panel.width)
+    await expect(sheet(page).getByRole('heading', { name: 'Slope' })).toHaveClass('visually-hidden')
+    const title = await sheet(page).locator('.view-sheet__strip').boundingBox()
+    expect(title?.y).toBeGreaterThanOrEqual(picker.y + picker.height)
+  })
+
+  test('is as wide as its edge is dragged, up to the compass, and is so after a reload', async ({
+    page,
+  }) => {
+    await open(page, { width: 1000, height: 800 })
+    const edge = page.getByRole('separator', { name: 'Width of the panel' })
+    const width = async () => Math.round((await sheet(page).boundingBox())?.width ?? 0)
+    expect(await width()).toBe(360)
+    const at = await edge.boundingBox()
+    if (!at) throw new Error('no edge')
+    const [x, y] = [at.x + 5, at.y + at.height / 2]
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + 50, y, { steps: 3 })
+    expect(await width()).toBe(410)
+    await page.mouse.move(x + 600, y, { steps: 3 })
+    await page.mouse.up()
+    expect(await width()).toBe(444)
+    const compass = await page.locator('.compass').boundingBox()
+    expect(16 + 444).toBeLessThan(compass?.x ?? 0)
+    await edge.press('ArrowLeft')
+    expect(await width()).toBe(424)
+    await expect(edge).toHaveAttribute('aria-valuenow', '424')
+    // The same in the other tabs, and the next time.
+    await showTab(page, 'places')
+    expect(await width()).toBe(424)
+    await page.reload()
+    await expect(sheet(page)).toBeVisible()
+    expect(await width()).toBe(424)
+    await edge.dblclick({ position: { x: 5, y: 20 } })
+    expect(await width()).toBe(360)
+  })
+
+  test('the wheel scrolls the charts of a line from any place in its panel', async ({ page }) => {
+    await open(page, { width: 1440, height: 800 })
+    await openLine(page)
+    const body = sheet(page).locator('.view-sheet__body')
+    const head = sheet(page).locator('.view-sheet__head')
+    await expect
+      .poll(() => body.evaluate((el) => el.scrollHeight - el.clientHeight))
+      .toBeGreaterThan(100)
+    for (const part of [head, body]) {
+      await body.evaluate((el) => {
+        el.scrollTop = 0
+      })
+      await part.hover({ position: { x: 150, y: 60 } })
+      await page.mouse.wheel(0, 100)
+      await expect.poll(() => body.evaluate((el) => el.scrollTop)).toBeGreaterThan(50)
+    }
+    // Where the head leaves the charts next to no room, all of it scrolls.
+    await page.setViewportSize({ width: 1440, height: 560 })
+    await expect(sheet(page)).toHaveAttribute('data-tight')
+    const all = sheet(page).locator('.view-sheet__all')
+    await head.hover({ position: { x: 150, y: 60 } })
+    await page.mouse.wheel(0, 100)
+    await expect.poll(() => all.evaluate((el) => el.scrollTop)).toBeGreaterThan(50)
+  })
+
+  test('the bar grows for the search, and is small again without it', async ({ page }) => {
+    await open(page, { width: 1440, height: 900 })
+    const bar = async () => {
+      const { x = 0, width = 0 } = (await page.locator('.sheet-tabs').boundingBox()) ?? {}
+      expect(x + width / 2).toBeCloseTo(720, 0)
+      return width
+    }
+    const button = page.getByRole('button', { name: 'Search', exact: true })
+    const small = await bar()
+    const ball = await button.boundingBox()
+    expect(ball?.width).toBe(ball?.height)
+    await button.click()
+    await expect(page.getByRole('combobox', { name: 'Search places' })).toBeFocused()
+    await expect.poll(bar).toBe(small + 264)
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await page.mouse.click(1000, 400)
+    await expect(button).toBeVisible()
+    await expect.poll(bar).toBe(small)
+  })
+
   test('keeps the separate legend on a low window', async ({ page }) => {
     await page.setViewportSize({ width: 844, height: 390 })
     await page.goto('/')

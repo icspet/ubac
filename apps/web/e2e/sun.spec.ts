@@ -383,6 +383,40 @@ test.describe('sun view', () => {
     expect(violations).toEqual([])
   })
 
+  test('the word that it computes moves neither the day nor the hour', async ({ page }) => {
+    await open(page)
+    const places = () =>
+      Promise.all(
+        ['.day-picker__button', '.sun-when .legend__figure', '.sun-hour'].map((part) =>
+          legend(page).locator(part).boundingBox(),
+        ),
+      )
+    const words = legend(page).locator('.legend__loading')
+    await expect(words).toBeEmpty()
+    const before = await places()
+    // Said by hand: how long it computes for depends on the machine.
+    await words.evaluate((element) => element.append('Computing'))
+    await expect(words).toBeVisible()
+    expect(await places()).toEqual(before)
+  })
+
+  test('the mouse has the cursor of a control all over the slider', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'a finger has no cursor')
+    await open(page)
+    const cursors = await legend(page)
+      .locator('.sun-hour')
+      .evaluate((slider) => {
+        const { x, y, width, height } = slider.getBoundingClientRect()
+        return [0.1, 0.5, 0.9].flatMap((across) =>
+          [0.1, 0.5, 0.95].map((down) => {
+            const on = document.elementFromPoint(x + width * across, y + height * down)
+            return on && getComputedStyle(on).cursor
+          }),
+        )
+      })
+    expect(new Set(cursors)).toEqual(new Set(['pointer']))
+  })
+
   // With terrain missing and the button to try again, the tallest it gets.
   for (const [width, height] of [
     [390, 844],
