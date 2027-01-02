@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import AxeBuilder from '@axe-core/playwright'
-import { expect, inSheet, type Page, SHEET, showTab, test } from './test'
+import { expect, inSheet, lowerSheet, type Page, SHEET, showTab, test } from './test'
 
 test.use({ map: 'light' })
 
@@ -108,10 +108,30 @@ test('a place gets another name, goes, and comes back where it was', async ({ pa
   await page.getByRole('textbox', { name: 'New name of First' }).fill('Camp')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(names(page)).toHaveText(['Second', 'Camp'])
+  // The focus never falls off the page.
+  await expect(button(page, 'Rename Camp')).toBeFocused()
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Escape')
+  await expect(button(page, 'Rename Camp')).toBeFocused()
   await button(page, 'Remove Camp').click()
   await expect(names(page)).toHaveText(['Second'])
-  await button(page, 'Undo').click()
+  await expect(button(page, 'Undo')).toBeFocused()
+  await page.keyboard.press('Enter')
   await expect(names(page)).toHaveText(['Second', 'Camp'])
+  await expect(button(page, /^Camp/)).toBeFocused()
+})
+
+test('"Undo" is in sight after the last of a long list goes', async ({ page }) => {
+  await page.addInitScript(() => {
+    const camera = { lng: 0.65, lat: 42.63, zoom: 12, pitch: 0 }
+    const saved = Array.from({ length: 20 }, (_, i) => ({ id: `${i}`, name: `Place ${i}`, camera }))
+    localStorage.setItem('ubac:places', JSON.stringify(saved))
+  })
+  await open(page)
+  await showTab(page, 'places')
+  await button(page, 'Change the height of the panel').press('ArrowUp')
+  await button(page, 'Remove Place 19').click()
+  await expect(button(page, 'Undo')).toBeInViewport({ ratio: 1 })
 })
 
 test('says when the browser does not keep it, and the map goes on', async ({ page }) => {
@@ -124,6 +144,43 @@ test('says when the browser does not keep it, and the map goes on', async ({ pag
   await saveView(page)
   await expect(sheet(page).getByText('This browser does not let Ubac save places.')).toBeVisible()
   await expect(names(page)).toHaveCount(0)
+})
+
+test('the card of a point covers the button of the search', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 })
+  await open(page)
+  const opener = page.getByRole('button', { name: 'Search', exact: true })
+  await expect(opener).toBeVisible()
+  await page.locator('canvas.maplibregl-canvas').focus()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.readout__card[data-pinned="true"]')).toBeVisible()
+  await expect(opener).toBeHidden()
+})
+
+test('Escape leaves the search from any of its buttons', async ({ page }) => {
+  await open(page)
+  const opener = page.getByRole('button', { name: 'Search', exact: true })
+  await search(page)
+  await button(page, 'Save Ordino-Arcalís').focus()
+  await page.keyboard.press('Escape')
+  await expect(opener).toBeFocused()
+  // From the field the first one closes the list, and the next one the search.
+  await opener.click()
+  await expect(page.getByRole('option').first()).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await expect(opener).toBeFocused()
+})
+
+test('the date of the view is read in every tab, at the low height too', async ({ page }) => {
+  await page.goto('/?view=avalanche#8/46.5/10')
+  await page.locator('[data-map-ready]').waitFor()
+  for (const tab of ['line', 'places'] as const) {
+    await showTab(page, tab)
+    await lowerSheet(page)
+    await expect(page.locator(SHEET).getByText('Avalanche danger:')).toBeInViewport({ ratio: 1 })
+    await expect(page.locator('.view-sheet__of-view')).toContainText(/\d{1,2} [A-Z][a-z]{2}/)
+  }
 })
 
 test('the warning of the colours on the map is read in every tab', async ({ page }) => {

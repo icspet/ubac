@@ -811,7 +811,13 @@ test.describe('avalanche view', () => {
           // On a computer one is in the panel and the other in the bar.
           ...(atDesk(page)
             ? deskBar(page)
-            : ['.open-track', width > 720 ? '.search__field' : '.search__open']),
+            : [
+                '.open-track',
+                // The card of a region goes over the sheet of a phone, and the search is in it.
+                ...(panel === '.region-card' && inSheet(page)
+                  ? []
+                  : [width > 720 ? '.search__field' : '.search__open']),
+              ]),
           '.compass',
           '.maplibregl-ctrl-attrib',
           ...(line && !inSheet(page) ? ['.track-panel'] : []),

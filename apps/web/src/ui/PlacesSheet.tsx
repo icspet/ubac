@@ -1,6 +1,6 @@
 import { formatCoordinates } from '@ubac/map-engine'
 import type { Map as MapLibreMap } from 'maplibre-gl'
-import { type FormEvent, useRef, useState } from 'react'
+import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { goToPlace } from '../map/searchTarget'
 import { Icon } from './Icon'
 import { NOT_KEPT, PLACE_MAX_NAME, type Place } from './places'
@@ -20,6 +20,16 @@ export function PlacesSheet({ map, places, onGo }: Props) {
   const [removed, setRemoved] = useState<{ place: Place; index: number } | null>(null)
   const [failed, setFailed] = useState(false)
   const save = useRef<HTMLButtonElement>(null)
+  const list = useRef<HTMLUListElement>(null)
+  const undo = useRef<HTMLButtonElement>(null)
+  // What had the focus goes with the change: where it is next, once that is on the page.
+  const focusNext = useRef<(() => HTMLElement | null | undefined) | null>(null)
+  useEffect(() => {
+    focusNext.current?.()?.focus()
+    focusNext.current = null
+  })
+  const inRow = (id: string, selector: string) => () =>
+    list.current?.querySelector<HTMLElement>(`[data-id="${id}"] ${selector}`)
 
   /** What was said of the last change goes with the next one. */
   const change = (kept: boolean) => {
@@ -29,13 +39,17 @@ export function PlacesSheet({ map, places, onGo }: Props) {
   }
   const saveView = (name: string) => {
     if (!map) return
-    const { lng, lat } = map.getCenter()
+    const { lng, lat } = map.getCenter().wrap()
     const camera = { lng, lat, zoom: map.getZoom(), pitch: map.getPitch() }
     if (change(places.save({ name, about: formatCoordinates({ lng, lat }), camera }))) close()
   }
   const close = () => {
     setNaming(null)
     save.current?.focus()
+  }
+  const closeRename = (id: string) => {
+    setNaming(null)
+    focusNext.current = inRow(id, '.places__rename')
   }
 
   return (
@@ -46,7 +60,28 @@ export function PlacesSheet({ map, places, onGo }: Props) {
       label="Places"
       title="Places"
       raised
-      peek={null}
+      // Over what scrolls: "Undo" is in sight wherever the place was in the list.
+      peek={
+        <div role="status">
+          {failed && <p className="places__said">{NOT_KEPT}</p>}
+          {removed && (
+            <p className="places__said">
+              {removed.place.name} removed.{' '}
+              <button
+                ref={undo}
+                type="button"
+                className="text-button"
+                onClick={() => {
+                  if (change(places.restore(removed.place, removed.index)))
+                    focusNext.current = inRow(removed.place.id, '.places__go')
+                }}
+              >
+                Undo
+              </button>
+            </p>
+          )}
+        </div>
+      }
       aside={
         <button
           ref={save}
@@ -62,38 +97,23 @@ export function PlacesSheet({ map, places, onGo }: Props) {
       {naming === 'new' && (
         <NameForm label="Name of this place" onName={saveView} onClose={close} />
       )}
-      <div role="status">
-        {failed && <p className="places__said">{NOT_KEPT}</p>}
-        {removed && (
-          <p className="places__said">
-            {removed.place.name} removed.{' '}
-            <button
-              type="button"
-              className="text-button"
-              onClick={() => change(places.restore(removed.place, removed.index))}
-            >
-              Undo
-            </button>
-          </p>
-        )}
-      </div>
       {places.list.length === 0 ? (
         <p className="places__none">
           Nothing saved yet. Save the place on the screen, or press the star of one you search for.
           Places stay on this device.
         </p>
       ) : (
-        <ul className="places">
+        <ul ref={list} className="places">
           {places.list.map((place, index) => (
-            <li key={place.id}>
+            <li key={place.id} data-id={place.id}>
               {naming === place.id ? (
                 <NameForm
                   label={`New name of ${place.name}`}
                   name={place.name}
                   onName={(name) => {
-                    if (change(places.rename(place.id, name))) setNaming(null)
+                    if (change(places.rename(place.id, name))) closeRename(place.id)
                   }}
-                  onClose={() => setNaming(null)}
+                  onClose={() => closeRename(place.id)}
                 />
               ) : (
                 <>
@@ -110,7 +130,7 @@ export function PlacesSheet({ map, places, onGo }: Props) {
                   </button>
                   <button
                     type="button"
-                    className="icon-button"
+                    className="places__rename icon-button"
                     aria-label={`Rename ${place.name}`}
                     onClick={() => setNaming(place.id)}
                   >
@@ -121,7 +141,9 @@ export function PlacesSheet({ map, places, onGo }: Props) {
                     className="icon-button"
                     aria-label={`Remove ${place.name}`}
                     onClick={() => {
-                      if (change(places.remove(place.id))) setRemoved({ place, index })
+                      if (!change(places.remove(place.id))) return
+                      setRemoved({ place, index })
+                      focusNext.current = () => undo.current
                     }}
                   >
                     <Icon name="clear" />

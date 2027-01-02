@@ -61,11 +61,14 @@ const press = async (page: Page, place: [number, number]) => {
 
 /** What the card of a point says of the light there. */
 async function expectLight(page: Page, place: [number, number], light: string) {
+  const center = await page.evaluate(() => window.__ubacMap?.getCenter())
   await press(page, place)
   await expect(card(page).locator('.readout__figures')).toContainText(`Light${light}`)
   await card(page).getByRole('button', { name: 'Close point readout' }).click()
   // Gone from the screen, or the next press can land on it.
   await expect(card(page)).toHaveCount(0)
+  // On a phone the map may have moved down to make room for the card.
+  await page.evaluate((to) => to && window.__ubacMap?.jumpTo({ center: to }), center)
 }
 
 /** Red, green and blue as the map is painted at a place. */

@@ -48,6 +48,7 @@ const around = (n: number, mark: (angle: number) => string) =>
 const spot = (radius: number, angle: number) =>
   `${(12 + radius * Math.sin(angle)).toFixed(2)} ${(12 - radius * Math.cos(angle)).toFixed(2)}`
 
+const STAR = 'M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1.1 5.9L12 16.8l-5.3 2.9 1.1-5.9-4.3-4.1 5.9-.8Z'
 const FUNNEL = 'M3.8 5h16.4L14 12.6V19.5l-4-2.2v-4.7Z'
 
 export const icons = {
@@ -144,10 +145,8 @@ export const icons = {
   clear: { line: 'M4 6.5h16M9 6.5V4h6v2.5M6 6.5 7 20h10l1-13.5' },
   // A saved place.
   star: {
-    line: 'M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1.1 5.9L12 16.8l-5.3 2.9 1.1-5.9-4.3-4.1 5.9-.8Z',
-    filled: {
-      solid: 'M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1.1 5.9L12 16.8l-5.3 2.9 1.1-5.9-4.3-4.1 5.9-.8Z',
-    },
+    line: STAR,
+    filled: { solid: STAR },
   },
   done: { line: 'M4.5 12.5 10 18 19.5 6.5' },
   copy: { line: 'M9 9h10.5v10.5H9ZM15 4.5H4.5V15H6' },
