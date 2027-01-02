@@ -66,11 +66,18 @@ function scrollAsOne(section: HTMLElement) {
     const room = Number.parseFloat(maxHeight) - Number.parseFloat(paddingTop) - head.offsetHeight
     section.toggleAttribute('data-tight', room < DESK_BODY_LEFT)
   }
-  const wheel = (event: WheelEvent) => {
-    if (event.ctrlKey || body.contains(event.target as Node)) return
-    body.scrollTop +=
-      event.deltaY * (event.deltaMode === WheelEvent.DOM_DELTA_LINE ? WHEEL_LINE : 1)
+  const turn = (part: HTMLElement, { ctrlKey, deltaY, deltaMode }: WheelEvent) => {
+    if (ctrlKey) return
+    part.scrollTop += deltaY * (deltaMode === WheelEvent.DOM_DELTA_LINE ? WHEEL_LINE : 1)
   }
+  const wheel = (event: WheelEvent) => {
+    if (!body.contains(event.target as Node)) turn(body, event)
+  }
+  // The first row is not inside the panel, only over it.
+  const picker = document.querySelector<HTMLElement>('.view-picker__button')
+  const wheelOnPicker = (event: WheelEvent) =>
+    turn(section.hasAttribute('data-tight') ? all : body, event)
+  picker?.addEventListener('wheel', wheelOnPicker, { passive: true })
   const resized = new ResizeObserver(fit)
   for (const element of [document.documentElement, head]) resized.observe(element)
   section.addEventListener('wheel', wheel, { passive: true })
@@ -78,6 +85,7 @@ function scrollAsOne(section: HTMLElement) {
     resized.disconnect()
     section.removeAttribute('data-tight')
     section.removeEventListener('wheel', wheel)
+    picker?.removeEventListener('wheel', wheelOnPicker)
   }
 }
 
@@ -538,7 +546,12 @@ export function ViewSheet(props: Props) {
         createPortal(
           <>
             <p className="legend__note">
-              <strong>{title}:</strong> {brief && view === 'filter' ? null : date}
+              {/* The filter's own sentence names it, and what is set is read in its tab. */}
+              {!(brief && view === 'filter') && (
+                <>
+                  <strong>{title}:</strong> {date}
+                </>
+              )}
             </p>{' '}
             {said}
           </>,

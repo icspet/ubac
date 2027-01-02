@@ -64,7 +64,7 @@ La referència és Flighty: un sol panell a baix, amb tres alçades, que es mou 
 1. **Given** una línia dibuixada o un GPX obert, **Then** té la seva pestanya, amb el nom, les xifres i les icones a totes les alçades, i els gràfics, el retall i l'enllaç més amunt. Mentre es dibuixa, les eines també són a l'alçada baixa.
 2. **Given** la pestanya de la vista, **Then** la línia continua al mapa. Triar una vista porta a la seva pestanya, menys mentre es dibuixa. Sense línia no hi ha pestanyes fins que arribin els llocs desats (història 5).
 3. **Given** un avís de la línia, **Then** es llegeix a l'alçada baixa, també a la pestanya de la vista i a la targeta d'una regió o d'una estació.
-4. **Given** la pestanya de la línia o la de llocs amb els colors de pendent, neu o allaus al mapa, **Then** l'avís i la data de la vista es continuen llegint (constitució I). A la de llocs només això: ni la glacera, ni la llegenda del gris, ni el resum del filtre, i res d'una vista sense colors (l'Alex, 2027-01-02).
+4. **Given** la pestanya de la línia o la de llocs amb els colors de pendent, neu o allaus al mapa, **Then** l'avís i la data de la vista es continuen llegint (constitució I). A la de llocs només això i el que falta per llegir: ni la glacera ni el resum del filtre, i res d'una vista sense colors (l'Alex, 2027-01-02).
 
 ### User Story 5 - Buscar i llocs desats (Priority: P2)
 

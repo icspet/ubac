@@ -211,7 +211,6 @@ test('says of the view only the warning of its colours', async ({ page }) => {
   const said = page.locator('.view-sheet__of-view')
   await expect(said.getByText('Slope is not avalanche danger.')).toBeVisible()
   await expect(said).not.toContainText('elevation')
-  await expect(said.getByText('No data')).toBeHidden()
   // Relief has no colours to warn of.
   await pickView(page, 'Relief')
   await showTab(page, 'places')

@@ -1,28 +1,38 @@
-import { type PointerEvent, useLayoutEffect, useRef, useState } from 'react'
+import { type PointerEvent, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { clampPanel, loadPanelWidth, PANEL_MIN, panelMax, savePanelWidth } from './panelWidth'
 
 /** What an arrow key moves it by. */
 const STEP = 20
 
+/** Each tab draws an edge of its own, and a browser can refuse to keep the width. */
+let kept: number | null = null
+
+const onResize = (changed: () => void) => {
+  window.addEventListener('resize', changed)
+  return () => window.removeEventListener('resize', changed)
+}
+
 /** The right edge of the panel of a computer, dragged to make it wider. Two clicks put it back. */
 export function PanelEdge() {
-  const [width, setWidth] = useState(loadPanelWidth)
-  const drag = useRef<{ x: number; from: number } | null>(null)
-  const max = panelMax(window.innerWidth)
+  const [width, setWidth] = useState(() => kept ?? loadPanelWidth())
+  const drag = useRef<{ x: number; from: number; to?: number } | null>(null)
+  const room = useSyncExternalStore(onResize, () => window.innerWidth)
+  const max = panelMax(room)
   // A narrow window does not lose what was chosen in a wide one.
-  const now = clampPanel(width, window.innerWidth)
+  const now = clampPanel(width, room)
 
   useLayoutEffect(() => {
     document.documentElement.style.setProperty('--panel-chosen', `${width}px`)
   }, [width])
 
   const choose = (next: number) => {
-    const chosen = clampPanel(next, window.innerWidth)
-    setWidth(chosen)
-    savePanelWidth(chosen)
+    kept = clampPanel(next, room)
+    setWidth(kept)
+    savePanelWidth(kept)
   }
   const end = () => {
-    if (drag.current) savePanelWidth(now)
+    // A press that moves nothing is not a choice.
+    if (drag.current?.to !== undefined) choose(drag.current.to)
     drag.current = null
   }
 
@@ -44,7 +54,10 @@ export function PanelEdge() {
       }}
       onPointerMove={(event) => {
         if (!drag.current) return
-        setWidth(clampPanel(drag.current.from + event.clientX - drag.current.x, window.innerWidth))
+        const by = event.clientX - drag.current.x
+        if (by === 0 && drag.current.to === undefined) return
+        drag.current.to = clampPanel(drag.current.from + by, room)
+        setWidth(drag.current.to)
       }}
       onPointerUp={end}
       onPointerCancel={end}

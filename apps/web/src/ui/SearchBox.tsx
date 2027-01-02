@@ -294,10 +294,32 @@ export function SearchBox({ map, places }: Props) {
       // The keyboard of the phone put away: the results stay.
       if (isSheet() && !event.relatedTarget) return
       setOpen(false)
-      if (queryRef.current === '' || isSheet()) setExpanded(false)
+      if (queryRef.current !== '' && !isSheet()) return
+      // The bar gets smaller only once the press is over, or its tabs would leave from under it.
+      if (pressed && isBar()) afterPress = () => setExpanded(false)
+      else setExpanded(false)
+    }
+    let pressed = false
+    let afterPress: (() => void) | undefined
+    const press = () => {
+      pressed = true
+    }
+    const release = () => {
+      pressed = false
+      // After the click that follows.
+      if (afterPress) setTimeout(afterPress)
+      afterPress = undefined
     }
     el.addEventListener('focusout', onFocusOut)
-    return () => el.removeEventListener('focusout', onFocusOut)
+    document.addEventListener('pointerdown', press, { capture: true })
+    document.addEventListener('pointerup', release, { capture: true })
+    document.addEventListener('pointercancel', release, { capture: true })
+    return () => {
+      el.removeEventListener('focusout', onFocusOut)
+      document.removeEventListener('pointerdown', press, { capture: true })
+      document.removeEventListener('pointerup', release, { capture: true })
+      document.removeEventListener('pointercancel', release, { capture: true })
+    }
   }, [])
 
   const showPanel = open && shown !== null
@@ -337,7 +359,13 @@ export function SearchBox({ map, places }: Props) {
           <SheetHandle name="search" whole onClose={fold} />
         </div>
       )}
-      <div className="search__field surface">
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: a press beside the words stays in it */}
+      <div
+        className="search__field surface"
+        onMouseDown={(event) => {
+          if (!(event.target as Element).closest('input, button')) event.preventDefault()
+        }}
+      >
         <span className="search__icon" aria-hidden="true">
           <Icon name="search" />
         </span>

@@ -489,6 +489,13 @@
   display: none;
 }
 
+/* In the top row these are not in its way. */
+@media (--one-row) {
+  .app:has(.view-sheet[data-crowded]:not([hidden])) .map-tools {
+    display: flex;
+  }
+}
+
 .view-sheet__of-view
   :is(
     .legend__note,
@@ -502,7 +509,7 @@
 }
 
 /* The saved places. Of the view they say its name, its date and its warning, and not the rest. */
-.view-sheet--places .view-sheet__of-view :is(.glacier-note, .grey-key, .filter-status) {
+.view-sheet--places .view-sheet__of-view .glacier-note {
   display: none;
 }
 

@@ -309,17 +309,21 @@ test.describe('the phone sheet', { tag: '@phone-size' }, () => {
     await expect(page.getByRole('button', { name: 'Close point readout' })).toBeVisible()
   })
 
-  test('keeps its height in another view, but for the full one', async ({ page }) => {
+  test('keeps its height in another view, and lowers for the keyboard on what it covers', async ({
+    page,
+  }) => {
     await open(page)
     await handle(page).click()
     await pickView(page, 'Slope')
     await expect(sheet(page)).toHaveAttribute('data-at', 'middle')
     await handle(page).press('ArrowUp')
     await expect(sheet(page)).toHaveAttribute('data-at', 'full')
-    // The sheet is over the top row, which the keyboard still reaches.
+    // The sheet is over the top row, which the keyboard still reaches: once there, it is in sight.
+    await settled(sheet(page))
     await viewPicker(page).press('Enter')
+    await expect(sheet(page)).toHaveAttribute('data-at', 'low')
     await viewList(page).getByRole('button', { name: 'Elevation', exact: true }).press('Enter')
-    await expect(sheet(page)).toHaveAttribute('data-at', 'middle')
+    await expect(sheet(page)).toHaveAttribute('data-at', 'low')
   })
 
   test('scrolls only at the full height, and goes down from the top of its words', async ({
@@ -527,6 +531,11 @@ test.describe('a computer', { tag: '@computer-size' }, () => {
     await page.reload()
     await expect(sheet(page)).toBeVisible()
     expect(await width()).toBe(424)
+    // A window made wide gives the edge its room, with the width it had.
+    await page.setViewportSize({ width: 1440, height: 800 })
+    await expect(edge).toHaveAttribute('aria-valuemax', '640')
+    await edge.press('ArrowRight')
+    expect(await width()).toBe(444)
     await edge.dblclick({ position: { x: 5, y: 20 } })
     expect(await width()).toBe(360)
   })
@@ -539,11 +548,11 @@ test.describe('a computer', { tag: '@computer-size' }, () => {
     await expect
       .poll(() => body.evaluate((el) => el.scrollHeight - el.clientHeight))
       .toBeGreaterThan(100)
-    for (const part of [head, body]) {
+    for (const part of [viewPicker(page), head, body]) {
       await body.evaluate((el) => {
         el.scrollTop = 0
       })
-      await part.hover({ position: { x: 150, y: 60 } })
+      await part.hover({ position: part === head ? { x: 150, y: 60 } : { x: 60, y: 20 } })
       await page.mouse.wheel(0, 100)
       await expect.poll(() => body.evaluate((el) => el.scrollTop)).toBeGreaterThan(50)
     }
@@ -571,7 +580,13 @@ test.describe('a computer', { tag: '@computer-size' }, () => {
     await expect(page.getByRole('combobox', { name: 'Search places' })).toBeFocused()
     await expect.poll(bar).toBe(small + 264)
     await expect(page.getByRole('dialog')).toHaveCount(0)
-    await page.mouse.click(1000, 400)
+    // A press on a tab is not lost while the bar gets smaller.
+    const places = await page.locator('.sheet-tabs label').nth(2).boundingBox()
+    await page.mouse.move((places?.x ?? 0) + 20, (places?.y ?? 0) + 20)
+    await page.mouse.down()
+    await settled(page.locator('.sheet-tabs'))
+    await page.mouse.up()
+    await expect(sheet(page).getByRole('heading', { name: 'Places' })).toBeVisible()
     await expect(button).toBeVisible()
     await expect.poll(bar).toBe(small)
   })
