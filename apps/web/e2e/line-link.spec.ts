@@ -286,6 +286,9 @@ test('share box matches the visual baseline', async ({ page }) => {
         map.triggerRepaint()
       }),
   )
+  // What comes late over the box would leave the panel scrolled by another length.
+  await expect(panel(page).getByRole('button', { name: /^Steepest/ })).toBeVisible()
+  await share(page).evaluate((button) => button.scrollIntoView({ block: 'end' }))
   await expect(panel(page)).toHaveScreenshot('share-box.png', { stylePath: screenshotCss })
 })
 
