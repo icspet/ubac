@@ -28,7 +28,7 @@ const R = 6378137
 const NODATA = -500
 
 /** A north-up raster in a metric CRS. `x0` and `y0` are the outer edges of the first cell. */
-interface Grid {
+export interface Grid {
   x0: number
   y0: number
   res: number
@@ -38,7 +38,7 @@ interface Grid {
 }
 
 /** Bilinear height at a CRS position, NaN if a neighbour is missing or no data. */
-function bilinear(g: Grid, e: number, n: number): number {
+export function bilinear(g: Grid, e: number, n: number): number {
   const fx = (e - g.x0) / g.res - 0.5
   const fy = (g.y0 - n) / g.res - 0.5
   const i = Math.floor(fx)
@@ -213,7 +213,7 @@ export function lambert93(lat: number, lon: number): { e: number; n: number } {
 
 export const FRANCE_LIDAR_LAYER = 'IGNF_LIDAR-HD_MNT_ELEVATION.ELEVATIONGRIDCOVERAGE.LAMB93'
 
-async function wmsGrid(layer: string, e0: number, n0: number, size: number, res: number) {
+export async function wmsGrid(layer: string, e0: number, n0: number, size: number, res: number) {
   const px = Math.round(size / res)
   const u = new URL('https://data.geopf.fr/wms-r/wms')
   for (const [k, v] of Object.entries({

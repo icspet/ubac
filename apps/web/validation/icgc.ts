@@ -68,7 +68,7 @@ export interface IcgcReading {
 /** ETRS89 / UTM 31N (EPSG:25831), the grid of the ICGC files. */
 export const toUtm31 = (lat: number, lon: number) => toUtm(lat, lon, 3)
 
-/** Elevation in metres at a UTM 31N position, bilinear between the 5 m cell centres. */
+/** Elevation in metres at a position of the model's own grid, bilinear between its cell centres. */
 export type SampleUtm = (e: number, n: number) => number
 
 export interface IcgcWindow {
@@ -89,6 +89,7 @@ function tilePoint(lat: number, lon: number, zoom: number) {
 /**
  * Horn slope of a surface on the pixel grid of a zoom: 3x3 positions one pixel apart, around the
  * centre of the pixel that holds the point (`pixel`) or around the point itself (`point`).
+ * `project` gives the metres of the grid that `sample` reads.
  */
 export function pixelGridSlope(
   sample: SampleUtm,
@@ -96,6 +97,7 @@ export function pixelGridSlope(
   lon: number,
   zoom: number,
   centre: 'pixel' | 'point' = 'pixel',
+  project = toUtm31,
 ): number {
   const n = 2 ** zoom
   const { fx, fy } = tilePoint(lat, lon, zoom)
@@ -104,7 +106,7 @@ export function pixelGridSlope(
     [-1, 0, 1].map((dx) => {
       const y = snap(fy) + dy / 512
       const la = (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / n))) * 180) / Math.PI
-      const u = toUtm31(la, ((snap(fx) + dx / 512) / n) * 360 - 180)
+      const u = project(la, ((snap(fx) + dx / 512) / n) * 360 - 180)
       return sample(u.e, u.n)
     }),
   )
