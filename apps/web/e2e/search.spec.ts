@@ -324,8 +324,8 @@ test.describe('search', () => {
     const axe = new AxeBuilder({ page }).include('.search')
     // Safari does not give a scroller the focus: the arrows move the list (the test below).
     if (browserName === 'webkit') axe.disableRules('scrollable-region-focusable')
-    const result = await axe.analyze()
-    expect(result.violations).toEqual([])
+    // The list fades in, and until then its words have less contrast.
+    await expect.poll(async () => (await axe.analyze()).violations).toEqual([])
   })
 
   test('the arrows bring the option they choose into view', async ({ page }) => {
