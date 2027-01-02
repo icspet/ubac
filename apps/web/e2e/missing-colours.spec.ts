@@ -117,10 +117,7 @@ test('Slope says that the colours of the Pyrenees view could not be read', async
   const line = await cutTiles(page, '**/slope-data/**')
   await start(page, '')
   await pickView(page, 'Slope')
-  // A phone has no zone switcher: there the map is put where that view is.
-  const zone = page.locator('.segmented label', { hasText: 'Pyrenees' })
-  if (await zone.isVisible()) await zone.click()
-  else await page.evaluate(() => window.__ubacMap?.jumpTo({ center: [1.55, 42.62], zoom: 11.6 }))
+  await page.evaluate(() => window.__ubacMap?.jumpTo({ center: [1.55, 42.62], zoom: 11.6 }))
   await expect.poll(() => line.failed, { timeout: 60_000 }).toBeGreaterThan(0)
   await expect(warning(page)).toHaveText('Colours incomplete', { timeout: 30_000 })
   await expect(noData(page)).toHaveCount(0)

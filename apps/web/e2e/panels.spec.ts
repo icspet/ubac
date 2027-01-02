@@ -10,7 +10,9 @@ import {
   inSheet,
   type Locator,
   lowerSheet,
+  openGpx,
   type Page,
+  pressDraw,
   showCharts,
   sizeTag,
   test,
@@ -60,7 +62,7 @@ async function open(page: Page, hash = `/#16/${ANETO_VIEW[1]}/${ANETO_VIEW[0]}/0
 }
 
 async function openLine(page: Page) {
-  await page.locator('input[type=file]').setInputFiles(gpx())
+  await openGpx(page, gpx())
   await expect(line(page)).toBeVisible()
   await showCharts(page)
   await expect(line(page).getByRole('slider', { name: 'Line profile' })).toBeVisible({
@@ -124,12 +126,13 @@ test.beforeEach(async ({ page }) => {
   await mockDem(page)
 })
 
-/**
- * The "i" of Slope. A phone held upright has none, as its sheet shows the details higher up
- * (spec 022): there it is turned on its side.
- */
+/** Only a low screen has an "i" in its legends: the panel with tabs shows the details higher up. */
+const lowScreen = (page: Page, isMobile = false) =>
+  page.setViewportSize(isMobile ? { width: 844, height: 390 } : { width: 1280, height: 480 })
+
+/** The "i" of Slope. */
 async function anInfo(page: Page, isMobile: boolean) {
-  if (isMobile) await page.setViewportSize({ width: 844, height: 390 })
+  await lowScreen(page, isMobile)
   return slope(page).getByRole('button', { name: 'Slope details' })
 }
 
@@ -169,7 +172,7 @@ test.describe('details behind an "i"', () => {
     test.skip(isMobile, 'a finger has no hover')
     await open(page)
     await pickView(page, 'Slope')
-    const button = slope(page).getByRole('button', { name: 'Slope details' })
+    const button = await anInfo(page, false)
     const text = slope(page).getByText(SHORT_FACES)
     await button.hover()
     await expect(text).toBeVisible()
@@ -178,7 +181,7 @@ test.describe('details behind an "i"', () => {
     await expect(text).toBeVisible()
     await text.hover()
     await expect(text).toBeVisible()
-    await page.mouse.move(700, 450)
+    await page.mouse.move(700, 250)
     await expect(text).toBeHidden()
   })
 
@@ -197,6 +200,7 @@ test.describe('details behind an "i"', () => {
   test('slope legend: only the warning and the bulletins stay', {
     tag: '@computer-size',
   }, async ({ page }) => {
+    await lowScreen(page)
     await open(page)
     await pickView(page, 'Slope')
     await expect(slope(page)).toHaveAttribute('data-source', 'known', { timeout: 30_000 })
@@ -220,6 +224,7 @@ test.describe('details behind an "i"', () => {
   test('elevation legend: the shading note and the source', {
     tag: '@computer-size',
   }, async ({ page }) => {
+    await lowScreen(page)
     await open(page)
     await pickView(page, 'Elevation')
     await opens(page, elevation(page), 'Elevation details', 'Shading shows relief')
@@ -347,10 +352,7 @@ test.describe('details behind an "i"', () => {
     await expect(credit).not.toHaveClass(/compact-show/)
   })
 
-  test('a phone: the "i" of the map is in the corner, beside the switcher', async ({
-    page,
-    isMobile,
-  }) => {
+  test('a phone: the "i" of the map is in the corner', async ({ page, isMobile }) => {
     test.skip(!isMobile, 'phone layout')
     await page.setViewportSize(IPHONE)
     await open(page)
@@ -403,6 +405,7 @@ test.describe('details behind an "i"', () => {
     isMobile,
   }) => {
     test.skip(isMobile, 'on a phone the two panels are not on screen together')
+    await lowScreen(page)
     await open(page)
     await pickView(page, 'Slope')
     await openLine(page)
@@ -475,9 +478,9 @@ test.describe('pressed controls', () => {
         page.locator('.compass'),
         page.locator('.maplibregl-ctrl-attrib-button'),
         // Last: pressed, the handle of a phone's sheet raises it over the others.
-        isMobile
-          ? slope(page).getByRole('button', { name: 'Change the height of the panel' })
-          : slope(page).getByRole('button', { name: 'Slope details' }),
+        slope(page).getByRole('button', {
+          name: isMobile ? 'Change the height of the panel' : 'More about this view',
+        }),
       ]) {
         await press(page, control)
         await expect.poll(() => scale(control), await nameOf(control)).toBe(expected)
@@ -493,7 +496,7 @@ test.describe('pressed controls', () => {
     await mockSlopedDem(page)
     const [lng, lat] = at(250)
     await open(page, `/#14/${lat.toFixed(5)}/${lng.toFixed(5)}`)
-    await page.getByRole('button', { name: 'Draw', exact: true }).click()
+    await pressDraw(page)
     await page.waitForFunction(() => window.__ubacMap?.areTilesLoaded(), undefined, {
       timeout: 60_000,
     })

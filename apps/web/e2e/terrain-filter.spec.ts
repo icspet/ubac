@@ -5,7 +5,9 @@ import { pickView, VIEWS, viewList } from './map-views'
 import { ANETO_VIEW, mockDem, mockMapterhorn, ON_ICE } from './mapterhorn-mock'
 import { at, mockSlopedDem, VALLEY } from './sloped-dem'
 import {
+  atDesk,
   closeFilter,
+  deskBar,
   expect,
   filterPanel,
   inSheet,
@@ -14,13 +16,15 @@ import {
   LINE,
   type Locator,
   openFilter,
+  openGpx,
   type Page,
+  pressDraw,
   SHEET,
   settled,
   showTab,
   sizeTag,
-  switcher,
   test,
+  topRow,
 } from './test'
 import { withoutIce } from './without-ice'
 
@@ -67,7 +71,7 @@ const lineFile = (degrees: number) => ({
 
 const WARNING = 'Terrain above and beside the line can avalanche too.'
 const openLine = async (page: Page, degrees = 0.004) => {
-  await page.locator('input[type="file"]').setInputFiles(lineFile(degrees))
+  await openGpx(page, lineFile(degrees))
   await page.locator(LINE).waitFor({ state: 'attached', timeout: 60_000 })
 }
 // Four things said at once, the longest the sheet has to hold at its low height.
@@ -133,10 +137,8 @@ const onMap = (page: Page) => page.evaluate(() => !!window.__ubacMap?.getLayer('
 const panel = filterPanel
 const folded = (page: Page) => page.getByRole('region', { name: 'Terrain filter' })
 
-/** A small screen shows one condition at a time, behind tabs. */
+/** One condition at a time is shown, behind tabs. */
 async function showPart(page: Page, part: 'Aspect' | 'Slope' | 'Elevation') {
-  const { width = 0, height = 0 } = page.viewportSize() ?? {}
-  if (width > 720 && height > 500) return
   const name = new RegExp(`^${part}`)
   // The radio is under its label, which is what a finger presses.
   await panel(page)
@@ -210,20 +212,22 @@ test('is a view of its own, starts at 30 to 45 degrees and keeps what is set', a
     await expect.poll(() => onMap(page)).toBe(false)
   }
   await enter(page)
-  if (inSheet(page)) await expect(panel(page)).toHaveAttribute('data-at', 'middle')
+  if (inSheet(page))
+    await expect(panel(page)).toHaveAttribute('data-at', atDesk(page) ? 'full' : 'middle')
   else await expect(panel(page)).toBeFocused()
   await close(page)
   await expect(chip).toContainText('N, NE, 30° and over')
   await expect(chip).toContainText('from 2100 m')
 })
 
-test('comes back after a reload folded, at 30 to 45 degrees', async ({ page }) => {
+test('comes back after a reload, folded where it folds, at 30 to 45 degrees', async ({ page }) => {
   await open(page)
   await enter(page)
   await page.reload()
   await page.locator('[data-map-ready]').waitFor({ timeout: 60_000 })
   await expect(folded(page)).toContainText('All aspects, 30–45°')
-  if (inSheet(page)) await expect(panel(page)).toHaveAttribute('data-at', 'low')
+  if (inSheet(page))
+    await expect(panel(page)).toHaveAttribute('data-at', atDesk(page) ? 'full' : 'low')
   else await expect(panel(page)).toHaveCount(0)
 })
 
@@ -780,15 +784,16 @@ for (const size of SIZES) {
     await expect(flat).toHaveAttribute('aria-pressed', 'true')
     expect(await flat.boundingBox()).toEqual(before)
     await expect(flat).toBeInViewport({ ratio: 1 })
-    // A wide and tall screen shows the three parts with nothing cut.
+    // A wide and tall screen shows the part with nothing cut.
     if (size.width > 720 && size.height > 700) {
       const cut = () => p.locator('.filter-body').evaluate((b) => b.scrollHeight - b.clientHeight)
       await expect.poll(cut).toBeLessThanOrEqual(0)
     }
     const chrome = ['.view-picker__button', '.compass', '.legend']
     if (!upright(size)) {
-      await expect.poll(() => spilled(page)).toEqual([])
-      await clear(page, [...chrome, '.filter'], size)
+      // A computer has it in the panel of its tab, which is whole.
+      if (!inSheet(page)) await expect.poll(() => spilled(page)).toEqual([])
+      await clear(page, [...chrome, atDesk(page) ? '.view-sheet--filter' : '.filter'], size)
       await expect(p.getByRole('link')).toBeInViewport({ ratio: 1 })
     }
     await expect(p.getByText(FLAT)).toBeInViewport({ ratio: 1 })
@@ -884,10 +889,17 @@ for (const size of SIZES.filter((s) => [1440, 1024, 390, 320, 667, 568].includes
         p.getByRole('button', { name: 'Flat', exact: true }),
         p.getByRole('button', { name: 'Lower slope to' }),
         // In the sheet these two are under the words, as in every view.
-        ...(upright(size)
+        ...(inSheet(page)
           ? []
           : [p.getByRole('button', { name: /Copy link|Link copied/ }), p.getByRole('link')]),
-        p.getByRole('button', { name: /^(Close filter panel|Change the height of the panel)$/ }),
+        // A computer neither folds nor moves it.
+        ...(atDesk(page)
+          ? []
+          : [
+              p.getByRole('button', {
+                name: /^(Close filter panel|Change the height of the panel)$/,
+              }),
+            ]),
       ]
       const boxes = () => Promise.all(buttons.map((button) => button.boundingBox()))
       const before = await boxes()
@@ -946,7 +958,7 @@ for (const size of [...SHEETS, ...SHARED]) {
     }, async ({ page }) => {
       await page.setViewportSize(size)
       await open(page, { unmatched: 4 }, `/?view=filter&slope=-5${HASH.slice(1)}`)
-      if (drawn) await page.getByRole('button', { name: 'Draw', exact: true }).click()
+      if (drawn) await pressDraw(page)
       else await openLine(page)
       const line = page.getByRole('region', { name: drawn ? 'Drawn line' : 'Open track' })
       await expect(line).toBeAttached()
@@ -1045,7 +1057,7 @@ async function clear(page: Page, selectors: string[], size: { width: number; hei
     if (box) found.push({ selector, ...box })
   }
   // Only the filter's own: what the rest of the chrome does among itself is other specs' matter.
-  for (const a of found.filter(({ selector }) => selector.startsWith('.filter'))) {
+  for (const a of found.filter(({ selector }) => selector.includes('filter'))) {
     expect(a.x, a.selector).toBeGreaterThanOrEqual(0)
     expect(a.y, a.selector).toBeGreaterThanOrEqual(0)
     expect(a.x + a.width, a.selector).toBeLessThanOrEqual(size.width)
@@ -1065,18 +1077,11 @@ for (const size of BOXES) {
   }, async ({ page }) => {
     await page.setViewportSize(size)
     await open(page, { unmatched: 4 })
-    const chrome = [
-      '.view-picker__button',
-      '.draw-line',
-      '.open-track',
-      size.width > 720 ? '.search__field' : '.search__open',
-      '.compass',
-      '.maplibregl-ctrl-attrib-button',
-      LEGEND,
-      ...switcher(size.width),
-    ]
+    const chrome = [...topRow(page), '.compass', '.maplibregl-ctrl-attrib-button', ...deskBar(page)]
+    // On a computer the filter is the panel of its tab.
+    const own = atDesk(page) ? ['.view-sheet--filter'] : [LEGEND, '.filter']
     await enter(page)
-    await clear(page, [...chrome, '.filter'], size)
+    await clear(page, [...chrome, ...own], size)
     const inPanel = panel(page)
     // The whole rose, not a half of it behind the edge of the sheet.
     const rose = await inPanel.locator('.filter-rose').boundingBox()
@@ -1085,8 +1090,8 @@ for (const size of BOXES) {
     expect(rose.y + rose.height).toBeLessThanOrEqual(body.y + body.height + 1)
     await expect(inPanel.getByText(NOTE)).toBeInViewport({ ratio: 1 })
     await expect(inPanel.getByRole('link')).toBeInViewport({ ratio: 1 })
-    await inPanel.getByRole('button', { name: 'Close filter panel' }).click()
-    await clear(page, [...chrome, '.filter'], size)
+    await close(page)
+    await clear(page, [...chrome, ...own], size)
     await expect(folded(page).getByText(NOTE)).toBeInViewport({ ratio: 1 })
     await expect(folded(page).getByRole('link')).toBeInViewport({ ratio: 1 })
   })
@@ -1153,7 +1158,7 @@ async function shareWithLine(page: Page, size: { width: number; height: number }
   await open(page, { unmatched: 4 })
   await enter(page)
   await close(page)
-  await page.locator('input[type="file"]').setInputFiles(lineFile(0.004))
+  await openGpx(page, lineFile(0.004))
   const line = page.getByRole('region', { name: 'Open track' })
   await expect(line).toBeVisible({ timeout: 60_000 })
   await clear(page, ['.filter', '.track-panel', '.compass'], size)
@@ -1174,7 +1179,7 @@ for (const size of SHARED) {
     await open(page, { unmatched: 4 })
     await enter(page)
     await close(page)
-    await page.getByRole('button', { name: 'Draw', exact: true }).click()
+    await pressDraw(page)
     const line = page.getByRole('region', { name: 'Drawn line' })
     await expect(line).toBeVisible()
     await clear(page, ['.filter', '.track-panel', '.compass'], size)
@@ -1260,8 +1265,8 @@ for (const size of [
     }
     await clear(page, ['.filter', '.maplibregl-ctrl-attrib'], size)
     const info = await page.locator('.maplibregl-ctrl-attrib-button').boundingBox()
-    // Over the zone switcher, which a phone does not have: there it is the foot of the screen.
-    const zones = switcher(size.width)[0]
+    // Over the bar of a computer. A phone has none there: it is the foot of the screen.
+    const zones = deskBar(page)[0]
     const foot = zones ? (await page.locator(zones).boundingBox())?.y : size.height
     expect((info?.y ?? 0) + (info?.height ?? 0)).toBeLessThanOrEqual(foot ?? 0)
     await clear(
@@ -1273,7 +1278,7 @@ for (const size of [
         '.search__open',
         '.search__field',
         '.compass',
-        ...switcher(size.width),
+        ...deskBar(page),
       ],
       size,
     )

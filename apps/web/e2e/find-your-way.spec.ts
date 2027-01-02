@@ -4,15 +4,17 @@ import { pickView } from './map-views'
 import { ANETO_VIEW, mockDem, mockMapterhorn } from './mapterhorn-mock'
 import {
   closeFilter,
+  deskBar,
   expect,
   inSheet,
   LEGEND,
   type Locator,
   openFilter,
+  openGpx,
   type Page,
   sizeTag,
-  switcher,
   test,
+  topRow,
 } from './test'
 
 test.use({ map: 'light' })
@@ -103,7 +105,7 @@ test.beforeEach(async ({ page }) => {
 test.describe('reopening', () => {
   const HASH = `#12/${ANETO_VIEW[1].toFixed(4)}/${ANETO_VIEW[0].toFixed(4)}/-20/40`
 
-  test('opens the bare address where the map was left', async ({ page, isMobile }) => {
+  test('opens the bare address where the map was left', async ({ page }) => {
     await open(page, `/${HASH}`)
     await page.evaluate(() => window.__ubacMap?.jumpTo({ center: [1.5, 42.6], zoom: 11.5 }))
     await expect
@@ -119,8 +121,6 @@ test.describe('reopening', () => {
     expect(view.pitch).toBeCloseTo(40, 1)
     // So that a link copied now says what is on screen.
     expect(new URL(page.url()).hash).toBe('#11.5/42.6/1.5/-20/40')
-    // Somewhere else than the named views. A phone has no zone switcher to say it.
-    if (!isMobile) await expect(page.getByRole('radio', { name: 'Europe' })).not.toBeChecked()
   })
 
   test('lets a link win over what is saved', async ({ page }) => {
@@ -145,7 +145,7 @@ test.describe('reopening', () => {
       },
     ],
   ] as const) {
-    test(`opens Europe with ${name}`, async ({ page, isMobile }) => {
+    test(`opens Europe with ${name}`, async ({ page }) => {
       const errors: string[] = []
       page.on('pageerror', (error) => errors.push(error.message))
       page.on('console', (message) => {
@@ -156,7 +156,6 @@ test.describe('reopening', () => {
       const view = await camera(page)
       expect(view.zoom).toBeCloseTo(5.2, 2)
       expect(view.lat).toBeCloseTo(46.2, 2)
-      if (!isMobile) await expect(page.getByRole('radio', { name: 'Europe' })).toBeChecked()
       expect(realErrors(errors)).toEqual([])
     })
   }
@@ -167,7 +166,7 @@ test.describe('reopening', () => {
     const kept = () =>
       page.evaluate(() => [localStorage.getItem('ubac:camera'), window.location.hash])
     await open(page, '/#8/46/10')
-    await page.locator('input[type="file"]').setInputFiles({
+    await openGpx(page, {
       name: 'line.gpx',
       mimeType: 'application/gpx+xml',
       buffer: Buffer.from(
@@ -543,14 +542,11 @@ for (const size of SIZES) {
     await allow(page)
     await open(page)
     const chrome = [
-      '.view-picker__button',
-      '.draw-line',
-      '.open-track',
-      size.width > 720 ? '.search__field' : '.search__open',
+      ...topRow(page),
       '.compass',
       '.maplibregl-ctrl-attrib-button',
       LEGEND,
-      ...switcher(size.width),
+      ...deskBar(page),
       '.filter',
       '.track-panel',
     ]
@@ -592,7 +588,7 @@ for (const size of SIZES) {
 
     // A line's panel.
     await pickView(page, 'Relief')
-    await page.locator('input[type="file"]').setInputFiles({
+    await openGpx(page, {
       name: 'line.gpx',
       mimeType: 'application/gpx+xml',
       buffer: Buffer.from(

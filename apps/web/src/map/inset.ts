@@ -1,6 +1,6 @@
 import type { Inset } from '@ubac/map-engine/track'
 import type { Map as MapLibreMap } from 'maplibre-gl'
-import { motionQuery, PHONE_UPRIGHT } from '../media'
+import { motionQuery, PHONE_UPRIGHT, ROOMY } from '../media'
 import { sheetCovers } from '../ui/publishHeight'
 
 /** Room between what is framed and the controls, for the relief and the marks on it. */
@@ -10,13 +10,12 @@ const BESIDE = 100
 
 /**
  * What the controls and an open panel cover, measured, so the camera can keep what it shows clear
- * of them. The panel is one on the right: an upright phone has its sheet instead.
+ * of them. The panel is one on the right of a low screen: the others have theirs in the sheet.
  */
 export function measureInset(panel: DOMRect | undefined, width: number, height: number): Inset {
   const rect = (selector: string) => document.querySelector(selector)?.getBoundingClientRect()
   const row = rect('.chrome--top')?.bottom ?? 0
   const legend = rect('.legend')
-  const switcher = rect('.chrome--bottom .segmented')?.top ?? height
   if (window.matchMedia(PHONE_UPRIGHT).matches) {
     const top = row + GAP
     return {
@@ -28,13 +27,21 @@ export function measureInset(panel: DOMRect | undefined, width: number, height: 
       right: GAP,
     }
   }
+  if (window.matchMedia(ROOMY).matches) {
+    return {
+      top: row + GAP,
+      bottom: height - (rect('.sheet-tabs')?.top ?? height) + GAP,
+      left: (rect('.view-sheet:not([hidden])')?.right ?? 0) + GAP,
+      right: GAP,
+    }
+  }
   const side = panel?.left ?? width
   // With hardly any map between the legend and the panel, what is framed goes above the legend.
   const above =
     legend !== undefined && side - legend.right < BESIDE && legend.top - row > 2 * GAP + BESIDE
   return {
     top: row + GAP,
-    bottom: height - (above ? Math.min(legend.top, switcher) : switcher) + GAP,
+    bottom: (above ? height - legend.top : 0) + GAP,
     left: (above ? 0 : (legend?.right ?? 0)) + GAP,
     right: width - side + GAP,
   }

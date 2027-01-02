@@ -1,6 +1,16 @@
 import { pickView, VIEWS, viewList, viewPicker } from './map-views'
 import { mockMapterhorn } from './mapterhorn-mock'
-import { expect, keepPicture, type Locator, type Page, sizeTag, test } from './test'
+import {
+  atDesk,
+  expect,
+  keepPicture,
+  type Locator,
+  openGpx,
+  type Page,
+  showLineButtons,
+  sizeTag,
+  test,
+} from './test'
 
 test.use({ map: 'light' })
 
@@ -61,6 +71,7 @@ test('the view that is on stands out in forced colours', async ({ page }) => {
 
 test('Draw and GPX fill while active and keep their size', async ({ page }) => {
   await open(page)
+  await showLineButtons(page)
   await expect(icon(draw(page))).toHaveAttribute('data-filled', 'false')
   const drawBox = await box(draw(page))
   await draw(page).click()
@@ -75,12 +86,10 @@ test('Draw and GPX fill while active and keep their size', async ({ page }) => {
   await expect(icon(gpx(page))).toHaveAttribute('data-filled', 'false')
   const gpxBox = await box(gpx(page))
   // A file that cannot be read leaves no line, so the icon stays a line one.
-  await page
-    .locator('input[type=file]')
-    .setInputFiles({ ...GPX, buffer: Buffer.from('not a track') })
+  await openGpx(page, { ...GPX, buffer: Buffer.from('not a track') })
   await expect(page.getByRole('alert')).toContainText('GPX')
   await expect(icon(gpx(page))).toHaveAttribute('data-filled', 'false')
-  await page.locator('input[type=file]').setInputFiles(GPX)
+  await openGpx(page, GPX)
   await expect(page.getByRole('region', { name: 'Open track' })).toBeVisible()
   await expect(icon(gpx(page))).toHaveAttribute('data-filled', 'true')
   expect(await box(gpx(page))).toEqual(gpxBox)
@@ -111,7 +120,9 @@ for (const size of BARS) {
     await page.setViewportSize(size)
     await open(page)
     const search = page.getByRole('button', { name: 'Search' }).or(page.getByRole('combobox'))
-    const row = [viewPicker(page), draw(page), gpx(page), search]
+    // On a computer they are in the tab of the line.
+    const line = atDesk(page) ? [] : [draw(page), gpx(page)]
+    const row = [viewPicker(page), ...line, search]
     const places: string[] = []
     // The two longest names.
     for (const name of ['Elevation', 'Avalanche'] as const) {
@@ -135,7 +146,7 @@ for (const size of BARS) {
           expect(apart, `${boxes.join(' | ')}`).toBe(true)
         }
       }
-      for (const control of [viewPicker(page), draw(page), gpx(page)]) {
+      for (const control of [viewPicker(page), ...line]) {
         const [, , w = 0, h = 0] = await box(control)
         expect(Math.min(w, h)).toBeGreaterThanOrEqual(48)
         // Nothing of the button is cut off.
@@ -147,11 +158,11 @@ for (const size of BARS) {
       await expect(viewPicker(page).getByText(name, { exact: true })).toBeVisible()
     }
     // A view with a short name moves nothing.
-    for (const control of [viewPicker(page), draw(page), gpx(page)]) {
+    for (const control of [viewPicker(page), ...line]) {
       places.push((await box(control)).join())
     }
     await pickView(page, 'Relief')
-    for (const [i, control] of [viewPicker(page), draw(page), gpx(page)].entries()) {
+    for (const [i, control] of [viewPicker(page), ...line].entries()) {
       expect((await box(control)).join()).toBe(places[i])
     }
   })

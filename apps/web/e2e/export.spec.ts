@@ -4,7 +4,16 @@ import { parseGpx } from '../../../packages/map-engine/src/track/parse-gpx'
 import type { TrackLines } from '../../../packages/map-engine/src/track/track-layer'
 import { mockDem, mockMapterhorn } from './mapterhorn-mock'
 import { at, mockSlopedDem } from './sloped-dem'
-import { expect, type Locator, mapSettled, type Page, showCharts, test } from './test'
+import {
+  expect,
+  type Locator,
+  mapSettled,
+  openGpx,
+  type Page,
+  pressDraw,
+  showCharts,
+  test,
+} from './test'
 
 test.use({ map: 'light' })
 
@@ -26,7 +35,7 @@ async function ready(page: Page, url = VIEW) {
 
 /** Three points by the keyboard's way: the centre of the map, which moves in between. */
 async function drawLine(page: Page) {
-  await page.getByRole('button', { name: 'Draw', exact: true }).click()
+  await pressDraw(page)
   const panel = page.getByRole('region', { name: 'Drawn line' })
   const add = panel.getByRole('button', { name: 'Add centre' })
   const canvas = page.locator('canvas.maplibregl-canvas')
@@ -60,7 +69,7 @@ const FILE = {
 
 async function openFile(page: Page) {
   await ready(page)
-  await page.locator('input[type=file]').setInputFiles(FILE)
+  await openGpx(page, FILE)
   return page.getByRole('region', { name: 'Open track' })
 }
 

@@ -6,7 +6,7 @@ import { drawnAgain, isStandIn, readsWhole } from './stand-ins'
 /** MapLibre's tile manager: not public API, so every part may be missing. */
 interface Manager {
   _sourceErrored?: boolean
-  _source?: { load?: () => unknown; tiles?: string[] }
+  _source?: { load?: () => unknown; tiles?: unknown }
   _inViewTiles?: { getAllTiles: () => Drawn[] }
   _reloadTile?: (key: string, state: 'reloading') => unknown
 }
@@ -19,8 +19,10 @@ const inView = ({ _inViewTiles }: Manager) => _inViewTiles?.getAllTiles() ?? []
 
 /** The tiles of a source in view that show less detail than there is, with their addresses. */
 function blurred(manager: Manager): { url: string; tile: Drawn }[] {
-  const address = manager._source?.tiles?.[0]
-  if (!address) return []
+  const tiles = manager._source?.tiles
+  // An image has no addresses, and keeps what it draws under that name.
+  const address: unknown = Array.isArray(tiles) ? tiles[0] : undefined
+  if (typeof address !== 'string') return []
   return inView(manager).flatMap((tile) => {
     const { z, x, y } = tile.tileID.canonical
     const url = address.replace('{z}', `${z}`).replace('{x}', `${x}`).replace('{y}', `${y}`)

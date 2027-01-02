@@ -149,3 +149,17 @@ it('asks nothing for ground that has no finer data', async () => {
   expect(state.reads).toBe(1)
   stop()
 })
+
+it('leaves alone a source with no addresses, as the image of the sun', () => {
+  const idle: (() => void)[] = []
+  const tile = { tileID: { key: 'a', canonical: { z: 1, x: 0, y: 0 } } }
+  const image = { _source: { tiles: { 0: tile } }, _inViewTiles: { getAllTiles: () => [tile] } }
+  const stop = retryFailures({
+    style: { tileManagers: { sun: image } },
+    on: (type: string, listener: () => void) => type === 'idle' && idle.push(listener),
+    off: () => {},
+  } as unknown as RevealMap)
+  expect(idle).toHaveLength(1)
+  expect(() => idle[0]?.()).not.toThrow()
+  stop()
+})

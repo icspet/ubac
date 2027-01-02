@@ -5,7 +5,19 @@ import { FORBIDDEN } from './forbidden'
 import { pickView } from './map-views'
 import { mockMapterhorn } from './mapterhorn-mock'
 import { FAR_AWAY, IN_SHADE, IN_SUN, mockSunDem, SUN_VIEW, sunPlace } from './sun-dem'
-import { expect, keepPicture, LEGEND, type Page, sizeTag, switcher, test } from './test'
+import {
+  atDesk,
+  deskBar,
+  expect,
+  inSheet,
+  keepPicture,
+  LEGEND,
+  type Page,
+  raise,
+  sizeTag,
+  test,
+  topRow,
+} from './test'
 import { withoutIce } from './without-ice'
 
 test.use({ map: 'light' })
@@ -169,9 +181,8 @@ test.describe('sun view', () => {
     await page.keyboard.press('Escape')
     await legend(page).getByText('Shade', { exact: true }).dblclick()
     expect(await selected()).toBe('')
-    // A phone has no zone switcher.
-    if (switcher(page.viewportSize()?.width ?? 0).length) {
-      await page.getByRole('radio', { name: 'Pyrenees' }).dblclick()
+    if (inSheet(page)) {
+      await page.locator('.sheet-tabs label').first().dblclick()
       expect(await selected()).toBe('')
     }
   })
@@ -352,16 +363,12 @@ test.describe('sun view', () => {
     await expect(said(page)).toHaveText('Zoom in to see sun and shade')
   })
 
-  test('says what it counts, with no forbidden word and nothing for axe', async ({
-    page,
-    isMobile,
-  }) => {
+  test('says what it counts, with no forbidden word and nothing for axe', async ({ page }) => {
     await mockSunDem(page)
     await open(page)
     await computed(page)
     await expect(legend(page).getByText(NOTE)).toBeInViewport({ ratio: 1 })
-    // The sheet of a phone has the details further down, with no "i".
-    if (!isMobile) await legend(page).getByRole('button', { name: 'Sun details' }).click()
+    if (atDesk(page)) await raise(page)
     const text = await legend(page).innerText()
     expect(text).toContain('Central European time')
     // The source of the relief is in the credit of the map.
@@ -394,12 +401,10 @@ test.describe('sun view', () => {
       await legend(page).evaluate((box) => Promise.all(box.getAnimations().map((a) => a.finished)))
       await keepPicture(page, `sun-${width}x${height}`)
       const controls = [
-        '.view-picker__button',
-        '.open-track',
-        width > 720 ? '.search__field' : '.search__open',
+        ...topRow(page),
         '.compass',
         '.map-tools',
-        ...switcher(width),
+        ...deskBar(page),
         '.maplibregl-ctrl-attrib',
         LEGEND,
       ]

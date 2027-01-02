@@ -74,40 +74,6 @@
   }
 }
 
-/* The row has no room beside the compass: a column under it. */
-@media (--narrow-wide) {
-  .map-tools {
-    top: var(--ubac-under-top);
-    left: 50%;
-    translate: -50% 0;
-    flex-direction: column;
-  }
-
-  .map-tools__status {
-    top: calc(var(--ubac-under-top) + 2 * var(--ubac-touch) + 12px);
-  }
-}
-
-/* A panel on the right reaches past the middle of a narrow screen: the buttons keep clear of it. */
-@media (--narrow-wide) {
-  .app:has(.track-panel, .filter--open) .map-tools {
-    left: min(
-      50%,
-      calc(100% - var(--ubac-edge-right) - var(--ubac-panel-width) - 8px - var(--ubac-touch) / 2)
-    );
-  }
-}
-
-/* Narrower still, a row beside the panel: a column would reach the folded filter. */
-@media (--narrow-wide) and (--under-799) {
-  .app:has(.track-panel, .filter--open) .map-tools {
-    left: auto;
-    right: calc(var(--ubac-edge-right) + var(--ubac-panel-width) + 8px);
-    translate: none;
-    flex-direction: row;
-  }
-}
-
 /* Held sideways the middle of the map is close to the top: a row that ends at the compass, so
    that the dot, which lies near the middle, stays clear of it. */
 @media (--low) and (--wide) {

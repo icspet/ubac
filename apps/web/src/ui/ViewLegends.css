@@ -108,9 +108,4 @@
     font-size: 13px;
     white-space: nowrap;
   }
-
-  /* At 568 px the zone switcher and the two columns only fit side by side with tighter items. */
-  .legend--elevation ~ .chrome--bottom .segmented__item span {
-    padding: 0 10px;
-  }
 }

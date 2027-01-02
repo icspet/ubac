@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url'
 import { isMissingArchive, realErrors } from './known-errors'
 import { pickView } from './map-views'
 import { ANETO_COARSE, ANETO_COVERAGE, ANETO_VIEW, mockMapterhorn } from './mapterhorn-mock'
-import { expect, type Page, raise, test } from './test'
+import { atDesk, expect, type Page, raise, test } from './test'
 
 test.use({ map: 'real' })
 
@@ -101,15 +101,13 @@ test.describe('legend source and notes', () => {
   test('links the avalanche bulletins of the European warning services', async ({ page }) => {
     await mockMapterhorn(page)
     await open(page, ANETO_VIEW, 16)
-    // Not opened: on a phone the link is reachable with the legend collapsed.
     const link = legend(page).getByRole('link', { name: 'Avalanche bulletins' })
+    if (atDesk(page)) await raise(page)
     await expect(link).toBeVisible()
     await expect(link).toHaveAttribute('href', 'https://www.avalanches.org/')
   })
 
-  test('shows the classes, the warning and the link; the rest is behind the "i"', async ({
-    page,
-  }) => {
+  test('shows the classes, and the warning; the rest is a press away', async ({ page }) => {
     await mockMapterhorn(page)
     await open(page, ANETO_VIEW, 16)
     for (const label of ['30–35°', '35–40°', '40–45°', '45° and over']) {
@@ -118,7 +116,8 @@ test.describe('legend source and notes', () => {
     await expect(legend(page).getByText('Slope is not avalanche danger.')).toBeVisible()
     // The sheet of a phone has them under its low height, where nothing is drawn.
     const body = page.locator('.view-sheet__body')
-    if (await body.count()) await expect(body).toHaveCSS('opacity', '0')
+    if (atDesk(page)) await expect(body).toBeHidden()
+    else if (await body.count()) await expect(body).toHaveCSS('opacity', '0')
     else {
       await expect(legend(page).getByText(SHORT_FACES)).toBeHidden()
       await expect(legend(page).getByText('Elevation data: Mapterhorn.')).toBeHidden()

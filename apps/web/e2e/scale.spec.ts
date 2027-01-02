@@ -1,7 +1,7 @@
 import { mockBulletin, tapRegion } from './bulletin-mock'
 import { pickView } from './map-views'
 import { mockDem, mockMapterhorn } from './mapterhorn-mock'
-import { expect, frameDrawn, LEGEND, type Page, sizeTag, switcher, test } from './test'
+import { deskBar, expect, frameDrawn, LEGEND, type Page, sizeTag, test } from './test'
 
 test.use({ map: 'light' })
 
@@ -125,7 +125,7 @@ for (const [width, height] of [
         }
       }
     }
-    const always = ['.compass', '.map-tools', ...switcher(page.viewportSize()?.width ?? 0)]
+    const always = ['.compass', '.map-tools', ...deskBar(page)]
     for (const view of ['Slope', 'Elevation', 'Sun', 'Avalanche'] as const) {
       await pickView(page, view)
       await expect(page.locator(LEGEND)).toBeVisible()

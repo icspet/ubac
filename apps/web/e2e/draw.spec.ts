@@ -7,17 +7,21 @@ import { mockDem, mockMapterhorn } from './mapterhorn-mock'
 import { at, mockSlopedDem, VALLEY } from './sloped-dem'
 import {
   closeCredit,
+  deskBar,
   expect,
   inSheet,
   LEGEND,
   type Locator,
   lowerSheet,
+  openGpx,
   type Page,
+  pressDraw,
   SHEET,
   showCharts,
+  showLineButtons,
   sizeTag,
-  switcher,
   test,
+  topRow,
 } from './test'
 
 test.use({ map: 'light' })
@@ -52,7 +56,7 @@ async function ready(page: Page, url = VIEW) {
 
 async function start(page: Page, url = VIEW) {
   await ready(page, url)
-  await draw(page).click()
+  await pressDraw(page)
   await expect(panel(page)).toBeVisible()
   await terrainLoaded(page)
 }
@@ -273,7 +277,7 @@ test.describe('draw a line', () => {
     await tap(page, isMobile, { x: spot.x + 30, y: spot.y + 30 })
     await expect(readout(page)).toBeVisible()
     // Back into the mode: the readout goes, and the points are there to move.
-    await draw(page).click()
+    await pressDraw(page)
     await expect(readout(page)).toHaveCount(0)
     await expect(handles(page)).toHaveCount(2)
     // A phone drops the panel's title while drawing, and the X with it.
@@ -288,13 +292,14 @@ test.describe('draw a line', () => {
   test('leaves no line behind when there is only a point', async ({ page, isMobile }) => {
     await start(page)
     await addPoints(page, isMobile, 1)
-    await draw(page).click()
+    await pressDraw(page)
     await expect(panel(page)).toBeHidden()
     await expect(handles(page)).toHaveCount(0)
   })
 
   test('adds the centre of the map by keyboard, and axe finds nothing', async ({ page }) => {
     await ready(page)
+    await showLineButtons(page)
     await draw(page).focus()
     await page.keyboard.press('Enter')
     await expect(panel(page)).toBeVisible()
@@ -357,7 +362,7 @@ test.describe('draw a line', () => {
   test('asks before it takes away an open GPX', async ({ page }) => {
     const [a, b] = [at(200), at(300)]
     await ready(page)
-    await page.locator('input[type=file]').setInputFiles({
+    await openGpx(page, {
       name: 'line.gpx',
       mimeType: 'application/gpx+xml',
       buffer: Buffer.from(
@@ -369,7 +374,7 @@ test.describe('draw a line', () => {
     const gpx = page.getByRole('region', { name: 'Open track' })
     await expect(gpx).toBeVisible()
     const ask = page.getByRole('alertdialog', { name: 'Replace the open GPX' })
-    await draw(page).click()
+    await pressDraw(page)
     await expect(ask).toHaveAccessibleDescription('Drawing removes the open GPX.')
     await expect(ask).toContainText('Drawing removes the open GPX.')
     await ask.getByRole('button', { name: 'Keep GPX' }).click()
@@ -377,10 +382,10 @@ test.describe('draw a line', () => {
     await expect(gpx).toBeVisible()
     await expect(draw(page)).toBeFocused()
     // A question left open when the GPX goes is not asked again for the next one.
-    await draw(page).click()
+    await pressDraw(page)
     await gpx.getByRole('button', { name: 'Remove line' }).click()
     await expect(ask).toHaveCount(0)
-    await page.locator('input[type=file]').setInputFiles({
+    await openGpx(page, {
       name: 'line.gpx',
       mimeType: 'application/gpx+xml',
       buffer: Buffer.from(
@@ -391,7 +396,7 @@ test.describe('draw a line', () => {
     })
     await expect(gpx).toBeVisible()
     await expect(ask).toHaveCount(0)
-    await draw(page).click()
+    await pressDraw(page)
     await ask.getByRole('button', { name: 'Remove and draw' }).click()
     await expect(gpx).toHaveCount(0)
     await expect(panel(page)).toContainText('Tap the map to add points.')
@@ -403,7 +408,7 @@ test.describe('draw a line', () => {
     await addPoints(page, isMobile, 3)
     const line = await onMap(page)
     const choose = () =>
-      page.locator('input[type=file]').setInputFiles({
+      openGpx(page, {
         name: 'line.gpx',
         mimeType: 'application/gpx+xml',
         buffer: Buffer.from(
@@ -449,7 +454,7 @@ test.describe('draw a line', () => {
     })
     // Tilted, so that the height of the ground moves it on screen.
     await ready(page, `${VIEW}/0/45`)
-    await draw(page).click()
+    await pressDraw(page)
     await expect(panel(page)).toBeVisible()
     const [spot] = spots(page, 1)
     if (!spot) throw new Error('no spot')
@@ -519,7 +524,7 @@ test.describe('draw a line', () => {
       await route.fallback()
     })
     await ready(page, `${VIEW}/0/45`)
-    await draw(page).click()
+    await pressDraw(page)
     await expect(panel(page)).toBeVisible()
     for (const [i, spot] of spots(page, 2).entries()) {
       await tap(page, isMobile, spot)
@@ -559,7 +564,7 @@ test.describe('draw a line', () => {
     await pickView(page, 'Avalanche')
     await tapRegion(page, 'ES-CT-RF')
     await expect(card(page)).toBeVisible()
-    await draw(page).click()
+    await pressDraw(page)
     await expect(card(page)).toHaveCount(0)
     if (!inSheet(page)) await expect(legend(page)).toBeVisible()
     await addPoints(page, isMobile, 2)
@@ -642,7 +647,7 @@ test.describe('draw a line', () => {
       }
     })
     await ready(page)
-    await page.locator('input[type=file]').setInputFiles({
+    await openGpx(page, {
       name: 'line.gpx',
       mimeType: 'application/gpx+xml',
       buffer: Buffer.from(
@@ -723,7 +728,7 @@ test.describe('draw a line', () => {
         },
       })
     })
-    await draw(page).click()
+    await pressDraw(page)
     await terrainLoaded(page)
     await addPoints(page, isMobile, 2)
     await expect(panel(page)).toContainText('The line could not be drawn on the map.')
@@ -919,13 +924,10 @@ test.describe('draw a line', () => {
       expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(48)
       await expect(page.locator('.maplibregl-ctrl-attrib-inner')).toBeHidden({ timeout: 30_000 })
       const controls = [
-        '.view-picker__button',
-        '.draw-line',
-        '.open-track',
-        width > 720 ? '.search__field' : '.search__open',
+        ...topRow(page),
         '.compass',
         // Held sideways it leaves its room to the line's panel.
-        ...(height > 500 ? switcher(width) : []),
+        ...deskBar(page),
         '.maplibregl-ctrl-attrib',
         LEGEND,
         ...(inSheet(page) ? [] : ['.track-panel']),

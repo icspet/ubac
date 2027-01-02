@@ -17,8 +17,8 @@ const sheet = (page: Page) => page.getByRole('region', { name: 'Places' })
 const names = (page: Page) => sheet(page).locator('.places__go bdi')
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name })
 
-test.beforeEach(async ({ page, isMobile }) => {
-  test.skip(!isMobile, 'the tab of a phone held upright')
+test.beforeEach(async ({ page, isMobile }, { tags }) => {
+  test.skip(!isMobile && !tags.includes('@computer-size'), 'the tab of a phone held upright')
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.route('**/photon.komoot.io/api**', (route) =>
     route.fulfill({
@@ -97,6 +97,27 @@ test('the star of a result saves it, and takes it away', async ({ page }) => {
   await search(page)
   await star.click()
   await expect(star).toHaveAttribute('aria-pressed', 'false')
+})
+
+test('each star is level with its result on a computer', { tag: '@computer-size' }, async ({
+  page,
+}) => {
+  await open(page)
+  await page.getByRole('combobox').fill('ordino')
+  await expect(page.getByRole('option').first()).toBeVisible()
+  const middles = (selector: string) =>
+    page.locator(selector).evaluateAll((all) =>
+      all.map((element) => {
+        const { top, height } = element.getBoundingClientRect()
+        return Math.round(top + height / 2)
+      }),
+    )
+  const results = await middles('.search__list [role="option"]')
+  const stars = await middles('.search__stars button')
+  expect(stars).toHaveLength(results.length)
+  for (const [i, star] of stars.entries()) {
+    expect(Math.abs(star - (results[i] ?? 0)), `star ${i}`).toBeLessThan(3)
+  }
 })
 
 test('a place gets another name, goes, and comes back where it was', async ({ page }) => {

@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { mockAerial } from './aerial-mock'
 import { at, mockSlopedDem } from './sloped-dem'
-import { expect, type Page, test } from './test'
+import { expect, openGpx, type Page, test } from './test'
 
 test.use({ map: 'light' })
 
@@ -26,7 +26,7 @@ async function openPoster(page: Page) {
   const aerial = await mockAerial(page)
   await page.goto('/')
   await page.locator('[data-map-ready]').waitFor()
-  await page.locator('input[type=file]').setInputFiles(line())
+  await openGpx(page, line())
   const button = page.getByRole('button', { name: 'Make a video, poster or card' })
   await expect(button).toBeEnabled()
   await button.click()

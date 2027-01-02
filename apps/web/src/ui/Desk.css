@@ -1,0 +1,258 @@
+/* A computer (spec 022): the panel of the view, the line and the places at the left, under the view
+   picker; their tabs and the search in one bar at the foot; the map's own buttons at the top
+   right. What they say and how is in ViewSheet.css, the same as on a phone. */
+@media (--roomy) {
+  .app {
+    --desk-bar: 68px;
+    /* Half of the bar: three tabs, the field and the room around them. */
+    --desk-half: 297px;
+    --desk-field: 320px;
+    --desk-over-bar: calc(var(--ubac-edge-bottom) + var(--desk-bar) + 16px);
+  }
+
+  .app:has(.sheet-tabs) {
+    --sheet-bar: 0px;
+  }
+
+  .view-sheet {
+    top: var(--ubac-under-top);
+    right: auto;
+    bottom: auto;
+    left: var(--ubac-edge-left);
+    width: var(--ubac-panel-width);
+    max-height: calc(100dvh - var(--ubac-under-top) - var(--desk-over-bar));
+    overflow: hidden;
+    border: var(--ubac-hairline);
+    border-radius: var(--ubac-radius-panel);
+    corner-shape: var(--ubac-corner);
+    box-shadow: var(--ubac-shadow-raised);
+    touch-action: auto;
+    will-change: auto;
+  }
+
+  .view-sheet__all {
+    overflow-y: auto;
+  }
+
+  /* The calendar is taller than the panel of Sun. */
+  .view-sheet:has(.day-picker__panel:not([hidden])) {
+    overflow: visible;
+  }
+
+  .view-sheet .day-picker__panel {
+    top: 0;
+    right: 0;
+    left: 0;
+  }
+
+  .view-sheet__head {
+    padding: 12px 20px;
+    cursor: auto;
+  }
+
+  .view-sheet__title {
+    min-height: 38px;
+  }
+
+  /* As tall with no line as with the buttons of one, so that Draw and Open GPX stay in place. */
+  .view-sheet--line .view-sheet__title {
+    min-height: 44px;
+  }
+
+  /* The five labels of the slope classes, apart in a panel narrower than a phone. */
+  .view-sheet--slope .view-sheet__strip .legend__figure {
+    letter-spacing: -0.05em;
+  }
+
+  .view-sheet__more {
+    flex: none;
+    margin: -5px -14px -5px -8px;
+    color: var(--ubac-grafit-300);
+  }
+
+  .view-sheet__more:hover {
+    color: var(--ubac-neu);
+  }
+
+  .view-sheet__more .icon {
+    transition: rotate var(--ubac-time-state) var(--ubac-ease);
+  }
+
+  .view-sheet__more[aria-expanded="true"] .icon {
+    rotate: 180deg;
+  }
+
+  .view-sheet__title h2 {
+    font-size: 22px;
+  }
+
+  /* In place of a second line, which would push the title. */
+  .view-sheet__aside {
+    white-space: nowrap;
+  }
+
+  /* All that is set can take more than one. */
+  .view-sheet__aside .filter-set {
+    white-space: normal;
+  }
+
+  /* The head stays, and the rest scrolls under it. */
+  .view-sheet__body {
+    flex: 0 1 auto;
+    min-height: 0;
+    padding: 4px 20px 16px;
+    touch-action: auto;
+  }
+
+  .view-sheet__body:is([hidden], :empty) {
+    display: none;
+  }
+
+  /* The card of a region or of a station is at the right, with room for both. */
+  .view-sheet[data-card="true"]:not([hidden]),
+  .app:has(.view-sheet[data-card="true"]) .view-sheet:not([hidden]) {
+    display: flex;
+  }
+
+  .app:has(.view-sheet[data-card="true"]) :is(.sheet-tabs, .search:not([data-expanded="true"])) {
+    display: block;
+  }
+
+  .sheet-tabs {
+    right: auto;
+    bottom: var(--ubac-edge-bottom);
+    left: calc(50% - var(--desk-half));
+    box-sizing: border-box;
+    width: calc(2 * var(--desk-half));
+    height: var(--desk-bar);
+    padding: 5px;
+    border: var(--ubac-hairline);
+    border-radius: var(--ubac-radius-full);
+    box-shadow: var(--ubac-shadow-raised);
+  }
+
+  .app:has(.view-sheet[data-at="full"]:not([hidden])) .sheet-tabs {
+    box-shadow: var(--ubac-shadow-raised);
+  }
+
+  .sheet-tabs__list {
+    margin-right: calc(var(--desk-field) + 8px);
+  }
+
+  .sheet-tabs__list .segmented__item span {
+    min-height: 56px;
+  }
+
+  .sheet-tabs__list :is(.segmented__highlight, .segmented__item span) {
+    border-radius: var(--ubac-radius-full);
+    corner-shape: round;
+  }
+
+  .search {
+    top: auto;
+    right: calc(50% - var(--desk-half) + 6px);
+    bottom: calc(var(--ubac-edge-bottom) + 6px);
+    /* Over the bar it is in. */
+    z-index: 6;
+  }
+
+  .search__field {
+    box-sizing: border-box;
+    width: var(--desk-field);
+    height: 56px;
+    padding: 0 7px 0 18px;
+    border-radius: var(--ubac-radius-full);
+    corner-shape: round;
+    background: var(--ubac-grafit-800);
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+
+  .search__clear {
+    border-radius: var(--ubac-radius-full);
+    corner-shape: round;
+  }
+
+  .search__panel {
+    --from: bottom right;
+    top: auto;
+    bottom: calc(100% + 14px);
+  }
+
+  .compass {
+    left: auto;
+    right: calc(var(--ubac-edge-right) + 2 * var(--ubac-touch) + 8px);
+    translate: none;
+  }
+
+  .map-tools {
+    left: auto;
+    right: var(--ubac-edge-right);
+  }
+
+  .map-tools__status {
+    left: auto;
+    right: var(--ubac-edge-right);
+    translate: none;
+  }
+
+  /* In the tab of the line, over what is said of it. */
+  .line-buttons {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin: 4px 0 12px;
+  }
+
+  .line-buttons > button {
+    background: none;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+
+  .line-buttons .open-track__verb {
+    display: inline;
+  }
+
+  .line-buttons .track-message {
+    position: static;
+    /* Under both buttons, whichever of them it is of. */
+    order: 1;
+    grid-column: 1 / -1;
+    width: auto;
+    max-width: none;
+    translate: none;
+  }
+
+  .line-buttons .track-message:empty {
+    display: none;
+  }
+
+  .line-buttons .track-message__card {
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+
+  .maplibregl-ctrl-attrib.maplibregl-compact {
+    max-width: calc(50vw - var(--desk-half) - 32px);
+  }
+}
+
+/* A low window: the head would leave the rest no room, so they scroll together. */
+@media (--roomy) and (--short) {
+  .view-sheet__body {
+    flex: none;
+    overflow: visible;
+  }
+}
+
+/* Beside the bar there is no room for the scale: it goes over it. */
+@media (--roomy) and (--under-1060) {
+  .maplibregl-ctrl-bottom-right {
+    bottom: calc(var(--desk-over-bar) - 24px);
+  }
+
+  .maplibregl-ctrl-attrib.maplibregl-compact {
+    max-width: calc(50vw - 16px);
+  }
+}

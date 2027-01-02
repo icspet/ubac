@@ -8,7 +8,9 @@ import {
   expect,
   frameDrawn,
   LINE,
+  openGpx,
   type Page,
+  raise,
   SHEET,
   settled,
   showCharts,
@@ -423,18 +425,76 @@ test.describe('the phone sheet', { tag: '@phone-size' }, () => {
   }
 })
 
-test.describe('the legend of a computer', { tag: '@computer-size' }, () => {
-  test('has no sheet and keeps the zone switcher', async ({ page }) => {
+test.describe('a computer', { tag: '@computer-size' }, () => {
+  test('has the same tabs in a panel that stays open, with no handle and no zones', async ({
+    page,
+  }) => {
+    await open(page, { width: 1440, height: 900 })
+    await expect(handle(page)).toHaveCount(0)
+    await expect(page.getByRole('radio', { name: 'Europe' })).toHaveCount(0)
+    for (const tab of ['line', 'places', 'view'] as const) {
+      await showTab(page, tab)
+      await expect(sheet(page).locator('.view-sheet__peek')).toBeInViewport()
+    }
+  })
+
+  test('a window made wide and narrow again leaves each layout as it opens', async ({ page }) => {
+    const phone = { width: 600, height: 800 }
+    await open(page, phone)
+    await pickView(page, 'Slope')
+    await raise(page)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.mouse.click(900, 400)
+    await expect(sheet(page)).not.toHaveAttribute('style', /./)
+    await expect(sheet(page).getByText('Slope is not avalanche danger.')).toBeInViewport({
+      ratio: 1,
+    })
+    // The filter is used and not only read: on a phone, picking it raises the sheet.
+    await pickView(page, 'Filter')
+    await page.setViewportSize(phone)
+    await pickView(page, 'Relief')
+    await pickView(page, 'Filter')
+    await expect(sheet(page)).toHaveAttribute('data-at', 'middle')
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await expect(sheet(page)).not.toHaveAttribute('style', /./)
+    await page.setViewportSize({ width: 1280, height: 480 })
+    await expect(page.getByRole('button', { name: /^Edit filter/ })).toBeVisible()
+  })
+
+  test('the keyboard stays on Draw when its panel becomes the one of the line', async ({
+    page,
+  }) => {
+    await open(page, { width: 1440, height: 900 })
+    await showTab(page, 'line')
+    const draw = page.getByRole('button', { name: 'Draw', exact: true })
+    await draw.focus()
+    await page.keyboard.press('Enter')
+    await expect(page.locator('.draw-tools__button').first()).toBeVisible()
+    await expect(page.locator('.line-buttons button').first()).toBeFocused()
+  })
+
+  test('offers more only where a view has more to say', async ({ page }) => {
+    await open(page, { width: 1440, height: 900 })
+    const more = sheet(page).getByRole('button', { name: 'More about this view' })
+    await expect(more).toHaveCount(0)
+    await pickView(page, 'Slope')
+    await more.click()
+    await expect(sheet(page).getByRole('link', { name: 'Avalanche bulletins' })).toBeVisible()
+    await showTab(page, 'line')
+    await expect(more).toHaveCount(0)
+  })
+
+  test('keeps the separate legend on a low window', async ({ page }) => {
+    await page.setViewportSize({ width: 844, height: 390 })
     await page.goto('/')
     await expect(page.locator('.legend')).toBeVisible()
     await expect(sheet(page)).toHaveCount(0)
-    await expect(page.getByRole('radio', { name: 'Europe' })).toBeVisible()
   })
 })
 
 const NAME = 'A long day out from the hut to the lake and over the pass'
 async function openLine(page: Page) {
-  await page.locator('input[type=file]').setInputFiles({
+  await openGpx(page, {
     name: 'line.gpx',
     mimeType: 'application/gpx+xml',
     buffer: Buffer.from(

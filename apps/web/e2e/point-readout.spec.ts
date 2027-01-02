@@ -11,7 +11,9 @@ import {
   keepPicture,
   type Locator,
   openFilter,
+  openGpx,
   type Page,
+  pressDraw,
   showTab,
   sizeTag,
   test,
@@ -422,7 +424,7 @@ test.describe('a marked point', { tag: '@light-map' }, () => {
   }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write'])
     await open(page, '/?view=filter#8/46/10')
-    await page.locator('input[type="file"]').setInputFiles({
+    await openGpx(page, {
       name: 'line.gpx',
       mimeType: 'application/gpx+xml',
       buffer: Buffer.from(
@@ -493,7 +495,7 @@ test.describe('a marked point', { tag: '@light-map' }, () => {
   test('drawing takes the point out of the address', async ({ page }) => {
     await open(page, `/?${POINT}${HASH}`)
     await expect(card(page)).toBeVisible()
-    await page.getByRole('button', { name: 'Draw', exact: true }).click()
+    await pressDraw(page)
     await expect(card(page)).toHaveCount(0)
     await expect.poll(() => query(page)).not.toContain('point=')
   })

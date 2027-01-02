@@ -281,15 +281,10 @@ test.describe('search', () => {
     await expect(page.locator('[role=status]:not([data-readout-status])')).not.toContainText(
       /enter/i,
     )
-    if (isMobile) {
-      // A phone has no zone switcher, and the open search covers its top row.
-      await page.locator('.search__back').click()
-      await pickView(page, 'Slope')
-      await expect(page.getByRole('region', { name: 'Slope legend' })).toBeVisible()
-      return
-    }
-    await page.getByRole('radio', { name: 'Pyrenees' }).check({ force: true })
-    await expect(page.getByRole('radio', { name: 'Pyrenees' })).toBeChecked()
+    // The open search covers the top row of a phone.
+    if (isMobile) await page.locator('.search__back').click()
+    await pickView(page, 'Slope')
+    await expect(page.getByRole('region', { name: 'Slope legend' })).toBeVisible()
   })
 
   test('Enter after a Photon failure sends one Nominatim request, and no request while typing', async ({

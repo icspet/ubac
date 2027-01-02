@@ -1,5 +1,5 @@
 import { mockDem, mockMapterhorn } from './mapterhorn-mock'
-import { expect, LEGEND, type Page, switcher, test } from './test'
+import { deskBar, expect, LEGEND, type Page, test } from './test'
 
 test.use({ map: 'real' })
 
@@ -127,7 +127,7 @@ test.describe('readable map', () => {
       const box = await page.locator(LEGEND).boundingBox()
       if (!box) throw new Error('the legend is not on screen')
       for (const selector of [
-        ...switcher(width),
+        ...deskBar(page),
         '.maplibregl-ctrl-attrib',
         '.compass',
         '.view-picker__button',
@@ -143,16 +143,13 @@ test.describe('readable map', () => {
     })
   }
 
-  test('the attribution never covers the view switcher on a desktop', async ({
-    page,
-    isMobile,
-  }) => {
+  test('the attribution never covers the bar of a desktop', async ({ page, isMobile }) => {
     test.skip(isMobile, 'desktop layout')
     await openTerrain(page, true)
     const attribution = await page.locator('.maplibregl-ctrl-attrib').boundingBox()
-    const switcher = await page.locator('.segmented').boundingBox()
-    if (!attribution || !switcher) throw new Error('control without a box')
-    expect(overlap(attribution, switcher), JSON.stringify([attribution, switcher])).toBe(false)
+    const bar = await page.locator('.sheet-tabs').boundingBox()
+    if (!attribution || !bar) throw new Error('control without a box')
+    expect(overlap(attribution, bar), JSON.stringify([attribution, bar])).toBe(false)
   })
 
   test('the description is in English and the phone search button has a surface', async ({

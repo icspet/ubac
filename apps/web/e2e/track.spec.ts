@@ -4,7 +4,16 @@ import { join } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { isMissingArchive, realErrors } from './known-errors'
 import { pickView, viewPicker } from './map-views'
-import { expect, inSheet, LEGEND, type Locator, type Page, test } from './test'
+import {
+  atDesk,
+  expect,
+  inSheet,
+  LEGEND,
+  type Locator,
+  type Page,
+  showLineButtons,
+  test,
+} from './test'
 
 test.use({ map: 'light' })
 
@@ -75,6 +84,7 @@ async function ready(page: Page, hash = '') {
 }
 
 async function choose(page: Page, payload: ReturnType<typeof file> | string) {
+  await showLineButtons(page)
   const chooser = page.waitForEvent('filechooser')
   await openButton(page).click()
   await (await chooser).setFiles(payload)
@@ -127,9 +137,9 @@ async function expectWhole(page: Page) {
   if (!size) throw new Error('no viewport')
   await expect(async () => {
     expect(await page.evaluate(() => window.__ubacMap?.isMoving())).toBe(false)
-    // The zone switcher, or the low sheet that a phone has at its foot instead.
+    // The bar of a computer, or the low sheet that a phone has at its foot instead.
     const foot = page.locator(
-      ':is(.chrome--bottom .segmented, .view-sheet:not([hidden]) .view-sheet__head)',
+      atDesk(page) ? '.sheet-tabs' : '.view-sheet:not([hidden]) .view-sheet__head',
     )
     const covering = [await box(panel(page)), await box(foot)]
     for (const [x, y] of await onScreen(page, LINE)) {
@@ -191,11 +201,7 @@ test.describe('open a GPX', () => {
     tag: '@real-map',
   }, async ({ page }) => {
     await ready(page)
-    for (const target of [
-      '.map',
-      '.view-picker',
-      ':is(.chrome--bottom, .view-sheet:not([hidden]))',
-    ]) {
+    for (const target of ['.map', '.view-picker', '.view-sheet:not([hidden])']) {
       const prevented = await page.evaluate(
         ([selector, text]) => {
           const data = new DataTransfer()
@@ -439,6 +445,7 @@ test.describe('open a GPX', () => {
 
   test('works by keyboard alone and axe finds nothing', async ({ page }) => {
     await ready(page)
+    await showLineButtons(page)
     await openButton(page).focus()
     const chooser = page.waitForEvent('filechooser')
     await page.keyboard.press('Enter')
@@ -481,12 +488,12 @@ test.describe('open a GPX', () => {
         // One sheet holds both.
         ...(!inSheet(page) && { legend: page.locator(LEGEND) }),
         // Held sideways it leaves its room to the line's panel.
-        ...(size.height > 500 &&
-          size.width > 720 && { switcher: page.locator('.chrome--bottom .segmented') }),
+        ...(atDesk(page) && { bar: page.locator('.sheet-tabs') }),
         picker: viewPicker(page),
-        open: openButton(page),
-        // At the foot of a phone held upright it is in the sheet.
-        ...(!(inSheet(page) && size.width <= 720) && {
+        // The panel of a computer holds the button, and its bar the search. At the foot of a phone
+        // held upright the search is in the sheet.
+        ...(!atDesk(page) && { open: openButton(page) }),
+        ...(!inSheet(page) && {
           search:
             size.width > 720
               ? page.locator('.search__field')
@@ -530,7 +537,9 @@ test.describe('open a GPX', () => {
       // What went wrong with another file does not hide the note either.
       await choose(page, file(''))
       await expect(alert(page)).toContainText(NOT_GPX)
-      expect(overlaps(await box(alert(page)), await box(panel(page)))).toBe(false)
+      if (!atDesk(page))
+        expect(overlaps(await box(alert(page)), await box(panel(page)))).toBe(false)
+      await expect(panel(page).getByText(NOTE)).toBeInViewport({ ratio: 1 })
     }
   })
 

@@ -40,14 +40,6 @@ test.describe('app shell', () => {
     expect(errors).toEqual([])
   })
 
-  test('switches zone from the segmented control', {
-    tag: '@computer-size',
-  }, async ({ page }) => {
-    await page.goto('/')
-    await page.getByRole('radio', { name: 'Pyrenees' }).check({ force: true })
-    await expect(page.getByRole('radio', { name: 'Pyrenees' })).toBeChecked()
-  })
-
   test('stops zooming out at the minimum zoom', { tag: '@chromium-phone' }, async ({ page }) => {
     await page.goto('/')
     await page.locator('[data-map-ready]').waitFor()

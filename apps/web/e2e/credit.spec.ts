@@ -3,13 +3,14 @@ import { pickView } from './map-views'
 import { mockDem, mockMapterhorn } from './mapterhorn-mock'
 import {
   closeFilter,
+  deskBar,
   expect,
   keepPicture,
   LEGEND,
   LINE,
+  openGpx,
   type Page,
   sizeTag,
-  switcher,
   test,
 } from './test'
 
@@ -168,7 +169,7 @@ test.describe('map credit', () => {
         if (view === 'Avalanche') await expect(text(page)).toContainText('avalanche.report')
         const credit = await page.locator('.maplibregl-ctrl-attrib').boundingBox()
         if (!credit) throw new Error('the credit is not on screen')
-        for (const selector of [LEGEND, ...switcher(width), '.compass', '.chrome--top']) {
+        for (const selector of [LEGEND, ...deskBar(page), '.compass', '.chrome--top']) {
           const other = await page.locator(selector).boundingBox()
           if (!other) throw new Error(`${selector} is not on screen`)
           const covered =
@@ -239,7 +240,7 @@ test.describe('map credit', () => {
     ),
   }
   const openLine = async (page: Page) => {
-    await page.locator('input[type=file]').setInputFiles(drawFile)
+    await openGpx(page, drawFile)
     await expect(page.locator(LINE)).toBeVisible()
   }
   const foldFilter = async (page: Page) => {

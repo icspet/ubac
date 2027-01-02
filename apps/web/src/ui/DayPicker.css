@@ -28,6 +28,7 @@
   left: 0;
   right: 0;
   padding: 8px;
+  text-align: left;
   border-radius: var(--ubac-radius-panel);
   corner-shape: var(--ubac-corner);
 }
@@ -77,6 +78,7 @@
 .day-picker th {
   height: 24px;
   padding: 0;
+  text-align: center;
   color: var(--ubac-grafit-300);
   font: var(--ubac-type-mark);
 }

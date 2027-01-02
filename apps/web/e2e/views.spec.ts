@@ -8,7 +8,18 @@ import {
 } from '../../../packages/map-engine/src/layers/elevation-layer'
 import { pickView, viewList, viewPicker } from './map-views'
 import { mockDem, mockMapterhorn } from './mapterhorn-mock'
-import { expect, grown, inSheet, LEGEND, LINE, type Page, switcher, test } from './test'
+import {
+  deskBar,
+  expect,
+  grown,
+  inSheet,
+  LEGEND,
+  LINE,
+  openGpx,
+  type Page,
+  test,
+  topRow,
+} from './test'
 
 test.use({ map: 'real' })
 
@@ -203,19 +214,12 @@ test.describe('elevation view', () => {
     expect(own).not.toMatch(/snow|safe|condition/i)
   })
 
-  // The high bands are close to white, so the sentence of the relief legend is one tap away.
-  test('says the shading is relief behind its "i", in the words of the relief legend', async ({
-    page,
-    isMobile,
-  }) => {
+  // The high bands are close to white, so the sentence of the relief legend stays with them.
+  test('says the shading is relief, in the words of the relief legend', async ({ page }) => {
     await open(page)
     const relief = legend(page, 'Relief')
-    const note = await (isMobile ? relief.locator('.legend__note') : relief).first().innerText()
+    const note = await relief.locator('.legend__note').first().innerText()
     await pickView(page, 'Elevation')
-    // A phone has no "i": the sheet says it at its low height.
-    if (!isMobile) {
-      await legend(page, 'Elevation').getByRole('button', { name: 'Elevation details' }).click()
-    }
     await expect(legend(page, 'Elevation').getByText(note, { exact: true })).toBeVisible()
   })
 
@@ -236,7 +240,7 @@ test.describe('elevation view', () => {
       await page.setViewportSize({ width, height })
       await open(page)
       if (line) {
-        await page.locator('input[type=file]').setInputFiles({
+        await openGpx(page, {
           name: 'line.gpx',
           mimeType: 'application/gpx+xml',
           buffer: Buffer.from(
@@ -252,11 +256,9 @@ test.describe('elevation view', () => {
         const box = page.locator(':is(.legend, .view-sheet:not([hidden]) .view-sheet__peek)')
         await expect(box).toBeInViewport({ ratio: 1 })
         const controls = [
-          '.view-picker__button',
-          '.open-track',
-          width > 720 ? '.search__field' : '.search__open',
+          ...topRow(page),
           '.compass',
-          ...switcher(width),
+          ...deskBar(page),
           '.maplibregl-ctrl-attrib',
           LEGEND,
           ...(line && !inSheet(page) ? ['.track-panel'] : []),

@@ -1,6 +1,6 @@
 import { pickView, stretchRevealLimit } from './map-views'
 import { mockDem, mockMapterhorn } from './mapterhorn-mock'
-import { expect, type Page, test } from './test'
+import { expect, flyToPyrenees, type Page, test } from './test'
 
 test.use({ map: 'real' })
 
@@ -174,15 +174,14 @@ test.describe('colours come all at once', () => {
     await expect(loading(page)).toHaveText('Colours incomplete', { timeout: 30_000 })
   })
 
-  // Only a computer has the zone switcher that starts such a flight.
-  test('are held during a region flight, and a hand on the map hides nothing', {
+  test('are held during a flight, and a hand on the map hides nothing', {
     tag: '@computer-size',
   }, async ({ page }) => {
     await start(page, '')
     await pickView(page, 'Slope')
     await expect.poll(() => opacity(page), { timeout: 60_000 }).toBeUndefined()
     const held = await countHolds(page)
-    await page.locator('.segmented label', { hasText: 'Pyrenees' }).click()
+    await flyToPyrenees(page)
     await held()
     await expect.poll(() => opacity(page), { timeout: 60_000 }).toBeUndefined()
 
@@ -246,7 +245,7 @@ test.describe('sharper relief on a dense screen', () => {
     await start(page)
     if (isMobile) return expect(await shadings(page)).toEqual([true, null])
     await expect.poll(() => shadings(page), { timeout: 120_000 }).toEqual([false, true])
-    await page.locator('.segmented label', { hasText: 'Pyrenees' }).click()
+    await flyToPyrenees(page)
     await expect.poll(() => shadings(page)).toEqual([true, false])
     await expect.poll(() => shadings(page), { timeout: 120_000 }).toEqual([false, true])
   })

@@ -523,13 +523,13 @@ test('says that short steep faces can read flatter', { tag: '@light-map' }, asyn
   await mockWinterDem(page, { zooms: [12, 13] })
   await open(page, at(13))
   const faces = legend(page).getByText('Short steep faces can read flatter than they are.')
-  // The sheet of a phone says it further down, with no "i": at its full height, by scrolling.
+  await raise(page)
+  // On a phone it is further down: at the full height, by scrolling.
   if (isMobile) {
-    await raise(page)
     await page.getByRole('button', { name: 'Change the height of the panel' }).press('ArrowUp')
     await settled(page.locator('.view-sheet'))
     await faces.scrollIntoViewIfNeeded()
-  } else await legend(page).getByRole('button', { name: 'Winter details' }).click()
+  }
   await inSight(faces)
   // The two sentences are read with no tap, as before.
   await bothSentences(page)

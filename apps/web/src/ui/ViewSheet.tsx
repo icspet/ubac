@@ -1,6 +1,7 @@
 import { FLIGHT } from '@ubac/map-engine'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import {
+  Children,
   type ReactNode,
   type RefObject,
   useContext,
@@ -9,7 +10,9 @@ import {
   useState,
 } from 'react'
 import { createPortal } from 'react-dom'
-import { motionQuery } from '../media'
+import { motionQuery, ROOMY } from '../media'
+import { Icon } from './Icon'
+import { LineButtons } from './LineButtons'
 import { LineWarning, type SheetTab, SheetTabContext } from './SheetTabs'
 import {
   folding,
@@ -29,14 +32,19 @@ import {
   type Trail,
 } from './sheet'
 import { advance, atRest, type Spring } from './spring'
+import { useMedia } from './useMedia'
 
 /** A turn of a wheel smaller than this is not asking for another height. */
 const WHEEL = 20
+/** What the script says of a sheet that is dragged. */
+const MARKS = ['data-tight', 'data-crowded', 'data-folded', 'data-over']
 /** The least of the details that is worth scrolling under the head, in pixels. */
 const BODY_LEFT = 96
 
 /** Each view draws a sheet of its own, and the next one opens at the same height. */
 let kept: SheetHeight = 'low'
+/** The same on a computer, where a view shows its details or not. */
+let keptOpen = false
 /** The sheet on screen, whose low height is the one the page knows. */
 let shownSheet: HTMLElement | null = null
 
@@ -69,8 +77,9 @@ interface Props {
 }
 
 /**
- * The panel at the foot of a phone held upright, with three heights (spec 022). It is moved by
- * `transform` alone, so dragging it lays nothing out and draws nothing on the map.
+ * What a view, a line or the places say (spec 022). At the foot of a phone held upright it has
+ * three heights, and is moved by `transform` alone, so dragging it lays nothing out and draws
+ * nothing on the map. On a computer it stands at the left, and a button shows the details of a view.
  */
 export function ViewSheet(props: Props) {
   const {
@@ -95,6 +104,11 @@ export function ViewSheet(props: Props) {
   const tabs = useContext(SheetTabContext)
   const away = tabs.tab !== null && tabs.tab !== tab
   const [height, setHeight] = useState<SheetHeight>('low')
+  const desk = useMedia(ROOMY)
+  const [open, setOpen] = useState(keptOpen)
+  // What is used and not only read stays open, and some views have nothing more to say.
+  const folds = raised === undefined && Children.toArray(children).length > 0
+  const shown = desk ? (open || !folds ? 'full' : 'low') : height
   const actions = useRef<{
     press: () => void
     step: (up: boolean) => void
@@ -106,6 +120,11 @@ export function ViewSheet(props: Props) {
   const onMap = useRef<() => void>(() => {})
 
   useLayoutEffect(() => {
+    if (desk) {
+      told.current?.(true)
+      // Left there, it would be taken for raised on a phone.
+      return () => told.current?.(false)
+    }
     const section = root.current
     const part = (name: string) => section?.querySelector<HTMLElement>(`.view-sheet__${name}`)
     const [all, head, shown, body] = ['all', 'head', 'peek', 'body'].map(part)
@@ -353,13 +372,19 @@ export function ViewSheet(props: Props) {
     at = { x: end(), v: 0, target: end() }
     draw()
     setHeight(to)
+    told.current?.(to !== 'low')
     const resized = new ResizeObserver(fit)
     for (const element of [section, app, head]) resized.observe(element)
 
     return () => {
       cancelAnimationFrame(frame)
       resized.disconnect()
+      actions.current = null
+      onMap.current = () => {}
       leave()
+      // On a computer it is where the stylesheet says.
+      for (const moved of [section, body, shown, picker]) moved?.removeAttribute('style')
+      for (const mark of MARKS) section.toggleAttribute(mark, false)
       section.removeEventListener('touchstart', touchStart)
       section.removeEventListener('touchmove', touchMove)
       section.removeEventListener('touchend', touchEnd)
@@ -371,7 +396,7 @@ export function ViewSheet(props: Props) {
       window.removeEventListener('mousemove', mouseMove)
       window.removeEventListener('mouseup', release)
     }
-  }, [root])
+  }, [root, desk])
 
   useLayoutEffect(() => {
     if (raised !== undefined) actions.current?.raise(raised)
@@ -398,28 +423,45 @@ export function ViewSheet(props: Props) {
       ref={root}
       className={`view-sheet view-sheet--${view}`}
       aria-label={label}
-      data-at={height}
+      data-at={shown}
       {...rest}
       hidden={away}
     >
       <div className="view-sheet__all">
         <div className="view-sheet__head">
-          <button
-            type="button"
-            className="view-sheet__grab"
-            aria-label="Change the height of the panel"
-            aria-expanded={height !== 'low'}
-            onClick={() => actions.current?.press()}
-            onKeyDown={(event) => {
-              if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
-              event.preventDefault()
-              actions.current?.step(event.key === 'ArrowUp')
-            }}
-          />
+          {!desk && (
+            <button
+              type="button"
+              className="view-sheet__grab"
+              aria-label="Change the height of the panel"
+              aria-expanded={height !== 'low'}
+              onClick={() => actions.current?.press()}
+              onKeyDown={(event) => {
+                if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
+                event.preventDefault()
+                actions.current?.step(event.key === 'ArrowUp')
+              }}
+            />
+          )}
           <div className="view-sheet__title">
             <h2 dir="auto">{title}</h2>
             <div className="view-sheet__aside">{aside}</div>
+            {desk && folds && (
+              <button
+                type="button"
+                className="view-sheet__more icon-button"
+                aria-label="More about this view"
+                aria-expanded={open}
+                onClick={() => {
+                  keptOpen = !open
+                  setOpen(keptOpen)
+                }}
+              >
+                <Icon name="chevron" />
+              </button>
+            )}
           </div>
+          {desk && tab === 'line' && <LineButtons />}
           {controls && <div className="view-sheet__controls">{controls}</div>}
           <div className="view-sheet__peek">
             {!away && peek}
@@ -427,7 +469,9 @@ export function ViewSheet(props: Props) {
             {tab !== 'view' && !away && <div ref={tabs.setSlot} className="view-sheet__of-view" />}
           </div>
         </div>
-        <div className="view-sheet__body">{children}</div>
+        <div className="view-sheet__body" hidden={desk && raised === undefined && !(folds && open)}>
+          {children}
+        </div>
       </div>
       {away &&
         tab === 'view' &&

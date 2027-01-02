@@ -8,9 +8,10 @@ import {
 } from '@ubac/map-engine'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { type ComponentType, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { MapLost } from './map/MapLost'
 import { MapView } from './map/MapView'
-import { DOCKED, PHONE, PHONE_LOW, PHONE_UPRIGHT } from './media'
+import { DOCKED, PHONE_LOW, ROOMY, TALL } from './media'
 import { isHashHeld } from './track/holdHash'
 import type { OpenedTrack, ReadFailure } from './track/trackCode'
 import { AerialView } from './ui/AerialView'
@@ -19,6 +20,7 @@ import { Compass } from './ui/Compass'
 import { DRAW_ID, DrawButton } from './ui/DrawButton'
 import { ElevationLegend } from './ui/ElevationLegend'
 import { filterHook } from './ui/filterHook'
+import { LineButtons, useLineButtons } from './ui/LineButtons'
 import { LazyPart } from './ui/lazyPart'
 import { MapScale } from './ui/MapScale'
 import { MapTools } from './ui/MapTools'
@@ -40,8 +42,6 @@ import { useMedia } from './ui/useMedia'
 import { usePlaces } from './ui/usePlaces'
 import { useSteadyGlaciers } from './ui/useSteadyGlaciers'
 import { type UnknownGround, useUnknownGround } from './ui/useUnknownGround'
-import { useViewAt } from './ui/useViewAt'
-import { ViewSwitcher } from './ui/ViewSwitcher'
 import { loadContours, loadMapView, saveContours, saveMapView } from './ui/viewState'
 import { WinterView } from './ui/WinterView'
 
@@ -82,23 +82,24 @@ export function App() {
   const [mapView, setMapView] = useState(() => loadMapView())
   const [map, setMap] = useState<MapLibreMap | null>(null)
   const [cannotDraw, setCannotDraw] = useState(false)
-  const [view, pickView] = useViewAt(map)
 
   // The line lives here and nowhere else: not in storage, not in the address. A link carries one
   // only when the user copies it (spec 018). One at a time.
   const [line, setLine] = useState<Line | null>(null)
   const [drawMode, setDrawMode] = useState(false)
   const drawing = drawMode && line?.kind === 'drawn'
-  // Held upright, a phone has the view, the line and the places in one place, one at a time
-  // (spec 022).
+  // The view, the line and the places share one panel, one at a time (spec 022). A low screen has
+  // no room for it.
   const [tab, setTab] = useState<SheetTab>('view')
-  const upright = useMedia(PHONE_UPRIGHT)
+  const tall = useMedia(TALL)
+  const desk = useMedia(ROOMY)
+  const lineButtons = useLineButtons()
   const [slot, setSlot] = useState<HTMLElement | null>(null)
-  const sheetTab = upright ? tab : null
+  const sheetTab = tall ? tab : null
   const hasLine = line !== null
   const tabs = useMemo(
-    () => ({ tab: sheetTab, line: hasLine, slot, setSlot }),
-    [sheetTab, hasLine, slot],
+    () => ({ tab: sheetTab, line: hasLine, slot, setSlot, lineButtons }),
+    [sheetTab, hasLine, slot, lineButtons],
   )
   const places = usePlaces()
   const [failure, setFailure] = useState<ReadFailure | null>(null)
@@ -136,8 +137,6 @@ export function App() {
   // Held sideways and narrow, the drawing panel needs the room of the filter and its note: the
   // filter is put aside until the drawing ends.
   const cramped = useMedia(PHONE_LOW)
-  // On a phone the sheet of the view takes the place of the zone switcher (spec 022).
-  const phone = useMedia(PHONE)
   const putAside = drawing && cramped
   // What the map shows, which the picker, the layers, the panel and the legend all go by. With the
   // filter put aside that is Relief: a picker reading "Filter" over unmarked ground would say
@@ -187,13 +186,26 @@ export function App() {
   const [light, setLight] = useState<{ at: LightAt } | null>(null)
   const onLight = useCallback((at: LightAt | null) => setLight(at && { at }), [])
 
-  const removeLine = useCallback((from: string) => {
-    setLine(null)
-    setTab('view')
-    setDrawMode(false)
-    setFailure(null)
-    document.getElementById(from)?.focus()
+  // The buttons of a line are in its tab on a computer, and what is said of a file is beside them.
+  const toLine = useCallback(() => {
+    if (window.matchMedia(ROOMY).matches) setTab('line')
   }, [])
+  // Once they are where the next render puts them.
+  const focusNext = useRef<string | null>(null)
+  useEffect(() => {
+    if (focusNext.current) document.getElementById(focusNext.current)?.focus()
+    focusNext.current = null
+  })
+  const removeLine = useCallback(
+    (from: string) => {
+      setLine(null)
+      if (!desk) setTab('view')
+      setDrawMode(false)
+      setFailure(null)
+      focusNext.current = from
+    },
+    [desk],
+  )
   // The drawn points live in their component; this is how many there are.
   const drawnPoints = useRef(0)
   const countDrawn = useCallback((points: number) => {
@@ -210,10 +222,11 @@ export function App() {
   // No panel without its line: taking it away takes the line's data with it.
   const fail = useCallback(() => {
     setLine(null)
-    setTab('view')
+    if (desk) setTab('line')
+    else setTab('view')
     setDrawMode(false)
     setFailure('unreadable')
-  }, [])
+  }, [desk])
 
   return (
     <main className="app" data-theme="dark">
@@ -234,17 +247,28 @@ export function App() {
           onContours={switchContours}
           map={map}
         />
-        <DrawButton pressed={drawing} replaces={line?.kind === 'file'} onDraw={toggleDrawing} />
-        <OpenTrack
-          onOpen={openTrack}
-          failure={failure}
-          onFailure={setFailure}
-          drawn={line?.kind === 'drawn'}
-          opened={line?.kind === 'file'}
-          hasDrawnLine={hasDrawnLine}
-        />
+        {!desk && (
+          <SheetTabContext value={tabs}>
+            <LineButtons />
+          </SheetTabContext>
+        )}
       </header>
-      <SearchBox map={map} places={upright ? places : null} />
+      {createPortal(
+        <>
+          <DrawButton pressed={drawing} replaces={line?.kind === 'file'} onDraw={toggleDrawing} />
+          <OpenTrack
+            onReading={toLine}
+            onOpen={openTrack}
+            failure={failure}
+            onFailure={setFailure}
+            drawn={line?.kind === 'drawn'}
+            opened={line?.kind === 'file'}
+            hasDrawnLine={hasDrawnLine}
+          />
+        </>,
+        lineButtons,
+      )}
+      <SearchBox map={map} places={tall ? places : null} />
       <Compass map={map} />
       <MapTools map={map} />
       <MapScale map={map} />
@@ -312,15 +336,10 @@ export function App() {
         )}
         {sheetTab === 'line' && !line && <NoLineSheet map={map} />}
         {sheetTab === 'places' && (
-          <PlacesSheet map={map} places={places} onGo={() => setTab('view')} />
+          <PlacesSheet map={map} places={places} onGo={() => !desk && setTab('view')} />
         )}
         {sheetTab && <SheetTabs view={shownView} tab={sheetTab} onTab={setTab} />}
       </SheetTabContext>
-      {!phone && (
-        <footer className="chrome chrome--bottom">
-          <ViewSwitcher value={view} onChange={pickView} />
-        </footer>
-      )}
       <MapLost map={map} cannotDraw={cannotDraw} />
     </main>
   )

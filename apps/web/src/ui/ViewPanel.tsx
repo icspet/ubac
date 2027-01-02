@@ -1,7 +1,7 @@
 import type { MapViewId } from '@ubac/map-engine'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import type { ReactNode } from 'react'
-import { PHONE_UPRIGHT } from '../media'
+import { TALL } from '../media'
 import { GreyKey } from './UnknownKey'
 import { useMedia } from './useMedia'
 import { ViewSheet } from './ViewSheet'
@@ -39,7 +39,7 @@ interface Props {
   view: MapViewId
   label: string
   slots: ViewSlots
-  /** How a computer lays the parts out, in its legend. */
+  /** How a low screen lays the parts out, in its legend. */
   wide: (slots: ViewSlots) => ReactNode
   id?: string
   'data-card'?: boolean
@@ -47,9 +47,9 @@ interface Props {
   'data-source'?: string
 }
 
-/** The legend of a view: a box over the map on a computer, the sheet on a phone held upright. */
+/** The legend of a view: the panel with tabs, or a box over the map of a low screen. */
 export function ViewPanel({ map, view, label, slots, wide, ...rest }: Props) {
-  if (!useMedia(PHONE_UPRIGHT))
+  if (!useMedia(TALL))
     return (
       <section className={`legend legend--${view} surface`} aria-label={label} {...rest}>
         {wide(slots)}
