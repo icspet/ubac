@@ -410,9 +410,16 @@ export function ViewSheet(props: Props) {
     const flies = (event: object) => {
       if (FLIGHT in event) down()
     }
+    // The keyboard goes to the map or its credit, which a raised sheet covers.
+    const focused = (event: FocusEvent) => {
+      if ((event.target as Element).matches(':focus-visible')) down()
+    }
+    const container = map.getContainer()
+    container.addEventListener('focusin', focused)
     map.on('click', down)
     map.on('movestart', flies)
     return () => {
+      container.removeEventListener('focusin', focused)
       map.off('click', down)
       map.off('movestart', flies)
     }

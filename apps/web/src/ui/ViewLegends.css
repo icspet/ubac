@@ -109,3 +109,27 @@
     white-space: nowrap;
   }
 }
+
+/* A computer zoomed to 400 % (320x256): one column, and what does not fit scrolls. */
+@media (--low) and (--slim) {
+  .legend {
+    box-sizing: border-box;
+    padding-inline: 8px;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+
+  .legend[class] .legend__list {
+    grid-auto-flow: row;
+    grid-template-rows: none;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .legend .legend__figure {
+    white-space: normal;
+  }
+
+  .legend .legend__head {
+    flex-wrap: wrap;
+  }
+}

@@ -139,8 +139,11 @@
   padding-right: 40px;
 }
 
+/* Underlined: the colour alone is too close to that of the words around it. */
 .maplibregl-ctrl-attrib a {
   color: var(--ubac-grafit-200);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 /* The "i" stays on the side the box is held by, so that opening and folding never move it: the
