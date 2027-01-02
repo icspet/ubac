@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import AxeBuilder from '@axe-core/playwright'
 import { pickView } from './map-views'
+import { ON_ICE } from './mapterhorn-mock'
 import { expect, inSheet, lowerSheet, type Page, SHEET, showTab, test } from './test'
 
 test.use({ map: 'light' })
@@ -215,6 +216,19 @@ test('says of the view only the warning of its colours', async ({ page }) => {
   await pickView(page, 'Relief')
   await showTab(page, 'places')
   await expect(said).toBeEmpty()
+})
+
+test('leaves the glacier note to the other tabs', async ({ page }) => {
+  await page.goto(`/?view=slope#12/${ON_ICE[1]}/${ON_ICE[0]}`)
+  await page.locator('[data-map-ready]').waitFor()
+  const note = page.locator(SHEET).getByText(/^Glacier:/)
+  for (const tab of ['view', 'line'] as const) {
+    await showTab(page, tab)
+    await expect(note).toBeVisible()
+  }
+  await showTab(page, 'places')
+  await expect(page.locator(SHEET).getByText('Slope is not avalanche danger.')).toBeVisible()
+  await expect(note).toBeHidden()
 })
 
 test('the warning of the colours on the map is read in every tab', async ({ page }) => {

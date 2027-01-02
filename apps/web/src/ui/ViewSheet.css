@@ -508,7 +508,8 @@
   display: inline;
 }
 
-/* The saved places. Of the view they say its name, its date and its warning, and not the rest. */
+/* The saved places. Of the view they say its name, its date and its warning. Not the glacier
+   note, which the other tabs have (spec 002, FR-023). */
 .view-sheet--places .view-sheet__of-view .glacier-note {
   display: none;
 }
