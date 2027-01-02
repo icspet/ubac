@@ -34,12 +34,18 @@ export interface Coverage {
   source: string
 }
 
-export interface SlopeReport {
+/** What one reference says of the classes. */
+export interface ModelReport {
   reference: { url: string; lastModified: string }
   all: Agreement
   /** By the class of the reference. */
   classes: Record<string, Agreement>
   massifs: Record<string, Agreement>
+}
+
+export interface SlopeReport {
+  catalonia: ModelReport
+  alps: ModelReport
   archives: Record<string, Coverage>
 }
 
@@ -99,10 +105,15 @@ export function regressions(before: SlopeReport, now: SlopeReport): string[] {
     if (is.within < was.within - SLACK) say('within tolerance', was.within, is.within)
     if (is.gentler > was.gentler + SLACK) say('painted gentler', was.gentler, is.gentler)
   }
-  compare('all', before.all, now.all)
-  for (const name of CLASS_NAMES) compare(name, before.classes[name], now.classes[name])
-  for (const name of Object.keys(before.massifs)) {
-    compare(name, before.massifs[name], now.massifs[name])
+  for (const where of ['catalonia', 'alps'] as const) {
+    const [was, is] = [before[where], now[where]]
+    compare(`${where}, all`, was.all, is.all)
+    for (const name of CLASS_NAMES) {
+      compare(`${where}, ${name}`, was.classes[name], is.classes[name])
+    }
+    for (const name of Object.keys(was.massifs)) {
+      compare(name, was.massifs[name], is.massifs[name])
+    }
   }
   for (const [name, was] of Object.entries(before.archives)) {
     const is = now.archives[name]
@@ -112,7 +123,7 @@ export function regressions(before: SlopeReport, now: SlopeReport): string[] {
     }
     if (is.tiles < was.tiles) found.push(`${name}: ${was.tiles} tiles before, ${is.tiles} now`)
     else if (is.tiles < is.expected) found.push(`${name}: ${is.expected - is.tiles} tiles missing`)
-    // The only sign of coarser data where the reference has no points, as in the Alps.
+    // The only sign of coarser data where no reference has points, as in Austria.
     const [a, b] = [enlargedShare(was), enlargedShare(is)]
     if (b > a + SLACK) found.push(`${name}: enlarged ${percent(a)} before, ${percent(b)} now`)
   }
@@ -135,23 +146,36 @@ function table(head: string, rows: Record<string, Agreement>) {
   ]
 }
 
+const figures = ({ all, classes, massifs }: ModelReport) => [
+  ...table('Classe de la referència', { ...classes, Totes: all }),
+  '',
+  ...table('Massís', massifs),
+  '',
+]
+
 /** The report to read, in the language of the specs. Its figures are those of the JSON beside it. */
-export function markdown({ reference, all, classes, massifs, archives }: SlopeReport): string {
+export function markdown({ catalonia, alps, archives }: SlopeReport): string {
   return `${[
     '# Les classes de pendent contra un model independent',
     '',
     "L'escriu `pnpm validate:slope-report`. No s'edita a mà.",
     '',
-    `La referència és el model d'elevacions de 5 m de l'[ICGC](${reference.url}), canviat per última vegada el ${reference.lastModified}. Només cobreix Catalunya: no diu res dels Alps ni de la resta dels Pirineus. El pendent es compara a la nostra quadrícula, amb una finestra d'uns 21 m.`,
+    "Hi ha dues referències, una a Catalunya i una als Alps francesos. No n'hi ha cap a la resta dels Pirineus ni a Suïssa, Itàlia o Àustria. El pendent es compara a la nostra quadrícula, amb una finestra d'uns 21 m.",
     '',
     `Els punts són fixos: un de cada ${STEP} píxels de z13 en horitzontal i en vertical, en un quadrat al voltant de cada massís. On dos quadrats se sobreposen, el punt compta un sol cop, al primer massís.`,
     '',
     `«Més pla» i «més dret» compten els punts que són a ${TOLERANCE_DEGREES}° o més de la classe que es pinta. Pintar més pla del que és és el pitjor dels dos errors.`,
     '',
-    ...table('Classe de la referència', { ...classes, Totes: all }),
+    '## Catalunya',
     '',
-    ...table('Massís', massifs),
+    `La referència és el model d'elevacions de 5 m de l'[ICGC](${catalonia.reference.url}), canviat per última vegada el ${catalonia.reference.lastModified}. És d'un altre productor que les nostres dades: prova la font i el procés.`,
     '',
+    ...figures(catalonia),
+    '## Alps francesos',
+    '',
+    `La referència és el model [LiDAR HD](${alps.reference.url}) de l'IGN, portat a cel·les de 5 m i consultat el ${alps.reference.lastModified}. En molts llocs les nostres dades ja surten d'aquest mateix model: allà prova que el procés no canvia el pendent, però no diu si la font té errors.`,
+    '',
+    ...figures(alps),
     '## Arxius',
     '',
     "| Arxiu | Tessel·les a z13 | Ampliades d'un model més gruixut | Dades d'elevació del | Construït el |",

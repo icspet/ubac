@@ -28,6 +28,18 @@ export const MASSIFS: { name: string; lat: number; lon: number }[] = [
   { name: 'Comaloforno', lat: 42.5706, lon: 0.8241 },
 ]
 
+/** Massif centres in the French Alps, from north to south, where the IGN has its LiDAR HD model. */
+export const ALPINE_MASSIFS: typeof MASSIFS = [
+  { name: 'Aiguilles Rouges', lat: 45.982, lon: 6.866 },
+  { name: 'Aiguille du Midi', lat: 45.879, lon: 6.887 },
+  { name: 'Grande Casse', lat: 45.405, lon: 6.827 },
+  { name: 'Belledonne', lat: 45.171, lon: 5.991 },
+  { name: 'Mont Thabor', lat: 45.114, lon: 6.564 },
+  { name: 'La Meije', lat: 45.004, lon: 6.308 },
+  { name: 'Barre des Écrins', lat: 44.922, lon: 6.36 },
+  { name: 'Mont Gélas', lat: 44.122, lon: 7.385 },
+]
+
 /** mulberry32: a small seeded generator, enough to be repeatable. */
 function random(seed: number) {
   let a = seed
