@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { UNKNOWN_COLOUR } from '../unknown/colour'
 import { gradedColour, gradeEnds, type SlopeClass, slopeClass, slopeColor } from './classify'
 import type { DecodedImage, TileId } from './core'
 import type { DemData } from './dem-source'
@@ -286,6 +287,22 @@ describe('the colours', () => {
         const jump = apart(gradedColour(high - 0.001), gradedColour(high), m)
         expect(jump).toBeGreaterThan(inside * 1.4)
       }
+    },
+  )
+
+  it.each(Object.entries(eyes))(
+    'stay apart from each other and from ground with no data, and get darker: %s',
+    (_, m) => {
+      const classes = ([30, 35, 40, 45] as const).map((cls) => slopeColor(cls))
+      const all = [
+        ...classes,
+        [1, 3, 5].map((i) => Number.parseInt(UNKNOWN_COLOUR.slice(i, i + 2), 16)),
+      ]
+      for (const [i, a] of all.entries()) {
+        for (const b of all.slice(i + 1)) expect(apart(a, b, m)).toBeGreaterThan(0.1)
+      }
+      const light = classes.map((colour) => lab(seen(colour, m))[0])
+      expect(light).toEqual([...light].sort((a, b) => b - a))
     },
   )
 
