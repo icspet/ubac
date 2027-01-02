@@ -536,7 +536,7 @@ for (const { size, levels, answer, day } of [
       expect(y).toBeGreaterThan(row.y + row.height)
       expect(y).toBeLessThan(c.y)
       // What it covers cannot be reached.
-      await expect(page.locator('.chrome--bottom')).toBeHidden()
+      await expect(page.locator('.sheet-tabs')).toBeHidden()
       await expect(page.locator(':is(.legend, .view-sheet)')).toBeHidden()
     }
     expect(c.x).toBeGreaterThanOrEqual(0)

@@ -5,17 +5,19 @@ import { pickView } from './map-views'
 import { mockDem, mockMapterhorn } from './mapterhorn-mock'
 import { at, mockSlopedDem, VALLEY } from './sloped-dem'
 import {
+  deskBar,
   expect,
   inSheet,
   LEGEND,
   lowerSheet,
   mapSettled,
+  openGpx,
   type Page,
   showCharts,
   showTab,
   sizeTag,
-  switcher,
   test,
+  topRow,
 } from './test'
 import { withoutIce } from './without-ice'
 
@@ -77,7 +79,7 @@ const marks = (page: Page) =>
 async function open(page: Page, file = gpx()) {
   await page.goto('/')
   await page.locator('[data-map-ready]').waitFor()
-  await page.locator('input[type=file]').setInputFiles(file)
+  await openGpx(page, file)
   await expect(figure(page, 'Distance')).toBeVisible()
   await showCharts(page)
   await expect(chart(page)).toBeVisible()
@@ -262,7 +264,7 @@ test.describe('line profile', () => {
     await page.route(/profile\.worker/, (route) => route.abort())
     await page.goto('/')
     await page.locator('[data-map-ready]').waitFor()
-    await page.locator('input[type=file]').setInputFiles(gpx())
+    await openGpx(page, gpx())
     await expect(panel(page)).toContainText('The terrain could not be read')
     await expect(panel(page)).not.toContainText('Reading terrain data')
     await expect.poll(async () => (await marks(page)).map((m) => m.slope)).toEqual([null])
@@ -655,7 +657,7 @@ test.describe('line profile', () => {
     await mockSlopedDem(page)
     await page.goto('/')
     await page.locator('[data-map-ready]').waitFor()
-    await page.locator('input[type=file]').setInputFiles(gpx({ rows: [200, 200] }))
+    await openGpx(page, gpx({ rows: [200, 200] }))
     await expect(panel(page)).toBeVisible()
     await showCharts(page)
     await expect(panel(page)).toContainText('A chart needs two points apart.')
@@ -700,12 +702,10 @@ test.describe('line profile', () => {
             await toggle(page).click()
           }
           const controls = [
-            '.view-picker__button',
-            '.open-track',
-            width > 720 ? '.search__field' : '.search__open',
+            ...topRow(page),
             '.compass',
             // Held sideways it leaves its room to the line's panel.
-            ...(height > 500 ? switcher(width) : []),
+            ...deskBar(page),
             '.maplibregl-ctrl-attrib',
             LEGEND,
             ...(inSheet(page) ? [] : ['.track-panel']),

@@ -135,15 +135,6 @@
   color: var(--ubac-neu);
 }
 
-@media (--wide) and (--tall) {
-  /* What went wrong with another file goes to the side the panel leaves free. */
-  .app:has(.track-panel) .track-message {
-    left: var(--ubac-edge-left);
-    translate: none;
-    max-width: min(var(--ubac-panel-width), calc(100vw - 424px));
-  }
-}
-
 @media (--phone) and (--low) {
   .track-panel__name {
     -webkit-line-clamp: 1;
@@ -177,10 +168,6 @@
   /* The key of the line's colours needs the room of the zone switcher. */
   .app:has(.steep-key) {
     --steep-key: 64px;
-  }
-
-  .app:has(.steep-key) .chrome--bottom {
-    display: none;
   }
 
   .track-panel {

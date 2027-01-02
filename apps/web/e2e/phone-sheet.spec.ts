@@ -8,6 +8,7 @@ import {
   expect,
   frameDrawn,
   LINE,
+  openGpx,
   type Page,
   SHEET,
   settled,
@@ -423,18 +424,41 @@ test.describe('the phone sheet', { tag: '@phone-size' }, () => {
   }
 })
 
-test.describe('the legend of a computer', { tag: '@computer-size' }, () => {
-  test('has no sheet and keeps the zone switcher', async ({ page }) => {
+test.describe('a computer', { tag: '@computer-size' }, () => {
+  test('has the same tabs in a panel that stays open, with no handle and no zones', async ({
+    page,
+  }) => {
+    await open(page, { width: 1440, height: 900 })
+    await expect(handle(page)).toHaveCount(0)
+    await expect(page.getByRole('radio', { name: 'Europe' })).toHaveCount(0)
+    for (const tab of ['line', 'places', 'view'] as const) {
+      await showTab(page, tab)
+      await expect(sheet(page).locator('.view-sheet__peek')).toBeInViewport()
+    }
+  })
+
+  test('offers more only where a view has more to say', async ({ page }) => {
+    await open(page, { width: 1440, height: 900 })
+    const more = sheet(page).getByRole('button', { name: 'More about this view' })
+    await expect(more).toHaveCount(0)
+    await pickView(page, 'Slope')
+    await more.click()
+    await expect(sheet(page).getByRole('link', { name: 'Avalanche bulletins' })).toBeVisible()
+    await showTab(page, 'line')
+    await expect(more).toHaveCount(0)
+  })
+
+  test('keeps the separate legend on a low window', async ({ page }) => {
+    await page.setViewportSize({ width: 844, height: 390 })
     await page.goto('/')
     await expect(page.locator('.legend')).toBeVisible()
     await expect(sheet(page)).toHaveCount(0)
-    await expect(page.getByRole('radio', { name: 'Europe' })).toBeVisible()
   })
 })
 
 const NAME = 'A long day out from the hut to the lake and over the pass'
 async function openLine(page: Page) {
-  await page.locator('input[type=file]').setInputFiles({
+  await openGpx(page, {
     name: 'line.gpx',
     mimeType: 'application/gpx+xml',
     buffer: Buffer.from(

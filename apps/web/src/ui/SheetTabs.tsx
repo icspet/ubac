@@ -6,7 +6,7 @@ import { Segmented } from './Segmented'
 
 export type SheetTab = 'view' | 'line' | 'places'
 
-/** Which sheet is at the foot of a phone held upright, and null on any other screen. */
+/** Which tab of the panel is on screen, and null on a screen too low to have them. */
 export const SheetTabContext = createContext<{
   tab: SheetTab | null
   /** Whether there is a line on the map. */
@@ -14,7 +14,9 @@ export const SheetTabContext = createContext<{
   /** Where the sheet of another tab says what the view says of itself. */
   slot: HTMLElement | null
   setSlot: (slot: HTMLElement | null) => void
-}>({ tab: null, line: false, slot: null, setSlot: () => {} })
+  /** See `LineButtons`. */
+  lineButtons: HTMLElement | null
+}>({ tab: null, line: false, slot: null, setSlot: () => {}, lineButtons: null })
 
 /** Said wherever a line is on the map and its own sheet is not there to say it (constitution I). */
 export function LineWarning() {
@@ -28,7 +30,7 @@ interface Props {
   onTab: (tab: SheetTab) => void
 }
 
-/** The row at the foot of a phone held upright, over the sheet at any height (spec 022). */
+/** The row at the foot of the screen: on a phone, over the sheet at any height (spec 022). */
 export function SheetTabs({ view, tab, onTab }: Props) {
   return (
     <div className="sheet-tabs">

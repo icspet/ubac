@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url'
-import { expect, type Page, test } from './test'
+import { atDesk, expect, type Page, test } from './test'
 
 test.use({ map: 'heights' })
 
@@ -61,16 +61,20 @@ test.describe('compass', () => {
     expect(await compass.evaluate((el) => getComputedStyle(el).borderRadius)).toMatch(/50%|24px/)
   })
 
-  test('is visible at bearing 0 and sits at the top centre', async ({ page }, info) => {
+  test('is visible at bearing 0 and sits at the top', async ({ page }) => {
     const compass = page.getByRole('button', { name: 'Reset bearing to north, bearing 0°' })
     await expect(compass).toBeVisible()
     const box = await compass.boundingBox()
     const viewport = page.viewportSize()
     if (!box || !viewport) throw new Error('no box')
-    expect(box.x + box.width / 2).toBeCloseTo(viewport.width / 2, 0)
-    // On the phone it sits under the top row, on the desktop in it.
-    if (info.project.name === 'mobile') expect(box.y).toBeGreaterThan(48)
-    else expect(box.y).toBeLessThan(32)
+    // In the middle of a phone, under the top row; on a computer in the row, by the right edge.
+    if (atDesk(page)) {
+      expect(box.x).toBeGreaterThan(viewport.width - 200)
+      expect(box.y).toBeLessThan(32)
+    } else {
+      expect(box.x + box.width / 2).toBeCloseTo(viewport.width / 2, 0)
+      expect(box.y).toBeGreaterThan(48)
+    }
   })
 
   test('the needle follows the map bearing within 1 degree and the letters stay upright', async ({

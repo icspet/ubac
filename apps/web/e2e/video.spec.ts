@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { mockAerial } from './aerial-mock'
 import { at, mockSlopedDem } from './sloped-dem'
-import { expect, mapSettled, type Page, test } from './test'
+import { expect, mapSettled, openGpx, type Page, test } from './test'
 
 test.use({ map: 'real' })
 
@@ -40,7 +40,7 @@ async function open(page: Page) {
   }, FRAMES)
   await page.goto('/')
   await page.locator('[data-map-ready]').waitFor()
-  await page.locator('input[type=file]').setInputFiles(gpx())
+  await openGpx(page, gpx())
   await expect(button(page)).toBeEnabled()
 }
 

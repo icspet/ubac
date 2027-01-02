@@ -6,7 +6,7 @@ import { writePmtiles } from '../../../packages/slope-build/src/pmtiles-writer'
 import { FORBIDDEN } from './forbidden'
 import { mockDem, mockMapterhorn, serveRanges } from './mapterhorn-mock'
 import { at, mockSlopedDem } from './sloped-dem'
-import { expect, inSheet, keepPicture, type Page, sizeTag, test } from './test'
+import { expect, inSheet, keepPicture, type Page, pressDraw, sizeTag, test } from './test'
 
 test.use({ map: 'light' })
 
@@ -93,7 +93,7 @@ const handles = (page: Page) => page.locator('.draw-point')
 async function start(page: Page, url = VIEW) {
   await page.goto(url)
   await page.locator('[data-map-ready]').waitFor()
-  await page.getByRole('button', { name: 'Draw', exact: true }).click()
+  await pressDraw(page)
   await page.waitForFunction(
     () => window.__ubacMap?.areTilesLoaded() && !window.__ubacMap.isMoving(),
   )

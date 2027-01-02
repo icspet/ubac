@@ -28,23 +28,19 @@
    row. */
 @custom-media --tight-row (max-width: 1199px);
 @custom-media --no-labels (max-width: 469px), (max-width: 720px) and (max-height: 500px),
-  (min-width: 721px) and (max-width: 839px);
+  (min-width: 721px) and (max-width: 839px) and (max-height: 500px);
 @custom-media --narrowest (max-width: 350px);
 
 /* Too narrow for what a low screen puts side by side. */
 @custom-media --slim (max-width: 479px);
 
-/* The filter: where it goes under the compass, and the smallest phones. */
-@custom-media --under-799 (max-width: 799px);
+/* The smallest phones. */
 @custom-media --smallest (max-width: 379px);
 @custom-media --low-or-smallest (max-height: 500px), (max-width: 379px);
 @custom-media --short (max-height: 700px);
 @custom-media --very-short (max-height: 640px);
 @custom-media --shortest (max-height: 600px);
 @custom-media --barely-tall (max-height: 540px);
-
-/* The top row has no room for the 2D/3D and location buttons beside the compass. */
-@custom-media --narrow-wide (min-width: 721px) and (max-width: 1023px) and (min-height: 501px);
 
 /* A phone held sideways: its top row has room left of the search button. */
 @custom-media --sideways (min-width: 480px) and (max-width: 720px) and (max-height: 500px);
@@ -53,7 +49,6 @@
 @custom-media --lowest (max-height: 340px);
 @custom-media --phone-lowest (--phone) and (--lowest);
 
-/* The avalanche legend is wide: below these it would reach the zone switcher, or have no room
-   beside the panel of a line. */
-@custom-media --under-940 (max-width: 940px);
+/* The bar at the foot of a computer leaves no room for the scale, nor the top row of a low screen
+   for the verb of "Open GPX". */
 @custom-media --under-1060 (max-width: 1060px);

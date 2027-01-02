@@ -16,18 +16,19 @@ import {
 import { FORBIDDEN } from './forbidden'
 import { pickView, stretchRevealLimit, viewList, viewPicker } from './map-views'
 import {
+  atDesk,
+  deskBar,
   expect,
   frameDrawn,
   inSheet,
   LEGEND,
   LINE,
+  lowerSheet,
+  openGpx,
   type Page,
   raise,
-  SHEET,
-  settled,
   showTab,
   sizeTag,
-  switcher,
   test,
 } from './test'
 import { withoutIce } from './without-ice'
@@ -97,7 +98,7 @@ test.describe('avalanche view', () => {
         return line > order.findLastIndex((id) => id.startsWith('ubac-bulletin'))
       })
     const addLine = () =>
-      page.locator('input[type=file]').setInputFiles({
+      openGpx(page, {
         name: 'line.gpx',
         mimeType: 'application/gpx+xml',
         buffer: Buffer.from(GPX),
@@ -147,7 +148,7 @@ test.describe('avalanche view', () => {
     await expect(card(page)).toHaveCount(0)
     await page.evaluate(() => window.__ubacMap?.jumpTo({ center: [6.87, 45.88], zoom: 9 }))
     await page.waitForFunction(() => window.__ubacMap?.areTilesLoaded())
-    expect(asked.length).toBe(before)
+    expect(asked.slice(before)).toEqual([])
     await pickView(page, 'Avalanche')
     await expect.poll(async () => (await visible()).length).toBeGreaterThan(0)
   })
@@ -249,6 +250,7 @@ test.describe('avalanche view', () => {
       'Highest danger of the day in each region. It can change with elevation and aspect.',
     )
     await expect(box).toContainText('Danger 1 is not zero danger.')
+    if (atDesk(page)) await raise(page)
     await expect(box.getByRole('link', { name: 'Official bulletins' })).toHaveAttribute(
       'href',
       'https://www.avalanches.org/',
@@ -285,6 +287,7 @@ test.describe('avalanche view', () => {
       for (const region of Object.keys(REGIONS) as Region[]) {
         expect((await drawnAt(page, region)).colour).toBeNull()
       }
+      if (atDesk(page)) await raise(page)
       await expect(legend(page).getByRole('link', { name: 'Official bulletins' })).toBeVisible()
     })
   }
@@ -568,9 +571,11 @@ test.describe('avalanche view', () => {
       await route.fallback()
     })
     await pickView(page, 'Avalanche')
-    await page.mouse.move(200, 250)
+    // Beside the panel of a computer.
+    const x = (page.viewportSize()?.width ?? 0) - 200
+    await page.mouse.move(x, 250)
     await page.mouse.down()
-    await page.mouse.move(120, 220, { steps: 5 })
+    await page.mouse.move(x - 80, 220, { steps: 5 })
     await page.mouse.up()
     expect(await fillOpacity(page)).toBe(0)
     await expect(loading).toHaveText('Loading')
@@ -782,7 +787,7 @@ test.describe('avalanche view', () => {
       // checked against the legend in credit.spec.ts.
       await creditFolded(page)
       if (line) {
-        await page.locator('input[type=file]').setInputFiles({
+        await openGpx(page, {
           name: 'line.gpx',
           mimeType: 'application/gpx+xml',
           buffer: Buffer.from(GPX),
@@ -803,10 +808,11 @@ test.describe('avalanche view', () => {
         const controls = [
           panel,
           '.view-picker__button',
-          '.open-track',
-          width > 720 ? '.search__field' : '.search__open',
+          // On a computer one is in the panel and the other in the bar.
+          ...(atDesk(page)
+            ? deskBar(page)
+            : ['.open-track', width > 720 ? '.search__field' : '.search__open']),
           '.compass',
-          ...switcher(width),
           '.maplibregl-ctrl-attrib',
           ...(line && !inSheet(page) ? ['.track-panel'] : []),
         ]
@@ -844,13 +850,7 @@ test.describe('avalanche view', () => {
       if (late) await legend(page).getByRole('link').scrollIntoViewIfNeeded()
       await expect(legend(page).getByRole('link')).toBeInViewport({ ratio: 0.98 })
       // Down again, off the region.
-      const sheet = page.locator(SHEET)
-      if (await sheet.count()) {
-        await page
-          .getByRole('button', { name: 'Change the height of the panel' })
-          .press('ArrowDown')
-        await settled(sheet)
-      }
+      await lowerSheet(page)
       await tapRegion(page, 'ES-CT-RF')
       await expect(card(page)).toContainText('Valid until')
       await clear('.region-card')
@@ -861,7 +861,7 @@ test.describe('avalanche view', () => {
   const dayInput = (page: Page, name: 'Today' | 'Tomorrow') =>
     legend(page).getByRole('radio', { name })
   const addLine = async (page: Page) => {
-    await page.locator('input[type=file]').setInputFiles({
+    await openGpx(page, {
       name: 'line.gpx',
       mimeType: 'application/gpx+xml',
       buffer: Buffer.from(GPX),

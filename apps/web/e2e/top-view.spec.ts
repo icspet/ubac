@@ -3,7 +3,16 @@ import { type PmtilesTile, writePmtiles } from '../../../packages/slope-build/sr
 import { encodePng } from '../../../packages/slope-build/src/png'
 import { serveRanges } from './mapterhorn-mock'
 import { mockSlopedDem } from './sloped-dem'
-import { expect, inSheet, type Page, showCharts, test } from './test'
+import {
+  atDesk,
+  expect,
+  inSheet,
+  type Page,
+  pressDraw,
+  showCharts,
+  showLineButtons,
+  test,
+} from './test'
 
 // The camera over real heights: the light map has none.
 test.use({ map: 'heights' })
@@ -34,6 +43,20 @@ function gpx(elevations = true) {
 const panel = (page: Page) => page.getByRole('region', { name: 'Open track' })
 const topButton = (page: Page) => page.getByRole('button', { name: 'View from the top' })
 
+/** Map with nothing on it: over the sheet of a phone, and beside the panel of a computer. */
+const bare = (page: Page): [number, number] => {
+  const { width = 0, height = 0 } = page.viewportSize() ?? {}
+  return [width - 60, height * 0.4]
+}
+
+async function drag(page: Page) {
+  const [x, y] = bare(page)
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x - 140, y, { steps: 10 })
+  await page.mouse.up()
+}
+
 const still = (page: Page) =>
   page.waitForFunction(() => {
     const map = window.__ubacMap
@@ -44,6 +67,7 @@ async function open(page: Page, elevations = true) {
   await page.goto('/')
   await page.locator('[data-map-ready]').waitFor()
   const chooser = page.waitForEvent('filechooser')
+  await showLineButtons(page)
   await page.getByRole('button', { name: 'Open GPX' }).click()
   await (await chooser).setFiles(gpx(elevations))
   await still(page)
@@ -94,7 +118,8 @@ async function expectTopInSight(page: Page) {
   expect(top.x).toBeLessThan(size.width)
   expect(top.y).toBeGreaterThan(size.height / 2)
   expect(top.y).toBeLessThan(size.height - 40)
-  if (inSheet(page)) expect(top.y).toBeLessThan(covered.y)
+  if (atDesk(page)) expect(top.x).toBeGreaterThan(covered.x + covered.width)
+  else if (inSheet(page)) expect(top.y).toBeLessThan(covered.y)
   else if (covered.width > size.width / 2) expect(top.y).toBeGreaterThan(covered.y + covered.height)
   else expect(top.x).toBeLessThan(covered.x)
   // The line runs up the screen from it.
@@ -296,12 +321,7 @@ test('leaves the map where a drag put it when the fine terrain arrives', async (
   await open(page)
   await topButton(page).click()
   await settled(page)
-  // Over the sheet of a phone.
-  const y = (page.viewportSize()?.height ?? 0) * 0.4
-  await page.mouse.move(60, y)
-  await page.mouse.down()
-  await page.mouse.move(200, y, { steps: 10 })
-  await page.mouse.up()
+  await drag(page)
   await expect(topButton(page)).toHaveAttribute('aria-pressed', 'false')
   await settled(page)
   const dragged = await page.evaluate(() => window.__ubacMap?.getCenter())
@@ -324,8 +344,8 @@ test('a press on the map that stops the flight leaves the view', async ({ page }
   await open(page)
   await topButton(page).click()
   await page.waitForFunction(() => window.__ubacMap?.isMoving())
-  // Over the sheet of a phone, which is taller with a glacier in view.
-  await page.mouse.click(60, (page.viewportSize()?.height ?? 0) * 0.4)
+  const [x, y] = bare(page)
+  await page.mouse.click(x, y)
   await expect(topButton(page)).toHaveAttribute('aria-pressed', 'false')
 })
 
@@ -336,12 +356,7 @@ test('uses the measured heights of a file without any, and a drag leaves', async
   await topButton(page).click()
   // The real ground of the line, whose highest point is a little down it from its start.
   await expectAtTheTop(page, 100)
-  // Over the sheet of a phone.
-  const y = (page.viewportSize()?.height ?? 0) * 0.4
-  await page.mouse.move(60, y)
-  await page.mouse.down()
-  await page.mouse.move(200, y, { steps: 10 })
-  await page.mouse.up()
+  await drag(page)
   await expect(topButton(page)).toHaveAttribute('aria-pressed', 'false')
 })
 
@@ -424,7 +439,7 @@ test('is disabled when nothing says which end is up', { tag: '@light-map' }, asy
 test('is not offered while the drawing tools are up', { tag: '@light-map' }, async ({ page }) => {
   await page.goto('/')
   await page.locator('[data-map-ready]').waitFor()
-  await page.locator('.draw-line').click()
+  await pressDraw(page)
   await expect(page.getByRole('button', { name: 'Done' })).toBeVisible()
   await expect(topButton(page)).toHaveCount(0)
 })

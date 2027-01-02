@@ -190,13 +190,6 @@
   }
 }
 
-/* Beside the panel of an open line, which has the right edge. */
-@media (--wide) and (--tall) {
-  .app:has(.track-panel) .region-card {
-    right: calc(var(--ubac-edge-right) + 368px);
-  }
-}
-
 @media (--low) {
   .region-card {
     top: var(--ubac-under-top);

@@ -14,7 +14,7 @@ import {
 } from '@ubac/map-engine/track'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
-import { PHONE_UPRIGHT, ROOMY } from '../media'
+import { TALL } from '../media'
 import { BULLETINS_URL } from '../ui/avalancheCopy'
 import {
   BULLETINS_NOTE,
@@ -95,9 +95,9 @@ export function TrackPanel(props: Props) {
   const failed = useRef(onFail)
   failed.current = onFail
 
-  // A phone held upright has it in the sheet at its foot, where the charts are under the rest.
-  const upright = useMedia(PHONE_UPRIGHT)
-  const [open, setOpen] = useState(() => window.matchMedia(ROOMY).matches)
+  // In the panel with tabs the charts are under the rest; a low screen folds them.
+  const tall = useMedia(TALL)
+  const [open, setOpen] = useState(false)
   const [trim, setTrim] = useState(UNTRIMMED)
   const profile = useLineProfile(track.lines, trim)
   // Not the profile's own: what is trimmed leaves the map without waiting for the terrain.
@@ -129,10 +129,7 @@ export function TrackPanel(props: Props) {
   const charts = useRef<HTMLDivElement>(null)
 
   // The attribution and the phone legend make room for the panel by its height (TrackPanel.css).
-  useEffect(
-    () => (upright ? undefined : publishHeight('--track-panel-height')(panel.current)),
-    [upright],
-  )
+  useEffect(() => (tall ? undefined : publishHeight('--track-panel-height')(panel.current)), [tall])
 
   // The line is on the map while this panel is on the page. A file's line is framed once drawn.
   useEffect(() => {
@@ -416,7 +413,7 @@ export function TrackPanel(props: Props) {
     <LazyPart load={loadVideoDialog} props={{ line: video, onClose: () => setVideo(null) }} />
   )
 
-  if (upright)
+  if (tall)
     return (
       <>
         <ViewSheet

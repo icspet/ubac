@@ -5,7 +5,7 @@ import { COLOURS, type MockedService, mockAerial, PHOTO_URL, type Rgb } from './
 import { FORBIDDEN } from './forbidden'
 import { pickView } from './map-views'
 import { mockDem, mockMapterhorn } from './mapterhorn-mock'
-import { expect, LEGEND, type Page, switcher, test } from './test'
+import { deskBar, expect, LEGEND, type Page, test, topRow } from './test'
 
 test.use({ map: 'light' })
 
@@ -201,7 +201,7 @@ test.describe('aerial view', () => {
     await expect(words).toHaveText('Loading photo')
     const boxes = () =>
       Promise.all(
-        [LEGEND, ...(isMobile ? [] : ['.legend__title', '.segmented']), '.compass'].map(
+        [LEGEND, ...(isMobile ? [] : ['.view-sheet__title', '.sheet-tabs']), '.compass'].map(
           async (selector) => {
             const box = await page.locator(selector).first().boundingBox()
             return Object.values(box ?? {})
@@ -300,11 +300,9 @@ test.describe('aerial view', () => {
       await expect(legend(page).getByRole('status')).toContainText('ICGC (Andorra)')
       await legend(page).evaluate((box) => Promise.all(box.getAnimations().map((a) => a.finished)))
       const controls = [
-        '.view-picker__button',
-        '.open-track',
-        width > 720 ? '.search__field' : '.search__open',
+        ...topRow(page),
         '.compass',
-        ...switcher(width),
+        ...deskBar(page),
         '.maplibregl-ctrl-attrib',
         LEGEND,
       ]

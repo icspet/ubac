@@ -20,6 +20,8 @@ export const FAILURES: Record<ReadFailure, string> = {
 const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes('Files') ?? false
 
 interface Props {
+  /** A file or a link is being read. */
+  onReading: () => void
   onOpen: (track: OpenedTrack, code: TrackCode) => void
   failure: ReadFailure | null
   onFailure: (failure: ReadFailure | null) => void
@@ -32,7 +34,15 @@ interface Props {
 }
 
 /** The button, the drop target, a link's line and what went wrong. All that is in the first load. */
-export function OpenTrack({ onOpen, failure, onFailure, drawn, opened, hasDrawnLine }: Props) {
+export function OpenTrack({
+  onReading,
+  onOpen,
+  failure,
+  onFailure,
+  drawn,
+  opened,
+  hasDrawnLine,
+}: Props) {
   const button = useRef<HTMLButtonElement>(null)
   const keep = useRef<HTMLButtonElement>(null)
   const [pending, setPending] = useState<{ track: OpenedTrack; code: TrackCode } | null>(null)
@@ -51,6 +61,7 @@ export function OpenTrack({ onOpen, failure, onFailure, drawn, opened, hasDrawnL
       reading.current = abort
       onFailure(null)
       setPending(null)
+      onReading()
       setBusy(linked ? 'link' : 'file')
       let loaded = true
       try {
@@ -70,7 +81,7 @@ export function OpenTrack({ onOpen, failure, onFailure, drawn, opened, hasDrawnL
       if (linked && loaded) linkOpened(from)
       setBusy(null)
     },
-    [onOpen, onFailure, hasDrawnLine],
+    [onReading, onOpen, onFailure, hasDrawnLine],
   )
 
   useEffect(() => {

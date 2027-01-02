@@ -349,7 +349,7 @@
 
   /* What the card covers is put away, so that nothing under it can be reached. */
   .app:has(.readout__card[data-pinned="true"]):not(:has(.filter--open))
-    :is(.legend, .view-sheet, .sheet-tabs, .chrome--bottom, .track-panel) {
+    :is(.legend, .view-sheet, .sheet-tabs, .track-panel) {
     visibility: hidden;
   }
 

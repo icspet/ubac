@@ -19,7 +19,7 @@ import {
 } from '@ubac/map-engine'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { PHONE_UPRIGHT } from '../media'
+import { TALL } from '../media'
 import { BULLETINS_URL } from './avalancheCopy'
 import { CopyLink } from './CopyLink'
 import {
@@ -211,12 +211,12 @@ interface Props {
 const filterHeight = publishHeight('--filter-height')
 
 /**
- * The open panel, or what is left of it folded: always with the note and the bulletins. On a phone
- * held upright both are the sheet of every view (spec 022).
+ * The open panel, or what is left of it folded: always with the note and the bulletins. Only a low
+ * screen has them: on the others both are the panel of every view (spec 022).
  */
 export function TerrainFilterPanel({ state, map, view, point, line, unknown }: Props) {
   const { filter, open, setFilter } = state
-  const upright = useMedia(PHONE_UPRIGHT)
+  const tall = useMedia(TALL)
   const zoomedOut = useZoomedOut(map, filter)
   // Only the open panel names it: with no filter, nothing is read.
   const { source } = useViewSource(open ? map : null, { credit: false })
@@ -249,7 +249,7 @@ export function TerrainFilterPanel({ state, map, view, point, line, unknown }: P
   const note = (
     <p className="filter-note">
       {FILTER_NOTE}
-      {upright && ` ${SLOPE_NOTE}`}
+      {tall && ` ${SLOPE_NOTE}`}
       <GreyKey className="filter-key" />
     </p>
   )
@@ -352,7 +352,7 @@ export function TerrainFilterPanel({ state, map, view, point, line, unknown }: P
       <p className="legend__note">Elevation data: Mapterhorn.</p>
       <p className="legend__note">{STEEP_FACES_NOTE}</p>
       {/* In the sheet it is beside the note, always. */}
-      {!upright && (
+      {!tall && (
         <ul className="legend__list">
           <UnknownKey>No data</UnknownKey>
         </ul>
@@ -361,7 +361,7 @@ export function TerrainFilterPanel({ state, map, view, point, line, unknown }: P
     </>
   )
 
-  if (upright) {
+  if (tall) {
     const said = (
       <>
         {status}

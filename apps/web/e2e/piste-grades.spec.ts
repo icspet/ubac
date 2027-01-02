@@ -4,7 +4,7 @@ import { encodeLines } from '../../../packages/map-engine/src/fixtures/encode-ti
 import { writePmtiles } from '../../../packages/slope-build/src/pmtiles-writer'
 import { pickView } from './map-views'
 import { serveRanges } from './mapterhorn-mock'
-import { expect, frameDrawn, test } from './test'
+import { atDesk, expect, frameDrawn, pressDraw, raise, test } from './test'
 
 test.use({ map: 'light' })
 
@@ -86,6 +86,7 @@ test.describe('piste colours by grade (#144)', () => {
     await open(page)
     await expect.poll(() => drawn(page, 'grade')).toEqual(COLOURED)
     await expect.poll(() => drawn(page, 'piste')).toContain('freeride')
+    if (atDesk(page)) await raise(page)
     await expect(page.getByText(NOTE)).toBeVisible()
   })
 
@@ -94,6 +95,7 @@ test.describe('piste colours by grade (#144)', () => {
     await open(page, FAR_ZOOM)
     await expect.poll(() => drawn(page, 'grade')).toEqual(COLOURED)
     expect(await drawn(page, 'piste')).toEqual([])
+    if (atDesk(page)) await raise(page)
     await expect(page.getByText(NOTE)).toBeVisible()
   })
 
@@ -117,7 +119,7 @@ test.describe('piste colours by grade (#144)', () => {
     await mockPistes(page)
     await open(page)
     await expect.poll(() => drawn(page, 'grade')).toEqual(COLOURED)
-    await page.getByRole('button', { name: 'Draw' }).click()
+    await pressDraw(page)
     await expect.poll(() => drawn(page, 'grade')).toEqual([])
     await expect(page.getByText(ANY_NOTE)).toBeHidden()
   })
@@ -125,6 +127,7 @@ test.describe('piste colours by grade (#144)', () => {
   test('colours the pistes of the real archive', async ({ page }) => {
     await open(page)
     await expect.poll(async () => (await drawn(page, 'grade'))?.length).toBeGreaterThan(0)
+    if (atDesk(page)) await raise(page)
     await expect(page.getByText(NOTE)).toBeVisible()
   })
 
@@ -142,6 +145,7 @@ test.describe('piste colours by grade (#144)', () => {
     await mockPistes(page)
     await open(page)
     await expect.poll(() => drawn(page, 'grade')).toEqual(COLOURED)
+    if (atDesk(page)) await raise(page)
     await expect(page.getByText(NOTE)).toBeVisible()
     // The credit folds a few seconds after the map loads: look at the lasting state.
     await expect(page.locator('.maplibregl-ctrl-attrib-inner')).toBeHidden({ timeout: 30_000 })

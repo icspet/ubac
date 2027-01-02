@@ -4,6 +4,7 @@ import { drawnLink } from './drawn-link'
 import { pickView } from './map-views'
 import { ON_ICE } from './mapterhorn-mock'
 import {
+  atDesk,
   closeCredit,
   closeFilter,
   expect,
@@ -12,7 +13,9 @@ import {
   keepPicture,
   LINE,
   type Locator,
+  openGpx,
   type Page,
+  pressDraw,
   SHEET,
   showCharts,
   showTab,
@@ -58,24 +61,22 @@ const moveToIce = (page: Page) =>
 const warning = (page: Page) => legend(page).getByText(/^Glacier/)
 const more = (page: Page) => legend(page).getByText('More below')
 
-/** The controls end inside the legend's glass, and clear of the zone switcher. */
+/** The controls end inside the legend's glass, and clear of the bar of a computer. */
 async function inPlace(page: Page, controls: Locator[]) {
   const glass = await legend(page).boundingBox()
-  // A phone has no zone switcher to stay clear of.
-  const zones = page.locator('.chrome--bottom .segmented')
-  const switcher = (await zones.count()) ? await zones.boundingBox() : null
+  const bar = atDesk(page) ? await page.locator('.sheet-tabs').boundingBox() : null
   if (!glass) throw new Error('the legend is not on screen')
   for (const control of controls) {
     const box = await control.boundingBox()
     if (!box) throw new Error(`${control} is not on screen`)
     expect(box.y + box.height, `${control}`).toBeLessThanOrEqual(glass.y + glass.height + 0.5)
     const under =
-      !!switcher &&
-      box.x < switcher.x + switcher.width &&
-      switcher.x < box.x + box.width &&
-      box.y < switcher.y + switcher.height &&
-      switcher.y < box.y + box.height
-    expect(under, `${control} is under the zone switcher`).toBe(false)
+      !!bar &&
+      box.x < bar.x + bar.width &&
+      bar.x < box.x + box.width &&
+      box.y < bar.y + bar.height &&
+      bar.y < box.y + box.height
+    expect(under, `${control} is under the bar`).toBe(false)
   }
 }
 
@@ -104,7 +105,7 @@ async function openView(page: Page, view: View, line?: boolean) {
   await page.locator('[data-map-ready]').waitFor()
   await pickView(page, view)
   if (line) {
-    await page.locator('input[type=file]').setInputFiles({
+    await openGpx(page, {
       name: 'line.gpx',
       mimeType: 'application/gpx+xml',
       buffer: Buffer.from(GPX),
@@ -193,6 +194,8 @@ test('a warning with no room says that it goes on, and can be read to its end', 
 
 test('a warning that fits says nothing more', async ({ page, isMobile }) => {
   test.skip(isMobile, 'a desktop has the room')
+  // A low window, which has a legend that can scroll.
+  await page.setViewportSize({ width: 1280, height: 480 })
   const release = await openView(page, 'Slope')
   release()
   await expect(warning(page)).toBeVisible({ timeout: 60_000 })
@@ -282,7 +285,7 @@ const sharedLink = () =>
 
 async function openLine(page: Page, line: Line) {
   if (line === 'being drawn' || line === 'drawn') {
-    await page.getByRole('button', { name: 'Draw', exact: true }).click()
+    await pressDraw(page)
     const centre = page.locator('.draw-tools__centre')
     await centre.press('Enter')
     await page.evaluate(() => window.__ubacMap?.panBy([40, 30], { duration: 0 }))
@@ -295,7 +298,7 @@ async function openLine(page: Page, line: Line) {
     }, sharedLink())
     await expect(page.getByRole('heading', { name: 'Shared line' })).toBeVisible()
   } else {
-    await page.locator('input[type=file]').setInputFiles({
+    await openGpx(page, {
       name: 'line.gpx',
       mimeType: 'application/gpx+xml',
       buffer: Buffer.from(ON_ICE_LINE),

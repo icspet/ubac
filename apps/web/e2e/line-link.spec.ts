@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url'
 import { drawnLink } from './drawn-link'
 import { mockDem, mockMapterhorn } from './mapterhorn-mock'
 import { at, mockSlopedDem } from './sloped-dem'
-import { expect, inSheet, type Page, showCharts, test } from './test'
+import { expect, inSheet, openGpx, type Page, pressDraw, showCharts, test } from './test'
 
 test.use({ map: 'heights' })
 
@@ -62,7 +62,7 @@ async function setUp(page: Page) {
 async function openFile(page: Page) {
   await page.goto('/')
   await ready(page)
-  await page.locator('input[type=file]').setInputFiles(gpx())
+  await openGpx(page, gpx())
   await expect(distance(page)).toBeVisible()
 }
 
@@ -173,7 +173,7 @@ test('says so when a line does not fit a link', { tag: '@light-map' }, async ({ 
   }).join('')
   await page.goto('/')
   await ready(page)
-  await page.locator('input[type=file]').setInputFiles({
+  await openGpx(page, {
     ...gpx(),
     buffer: Buffer.from(`<gpx version="1.1"><trk><trkseg>${points}</trkseg></trk></gpx>`),
   })
@@ -193,7 +193,7 @@ test('says that a simplified line is so, before it is copied and once opened', a
   }).join('')
   await page.goto('/')
   await ready(page)
-  await page.locator('input[type=file]').setInputFiles({
+  await openGpx(page, {
     ...gpx(),
     buffer: Buffer.from(`<gpx version="1.1"><trk><trkseg>${points}</trkseg></trk></gpx>`),
   })
@@ -236,7 +236,7 @@ test('brings the sketch and paths notes and the dashes of a drawn line', async (
 test('asks before a link takes a drawn line away', { tag: '@light-map' }, async ({ page }) => {
   await page.goto('/')
   await ready(page)
-  await page.getByRole('button', { name: 'Draw', exact: true }).click()
+  await pressDraw(page)
   const drawn = page.getByRole('region', { name: 'Drawn line' })
   await drawn.getByRole('button', { name: 'Add centre' }).click()
   await page.locator('canvas.maplibregl-canvas').press('ArrowRight')

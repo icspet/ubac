@@ -199,14 +199,6 @@
   }
 }
 
-/* With a line open, the open credit stays in the room under its panel. */
-@media (--tall) {
-  .app:has(.track-panel) .maplibregl-ctrl-attrib-inner {
-    max-height: 60px;
-    overflow-y: auto;
-  }
-}
-
 @media (--low) {
   .app:has(.track-panel) .maplibregl-ctrl-bottom-right {
     top: var(--ubac-under-compass);

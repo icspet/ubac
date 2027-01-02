@@ -1,6 +1,15 @@
 import { pickView, viewPicker } from './map-views'
 import { ANETO_VIEW, mockDem, mockMapterhorn } from './mapterhorn-mock'
-import { closeFilter, expect, filterPanel, keepPicture, openFilter, type Page, test } from './test'
+import {
+  closeFilter,
+  expect,
+  filterPanel,
+  keepPicture,
+  openFilter,
+  type Page,
+  pressDraw,
+  test,
+} from './test'
 
 test.use({ map: 'light' })
 
@@ -109,7 +118,7 @@ test('the address keeps the picked view while the filter is put aside', async ({
   await open(page)
   await pickView(page, 'Filter')
   await closeFilter(page)
-  await page.getByRole('button', { name: 'Draw', exact: true }).click()
+  await pressDraw(page)
   await expect(viewPicker(page)).toHaveAccessibleName('Map view: Relief')
   await expect.poll(() => query(page)).toBe('?view=filter&slope=30-45')
 })
@@ -128,7 +137,14 @@ test('copies the link and says so without moving anything', { tag: '@chromium' }
     await link.boundingBox(),
     await panel(page).locator('.copy-link').boundingBox(),
   ]
-  const before = await boxes()
+  // What the map has to say of its data comes first, and can take a line.
+  await page.waitForFunction(() => window.__ubacMap?.areTilesLoaded())
+  let before = await boxes()
+  await expect(async () => {
+    const last = before
+    before = await boxes()
+    expect(before).toEqual(last)
+  }).toPass({ intervals: [250] })
   await button.click()
   await expect(panel(page).getByRole('button', { name: 'Link copied' })).toBeVisible()
   await expect(panel(page).getByRole('status').filter({ hasText: 'Link copied' })).toHaveCount(1)

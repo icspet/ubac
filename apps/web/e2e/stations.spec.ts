@@ -2,7 +2,7 @@ import { nivoFiles } from '../../../packages/map-engine/src/stations/meteofrance
 import { FORBIDDEN } from './forbidden'
 import { pickView, viewPicker } from './map-views'
 import { CATALAN, FRENCH, mockStations } from './stations-mock'
-import { expect, LINE, type Page, test } from './test'
+import { atDesk, expect, LINE, type Page, pressDraw, raise, test } from './test'
 import { mockWinterDem } from './winter-mock'
 
 // The snow measured at the stations (spec 020), with invented answers.
@@ -149,7 +149,7 @@ test('opens the station nearest the centre with Enter, and closes with Escape', 
 test('adds a point while a line is drawn, and opens no station', async ({ page }) => {
   await open(page)
   await expect.poll(() => drawn(page)).toEqual(ALL)
-  await page.getByRole('button', { name: 'Draw', exact: false }).first().click()
+  await pressDraw(page)
   await tap(page, 'Lower Wood')
   await expect(page.locator(LINE)).toBeVisible()
   await expect(card(page)).toHaveCount(0)
@@ -159,10 +159,7 @@ test('adds a point while a line is drawn, and opens no station', async ({ page }
   }
 })
 
-test('says what the numbers do and do not say, with its key and sources', async ({
-  page,
-  isMobile,
-}) => {
+test('says what the numbers do and do not say, with its key and sources', async ({ page }) => {
   await open(page)
   await expect.poll(() => drawn(page)).toEqual(ALL)
   for (const note of NOTES) {
@@ -170,14 +167,13 @@ test('says what the numbers do and do not say, with its key and sources', async 
   }
   await expect(legend(page)).toContainText('Under 24 h old')
   await expect(legend(page)).toContainText('24 to 48 h old')
+  if (atDesk(page)) await raise(page)
   await expect(legend(page).getByRole('link', { name: 'Météo-France' })).toBeVisible()
   await expect(legend(page).getByRole('link', { name: 'Meteocat' })).toBeVisible()
   await expect(legend(page).getByRole('link', { name: 'Avalanche bulletins' })).toBeVisible()
   const credit = page.locator('.maplibregl-ctrl-attrib-inner')
   await expect(credit.getByRole('link', { name: 'Météo-France' })).toHaveCount(1)
   await expect(credit.getByRole('link', { name: 'Meteocat' })).toHaveCount(1)
-  // The sheet of a phone says it further down, with no "i".
-  if (!isMobile) await legend(page).getByRole('button', { name: 'Stations details' }).click()
   await expect(
     page.getByText(
       'Readings over 48 h old are not shown. Some are automatic and not checked yet: a few centimetres can be an error of the sensor.',

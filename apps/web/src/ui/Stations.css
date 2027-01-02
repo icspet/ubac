@@ -53,10 +53,3 @@
     display: none;
   }
 }
-
-/* Beside the card of a station, which the panel of a line has pushed to the legend's side. */
-@media (--wide) and (--under-1060) and (--tall) {
-  .app:has(.track-panel) .legend--stations[data-card="true"] {
-    display: none;
-  }
-}

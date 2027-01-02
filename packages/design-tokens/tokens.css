@@ -77,10 +77,9 @@
   /* The bottom row stands higher; a low screen uses the tight one. */
   --ubac-edge-bottom: max(24px, env(safe-area-inset-bottom));
   --ubac-edge-bottom-tight: max(var(--ubac-edge), env(safe-area-inset-bottom));
-  /* Where a panel starts under the top row, under the compass row, or ends over the switcher. */
+  /* Where a panel starts under the top row, or under the compass row. */
   --ubac-under-top: calc(var(--ubac-edge-top) + var(--ubac-touch) + 8px);
   --ubac-under-compass: calc(var(--ubac-edge-top) + 2 * var(--ubac-touch) + 16px);
-  --ubac-over-switcher: calc(var(--ubac-edge-bottom) + var(--ubac-touch) + 16px);
   --ubac-radius-panel: 16px;
   --ubac-radius-full: 999px;
   /* Side panels; on a low screen they also stay clear of the compass. */

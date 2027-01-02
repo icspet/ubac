@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { at, mockSlopedDem } from './sloped-dem'
-import { expect, type Page, test } from './test'
+import { expect, openGpx, type Page, pressDraw, test } from './test'
 
 test.use({ map: 'light' })
 
@@ -35,7 +35,7 @@ async function openCard(page: Page, file = gpx(sloped())) {
   await mockSlopedDem(page)
   await page.goto('/')
   await page.locator('[data-map-ready]').waitFor()
-  await page.locator('input[type=file]').setInputFiles(file)
+  await openGpx(page, file)
   const button = page.getByRole('button', { name: 'Make a video, poster or card' })
   await expect(button).toBeEnabled()
   await button.click()
@@ -151,7 +151,7 @@ test('says that a line drawn here is a sketch, and names no file', async ({ page
   const [lng, lat] = at(250)
   await page.goto(`/#14/${lat.toFixed(5)}/${lng.toFixed(5)}`)
   await page.locator('[data-map-ready]').waitFor()
-  await page.getByRole('button', { name: 'Draw', exact: true }).click()
+  await pressDraw(page)
   // Its tools say that a tap now adds a point.
   await page.getByRole('button', { name: 'Done' }).waitFor()
   await page.waitForFunction(() => window.__ubacMap?.areTilesLoaded())

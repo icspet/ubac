@@ -77,10 +77,6 @@
   font: var(--ubac-type-control);
 }
 
-.filter-tabs.segmented {
-  display: none;
-}
-
 /* The body scrolls, not the panel, whose corners stay clear. */
 .filter-body {
   min-height: 0;
@@ -220,13 +216,6 @@
   grid-column: 1 / -1;
 }
 
-/* The panel hangs from its top here: last, the warning moves no button. */
-@media (--roomy) {
-  .filter--open .filter-glacier {
-    order: 1;
-  }
-}
-
 /* The warning's room, taken whether or not it is said, and the warning in the same place. */
 .filter-flat-slot {
   display: grid;
@@ -345,29 +334,6 @@
   text-align: left;
 }
 
-/* The panel in one column: the rose gives up what a 768px high screen lacks, so that the three
-   parts show with nothing cut. */
-@media (--roomy) {
-  .filter fieldset[data-part] {
-    margin: 0;
-  }
-
-  .filter legend {
-    padding: 0;
-  }
-
-  .filter-rose {
-    height: clamp(168px, calc(100dvh - 604px), 216px);
-  }
-}
-
-/* The compass takes the middle of a narrow screen: the folded filter goes under it. */
-@media (--under-799) and (--tall) {
-  .filter--folded {
-    top: var(--ubac-under-compass);
-  }
-}
-
 @media (--phone) {
   .filter--folded {
     right: calc(var(--ubac-edge-right) + var(--ubac-credit-room));
@@ -375,44 +341,43 @@
   }
 }
 
-/* A small screen shows one condition at a time, in a body of one height. */
+/* One condition at a time, in a body of one height. */
+.filter-tabs.segmented {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  flex: none;
+  margin: 0 0 8px;
+}
+
+.filter-tabs .segmented__item span {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  height: 52px;
+  padding: 0 2px;
+  text-align: center;
+}
+
+.filter-tabs b {
+  text-align: center;
+}
+
+.filter-body {
+  height: 216px;
+}
+
+.filter-body legend {
+  display: none;
+}
+
+.filter[data-tab="aspect"] .filter-body fieldset:not([data-part="aspect"]),
+.filter[data-tab="slope"] .filter-body fieldset:not([data-part="slope"]),
+.filter[data-tab="elevation"] .filter-body fieldset:not([data-part="elevation"]) {
+  display: none;
+}
+
 @media (--small) {
-  .filter-tabs.segmented {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    flex: none;
-    margin: 0 0 8px;
-  }
-
-  .filter-tabs .segmented__item span {
-    display: grid;
-    align-content: center;
-    justify-items: center;
-    height: 52px;
-    padding: 0 2px;
-    text-align: center;
-  }
-
-  .filter-tabs b {
-    text-align: center;
-  }
-
-  .filter-body {
-    height: 216px;
-  }
-
-  .filter-body legend {
-    display: none;
-  }
-
-  .filter[data-tab="aspect"] .filter-body fieldset:not([data-part="aspect"]),
-  .filter[data-tab="slope"] .filter-body fieldset:not([data-part="slope"]),
-  .filter[data-tab="elevation"] .filter-body fieldset:not([data-part="elevation"]) {
-    display: none;
-  }
-
-  .app:has(.filter--open) .legend,
-  .app:has(.filter--open) .chrome--bottom {
+  .app:has(.filter--open) .legend {
     visibility: hidden;
   }
 }

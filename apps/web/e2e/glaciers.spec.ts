@@ -3,7 +3,7 @@ import { mockBulletin, REGIONS, tapRegion } from './bulletin-mock'
 import { mockGlacier } from './glacier-mock'
 import { pickView, VIEWS } from './map-views'
 import { ON_ICE } from './mapterhorn-mock'
-import { closeFilter, expect, frameDrawn, test } from './test'
+import { closeFilter, expect, frameDrawn, pressDraw, test } from './test'
 
 test.use({ map: 'light' })
 
@@ -288,7 +288,7 @@ for (const [width, height] of [
       await mockGlacier(page)
       await open(page, 13.3)
       await pickView(page, 'Elevation')
-      await page.getByRole('button', { name: 'Draw', exact: true }).click()
+      await pressDraw(page)
       // The panel of the line keeps a copy it does not show on this phone (#341).
       await inSight(page.getByText(UNMARKED).filter({ visible: true }))
     })

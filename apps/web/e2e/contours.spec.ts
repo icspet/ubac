@@ -3,7 +3,7 @@ import { noisyCanvas } from './canvas-noise'
 import { pickView, VIEWS, viewList, viewPicker } from './map-views'
 import { mockMapterhorn, serveRanges } from './mapterhorn-mock'
 import { at, mockSlopedDem } from './sloped-dem'
-import { expect, type Page, test } from './test'
+import { expect, type Page, pressDraw, test } from './test'
 
 test.use({ map: 'light' })
 
@@ -153,7 +153,7 @@ test('stays under the line the user draws, whichever comes first', async ({ page
       const line = at('ubac-contour-line')
       return line >= 0 && line < at('basemap-water') && line < at('ubac-track-casing')
     })
-  await page.getByRole('button', { name: 'Draw', exact: true }).click()
+  await pressDraw(page)
   const { width, height } = page.viewportSize() ?? { width: 0, height: 0 }
   await page.mouse.click(width * 0.4, height * 0.45)
   await page.mouse.click(width * 0.6, height * 0.5)
@@ -182,7 +182,7 @@ test('stays under the line the user draws, whichever comes first', async ({ page
   await page.locator('[data-map-ready]').waitFor()
   await toggle()
   await expect.poll(() => layers(page)).toHaveLength(2)
-  await page.getByRole('button', { name: 'Draw', exact: true }).click()
+  await pressDraw(page)
   await page.mouse.click(width * 0.4, height * 0.45)
   await page.mouse.click(width * 0.6, height * 0.5)
   await expect.poll(over).toBe(true)

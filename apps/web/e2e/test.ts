@@ -1,4 +1,5 @@
 import { test as base, expect, type Locator, type Page } from '@playwright/test'
+import { FLIGHT, views } from '@ubac/map-engine'
 import { mockBulletinFiles } from './bulletin-mock'
 import { mockForecast } from './forecast-mock'
 import { mockStations } from './stations-mock'
@@ -51,9 +52,6 @@ export const SHEET = '.view-sheet:not([hidden])'
 /** What is said of a line: a panel of its own, or the sheet of a phone held upright. */
 export const LINE = ':is(.track-panel, .view-sheet--line)'
 
-/** The zone switcher, which a phone does not draw (spec 022). */
-export const switcher = (width: number) => (width > 720 ? ['.chrome--bottom .segmented'] : [])
-
 /**
  * The tag of a test that sets its own screen size: only the project of that size runs it
  * (`playwright.config.ts`). `test.skip` in its body would open the page first.
@@ -69,17 +67,74 @@ export const closeCredit = (page: Page) =>
       ?.click(),
   )
 
+/** The button that shows the details of a view on a computer, and folds them. */
+const more = (page: Page) => page.getByRole('button', { name: 'More about this view' })
+
+/** Shows the details of a view on a computer, or folds them. What is used has none to fold. */
+async function unfold(page: Page, open: boolean) {
+  if (!(await more(page).isVisible())) return
+  if ((await more(page).getAttribute('aria-expanded')) !== String(open)) await more(page).click()
+  await expect(more(page)).toHaveAttribute('aria-expanded', String(open))
+}
+
 /** The sheet of a phone from its low height to the middle one, where all of it is used. */
 export async function raise(page: Page) {
+  if (atDesk(page)) return unfold(page, true)
   if (!(await page.locator(`${SHEET}[data-at="low"]`).isVisible())) return
   await page.getByRole('button', { name: 'Change the height of the panel' }).press('ArrowUp')
   await settled(page.locator(SHEET))
 }
 
-/** Whether the filter is in the sheet of a phone held upright, open and folded (spec 022). */
-export const inSheet = (page: Page) => {
-  const { width = 0, height = 0 } = page.viewportSize() ?? {}
-  return width <= 720 && height > 500
+/** Whether the view, the line and the places share one panel with tabs (spec 022). */
+export const inSheet = (page: Page) => (page.viewportSize()?.height ?? 0) > 500
+
+/** Whether that panel stands at the left of a computer, and not at the foot of a phone. */
+export const atDesk = (page: Page) => inSheet(page) && (page.viewportSize()?.width ?? 0) > 720
+
+/** The bar of a computer, with the tabs and the search. */
+export const deskBar = (page: Page) => (atDesk(page) ? ['.sheet-tabs'] : [])
+
+/**
+ * The controls of the top row. On a computer it has the view picker alone: the others are in the
+ * tab of the line and in the bar.
+ */
+export const topRow = (page: Page) =>
+  atDesk(page)
+    ? ['.view-picker__button']
+    : [
+        '.view-picker__button',
+        '.draw-line',
+        '.open-track',
+        (page.viewportSize()?.width ?? 0) > 720 ? '.search__field' : '.search__open',
+      ]
+
+/** Starts or ends the drawing of a line, with the button that does it. */
+export async function pressDraw(page: Page) {
+  await showLineButtons(page)
+  await page.getByRole('button', { name: 'Draw', exact: true }).click()
+}
+
+/** Flies as the app does to a place: what it paints waits for the end. */
+export const flyToPyrenees = (page: Page) =>
+  page.evaluate(
+    ({ to, flight }) => {
+      window.__ubacMap?.flyTo({ ...to, duration: 2400, essential: true }, { [flight]: to })
+    },
+    { to: views.pirineus, flight: FLIGHT },
+  )
+
+/** The buttons that draw and open a line: on a computer they are in its tab. */
+export async function showLineButtons(page: Page) {
+  if (atDesk(page)) await showTab(page, 'line')
+}
+
+/** Opens a GPX file with the button, which on a computer is in the tab of the line. */
+export async function openGpx(
+  page: Page,
+  file: Parameters<ReturnType<Page['locator']>['setInputFiles']>[0],
+) {
+  await showLineButtons(page)
+  await page.locator('input[type=file]').setInputFiles(file)
 }
 
 /** The open filter: a panel of its own, or the sheet over its low height. */
@@ -105,6 +160,7 @@ export async function showTab(page: Page, tab: 'view' | 'line' | 'places') {
 /** The sheet of an upright phone down at its low height, clear of the buttons of the map. */
 export async function lowerSheet(page: Page) {
   if (!inSheet(page)) return
+  if (atDesk(page)) return unfold(page, false)
   const handle = page.getByRole('button', { name: 'Change the height of the panel' })
   await expect(async () => {
     await handle.press('ArrowDown')
@@ -122,6 +178,7 @@ export async function showCharts(page: Page) {
     return
   }
   await showTab(page, 'line')
+  if (atDesk(page)) return
   const handle = page.getByRole('button', { name: 'Change the height of the panel' })
   await expect(async () => {
     await handle.press('ArrowUp')
