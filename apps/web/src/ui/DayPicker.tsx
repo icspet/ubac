@@ -96,8 +96,8 @@ export function DayPicker({ value, today, onChange }: Props) {
         aria-expanded={open}
         onClick={toggle}
       >
+        <Icon name="calendar" />
         {dayText(value)}
-        <Icon name="chevron" />
       </button>
       <div
         className="day-picker__panel raised"

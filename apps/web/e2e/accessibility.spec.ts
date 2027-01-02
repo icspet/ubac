@@ -85,7 +85,8 @@ test('every legend, and what it opens, is whole with the page zoomed to 400 %', 
       view,
     ).toBeLessThanOrEqual(0)
     for (const button of await legend.locator('.info__button, .day-picker__button').all()) {
-      await button.click()
+      // By keyboard: a mouse left there opens the "i" again when it scrolls back under it.
+      await button.press('Enter')
       const panel = legend.locator('.info__panel:visible, .day-picker__panel:visible')
       await expect(panel).toBeInViewport({ ratio: 1 })
       for (const words of await panel.locator('p, td button').all()) {

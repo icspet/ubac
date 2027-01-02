@@ -67,14 +67,10 @@ test.describe('compass', () => {
     const box = await compass.boundingBox()
     const viewport = page.viewportSize()
     if (!box || !viewport) throw new Error('no box')
-    // In the middle of a phone, under the top row; on a computer in the row, by the right edge.
-    if (atDesk(page)) {
-      expect(box.x).toBeGreaterThan(viewport.width - 200)
-      expect(box.y).toBeLessThan(32)
-    } else {
-      expect(box.x + box.width / 2).toBeCloseTo(viewport.width / 2, 0)
-      expect(box.y).toBeGreaterThan(48)
-    }
+    // In the middle: under the top row of a phone, at the very top of a computer.
+    expect(box.x + box.width / 2).toBeCloseTo(viewport.width / 2, 0)
+    if (atDesk(page)) expect(box.y).toBeLessThan(32)
+    else expect(box.y).toBeGreaterThan(48)
   })
 
   test('the needle follows the map bearing within 1 degree and the letters stay upright', async ({

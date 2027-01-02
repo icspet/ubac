@@ -105,7 +105,8 @@ of the top row, the text of an "i" and the calendar. The open map credit has the
   does. In a side panel it takes the class `.panel-scroll`: its bar runs 2 px from the panel's edge,
   past the words, and starts and ends a radius from the corners. Never further in. `panels.spec.ts`
   checks both at every size.
-- The panel of a computer, a side panel of a low screen and a region's card are 360 px wide. Where
+- A side panel of a low screen and a region's card are 360 px wide, and so is the panel of a
+  computer until its right edge is dragged: up to 640 px, and never under the compass. Where
   the compass is nearer than that, the card narrows (`--ubac-side-width`).
 - No control keeps the browser's own look.
 - Details (sources, resolution, how to read a layer) are in the body of the panel with tabs. On a
@@ -152,7 +153,7 @@ of the top row, the text of an "i" and the calendar. The open map credit has the
   Under the views, apart from them, the list has the "Contour lines" switch (spec 011): a knob
   in the accent colour when on. It goes with any view.
 - There is no logo over the map (spec 022).
-- Calendar: the day as a button and a month over the panel, from Monday, always six weeks tall. The
+- Calendar: the day as a button with a calendar icon and a month over the panel, from Monday, always six weeks tall. The
   chosen day is filled and today is in the accent colour. `apps/web/src/ui/DayPicker.tsx`.
 - Map scale: a bar in two halves with its figures, beside the "i" of the credit at the bottom right.
   Its length follows every bit of zoom, between 60 and 120 px. `apps/web/src/ui/MapScale.tsx`.
@@ -160,11 +161,13 @@ of the top row, the text of an "i" and the calendar. The open map credit has the
   three heights, and never leaves the screen (spec 022). The name of the view, its warnings and its
   date are read at all three. `apps/web/src/ui/ViewSheet.tsx`. Three tabs at
   its foot go between the view, the line and the saved places. Each says the warnings of the others
-  while they are on the map. `apps/web/src/ui/SheetTabs.tsx`.
-- On a computer the same content is in one panel at the left, under the view picker, that stays open
-  and has no heights: "More about this view" unfolds the details of a view, and the filter, the line
-  and the places are always whole. The tabs and the search field are one bar at the middle of the
-  foot. Draw and Open GPX are in the tab of the line. `apps/web/src/ui/Desk.css`.
+  while they are on the map; the places only the name, date and warning of a view with colours. `apps/web/src/ui/SheetTabs.tsx`.
+- On a computer the same content is in one panel at the left. The view picker is its first row in
+  every tab, so the name of the view is said once. It stays open
+  and has no heights: an "i" in that row unfolds the details of a view, and the filter, the line
+  and the places are always whole. The tabs and the search are one bar at the middle of the
+  foot. What loads is said at the right of the first row and moves nothing. The wheel scrolls the
+  panel from any place in it. Draw and Open GPX are in the tab of the line. `apps/web/src/ui/Desk.css`.
 - Saved places: kept on the device, last saved on top. A place has a name, the point, the zoom and
   the tilt, not the view. Saved with the star of a search result or from what is on screen; renamed
   in the list; a removed one comes back with "Undo". `apps/web/src/ui/PlacesSheet.tsx`.
@@ -180,13 +183,14 @@ of the top row, the text of an "i" and the calendar. The open map credit has the
   the hatch is drawn), or where the other safety notes are when the legend is put away, and in the
   point card.
   `packages/map-engine/src/glacier/layer.ts`, `apps/web/src/ui/GlacierNote.tsx`.
-- Compass: a round 48 px glass button, top right on a computer and top centre on a phone. The N, E, S and W letters stay still and only
+- Compass: a round 48 px glass button, top centre, and under the top row on a phone. The N, E, S and W letters stay still and only
   the needle turns with the bearing. A tap turns the map back to north in 250 ms and keeps the
   pitch; with reduced motion it jumps. `apps/web/src/ui/Compass.tsx`.
-- 2D/3D and "where I am": two 48 px glass buttons by the compass, at the top right; on a phone, at the right under the top row, or in it when held sideways. "3D" under its
+- 2D/3D and "where I am": two 48 px glass buttons at the top right, in the top row of a phone from 360 px wide, and under it on a narrower one. "3D" under its
   icon, `aria-pressed` while the map is tilted. The location arrow is filled while the map is where the last press took it. The dot stays until the next one: a blue disc with a white rim and a dark line round it, and a ring of its accuracy, no fill, under the names. While the terrain covers the dot, a hollow 22 px ring in the accent colour marks its place.
   `apps/web/src/ui/MapTools.tsx` (spec 010).
-- Search box: a field in the bar of a computer, whose results open upward, body type (17 px), `blau-400`
+- Search box: a round button in the bar of a computer. Pressed, the bar grows from its middle in
+  220 ms to the field, whose results open upward, body type (17 px), `blau-400`
   border on focus, a `/` key hint in 13 px mono. On a phone it is a 48 px button that opens the
   field full width; held upright, a round one at the foot that opens a sheet of the full height. Results are a WAI-ARIA combobox list; the picked place gets a 22 px marker
   until the next pan. `apps/web/src/ui/SearchBox.tsx`.

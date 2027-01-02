@@ -40,10 +40,10 @@ function searchBox(page: Page) {
   return page.getByRole('combobox', { name: 'Search places' })
 }
 
-/** Opens the search on a phone, where it starts as a button. A no-op on desktop. */
+/** Opens the search, which starts as a button. A no-op on a low wide screen, which has the field. */
 async function openSearch(page: Page) {
   const button = page.getByRole('button', { name: 'Search', exact: true })
-  // Whichever the layout shows first: the field on desktop, the button on a phone.
+  // Whichever the layout shows first.
   await button.or(searchBox(page)).first().waitFor()
   if (await button.isVisible()) await button.click()
   return searchBox(page)
@@ -180,10 +180,16 @@ test.describe('search', () => {
     await expect(page.getByRole('listbox')).toHaveCount(0)
     await expect(box).toHaveValue('ordino')
     await box.press('Escape')
+    // It is a round button again, with the focus, and the same key opens it.
+    await expect(box).toBeHidden()
+    await expect(page.getByRole('button', { name: 'Search', exact: true })).toBeFocused()
+    await page.keyboard.press('/')
     await expect(box).toHaveValue('')
     // One character shows no list, so a single Escape clears the field.
     await box.fill('o')
     await box.press('Escape')
+    await expect(box).toBeHidden()
+    await page.keyboard.press('/')
     await expect(box).toHaveValue('')
   })
 

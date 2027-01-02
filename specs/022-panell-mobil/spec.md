@@ -64,7 +64,7 @@ La referència és Flighty: un sol panell a baix, amb tres alçades, que es mou 
 1. **Given** una línia dibuixada o un GPX obert, **Then** té la seva pestanya, amb el nom, les xifres i les icones a totes les alçades, i els gràfics, el retall i l'enllaç més amunt. Mentre es dibuixa, les eines també són a l'alçada baixa.
 2. **Given** la pestanya de la vista, **Then** la línia continua al mapa. Triar una vista porta a la seva pestanya, menys mentre es dibuixa. Sense línia no hi ha pestanyes fins que arribin els llocs desats (història 5).
 3. **Given** un avís de la línia, **Then** es llegeix a l'alçada baixa, també a la pestanya de la vista i a la targeta d'una regió o d'una estació.
-4. **Given** la pestanya de la línia o la de llocs amb els colors de pendent, neu o allaus al mapa, **Then** l'avís i la data de la vista es continuen llegint (constitució I).
+4. **Given** la pestanya de la línia o la de llocs amb els colors de pendent, neu o allaus al mapa, **Then** l'avís i la data de la vista es continuen llegint (constitució I). A la de llocs només això i el que falta per llegir: ni la glacera ni el resum del filtre, i res d'una vista sense colors (l'Alex, 2027-01-02).
 
 ### User Story 5 - Buscar i llocs desats (Priority: P2)
 
@@ -77,10 +77,12 @@ La referència és Flighty: un sol panell a baix, amb tres alçades, que es mou 
 
 **Independent Test**: a 1440 x 900 i a 1024 x 768, passar per les vistes, una línia, el buscador i els llocs.
 
-1. **Given** l'ordinador, **Then** a baix al mig hi ha una barra amb les pestanyes de vista, línia i llocs i el camp de buscar, i el selector de zones no hi és.
-2. **Given** una pestanya, **Then** el seu contingut surt en un panell a l'esquerra, sota el selector de vista. Els colors, la data i l'avís de la vista s'hi llegeixen sempre, i un botó obre la resta.
-3. **Given** el camp de buscar, **Then** els resultats s'obren cap amunt i la tecla «/» hi porta.
-4. **Given** qualsevol estat, **Then** la brúixola, el 3D i la ubicació són a dalt a la dreta, i dibuixar i obrir un GPX són a la pestanya de la línia.
+1. **Given** l'ordinador, **Then** a baix al mig hi ha una barra amb les pestanyes de vista, línia i llocs i el botó rodó de buscar, i el selector de zones no hi és.
+2. **Given** una pestanya, **Then** el seu contingut surt en un panell a l'esquerra, que té el selector de vista com a primera fila (l'Alex, 2027-01-02). Els colors, la data i l'avís de la vista s'hi llegeixen sempre, i un botó obre la resta.
+3. **Given** el botó de buscar, **When** es clica o es prem «/», **Then** la barra s'amplia fins al camp, i els resultats s'obren cap amunt. Buit i sense focus, torna a ser un botó.
+4. **Given** qualsevol estat, **Then** la brúixola és a dalt al mig, el 3D i la ubicació a dalt a la dreta, i dibuixar i obrir un GPX a la pestanya de la línia.
+5. **Given** la vora dreta del panell, **When** s'arrossega o es mou amb les fletxes, **Then** el panell s'eixampla fins a 640 px sense arribar a la brúixola, i l'amplada es recorda al dispositiu.
+6. **Given** la roda del ratolí sobre qualsevol part del panell, **Then** el contingut es desplaça.
 
 ### Edge Cases
 

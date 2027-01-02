@@ -15,6 +15,9 @@
   width: 100%;
   height: var(--ubac-touch);
   margin: 0;
+  /* Over the words under it, which would give the mouse the cursor of a text. */
+  position: relative;
+  z-index: 1;
   accent-color: var(--ubac-accent);
   cursor: pointer;
 }

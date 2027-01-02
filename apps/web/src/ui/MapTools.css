@@ -1,5 +1,5 @@
 /* 2D/3D and "where I am": one group that goes where the compass goes (Compass.css). Right of it in
-   the top row; on a phone held upright, under the search button. */
+   the top row; on a phone, at the right end. */
 .map-tools {
   position: absolute;
   top: var(--ubac-edge-top);
@@ -71,6 +71,13 @@
   /* The open search covers the top of the screen, as for the compass. */
   .search[data-expanded="true"] ~ .map-tools {
     visibility: hidden;
+  }
+}
+
+/* In the top row, at its other end. */
+@media (--one-row) {
+  .map-tools {
+    top: var(--ubac-edge-top);
   }
 }
 
