@@ -271,9 +271,13 @@ export function PointReadout({ map, view, pinned, onPin, lightAt }: Props) {
   useEffect(() => {
     if (shown?.target.pinned && focusOnShow.current) {
       focusOnShow.current = false
-      closeButton.current?.focus({ preventScroll: true })
+      // Not if the focus has gone to another control since: it would take it from there.
+      const on = document.activeElement
+      const free =
+        on === document.body || map?.getContainer().contains(on) || card.current?.contains(on)
+      if (free) closeButton.current?.focus({ preventScroll: true })
     }
-  }, [shown])
+  }, [shown, map])
 
   const glacier = useOnGlacier(marked)
   const glacierLine =

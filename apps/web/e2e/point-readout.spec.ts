@@ -3,7 +3,7 @@ import { slopeClass } from '@ubac/map-engine/slope'
 import { committedFixtureClasses } from '../../../packages/slope-build/src/fixture'
 import { mockBulletin } from './bulletin-mock'
 import { isMissingLabelArchive, realErrors } from './known-errors'
-import { pickView } from './map-views'
+import { pickView, viewPicker } from './map-views'
 import { mockSlopedDem, at as slopedAt } from './sloped-dem'
 import {
   expect,
@@ -190,6 +190,19 @@ test.describe('point readout', () => {
         timeout: 45_000,
       })
       .toBeGreaterThan(3250)
+  })
+
+  test('figures that arrive late leave the focus where it has gone since', async ({ page }) => {
+    await openAt(page, ANETO)
+    const views = viewPicker(page)
+    await views.evaluate((button: HTMLElement) => {
+      const canvas = document.querySelector<HTMLElement>('canvas.maplibregl-canvas')
+      canvas?.focus()
+      canvas?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+      button.focus()
+    })
+    await expect(page.getByRole('button', { name: 'Close point readout' })).toBeVisible()
+    await expect(views).toBeFocused()
   })
 
   test('keyboard: Enter pins the map centre, focus and announcement follow (#32)', async ({

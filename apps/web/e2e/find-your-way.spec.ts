@@ -598,8 +598,11 @@ for (const size of SIZES) {
     await expect(page.getByRole('region', { name: 'Open track' })).toBeVisible()
     // In Safari's engine the words of a line leave the smallest screen no room for the buttons, and
     // the sheet puts them away.
-    if (browserName === 'webkit' && size.width === 320) await expect(tilt(page)).toBeHidden()
-    else await clear(page, chrome)
+    if (browserName === 'webkit' && size.width === 320) {
+      await expect(page.locator('.view-sheet[data-crowded]')).toBeVisible()
+      for (const button of [tilt(page), locate(page), page.locator('.compass')])
+        await expect(button).toBeHidden()
+    } else await clear(page, chrome)
   })
 
   test(`its message covers no button at ${size.width}x${size.height}`, {

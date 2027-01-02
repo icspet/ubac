@@ -105,8 +105,8 @@
   position: relative;
   display: block;
   width: 72px;
-  height: 22px;
-  margin: 0 auto;
+  height: 24px;
+  margin: 0 auto -2px;
   padding: 0;
   border: 0;
   background: none;
@@ -369,6 +369,12 @@
    leaves as much map as the others. */
 .view-sheet__aside .sun-when {
   margin-block: -8px;
+}
+
+/* Clear of the handle: its 48 px start lower, and its words stay where they were. */
+.view-sheet__aside .day-picker__button {
+  margin-block: 10px -10px;
+  padding-bottom: 20px;
 }
 
 .view-sheet__strip .sun-hour {

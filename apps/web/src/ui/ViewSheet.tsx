@@ -402,6 +402,18 @@ export function ViewSheet(props: Props) {
     if (raised !== undefined) actions.current?.raise(raised)
   }, [raised])
 
+  // The keyboard goes to what a raised sheet covers: the map, its credit, the buttons at the top.
+  useLayoutEffect(() => {
+    const focused = ({ target }: FocusEvent) => {
+      if (!(target instanceof Element) || !target.matches(':focus-visible')) return
+      const { left, top, width, height } = target.getBoundingClientRect()
+      const over = document.elementFromPoint(left + width / 2, top + height / 2)
+      if (!root.current?.contains(target) && root.current?.contains(over)) onMap.current()
+    }
+    document.addEventListener('focusin', focused)
+    return () => document.removeEventListener('focusin', focused)
+  }, [root])
+
   // A press on the map is not one the sheet takes: the point is read as ever.
   useLayoutEffect(() => {
     if (!map) return
@@ -410,16 +422,9 @@ export function ViewSheet(props: Props) {
     const flies = (event: object) => {
       if (FLIGHT in event) down()
     }
-    // The keyboard goes to the map or its credit, which a raised sheet covers.
-    const focused = (event: FocusEvent) => {
-      if ((event.target as Element).matches(':focus-visible')) down()
-    }
-    const container = map.getContainer()
-    container.addEventListener('focusin', focused)
     map.on('click', down)
     map.on('movestart', flies)
     return () => {
-      container.removeEventListener('focusin', focused)
       map.off('click', down)
       map.off('movestart', flies)
     }
